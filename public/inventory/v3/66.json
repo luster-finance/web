@@ -1,0 +1,59 @@
+{
+  "name": "Bellbrook Dragon Rider #66",
+  "symbol": "LDEMO",
+  "description": "Bellbrook Dragon Rider #66 is a fictional gold sovereign in the Edwardian British style, credited to the imaginary Bellbrook mint. It is entry 66 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+  "external_url": "https://testnet.luster.finance/coins/66",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 66
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dragon Rider"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Bellbrook Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Edwardian British style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "Early 20th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Sovereign"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Mounted rider and dragon"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

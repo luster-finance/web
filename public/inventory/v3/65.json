@@ -1,0 +1,59 @@
+{
+  "name": "Harrowgate Dragon Rider #65",
+  "symbol": "LDEMO",
+  "description": "Harrowgate Dragon Rider #65 is a fictional gold sovereign in the Edwardian British style, credited to the imaginary Harrowgate mint. It is entry 65 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+  "external_url": "https://testnet.luster.finance/coins/65",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 65
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dragon Rider"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Harrowgate Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Edwardian British style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "Early 20th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Sovereign"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Mounted rider and dragon"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

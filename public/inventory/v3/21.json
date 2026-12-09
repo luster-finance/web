@@ -1,0 +1,59 @@
+{
+  "name": "Seiran Square Cash #21",
+  "symbol": "LDEMO",
+  "description": "Seiran Square Cash #21 is a fictional copper one mon in the Edo Japanese style, credited to the imaginary Seiran mint. It is entry 21 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/square.webp",
+  "external_url": "https://testnet.luster.finance/coins/21",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 21
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Square Cash"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Seiran Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Edo Japanese style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "17th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "One mon"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Copper"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Square hole with four-character legend"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/square.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

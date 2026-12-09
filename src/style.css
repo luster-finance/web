@@ -23,3 +23,7 @@ button.primary{font-size:1.05rem;padding:15px 28px;min-width:220px}button.ghost{
 .accounts{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0 0 14px}.receipt h3{font-size:1rem;margin:22px 0 6px}.sigs{list-style:none;padding:0;margin:0}.sigs li{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 0;border-top:1px solid var(--rule);font-size:.85rem}.sigs .ok{color:var(--green)}.sigs .bad{color:#7a3b1d}.sigs time{color:var(--muted);margin-left:auto}
 .cta{display:inline-block;background:var(--green);color:#fff;padding:13px 22px;border-radius:3px;font-weight:600}
 @media(max-width:760px){.stage{grid-template-columns:1fr;gap:16px;margin-bottom:32px}.machine,.mine{padding:20px}button.primary{width:100%}.section-head{display:block}.section-head p{margin-top:4px}.result{grid-template-columns:96px 1fr;gap:14px;padding:12px}.result h3{font-size:1.2rem}}
+.network small{margin-left:6px;padding:1px 6px;border:1px solid currentColor;border-radius:99px;font-size:.68rem}.switches{display:grid;gap:8px;justify-items:end}
+.facts{display:grid;gap:4px;margin:10px 0 12px;font-size:.8rem}.facts div{display:flex;gap:10px}.facts dt{min-width:6.5em;color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:760px){.switches{justify-items:start}.network small{font-size:.58rem;margin-left:3px}}
+@media(max-width:520px){.network small{display:none}nav a{white-space:nowrap}.facts dt{min-width:5.5em}}

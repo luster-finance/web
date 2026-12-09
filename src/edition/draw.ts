@@ -49,7 +49,7 @@ import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { asset } from "../inventory/v3.ts"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
-import { h } from "../ui.ts"
+import { h, loads } from "../ui.ts"
 import {
   assetBySerial,
   events,
@@ -201,7 +201,9 @@ export default async function draw(main: HTMLElement) {
     balance: number | null = null,
     wallet: string | null = null,
     drawn: number | null = null,
-    stageKey = ""
+    stageKey = "",
+    started = false
+  const recentLoad = loads()
 
   const recall = (storageKey: string): DrawStore | null => {
     try {
@@ -228,20 +230,30 @@ export default async function draw(main: HTMLElement) {
     } catch (error) {
       status.replaceChildren(errorBox(error, () => void loadIndex()))
     }
+    void loadRecent()
+    // Coins may have left the pool since the controls were drawn (sold out, queue length).
+    if (started) render()
+  }
+
+  // Recent draws load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
+  // every kind share the pages, so this reads on until it has eight settlements or the history ends.
+  async function loadRecent() {
+    const current = recentLoad()
     try {
-      const recent = await events({ limit: 30 })
-      recentBox.replaceChildren(
-        recentDraws(
-          recent.items
-            .filter((e) => e.kind === "settle" && e.ok && e.serials.length === 1)
-            .slice(0, 8)
-            .map((e) => ({ signature: e.signature, serial: e.serials[0], blockTime: e.blockTime })),
-        ),
-      )
+      const draws = []
+      for (let page = 1, pages = 1; page <= Math.min(pages, 6) && draws.length < 8; page++) {
+        const batch = await events({ page, limit: 50 })
+        pages = batch.pages
+        for (const e of batch.items)
+          if (e.kind === "settle" && e.ok && e.serials.length === 1)
+            draws.push({ signature: e.signature, serial: e.serials[0], blockTime: e.blockTime })
+      }
+      if (current()) recentBox.replaceChildren(recentDraws(draws.slice(0, 8)))
     } catch {
-      recentBox.replaceChildren(
-        h("p", { className: "muted" }, "Recent draws could not be read from the index."),
-      )
+      if (current())
+        recentBox.replaceChildren(
+          h("p", { className: "muted" }, "Recent draws could not be read from the index."),
+        )
     }
   }
 
@@ -259,7 +271,8 @@ export default async function draw(main: HTMLElement) {
     if (phase === "done" && drawn) showStage("reveal", `You drew ${asset(drawn).name}.`, drawn)
     else if (phase === "verifying" && intent?.serial)
       showStage("reveal", busy ?? "Verifying the result…", intent.serial)
-    else if (phase === "settling") showStage("handover", busy ?? "Transferring your coin…")
+    else if (phase === "settling" || phase === "verifying")
+      showStage("handover", busy ?? "Transferring your coin…")
     else if (phase === "waiting" && busy) showStage("randomness", busy)
     else if (phase === "requesting") showStage("sealed", busy ?? "Sealing your draw in the queue…")
     else if (intent?.requestSig)
@@ -381,6 +394,13 @@ export default async function draw(main: HTMLElement) {
     const address = s.wallet?.address ?? null
     if (address === wallet) return render()
     wallet = address
+    // A finished reveal belongs to the wallet that drew it.
+    drawn = null
+    result.replaceChildren()
+    if (!busy) {
+      phase = "idle"
+      notice = null
+    }
     if (!address) {
       key = null
       store = null
@@ -545,8 +565,10 @@ export default async function draw(main: HTMLElement) {
       const core = info ? decodeAsset(new Uint8Array(info.data)) : null
       const settle = intent.settleSigs?.find((x) => x.ours)?.sig ?? null
       intent.serial = serial
-      drawn = serial
       keep()
+      const here = () => key === record.key
+      if (here()) drawn = serial
+      render() // the stage flips to the coin now; the result card follows once the flip has finished
       const verified = {
         serial,
         asset: asset.toBase58(),
@@ -564,7 +586,9 @@ export default async function draw(main: HTMLElement) {
         ownerOk: core?.owner === buyer.toBase58(),
         replayOk: replayed === serial,
       }
-      renderResult(verified, null)
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        await new Promise((r) => setTimeout(r, 1800))
+      if (here()) renderResult(verified, null)
       // The index check reads the asset's own history, so it also works when another wallet settled this receipt.
       let indexed = await indexedTransfer(serial, buyer.toBase58())
       for (let i = 0; !indexed && i < 20; i++) {
@@ -574,7 +598,7 @@ export default async function draw(main: HTMLElement) {
         indexed = await indexedTransfer(serial, buyer.toBase58())
       }
       await loadIndex()
-      renderResult(verified, indexed ?? { pending: true })
+      if (here()) renderResult(verified, indexed ?? { pending: true })
       if (!indexed) {
         // Verified on chain, not yet in the index: keep the draw so the button checks the index again.
         intent.verified = verified
@@ -586,7 +610,7 @@ export default async function draw(main: HTMLElement) {
         }
         return
       }
-      phase = "done"
+      phase = here() ? "done" : "idle"
       record.store.draws.unshift({ ...verified, indexedSlot: indexed.slot, at: Date.now() })
       delete record.store.intent
       keep()
@@ -677,6 +701,7 @@ export default async function draw(main: HTMLElement) {
     if (beat === "reveal") renderResult(recordedDraw, recordedDraw.indexed)
     return
   }
+  started = true
   onSession(onWallet)
   render()
 }

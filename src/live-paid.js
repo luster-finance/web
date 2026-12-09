@@ -1,13 +1,25 @@
 import { getWallets } from '@wallet-standard/app'
 import { Buffer } from 'buffer'
-import { clusters, explorer } from './catalog.js'
-import { classifyNftError, ensureIntent, fromHex } from './nft.js'
+import { clusters, coinOf, explorer } from './catalog.js'
+import { classifyNftError, ensureIntent, fromHex, nftLabel } from './nft.js'
 import { decodeQuote, formatUnits } from './pay/quote.js'
 
 globalThis.Buffer ??= Buffer
-const [{ Connection, PublicKey, SendTransactionError, Transaction }, bs58, paid] = await Promise.all([
-  import('@solana/web3.js'), import('bs58').then(m => m.default), import('./contracts/paid-draw.mjs'),
+const [{ Connection, PublicKey, SendTransactionError, Transaction }, { Program }, bs58, paid, idl] = await Promise.all([
+  import('@solana/web3.js'), import('@anchor-lang/core'), import('bs58').then(m => m.default),
+  import('./contracts/coin-nft.mjs'), import('./contracts/idl/coin_draw.json').then(m => m.default),
 ])
+
+// draw_paid errors (IDL codes 6000-6013) in words a buyer can act on. Nothing is charged when they fail.
+const paidErrors = {
+  6000: '有料の在庫がなくなり、完売しました。', 6012: '見積りの有効期限が切れました。',
+  6013: '支払い額が足りませんでした。', 6005: '見積りの署名者が登録と一致しません。', 6010: '受取先が登録と一致しません。',
+}
+export function paidErrorText(error) {
+  const text = [error?.message, ...(error?.logs ?? error?.transactionLogs ?? [])].join('\n')
+  const code = Number(text.match(/custom program error: 0x([0-9a-f]+)/i)?.[1] ? parseInt(text.match(/custom program error: 0x([0-9a-f]+)/i)[1], 16) : text.match(/"Custom":\s*(\d+)/)?.[1])
+  return paidErrors[code] ?? null
+}
 
 const FEE_RESERVE = 0.01e9 // lamports kept aside for fees and the receipt/NFT accounts
 const faucets = { sol: 'https://faucet.solana.com/', usdc: 'https://faucet.circle.com/' }
@@ -44,12 +56,33 @@ export function mountLivePaid(cluster, slots) {
   const token = () => setup?.tokens.find(t => t.id === tokenId)
   const remember = () => { try { localStorage.setItem(key, JSON.stringify(store)) } catch {} }
   const recall = () => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
-  const programReady = () => !!(setup?.programId && setup?.recipient && setup?.signer)
+  const program = new Program(idl, { connection })
+  let chainProblem = null, inventory = null, mine = null
+  const programReady = () => !!(setup?.programId && setup?.recipient && setup?.signer) && !chainProblem
 
   async function load() {
     try { setup = await api('/api/pay/config'); setupError = null } catch (error) { setupError = error.message }
     render()
-    if (setup) requote()
+    if (!setup) return
+    requote()
+    checkChain()
+  }
+
+  // The server's signer and treasury must be the ones the program will accept, or every payment would fail.
+  async function checkChain() {
+    chainProblem = null
+    try {
+      if (setup.programId && setup.programId !== paid.programId.toBase58()) chainProblem = 'サーバーの PAID_PROGRAM_ID がこのページのプログラムと一致しません。'
+      else {
+        const [onchain, counts] = await Promise.all([paid.readPaidConfig(connection), paid.readInventory(connection, paid.paidInventoryAddress)])
+        inventory = counts
+        if (!onchain) chainProblem = '有料抽選の設定がまだ Devnet にありません。'
+        else if (onchain.quoteSigner.toBase58() !== setup.signer || onchain.treasury.toBase58() !== setup.recipient)
+          chainProblem = 'サーバーの署名鍵か受取先が、プログラムの設定と一致しません。'
+        else if (!counts?.remaining) chainProblem = '有料の在庫がなくなり、完売しました。'
+      }
+    } catch { chainProblem = `${config.label} に接続できませんでした。再読み込みしてください。` }
+    render()
   }
 
   // Quotes without a wallet show the price and liquidity; with one, the server also signs.
@@ -146,7 +179,7 @@ export function mountLivePaid(cluster, slots) {
     if (!t || !offer) return box
     if (!t.devnet) return box.append(h('p', { className: 'hint' }, `${t.symbol} は Devnet にないため、このデモでは見積りだけです。払うには SOL か USDC を選んでください。`)), box
     if (offer.display.liquidity.level === 'stop') return box.append(h('p', { className: 'hint' }, '流動性の確認を通らなかったため、このトークンでは払えません。')), box
-    if (!programReady()) return box.append(h('p', { className: 'hint' }, '有料抽選のプログラムがまだ Devnet に配置されていないため、今は見積りだけです。')), box
+    if (!programReady()) return box.append(h('p', { className: 'hint' }, chainProblem ?? '有料抽選のプログラムがまだ Devnet に配置されていないため、今は見積りだけです。')), box
     if (!account) {
       const wallets = registry.get().filter(w => supported(w, chain))
       if (!wallets.length) return box.append(h('p', { className: 'hint' }, `払うには ${config.label} に対応したウォレット（Phantom・Solflare・Backpack など）をこのブラウザで開いてください。`)), box
@@ -171,26 +204,59 @@ export function mountLivePaid(cluster, slots) {
       h('p', {}, 'サーバーの設定が足りません:'), h('ul', {}, setup.problems.map(text => h('li', {}, text)))) : ''
     const status = h('p', { className: 'wallet-status', role: 'status' }, busy ? busy : notice?.text ?? (account ? '接続中 ' + short(account.address) : ''))
     if (notice?.tone) status.dataset.tone = notice.tone
-    slots.machine.replaceChildren(problems, picker(), quoteCard(), controls(), status, result ? resultCard(result) : '')
+    const left = inventory ? h('p', { className: 'stock' }, '有料の券の在庫 ', h('b', {}, String(inventory.remaining)), ` / ${inventory.total}枚`) : ''
+    slots.machine.replaceChildren(problems, left, picker(), quoteCard(), controls(), status, result ? resultCard(result) : '')
   }
 
+  const art = coin => h('div', { className: 'art ' + coin.theme },
+    h('img', { src: `/images/stream-${coin.id}.webp`, alt: coin.motif + 'の架空コイン', width: 512, height: 512 }))
+
   function resultCard(item) {
-    return h('section', { className: 'result paid', ariaLabel: '抽選結果' },
+    return h('section', { className: 'result', ariaLabel: '抽選結果' },
+      h('div', { className: 'plate' }, art(item.design)),
       h('div', {},
-        h('p', { className: 'eyebrow' }, 'PAID TICKET · PAID'),
-        h('h3', {}, `${item.amountText} ${item.symbol} で1回引きました`),
-        h('p', {}, '支払いと抽選が1つの取引で確定しました。当選したコインは NFT としてこのウォレットに届きます。'),
+        h('p', { className: 'eyebrow' }, `PAID TICKET · NFT ${nftLabel(item.serial)}`),
+        h('h3', {}, item.name),
+        h('p', {}, `${item.design.name}の図案のシリアル ${nftLabel(item.serial)} が、Metaplex Core NFT としてこのウォレットに届きました。支払いと抽選は1つの取引で確定しています。`),
         h('dl', { className: 'facts' },
-          h('div', {}, h('dt', {}, '支払い'), h('dd', {}, `${item.amountText} ${item.symbol}（¥${item.ticketJpy.toLocaleString('ja-JP')} 相当）`)),
-          h('div', {}, h('dt', {}, '受領記録'), h('dd', {}, ext(explorer(cluster, 'address', item.receipt), short(item.receipt))))),
-        ext(explorer(cluster, 'tx', item.sig), 'Explorerで支払いと抽選の取引を見る')))
+          h('div', {}, h('dt', {}, '支払い'), h('dd', {}, `${item.amountText} ${item.symbol}` + (item.ticketJpy ? `（¥${item.ticketJpy.toLocaleString('ja-JP')} の券）` : ''))),
+          h('div', {}, h('dt', {}, 'NFT'), h('dd', {}, ext(explorer(cluster, 'address', item.asset), short(item.asset)))),
+          h('div', {}, h('dt', {}, '受領記録'), h('dd', {}, ext(explorer(cluster, 'address', item.receipt), short(item.receipt)))),
+          h('div', {}, h('dt', {}, '現在の所有者'), h('dd', {}, h('code', {}, short(item.owner)), item.owner !== item.recipient ? '（移転済み）' : ''))),
+        item.sig ? ext(explorer(cluster, 'tx', item.sig), 'Explorerで支払いと抽選の取引を見る') : ''))
+  }
+
+  const symbolOf = mint => setup?.tokens.find(t => t.devnet?.mint === mint)
+  const describe = drawn => {
+    const t = symbolOf(drawn.paymentMint)
+    return { ...drawn, design: coinOf(drawn.serial), symbol: t?.symbol ?? short(drawn.paymentMint),
+      amountText: t ? formatUnits(drawn.amount, t.decimals) : drawn.amount.toString() }
+  }
+
+  // The on-chain paid receipts of this wallet, each re-read with its NFT.
+  async function loadMine() {
+    try {
+      const receipts = await program.account.paidReceipt.all([{ memcmp: { offset: 8, bytes: account.address } }])
+      const out = []
+      for (const { account: r } of receipts) {
+        try { out.push(describe(await paid.readPaidDraw(connection, r.buyer, Uint8Array.from(r.requestId)))) } catch {}
+      }
+      mine = out.sort((a, b) => a.serial - b.serial)
+    } catch { mine = mine ?? 'error' }
+    render()
   }
 
   function renderMine() {
-    const list = Object.values(store?.draws ?? {})
-    if (!account) return slots.mine.replaceChildren(h('p', { className: 'muted' }, 'ウォレットを接続すると、この券で引いた記録を表示します。'))
-    slots.mine.replaceChildren(list.length
-      ? h('ol', { className: 'draws' }, list.map(item => h('li', {}, h('span', { className: 'what' }, h('b', {}, `${item.amountText} ${item.symbol}`), h('small', {}, new Date(item.at).toLocaleString('ja-JP'))), ext(explorer(cluster, 'tx', item.sig), '取引'))))
+    if (!account) return slots.mine.replaceChildren(h('p', { className: 'muted' }, 'ウォレットを接続すると、この券で引いた NFT を表示します。'))
+    if (mine === null) return slots.mine.replaceChildren(h('p', { className: 'muted' }, '記録を読み込み中…'))
+    if (mine === 'error') return slots.mine.replaceChildren(h('p', { className: 'muted' }, '記録を取得できませんでした。'))
+    const sigOf = asset => Object.values(store?.draws ?? {}).find(d => d.asset === asset)?.sig
+    slots.mine.replaceChildren(mine.length
+      ? h('ol', { className: 'draws' }, mine.map(item => h('li', {},
+          h('span', { className: 'no' }, nftLabel(item.serial)),
+          h('span', { className: 'what' }, h('b', {}, item.design?.name ?? ''), h('small', {}, `${item.amountText} ${item.symbol} で購入`)),
+          ext(explorer(cluster, 'address', item.asset), 'NFT'),
+          sigOf(item.asset) ? ext(explorer(cluster, 'tx', sigOf(item.asset)), '取引') : '')))
       : h('p', { className: 'muted' }, 'まだ有料の券で引いていません。'))
   }
 
@@ -203,7 +269,7 @@ export function mountLivePaid(cluster, slots) {
       try { await run() }
       catch (error) {
         const kind = classifyNftError(error)
-        const text = kind === 'rejected' ? 'ウォレットで署名がキャンセルされました。支払いは行われていません。'
+        const text = paidErrorText(error) ? paidErrorText(error) + '支払いは行われていません。' : kind === 'rejected' ? 'ウォレットで署名がキャンセルされました。支払いは行われていません。'
           : kind === 'noFunds' ? '残高が足りないため、支払いと抽選は行われませんでした。'
           : '処理を完了できませんでした。' + (error?.message ? `（${error.message}）` : '')
         notice = { tone: 'warn', text }
@@ -222,6 +288,8 @@ export function mountLivePaid(cluster, slots) {
     store.draws ??= {}
     if (store.intent?.token) tokenId = store.intent.token
     loadBalance()
+    loadMine()
+    if (store.intent?.sig) await settle(store.intent)
     requote()
   }
 
@@ -257,14 +325,16 @@ export function mountLivePaid(cluster, slots) {
 
   // A paid receipt for this request ID means the payment and the draw both landed.
   async function settle(intent) {
-    const receipt = paid.paidReceiptAddress(new PublicKey(setup.programId), new PublicKey(account.address), fromHex(intent.requestId))
-    if (!(await connection.getAccountInfo(receipt))) return false
-    result = { sig: intent.sig, receipt: receipt.toBase58(), amountText: intent.amountText, symbol: intent.symbol, ticketJpy: intent.ticketJpy }
-    store.draws[intent.requestId] = { ...result, at: Date.now() }
+    const drawn = await paid.readPaidDraw(connection, new PublicKey(account.address), fromHex(intent.requestId))
+    if (!drawn) return false
+    result = { ...describe(drawn), sig: intent.sig, ticketJpy: intent.ticketJpy }
+    store.draws[intent.requestId] = { sig: intent.sig ?? null, serial: drawn.serial, asset: drawn.asset, at: Date.now() }
     delete store.intent
     remember()
-    notice = { tone: 'ok', text: '支払いと抽選を確認しました。' }
+    notice = { tone: 'ok', text: `支払いと抽選を確認しました。NFT ${nftLabel(drawn.serial)} がこのウォレットに届いています。` }
     loadBalance()
+    loadMine()
+    checkChain()
     return true
   }
 
@@ -288,9 +358,12 @@ export function mountLivePaid(cluster, slots) {
     const buyer = new PublicKey(account.address)
     const quoteBytes = fromB64(signed.quote.bytes)
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
-    const tx = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
-      paid.quoteVerifyInstruction({ signer: signed.quote.signer, quoteBytes, signature: fromB64(signed.quote.signature) }),
-      paid.drawPaidInstruction({ programId: fields.programId, buyer, requestId: fields.requestId, quoteBytes, quote: signed.quote }))
+    const instructions = await paid.drawPaidInstructions(connection, {
+      quote: quoteBytes, signature: fromB64(signed.quote.signature), quoteSigner: new PublicKey(signed.quote.signer),
+      tokenProgram: t.devnet.tokenProgram ? new PublicKey(t.devnet.tokenProgram) : undefined,
+    })
+    if (!fields.buyer || !buyer.equals(new PublicKey(fields.buyer))) throw new Error('見積りの購入者が一致しません。')
+    const tx = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(...instructions)
     busy = `ウォレットで ${signed.display.amountText} ${t.symbol} の支払いを確認してください…`
     render()
     const [out] = await wallet.features['solana:signTransaction'].signTransaction({

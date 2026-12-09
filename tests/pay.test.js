@@ -170,3 +170,26 @@ describe('API routes', () => {
     expect(await response.text()).not.toContain(env.QUOTE_SIGNING_KEY)
   })
 })
+
+describe('contracts client compatibility', () => {
+  test('server quotes are byte-identical to contracts encodeQuote and build draw_paid', async () => {
+    const nft = await import('../src/contracts/coin-nft.mjs')
+    const { Connection, PublicKey } = await import('@solana/web3.js')
+    const onchain = { ...env, PAID_PROGRAM_ID: nft.programId.toBase58() }
+    const result = await quote(onchain, { token: 'usdc', cluster: 'devnet', buyer, requestId }, { now: 1_765_000_000_000 })
+    const bytes = fromB64(result.quote.bytes)
+    const theirs = nft.encodeQuote({
+      buyer: new PublicKey(buyer), mint: new PublicKey(result.quote.mint), amount: BigInt(result.quote.amount),
+      treasury: new PublicKey(recipient), expiresAt: result.quote.expiresAt, requestId: Uint8Array.from(Buffer.from(requestId, 'hex')),
+    })
+    expect(Buffer.from(bytes).equals(theirs)).toBe(true)
+    const [verify, draw] = await nft.drawPaidInstructions(new Connection('http://127.0.0.1:1'), {
+      quote: bytes, signature: fromB64(result.quote.signature), quoteSigner: signer.publicKey,
+      tokenProgram: new PublicKey(result.quote.tokenProgram),
+    })
+    expect(verify.programId.toBase58()).toBe('Ed25519SigVerify111111111111111111111111111')
+    expect(draw.programId.equals(nft.programId)).toBe(true)
+    expect(draw.keys[0].pubkey.toBase58()).toBe(buyer)
+    expect(draw.keys[5].pubkey.toBase58()).toBe(recipient)
+  })
+})

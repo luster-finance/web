@@ -12,6 +12,10 @@ A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer
 
 Then one wallet signature pays and draws in a single transaction. The prize is a coin NFT sent to the same wallet. Nobody has to know what slippage, liquidity or an oracle is.
 
+**Verified on Devnet:** a ¥500 ticket was paid with 0.020834 SOL, and NFT `Luster Demo Coin V2 Paid #10` arrived in the buyer's wallet, all in one transaction: [transaction](https://explorer.solana.com/tx/4wsWBpiF1VicnHK7tSJKxrysYvvCXVbMh7HtiCdhXBrfWA7z9gLk2RRCKVBfj6dW3e76Rz1PtLUbJZb7CAN2EZCH?cluster=devnet) · [NFT](https://explorer.solana.com/address/7yrtnRnPsJV6CYse1HNTijABpYjedjWvUFQWxCAP5JWA?cluster=devnet).
+
+![Paid with SOL and received the NFT](docs/screenshots/pay-sol-result.png)
+
 | Desktop (SOL, OK) | Desktop (BONK, caution) | Mobile (WIF, blocked) |
 | --- | --- | --- |
 | ![SOL quote](docs/screenshots/pay-sol.png) | ![BONK quote](docs/screenshots/pay-bonk.png) | ![WIF quote on a phone](docs/screenshots/pay-wif-mobile.png) |
@@ -31,7 +35,7 @@ The liquidity check (`assessLiquidity` in `src/pay/quote.js`) refuses to sign a 
 ### How Solana is used
 
 - The server signs each quote with ed25519: program, buyer, payment mint, amount, recipient, expiry and a 16-byte request ID, in a fixed 168-byte layout (`encodeQuote` in `src/pay/quote.js`).
-- The browser builds one transaction from two instructions: an Ed25519 signature-verify instruction carrying that quote, then the `draw_paid` instruction of the Luster contracts program. The program checks the quote, then takes the payment: SOL as lamports, or SPL/Token-2022 to the recipient's token account. It then draws one coin from the paid inventory and mints a Metaplex Core NFT to the buyer.
+- The browser builds one transaction from two instructions: an Ed25519 signature-verify instruction carrying that quote, then the `draw_paid` instruction of the Luster contracts program (`8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2` on Devnet; client and IDL copied from contracts into `src/contracts/`). The program checks the quote, then takes the payment: SOL as lamports, or SPL/Token-2022 to the recipient's token account. It then draws one coin from the paid inventory and mints a Metaplex Core NFT to the buyer.
 - The program refuses an expired quote. The receipt account is keyed by the request ID, so retrying the same purchase can never charge or mint twice.
 - The page checks every field of the quote against what it showed before asking the wallet to sign. It also verifies the returned signature and checks the receipt on chain afterwards.
 
@@ -49,6 +53,8 @@ cp .env.example .env   # set COINGECKO_API_KEY (a free Demo key works: COINGECKO
 bun run dev            # open http://localhost:5173/pay
 bun run check          # unit tests + build
 ```
+
+To buy one ticket on Devnet from the command line, run `PAY_KEYPAIR=<test-only key JSON with Devnet SOL> bunx playwright test pay.devnet --project=desktop-chromium`. It opens `/pay` with a test wallet, pays and checks the NFT. Each run uses one coin from the paid inventory.
 
 `bun run dev` serves `/api/pay/*` from the same handler as the Cloudflare Worker (`worker/index.js`), using the variables in `.env`.
 

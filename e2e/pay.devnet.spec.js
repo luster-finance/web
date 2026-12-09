@@ -1,0 +1,38 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { Keypair } from '@solana/web3.js'
+import { injectWallet } from './wallet.mjs'
+
+// Buys one paid ticket on Solana Devnet through /pay with a test-only key, then checks the NFT on chain.
+//   PAY_KEYPAIR=<test-only key json with Devnet SOL> [PAY_TOKEN=sol|usdc] bunx playwright test pay.devnet --project=desktop-chromium
+// Runs against `bun run dev` (or BASE_URL) whose .env points at the Devnet draw_paid program. It spends one paid coin.
+test.skip(!process.env.PAY_KEYPAIR, 'set PAY_KEYPAIR to buy a ticket on Devnet')
+const token = process.env.PAY_TOKEN ?? 'sol'
+const shot = (page, name) => page.screenshot({ path: `shots/pay-${token}-${test.info().project.name}-${name}.png`, fullPage: true })
+
+test('pays a yen ticket with a Solana token and receives the NFT', async ({ page }) => {
+  test.setTimeout(240_000)
+  const key = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(process.env.PAY_KEYPAIR, 'utf8'))))
+  await injectWallet(page, key)
+  await page.goto('/pay')
+  const quote = page.getByRole('region', { name: '見積り' })
+  if (token !== 'sol') await page.locator(`input[value=${token}]`).check({ force: true })
+  await expect(quote).toContainText(token.toUpperCase())
+  await expect(page.locator('.stock b')).toHaveText(/\d+/)
+  const before = Number(await page.locator('.stock b').textContent())
+  await shot(page, '01-quote')
+  await page.getByRole('button', { name: 'ウォレットを接続' }).click()
+  await page.getByRole('button', { name: /で1回引く|同じ抽選を再試行/ }).click()
+  const result = page.getByRole('region', { name: '抽選結果' })
+  await expect(result).toBeVisible({ timeout: 180_000 })
+  await expect(result).toContainText(/Luster Demo Coin V2 Paid #\d\d/)
+  await expect(page.getByRole('status')).toContainText('支払いと抽選を確認しました')
+  await expect(page.locator('.stock b')).toHaveText(String(before - 1))
+  await expect(page.locator('#mine li').first()).toBeVisible()
+  await result.scrollIntoViewIfNeeded()
+  await shot(page, '02-result')
+  const tx = await result.getByRole('link', { name: /取引を見る/ }).getAttribute('href')
+  const nft = await result.getByRole('link').nth(0).getAttribute('href')
+  writeFileSync(`shots/pay-${token}-result.json`, JSON.stringify({ tx, nft, text: await result.innerText() }, null, 2))
+  console.log('paid draw', tx)
+})

@@ -2,6 +2,8 @@
 
 ## Pay with any Solana token: a yen-priced gacha ticket (`/pay`)
 
+**Live demo: https://testnet.luster.finance/pay** (Solana Devnet).
+
 Superteam Long Tail · Consumer Apps with CoinGecko data. Built from 2026-12-09 on (branch `feature/lus-35-pay-any-token`).
 
 A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer picks a Solana token they already hold. The page then shows, in plain Japanese:
@@ -13,6 +15,8 @@ A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer
 Then one wallet signature pays and draws in a single transaction. The prize is a coin NFT sent to the same wallet. Nobody has to know what slippage, liquidity or an oracle is.
 
 **Verified on Devnet with live CoinGecko data (2026-12-09):** CoinGecko priced SOL at ¥9,737, so the ¥500 ticket cost 0.051351 SOL. That payment and the mint of NFT `Luster Demo Coin V2 Paid #28` to the buyer went through in one transaction: [transaction](https://explorer.solana.com/tx/4LtTxgzdvaCXBQRVbTfpv4n5GAdvxoBu2neFByEbL2ADPouhPkhzaT45HTTpq7r7K4NknwjjjnfhFrM3KxuxSyoW?cluster=devnet) · [NFT](https://explorer.solana.com/address/E94zHD5PGbSmYDKQ2kapaSfX5oYytvLqzk2fvEZWchdE?cluster=devnet).
+
+The same purchase also went through on the public demo at https://testnet.luster.finance/pay: [transaction](https://explorer.solana.com/tx/4pLCu9pZGzeV6uAHHUiYAisbjETF325Wi4ev48uY3tSe168dWhpLakkdXUwnYPEDSFZBFwUms5nva5KH8eQV9b64?cluster=devnet).
 
 ![Paid with SOL at a live CoinGecko quote and received the NFT](docs/screenshots/pay-sol-result.png)
 
@@ -62,7 +66,7 @@ To buy one ticket on Devnet from the command line, run `PAY_KEYPAIR=<test-only k
 
 - **No CoinGecko key:** the page shows what is missing instead of failing.
 - **`COINGECKO_PLAN=mock`:** the server uses fixed fake prices, and the page shows a "モック価格" banner.
-- **Production:** run `wrangler secret put COINGECKO_API_KEY` and `wrangler secret put QUOTE_SIGNING_KEY`. Set the other variables under `vars` in `wrangler.jsonc`.
+- **Production:** run `wrangler secret put COINGECKO_API_KEY` and `wrangler secret put QUOTE_SIGNING_KEY` (its public key must be the signer registered in the Devnet config, `7BCqzFYDePXEDMu5rRcAmeqzeLjyzzxvZCfJj96aLe1j`). `PAID_PROGRAM_ID` and `QUOTE_RECIPIENT` are under `vars` in `wrangler.jsonc`, so a deploy from a branch without them breaks `/pay`.
 
 ---
 

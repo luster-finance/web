@@ -1,5 +1,8 @@
 # Edition V3 metadata (schema `luster.demo-coin/1`)
 
+Descriptions state only static facts (entry N of 100, fictional, Devnet). Whether a coin is minted, in escrow or
+owned is never written here: the gallery reads that from the live index.
+
 100 pre-minted Metaplex Core assets in the collection **Luster Demo Edition V3** on Solana Devnet.
 Each asset's on-chain `uri` points at a static JSON file served by this site:
 
@@ -29,7 +32,6 @@ Metaplex token-metadata standard fields (`name`, `symbol` = `LDEMO`, `descriptio
 | Denomination | `Tetradrachm` | |
 | Metal | `Silver` | |
 | Motif | `Head in a lion-skin helm` | |
-| Ticker | `$LDEMO100` | `$` + symbol + three-digit serial |
 | Status | `Fictional demo coin` | |
 
 Names are `<Mint> <Design> #NN`, for example `Theron Owl #01`, `Olynthra Lion Helm #100`.

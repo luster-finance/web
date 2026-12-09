@@ -1,4 +1,4 @@
-// Edition V3: 100 pre-minted Metaplex Core assets held in escrow on Solana Devnet, handed out whole, one per draw.
+// Edition V3: 100 Metaplex Core assets, pre-minted into escrow on Solana Devnet, handed out whole, one per draw.
 // This file is the single source of their public metadata (schema `luster.demo-coin/1`, see
 // docs/inventory-v3.md). `bun scripts/inventory-v3.mjs` writes it to public/inventory/v3/*.json, which the
 // on-chain asset URIs point at. Once the assets are minted, published entries must never change.
@@ -50,7 +50,6 @@ export function asset(serial) {
     denomination: design.denomination, metal: design.metal, motif: design.motif, image: design.image, mint,
     issuer: `${mint} Mint (fictional)`,
     name: `${mint} ${design.name} #${pad(serial)}`,
-    ticker: `$${SYMBOL}${String(serial).padStart(3, '0')}`,
   }
 }
 
@@ -61,7 +60,7 @@ export function metadata(serial) {
   return {
     name: a.name,
     symbol: SYMBOL,
-    description: `${a.name} is a fictional ${a.metal.toLowerCase()} ${a.denomination.toLowerCase()} in the ${a.culture}, credited to the imaginary ${a.mint} mint. It is one of ${SIZE} pre-minted coins in ${COLLECTION_NAME} on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.`,
+    description: `${a.name} is a fictional ${a.metal.toLowerCase()} ${a.denomination.toLowerCase()} in the ${a.culture}, credited to the imaginary ${a.mint} mint. It is entry ${serial} of ${SIZE} in ${COLLECTION_NAME}, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.`,
     image: imageUrl(a.image),
     external_url: ORIGIN + coinPath(serial),
     attributes: [
@@ -74,7 +73,6 @@ export function metadata(serial) {
       { trait_type: 'Denomination', value: a.denomination },
       { trait_type: 'Metal', value: a.metal },
       { trait_type: 'Motif', value: a.motif },
-      { trait_type: 'Ticker', value: a.ticker },
       { trait_type: 'Status', value: 'Fictional demo coin' },
     ],
     properties: { category: 'image', files: [{ uri: imageUrl(a.image), type: 'image/webp' }] },
@@ -85,7 +83,7 @@ export function metadata(serial) {
 export const collection = {
   name: COLLECTION_NAME,
   symbol: SYMBOL,
-  description: `${SIZE} fictional demo coins, pre-minted as Metaplex Core assets and held in escrow on Solana Devnet. Each draw transfers one original coin to the winner. Illustrative demo only: no physical coins, no value, not for sale.`,
+  description: `A fictional collection of ${SIZE} demo coins on Solana Devnet. Each draw hands one original coin to the winner. Illustrative demo only: no physical coins, no value, not for sale.`,
   image: imageUrl('collection.webp'),
   external_url: `${ORIGIN}/`,
   properties: { category: 'image', files: [{ uri: imageUrl('collection.webp'), type: 'image/webp' }] },
@@ -99,7 +97,7 @@ export function readMetadata(json) {
   const fields = {
     name: json?.name, image: json?.image, description: json?.description, serial: trait('Serial'), edition: trait('Edition'),
     design: trait('Design'), issuer: trait('Issuer'), culture: trait('Culture'), period: trait('Period'),
-    denomination: trait('Denomination'), metal: trait('Metal'), motif: trait('Motif'), ticker: trait('Ticker'),
+    denomination: trait('Denomination'), metal: trait('Metal'), motif: trait('Motif'),
   }
   const missing = Object.entries(fields).filter(([, v]) => v === undefined || v === null || v === '').map(([k]) => k)
   return { ...fields, missing }

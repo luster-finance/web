@@ -1,7 +1,7 @@
 {
   "name": "Amorion Orb Solidus #84",
   "symbol": "LDEMO",
-  "description": "Amorion Orb Solidus #84 is a fictional gold solidus in the Byzantine style, credited to the imaginary Amorion mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Amorion Orb Solidus #84 is a fictional gold solidus in the Byzantine style, credited to the imaginary Amorion mint. It is entry 84 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/solidus.webp",
   "external_url": "https://testnet.luster.finance/coins/84",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Facing bust holding an orb"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO084"
     },
     {
       "trait_type": "Status",

@@ -1,7 +1,7 @@
 {
   "name": "Mingfeng Open Origin #50",
   "symbol": "LDEMO",
-  "description": "Mingfeng Open Origin #50 is a fictional bronze one cash in the Tang Chinese style, credited to the imaginary Mingfeng mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Mingfeng Open Origin #50 is a fictional bronze one cash in the Tang Chinese style, credited to the imaginary Mingfeng mint. It is entry 50 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/kaiyuan.webp",
   "external_url": "https://testnet.luster.finance/coins/50",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Square hole with four-character legend"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO050"
     },
     {
       "trait_type": "Status",

@@ -1,7 +1,7 @@
 {
   "name": "Valcarra Twin Pillars #33",
   "symbol": "LDEMO",
-  "description": "Valcarra Twin Pillars #33 is a fictional silver eight reales in the Colonial Spanish style, credited to the imaginary Valcarra mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Valcarra Twin Pillars #33 is a fictional silver eight reales in the Colonial Spanish style, credited to the imaginary Valcarra mint. It is entry 33 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/pillars.webp",
   "external_url": "https://testnet.luster.finance/coins/33",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Twin pillars over two hemispheres"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO033"
     },
     {
       "trait_type": "Status",

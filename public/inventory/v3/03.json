@@ -1,7 +1,7 @@
 {
   "name": "Kallira Owl #03",
   "symbol": "LDEMO",
-  "description": "Kallira Owl #03 is a fictional silver tetradrachm in the Classical Greek style, credited to the imaginary Kallira mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Kallira Owl #03 is a fictional silver tetradrachm in the Classical Greek style, credited to the imaginary Kallira mint. It is entry 3 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/owl.webp",
   "external_url": "https://testnet.luster.finance/coins/03",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Owl with olive sprig"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO003"
     },
     {
       "trait_type": "Status",

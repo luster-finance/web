@@ -1,7 +1,7 @@
 {
   "name": "Canareggia Mandorla Ducat #77",
   "symbol": "LDEMO",
-  "description": "Canareggia Mandorla Ducat #77 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Canareggia mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Canareggia Mandorla Ducat #77 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Canareggia mint. It is entry 77 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/ducat.webp",
   "external_url": "https://testnet.luster.finance/coins/77",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Standing figure in a starry mandorla"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO077"
     },
     {
       "trait_type": "Status",

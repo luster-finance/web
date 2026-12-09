@@ -1,7 +1,7 @@
 {
   "name": "Luster Demo Edition V3",
   "symbol": "LDEMO",
-  "description": "100 fictional demo coins, pre-minted as Metaplex Core assets and held in escrow on Solana Devnet. Each draw transfers one original coin to the winner. Illustrative demo only: no physical coins, no value, not for sale.",
+  "description": "A fictional collection of 100 demo coins on Solana Devnet. Each draw hands one original coin to the winner. Illustrative demo only: no physical coins, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/collection.webp",
   "external_url": "https://testnet.luster.finance/",
   "properties": {

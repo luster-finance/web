@@ -1,7 +1,7 @@
 {
   "name": "Pellara Lion Helm #91",
   "symbol": "LDEMO",
-  "description": "Pellara Lion Helm #91 is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Pellara mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Pellara Lion Helm #91 is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Pellara mint. It is entry 91 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/lion.webp",
   "external_url": "https://testnet.luster.finance/coins/91",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Head in a lion-skin helm"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO091"
     },
     {
       "trait_type": "Status",

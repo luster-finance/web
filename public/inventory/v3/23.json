@@ -1,7 +1,7 @@
 {
   "name": "Hoshino Square Cash #23",
   "symbol": "LDEMO",
-  "description": "Hoshino Square Cash #23 is a fictional copper one mon in the Edo Japanese style, credited to the imaginary Hoshino mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Hoshino Square Cash #23 is a fictional copper one mon in the Edo Japanese style, credited to the imaginary Hoshino mint. It is entry 23 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/square.webp",
   "external_url": "https://testnet.luster.finance/coins/23",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Square hole with four-character legend"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO023"
     },
     {
       "trait_type": "Status",

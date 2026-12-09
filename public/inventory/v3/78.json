@@ -1,7 +1,7 @@
 {
   "name": "Fondaco Mandorla Ducat #78",
   "symbol": "LDEMO",
-  "description": "Fondaco Mandorla Ducat #78 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Fondaco mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Fondaco Mandorla Ducat #78 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Fondaco mint. It is entry 78 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/v3/images/ducat.webp",
   "external_url": "https://testnet.luster.finance/coins/78",
   "attributes": [
@@ -40,10 +40,6 @@
     {
       "trait_type": "Motif",
       "value": "Standing figure in a starry mandorla"
-    },
-    {
-      "trait_type": "Ticker",
-      "value": "$LDEMO078"
     },
     {
       "trait_type": "Status",

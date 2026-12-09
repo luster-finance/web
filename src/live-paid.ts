@@ -5,11 +5,16 @@ import { getWallets } from "@wallet-standard/app"
 import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
 import { errorDetails } from "./errors"
 import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./nft.ts"
-import { decodeQuote, formatUnits } from "./pay/quote.ts"
 import {
-  h,
-  ext,
-  short,
+  payConfig,
+  payQuote,
+  type PayConfig as Config,
+  type PayOffer as Offer,
+  type QuoteRequest,
+} from "./pay/api"
+import { decodeQuote, formatUnits } from "./pay/quote.ts"
+import { h, ext, short } from "./ui"
+import {
   supported,
   type SigningWallet,
   type WalletAccount,
@@ -67,8 +72,6 @@ const usd = (value: number) =>
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 const utm = "?utm_source=luster&utm_medium=referral"
 
-type Config = ReturnType<typeof import("../worker/index").config>
-type Offer = Awaited<ReturnType<typeof import("../worker/quote").quote>>
 type Intent = import("./nft").Intent
 type PaidDraw = NonNullable<Awaited<ReturnType<typeof paid.readPaidDraw>>>
 type DisplayDraw = PaidDraw & {
@@ -78,29 +81,6 @@ type DisplayDraw = PaidDraw & {
   sig?: string
   ticketJpy?: number
 }
-function api(path: "/api/pay/config"): Promise<Config>
-function api(path: "/api/pay/quote", body: object): Promise<Offer>
-async function api(path: string, body?: object) {
-  const response = await fetch(
-    path,
-    body
-      ? {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : {},
-  )
-  if (!response.ok) {
-    const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string }
-    throw Object.assign(
-      new Error(data.error ?? `Could not reach the quote server (HTTP ${response.status}).`),
-      { code: data.code },
-    )
-  }
-  return response.json()
-}
-
 // The paid ticket: priced in yen, paid in a Solana token at a CoinGecko-based quote the server signs.
 export function mountLivePaid(
   cluster: Cluster,
@@ -153,7 +133,7 @@ export function mountLivePaid(
 
   async function load() {
     try {
-      setup = await api("/api/pay/config")
+      setup = await payConfig()
       setupError = null
     } catch (error) {
       setupError = errorDetails(error).message
@@ -198,10 +178,10 @@ export function mountLivePaid(
     render()
     const asked = tokenId
     try {
-      const body = { token: asked, cluster }
+      const body: QuoteRequest = { token: asked, cluster }
       if (account && store?.intent && store.intent.token === asked)
         Object.assign(body, { buyer: account.address, requestId: store.intent.requestId })
-      const next = await api("/api/pay/quote", body)
+      const next = await payQuote(body)
       if (asked !== tokenId) return
       offer = next
     } catch (error) {
@@ -788,7 +768,7 @@ export function mountLivePaid(
     remember()
     busy = "Building a quote from the latest CoinGecko price…"
     render()
-    const signed = await api("/api/pay/quote", {
+    const signed = await payQuote({
       token: t.id,
       cluster,
       buyer: account.address,

@@ -14,23 +14,8 @@ const KIND: Record<string, string> = {
 }
 
 export default function activity(main: HTMLElement) {
-  const head = h(
-    "section",
-    { className: "intro" },
-    h(
-      "div",
-      {},
-      h("p", { className: "eyebrow" }, "ACTIVITY · EDITION V3"),
-      h("h1", {}, "On-chain activity"),
-      h(
-        "p",
-        { className: "lede" },
-        "Every transaction the index has recorded for the escrow and the collection, newest first.",
-      ),
-    ),
-  )
   const body = h("div", {}, loading("Reading the index…"))
-  main.replaceChildren(head, body)
+  main.replaceChildren(body)
   let page = 1
   const start = loads()
   const go = (to: number): void => {

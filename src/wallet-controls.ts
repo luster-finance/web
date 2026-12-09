@@ -1,6 +1,6 @@
 import { coins, clusters } from "./catalog"
 import { mountPrivy, onSession, signIn, signOut } from "./privy"
-import { pageTitle, type ShopPageProps } from "./shop-page"
+import { pageTitle, type ShopPageProps } from "./routes"
 import { h, short } from "./ui"
 export function mountWalletControls({
   path,
@@ -113,7 +113,7 @@ export function mountWalletControls({
         if (target) target.textContent = "The draw could not load. Reload the page."
       })
   } else {
-    const main = slot("content")
+    const main = slot("edition-content") ?? slot("content")
     const pages: Record<string, () => Promise<{ default: (main: HTMLElement) => unknown }>> = {
       "/": () => import("./edition/home"),
       "/draw": () => import("./edition/draw"),

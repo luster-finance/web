@@ -3,7 +3,7 @@ import { useEffect } from "react"
 
 import { mountWalletControls } from "#wallet-controls"
 
-import type { ShopPageProps } from "./shop-page"
+import type { ShopPageProps } from "./routes"
 export function LiveControls({
   path,
   cluster,

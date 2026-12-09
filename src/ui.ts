@@ -7,7 +7,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 ) {
   const node = document.createElement(tag)
   for (const [key, value] of Object.entries(props ?? {})) {
-    if (value == null || value === false) continue
+    if (value == null) continue
     if (key === "dataset") Object.assign(node.dataset, value)
     else if (
       (typeof value === "string" || typeof value === "number" || typeof value === "boolean") &&
@@ -18,7 +18,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
         String(value),
       )
     else if (key in node) Reflect.set(node, key, value)
-    else if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+    else if (typeof value === "string" || typeof value === "number" || value === true)
       node.setAttribute(key, String(value))
   }
   const append = (child: Child): void => {

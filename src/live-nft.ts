@@ -15,10 +15,8 @@ import {
   nftMessages,
   summarizeNft,
 } from "./nft.ts"
+import { h, ext, short } from "./ui"
 import {
-  h,
-  ext,
-  short,
   supported,
   type SigningWallet,
   type WalletAccount,

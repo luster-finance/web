@@ -3,6 +3,7 @@
 import { addresses, ensureSchema, rpcClient, runIndex, SIZE } from './indexer.js'
 
 const STALE_MS = 15_000
+const MIN_RUN_GAP_MS = 45_000
 const ALLOWED_METADATA = 'https://testnet.luster.finance/inventory/v3/'
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
@@ -36,7 +37,7 @@ export function indexRun(env, options = {}) {
 }
 
 async function status(db, at) {
-  const rows = (await db.prepare(`SELECT key, value FROM v3_meta WHERE key IN ('indexed_slot','chain_slot','indexed_at','last_error','last_error_at','pool','lease','backlog')`).all()).results ?? []
+  const rows = (await db.prepare(`SELECT key, value FROM v3_meta WHERE key IN ('indexed_slot','chain_slot','indexed_at','last_error','last_error_at','pool','lease','backlog','history_error','history_at','seed')`).all()).results ?? []
   const m = Object.fromEntries(rows.map(r => [r.key, r.value]))
   const indexedAt = m.indexed_at ? Number(m.indexed_at) : null
   const leaseUntil = m.lease ? Number(m.lease.split(':')[0]) : 0
@@ -46,6 +47,9 @@ async function status(db, at) {
     indexedAt, ageMs: indexedAt ? at - indexedAt : null,
     running: leaseUntil > at,
     backlog: m.backlog ? Number(m.backlog) : 0,
+    historyError: m.history_error || null,
+    historyAt: m.history_at ? Number(m.history_at) : null,
+    seed: m.seed ? JSON.parse(m.seed) : null,
     lastError: m.last_error || null,
     lastErrorAt: m.last_error_at ? Number(m.last_error_at) : null,
     pool: m.pool ? JSON.parse(m.pool) : null,
@@ -139,7 +143,9 @@ export async function handleV3(request, env, ctx, at = Date.now()) {
   }
 
   if (route === '/refresh' && request.method === 'POST') {
-    // Runs now when no run holds the lease; otherwise reports the run in progress.
+    // Runs now when no run holds the lease and the index is older than MIN_RUN_GAP_MS; otherwise reports status.
+    // Pages call this when they find the index stale, so the guard keeps RPC use to about one run a minute.
+    if (st.indexedAt && at - st.indexedAt < MIN_RUN_GAP_MS && new URL(request.url).searchParams.get('force') !== '1') return { status: 200, body: { ...base, result: { skipped: 'fresh' }, index: st } }
     let result
     try { result = await indexRun(env) } catch (error) { return { status: 502, body: { ...base, error: 'The index run failed: ' + error.message, code: 'upstream', index: await status(db, Date.now()) } } }
     return { status: 200, body: { ...base, result, index: await status(db, Date.now()) } }

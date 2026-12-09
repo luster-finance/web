@@ -1,4 +1,4 @@
-import { events } from '../v3/api.js'
+import { events, syncIfStale } from '../v3/api.js'
 import { errorBox, freshnessBar, loading, txLink } from '../v3/view.js'
 import { h, pad2, when } from '../ui.js'
 
@@ -15,6 +15,7 @@ export default function activity(main) {
   async function load() {
     try {
       const data = await events({ page, limit: 25 })
+      syncIfStale(data.index, load)
       body.replaceChildren(freshnessBar(data.index, load),
         data.items.length ? h('ol', { className: 'rows' }, data.items.map(e => h('li', {},
           h('span', { className: 'label-md ' + (e.ok ? '' : 'bad') }, e.ok ? KIND[e.kind] ?? e.kind : 'Failed'),

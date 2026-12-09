@@ -1,4 +1,4 @@
-import { inventory } from '../v3/api.js'
+import { inventory, syncIfStale } from '../v3/api.js'
 import { coinCard, countsRow, errorBox, freshnessBar, loading } from '../v3/view.js'
 import { session } from '../privy.js'
 import { h } from '../ui.js'
@@ -24,6 +24,7 @@ export default function home(main) {
   async function load() {
     try {
       const data = await inventory({ limit: 8, status: 'all' })
+      syncIfStale(data.index, load)
       status.replaceChildren(freshnessBar(data.index))
       stats.replaceChildren(countsRow(data.counts, data.index.pool))
       const me = session().wallet?.address

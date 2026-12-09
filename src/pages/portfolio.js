@@ -1,4 +1,4 @@
-import { inventory } from '../v3/api.js'
+import { inventory, syncIfStale } from '../v3/api.js'
 import { addressLink, coinCard, errorBox, freshnessBar, loading, txLink } from '../v3/view.js'
 import { onSession, signIn } from '../privy.js'
 import { h, pad2 } from '../ui.js'
@@ -17,6 +17,7 @@ export default function portfolio(main) {
     body.replaceChildren(loading('Reading the index…'))
     try {
       const data = await inventory({ owner: address, page, limit: 20 })
+      syncIfStale(data.index, load)
       const draws = (() => { try { return JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('luster-v3:') && k.endsWith(address)) ?? ''))?.draws ?? [] } catch { return [] } })()
       body.replaceChildren(
         freshnessBar(data.index, load),

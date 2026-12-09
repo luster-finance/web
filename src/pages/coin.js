@@ -1,4 +1,4 @@
-import { assetBySerial } from '../v3/api.js'
+import { assetBySerial, syncIfStale } from '../v3/api.js'
 import { addressLink, coinImage, errorBox, freshnessBar, holder, loading, trait, txLink } from '../v3/view.js'
 import { session } from '../privy.js'
 import { h, pad2, short, when } from '../ui.js'
@@ -14,6 +14,7 @@ export default function coin(main, { serial }) {
   async function load() {
     try {
       const data = await assetBySerial(serial)
+      syncIfStale(data.index, load)
       const a = data.asset, m = a.metadata, pool = data.pool
       document.title = (m?.name ?? `Coin #${pad2(serial)}`) + ' · Luster Devnet'
       const state = holder(a, data.pool, session().wallet?.address)

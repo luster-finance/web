@@ -194,12 +194,12 @@ export default async function draw(main) {
       const verified = { serial, asset: asset.toBase58(), owner: core?.owner, name: core?.name, uri: core?.uri, replayed, receipt: receipt.toBase58(), randomness: randomness.toBase58(),
         sequence: existing.sequence, requestSig: intent.requestSig, settleSig: settle, before: intent.before, ownerOk: core?.owner === buyer.toBase58(), replayOk: replayed === serial }
       renderResult(verified, null)
-      await refreshIndex().catch(() => {})
+      await refreshIndex({ force: true }).catch(() => {})
       let indexed = settle ? await indexedTx(settle).catch(() => null) : null
       for (let i = 0; settle && !indexed?.indexed && i < 20; i++) {
         busy = 'Waiting for the index to show the transfer…'; render()
         await new Promise(r => setTimeout(r, 3000))
-        await refreshIndex().catch(() => {})
+        await refreshIndex({ force: true }).catch(() => {})
         indexed = await indexedTx(settle).catch(() => null)
       }
       await loadIndex()

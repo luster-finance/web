@@ -33,9 +33,9 @@ function fakeChain() {
     slot, blockTime: 1_800_000_000 + slot, meta: { err: null, logMessages: logs, innerInstructions: [{ index: 0, instructions }], loadedAddresses: { writable: [], readonly: [] } },
     transaction: { message: { accountKeys: keys, instructions: [] } } } })
   chain.seed = () => {
-    const keys = [addr.pool, addr.collection, CORE_PROGRAM, ...addr.assets.slice(0, 2)]
+    const keys = [addr.pool, addr.collection, CORE_PROGRAM, ...addr.assets]
     chain.txs.push(tx(fakeSig('seed'), 900, ['Program log: Instruction: Seed'],
-      [3, 4].map(i => ({ programIdIndex: 2, accounts: [i, 1, 0, 0, 0], data: bs58.encode(Buffer.from([20])) })), keys))
+      addr.assets.map((_, i) => ({ programIdIndex: 2, accounts: [i + 3, 1, 0, 0, 0], data: bs58.encode(Buffer.from([20])) })), keys))
   }
   chain.settle = serial => {
     chain.slot += 10
@@ -149,6 +149,42 @@ describe('index runs', () => {
     expect(inv.index.ageMs).toBeGreaterThan(0)
     expect(inv.counts.inEscrow).toBe(100) // still the last good state, labelled by its slot
     void db
+  })
+  test('state first: owners update even when history reads are rate-limited, and history resumes later', async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const sig = chain.settle(7)
+    const batch = chain.rpc.batch
+    chain.rpc.batch = async calls => { if (calls[0][0] === 'getTransaction') throw new Error('RPC rate limit (429) from x'); return batch(calls) }
+    const r = await run()
+    expect(r.historyError).toContain('429')
+    let inv = await api(env, `/inventory?owner=${buyer}`)
+    expect(inv.items.map(i => i.serial)).toEqual([7]) // owner already current from getMultipleAccounts
+    expect(inv.index.historyError).toContain('429')
+    expect(inv.index.backlog).toBe(1)
+    expect((await api(env, '/tx/' + sig)).indexed).toBe(false)
+    chain.rpc.batch = batch
+    await run()
+    inv = await api(env, '/inventory')
+    expect(inv.index.historyError).toBe(null)
+    expect((await api(env, '/tx/' + sig)).transfers[0]).toMatchObject({ from: addr.pool, to: buyer })
+  })
+  test('history follows at most a few transactions per run', async () => {
+    const { chain, run } = setup()
+    chain.seed()
+    await run()
+    for (const serial of [3, 4, 5, 6, 8, 9]) chain.settle(serial)
+    expect((await run()).backlog).toBe(2)
+    expect((await run()).backlog).toBe(0)
+  })
+  test('POST /refresh does not run again within a minute of the last run', async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const { indexedAt } = (await api(env, '/inventory')).index
+    const r = await handleV3(new Request('http://x/api/v3/refresh', { method: 'POST' }), env, null, indexedAt + 10_000)
+    expect(r.body.result).toEqual({ skipped: 'fresh' })
   })
   test('rejects bad paging and owner input', async () => {
     const { env } = setup()

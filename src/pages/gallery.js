@@ -1,4 +1,4 @@
-import { inventory } from '../v3/api.js'
+import { inventory, syncIfStale } from '../v3/api.js'
 import { coinCard, countsRow, errorBox, freshnessBar, loading } from '../v3/view.js'
 import { session } from '../privy.js'
 import { h } from '../ui.js'
@@ -29,6 +29,7 @@ export default function gallery(main) {
     if (!grid.children.length) grid.replaceChildren(loading('Reading the index…'))
     try {
       const data = await inventory({ page, limit: LIMIT, status: filter })
+      syncIfStale(data.index, load)
       status.replaceChildren(freshnessBar(data.index, load))
       stats.replaceChildren(countsRow(data.counts, data.index.pool))
       const me = session().wallet?.address

@@ -3,14 +3,34 @@ on:
   pull_request:
   push:
     branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: bun install --frozen-lockfile
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run check
+      - run: bun run deploy:dry
+      - run: bunx playwright install --with-deps chromium
+      - name: Verify built Worker routes
+        run: |
+          bun run start --host 127.0.0.1 --port 5179 &
+          for attempt in {1..30}; do
+            curl -fsS http://127.0.0.1:5179/api/pay/config >/dev/null && break
+            sleep 1
+          done
+          BASE_URL=http://127.0.0.1:5179 bun run test:e2e

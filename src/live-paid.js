@@ -120,6 +120,10 @@ export function mountLivePaid(cluster, slots) {
     if (!offer) return h('div', { className: 'quote' }, h('p', { className: 'muted' }, 'CoinGecko から値段と流動性を取得しています…'))
     const d = offer.display
     const verdict = d.liquidity
+    const verdictBox = h('div', { className: 'verdict' },
+      h('p', { className: 'verdict-title' }, verdict.title),
+      h('ul', {}, verdict.reasons.map(text => h('li', {}, text))))
+    verdictBox.dataset.level = verdict.level
     return h('section', { className: 'quote' + (loadingOffer ? ' stale' : ''), ariaLabel: '見積り' },
       d.source === 'mock' ? h('p', { className: 'mock' }, 'モック価格です（CoinGecko の実データではありません）。') : '',
       h('p', { className: 'eyebrow' }, `¥${d.ticketJpy.toLocaleString('ja-JP')} の券 1枚`),
@@ -128,9 +132,7 @@ export function mountLivePaid(cluster, slots) {
         h('div', {}, h('dt', {}, '1 ' + d.token.symbol), h('dd', {}, yen(d.priceJpy), h('small', {}, ' 取引所全体の値段'))),
         h('div', {}, h('dt', {}, 'Solana 上'), h('dd', {}, yen(d.onchainPriceJpy), h('small', {}, ` 差 ${(d.divergence * 100).toFixed(1)}%`))),
         h('div', {}, h('dt', {}, '24時間'), h('dd', {}, `${d.change24h >= 0 ? '+' : ''}${d.change24h.toFixed(1)}%`))),
-      h('div', { className: 'verdict', dataset: { level: verdict.level } },
-        h('p', { className: 'verdict-title' }, verdict.title),
-        h('ul', {}, verdict.reasons.map(text => h('li', {}, text)))),
+      verdictBox,
       d.pools.length ? h('details', { className: 'pools' }, h('summary', {}, `主な取引の場（上位${d.pools.length}つ）`),
         h('ul', {}, d.pools.map(p => h('li', {}, h('span', {}, `${p.name}`), h('small', {}, p.dex), h('b', {}, usd(p.reserveUsd)))))) : '',
       h('p', { className: 'attribution' }, 'Price data by ', ext('https://www.coingecko.com' + utm, 'CoinGecko'),

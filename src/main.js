@@ -2,9 +2,10 @@ import { clusters, coins, serialOf } from './catalog.js'
 import './style.css'
 
 const url = new URL(location.href)
-const cluster = url.searchParams.get('cluster') === 'devnet' ? 'devnet' : 'testnet'
+// Devnet is the default for sales demos; ?cluster=testnet stays available and shows its own state.
+const cluster = url.searchParams.get('cluster') === 'testnet' ? 'testnet' : 'devnet'
 const network = clusters[cluster]
-const suffix = cluster === 'devnet' ? '?cluster=devnet' : ''
+const suffix = cluster === 'testnet' ? '?cluster=testnet' : ''
 const href = path => path + suffix
 const path = url.pathname.replace(/\/$/, '') || '/'
 const isShop = path === '/' || path === '/shop'
@@ -45,7 +46,7 @@ ${link('/', '<img src="/images/luster.svg" alt="Luster" width="130" height="24">
 <span class="network"><i></i>${network.label}</span></div></header>
 <main id="content">${isShop ? gacha() : isDemo ? records() : coin ? detail(coin) : `<h1>${title}</h1>${link('/shop', 'ガチャに戻る')}`}</main>
 <footer><div class="footer-in"><div><b>Luster</b><p>架空のコインを使った無料のテスト環境です。代金の受け取り、現物の保管・配送、買い戻しは行いません。</p></div>
-<div class="cluster-links" aria-label="接続先"><span>接続先</span><a href="${path}" ${cluster==='testnet'?'aria-current="true"':''}>Testnet</a><a href="${path}?cluster=devnet" ${cluster==='devnet'?'aria-current="true"':''}>Devnet</a></div></div></footer>`
+<div class="cluster-links" aria-label="接続先"><span>接続先</span><a href="${path}" ${cluster==='devnet'?'aria-current="true"':''}>Devnet</a><a href="${path}?cluster=testnet" ${cluster==='testnet'?'aria-current="true"':''}>Testnet</a></div></div></footer>`
 
 const slot = id => document.getElementById(id)
 if (isShop || isDemo || coin) {

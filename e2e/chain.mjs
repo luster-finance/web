@@ -4,7 +4,7 @@ import { decodeInventory, drawInstruction, initializeInstruction, inventoryAddre
 import config from '../src/contracts/clusters.json' with { type: 'json' }
 
 export const LOCAL_RPC = 'http://127.0.0.1:18899'
-export const programId = new PublicKey(config.testnet.programId)
+export const programId = new PublicKey(config.devnet.programId)
 export const connection = new Connection(LOCAL_RPC, 'confirmed')
 
 export async function fund(...keys) {

@@ -3,10 +3,11 @@ import { expect, test } from '@playwright/test'
 import { Keypair } from '@solana/web3.js'
 import { injectWallet } from './wallet.mjs'
 
-// Live check of a deployed site: BASE_URL=https://testnet.luster.finance LIVE_CLUSTER=devnet LIVE_KEYPAIR=<test-only key json>.
+// Live check of a deployed site: BASE_URL=https://testnet.luster.finance [LIVE_CLUSTER=testnet] LIVE_KEYPAIR=<test-only key json>.
+// The bare URL is Devnet; LIVE_CLUSTER=testnet opens ?cluster=testnet.
 // LIVE_DRAW=1 spends one coin of the shared demo inventory, so only the desktop project draws.
-const cluster = process.env.LIVE_CLUSTER ?? 'testnet'
-const query = cluster === 'devnet' ? '?cluster=devnet' : ''
+const cluster = process.env.LIVE_CLUSTER ?? 'devnet'
+const query = cluster === 'testnet' ? '?cluster=testnet' : ''
 test.skip(!process.env.BASE_URL, 'set BASE_URL to run the live suite')
 const shot = (page, name) => page.screenshot({ path: `shots/live-${cluster}-${test.info().project.name}-${name}.png`, fullPage: true })
 

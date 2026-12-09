@@ -37,6 +37,8 @@ test('shows the candidates and remaining count, then draws one whole coin into t
   await expect(result).toContainText(/LUS-DEMO-0\d\d/)
   await expect(page.locator('.figure b')).toHaveText(String(before.remaining - 1))
   await expect(page.locator('#mine li')).toHaveCount(1)
+  await expect(page.locator('.network')).toHaveText('Solana Devnet')
+  await expect(result.getByRole('link')).toHaveAttribute('href', /\?cluster=devnet$/)
   const after = await inventory()
   const mine = after.assignments.filter(a => a.recipient === me.publicKey.toBase58())
   expect(mine).toHaveLength(1)

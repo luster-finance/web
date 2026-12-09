@@ -13,3 +13,6 @@ playwright-report/
 .vinext/
 .dev.vars*
 *.tsbuildinfo
+.local/
+e2e/.*.tmp.mjs
+docs/screenshots/lus-36/

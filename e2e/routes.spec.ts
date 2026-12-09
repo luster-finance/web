@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test"
 
 test("deep links render the selected design, series and cluster", async ({ page }) => {
   await page.goto("/shop/owl?cluster=testnet&series=v1")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("梟の銀貨")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Owl")
   await expect(
-    page.getByRole("link", { name: "ガチャに戻る", exact: false }).first(),
+    page.getByRole("link", { name: "Back to the draw", exact: false }).first(),
   ).toHaveAttribute("href", "/shop?cluster=testnet&series=v1")
   await page.goto("/pay")
   await expect(page.locator("input[value=sol]")).toBeChecked()
@@ -41,4 +41,18 @@ test("public metadata, images and uncached payment responses share one origin", 
   const wrongMethod = await request.get("/api/pay/quote")
   expect(wrongMethod.status()).toBe(404)
   expect(await wrongMethod.json()).toEqual({ error: "Not found" })
+})
+
+test("opens the indexed gallery and free draw from the V3 home", async ({ page, request }) => {
+  await page.goto("/?signer=injected")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One coin per draw.")
+  await page.getByRole("link", { name: "Browse all 100" }).click()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The gallery")
+  await page.getByRole("button", { name: "In escrow", exact: true }).click()
+  await expect(page).toHaveURL(/status=escrow/)
+  await page.goto("/draw?signer=injected")
+  await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
+  const inventory = await request.get("/api/v3/inventory?limit=1")
+  expect(inventory.status()).toBe(200)
+  expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
 })

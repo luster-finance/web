@@ -108,7 +108,7 @@ describe("liquidity check", () => {
   test("deep, steady markets are fine", () => {
     const verdict = assessLiquidity(deep)
     expect(verdict.level).toBe("ok")
-    expect(verdict.reasons[0]).toContain("ほとんど動きません")
+    expect(verdict.reasons[0]).toContain("barely moves the price")
   })
   test("thin or jumpy markets get a caution with the reason", () => {
     expect(
@@ -182,7 +182,7 @@ describe("quote service", () => {
         () => null,
         (error: Error) => error,
       ),
-    ).toHaveProperty("message", expect.stringContaining("トークン"))
+    ).toHaveProperty("message", expect.stringContaining("token"))
     expect(
       await quote(env, { token: "sol", cluster: "testnet" }).then(
         () => null,
@@ -194,7 +194,7 @@ describe("quote service", () => {
         () => null,
         (error: Error) => error,
       ),
-    ).toHaveProperty("message", expect.stringContaining("アドレス"))
+    ).toHaveProperty("message", expect.stringContaining("address"))
   })
 })
 
@@ -206,7 +206,7 @@ describe("CoinGecko client", () => {
   test("without a key it explains what is missing instead of calling out", () => {
     expect(() => coingeckoClient({})).toThrow(ConfigError)
     expect(() => coingeckoClient({ COINGECKO_API_KEY: "x", COINGECKO_PLAN: "free" })).toThrow(
-      "demo か pro",
+      "demo or pro",
     )
   })
   test("uses the demo or pro host and header for the plan", async () => {
@@ -296,7 +296,7 @@ describe("CoinGecko client", () => {
           () => null,
           (error: Error) => error,
         ),
-    ).toHaveProperty("message", expect.stringContaining("上限"))
+    ).toHaveProperty("message", expect.stringContaining("rate limit"))
   })
   test("turns rate limits and bad keys into readable errors", async () => {
     priceCache.clear()
@@ -316,7 +316,7 @@ describe("CoinGecko client", () => {
           () => null,
           (error: Error) => error,
         ),
-    ).toHaveProperty("message", expect.stringContaining("API キー"))
+    ).toHaveProperty("message", expect.stringContaining("API key"))
   })
 })
 

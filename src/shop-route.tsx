@@ -1,7 +1,7 @@
 import { ShopPage, pageTitle } from "./shop-page"
 
 export type Query = Promise<Record<string, string | string[] | undefined>>
-export const metadataFor = (path: string) => ({ title: pageTitle(path) + " | Luster" })
+export const metadataFor = (path: string) => ({ title: pageTitle(path) + " · Luster Devnet" })
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
 
 export async function shopRoute(path: string, searchParams: Query) {

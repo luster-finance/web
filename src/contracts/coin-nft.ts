@@ -173,6 +173,13 @@ export function paidDrawAddresses(buyer: PublicKey, requestId: Uint8Array) {
   return { receipt, asset: pda(Buffer.from("asset"), receipt.toBuffer()) }
 }
 
+export type SignedQuote = {
+  quote: Uint8Array
+  signature: Uint8Array
+  quoteSigner: PublicKey
+  tokenProgram?: PublicKey
+}
+
 export function associatedTokenAddress(owner: PublicKey, mint: PublicKey, tokenProgram: PublicKey) {
   return PublicKey.findProgramAddressSync(
     [owner.toBuffer(), tokenProgram.toBuffer(), mint.toBuffer()],
@@ -276,12 +283,7 @@ export async function readPaidConfig(connection: Connection) {
  */
 export async function drawPaidInstructions(
   connection: Connection,
-  {
-    quote,
-    signature,
-    quoteSigner,
-    tokenProgram,
-  }: { quote: Uint8Array; signature: Uint8Array; quoteSigner: PublicKey; tokenProgram?: PublicKey },
+  { quote, signature, quoteSigner, tokenProgram }: SignedQuote,
 ) {
   const q = decodeQuote(quote)
   const verify = Ed25519Program.createInstructionWithPublicKey({

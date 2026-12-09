@@ -38,7 +38,7 @@ const art = (coin: Coin) =>
     { className: "art " + coin.theme },
     h("img", {
       src: `/images/stream-${coin.id}.webp`,
-      alt: coin.motif + "の架空コイン",
+      alt: `Illustrative photo of the ${coin.english} fictional coin`,
       width: 512,
       height: 512,
     }),
@@ -105,17 +105,17 @@ export function mountLive(cluster: Cluster, slots: Slots) {
   }
 
   function counter() {
-    if (state === "loading") return h("p", { className: "count muted" }, "残数を読み込み中…")
+    if (state === "loading") return h("p", { className: "count muted" }, "Loading the count…")
     if (state === "offline")
       return h(
         "p",
         { className: "count muted" },
-        `${config.label} に接続できませんでした。`,
-        h("button", { type: "button", className: "ghost", onclick: refresh }, "再読み込み"),
+        `Could not reach ${config.label}.`,
+        h("button", { type: "button", className: "ghost", onclick: refresh }, "Reload"),
       )
     if (state === "unprepared")
-      return h("p", { className: "count muted" }, `${config.label} ではガチャを準備中です。`)
-    if (!view) return h("p", {}, "残数を読み込み中…")
+      return h("p", { className: "count muted" }, `The draw is not set up on ${config.label} yet.`)
+    if (!view) return h("p", {}, "Loading the count…")
     const pct = Math.round((view.remaining / view.total) * 100)
     return h(
       "div",
@@ -125,15 +125,15 @@ export function mountLive(cluster: Cluster, slots: Slots) {
         "p",
         { className: "figure" },
         view.soldOut
-          ? "完売"
-          : h("span", {}, h("b", {}, String(view.remaining)), ` / ${view.total}枚`),
+          ? "Sold out"
+          : h("span", {}, h("b", {}, String(view.remaining)), ` of ${view.total} left`),
       ),
       h(
         "div",
         {
           className: "meter",
           role: "meter",
-          ariaLabel: "残数",
+          ariaLabel: "Coins left",
           ariaValueMin: 0,
           ariaValueMax: view.total,
           ariaValueNow: view.remaining,
@@ -153,34 +153,34 @@ export function mountLive(cluster: Cluster, slots: Slots) {
           h(
             "p",
             { className: "hint" },
-            `引くには ${config.label} に対応したウォレット（Phantom・Solflare・Backpack など）をこのブラウザで開いてください。`,
+            `To draw, open a wallet that supports ${config.label} (Phantom, Solflare, Backpack…) in this browser.`,
           ),
         )
         return box
       }
       const select = h(
         "select",
-        { ariaLabel: "使用するウォレット" },
+        { ariaLabel: "Wallet to use" },
         wallets.map((w, i) => new Option(w.name, String(i))),
       )
       if (wallets.length > 1) box.append(select)
-      box.append(action("ウォレットを接続", () => connect(wallets[Number(select.value)])))
+      box.append(action("Connect wallet", () => connect(wallets[Number(select.value)])))
       return box
     }
     if (store.pending) {
       box.append(
-        action("取引の状態を確認", reconcile),
-        ext(explorer(cluster, "tx", store.pending.sig), "送信した取引を見る"),
+        action("Check the transaction", reconcile),
+        ext(explorer(cluster, "tx", store.pending.sig), "View the sent transaction"),
       )
       return box
     }
     if (view.soldOut) {
-      box.append(h("button", { type: "button", disabled: true }, "完売しました"))
+      box.append(h("button", { type: "button", disabled: true }, "Sold out"))
       return box
     }
     box.append(
       action(
-        result || store.draws?.length ? "もう1回 無料で引く" : "無料で1回引く",
+        result || store.draws?.length ? "Draw again for free" : "Draw once for free",
         draw,
         "primary",
       ),
@@ -192,9 +192,9 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     const status = h(
       "p",
       { className: "wallet-status", role: "status" },
-      busy ? busy : (notice?.text ?? (account ? "接続中 " + short(account.address) : "")),
+      busy ? busy : (notice?.text ?? (account ? "Connected " + short(account.address) : "")),
     )
-    if (notice?.kind === "noFunds") status.append(" ", ext(faucet, "テストSOLを受け取る"))
+    if (notice?.kind === "noFunds") status.append(" ", ext(faucet, "Get test SOL"))
     if (notice?.tone) status.dataset.tone = notice.tone
     slots.machine?.replaceChildren(counter(), controls(), status, result ? resultCard(result) : "")
   }
@@ -203,19 +203,19 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     const design = coinOf(coin)!
     return h(
       "section",
-      { className: "result", ariaLabel: "抽選結果" },
+      { className: "result", ariaLabel: "Draw result" },
       h("div", { className: "plate" }, art(design)),
       h(
         "div",
         {},
         h("p", { className: "eyebrow" }, `DRAW No.${draw} · WHOLE COIN`),
-        h("h3", {}, design.name, " を1枚"),
+        h("h3", {}, "One ", design.name),
         h(
           "p",
           {},
-          `シリアル ${serialOf(coin)} の架空コインが、丸ごと1枚このウォレットに割り当てられました。`,
+          `The whole fictional coin with serial ${serialOf(coin)} is now assigned to this wallet.`,
         ),
-        ext(explorer(cluster, "tx", sig), "Explorerで抽選の取引を見る"),
+        ext(explorer(cluster, "tx", sig), "View the draw on Explorer"),
       ),
     )
   }
@@ -246,8 +246,8 @@ export function mountLive(cluster: Cluster, slots: Slots) {
               "p",
               { className: "left" + (remaining ? "" : " none") },
               remaining
-                ? h("span", {}, "残り ", h("b", {}, String(remaining)), ` / ${total}`)
-                : "完売",
+                ? h("span", {}, h("b", {}, String(remaining)), ` of ${total} left`)
+                : "Sold out",
             ),
           ),
         ),
@@ -259,8 +259,8 @@ export function mountLive(cluster: Cluster, slots: Slots) {
           "p",
           { className: "muted" },
           state === "loading"
-            ? "封入候補を読み込み中…"
-            : "在庫を読み込めると、図案ごとの残数を表示します。",
+            ? "Loading the designs…"
+            : "Counts per design appear once the stock loads.",
         ),
       )
   }
@@ -273,7 +273,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
       h("span", { className: "no" }, "#" + item.draw),
       h("span", { className: "what" }, h("b", {}, item.design!.name), h("small", {}, item.serial)),
       withRecipient ? h("code", {}, short(item.recipient)) : "",
-      sig ? ext(explorer(cluster, "tx", sig), "取引") : "",
+      sig ? ext(explorer(cluster, "tx", sig), "Transaction") : "",
     )
   }
 
@@ -282,11 +282,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     if (!box) return
     if (!account)
       return box.replaceChildren(
-        h(
-          "p",
-          { className: "muted" },
-          "ウォレットを接続すると、このウォレットが引いたコインを表示します。",
-        ),
+        h("p", { className: "muted" }, "Connect a wallet to see the coins it drew."),
       )
     const mine = view ? drawsOf(view, account.address) : []
     box.replaceChildren(
@@ -296,7 +292,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
             { className: "draws" },
             mine.map((item) => drawRow(item, false)),
           )
-        : h("p", { className: "muted" }, "まだ引いたコインはありません。"),
+        : h("p", { className: "muted" }, "No coins drawn yet."),
     )
   }
 
@@ -308,16 +304,16 @@ export function mountLive(cluster: Cluster, slots: Slots) {
       { className: "accounts" },
       ext(
         explorer(cluster, "address", inventory.toBase58()),
-        "在庫アカウント " + short(inventory.toBase58()),
+        "Inventory account " + short(inventory.toBase58()),
       ),
-      ext(explorer(cluster, "address", config.programId), "プログラム " + short(config.programId)),
+      ext(explorer(cluster, "address", config.programId), "Program " + short(config.programId)),
       config.deployment?.deploySignature
-        ? ext(explorer(cluster, "tx", config.deployment.deploySignature), "プログラム配置の取引")
+        ? ext(explorer(cluster, "tx", config.deployment.deploySignature), "Program deployment")
         : "",
       config.deployment?.initializeSignature
         ? ext(
             explorer(cluster, "tx", config.deployment.initializeSignature),
-            "在庫32枚の初期化の取引",
+            "Initialization of the 32-coin stock",
           )
         : "",
     )
@@ -327,9 +323,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
         h(
           "p",
           { className: "muted" },
-          state === "loading"
-            ? "記録を読み込み中…"
-            : `${config.label} の抽選記録はまだありません。`,
+          state === "loading" ? "Loading records…" : `No draws recorded on ${config.label} yet.`,
         ),
       )
     const sigs = h("ul", { className: "sigs" })
@@ -341,8 +335,8 @@ export function mountLive(cluster: Cluster, slots: Slots) {
             { className: "draws" },
             view.draws.map((item) => drawRow(item, true)),
           )
-        : h("p", { className: "muted" }, "まだ誰も引いていません。"),
-      h("h3", {}, "最近の取引"),
+        : h("p", { className: "muted" }, "Nobody has drawn yet."),
+      h("h3", {}, "Recent transactions"),
       sigs,
     )
     try {
@@ -353,15 +347,15 @@ export function mountLive(cluster: Cluster, slots: Slots) {
             "li",
             {},
             ext(explorer(cluster, "tx", item.signature), short(item.signature)),
-            h("span", { className: item.err ? "bad" : "ok" }, item.err ? "失敗" : "成功"),
+            h("span", { className: item.err ? "bad" : "ok" }, item.err ? "Failed" : "Succeeded"),
             item.blockTime
-              ? h("time", {}, new Date(item.blockTime * 1000).toLocaleString("ja-JP"))
+              ? h("time", {}, new Date(item.blockTime * 1000).toLocaleString("en-US"))
               : "",
           ),
         ),
       )
     } catch {
-      sigs.replaceChildren(h("li", { className: "muted" }, "取引一覧を取得できませんでした。"))
+      sigs.replaceChildren(h("li", { className: "muted" }, "Could not load the transaction list."))
     }
   }
 
@@ -370,10 +364,10 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     if (!coin) return
     const line = view?.lineup.find((item) => item.coin.id === coin.dataset.coin)
     coin.textContent = !line
-      ? "残数を読み込み中…"
+      ? "Loading the count…"
       : line.remaining
-        ? `封入 ${line.total}枚のうち 残り ${line.remaining}枚`
-        : `封入 ${line.total}枚すべてが引かれました（完売）`
+        ? `${line.remaining} of ${line.total} left`
+        : `All ${line.total} drawn (sold out)`
   }
 
   function action(label: string, run: () => void | Promise<unknown>, cls = "") {
@@ -386,7 +380,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
         onclick: async () => {
           if (busy) return
           notice = null
-          busy = label === "ウォレットを接続" ? "接続中…" : "処理中…"
+          busy = label === "Connect wallet" ? "Connecting…" : "Working…"
           render()
           try {
             await run()
@@ -397,8 +391,8 @@ export function mountLive(cluster: Cluster, slots: Slots) {
               tone: "warn",
               text: kind
                 ? messages[kind]
-                : "処理を完了できませんでした。" +
-                  (errorDetails(error).message ? `（${errorDetails(error).message}）` : ""),
+                : "Could not finish." +
+                  (errorDetails(error).message ? ` (${errorDetails(error).message})` : ""),
             }
           } finally {
             busy = false
@@ -415,7 +409,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     const candidate = accounts.find(
       (a) => a.chains.includes(chain) && a.features.includes("solana:signTransaction"),
     )
-    if (!candidate) throw new Error(config.label + " のアカウントを選択してください。")
+    if (!candidate) throw new Error("Choose a " + config.label + " account.")
     wallet = choice
     account = candidate
     key = ["luster-gacha-v1", cluster, config.programId, candidate.address].join(":")
@@ -436,7 +430,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     await refresh()
     if (!found)
       found = view && drawsOf(view, account.address).find((item) => item.draw === pending.count + 1)
-    if (!found) throw new Error("抽選結果を読み取れませんでした。抽選記録で確認してください。")
+    if (!found) throw new Error("Could not read the draw result. Check the draw records.")
     result = { draw: found.draw, coin: found.coin, sig: pending.sig }
     store.draws = [
       ...(store.draws ?? []).filter((d) => d.draw !== found.draw),
@@ -444,7 +438,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     ]
     delete store.pending
     remember()
-    notice = { text: `第${found.draw}回の抽選を確認しました。`, tone: "ok" }
+    notice = { text: `Draw no. ${found.draw} is confirmed.`, tone: "ok" }
   }
 
   async function settleFailure(before: { count: number }) {
@@ -470,7 +464,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
       notice = { kind: "expired", tone: "warn", text: messages.expired }
       return refresh()
     }
-    notice = { text: "送信した取引の確認を待っています。しばらくしてから状態を確認してください。" }
+    notice = { text: "Waiting for the sent transaction to confirm. Check its status in a moment." }
   }
 
   // Polls instead of subscribing, so confirmation does not depend on the RPC websocket staying up.
@@ -495,9 +489,9 @@ export function mountLive(cluster: Cluster, slots: Slots) {
 
   async function draw() {
     if ((await connection.getGenesisHash()) !== config.genesisHash)
-      throw new Error("RPCのクラスタが一致しません。")
+      throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
-      throw new Error("ウォレットのアカウントが変わりました。ページを再読み込みしてください。")
+      throw new Error("The wallet account changed. Reload the page.")
     await refresh()
     if (!view || view.soldOut) return
     const before = { count: view.count }
@@ -506,7 +500,7 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
       drawInstruction(programId, payer, before.count),
     )
-    busy = "ウォレットで取引を確認してください…"
+    busy = "Confirm the transaction in your wallet…"
     render()
     const [signed] = await wallet.features["solana:signTransaction"].signTransaction({
       account,
@@ -515,12 +509,12 @@ export function mountLive(cluster: Cluster, slots: Slots) {
     })
     const back = Transaction.from(signed.signedTransaction)
     if (!back.serializeMessage().equals(tx.serializeMessage()) || !back.verifySignatures())
-      throw new Error("ウォレットの署名内容を確認できません。")
+      throw new Error("Could not verify the wallet signature.")
     const pending = { sig: bs58.encode(back.signature!), count: before.count, lastValidBlockHeight }
     // Saved before sending: after a reload the same signature is checked, never re-signed, so one draw cannot pay out twice.
     store.pending = pending
     remember()
-    busy = "抽選中…チェーンの確認を待っています。"
+    busy = "Drawing… waiting for the chain to confirm."
     render()
     try {
       await connection.sendRawTransaction(signed.signedTransaction, {

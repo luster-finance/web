@@ -57,9 +57,9 @@ export function coingeckoClient(
 ) {
   const plan = (env.COINGECKO_PLAN || "demo").toLowerCase()
   if (plan !== "demo" && plan !== "pro")
-    throw new ConfigError(`COINGECKO_PLAN は demo か pro にしてください（今は "${plan}"）。`)
+    throw new ConfigError(`COINGECKO_PLAN must be demo or pro (it is "${plan}").`)
   if (!env.COINGECKO_API_KEY)
-    throw new ConfigError("COINGECKO_API_KEY が設定されていないため、価格を取得できません。")
+    throw new ConfigError("COINGECKO_API_KEY is not set, so prices cannot be fetched.")
   const { base, header } = PLANS[plan]
   const apiKey = env.COINGECKO_API_KEY
 
@@ -73,11 +73,11 @@ export function coingeckoClient(
       if (response.status === 429 && hit && now() - hit.at < staleMs) return hit.body as T
       const reason =
         response.status === 401 || response.status === 403
-          ? "API キーが無効か、プランが合っていません"
+          ? "the API key is invalid or on the wrong plan"
           : response.status === 429
-            ? "呼び出し回数の上限に達しました"
+            ? "the rate limit was reached"
             : `HTTP ${response.status}`
-      throw new UpstreamError(`CoinGecko から取得できませんでした（${reason}）。`, response.status)
+      throw new UpstreamError(`Could not fetch from CoinGecko (${reason}).`, response.status)
     }
     const body = await response.json()
     priceCache.set(plan + path, { at: now(), body })
@@ -93,7 +93,7 @@ export function coingeckoClient(
       )
       const row = body?.[coingeckoId]
       if (!(row?.jpy > 0) || !(row?.usd > 0))
-        throw new UpstreamError("CoinGecko に円建ての価格がありません。")
+        throw new UpstreamError("CoinGecko has no yen price for this token.")
       return {
         jpy: row.jpy,
         usd: row.usd,
@@ -109,7 +109,7 @@ export function coingeckoClient(
       const pick = (field: string) =>
         Number(attrs[field]?.[mint] ?? attrs[field]?.[`solana:${mint}`])
       const usd = pick("token_prices")
-      if (!(usd > 0)) throw new UpstreamError("CoinGecko に Solana 上の価格がありません。")
+      if (!(usd > 0)) throw new UpstreamError("CoinGecko has no Solana DEX price for this token.")
       return {
         usd,
         totalReserveUsd: pick("total_reserve_in_usd") || 0,

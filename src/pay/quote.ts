@@ -161,38 +161,38 @@ export function assessLiquidity({
   const top = pools?.[0]
   if (!top || !(totalReserveUsd >= LIQUIDITY.minReserve)) {
     level = "stop"
-    reasons.push("売り買いできる量がとても少なく、表示の値段が当てになりません。")
+    reasons.push("There is very little to trade against, so the shown price cannot be trusted.")
   } else if (ticketUsd / top.reserveUsd > LIQUIDITY.maxShareOfTopPool) {
     level = "stop"
-    reasons.push("このお支払い額に対して取引の場が小さく、払うだけで値段が動いてしまいます。")
+    reasons.push("The pools are small for this payment: paying alone would move the price.")
   }
   if (Number.isFinite(divergence) && Math.abs(divergence) > LIQUIDITY.maxDivergence) {
     level = "stop"
     reasons.push(
-      `取引所全体の値段と Solana 上の値段が ${pct(Math.abs(divergence) * 100)}% 食い違っています。`,
+      `The market price and the Solana DEX price disagree by ${pct(Math.abs(divergence) * 100)}%.`,
     )
   }
   if (level !== "stop") {
     if (totalReserveUsd < LIQUIDITY.thinReserve || volume24hUsd < LIQUIDITY.thinVolume) {
       level = "caution"
       reasons.push(
-        `取引が少なめです（取引の場の合計 約$${usdShort(totalReserveUsd)}・24時間の取引 約$${usdShort(volume24hUsd ?? 0)}）。値段が急に動くことがあります。`,
+        `Trading is thin (about $${usdShort(totalReserveUsd)} in pools, about $${usdShort(volume24hUsd ?? 0)} traded in 24h), so the price can jump.`,
       )
     }
     if (Math.abs(change24h ?? 0) > LIQUIDITY.bigMove) {
       level = "caution"
-      reasons.push(`この24時間で値段が ${pct(change24h)}% 動いています。`)
+      reasons.push(`The price moved ${pct(change24h)}% in the last 24 hours.`)
     }
   }
   if (level === "ok") {
     reasons.push(
-      `Solana 上に約$${usdShort(totalReserveUsd)}分の取引の場があり、24時間で約$${usdShort(volume24hUsd ?? 0)}の取引があります。このお支払い額なら値段はほとんど動きません。`,
+      `Solana pools hold about $${usdShort(totalReserveUsd)} and traded about $${usdShort(volume24hUsd ?? 0)} in 24h. A payment this size barely moves the price.`,
     )
   }
   const title = {
-    ok: "このトークンで払って大丈夫です",
-    caution: "払えますが、注意してください",
-    stop: "このトークンでは払えません",
+    ok: "Safe to pay with this token",
+    caution: "You can pay, but take care",
+    stop: "You cannot pay with this token",
   }[level]
   return { level, title, reasons }
 }

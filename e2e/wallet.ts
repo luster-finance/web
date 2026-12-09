@@ -1,12 +1,14 @@
 // Injects a Wallet Standard wallet backed by a test keypair held by the test runner.
+import { ed25519 } from "@noble/curves/ed25519"
 import type { Page } from "@playwright/test"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
 declare global {
   interface Window {
+    __lusterTestSignMessage(base64: string): Promise<string>
     __lusterTestSign(base64: string): Promise<string>
   }
 }
-import { type Keypair, Transaction } from "@solana/web3.js"
+import { type Keypair, Transaction, VersionedTransaction } from "@solana/web3.js"
 
 export async function injectWallet(
   page: Page,
@@ -15,10 +17,22 @@ export async function injectWallet(
 ) {
   await page.exposeFunction("__lusterTestSign", async (base64: string) => {
     if (beforeSign) await beforeSign()
-    const tx = Transaction.from(Buffer.from(base64, "base64"))
-    tx.partialSign(key)
-    return tx.serialize({ requireAllSignatures: false }).toString("base64")
+    const bytes = Buffer.from(base64, "base64")
+    try {
+      const tx = Transaction.from(bytes)
+      tx.partialSign(key)
+      return tx.serialize({ requireAllSignatures: false }).toString("base64")
+    } catch {
+      const tx = VersionedTransaction.deserialize(bytes)
+      tx.sign([key])
+      return Buffer.from(tx.serialize()).toString("base64")
+    }
   })
+  await page.exposeFunction("__lusterTestSignMessage", (base64: string) =>
+    Buffer.from(ed25519.sign(Buffer.from(base64, "base64"), key.secretKey.slice(0, 32))).toString(
+      "base64",
+    ),
+  )
   await page.addInitScript(
     ({ address, bytes }) => {
       const chains = ["solana:testnet", "solana:devnet"] as const
@@ -27,7 +41,7 @@ export async function injectWallet(
           address,
           publicKey: new Uint8Array(bytes),
           chains,
-          features: ["solana:signTransaction"] as const,
+          features: ["solana:signTransaction", "solana:signMessage"] as const,
         },
       ]
       const toB64 = (u8: Uint8Array) => btoa(Array.from(u8, (c) => String.fromCharCode(c)).join(""))
@@ -41,9 +55,19 @@ export async function injectWallet(
         features: {
           "standard:connect": { version: "1.0.0", connect: async () => ({ accounts }) },
           "standard:events": { version: "1.0.0", on: () => () => {} },
+          "solana:signMessage": {
+            version: "1.0.0",
+            signMessage: (...inputs: { message: Uint8Array }[]) =>
+              Promise.all(
+                inputs.map(async ({ message }) => ({
+                  signedMessage: message,
+                  signature: fromB64(await window.__lusterTestSignMessage(toB64(message))),
+                })),
+              ),
+          },
           "solana:signTransaction": {
             version: "1.0.0",
-            supportedTransactionVersions: ["legacy"],
+            supportedTransactionVersions: ["legacy", 0],
             signTransaction: (...inputs: { transaction: Uint8Array }[]) =>
               Promise.all(
                 inputs.map(async (input) => ({

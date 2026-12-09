@@ -1,12 +1,26 @@
 # web
 
+## Edition V3: 100 pre-minted coins, drawn whole (LUS-36)
+
+`/` · `/coins` · `/coins/NN` · `/draw` · `/portfolio` · `/activity` on https://testnet.luster.finance (Solana Devnet). The whole UI is in English and follows the Luster design system (`luster-finance/lp` `docs/DESIGN.md`: Newsreader, Geist and Geist Mono; Limestone, Ink and Luster Gold; pill controls, 16px cards).
+
+- **Collection**: 100 Metaplex Core assets in `hMA9o44FaF1ZGfzDxFtkRXxnF2CqbLnNemVvKxx42Tr`, pre-minted into the escrow (pool PDA) `EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr` of program `23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf`. Metadata: `public/inventory/v3/` (schema in `docs/inventory-v3.md`). Client and IDL are copied from contracts (`src/contracts/inventory-draw.ts`, `src/contracts/idl/inventory_draw.json`).
+- **Draw** (`src/edition/draw.ts`): sign one `request` transaction (receipt PDA keyed by wallet and a 16-byte request ID saved before signing, ORAO VRF request). Once ORAO answers, the page settles the FIFO queue head with `nextSettlement` until its own receipt has a serial. It then replays `selectSerial` from the ORAO output, reads the Core owner on chain and waits for the index to record the transfer. A reload resumes the same draw; a retry never requests twice.
+- **Index** (`worker/v3/`): an event-backed, persistent index in Cloudflare D1 (`INDEX_DB`). Each run re-reads all 100 asset accounts and the pool, so ownership and escrow availability equal chain state at the reported slot, then pulls new signatures for the pool and the collection from saved cursors and stores every transaction as an event and every Core transfer with its previous owner. In production it runs on a one-minute cron and on `POST /api/v3/refresh`; pages call that endpoint when the index is over a minute old, and the server allows about one run a minute. Plain reads never start a run in production (only `bun run dev`, which has no cron, starts one from a stale read). One run at a time (D1 lease). The owner read is one `getMultipleAccounts` call committed on its own; history follows at most 4 transactions per run, so a rate-limited history read never holds back ownership. Every API answer carries the index slot, age, history backlog, history and run errors, and the pages show them. Production needs `V3_RPC_URLS` (Cloudflare secret, comma-separated, tried in order): `api.devnet.solana.com` and `devnet.rpcpool.com` refuse Cloudflare Workers, and keyless OnFinality rate-limits cron runs.
+  - `GET /api/v3/inventory?page&limit&status=all|escrow|claimed&owner=` · `GET /api/v3/assets/:serial` (with ownership history) · `GET /api/v3/tx/:signature` · `GET /api/v3/events` · `POST /api/v3/refresh`
+  - `bun run dev` serves the same API with a local D1 database persisted by Wrangler.
+- **Sign-in**: Privy (`src/privy.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`, email login; `VITE_PRIVY_LOGIN_METHODS` adds methods once enabled in the Privy dashboard). Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key, and is labelled "direct, not Privy" wherever it shows.
+- **Real Devnet run**: `V3_KEYPAIR=<test-only key> BASE_URL=http://localhost:5173 bunx playwright test v3-draw.devnet --project=desktop-chromium` draws one coin and writes the index before and after, both signatures and the receipt to `shots/v3-draw/`.
+
+Earlier editions stay available in English: `/shop` (V2 NFT minted on draw), `/shop?series=v1` (V1 whole-coin assignment), `/demo` (records) and `/pay` (yen-priced ticket paid in Solana tokens, below).
+
 ## Pay with any Solana token: a yen-priced gacha ticket (`/pay`)
 
 **Live demo: https://testnet.luster.finance/pay** (Solana Devnet).
 
 Superteam Long Tail · Consumer Apps with CoinGecko data. Built from 2026-12-09 on (branch `feature/lus-35-pay-any-token`).
 
-A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer picks a Solana token they already hold. The page then shows, in plain Japanese:
+A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer picks a Solana token they already hold. The page then shows, in plain English:
 
 - how much of that token one ticket costs right now,
 - whether it is safe to pay with that token: a verdict of _OK_, _caution_ or _cannot pay_, with the reason (for example "trading is thin, so the price can jump" or "the market price and the Solana DEX price disagree by 8%"),
@@ -73,14 +87,14 @@ To buy one ticket on Devnet from the command line, run `PAY_KEYPAIR=<test-only k
 Luster の無料コインガチャ（営業デモ）。架空コイン32枚の在庫から、1回につき丸ごと1枚を抽選してウォレットに割り当てます。
 公開先は https://testnet.luster.finance です。パラメータなしは Solana Devnet（商談で使う接続先）、`?cluster=testnet` で Testnet（program 配置まで「準備中」）を表示します。以前の `?cluster=devnet` も Devnet のまま開けます。
 
-- `/`・`/shop`: 封入候補と残数、無料で1回引く、結果と獲得履歴
+- `/shop`: 封入候補と残数、無料で1回引く、結果と獲得履歴
 - `/shop/<owl|aureus|kanei>`: 図案ごとの残数
 - `/demo`: 在庫アカウントに記録された全抽選と最近の取引
 - `/pay`: 円建ての有料券を、手持ちの Solana トークンで払って引く（Devnet のみ。上の英語の節を参照）
 
 ### Demo V2（Metaplex Core NFT）
 
-**既定は Demo V2 です**（2026-12-09 に Devnet 配置・初期化を確認して切替）。1回の抽選で program `8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2` が Core NFT を1枚発行します。以前の丸ごと1枚の割当（V1）は `?series=v1` で開けます（例: `/?series=v1`、`/demo?series=v1`）。既定は `src/shop-route.tsx` の `series` で決めています。
+**既定は Demo V2 です**（2026-12-09 に Devnet 配置・初期化を確認して切替）。1回の抽選で program `8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2` が Core NFT を1枚発行します。以前の丸ごと1枚の割当（V1）は `?series=v1` で開けます（例: `/shop?series=v1`、`/demo?series=v1`）。既定は `src/shop-route.tsx` の `series` で決めています。
 
 - 抽選ボタンを押すたびにブラウザで16バイトの request ID を作り、署名前に localStorage（`luster-coin-nft-v2:<cluster>:<program>:<wallet>`）へ保存します。署名の拒否・送信失敗・有効期限切れ・再読み込みのあとは、同じ request ID で再試行します。受領記録の PDA が request ID ごとに決まるため、同じ意図から2枚発行されることはありません。
 - 確認後は `readDraw` でシリアル・NFT アドレス・当選者・現在の所有者・メタデータを読み、在庫からそのシリアルが外れていることも照合します。移転済みの NFT は「現在の所有者」を表示します。

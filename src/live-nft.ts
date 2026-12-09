@@ -46,7 +46,7 @@ const art = (coin: Coin) =>
     { className: "art " + coin.theme },
     h("img", {
       src: `/images/stream-${coin.id}.webp`,
-      alt: coin.motif + "の架空コイン",
+      alt: `Illustrative photo of the ${coin.english} fictional coin`,
       width: 512,
       height: 512,
     }),
@@ -165,21 +165,21 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
   }
 
   function counter() {
-    if (state === "loading") return h("p", { className: "count muted" }, "残数を読み込み中…")
+    if (state === "loading") return h("p", { className: "count muted" }, "Loading the count…")
     if (state === "offline")
       return h(
         "p",
         { className: "count muted" },
-        `${config.label} に接続できませんでした。`,
-        h("button", { type: "button", className: "ghost", onclick: refresh }, "再読み込み"),
+        `Could not reach ${config.label}.`,
+        h("button", { type: "button", className: "ghost", onclick: refresh }, "Reload"),
       )
     if (state === "unprepared")
       return h(
         "p",
         { className: "count muted" },
-        `${config.label} では Demo V2 の在庫がまだ初期化されていません。`,
+        `The Edition V2 stock is not initialized on ${config.label} yet.`,
       )
-    if (!view) return h("p", {}, "残数を読み込み中…")
+    if (!view) return h("p", {}, "Loading the count…")
     const pct = Math.round((view.remaining / view.total) * 100)
     return h(
       "div",
@@ -193,15 +193,15 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
         "p",
         { className: "figure" },
         view.soldOut
-          ? "完売"
-          : h("span", {}, h("b", {}, String(view.remaining)), ` / ${view.total}枚`),
+          ? "Sold out"
+          : h("span", {}, h("b", {}, String(view.remaining)), ` of ${view.total} left`),
       ),
       h(
         "div",
         {
           className: "meter",
           role: "meter",
-          ariaLabel: "残数",
+          ariaLabel: "Coins left",
           ariaValueMin: 0,
           ariaValueMax: view.total,
           ariaValueNow: view.remaining,
@@ -221,32 +221,32 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
           h(
             "p",
             { className: "hint" },
-            `引くには ${config.label} に対応したウォレット（Phantom・Solflare・Backpack など）をこのブラウザで開いてください。`,
+            `To draw, open a wallet that supports ${config.label} (Phantom, Solflare, Backpack…) in this browser.`,
           ),
         )
         return box
       }
       const select = h(
         "select",
-        { ariaLabel: "使用するウォレット" },
+        { ariaLabel: "Wallet to use" },
         wallets.map((w, i) => new Option(w.name, String(i))),
       )
       if (wallets.length > 1) box.append(select)
-      box.append(action("ウォレットを接続", () => connect(wallets[Number(select.value)])))
+      box.append(action("Connect wallet", () => connect(wallets[Number(select.value)])))
       return box
     }
     if (view.soldOut && !store.intent) {
-      box.append(h("button", { type: "button", disabled: true }, "完売しました"))
+      box.append(h("button", { type: "button", disabled: true }, "Sold out"))
       return box
     }
     const label = store.intent
-      ? "同じ抽選を再試行"
+      ? "Retry the same draw"
       : result || mine?.length
-        ? "もう1回 無料で引く"
-        : "無料で1回引く"
+        ? "Draw again for free"
+        : "Draw once for free"
     box.append(action(label, draw, "primary"))
     if (store.intent?.sig)
-      box.append(ext(explorer(cluster, "tx", store.intent.sig), "送信した取引を見る"))
+      box.append(ext(explorer(cluster, "tx", store.intent.sig), "View the sent transaction"))
     return box
   }
 
@@ -254,9 +254,9 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     const status = h(
       "p",
       { className: "wallet-status", role: "status" },
-      busy ? busy : (notice?.text ?? (account ? "接続中 " + short(account.address) : "")),
+      busy ? busy : (notice?.text ?? (account ? "Connected " + short(account.address) : "")),
     )
-    if (notice?.kind === "noFunds") status.append(" ", ext(faucet, "テストSOLを受け取る"))
+    if (notice?.kind === "noFunds") status.append(" ", ext(faucet, "Get test SOL"))
     if (notice?.tone) status.dataset.tone = notice.tone
     slots.machine?.replaceChildren(counter(), controls(), status, result ? resultCard(result) : "")
   }
@@ -264,7 +264,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
   function resultCard(item: Verified) {
     return h(
       "section",
-      { className: "result", ariaLabel: "抽選結果" },
+      { className: "result", ariaLabel: "Draw result" },
       h("div", { className: "plate" }, art(item.design!)),
       h(
         "div",
@@ -274,7 +274,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
         h(
           "p",
           {},
-          `${item.design!.name}の図案のシリアル ${nftLabel(item.serial)} が、Metaplex Core NFT としてこのウォレットに発行されました。`,
+          `Serial ${nftLabel(item.serial)} of ${item.design!.name} was minted to this wallet as a Metaplex Core NFT.`,
         ),
         h(
           "dl",
@@ -285,17 +285,17 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
             h("dt", {}, "NFT"),
             h("dd", {}, ext(explorer(cluster, "address", item.asset), short(item.asset))),
           ),
-          h("div", {}, h("dt", {}, "当選者"), h("dd", {}, h("code", {}, short(item.recipient)))),
+          h("div", {}, h("dt", {}, "Winner"), h("dd", {}, h("code", {}, short(item.recipient)))),
           h(
             "div",
             {},
-            h("dt", {}, "現在の所有者"),
-            h("dd", {}, h("code", {}, short(item.owner)), item.transferred ? "（移転済み）" : ""),
+            h("dt", {}, "Current owner"),
+            h("dd", {}, h("code", {}, short(item.owner)), item.transferred ? " (transferred)" : ""),
           ),
           h(
             "div",
             {},
-            h("dt", {}, "メタデータ"),
+            h("dt", {}, "Metadata"),
             h(
               "dd",
               {},
@@ -303,7 +303,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
             ),
           ),
         ),
-        item.sig ? ext(explorer(cluster, "tx", item.sig), "Explorerで発行の取引を見る") : "",
+        item.sig ? ext(explorer(cluster, "tx", item.sig), "View the mint on Explorer") : "",
       ),
     )
   }
@@ -330,8 +330,8 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
               "p",
               { className: "left" + (remaining ? "" : " none") },
               remaining
-                ? h("span", {}, "残り ", h("b", {}, String(remaining)), ` / ${total}`)
-                : "完売",
+                ? h("span", {}, h("b", {}, String(remaining)), ` of ${total} left`)
+                : "Sold out",
             ),
           ),
         ),
@@ -343,8 +343,8 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
           "p",
           { className: "muted" },
           state === "loading"
-            ? "封入候補を読み込み中…"
-            : "Demo V2 の在庫を読み込めると、図案ごとの残数を表示します。",
+            ? "Loading the designs…"
+            : "Counts per design appear once the Edition V2 stock loads.",
         ),
       )
   }
@@ -359,20 +359,24 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
       h(
         "span",
         { className: "what" },
-        h("b", {}, "error" in item ? "照合できません" : (item.design?.name ?? "照合できません")),
+        h(
+          "b",
+          {},
+          "error" in item ? "Could not verify" : (item.design?.name ?? "Could not verify"),
+        ),
         h(
           "small",
           {},
           "error" in item
             ? item.error
             : item.transferred
-              ? "移転済み → " + short(item.owner)
+              ? "Transferred → " + short(item.owner)
               : "NFT " + short(item.asset),
         ),
       ),
       withRecipient ? h("code", {}, short(item.recipient)) : "",
       ext(explorer(cluster, "address", item.asset), "NFT"),
-      sig ? ext(explorer(cluster, "tx", sig), "取引") : "",
+      sig ? ext(explorer(cluster, "tx", sig), "Transaction") : "",
     )
   }
 
@@ -381,16 +385,12 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     if (!box) return
     if (!account)
       return box.replaceChildren(
-        h(
-          "p",
-          { className: "muted" },
-          "ウォレットを接続すると、このウォレットが Demo V2 で受け取った NFT を表示します。",
-        ),
+        h("p", { className: "muted" }, "Connect a wallet to see the Edition V2 NFTs it received."),
       )
     if (mine === null)
-      return box.replaceChildren(h("p", { className: "muted" }, "獲得履歴を読み込み中…"))
+      return box.replaceChildren(h("p", { className: "muted" }, "Loading your draws…"))
     if (mine === "error")
-      return box.replaceChildren(h("p", { className: "muted" }, "獲得履歴を取得できませんでした。"))
+      return box.replaceChildren(h("p", { className: "muted" }, "Could not load your draws."))
     box.replaceChildren(
       mine.length
         ? h(
@@ -398,7 +398,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
             { className: "draws" },
             mine.map((item) => nftRow(item, false)),
           )
-        : h("p", { className: "muted" }, "まだ Demo V2 の NFT はありません。"),
+        : h("p", { className: "muted" }, "No Edition V2 NFTs yet."),
     )
   }
 
@@ -408,16 +408,22 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     const head = h(
       "p",
       { className: "accounts" },
-      ext(explorer(cluster, "address", inventory), "Demo V2 在庫アカウント " + short(inventory)),
+      ext(
+        explorer(cluster, "address", inventory),
+        "Edition V2 inventory account " + short(inventory),
+      ),
       ext(
         explorer(cluster, "address", programId.toBase58()),
-        "プログラム " + short(programId.toBase58()),
+        "Program " + short(programId.toBase58()),
       ),
       deployment?.deploySignature
-        ? ext(explorer(cluster, "tx", deployment.deploySignature), "プログラム配置の取引")
+        ? ext(explorer(cluster, "tx", deployment.deploySignature), "Program deployment")
         : "",
       deployment?.initializeSignature
-        ? ext(explorer(cluster, "tx", deployment.initializeSignature), "在庫32枚の初期化の取引")
+        ? ext(
+            explorer(cluster, "tx", deployment.initializeSignature),
+            "Initialization of the 32-coin stock",
+          )
         : "",
     )
     if (!view)
@@ -427,13 +433,13 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
           "p",
           { className: "muted" },
           state === "loading"
-            ? "記録を読み込み中…"
-            : `${config.label} では Demo V2 の在庫がまだ初期化されていません。`,
+            ? "Loading records…"
+            : `The Edition V2 stock is not initialized on ${config.label} yet.`,
         ),
       )
-    const list = h("div", {}, h("p", { className: "muted" }, "発行済み NFT を読み込み中…"))
+    const list = h("div", {}, h("p", { className: "muted" }, "Loading minted NFTs…"))
     const sigs = h("ul", { className: "sigs" })
-    box.replaceChildren(head, list, h("h3", {}, "最近の取引"), sigs)
+    box.replaceChildren(head, list, h("h3", {}, "Recent transactions"), sigs)
     try {
       const ledger = (await verifiedReceipts([])).map((item) =>
         item.asset === deployment?.asset ? { ...item, sig: deployment.drawSignature } : item,
@@ -445,10 +451,10 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
               { className: "draws" },
               ledger.map((item) => nftRow(item, true)),
             )
-          : h("p", { className: "muted" }, "まだ誰も引いていません。"),
+          : h("p", { className: "muted" }, "Nobody has drawn yet."),
       )
     } catch {
-      list.replaceChildren(h("p", { className: "muted" }, "発行済み NFT を取得できませんでした。"))
+      list.replaceChildren(h("p", { className: "muted" }, "Could not load the minted NFTs."))
     }
     try {
       const recent = await connection.getSignaturesForAddress(inventoryAddress, { limit: 10 })
@@ -458,15 +464,15 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
             "li",
             {},
             ext(explorer(cluster, "tx", item.signature), short(item.signature)),
-            h("span", { className: item.err ? "bad" : "ok" }, item.err ? "失敗" : "成功"),
+            h("span", { className: item.err ? "bad" : "ok" }, item.err ? "Failed" : "Succeeded"),
             item.blockTime
-              ? h("time", {}, new Date(item.blockTime * 1000).toLocaleString("ja-JP"))
+              ? h("time", {}, new Date(item.blockTime * 1000).toLocaleString("en-US"))
               : "",
           ),
         ),
       )
     } catch {
-      sigs.replaceChildren(h("li", { className: "muted" }, "取引一覧を取得できませんでした。"))
+      sigs.replaceChildren(h("li", { className: "muted" }, "Could not load the transaction list."))
     }
   }
 
@@ -476,12 +482,12 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     const line = view?.lineup.find((item) => item.coin.id === coin.dataset.coin)
     coin.textContent =
       state === "unprepared"
-        ? "Demo V2 の在庫は未初期化です"
+        ? "The Edition V2 stock is not initialized"
         : !line
-          ? "残数を読み込み中…"
+          ? "Loading the count…"
           : line.remaining
-            ? `Demo V2 封入 ${line.total}枚のうち 残り ${line.remaining}枚`
-            : `Demo V2 封入 ${line.total}枚すべてが引かれました（完売）`
+            ? `${line.remaining} of ${line.total} left in Edition V2`
+            : `All ${line.total} drawn in Edition V2 (sold out)`
   }
 
   function action(label: string, run: () => void | Promise<unknown>, cls = "") {
@@ -494,7 +500,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
         onclick: async () => {
           if (busy) return
           notice = null
-          busy = label === "ウォレットを接続" ? "接続中…" : "処理中…"
+          busy = label === "Connect wallet" ? "Connecting…" : "Working…"
           render()
           try {
             await run()
@@ -507,8 +513,8 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
                 (kind && kind in nftMessages
                   ? nftMessages[kind as keyof typeof nftMessages]
                   : undefined) ??
-                "処理を完了できませんでした。" +
-                  (errorDetails(error).message ? `（${errorDetails(error).message}）` : ""),
+                "Could not finish." +
+                  (errorDetails(error).message ? ` (${errorDetails(error).message})` : ""),
             }
           } finally {
             busy = false
@@ -525,7 +531,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     const candidate = accounts.find(
       (a) => a.chains.includes(chain) && a.features.includes("solana:signTransaction"),
     )
-    if (!candidate) throw new Error(config.label + " のアカウントを選択してください。")
+    if (!candidate) throw new Error("Choose a " + config.label + " account.")
     wallet = choice
     account = candidate
     key = ["luster-coin-nft-v2", cluster, programId.toBase58(), candidate.address].join(":")
@@ -556,7 +562,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
       delete store.intent
       remember()
       notice = {
-        text: `NFT ${nftLabel(checked.serial)} の発行と所有者を確認しました。`,
+        text: `NFT ${nftLabel(checked.serial)} is minted and its owner is verified.`,
         tone: "ok",
       }
       await loadMine()
@@ -574,7 +580,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
       if (await readDraw(connection, recipient, requestId)) return settle(intent, { quiet })
       if (sent !== "gone") {
         notice = {
-          text: "送信した取引の確認を待っています。しばらくしてから、もう一度押して確認してください。",
+          text: "Waiting for the sent transaction to confirm. Press again in a moment to check.",
         }
         return true
       }
@@ -621,9 +627,9 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
 
   async function draw() {
     if ((await connection.getGenesisHash()) !== config.genesisHash)
-      throw new Error("RPCのクラスタが一致しません。")
+      throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
-      throw new Error("ウォレットのアカウントが変わりました。ページを再読み込みしてください。")
+      throw new Error("The wallet account changed. Reload the page.")
     // A previous attempt of the same intent may have landed after all: check before asking for a new signature.
     if (store.intent && (await settle(store.intent, { quiet: true }))) return
     if (!view || view.soldOut) return
@@ -632,7 +638,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     // Without a saved request ID a reload could not retry this intent, so do not sign one.
     if (!remember())
       throw new Error(
-        "この抽選の番号をブラウザに保存できませんでした。プライベートブラウズやストレージの設定を確認してください。",
+        "This browser could not save the draw’s request ID. Check private browsing or storage settings.",
       )
     const payer = new PublicKey(account.address)
     const requestId = fromHex(intent.requestId)
@@ -640,7 +646,7 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
       await drawInstruction(connection, payer, requestId),
     )
-    busy = "ウォレットで取引を確認してください…"
+    busy = "Confirm the transaction in your wallet…"
     render()
     const [signed] = await wallet.features["solana:signTransaction"].signTransaction({
       account,
@@ -649,11 +655,11 @@ export function mountLiveNft(cluster: Cluster, slots: Slots) {
     })
     const back = Transaction.from(signed.signedTransaction)
     if (!back.serializeMessage().equals(tx.serializeMessage()) || !back.verifySignatures())
-      throw new Error("ウォレットの署名内容を確認できません。")
+      throw new Error("Could not verify the wallet signature.")
     // Saved before sending, together with the request ID it carries.
     const sent = Object.assign(intent, { sig: bs58.encode(back.signature!), lastValidBlockHeight })
     remember()
-    busy = "抽選中…チェーンの確認を待っています。"
+    busy = "Drawing… waiting for the chain to confirm."
     render()
     try {
       await connection.sendRawTransaction(signed.signedTransaction, {

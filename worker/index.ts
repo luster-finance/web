@@ -4,7 +4,7 @@ import { ConfigError, UpstreamError } from "./coingecko.ts"
 import type { PayEnv } from "./env"
 import { BadRequest, quote, signerFrom, ticketPriceJpy } from "./quote.ts"
 
-const json = (body: unknown, status = 200) =>
+export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -15,10 +15,7 @@ function failure(error: unknown) {
   if (error instanceof ConfigError) return json({ error: error.message, code: "config" }, 503)
   if (error instanceof UpstreamError) return json({ error: error.message, code: "upstream" }, 502)
   console.error(error)
-  return json(
-    { error: "見積りを作れませんでした。時間をおいてもう一度お試しください。", code: "internal" },
-    500,
-  )
+  return json({ error: "Could not build a quote. Try again in a moment.", code: "internal" }, 500)
 }
 
 // GET /api/pay/config: what the page needs before quoting. Says what is missing instead of failing.
@@ -32,7 +29,7 @@ export function config(env: PayEnv) {
     problems.push(errorDetails(error).message)
   }
   if (env.COINGECKO_PLAN !== "mock" && !env.COINGECKO_API_KEY)
-    problems.push("COINGECKO_API_KEY が設定されていないため、価格を取得できません。")
+    problems.push("COINGECKO_API_KEY is not set, so prices cannot be fetched.")
   try {
     signer = signerFrom(env).publicKey
   } catch (error) {
@@ -67,7 +64,7 @@ export async function handleApi(request: Request, env: PayEnv) {
       try {
         body = await request.json()
       } catch {
-        throw new BadRequest("JSON で送ってください。")
+        throw new BadRequest("Send the request as JSON.")
       }
       return json(await quote(env, body))
     }

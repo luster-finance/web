@@ -27,11 +27,11 @@ const [{ Connection, PublicKey, SendTransactionError, Transaction }, bs58, paid]
 
 // draw_paid errors (IDL codes 6000-6013) in words a buyer can act on. Nothing is charged when they fail.
 const paidErrors: Record<number, string> = {
-  6000: "有料の在庫がなくなり、完売しました。",
-  6012: "見積りの有効期限が切れました。",
-  6013: "支払い額が足りませんでした。",
-  6005: "見積りの署名者が登録と一致しません。",
-  6010: "受取先が登録と一致しません。",
+  6000: "The paid stock is sold out. ",
+  6012: "The quote expired. ",
+  6013: "The payment was too small. ",
+  6005: "The quote signer does not match the registered one. ",
+  6010: "The recipient does not match the registered one. ",
 }
 export function paidErrorText(error: unknown) {
   const text = [errorDetails(error).message, ...errorDetails(error).logs].join("\n")
@@ -51,7 +51,7 @@ const faucets: Record<string, string> = {
 const yen = (value: number) =>
   "¥" +
   (value >= 100
-    ? Math.round(value).toLocaleString("ja-JP")
+    ? Math.round(value).toLocaleString("en-US")
     : value >= 1
       ? value.toFixed(2)
       : value.toPrecision(3))
@@ -94,7 +94,7 @@ async function api(path: string, body?: object) {
   if (!response.ok) {
     const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string }
     throw Object.assign(
-      new Error(data.error ?? `見積りサーバーに接続できませんでした（HTTP ${response.status}）。`),
+      new Error(data.error ?? `Could not reach the quote server (HTTP ${response.status}).`),
       { code: data.code },
     )
   }
@@ -170,23 +170,23 @@ export function mountLivePaid(
     chainProblem = null
     try {
       if (setup.programId && setup.programId !== paid.programId.toBase58())
-        chainProblem = "サーバーの PAID_PROGRAM_ID がこのページのプログラムと一致しません。"
+        chainProblem = "The server’s PAID_PROGRAM_ID does not match this page’s program."
       else {
         const [onchain, counts] = await Promise.all([
           paid.readPaidConfig(connection),
           paid.readInventory(connection, paid.paidInventoryAddress),
         ])
         inventory = counts
-        if (!onchain) chainProblem = "有料抽選の設定がまだ Devnet にありません。"
+        if (!onchain) chainProblem = "The paid draw is not configured on Devnet yet."
         else if (
           onchain.quoteSigner.toBase58() !== setup.signer ||
           onchain.treasury.toBase58() !== setup.recipient
         )
-          chainProblem = "サーバーの署名鍵か受取先が、プログラムの設定と一致しません。"
-        else if (!counts?.remaining) chainProblem = "有料の在庫がなくなり、完売しました。"
+          chainProblem = "The server’s signing key or recipient does not match the program config."
+        else if (!counts?.remaining) chainProblem = "The paid stock is sold out."
       }
     } catch {
-      chainProblem = `${config.label} に接続できませんでした。再読み込みしてください。`
+      chainProblem = `Could not reach ${config.label}. Reload the page.`
     }
     render()
   }
@@ -250,7 +250,7 @@ export function mountLivePaid(
     return h(
       "fieldset",
       { className: "tokens" },
-      h("legend", {}, "払うトークン"),
+      h("legend", {}, "Token to pay with"),
       (setup?.tokens ?? []).map((t) =>
         h(
           "label",
@@ -264,7 +264,7 @@ export function mountLivePaid(
             onchange: () => choose(t.id),
           }),
           h("b", {}, t.symbol),
-          h("small", {}, t.devnet ? t.name : "見積りだけ"),
+          h("small", {}, t.devnet ? t.name : "Quote only"),
         ),
       ),
     )
@@ -286,13 +286,13 @@ export function mountLivePaid(
         "div",
         { className: "quote", role: "alert" },
         h("p", { className: "warn" }, offerError),
-        h("button", { type: "button", className: "ghost", onclick: requote }, "もう一度見積る"),
+        h("button", { type: "button", className: "ghost", onclick: requote }, "Quote again"),
       )
     if (!offer)
       return h(
         "div",
         { className: "quote" },
-        h("p", { className: "muted" }, "CoinGecko から値段と流動性を取得しています…"),
+        h("p", { className: "muted" }, "Fetching price and liquidity from CoinGecko…"),
       )
     const d = offer.display
     const verdict = d.liquidity
@@ -309,11 +309,11 @@ export function mountLivePaid(
     verdictBox.dataset.level = verdict.level
     return h(
       "section",
-      { className: "quote" + (loadingOffer ? " stale" : ""), ariaLabel: "見積り" },
+      { className: "quote" + (loadingOffer ? " stale" : ""), ariaLabel: "Quote" },
       d.source === "mock"
-        ? h("p", { className: "mock" }, "モック価格です（CoinGecko の実データではありません）。")
+        ? h("p", { className: "mock" }, "Mock prices (not real CoinGecko data).")
         : "",
-      h("p", { className: "eyebrow" }, `¥${d.ticketJpy.toLocaleString("ja-JP")} の券 1枚`),
+      h("p", { className: "eyebrow" }, `One ¥${d.ticketJpy.toLocaleString("en-US")} ticket`),
       h("p", { className: "pay-amount" }, h("b", {}, d.amountText), " ", d.token.symbol),
       h(
         "dl",
@@ -322,23 +322,23 @@ export function mountLivePaid(
           "div",
           {},
           h("dt", {}, "1 " + d.token.symbol),
-          h("dd", {}, yen(d.priceJpy), h("small", {}, " 取引所全体の値段")),
+          h("dd", {}, yen(d.priceJpy), h("small", {}, " market price")),
         ),
         h(
           "div",
           {},
-          h("dt", {}, "Solana 上"),
+          h("dt", {}, "Solana DEX"),
           h(
             "dd",
             {},
             yen(d.onchainPriceJpy),
-            h("small", {}, ` 差 ${(d.divergence * 100).toFixed(1)}%`),
+            h("small", {}, ` ${(d.divergence * 100).toFixed(1)}% apart`),
           ),
         ),
         h(
           "div",
           {},
-          h("dt", {}, "24時間"),
+          h("dt", {}, "24h"),
           h("dd", {}, `${d.change24h >= 0 ? "+" : ""}${d.change24h.toFixed(1)}%`),
         ),
       ),
@@ -347,7 +347,7 @@ export function mountLivePaid(
         ? h(
             "details",
             { className: "pools" },
-            h("summary", {}, `主な取引の場（上位${d.pools.length}つ）`),
+            h("summary", {}, `Main pools (top ${d.pools.length})`),
             h(
               "ul",
               {},
@@ -365,7 +365,7 @@ export function mountLivePaid(
               ? h(
                   "p",
                   { className: "muted" },
-                  `取引がほとんどないのに残高だけ大きい取引の場 ${d.ignoredPools} 件は、見かけだけの可能性があるので数えていません。`,
+                  `${d.ignoredPools} pools with large reserves but almost no trades are ignored as likely spam.`,
                 )
               : "",
           )
@@ -382,7 +382,7 @@ export function mountLivePaid(
         ? h(
             "p",
             { className: "muted expiry" },
-            `この見積りは ${new Date(offer.quote.expiresAt * 1000).toLocaleTimeString("ja-JP")} まで有効です。`,
+            `This quote is valid until ${new Date(offer.quote.expiresAt * 1000).toLocaleTimeString("en-US")}.`,
           )
         : "",
     )
@@ -398,7 +398,7 @@ export function mountLivePaid(
           h(
             "p",
             { className: "hint" },
-            `${t.symbol} は Devnet にないため、このデモでは見積りだけです。払うには SOL か USDC を選んでください。`,
+            `${t.symbol} does not exist on Devnet, so this demo only quotes it. Choose SOL or USDC to pay.`,
           ),
         ),
         box
@@ -409,7 +409,7 @@ export function mountLivePaid(
           h(
             "p",
             { className: "hint" },
-            "流動性の確認を通らなかったため、このトークンでは払えません。",
+            "This token failed the liquidity check, so you cannot pay with it.",
           ),
         ),
         box
@@ -420,8 +420,7 @@ export function mountLivePaid(
           h(
             "p",
             { className: "hint" },
-            chainProblem ??
-              "有料抽選のプログラムがまだ Devnet に配置されていないため、今は見積りだけです。",
+            chainProblem ?? "The paid draw program is not on Devnet yet, so this is a quote only.",
           ),
         ),
         box
@@ -434,18 +433,18 @@ export function mountLivePaid(
             h(
               "p",
               { className: "hint" },
-              `払うには ${config.label} に対応したウォレット（Phantom・Solflare・Backpack など）をこのブラウザで開いてください。`,
+              `To pay, open a wallet that supports ${config.label} (Phantom, Solflare, Backpack…) in this browser.`,
             ),
           ),
           box
         )
       const select = h(
         "select",
-        { ariaLabel: "使用するウォレット" },
+        { ariaLabel: "Wallet to use" },
         wallets.map((w, i) => new Option(w.name, String(i))),
       )
       if (wallets.length > 1) box.append(select)
-      box.append(action("ウォレットを接続", () => connect(wallets[Number(select.value)])))
+      box.append(action("Connect wallet", () => connect(wallets[Number(select.value)])))
       return box
     }
     const amount = BigInt(offer.quote?.amount ?? offer.display.amount)
@@ -456,16 +455,16 @@ export function mountLivePaid(
         h(
           "p",
           { className: "hint" },
-          `${t.symbol} が足りません（手持ち ${formatUnits(balance, t.decimals)} ${t.symbol}）。`,
-          ext(faucets[t.id], `Devnet の ${t.symbol} を受け取る`),
+          `Not enough ${t.symbol} (you hold ${formatUnits(balance, t.decimals)} ${t.symbol}). `,
+          ext(faucets[t.id], `Get Devnet ${t.symbol}`),
         ),
       )
     const label = store.intent?.sig
-      ? "同じ抽選を再試行"
-      : `${offer.display.amountText} ${t.symbol} で1回引く`
+      ? "Retry the same draw"
+      : `Pay ${offer.display.amountText} ${t.symbol} and draw`
     box.append(action(label, pay, "primary", lacking))
     if (store.intent?.sig)
-      box.append(ext(explorer(cluster, "tx", store.intent.sig), "送信した取引を見る"))
+      box.append(ext(explorer(cluster, "tx", store.intent.sig), "View the sent transaction"))
     return box
   }
 
@@ -473,14 +472,14 @@ export function mountLivePaid(
     if (setupError)
       return slots.machine.replaceChildren(
         h("p", { className: "warn" }, setupError),
-        h("button", { type: "button", className: "ghost", onclick: load }, "再読み込み"),
+        h("button", { type: "button", className: "ghost", onclick: load }, "Reload"),
       )
-    if (!setup) return slots.machine.replaceChildren(h("p", { className: "muted" }, "読み込み中…"))
+    if (!setup) return slots.machine.replaceChildren(h("p", { className: "muted" }, "Loading…"))
     const problems = setup.problems.length
       ? h(
           "div",
           { className: "setup-problems", role: "alert" },
-          h("p", {}, "サーバーの設定が足りません:"),
+          h("p", {}, "The server is missing settings:"),
           h(
             "ul",
             {},
@@ -491,16 +490,16 @@ export function mountLivePaid(
     const status = h(
       "p",
       { className: "wallet-status", role: "status" },
-      busy ? busy : (notice?.text ?? (account ? "接続中 " + short(account.address) : "")),
+      busy ? busy : (notice?.text ?? (account ? "Connected " + short(account.address) : "")),
     )
     if (notice?.tone) status.dataset.tone = notice.tone
     const left = inventory
       ? h(
           "p",
           { className: "stock" },
-          "有料の券の在庫 ",
+          "Paid stock ",
           h("b", {}, String(inventory.remaining)),
-          ` / ${inventory.total}枚`,
+          ` of ${inventory.total}`,
         )
       : ""
     slots.machine.replaceChildren(
@@ -520,7 +519,7 @@ export function mountLivePaid(
       { className: "art " + coin.theme },
       h("img", {
         src: `/images/stream-${coin.id}.webp`,
-        alt: coin.motif + "の架空コイン",
+        alt: `Illustrative photo of the ${coin.english} fictional coin`,
         width: 512,
         height: 512,
       }),
@@ -533,7 +532,7 @@ export function mountLivePaid(
     revealed = item.asset
     return h(
       "section",
-      { className: "result" + (fresh ? "" : " settled"), ariaLabel: "抽選結果" },
+      { className: "result" + (fresh ? "" : " settled"), ariaLabel: "Draw result" },
       h("div", { className: "plate" }, art(item.design!)),
       h(
         "div",
@@ -543,7 +542,7 @@ export function mountLivePaid(
         h(
           "p",
           {},
-          `${item.design!.name}の図案のシリアル ${nftLabel(item.serial)} が、Metaplex Core NFT としてこのウォレットに届きました。支払いと抽選は1つの取引で確定しています。`,
+          `Serial ${nftLabel(item.serial)} of ${item.design!.name} arrived in this wallet as a Metaplex Core NFT. Payment and draw settled in one transaction.`,
         ),
         h(
           "dl",
@@ -551,12 +550,12 @@ export function mountLivePaid(
           h(
             "div",
             {},
-            h("dt", {}, "支払い"),
+            h("dt", {}, "Paid"),
             h(
               "dd",
               {},
               `${item.amountText} ${item.symbol}` +
-                (item.ticketJpy ? `（¥${item.ticketJpy.toLocaleString("ja-JP")} の券）` : ""),
+                (item.ticketJpy ? ` (¥${item.ticketJpy.toLocaleString("en-US")} ticket)` : ""),
             ),
           ),
           h(
@@ -568,24 +567,22 @@ export function mountLivePaid(
           h(
             "div",
             {},
-            h("dt", {}, "受領記録"),
+            h("dt", {}, "Receipt"),
             h("dd", {}, ext(explorer(cluster, "address", item.receipt), short(item.receipt))),
           ),
           h(
             "div",
             {},
-            h("dt", {}, "現在の所有者"),
+            h("dt", {}, "Current owner"),
             h(
               "dd",
               {},
               h("code", {}, short(item.owner)),
-              item.owner !== item.recipient ? "（移転済み）" : "",
+              item.owner !== item.recipient ? " (transferred)" : "",
             ),
           ),
         ),
-        item.sig
-          ? ext(explorer(cluster, "tx", item.sig), "Explorerで支払いと抽選の取引を見る")
-          : "",
+        item.sig ? ext(explorer(cluster, "tx", item.sig), "View payment and draw on Explorer") : "",
       ),
     )
   }
@@ -624,14 +621,12 @@ export function mountLivePaid(
   function renderMine() {
     if (!account)
       return slots.mine.replaceChildren(
-        h("p", { className: "muted" }, "ウォレットを接続すると、この券で引いた NFT を表示します。"),
+        h("p", { className: "muted" }, "Connect a wallet to see the NFTs drawn with this ticket."),
       )
     if (mine === null)
-      return slots.mine.replaceChildren(h("p", { className: "muted" }, "記録を読み込み中…"))
+      return slots.mine.replaceChildren(h("p", { className: "muted" }, "Loading records…"))
     if (mine === "error")
-      return slots.mine.replaceChildren(
-        h("p", { className: "muted" }, "記録を取得できませんでした。"),
-      )
+      return slots.mine.replaceChildren(h("p", { className: "muted" }, "Could not load records."))
     const sigOf = (asset: string) =>
       Object.values(store?.draws ?? {}).find((d) => d.asset === asset)?.sig
     slots.mine.replaceChildren(
@@ -648,14 +643,16 @@ export function mountLivePaid(
                   "span",
                   { className: "what" },
                   h("b", {}, item.design?.name ?? ""),
-                  h("small", {}, `${item.amountText} ${item.symbol} で購入`),
+                  h("small", {}, `Paid ${item.amountText} ${item.symbol}`),
                 ),
                 ext(explorer(cluster, "address", item.asset), "NFT"),
-                sigOf(item.asset) ? ext(explorer(cluster, "tx", sigOf(item.asset)!), "取引") : "",
+                sigOf(item.asset)
+                  ? ext(explorer(cluster, "tx", sigOf(item.asset)!), "Transaction")
+                  : "",
               ),
             ),
           )
-        : h("p", { className: "muted" }, "まだ有料の券で引いていません。"),
+        : h("p", { className: "muted" }, "No paid draws yet."),
     )
   }
 
@@ -669,20 +666,20 @@ export function mountLivePaid(
         onclick: async () => {
           if (busy) return
           notice = null
-          busy = label === "ウォレットを接続" ? "接続中…" : "処理中…"
+          busy = label === "Connect wallet" ? "Connecting…" : "Working…"
           render()
           try {
             await run()
           } catch (error) {
             const kind = classifyNftError(error)
             const text = paidErrorText(error)
-              ? paidErrorText(error) + "支払いは行われていません。"
+              ? paidErrorText(error) + "No payment was made."
               : kind === "rejected"
-                ? "ウォレットで署名がキャンセルされました。支払いは行われていません。"
+                ? "You cancelled the signature. No payment was made."
                 : kind === "noFunds"
-                  ? "残高が足りないため、支払いと抽選は行われませんでした。"
-                  : "処理を完了できませんでした。" +
-                    (errorDetails(error).message ? `（${errorDetails(error).message}）` : "")
+                  ? "Your balance is too low, so no payment or draw happened."
+                  : "Could not finish." +
+                    (errorDetails(error).message ? ` (${errorDetails(error).message})` : "")
             notice = { tone: "warn", text }
           } finally {
             busy = false
@@ -699,7 +696,7 @@ export function mountLivePaid(
     const candidate = accounts.find(
       (a) => a.chains.includes(chain) && a.features.includes("solana:signTransaction"),
     )
-    if (!candidate) throw new Error(config.label + " のアカウントを選択してください。")
+    if (!candidate) throw new Error("Choose a " + config.label + " account.")
     wallet = choice
     account = candidate
     key = ["luster-paid-ticket", cluster, setup?.programId, candidate.address].join(":")
@@ -725,7 +722,8 @@ export function mountLivePaid(
     if (Buffer.from(fields.requestId).toString("hex") !== store.intent?.requestId)
       problems.push("request ID")
     if (fields.expiresAt * 1000 < Date.now() + 15_000) problems.push("expiry")
-    if (problems.length) throw new Error("見積りの内容を確認できません: " + problems.join(", "))
+    if (problems.length)
+      throw new Error("The quote does not match what was shown: " + problems.join(", "))
     return fields
   }
 
@@ -767,7 +765,7 @@ export function mountLivePaid(
     remember()
     notice = {
       tone: "ok",
-      text: `支払いと抽選を確認しました。NFT ${nftLabel(drawn.serial)} がこのウォレットに届いています。`,
+      text: `Payment and draw confirmed. NFT ${nftLabel(drawn.serial)} is in this wallet.`,
     }
     void loadBalance()
     void loadMine()
@@ -777,9 +775,9 @@ export function mountLivePaid(
 
   async function pay() {
     if ((await connection.getGenesisHash()) !== config.genesisHash)
-      throw new Error("RPCのクラスタが一致しません。")
+      throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
-      throw new Error("ウォレットのアカウントが変わりました。ページを再読み込みしてください。")
+      throw new Error("The wallet account changed. Reload the page.")
     if (store.intent?.sig && (await settle(store.intent))) return
     const t = token()
     if (!t?.devnet) return
@@ -788,7 +786,7 @@ export function mountLivePaid(
     const intent = ensureIntent(store, (bytes) => crypto.getRandomValues(bytes))
     intent.token = t.id
     remember()
-    busy = "CoinGecko の最新の値段で見積りを作っています…"
+    busy = "Building a quote from the latest CoinGecko price…"
     render()
     const signed = await api("/api/pay/quote", {
       token: t.id,
@@ -798,7 +796,7 @@ export function mountLivePaid(
     })
     if (!signed.payable) {
       offer = signed
-      throw new Error("このトークンでは今は払えません。")
+      throw new Error("You cannot pay with this token right now.")
     }
     offer = signed
     const fields = checkQuote(signed, t)
@@ -812,11 +810,11 @@ export function mountLivePaid(
       tokenProgram: t.devnet.tokenProgram ? new PublicKey(t.devnet.tokenProgram!) : undefined,
     })
     if (!fields.buyer || !buyer.equals(new PublicKey(fields.buyer)))
-      throw new Error("見積りの購入者が一致しません。")
+      throw new Error("The quote is for a different buyer.")
     const tx = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
       ...instructions,
     )
-    busy = `ウォレットで ${signed.display.amountText} ${t.symbol} の支払いを確認してください…`
+    busy = `Confirm the ${signed.display.amountText} ${t.symbol} payment in your wallet…`
     render()
     const [out] = await wallet.features["solana:signTransaction"].signTransaction({
       account,
@@ -825,7 +823,7 @@ export function mountLivePaid(
     })
     const back = Transaction.from(out.signedTransaction)
     if (!back.serializeMessage().equals(tx.serializeMessage()) || !back.verifySignatures())
-      throw new Error("ウォレットの署名内容を確認できません。")
+      throw new Error("Could not verify the wallet signature.")
     const sent = Object.assign(intent, {
       sig: bs58.encode(back.signature!),
       lastValidBlockHeight,
@@ -834,7 +832,7 @@ export function mountLivePaid(
       ticketJpy: signed.display.ticketJpy,
     })
     remember()
-    busy = "支払いと抽選の確定を待っています…"
+    busy = "Waiting for payment and draw to confirm…"
     render()
     try {
       await connection.sendRawTransaction(out.signedTransaction, {
@@ -855,8 +853,8 @@ export function mountLivePaid(
     notice = {
       tone: "warn",
       text: seen?.err
-        ? "取引が失敗しました。支払いは行われていません。もう一度お試しください。"
-        : "取引の有効期限が切れました。支払いは行われていません。もう一度お試しください。",
+        ? "The transaction failed. No payment was made. Please try again."
+        : "The transaction expired. No payment was made. Please try again.",
     }
   }
 

@@ -1,0 +1,144 @@
+// Read API over the Edition V3 index. Every answer carries the index status, so the page can show lag,
+// pending runs and failures instead of presenting stale data as current.
+import { addresses, ensureSchema, rpcClient, runIndex, SIZE } from './indexer.js'
+
+const STALE_MS = 15_000
+const ALLOWED_METADATA = 'https://testnet.luster.finance/inventory/v3/'
+const DEFAULT_LIMIT = 20
+const MAX_LIMIT = 50
+
+export const v3Config = env => ({
+  programId: env.V3_PROGRAM_ID || '23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf',
+  rpc: env.V3_RPC_URL || 'https://api.devnet.solana.com',
+})
+
+export class NotFound extends Error {}
+export class Invalid extends Error {}
+
+function metadataFetcher(env) {
+  return async uri => {
+    // Only this edition's static files: the index never fetches arbitrary URIs written on chain.
+    if (!uri.startsWith(ALLOWED_METADATA)) throw new Error('Metadata URI is outside ' + ALLOWED_METADATA)
+    const request = new Request(uri)
+    const response = env.ASSETS ? await env.ASSETS.fetch(request) : await fetch(request)
+    if (!response.ok) throw new Error(`Metadata HTTP ${response.status}`)
+    const json = await response.json()
+    if (typeof json?.name !== 'string' || !Array.isArray(json.attributes)) throw new Error('Metadata JSON is incomplete')
+    return json
+  }
+}
+
+export function indexRun(env, options = {}) {
+  if (!env.INDEX_DB) throw new Error('INDEX_DB is not bound')
+  return runIndex({ db: env.INDEX_DB, rpc: rpcClient(v3Config(env).rpc), config: v3Config(env), fetchMetadata: metadataFetcher(env), ...options })
+}
+
+async function status(db, at) {
+  const rows = (await db.prepare(`SELECT key, value FROM v3_meta WHERE key IN ('indexed_slot','chain_slot','indexed_at','last_error','last_error_at','pool','lease','backlog')`).all()).results ?? []
+  const m = Object.fromEntries(rows.map(r => [r.key, r.value]))
+  const indexedAt = m.indexed_at ? Number(m.indexed_at) : null
+  const leaseUntil = m.lease ? Number(m.lease.split(':')[0]) : 0
+  return {
+    indexedSlot: m.indexed_slot ? Number(m.indexed_slot) : null,
+    chainSlotAtIndex: m.chain_slot ? Number(m.chain_slot) : null,
+    indexedAt, ageMs: indexedAt ? at - indexedAt : null,
+    running: leaseUntil > at,
+    backlog: m.backlog ? Number(m.backlog) : 0,
+    lastError: m.last_error || null,
+    lastErrorAt: m.last_error_at ? Number(m.last_error_at) : null,
+    pool: m.pool ? JSON.parse(m.pool) : null,
+  }
+}
+
+function assetView(row) {
+  let metadata = null
+  try { metadata = row.metadata ? JSON.parse(row.metadata) : null } catch {}
+  return {
+    serial: row.serial, id: row.id, minted: !!row.minted, owner: row.owner, inEscrow: !!row.in_escrow,
+    name: row.name, uri: row.uri, collection: row.collection, metadata, metadataError: row.metadata_error,
+    updatedSlot: row.updated_slot, lastSignature: row.last_signature,
+  }
+}
+
+async function counts(db) {
+  const r = await db.prepare(`SELECT COUNT(*) AS indexed, SUM(minted) AS minted, SUM(in_escrow) AS in_escrow FROM v3_assets`).first()
+  const minted = r?.minted ?? 0, inEscrow = r?.in_escrow ?? 0
+  return { size: SIZE, indexed: r?.indexed ?? 0, minted, inEscrow, claimed: minted - inEscrow }
+}
+
+const page = params => {
+  const p = Number(params.get('page') ?? 1), l = Number(params.get('limit') ?? DEFAULT_LIMIT)
+  if (!Number.isInteger(p) || p < 1 || !Number.isInteger(l) || l < 1 || l > MAX_LIMIT) throw new Invalid(`page must be 1 or more and limit 1 to ${MAX_LIMIT}`)
+  return { page: p, limit: l, offset: (p - 1) * l }
+}
+
+const isAddress = s => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s ?? '')
+
+// Kicks a background run when the index is older than STALE_MS. Readers never wait on it.
+function freshen(env, ctx, st, at) {
+  if (!ctx?.waitUntil || st.running || (st.indexedAt && at - st.indexedAt < STALE_MS)) return false
+  ctx.waitUntil(indexRun(env).catch(error => console.error('index run failed', error)))
+  return true
+}
+
+export async function handleV3(request, env, ctx, at = Date.now()) {
+  const url = new URL(request.url)
+  const db = env.INDEX_DB
+  if (!db) return { status: 503, body: { error: 'The index database is not configured.', code: 'config' } }
+  await ensureSchema(db)
+  const route = url.pathname.replace(/^\/api\/v3/, '')
+  const st = await status(db, at)
+  const base = { edition: 'V3', network: 'devnet', ...(() => { const a = addresses(v3Config(env)); return { program: a.program, pool: a.pool, collection: a.collection } })() }
+
+  if (route === '/inventory' && request.method === 'GET') {
+    const { page: p, limit, offset } = page(url.searchParams)
+    const filter = url.searchParams.get('status') ?? 'all'
+    const owner = url.searchParams.get('owner')
+    if (!['all', 'escrow', 'claimed'].includes(filter)) throw new Invalid('status must be all, escrow or claimed')
+    if (owner && !isAddress(owner)) throw new Invalid('owner must be a Solana address')
+    const where = [filter === 'escrow' ? 'in_escrow = 1' : filter === 'claimed' ? 'minted = 1 AND in_escrow = 0' : null, owner ? 'owner = ?' : null].filter(Boolean)
+    const clause = where.length ? 'WHERE ' + where.join(' AND ') : ''
+    const binds = owner ? [owner] : []
+    const total = (await db.prepare(`SELECT COUNT(*) AS n FROM v3_assets ${clause}`).bind(...binds).first())?.n ?? 0
+    const rows = (await db.prepare(`SELECT * FROM v3_assets ${clause} ORDER BY serial LIMIT ? OFFSET ?`).bind(...binds, limit, offset).all()).results ?? []
+    const refreshing = freshen(env, ctx, st, at)
+    return { status: 200, body: { ...base, index: { ...st, refreshing }, counts: await counts(db), page: p, limit, total, pages: Math.max(1, Math.ceil(total / limit)), items: rows.map(assetView) } }
+  }
+
+  const assetMatch = /^\/assets\/(\d{1,3})$/.exec(route)
+  if (assetMatch && request.method === 'GET') {
+    const serial = Number(assetMatch[1])
+    if (serial < 1 || serial > SIZE) throw new NotFound('No such serial')
+    const row = await db.prepare('SELECT * FROM v3_assets WHERE serial = ?').bind(serial).first()
+    const history = (await db.prepare('SELECT signature, from_owner, to_owner, kind, slot, block_time FROM v3_transfers WHERE serial = ? ORDER BY slot DESC LIMIT 50').bind(serial).all()).results ?? []
+    freshen(env, ctx, st, at)
+    return { status: 200, body: { ...base, index: st, asset: row ? assetView(row) : { serial, id: addresses(v3Config(env)).assets[serial - 1], minted: false, indexed: false },
+      history: history.map(h => ({ signature: h.signature, from: h.from_owner, to: h.to_owner, kind: h.kind, slot: h.slot, blockTime: h.block_time })) } }
+  }
+
+  const txMatch = /^\/tx\/([1-9A-HJ-NP-Za-km-z]{64,90})$/.exec(route)
+  if (txMatch && request.method === 'GET') {
+    const event = await db.prepare('SELECT * FROM v3_events WHERE signature = ?').bind(txMatch[1]).first()
+    const transfers = (await db.prepare('SELECT asset, serial, from_owner, to_owner, kind, slot FROM v3_transfers WHERE signature = ?').bind(txMatch[1]).all()).results ?? []
+    const refreshing = event ? false : freshen(env, ctx, { ...st, indexedAt: 0 }, at)
+    return { status: 200, body: { ...base, index: { ...st, refreshing }, indexed: !!event,
+      event: event && { signature: event.signature, slot: event.slot, blockTime: event.block_time, ok: !!event.ok, kind: event.kind, serials: JSON.parse(event.assets) },
+      transfers: transfers.map(t => ({ asset: t.asset, serial: t.serial, from: t.from_owner, to: t.to_owner, kind: t.kind, slot: t.slot })) } }
+  }
+
+  if (route === '/events' && request.method === 'GET') {
+    const { page: p, limit, offset } = page(url.searchParams)
+    const total = (await db.prepare('SELECT COUNT(*) AS n FROM v3_events').first())?.n ?? 0
+    const rows = (await db.prepare('SELECT * FROM v3_events ORDER BY slot DESC, signature LIMIT ? OFFSET ?').bind(limit, offset).all()).results ?? []
+    return { status: 200, body: { ...base, index: st, page: p, limit, total, pages: Math.max(1, Math.ceil(total / limit)),
+      items: rows.map(e => ({ signature: e.signature, slot: e.slot, blockTime: e.block_time, ok: !!e.ok, kind: e.kind, serials: JSON.parse(e.assets) })) } }
+  }
+
+  if (route === '/refresh' && request.method === 'POST') {
+    // Runs now when no run holds the lease; otherwise reports the run in progress.
+    let result
+    try { result = await indexRun(env) } catch (error) { return { status: 502, body: { ...base, error: 'The index run failed: ' + error.message, code: 'upstream', index: await status(db, Date.now()) } } }
+    return { status: 200, body: { ...base, result, index: await status(db, Date.now()) } }
+  }
+  throw new NotFound('Not found')
+}

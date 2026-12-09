@@ -2,19 +2,19 @@ import config from './contracts/clusters.json'
 
 export const coins = [
   {
-    id: 'owl', number: '01', name: '梟の銀貨', english: 'The Owl', theme: 'silver',
-    motif: 'フクロウとオリーブ', material: '銀色', first: 1, last: 11,
-    description: '大きな瞳のフクロウと、小さなオリーブの葉。古代ギリシャの銀貨をモチーフにした架空の見本です。',
+    id: 'owl', number: '01', name: 'The Owl', english: 'The Owl', theme: 'silver',
+    motif: 'Owl and olive sprig', material: 'Silver', first: 1, last: 11,
+    description: 'A wide-eyed owl beside a small olive sprig. A fictional specimen inspired by ancient Greek silver.',
   },
   {
-    id: 'aureus', number: '02', name: '月桂冠の金貨', english: 'The Laureate', theme: 'gold',
-    motif: '月桂冠と横顔', material: '金色', first: 12, last: 22,
-    description: '月桂冠を戴く横顔を、金色の地に浮かべた図案。古代ローマの肖像貨をモチーフにした架空の見本です。',
+    id: 'aureus', number: '02', name: 'The Laureate', english: 'The Laureate', theme: 'gold',
+    motif: 'Laurel-crowned profile', material: 'Gold', first: 12, last: 22,
+    description: 'A laurel-crowned profile on a gold field. A fictional specimen inspired by Roman portrait coins.',
   },
   {
-    id: 'kanei', number: '03', name: '方孔の銅貨', english: 'The Square Cash', theme: 'copper',
-    motif: '四角い孔と文字', material: '銅色', first: 23, last: 32,
-    description: '円形の輪郭と、中央を貫く四角い孔。日本の銭貨をモチーフにした架空の見本です。',
+    id: 'kanei', number: '03', name: 'The Square Cash', english: 'The Square Cash', theme: 'copper',
+    motif: 'Square hole and legend', material: 'Copper', first: 23, last: 32,
+    description: 'A round outline pierced by a square hole. A fictional specimen inspired by Japanese cash coins.',
   },
 ]
 

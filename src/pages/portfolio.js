@@ -1,0 +1,42 @@
+import { inventory } from '../v3/api.js'
+import { addressLink, coinCard, errorBox, freshnessBar, loading, txLink } from '../v3/view.js'
+import { onSession, signIn } from '../privy.js'
+import { h, pad2 } from '../ui.js'
+
+export default function portfolio(main) {
+  const head = h('section', { className: 'intro' }, h('div', {},
+    h('p', { className: 'eyebrow' }, 'PORTFOLIO · EDITION V3'),
+    h('h1', {}, 'Your coins'),
+    h('p', { className: 'lede' }, 'Every Edition V3 coin your wallet owns right now, according to the live index of the collection. Coins you received and later sent away do not appear here.')))
+  const body = h('div')
+  main.replaceChildren(head, body)
+  let address = null, page = 1
+
+  async function load() {
+    if (!address) return
+    body.replaceChildren(loading('Reading the index…'))
+    try {
+      const data = await inventory({ owner: address, page, limit: 20 })
+      const draws = (() => { try { return JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('luster-v3:') && k.endsWith(address)) ?? ''))?.draws ?? [] } catch { return [] } })()
+      body.replaceChildren(
+        freshnessBar(data.index, load),
+        h('p', { className: 'wallet-line' }, h('span', { className: 'label-md' }, 'WALLET'), ' ', addressLink(address, address), ` · ${data.total} coin${data.total === 1 ? '' : 's'}`),
+        data.items.length ? h('div', { className: 'coin-grid' }, data.items.map(item => coinCard(item, address)))
+          : h('div', { className: 'empty' }, h('h2', {}, 'No coins yet'), h('p', {}, 'Draw one and it appears here once the index records the transfer.'), h('a', { className: 'btn-primary', href: '/draw' }, 'Draw a coin')),
+        data.pages > 1 ? h('nav', { className: 'pager' },
+          h('button', { type: 'button', className: 'btn-secondary small', disabled: page <= 1, onclick: () => { page--; load() } }, '← Previous'),
+          h('span', { className: 'label-md' }, `PAGE ${page} OF ${data.pages}`),
+          h('button', { type: 'button', className: 'btn-secondary small', disabled: page >= data.pages, onclick: () => { page++; load() } }, 'Next →')) : '',
+        draws.length ? h('section', { className: 'history' }, h('h2', { className: 'h-sm' }, 'Draws from this browser'),
+          h('ol', { className: 'rows' }, draws.map(d => h('li', {}, h('span', { className: 'label-md' }, '#' + pad2(d.serial)), h('a', { className: 'grow', href: '/coins/' + pad2(d.serial) }, d.name),
+            d.requestSig ? txLink(d.requestSig, 'request') : '', d.settleSig ? txLink(d.settleSig, 'hand-over') : '')))) : '')
+    } catch (error) { body.replaceChildren(errorBox(error, load)) }
+  }
+
+  onSession(s => {
+    if (!s.ready) return body.replaceChildren(loading('Loading sign-in…'))
+    if (!s.authenticated) { address = null; return body.replaceChildren(h('div', { className: 'empty' }, h('h2', {}, 'Sign in to see your coins'), h('button', { type: 'button', className: 'btn-primary', onclick: () => signIn().catch(() => {}) }, 'Sign in'))) }
+    if (!s.wallet) return body.replaceChildren(loading('Creating your Solana wallet…'))
+    if (s.wallet.address !== address) { address = s.wallet.address; page = 1; load() }
+  })
+}

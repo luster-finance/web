@@ -49,7 +49,7 @@ export function checkDraw(drawn, { recipient, asset, view }) {
   if (view?.available?.has(drawn.serial)) problems.push('inventory still lists this serial')
   const series = drawn.metadata?.attributes?.find(a => a.trait_type === 'Series')?.value
   if (series !== 'Demo V2') problems.push('series metadata')
-  if (problems.length) throw new Error('抽選結果の照合に失敗しました: ' + problems.join(', '))
+  if (problems.length) throw new Error('The draw result did not match: ' + problems.join(', '))
   return { ...drawn, design: coinOf(drawn.serial), transferred: drawn.owner !== drawn.recipient }
 }
 
@@ -66,9 +66,9 @@ export function classifyNftError(error) {
 export const isSoldOutStatus = err => err?.InstructionError?.[1]?.Custom === 6000
 
 export const nftMessages = {
-  soldout: 'Demo V2 の在庫がなくなり、完売しました。NFT は発行されず、手数料以外の支払いはありません。',
-  failed: '抽選を完了できませんでした。もう一度引くと、同じ抽選として再試行します（二重に発行されることはありません）。',
-  noFunds: 'ネットワーク手数料と NFT アカウントの作成に使うテストSOLがウォレットにありません。テストSOLを受け取ってから、もう一度お試しください。',
-  rejected: 'ウォレットで署名がキャンセルされました。もう一度引くと、同じ抽選として再試行します。',
-  expired: '署名の有効期限が切れたため、まだ発行されていません。もう一度引くと、同じ抽選として再試行します。',
+  soldout: 'Edition V2 is sold out. No NFT was minted and nothing was charged beyond the network fee.',
+  failed: 'The draw could not finish. Draw again to retry the same draw (it can never mint twice).',
+  noFunds: 'Your wallet has no test SOL for the network fee and the NFT account. Get some test SOL, then try again.',
+  rejected: 'You cancelled the signature in your wallet. Draw again to retry the same draw.',
+  expired: 'The signature expired and nothing was minted yet. Draw again to retry the same draw.',
 }

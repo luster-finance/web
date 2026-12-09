@@ -7,9 +7,11 @@ const ALLOWED_METADATA = 'https://testnet.luster.finance/inventory/v3/'
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
 
+// api.devnet.solana.com and devnet.rpcpool.com refuse requests from Cloudflare Workers (CF-Worker header, HTTP 403);
+// set V3_RPC_URLS (secret) to a keyed endpoint for production. Local dev reaches every endpoint.
 export const v3Config = env => ({
   programId: env.V3_PROGRAM_ID || '23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf',
-  rpc: env.V3_RPC_URL || 'https://api.devnet.solana.com',
+  rpc: env.V3_RPC_URLS || 'https://solana-devnet.api.onfinality.io/public,https://api.devnet.solana.com',
 })
 
 export class NotFound extends Error {}
@@ -74,9 +76,11 @@ const page = params => {
 
 const isAddress = s => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s ?? '')
 
-// Kicks a background run when the index is older than STALE_MS. Readers never wait on it.
+// Runs happen on the one-minute cron (up to 15 minutes of wall time) and on POST /refresh. A run started from
+// waitUntil on a read would be cancelled after 30 seconds while paced RPC calls are still in flight, so reads
+// only report staleness. Local dev (no cron) still freshens on read.
 function freshen(env, ctx, st, at) {
-  if (!ctx?.waitUntil || st.running || (st.indexedAt && at - st.indexedAt < STALE_MS)) return false
+  if (!ctx?.local || st.running || (st.indexedAt && at - st.indexedAt < STALE_MS)) return false
   ctx.waitUntil(indexRun(env).catch(error => console.error('index run failed', error)))
   return true
 }

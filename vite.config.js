@@ -23,7 +23,7 @@ function workerApi(mode) {
         const worker = (await load()).default
         db ??= await localDb()
         const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks)
-        const ctx = { waitUntil: promise => promise.catch(error => console.error(error)) }
+        const ctx = { local: true, waitUntil: promise => promise.catch(error => console.error(error)) }
         const response = await worker.fetch(new Request(new URL(req.url, 'http://localhost'), { method: req.method, headers: req.headers, body }), { ...env, INDEX_DB: db }, ctx)
         res.statusCode = response.status
         response.headers.forEach((value, key) => res.setHeader(key, value))

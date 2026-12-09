@@ -22,7 +22,8 @@ export const refresh = () => get('/refresh', { method: 'POST' })
 
 // Index freshness in words, so pages never present stale data as current.
 export function freshness(index) {
-  if (!index?.indexedAt) return { tone: 'warn', text: 'Not indexed yet. The first run starts within a minute.' }
+  if (!index?.indexedAt && index?.lastError) return { tone: 'warn', text: `Indexing is failing (${index.lastError}). It retries every minute; nothing below is shown until it succeeds.` }
+  if (!index?.indexedAt) return { tone: 'pending', text: 'Not indexed yet. The first run starts within a minute.' }
   const s = Math.round(index.ageMs / 1000)
   const lag = index.backlog ? ` · ${index.backlog} older transactions still to index` : ''
   const error = index.lastError && index.lastErrorAt > index.indexedAt ? ` · last run failed (${index.lastError}); showing slot ${index.indexedSlot}` : ''

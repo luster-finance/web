@@ -34,12 +34,12 @@ export default function gallery(main) {
       const me = session().wallet?.address
       grid.replaceChildren(...(data.items.length ? data.items.map(item => coinCard(item, me))
         : [h('div', { className: 'empty' }, h('h2', {}, data.counts.indexed ? 'No coins match this filter' : 'The index has not seen the collection yet'),
-          h('p', {}, data.counts.indexed ? 'Try another filter.' : 'The first index run starts within a minute. This page refreshes on its own.'))]))
+          h('p', {}, data.counts.indexed ? 'Try another filter.' : data.index.lastError ? 'The index cannot read Solana Devnet right now (see the status above). This page retries on its own.' : 'The first index run starts within a minute. This page refreshes on its own.'))]))
       pager.replaceChildren(
         h('button', { type: 'button', className: 'btn-secondary small', disabled: page <= 1, onclick: () => { page--; load(); scrollTo({ top: 0 }) } }, '← Previous'),
         h('span', { className: 'label-md' }, `PAGE ${data.page} OF ${data.pages} · ${data.total} COINS`),
         h('button', { type: 'button', className: 'btn-secondary small', disabled: page >= data.pages, onclick: () => { page++; load(); scrollTo({ top: 0 }) } }, 'Next →'))
-      if (!data.counts.indexed || data.index.refreshing) setTimeout(load, 8000)
+      if (!data.counts.indexed || data.index.refreshing) setTimeout(load, 20000)
     } catch (error) {
       grid.replaceChildren(errorBox(error, load))
     } finally { grid.removeAttribute('aria-busy') }

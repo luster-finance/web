@@ -13,12 +13,12 @@ import { PublicKey } from '@solana/web3.js'
 import { availableSerials, decodeAsset, decodePool, eventKind, fromBase64, readTransaction } from './decode.js'
 
 export const SIZE = 100
-const LEASE_MS = 50_000
+const LEASE_MS = 120_000
 const SIGNATURE_PAGE = 200
 const TX_BATCH = 1
-const TX_PER_RUN = 40
+const TX_PER_RUN = 25
 const TX_PAUSE_MS = 350
-const METADATA_PER_RUN = 25
+const METADATA_PER_RUN = 15
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS v3_meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -42,31 +42,42 @@ export function addresses(config) {
   return { program: config.programId, pool: pda(enc('pool')), collection: pda(enc('collection')), assets, serialOf: new Map(assets.map((a, i) => [a, i + 1])) }
 }
 
-const limited = reply => [reply].flat().some(r => r?.error?.code === 429 || r?.error?.code === -32429)
+const limited = reply => [reply].flat().some(r => [429, -32429, -32029].includes(r?.error?.code))
 
 // Public Devnet RPC rate-limits per method; a 429 (HTTP or per call) is retried with backoff.
-export function rpcClient(url, doFetch = fetch, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
-  let id = 0
-  const send = async body => {
+// Several URLs fail over in order: some public endpoints refuse requests from Cloudflare Workers (HTTP 403).
+export function rpcClient(urls, doFetch = fetch, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+  const list = [urls].flat().flatMap(u => String(u).split(',')).map(u => u.trim()).filter(Boolean)
+  let id = 0, current = 0
+  const sendTo = async (url, body) => {
     for (let attempt = 0; ; attempt++) {
       const response = await doFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       const reply = response.status === 429 ? null : response.ok ? await response.json() : null
-      if (!response.ok && response.status !== 429) throw new Error(`RPC HTTP ${response.status}`)
+      if (!response.ok && response.status !== 429) throw new Error(`RPC HTTP ${response.status} from ${new URL(url).host}`)
       if (reply && !limited(reply)) return reply
-      if (attempt === 4) throw new Error('RPC rate limit (429) after retries')
-      await wait(800 * 2 ** attempt)
+      if (attempt === 5) throw new Error(`RPC rate limit (429) from ${new URL(url).host}`)
+      await wait(1000 * 2 ** attempt)
     }
+  }
+  const send = async body => {
+    let last
+    for (let n = 0; n < list.length; n++) {
+      const i = (current + n) % list.length
+      try { const reply = await sendTo(list[i], body); current = i; return reply } catch (error) { last = error }
+    }
+    throw last
   }
   const unwrap = reply => { if (reply.error) throw new Error(`RPC ${reply.error.code}: ${reply.error.message}`); return reply.result }
   return {
     call: async (method, params) => unwrap(await send({ jsonrpc: '2.0', id: ++id, method, params })),
-    // One HTTP request for many calls: keeps a run inside the Workers subrequest limit.
+    // Sequential single calls: several keyless endpoints reject JSON-RPC batches.
     batch: async calls => {
-      if (!calls.length) return []
-      const first = id + 1
-      const replies = await send(calls.map(([method, params]) => ({ jsonrpc: '2.0', id: ++id, method, params })))
-      const byId = new Map(replies.map(r => [r.id, r]))
-      return calls.map((_, i) => unwrap(byId.get(first + i) ?? { error: { code: 0, message: 'missing reply' } }))
+      const out = []
+      for (const [i, [method, params]] of calls.entries()) {
+        if (i) await wait(400)
+        out.push(unwrap(await send({ jsonrpc: '2.0', id: ++id, method, params })))
+      }
+      return out
     },
   }
 }

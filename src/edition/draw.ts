@@ -117,7 +117,8 @@ export default async function draw(main: HTMLElement) {
   )
   const poolBox = h("div", { className: "pool" }, loading("Reading the prize pool…"))
   const recentBox = h("div", {}, recentDraws(null))
-  main.replaceChildren(loading("Reading the prize pool…"))
+  const pending = loading("Reading the prize pool…")
+  main.replaceChildren(pending)
   const layout = h(
     "div",
     { className: "gacha" },
@@ -164,7 +165,9 @@ export default async function draw(main: HTMLElement) {
     started = false
   const recentLoad = loads()
 
-  const firstRead = loadIndex().then(() => main.replaceChildren(status, result, layout))
+  const firstRead = loadIndex().then(() => {
+    if (pending.parentNode === main) main.replaceChildren(status, result, layout)
+  })
   const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] =
     await Promise.all([
       import("@solana/web3.js"),

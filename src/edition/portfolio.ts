@@ -4,23 +4,8 @@ import { inventory, syncIfStale } from "../v3/api.ts"
 import { addressLink, coinCard, errorBox, freshnessBar, loading, txLink } from "../v3/view.ts"
 
 export default function portfolio(main: HTMLElement) {
-  const head = h(
-    "section",
-    { className: "intro" },
-    h(
-      "div",
-      {},
-      h("p", { className: "eyebrow" }, "PORTFOLIO · EDITION V3"),
-      h("h1", {}, "Your coins"),
-      h(
-        "p",
-        { className: "lede" },
-        "Every Edition V3 coin your wallet owns right now, according to the live index of the collection. Coins you received and later sent away do not appear here.",
-      ),
-    ),
-  )
   const body = h("div")
-  main.replaceChildren(head, body)
+  main.replaceChildren(body)
   let address: string | null = null,
     page = 1
   const start = loads()

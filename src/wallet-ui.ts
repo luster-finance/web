@@ -29,29 +29,6 @@ export function supported(wallet: Wallet, chain: Chain): wallet is SigningWallet
   )
 }
 
-type Child = string | Node | null | false | undefined
-type Props<K extends keyof HTMLElementTagNameMap> = Omit<
-  Partial<HTMLElementTagNameMap[K]>,
-  "style" | "ariaValueMin" | "ariaValueMax" | "ariaValueNow"
-> & { style?: string; ariaValueMin?: number; ariaValueMax?: number; ariaValueNow?: number }
-export function h<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Props<K>,
-  ...children: (Child | Child[])[]
-) {
-  const node = document.createElement(tag)
-  Object.assign(node, props)
-  node.append(...children.flat().filter((c) => c !== null && c !== false && c !== undefined))
-  return node
-}
-export const short = (value: string) => value.slice(0, 4) + "…" + value.slice(-4)
-export const ext = (href: string, text: string) =>
-  h(
-    "a",
-    { href, target: "_blank", rel: "noopener noreferrer", className: "ext" },
-    text,
-    h("span", { ariaHidden: "true" }, " ↗"),
-  )
 export interface Slots {
   href: (path: string) => string
   machine: HTMLElement | null

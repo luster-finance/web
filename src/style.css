@@ -2,6 +2,9 @@
 @font-face { font-family: "Newsreader"; src: url("/fonts/Newsreader.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Geist"; src: url("/fonts/Geist.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("/fonts/Newsreader-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF; }
+@font-face { font-family: "Geist"; src: url("/fonts/Geist-latin.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF; }
+@font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF; }
 
 :root {
   color-scheme: light;
@@ -85,6 +88,8 @@ button.btn-secondary:disabled { background: var(--surface); color: var(--seconda
 
 /* Layout */
 main { padding: var(--xl) 0 var(--x2); min-height: 60vh }
+/* Keep the footer below the fold while the indexed collection is loading. */
+#edition-content:is([data-route="/"], [data-route="/draw"], [data-route="/activity"], [data-route="/coins"]):is(:empty, :has([aria-busy="true"]), :has(.loading)) { min-height: 85svh }
 main:focus { outline: none }
 .intro { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--lg); margin-bottom: var(--lg) }
 .intro p:last-child { margin-bottom: 0 }

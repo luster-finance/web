@@ -13,7 +13,7 @@ import { asset } from "../inventory/v3.ts"
 import { ago, h, number, pad2, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
 
-export const imagePath = (file: string) => `/inventory/v3/images/${file}`
+const imagePath = (file: string) => `/inventory/v3/images/${file}`
 const meter = (rate: number, tier: string) =>
   h(
     "span",
@@ -110,6 +110,8 @@ function designCard(design: DesignOdds) {
       { className: "prize-img" },
       h("img", {
         src: imagePath(design.image),
+        srcset: `/images/coins/${design.id}-320.webp 320w, ${imagePath(design.image)} 600w`,
+        sizes: "(max-width: 760px) 40vw, 180px",
         alt: `${design.name}, illustrative photo of a fictional coin`,
         loading: "lazy",
         width: 320,
@@ -183,7 +185,7 @@ export function recentDraws(draws: RecentDraw[] | null, now = Date.now()) {
         {},
         h("img", {
           className: "thumb",
-          src: imagePath(coin.image),
+          src: `/images/coins/${coin.design}-320.webp`,
           alt: "",
           width: 40,
           height: 40,

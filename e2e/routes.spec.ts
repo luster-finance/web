@@ -63,3 +63,24 @@ test("opens the indexed gallery and free draw from the V3 home", async ({ page, 
   expect(inventory.status()).toBe(200)
   expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
 })
+
+test("public routes expose their main heading and canonical URL before JavaScript runs", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL })
+  try {
+    const page = await context.newPage()
+    for (const path of ["/", "/draw", "/coins", "/activity", "/portfolio", "/pay"]) {
+      await page.goto(path)
+      expect(await page.locator("main h1").count()).toBe(1)
+      await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/)
+      await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        "https://testnet.luster.finance" + path,
+      )
+    }
+  } finally {
+    await context.close()
+  }
+})

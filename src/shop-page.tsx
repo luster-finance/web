@@ -1,26 +1,8 @@
-import { clusters, coins, serialOf, type Coin, type Cluster } from "./catalog"
+import { clusters, coins, serialOf, type Coin } from "./catalog"
+import { hasIntro, EditionIntro } from "./edition/intro"
 import { LiveControls } from "./live-controls"
+import { pageTitle, type ShopPageProps } from "./routes"
 
-export type Series = "v1" | "v2"
-export type ShopPageProps = { path: string; cluster: Cluster; series: Series }
-
-const titles: Record<string, string> = {
-  "/": "Draw one of 100 coins",
-  "/coins": "Gallery",
-  "/draw": "Draw a coin",
-  "/portfolio": "Portfolio",
-  "/activity": "Activity",
-  "/pay": "Pay with a Solana token",
-}
-export function pageTitle(path: string, series: Series = "v2") {
-  if (path === "/shop") return series === "v1" ? "Edition V1 draw" : "Edition V2 NFT draw"
-  if (path === "/demo") return series === "v1" ? "Edition V1 records" : "Edition V2 records"
-  return (
-    titles[path] ??
-    coins.find((c) => path === "/shop/" + c.id)?.english ??
-    (/^\/coins\/(\d{1,3})$/.test(path) ? "Coin #" + path.split("/").pop() : "Page not found")
-  )
-}
 export function ShopPage({ path, cluster, series }: ShopPageProps) {
   const network = clusters[cluster]
   const params = new URLSearchParams()
@@ -265,7 +247,12 @@ export function ShopPage({ path, cluster, series }: ShopPageProps) {
         </div>
       </header>
       <main id="content" tabIndex={-1}>
-        {path === "/shop" ? (
+        {hasIntro(path) ? (
+          <>
+            <EditionIntro path={path} />
+            <div id="edition-content" data-route={path} />
+          </>
+        ) : path === "/shop" ? (
           legacyShop()
         ) : path === "/demo" ? (
           legacyRecords()

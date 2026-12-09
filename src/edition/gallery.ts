@@ -14,28 +14,12 @@ export default function gallery(main: HTMLElement) {
   const params = new URLSearchParams(location.search)
   let page = Math.max(1, Number(params.get("page")) || 1)
   let filter = FILTERS.some(([k]) => k === params.get("status")) ? params.get("status")! : "all"
-  const head = h(
-    "section",
-    { className: "intro" },
-    h(
-      "div",
-      {},
-      h("p", { className: "eyebrow" }, "EDITION V3 · SOLANA DEVNET"),
-      h("h1", {}, "The gallery"),
-      h(
-        "p",
-        { className: "lede" },
-        "100 fictional coins, pre-minted as Metaplex Core assets. Each tile shows the asset’s on-chain owner and whether it is still in escrow, read from a live index of the collection.",
-      ),
-    ),
-    h("a", { className: "btn-primary", href: "/draw" }, "Draw a coin"),
-  )
   const status = h("div"),
     stats = h("div"),
     chips = h("div", { className: "chips", role: "group", ariaLabel: "Filter coins" })
   const grid = h("div", { className: "coin-grid", ariaLive: "polite" }),
     pager = h("nav", { className: "pager", ariaLabel: "Gallery pages" })
-  main.replaceChildren(head, status, stats, chips, grid, pager)
+  main.replaceChildren(status, stats, chips, grid, pager)
 
   const start = loads()
   let poll: ReturnType<typeof setTimeout> | undefined

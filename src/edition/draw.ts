@@ -95,21 +95,6 @@ const MESSAGES = {
 }
 
 export default async function draw(main: HTMLElement) {
-  const intro = h(
-    "section",
-    { className: "intro" },
-    h(
-      "div",
-      {},
-      h("p", { className: "eyebrow" }, "EDITION V3 · SOLANA DEVNET"),
-      h("h1", {}, "Draw a coin"),
-      h(
-        "p",
-        { className: "lede" },
-        "100 coins were minted in advance and sit in an on-chain prize pool. Each draw moves one of them to your wallet, chosen by verifiable randomness.",
-      ),
-    ),
-  )
   const status = h("div")
   const result = h("div", { ariaLive: "polite" })
   const summaryBox = h("div", {}, summary(null, null)),
@@ -132,43 +117,57 @@ export default async function draw(main: HTMLElement) {
   )
   const poolBox = h("div", { className: "pool" }, loading("Reading the prize pool…"))
   const recentBox = h("div", {}, recentDraws(null))
-  main.replaceChildren(
-    intro,
-    status,
-    result,
+  const pending = loading("Reading the prize pool…")
+  main.replaceChildren(pending)
+  const layout = h(
+    "div",
+    { className: "gacha" },
     h(
       "div",
-      { className: "gacha" },
+      { className: "gacha-main" },
       h(
-        "div",
-        { className: "gacha-main" },
+        "section",
+        { id: "pool", ariaLabelledby: "pool-title" },
         h(
-          "section",
-          { id: "pool", ariaLabelledby: "pool-title" },
-          h(
-            "div",
-            { className: "section-head" },
-            h("h2", { id: "pool-title" }, "Prize pool"),
-            h("p", {}, "Ten designs, ten coins each. Values are demo values in yen."),
-          ),
-          poolBox,
+          "div",
+          { className: "section-head" },
+          h("h2", { id: "pool-title" }, "Prize pool"),
+          h("p", {}, "Ten designs, ten coins each. Values are demo values in yen."),
         ),
-        h(
-          "section",
-          { ariaLabelledby: "recent-title" },
-          h(
-            "div",
-            { className: "section-head" },
-            h("h2", { id: "recent-title" }, "Recent draws"),
-            h("a", { className: "text-link", href: "/activity" }, "All activity →"),
-          ),
-          recentBox,
-        ),
+        poolBox,
       ),
-      panel,
+      h(
+        "section",
+        { ariaLabelledby: "recent-title" },
+        h(
+          "div",
+          { className: "section-head" },
+          h("h2", { id: "recent-title" }, "Recent draws"),
+          h("a", { className: "text-link", href: "/activity" }, "All activity →"),
+        ),
+        recentBox,
+      ),
     ),
+    panel,
   )
 
+  let snapshot: Inventory | null = null,
+    odds: PoolOdds | null = null,
+    store: DrawStore | null = null,
+    key: string | null = null,
+    busy: string | null = null,
+    notice: { text: string; tone: string; link?: Node } | null = null,
+    phase = "idle",
+    balance: number | null = null,
+    wallet: string | null = null,
+    drawn: number | null = null,
+    stageKey = "",
+    started = false
+  const recentLoad = loads()
+
+  const firstRead = loadIndex().then(() => {
+    if (pending.parentNode === main) main.replaceChildren(status, result, layout)
+  })
   const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] =
     await Promise.all([
       import("@solana/web3.js"),
@@ -190,20 +189,6 @@ export default async function draw(main: HTMLElement) {
     commitment: "confirmed",
     disableRetryOnRateLimit: true,
   })
-
-  let snapshot: Inventory | null = null,
-    odds: PoolOdds | null = null,
-    store: DrawStore | null = null,
-    key: string | null = null,
-    busy: string | null = null,
-    notice: { text: string; tone: string; link?: Node } | null = null,
-    phase = "idle",
-    balance: number | null = null,
-    wallet: string | null = null,
-    drawn: number | null = null,
-    stageKey = "",
-    started = false
-  const recentLoad = loads()
 
   const recall = (storageKey: string): DrawStore | null => {
     try {
@@ -666,7 +651,7 @@ export default async function draw(main: HTMLElement) {
     result.replaceChildren(resultCard(v, indexed, snapshot?.counts.inEscrow ?? null))
   }
 
-  await loadIndex()
+  await firstRead
   main.append(
     fairness({
       program: v3.inventoryProgram.toBase58(),

@@ -1,5 +1,5 @@
 import type { Inventory, Detail, Events, IndexStatus } from "./types"
-// Browser client for the Edition V3 index (/api/v3/*, served by worker/v3/api.js).
+// Browser client for the Edition V3 index (/api/v3/*, served by worker/v3/api.ts).
 export class IndexError extends Error {
   constructor(
     message: string,
@@ -25,6 +25,8 @@ async function get<T>(path: string, init?: RequestInit): Promise<T> {
       body?.error ?? `The index answered HTTP ${response.status}.`,
       response.status,
     )
+  if (body === null || typeof body !== "object")
+    throw new IndexError("The index returned an invalid response.", response.status)
   return body
 }
 
@@ -38,7 +40,6 @@ export const inventory = ({
     `/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`,
   )
 export const assetBySerial = (serial: number) => get<Detail>(`/assets/${serial}`)
-export const transaction = (signature: string) => get<unknown>(`/tx/${signature}`)
 export const events = ({ page = 1, limit = 20 } = {}) =>
   get<Events>(`/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`)
 export const refresh = ({ force = false } = {}) =>
@@ -49,7 +50,7 @@ export const refresh = ({ force = false } = {}) =>
 // Cron runs can be rate-limited by public Devnet RPCs; a run started from a page request is not. When a page finds
 // the index older than a minute, it asks for one run (the server allows about one a minute) and then reloads.
 let syncing: Promise<void> | null = null
-const waits = new WeakMap()
+const waits = new WeakMap<() => void, number>()
 export function syncIfStale(index: IndexStatus, reload: () => void) {
   // A run already holds the lease: read again shortly (a bounded number of times) instead of competing with it.
   if (index?.running) {

@@ -15,10 +15,8 @@ import {
   resultFromReturnData,
   summarize,
 } from "./model.ts"
+import { h, ext, short } from "./ui"
 import {
-  h,
-  ext,
-  short,
   supported,
   type SigningWallet,
   type WalletAccount,

@@ -19,6 +19,9 @@ const LEASE_MS = 120_000
 const SIGNATURE_PAGE = 200
 const SCAN_PAGES_PER_RUN = 3
 const TX_PER_RUN = 4
+// getTransaction may return null for a while (not yet visible at the commitment). After this many runs the
+// signature is recorded as unavailable and skipped, so one missing transaction cannot stall later history.
+const MAX_MISSES = 5
 const RPC_TIMEOUT_MS = 10_000
 const TX_PAUSE_MS = 1000
 const METADATA_PER_RUN = 15
@@ -36,10 +39,10 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS v3_transfers (signature TEXT NOT NULL, asset TEXT NOT NULL, serial INTEGER NOT NULL, from_owner TEXT,
      to_owner TEXT, kind TEXT NOT NULL, slot INTEGER NOT NULL, block_time INTEGER, PRIMARY KEY (signature, asset))`,
   `CREATE INDEX IF NOT EXISTS v3_transfers_asset ON v3_transfers (asset, slot DESC)`,
-  `CREATE TABLE IF NOT EXISTS v3_queue (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, address TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS v3_queue (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, address TEXT NOT NULL, misses INTEGER NOT NULL DEFAULT 0)`,
 ]
 // Columns added after the first deployment; ALTER fails harmlessly once the column exists.
-const MIGRATIONS = [`ALTER TABLE v3_assets ADD COLUMN metadata_retry_at INTEGER`]
+const MIGRATIONS = [`ALTER TABLE v3_assets ADD COLUMN metadata_retry_at INTEGER`, `ALTER TABLE v3_queue ADD COLUMN misses INTEGER NOT NULL DEFAULT 0`]
 
 export function addresses(config) {
   const program = new PublicKey(config.programId)
@@ -184,16 +187,26 @@ export async function runIndex({ db, rpc, config, fetchMetadata, clock = now, ow
         if (!complete) scanning = true
       }
       // Older signatures may still be undiscovered while a scan is incomplete; processing waits so order holds.
-      const queue = scanning ? [] : ((await db.prepare(`SELECT signature, slot FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`).bind(TX_PER_RUN).all()).results ?? [])
+      const queue = scanning ? [] : ((await db.prepare(`SELECT signature, slot, misses FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`).bind(TX_PER_RUN).all()).results ?? [])
       // Previous owners come from the transfer history itself, so they stay right even when history lags state.
       // An asset without any history row records an unknown (null) previous owner rather than a guessed one.
       const owners = new Map(((await db.prepare(`SELECT asset, to_owner FROM v3_transfers t WHERE slot = (SELECT MAX(slot) FROM v3_transfers u WHERE u.asset = t.asset)`).all()).results ?? []).map(r => [r.asset, r.to_owner]))
-      const writes = []
+      const writes = [], skipped = []
       try {
         for (const [i, s] of queue.entries()) {
           if (i) await pause(TX_PAUSE_MS)
           const [tx] = await rpc.batch([['getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }]]])
-          if (!tx) break // not yet visible at this commitment; it stays queued
+          if (!tx) {
+            if (s.misses + 1 < MAX_MISSES) {
+              // Probably not visible yet: keep order and try this one again next run.
+              writes.push(db.prepare('UPDATE v3_queue SET misses = misses + 1 WHERE signature = ?').bind(s.signature))
+              break
+            }
+            writes.push(db.prepare(`INSERT OR IGNORE INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, NULL, 0, 'unavailable', '[]', ?)`).bind(s.signature, s.slot, at),
+              db.prepare('DELETE FROM v3_queue WHERE signature = ?').bind(s.signature))
+            skipped.push(s.signature)
+            continue
+          }
           processed++
           const read = readTransaction(tx)
           const touched = [...new Set(read.keys.filter(k => addr.serialOf.has(k)))]
@@ -210,6 +223,7 @@ export async function runIndex({ db, rpc, config, fetchMetadata, clock = now, ow
           }
         }
       } catch (error) { historyError = String(error.message ?? error) }
+      if (skipped.length && !historyError) historyError = `RPC returned no transaction for ${skipped.map(x => x.slice(0, 8) + '…').join(', ')} after ${MAX_MISSES} runs; recorded as unavailable and skipped`
       await fenced(db, lease, [...writes,
         db.prepare('DELETE FROM v3_queue WHERE signature IN (SELECT signature FROM v3_events)'),
         db.prepare(`UPDATE v3_assets SET last_signature = (SELECT signature FROM v3_transfers t WHERE t.asset = v3_assets.id ORDER BY slot DESC LIMIT 1)`),

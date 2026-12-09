@@ -146,7 +146,11 @@ export default async function draw(main) {
     // This run keeps writing to the record of the wallet it started with, even if the session changes meanwhile:
     // a sign-out must not erase the request ID of a draw that is already on chain.
     const record = { key, store }
-    const keep = () => { try { localStorage.setItem(record.key, JSON.stringify(record.store)); return true } catch { return false } }
+    // When the same wallet is active again (it may have signed out and back in), the page shows this run's record.
+    const keep = () => {
+      if (key === record.key) store = record.store
+      try { localStorage.setItem(record.key, JSON.stringify(record.store)); return true } catch { return false }
+    }
     try {
       if ((await connection.getGenesisHash()) !== config.genesisHash) throw new Error('The RPC is not Solana Devnet.')
       const intent = ensureIntent(record.store, bytes => crypto.getRandomValues(bytes))

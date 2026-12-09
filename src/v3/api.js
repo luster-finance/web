@@ -23,13 +23,21 @@ export const refresh = ({ force = false } = {}) => get('/refresh' + (force ? '?f
 // Cron runs can be rate-limited by public Devnet RPCs; a run started from a page request is not. When a page finds
 // the index older than a minute, it asks for one run (the server allows about one a minute) and then reloads.
 let syncing = null
+const waits = new WeakMap()
 export function syncIfStale(index, reload) {
-  if (syncing || !index || index.running || (index.indexedAt && index.ageMs < 60_000)) return
+  // A run already holds the lease: read again shortly (a bounded number of times) instead of competing with it.
+  if (index?.running) {
+    const n = waits.get(reload) ?? 0
+    if (n < 6) { waits.set(reload, n + 1); setTimeout(reload, 10_000) }
+    return
+  }
+  waits.delete(reload)
+  if (syncing || !index || (index.indexedAt && index.ageMs < 60_000)) return
   syncing = refresh().then(r => { if (r?.result && !r.result.skipped) reload() }).catch(() => {}).finally(() => { syncing = null })
 }
 
 // Raw RPC errors stay in the API response; pages show a short reason.
-const reason = error => /429|rate limit/i.test(error) ? 'public RPC rate limit' : /403|blocked/i.test(error) ? 'RPC refused this server' : /timeout/i.test(error) ? 'RPC timeout' : String(error).slice(0, 60)
+const reason = error => /429|rate limit/i.test(error) ? 'public RPC rate limit' : /403|blocked/i.test(error) ? 'RPC refused this server' : /timeout/i.test(error) ? 'RPC timeout' : /no transaction for/i.test(error) ? 'a transaction the RPC could not return was skipped' : String(error).slice(0, 60)
 
 // Index freshness in words, so pages never present stale data as current.
 export function freshness(index) {

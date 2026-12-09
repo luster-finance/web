@@ -2,7 +2,7 @@ import { events, syncIfStale } from '../v3/api.js'
 import { errorBox, freshnessBar, loading, txLink } from '../v3/view.js'
 import { h, loads, lock, pad2, when } from '../ui.js'
 
-const KIND = { initialize: 'Escrow created', seed: 'Coins minted into escrow', request: 'Draw requested', settle: 'Coin handed over', transfer: 'Coin transferred', burn: 'Coin burned', other: 'Other' }
+const KIND = { initialize: 'Escrow created', seed: 'Coins minted into escrow', request: 'Draw requested', settle: 'Coin handed over', transfer: 'Coin transferred', burn: 'Coin burned', unavailable: 'Not retrievable from RPC', other: 'Other' }
 
 export default function activity(main) {
   const head = h('section', { className: 'intro' }, h('div', {},
@@ -24,7 +24,7 @@ export default function activity(main) {
       syncIfStale(data.index, load)
       body.replaceChildren(freshnessBar(data.index, load),
         data.items.length ? h('ol', { className: 'rows' }, data.items.map(e => h('li', {},
-          h('span', { className: 'label-md ' + (e.ok ? '' : 'bad') }, e.ok ? KIND[e.kind] ?? e.kind : 'Failed'),
+          h('span', { className: 'label-md ' + (e.ok ? '' : 'bad') }, e.ok || e.kind === 'unavailable' ? KIND[e.kind] ?? e.kind : 'Failed'),
           h('span', { className: 'grow' }, e.serials.length ? e.serials.length > 3 ? `${e.serials.length} coins (#${pad2(e.serials[0])}–#${pad2(e.serials.at(-1))})` : e.serials.map(s => h('a', { href: '/coins/' + pad2(s) }, '#' + pad2(s) + ' ')) : ''),
           h('span', { className: 'data' }, 'slot ' + e.slot.toLocaleString('en-US')), h('time', {}, when(e.blockTime)), txLink(e.signature))))
           : h('div', { className: 'empty' }, h('h2', {}, 'No activity indexed yet')),

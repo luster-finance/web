@@ -206,6 +206,21 @@ describe('index runs', () => {
     const t = await db.prepare('SELECT from_owner, to_owner FROM v3_transfers WHERE signature = ?').bind(sig).first()
     expect(t).toEqual({ from_owner: addr.pool, to_owner: buyer })
   })
+  test('a transaction the RPC never returns is skipped after a bounded number of runs, not forever', async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const lost = chain.settle(4)
+    const later = chain.settle(5)
+    const batch = chain.rpc.batch
+    chain.rpc.batch = async calls => calls[0][0] === 'getTransaction' && calls[0][1][0] === lost ? [null] : batch(calls)
+    for (let i = 0; i < 4; i++) expect((await run()).events).toBe(0) // waits, keeping order
+    const r = await run()
+    expect(r.historyError).toContain('recorded as unavailable')
+    expect((await api(env, '/tx/' + later)).indexed).toBe(true)
+    expect((await api(env, '/tx/' + lost)).event).toMatchObject({ kind: 'unavailable', ok: false })
+    expect(r.backlog).toBe(0)
+  })
   test('a run that lost its lease cannot overwrite the newer run', async () => {
     const { chain, run, env, db } = setup()
     chain.seed()

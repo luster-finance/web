@@ -86,7 +86,7 @@ export default async function draw(main) {
     if (!s.ready) box.push(loading('Loading sign-in…'))
     else if (s.error && !s.authenticated) box.push(h('div', { className: 'notice error', role: 'alert' }, h('p', {}, 'Sign-in failed: ' + s.error)))
     if (s.ready && !s.authenticated) {
-      box.push(h('p', {}, 'Sign in with your email. Privy creates a Solana wallet for you, which this demo uses on Devnet.'),
+      box.push(h('p', {}, 'Sign in with your email or a Solana wallet. With email, Privy creates a Solana wallet for you, which this demo uses on Devnet.'),
         h('button', { type: 'button', className: 'btn-primary', onclick: () => signIn().catch(() => {}) }, 'Sign in to draw'))
     } else if (s.authenticated && !s.wallet) box.push(loading('Creating your Solana wallet…'))
     else if (s.wallet) {

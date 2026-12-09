@@ -90,9 +90,9 @@ export function mountPrivy(rpcUrl = 'https://api.devnet.solana.com') {
     createRoot(host).render(e(PrivyProvider, {
       appId: PRIVY_APP_ID,
       config: {
-        // Only what the Privy app enables (email today). VITE_PRIVY_LOGIN_METHODS=email,wallet adds more once enabled there.
-        loginMethods: (import.meta.env.VITE_PRIVY_LOGIN_METHODS || 'email').split(',').map(m => m.trim()).filter(Boolean),
-        appearance: { walletChainType: 'solana-only', theme: 'light', accentColor: '#16140F', landingHeader: 'Sign in to Luster', loginMessage: 'Devnet demo. Test tokens only.' },
+        // Only what the Privy app enables (email and Solana wallets). VITE_PRIVY_LOGIN_METHODS overrides it.
+        loginMethods: (import.meta.env.VITE_PRIVY_LOGIN_METHODS || 'email,wallet').split(',').map(m => m.trim()).filter(Boolean),
+        appearance: { walletChainType: 'solana-only', theme: 'light', accentColor: '#16140F', logo: 'https://luster.finance/brand/avatar-ink-400.png', landingHeader: 'Sign in to Luster', loginMessage: 'Devnet demo. Test tokens only.' },
         embeddedWallets: { solana: { createOnLogin: 'users-without-wallets' }, ethereum: { createOnLogin: 'off' } },
         externalWallets: { solana: { connectors: toSolanaWalletConnectors({ shouldAutoConnect: false }) } },
         solana: { rpcs: { [CHAIN]: { rpc: createSolanaRpc(rpcUrl), rpcSubscriptions: createSolanaRpcSubscriptions(wss) } } },

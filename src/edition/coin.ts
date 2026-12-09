@@ -1,3 +1,4 @@
+import { prizeOf, yen } from "../gacha/prizes.ts"
 import { session } from "../privy.ts"
 import { h, pad2, short, when } from "../ui.ts"
 import { assetBySerial, syncIfStale } from "../v3/api.ts"
@@ -8,6 +9,7 @@ import {
   freshnessBar,
   holder,
   loading,
+  tierLabel,
   trait,
   txLink,
 } from "../v3/view.ts"
@@ -40,6 +42,7 @@ export default function coin(main: HTMLElement, { serial }: { serial: number }) 
         m = a.metadata
       document.title = (m?.name ?? `Coin #${pad2(serial)}`) + " · Luster Devnet"
       const state = holder(a, session().wallet?.address)
+      const prize = prizeOf(serial)
       const row = (label: string, value: Node | string | null | undefined) =>
         value == null || value === "" ? "" : h("div", {}, h("dt", {}, label), h("dd", {}, value))
       body.replaceChildren(
@@ -75,6 +78,8 @@ export default function coin(main: HTMLElement, { serial }: { serial: number }) 
             h(
               "dl",
               { className: "facts" },
+              row("Tier", h("span", {}, tierLabel(prize.tier, prize.tierName), " · demo data")),
+              row("Demo value", yen(prize.valueJpy)),
               ...["Issuer", "Culture", "Period", "Denomination", "Metal", "Motif", "Status"].map(
                 (t) => row(t, trait(m, t)),
               ),

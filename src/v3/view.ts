@@ -1,8 +1,12 @@
-import { ago, explorer, ext, h, number, pad2, short } from "../ui.ts"
 // Views shared by the Edition V3 pages. Everything shown comes from the index: on-chain state plus the
 // metadata JSON the asset URI points at. Missing data is said to be missing, never filled in.
+import { prizeOf, yen } from "../gacha/prizes.ts"
+import { ago, explorer, ext, h, number, pad2, short } from "../ui.ts"
 import { freshness } from "./api.ts"
 import type { Asset, Metadata, IndexStatus, Counts } from "./types"
+
+export const tierLabel = (id: string, name: string) =>
+  h("span", { className: "tier-label", dataset: { tier: id } }, name)
 
 export const trait = (metadata: Metadata | null | undefined, name: string) => {
   const v = metadata?.attributes?.find((a) => a.trait_type === name)?.value
@@ -39,6 +43,7 @@ export function coinImage(item: Asset, size = "card") {
 
 export function coinCard(item: Asset, me?: string | null) {
   const state = holder(item, me)
+  const prize = prizeOf(item.serial)
   const name = item.metadata?.name ?? item.name ?? `Serial ${pad2(item.serial)}`
   return h(
     "a",
@@ -53,6 +58,12 @@ export function coinCard(item: Asset, me?: string | null) {
         `#${pad2(item.serial)} · ${[trait(item.metadata, "Metal"), trait(item.metadata, "Denomination")].filter(Boolean).join(" ") || "Metadata pending"}`,
       ),
       h("h3", {}, name),
+      h(
+        "p",
+        { className: "card-tier" },
+        tierLabel(prize.tier, prize.tierName),
+        ` · ${yen(prize.valueJpy)} demo value`,
+      ),
       h("p", { className: "chip-status " + state.tone }, state.text),
     ),
   )

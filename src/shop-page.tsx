@@ -167,22 +167,28 @@ export function ShopPage({ path, cluster, series }: ShopPageProps) {
       <>
         <section className="intro">
           <div>
-            <p className="eyebrow">PAID TICKET · PAY WITH ANY SOLANA TOKEN</p>
-            <h1>A ¥500 ticket, paid in tokens</h1>
+            <p className="eyebrow">PAID TICKET · SOLANA DEVNET</p>
+            <h1>Pay ¥500 with any token</h1>
             <p>
               One ticket has a fixed price in Japanese yen. Pick a Solana token you hold: the page
               turns the live CoinGecko price into the amount to pay and checks that the token is
               safe to pay with before you draw.
             </p>
           </div>
-          <a className="text-link" href="/draw">
-            Free draw <span aria-hidden="true">↗</span>
+          <a className="btn-secondary" href="/draw">
+            Free draw
           </a>
         </section>
         <p className="devnet-note">
           {cluster === "devnet"
             ? "This runs on Solana Devnet. You can actually pay with Devnet SOL and Devnet USDC; prices and liquidity come from CoinGecko’s Solana mainnet data. No real money moves."
-            : "Paid tickets work on Solana Devnet only."}
+            : "Paid tickets work on Solana Devnet only."}{" "}
+          This ticket draws from the earlier V2 paid edition, which mints the coin when you draw.
+          The pre-minted prize pool, with drop rates and expected value, is on the{" "}
+          <a className="text-link" href="/draw">
+            draw page
+          </a>
+          .
         </p>
         <div className="stage">
           <section className="machine" aria-labelledby="machine-title">
@@ -235,8 +241,8 @@ export function ShopPage({ path, cluster, series }: ShopPageProps) {
           </a>
           <nav aria-label="Main">
             {[
-              ["/coins", "Gallery"],
               ["/draw", "Draw"],
+              ["/coins", "Gallery"],
               ["/portfolio", "Portfolio"],
               ["/activity", "Activity"],
               ["/pay", "Pay with tokens"],

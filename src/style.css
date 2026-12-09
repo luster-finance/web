@@ -314,3 +314,145 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
   *, *::before, *::after { animation: none !important; transition: opacity 150ms linear !important }
   .btn-primary::after, button.primary::after { display: none }
 }
+
+/* ---- The machine (draw page): prize pool, drop rates, expected value, reveal ---- */
+:root { --tier-grail: var(--tertiary); --tier-rare: var(--primary); --tier-scarce: var(--secondary); --tier-common: #b9b4a6 }
+[data-tier=grail] { --tier: var(--tier-grail) }
+[data-tier=rare] { --tier: var(--tier-rare) }
+[data-tier=scarce] { --tier: var(--tier-scarce) }
+[data-tier=common] { --tier: var(--tier-common) }
+.tier-label { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--primary); white-space: nowrap }
+.tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
+.rate-bar { display: block; height: 4px; background: var(--outline); border-radius: var(--r-full); overflow: hidden }
+.rate-bar i { display: block; height: 100%; background: var(--tier); border-radius: var(--r-full); transition: width 450ms var(--ease) }
+.demo-tag { font: 500 10px/1 var(--mono); letter-spacing: .08em; color: var(--secondary); border: 1px solid var(--outline); border-radius: var(--r-full); padding: 4px 8px; white-space: nowrap }
+
+.gacha { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--xl); align-items: start; margin-top: var(--lg) }
+.gacha-main { display: grid; gap: var(--xl); min-width: 0 }
+.gacha-main .section-head { margin-top: 0 }
+.machine-panel { position: sticky; top: 88px; display: grid; gap: var(--lg); background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); padding: var(--lg) }
+.machine-panel > div:empty { display: none }
+.machine-panel #machine { justify-items: stretch }
+.ev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 var(--md); font-size: 14px }
+.ev b { width: 100%; font: 400 64px/1 var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
+.machine-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--md); margin: 0; padding-top: 12px }
+.machine-facts div { display: block; padding: 0; border: 0 }
+.machine-facts dd { margin-top: 6px; font-size: 15px; color: var(--primary) }
+
+/* The draw button: the primary style at its largest size, with the Luster mark. Gold is never a button fill. */
+.btn-draw { width: 100%; height: 56px; font-size: 16px; gap: 10px }
+.btn-draw::before { content: ""; width: 20px; height: 20px; flex: none; background: currentColor; -webkit-mask: url("/brand/mark-ink.svg") center / contain no-repeat; mask: url("/brand/mark-ink.svg") center / contain no-repeat }
+.btn-draw.loading::before, .btn-draw:disabled::before { display: none }
+.panel-foot { display: grid; gap: var(--md); justify-items: center }
+.panel-foot .btn-secondary { width: 100% }
+
+.rates h3 { margin-bottom: var(--sm) }
+.rates ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--outline) }
+.rates li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 4.5em; grid-template-areas: "tier bar pct" "range range count"; gap: 6px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--outline) }
+.rates .tier-label { grid-area: tier }
+.rates .rate-bar { grid-area: bar }
+.rates b { grid-area: pct; text-align: right; font: 500 14px/1 var(--mono); font-feature-settings: "tnum" 1 }
+.rates .rate-range { grid-area: range; font: 400 12px/1.3 var(--mono); color: var(--secondary) }
+.rates small { grid-area: count; text-align: right; font: 400 12px/1.3 var(--mono); color: var(--secondary); white-space: nowrap }
+.rates li.pending { display: block; color: var(--secondary); font-size: 14px }
+
+.tier + .tier { margin-top: var(--xl) }
+.tier-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px var(--md); padding-bottom: 10px; margin-bottom: var(--md); border-bottom: 1px solid var(--outline) }
+.tier-range, .tier-rate { font: 400 13px/1.3 var(--mono); color: var(--secondary) }
+.tier-rate { margin-left: auto }
+.tier-rate b { font-weight: 500; color: var(--primary) }
+.prizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--md) }
+.prize { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); overflow: hidden }
+.prize-img { aspect-ratio: 1.3; display: grid; place-items: center; background: radial-gradient(circle at 40% 35%, #fff, var(--neutral) 75%) }
+.prize-img img { width: 56%; height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 8px 8px rgba(22, 20, 15, .1)) }
+.prize-body { display: grid; gap: 6px; padding: var(--md) }
+.prize h4 { font: 400 22px/1.2 var(--serif); margin: 0 }
+.prize p { margin: 0 }
+.prize-culture { font-size: 13px }
+.prize-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0 0; font-size: 13px }
+.prize-value b { font: 400 26px/1 var(--serif); color: var(--primary); font-feature-settings: "tnum" 1 }
+.prize-left { display: grid; gap: 6px; font: 400 12px/1.3 var(--mono); color: var(--secondary) }
+.prize.gone .prize-img img { filter: grayscale(1); opacity: .4 }
+.tier[data-tier=grail] .prizes { grid-template-columns: 1fr }
+.tier[data-tier=grail] .prize { flex-direction: row; border-color: var(--tertiary) }
+.tier[data-tier=grail] .prize-img { flex: 0 0 42%; aspect-ratio: auto; min-height: 240px }
+.tier[data-tier=grail] .prize-body { flex: 1; align-content: center; padding: var(--lg) }
+.tier[data-tier=grail] .prize h4 { font-size: 32px }
+.tier[data-tier=grail] .prize-value b { font-size: 40px }
+.pool-coins summary, .proof summary { cursor: pointer; width: fit-content; font-size: 13px; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
+.pool-coins ul { list-style: none; margin: var(--sm) 0 0; padding: 0 }
+.pool-coins li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sm); padding: 6px 0; border-top: 1px solid var(--outline); font-size: 13px }
+.pool-coins li span { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--secondary); white-space: nowrap }
+.pool-coins li.gone a { color: var(--secondary) }
+.pool-coins a:hover { text-decoration: underline; text-underline-offset: 3px }
+.recent .thumb { width: 40px; height: 40px; flex: none; object-fit: contain }
+.recent small { color: var(--secondary) }
+.recent .grow a { color: var(--primary) }
+
+/* Reveal: a sealed disc turns while the draw runs, then flips once to the coin and the Luster sweep passes. */
+.reveal { display: grid; justify-items: center; gap: var(--md); padding: var(--md) 0 0 }
+.disc { position: relative; width: 168px; height: 168px; perspective: 900px }
+.ring { position: absolute; inset: -9px; border-radius: var(--r-full); border: 1px solid var(--outline) }
+.ring::after { content: ""; position: absolute; inset: -1px; border-radius: var(--r-full); border: 2px solid transparent; border-top-color: var(--tertiary); animation: spin 2.4s linear infinite }
+.reveal[data-beat=sealed] .ring::after { animation-duration: 7s; opacity: .6 }
+.reveal[data-beat=reveal] .ring::after { animation: none; border-color: var(--tertiary); opacity: .45 }
+.faces { position: absolute; inset: 0; transform-style: preserve-3d }
+.reveal[data-beat=randomness] .faces, .reveal[data-beat=handover] .faces { animation: turn 3.2s var(--ease) infinite alternate }
+.reveal[data-beat=reveal] .faces { transform: rotateY(180deg); animation: flip 800ms var(--ease) both }
+@keyframes turn { from { transform: rotateY(-22deg) } to { transform: rotateY(22deg) } }
+@keyframes flip { from { transform: rotateY(0) } to { transform: rotateY(180deg) } }
+.face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r-full); backface-visibility: hidden; -webkit-backface-visibility: hidden }
+.face.sealed { background: radial-gradient(circle at 35% 30%, #fff, #ece8dc 70%, #ded8c8); border: 1px solid var(--outline); box-shadow: 0 8px 12px rgba(22, 20, 15, .08) }
+.face.sealed i { width: 48px; height: 48px; background: var(--secondary); opacity: .45; -webkit-mask: url("/brand/mark-ink.svg") center / contain no-repeat; mask: url("/brand/mark-ink.svg") center / contain no-repeat }
+.face.coin { transform: rotateY(180deg); overflow: hidden }
+.face.coin img { width: 100%; height: 100%; object-fit: contain }
+.face.coin::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(243, 227, 181, .75) 50%, transparent 70%); transform: translateX(-110%); animation: sweep 900ms var(--ease) 800ms both; pointer-events: none }
+@keyframes sweep { from { transform: translateX(-110%) } to { transform: translateX(110%) } }
+.reveal-text { margin: 0; font-size: 14px; text-align: center; color: var(--primary) }
+.result-card { margin-top: var(--lg) }
+.result-card[data-tier=grail] { border-color: var(--tertiary) }
+.result-card .eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+.result-card .prize-value { margin: 0 0 var(--md) }
+.result-card .prize-value b { font-size: 32px }
+.proof .facts { margin-top: var(--sm) }
+
+@media (max-width: 1023px) {
+  .gacha { grid-template-columns: 1fr; gap: var(--lg) }
+  .machine-panel { position: static; order: -1 }
+}
+@media (max-width: 767px) {
+  .machine-panel { padding: var(--md) }
+  .ev b { font-size: 52px }
+  .btn-draw { height: 52px }
+  .prizes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  .prize-body { padding: 12px }
+  .prize h4 { font-size: 18px }
+  .tier[data-tier=grail] .prize { flex-direction: column }
+  .tier[data-tier=grail] .prize-img { flex: none; min-height: 0; aspect-ratio: 1.5 }
+  .tier[data-tier=grail] .prize-img img { width: 44% }
+  .tier[data-tier=grail] .prize-body { padding: var(--md) }
+  .tier[data-tier=grail] .prize h4 { font-size: 26px }
+  .tier-rate { margin-left: 0; width: 100% }
+  .recent li > a { margin-left: 52px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face.coin::after { display: none }
+}
+@media (min-width: 1024px) {
+  .gacha { grid-template-columns: minmax(0, 1fr) 400px }
+  .tier[data-tier=rare] .prizes { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .tier[data-tier=scarce] .prizes { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .tier[data-tier=common] .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .tier[data-tier=common] .prize-body { padding: 12px }
+  .tier[data-tier=common] .prize h4 { font-size: 19px }
+  .tier[data-tier=rare] .prize-img { aspect-ratio: 1.7 }
+  .tier[data-tier=rare] .prize-img img { width: 40% }
+}
+.card-tier { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0; font-size: 12px; color: var(--secondary) }
+.result-card h2 { margin: 6px 0 var(--sm) }
+.intro > .btn-secondary { flex: none }
+.devnet-note .text-link { font-size: inherit; padding-bottom: 1px }
+@media (max-width: 767px) {
+  .gacha-main .section-head { display: block }
+  .gacha-main .section-head h2 { margin-bottom: 6px }
+}

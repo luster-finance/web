@@ -18,6 +18,7 @@ type DrawResult = {
   requestSig?: string
   settleSig: string | null
   before?: Before | null
+  poolBefore?: number | null
   ownerOk: boolean
   replayOk: boolean
 }
@@ -43,11 +44,30 @@ import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
 import { clusters } from "../catalog.ts"
+import { poolOdds, type PoolOdds } from "../gacha/prizes.ts"
+import { recordedDraw } from "../gacha/recorded-draw.ts"
+import { asset } from "../inventory/v3.ts"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
-import { h, pad2, short } from "../ui.ts"
-import { assetBySerial, inventory, refresh as refreshIndex } from "../v3/api.ts"
-import { addressLink, countsRow, errorBox, freshnessBar, loading, txLink } from "../v3/view.ts"
+import { h } from "../ui.ts"
+import {
+  assetBySerial,
+  events,
+  inventory,
+  refresh as refreshIndex,
+  syncIfStale,
+} from "../v3/api.ts"
+import { addressLink, errorBox, freshnessBar, loading, txLink } from "../v3/view.ts"
+import {
+  dropRates,
+  fairness,
+  prizePool,
+  recentDraws,
+  resultCard,
+  stage,
+  summary,
+  type Beat,
+} from "./machine.ts"
 
 globalThis.Buffer ??= Buffer
 const FAUCET = "https://faucet.solana.com/"
@@ -81,39 +101,73 @@ export default async function draw(main: HTMLElement) {
     h(
       "div",
       {},
-      h("p", { className: "eyebrow" }, "EDITION V3 · FREE DRAW · SOLANA DEVNET"),
+      h("p", { className: "eyebrow" }, "EDITION V3 · SOLANA DEVNET"),
       h("h1", {}, "Draw a coin"),
       h(
         "p",
         { className: "lede" },
-        "One draw transfers one of the 100 pre-minted coins out of escrow to your wallet. Randomness comes from ORAO VRF, so neither you nor Luster picks the coin. Free: you only pay Devnet fees.",
+        "100 coins were minted in advance and sit in an on-chain prize pool. Each draw moves one of them to your wallet, chosen by verifiable randomness.",
       ),
     ),
-    h("a", { className: "text-link", href: "/pay" }, "Pay with a token instead ↗"),
   )
-  const status = h("div"),
-    stats = h("div")
-  const panel = h(
-    "section",
-    { className: "machine", ariaLabelledby: "draw-title" },
-    h("h2", { id: "draw-title" }, "Your draw"),
-    h("div", { id: "machine" }, loading("Loading…")),
-  )
-  const steps = h("ol", { className: "steps", ariaLabel: "Draw progress" })
+  const status = h("div")
   const result = h("div", { ariaLive: "polite" })
+  const summaryBox = h("div", {}, summary(null, null)),
+    ratesBox = h("div", {}, dropRates(null, null)),
+    stageBox = h("div"),
+    machine = h("div", { id: "machine" }, loading("Loading…"))
+  const panel = h(
+    "aside",
+    { className: "machine-panel", ariaLabel: "Draw" },
+    summaryBox,
+    stageBox,
+    machine,
+    ratesBox,
+    h(
+      "div",
+      { className: "panel-foot" },
+      h("a", { className: "btn-secondary", href: "/pay" }, "Pay ¥500 with tokens"),
+      h("a", { className: "text-link", href: "#fairness" }, "How a draw is decided"),
+    ),
+  )
+  const poolBox = h("div", { className: "pool" }, loading("Reading the prize pool…"))
+  const recentBox = h("div", {}, recentDraws(null))
   main.replaceChildren(
     intro,
     status,
-    stats,
+    result,
     h(
       "div",
-      { className: "stage" },
+      { className: "gacha" },
+      h(
+        "div",
+        { className: "gacha-main" },
+        h(
+          "section",
+          { id: "pool", ariaLabelledby: "pool-title" },
+          h(
+            "div",
+            { className: "section-head" },
+            h("h2", { id: "pool-title" }, "Prize pool"),
+            h("p", {}, "Ten designs, ten coins each. Values are demo values in yen."),
+          ),
+          poolBox,
+        ),
+        h(
+          "section",
+          { ariaLabelledby: "recent-title" },
+          h(
+            "div",
+            { className: "section-head" },
+            h("h2", { id: "recent-title" }, "Recent draws"),
+            h("a", { className: "text-link", href: "/activity" }, "All activity →"),
+          ),
+          recentBox,
+        ),
+      ),
       panel,
-      h("aside", { className: "mine" }, h("h2", {}, "How a draw works"), steps),
     ),
-    result,
   )
-  const machine = panel.querySelector("#machine")!
 
   const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] =
     await Promise.all([
@@ -138,13 +192,16 @@ export default async function draw(main: HTMLElement) {
   })
 
   let snapshot: Inventory | null = null,
+    odds: PoolOdds | null = null,
     store: DrawStore | null = null,
     key: string | null = null,
     busy: string | null = null,
     notice: { text: string; tone: string; link?: Node } | null = null,
     phase = "idle",
     balance: number | null = null,
-    wallet: string | null = null
+    wallet: string | null = null,
+    drawn: number | null = null,
+    stageKey = ""
 
   const recall = (storageKey: string): DrawStore | null => {
     try {
@@ -157,55 +214,61 @@ export default async function draw(main: HTMLElement) {
   async function loadIndex() {
     try {
       snapshot = await inventory({ limit: 1 })
+      syncIfStale(snapshot.index, () => void loadIndex())
       status.replaceChildren(freshnessBar(snapshot.index))
-      stats.replaceChildren(countsRow(snapshot.counts, snapshot.index.pool))
+      const pool = snapshot.index.pool
+      odds = pool ? poolOdds(pool.availableSerials) : null
+      summaryBox.replaceChildren(summary(odds, pool?.pending ?? null))
+      ratesBox.replaceChildren(dropRates(odds, pool?.pending ?? null))
+      poolBox.replaceChildren(
+        ...(odds
+          ? prizePool(odds)
+          : [h("p", { className: "muted" }, "The index has not read the prize pool yet.")]),
+      )
     } catch (error) {
-      status.replaceChildren(errorBox(error, loadIndex))
+      status.replaceChildren(errorBox(error, () => void loadIndex()))
+    }
+    try {
+      const recent = await events({ limit: 30 })
+      recentBox.replaceChildren(
+        recentDraws(
+          recent.items
+            .filter((e) => e.kind === "settle" && e.ok && e.serials.length === 1)
+            .slice(0, 8)
+            .map((e) => ({ signature: e.signature, serial: e.serials[0], blockTime: e.blockTime })),
+        ),
+      )
+    } catch {
+      recentBox.replaceChildren(
+        h("p", { className: "muted" }, "Recent draws could not be read from the index."),
+      )
     }
   }
 
-  function renderSteps() {
-    const s = phase === "done" ? { requestSig: true, serial: true } : store?.intent
-    const items = [
-      [
-        "Request",
-        "Sign one transaction. It records your receipt and asks ORAO VRF for randomness.",
-        s?.requestSig ? "done" : phase === "requesting" ? "active" : "",
-      ],
-      [
-        "Randomness",
-        "ORAO validators answer on chain, usually within seconds.",
-        s?.serial || phase === "settling" ? "done" : phase === "waiting" ? "active" : "",
-      ],
-      [
-        "Settle",
-        "The oldest open request is settled first. You sign the hand-over; anyone may do it.",
-        s?.serial ? "done" : phase === "settling" ? "active" : "",
-      ],
-      [
-        "Verify",
-        "The page checks the selection, the new owner on chain, and the index.",
-        phase === "done" ? "done" : phase === "verifying" ? "active" : "",
-      ],
-    ]
-    steps.replaceChildren(
-      ...items.map(([title, text, tone], i) =>
-        h(
-          "li",
-          { className: tone, ariaCurrent: tone === "active" ? "step" : null },
-          h(
-            "span",
-            { className: "step-no", ariaHidden: "true" },
-            tone === "done" ? "✓" : String(i + 1),
-          ),
-          h("div", {}, h("b", {}, title), h("p", {}, text)),
-        ),
-      ),
-    )
+  // The stage is rebuilt only when its beat changes, so re-rendering the controls never restarts its motion.
+  function showStage(beat: Beat | null, text = "", serial?: number | null) {
+    const next = beat ? `${beat}:${serial ?? ""}` : ""
+    if (next !== stageKey) {
+      stageKey = next
+      stageBox.replaceChildren(...(beat ? [stage(beat, text, serial)] : []))
+    } else if (beat) stageBox.querySelector(".reveal-text")!.textContent = text
+  }
+
+  function renderStage() {
+    const intent = store?.intent
+    if (phase === "done" && drawn) showStage("reveal", `You drew ${asset(drawn).name}.`, drawn)
+    else if (phase === "verifying" && intent?.serial)
+      showStage("reveal", busy ?? "Verifying the result…", intent.serial)
+    else if (phase === "settling") showStage("handover", busy ?? "Transferring your coin…")
+    else if (phase === "waiting" && busy) showStage("randomness", busy)
+    else if (phase === "requesting") showStage("sealed", busy ?? "Sealing your draw in the queue…")
+    else if (intent?.requestSig)
+      showStage("sealed", "Your draw is in the queue. Press Continue to follow it.")
+    else showStage(null)
   }
 
   function render() {
-    renderSteps()
+    renderStage()
     const s = session()
     const box = []
     if (!s.ready) box.push(loading("Loading sign-in…"))
@@ -220,31 +283,23 @@ export default async function draw(main: HTMLElement) {
     if (s.ready && !s.authenticated) {
       box.push(
         h(
-          "p",
-          {},
-          "Sign in with your email or a Solana wallet. With email, Privy creates a Solana wallet for you, which this demo uses on Devnet.",
+          "button",
+          {
+            type: "button",
+            className: "btn-primary btn-draw",
+            onclick: () => signIn().catch(() => {}),
+          },
+          "Sign in to draw",
         ),
         h(
-          "button",
-          { type: "button", className: "btn-primary", onclick: () => signIn().catch(() => {}) },
-          "Sign in to draw",
+          "p",
+          { className: "fine" },
+          "Sign in with your email or a Solana wallet. With email, Privy creates a Devnet wallet for you.",
         ),
       )
     } else if (s.authenticated && !s.wallet) box.push(loading("Creating your Solana wallet…"))
     else if (s.wallet) {
-      const left = snapshot?.index?.pool ? snapshot.index.pool.availableSerials.length : null
-      box.push(
-        h(
-          "p",
-          { className: "wallet-line" },
-          h("span", { className: "label-md" }, "WALLET"),
-          " ",
-          addressLink(s.wallet.address),
-          " · ",
-          s.wallet.label,
-          balance != null ? ` · ${(balance / 1e9).toFixed(4)} SOL` : "",
-        ),
-      )
+      const left = odds?.left ?? null
       if (balance != null && balance < MIN_LAMPORTS && !store?.intent)
         box.push(
           h(
@@ -265,12 +320,14 @@ export default async function draw(main: HTMLElement) {
           ? "Continue this draw"
           : store?.intent
             ? "Retry the same draw"
-            : "Draw one coin"
+            : phase === "done"
+              ? "Draw again"
+              : "Draw one coin"
       if (left === 0 && !store?.intent)
         box.push(
           h(
             "button",
-            { type: "button", className: "btn-primary", disabled: true },
+            { type: "button", className: "btn-primary btn-draw", disabled: true },
             "All coins drawn",
           ),
         )
@@ -280,7 +337,7 @@ export default async function draw(main: HTMLElement) {
             "button",
             {
               type: "button",
-              className: "btn-primary" + (busy ? " loading" : ""),
+              className: "btn-primary btn-draw" + (busy ? " loading" : ""),
               disabled: !!busy || (balance != null && balance < MIN_LAMPORTS && !store?.intent),
               onclick: run,
             },
@@ -288,8 +345,18 @@ export default async function draw(main: HTMLElement) {
             busy ?? label,
           ),
         )
-      if (left != null)
-        box.push(h("p", { className: "fine" }, `${left} of 100 coins are in escrow right now.`))
+      box.push(
+        h(
+          "p",
+          { className: "wallet-line" },
+          h("span", { className: "label-md" }, "WALLET"),
+          " ",
+          addressLink(s.wallet.address),
+          " · ",
+          s.wallet.label,
+          balance != null ? ` · ${(balance / 1e9).toFixed(4)} SOL` : "",
+        ),
+      )
     }
     if (notice)
       box.push(
@@ -429,7 +496,7 @@ export default async function draw(main: HTMLElement) {
         const { sig } = await send(
           await requestInstructions(connection, buyer, requestId),
           buyer,
-          "Requesting… waiting for Devnet to confirm",
+          "Sealing your draw in the queue…",
         )
         intent.requestSig = sig
         keep()
@@ -452,7 +519,9 @@ export default async function draw(main: HTMLElement) {
           const { sig } = await send(
             [next.instruction],
             buyer,
-            ours ? "Handing your coin over…" : "Settling an earlier request in the queue first…",
+            ours
+              ? "Transferring your coin from the pool…"
+              : "Settling an earlier draw in the queue first…",
           )
           intent.settleSigs = [
             ...(intent.settleSigs ?? []),
@@ -476,6 +545,7 @@ export default async function draw(main: HTMLElement) {
       const core = info ? decodeAsset(new Uint8Array(info.data)) : null
       const settle = intent.settleSigs?.find((x) => x.ours)?.sig ?? null
       intent.serial = serial
+      drawn = serial
       keep()
       const verified = {
         serial,
@@ -490,6 +560,7 @@ export default async function draw(main: HTMLElement) {
         requestSig: intent.requestSig,
         settleSig: settle,
         before: intent.before,
+        poolBefore: BigInt(existing.before.toString()).toString(2).replaceAll("0", "").length,
         ownerOk: core?.owner === buyer.toBase58(),
         replayOk: replayed === serial,
       }
@@ -567,132 +638,45 @@ export default async function draw(main: HTMLElement) {
       : null
   }
 
-  function renderResult(
-    v: DrawResult,
-    indexed: { slot?: number; from?: string | null; to?: string | null; pending?: boolean } | null,
-  ) {
-    const after = snapshot?.counts
-    const check = (ok: boolean | null, text: string) =>
-      h(
-        "li",
-        { className: ok ? "ok" : ok === null ? "pending" : "bad" },
-        h("span", { ariaHidden: "true" }, ok ? "✓ " : ok === null ? "… " : "✗ "),
-        text,
-      )
-    result.replaceChildren(
-      h(
-        "section",
-        { className: "result-card", ariaLabel: "Draw result" },
-        h(
-          "div",
-          { className: "result-img" },
-          h("img", {
-            src: `/inventory/v3/images/${imageFor(v.serial)}`,
-            alt: `${v.name}, illustrative photo of a fictional coin`,
-            width: 320,
-            height: 320,
-          }),
-        ),
-        h(
-          "div",
-          {},
-          h("p", { className: "eyebrow" }, `YOU DREW #${pad2(v.serial)}`),
-          h("h2", { className: "h-md" }, v.name ?? `Serial ${v.serial}`),
-          h(
-            "p",
-            {},
-            `The original pre-minted asset moved from escrow to your wallet. It is the same asset that sat in the gallery, not a new mint.`,
-          ),
-          h(
-            "ul",
-            { className: "checks" },
-            check(
-              v.replayOk,
-              `Selection replayed from ORAO output: serial ${v.replayed ?? "—"} (receipt says ${v.serial})`,
-            ),
-            check(v.ownerOk, `On-chain owner is your wallet ${short(v.owner)}`),
-            check(
-              indexed?.slot ? true : null,
-              indexed?.slot
-                ? `Indexed at slot ${indexed.slot.toLocaleString("en-US")}: ${short(indexed.from)} (escrow) → ${short(indexed.to)}`
-                : indexed?.pending
-                  ? "The index has not recorded the transfer yet"
-                  : "Waiting for the index to record the transfer",
-            ),
-          ),
-          h(
-            "dl",
-            { className: "facts" },
-            h("div", {}, h("dt", {}, "Asset"), h("dd", {}, addressLink(v.asset, v.asset))),
-            h(
-              "div",
-              {},
-              h("dt", {}, "Receipt"),
-              h("dd", {}, addressLink(v.receipt), ` · queue #${v.sequence}`),
-            ),
-            h(
-              "div",
-              {},
-              h("dt", {}, "Randomness"),
-              h("dd", {}, addressLink(v.randomness), " (ORAO VRF)"),
-            ),
-            h(
-              "div",
-              {},
-              h("dt", {}, "Request tx"),
-              h("dd", {}, v.requestSig ? txLink(v.requestSig) : "—"),
-            ),
-            h(
-              "div",
-              {},
-              h("dt", {}, "Hand-over tx"),
-              h("dd", {}, v.settleSig ? txLink(v.settleSig) : "settled by another wallet"),
-            ),
-            h(
-              "div",
-              {},
-              h("dt", {}, "In escrow"),
-              h(
-                "dd",
-                {},
-                v.before
-                  ? `${v.before.inEscrow} before → ${after?.inEscrow ?? "…"} after (index)`
-                  : `${after?.inEscrow ?? "…"} now`,
-              ),
-            ),
-          ),
-          h(
-            "p",
-            { className: "actions" },
-            h(
-              "a",
-              { className: "btn-secondary", href: `/coins/${pad2(v.serial)}` },
-              "Open the coin page",
-            ),
-            " ",
-            h("a", { className: "text-link", href: "/portfolio" }, "See your portfolio"),
-          ),
-        ),
-      ),
-    )
+  function renderResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]) {
+    result.replaceChildren(resultCard(v, indexed, snapshot?.counts.inEscrow ?? null))
   }
 
-  onSession(onWallet)
   await loadIndex()
+  main.append(
+    fairness({
+      program: v3.inventoryProgram.toBase58(),
+      pool: poolAddress.toBase58(),
+      collection: v3.collectionAddress.toBase58(),
+    }),
+  )
+  // Development only: `/draw?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
+  // stage and the result can be reviewed without a wallet. It never sends anything.
+  const beat = import.meta.env.DEV ? new URLSearchParams(location.search).get("preview") : null
+  if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
+    const text = {
+      sealed: "Your draw is in the queue. Position 1.",
+      randomness: "Waiting for ORAO randomness…",
+      handover: "Transferring your coin from the pool…",
+      reveal: `You drew ${recordedDraw.name}.`,
+    }[beat]
+    showStage(beat, text, recordedDraw.serial)
+    machine.replaceChildren(
+      h(
+        "button",
+        { type: "button", className: "btn-primary btn-draw", disabled: beat !== "reveal" },
+        beat === "reveal" ? "" : h("span", { className: "spinner", ariaHidden: "true" }),
+        beat === "reveal" ? "Draw again" : text,
+      ),
+      h(
+        "p",
+        { className: "notice", role: "status" },
+        "Preview of a recorded Devnet draw. Nothing is sent.",
+      ),
+    )
+    if (beat === "reveal") renderResult(recordedDraw, recordedDraw.indexed)
+    return
+  }
+  onSession(onWallet)
   render()
 }
-
-// Same design table as src/inventory/v3.js (ten serials per design), kept local so this page stays small.
-const IMAGES = [
-  "owl",
-  "laureate",
-  "square",
-  "pillars",
-  "kaiyuan",
-  "nymph",
-  "rider",
-  "ducat",
-  "solidus",
-  "lion",
-]
-const imageFor = (serial: number) => IMAGES[Math.floor((serial - 1) / 10)] + ".webp"

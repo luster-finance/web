@@ -52,6 +52,13 @@ test("opens the indexed gallery and free draw from the V3 home", async ({ page, 
   await expect(page).toHaveURL(/status=escrow/)
   await page.goto("/draw?signer=injected")
   await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "DROP RATES" })).toBeVisible()
+  await expect(page.getByText("expected value per draw")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Pay ¥500 with tokens" })).toHaveAttribute(
+    "href",
+    "/pay",
+  )
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)
   expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })

@@ -40,12 +40,12 @@ export function failureReason(before, after) {
 }
 
 export const messages = {
-  soldout: '在庫がなくなり、完売しました。抽選は行われず、手数料以外の支払いはありません。',
-  stale: 'ほかの方が先に引いたため、この抽選は取り消されました。残数を更新したので、引くかどうかもう一度選んでください。',
-  failed: '抽選を完了できませんでした。残数を更新しました。もう一度お試しください。',
-  noFunds: 'ネットワーク手数料に使うテストSOLがウォレットにありません。テストSOLを受け取ってから、もう一度お試しください。',
-  rejected: 'ウォレットで署名がキャンセルされました。抽選は行われていません。',
-  expired: '署名の有効期限が切れたため、この抽選は行われませんでした。もう一度引けます。',
+  soldout: 'The stock is gone: sold out. No draw happened and nothing was charged beyond the network fee.',
+  stale: 'Someone drew first, so this draw was cancelled. The count is updated; choose again whether to draw.',
+  failed: 'The draw could not finish. The count is updated. Please try again.',
+  noFunds: 'Your wallet has no test SOL for the network fee. Get some test SOL, then try again.',
+  rejected: 'You cancelled the signature in your wallet. No draw happened.',
+  expired: 'The signature expired, so this draw did not happen. You can draw again.',
 }
 
 export function classifyError(error) {

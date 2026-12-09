@@ -11,7 +11,7 @@ export class BadRequest extends Error {
 
 export const ticketPriceJpy = env => {
   const jpy = Number(env.TICKET_PRICE_JPY ?? 500)
-  if (!Number.isInteger(jpy) || jpy <= 0) throw new ConfigError('TICKET_PRICE_JPY は正の整数（円）にしてください。')
+  if (!Number.isInteger(jpy) || jpy <= 0) throw new ConfigError('TICKET_PRICE_JPY must be a positive whole number of yen.')
   return jpy
 }
 
@@ -20,13 +20,13 @@ export const clientFor = (env, options) => (env.COINGECKO_PLAN === 'mock' ? mock
 // QUOTE_SIGNING_KEY: a Solana secret key, base58 (64 bytes) or the JSON byte array solana-keygen writes.
 export function signerFrom(env) {
   const raw = env.QUOTE_SIGNING_KEY?.trim()
-  if (!raw) throw new ConfigError('QUOTE_SIGNING_KEY が設定されていないため、見積りに署名できません。')
+  if (!raw) throw new ConfigError('QUOTE_SIGNING_KEY is not set, so quotes cannot be signed.')
   let secret
   try { secret = raw.startsWith('[') ? Uint8Array.from(JSON.parse(raw)) : bs58.decode(raw) } catch { secret = null }
-  if (secret?.length !== 64) throw new ConfigError('QUOTE_SIGNING_KEY は 64 バイトの Solana 秘密鍵にしてください。')
+  if (secret?.length !== 64) throw new ConfigError('QUOTE_SIGNING_KEY must be a 64-byte Solana secret key.')
   const seed = secret.slice(0, 32)
   const publicKey = ed25519.getPublicKey(seed)
-  if (bs58.encode(publicKey) !== bs58.encode(secret.slice(32))) throw new ConfigError('QUOTE_SIGNING_KEY の公開鍵部分が秘密鍵と一致しません。')
+  if (bs58.encode(publicKey) !== bs58.encode(secret.slice(32))) throw new ConfigError('The public half of QUOTE_SIGNING_KEY does not match its secret key.')
   return { publicKey: bs58.encode(publicKey), sign: message => ed25519.sign(message, seed) }
 }
 
@@ -35,10 +35,10 @@ const toBase64 = bytes => btoa(String.fromCharCode(...bytes))
 
 function parse(body) {
   const token = tokenById(body?.token)
-  if (!token) throw new BadRequest('支払いに使うトークンを選んでください。')
-  if (body.cluster !== 'devnet') throw new BadRequest('有料の券は今のところ Solana Devnet だけで使えます。')
-  if (body.buyer != null && !isKey(body.buyer)) throw new BadRequest('ウォレットのアドレスが正しくありません。')
-  if (body.requestId != null && !/^[0-9a-f]{32}$/.test(body.requestId)) throw new BadRequest('request ID は16バイトの16進数です。')
+  if (!token) throw new BadRequest('Choose a token to pay with.')
+  if (body.cluster !== 'devnet') throw new BadRequest('Paid tickets work on Solana Devnet only.')
+  if (body.buyer != null && !isKey(body.buyer)) throw new BadRequest('The wallet address is not valid.')
+  if (body.requestId != null && !/^[0-9a-f]{32}$/.test(body.requestId)) throw new BadRequest('The request ID must be 16 bytes of hex.')
   return { token, buyer: body.buyer ?? null, requestId: body.requestId ?? null }
 }
 
@@ -70,8 +70,8 @@ export async function quote(env, body, { client = clientFor(env), now = Date.now
 
   const signer = signerFrom(env)
   const recipient = env.QUOTE_RECIPIENT, programId = env.PAID_PROGRAM_ID
-  if (!isKey(recipient)) throw new ConfigError('QUOTE_RECIPIENT（受取先ウォレット）が設定されていません。')
-  if (!isKey(programId)) throw new ConfigError('PAID_PROGRAM_ID（有料抽選のプログラム）が設定されていません。')
+  if (!isKey(recipient)) throw new ConfigError('QUOTE_RECIPIENT (the receiving wallet) is not set.')
+  if (!isKey(programId)) throw new ConfigError('PAID_PROGRAM_ID (the paid draw program) is not set.')
   const ttl = Number(env.QUOTE_TTL_SECONDS ?? 120)
   const fields = {
     programId, buyer, mint: token.devnet.mint, amount, recipient,

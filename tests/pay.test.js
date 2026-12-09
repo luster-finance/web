@@ -73,7 +73,7 @@ describe('liquidity check', () => {
   test('deep, steady markets are fine', () => {
     const verdict = assessLiquidity(deep)
     expect(verdict.level).toBe('ok')
-    expect(verdict.reasons[0]).toContain('ほとんど動きません')
+    expect(verdict.reasons[0]).toContain('barely moves the price')
   })
   test('thin or jumpy markets get a caution with the reason', () => {
     expect(assessLiquidity({ ...deep, totalReserveUsd: 100_000, volume24hUsd: 10_000, pools: [{ reserveUsd: 80_000 }] }).level).toBe('caution')
@@ -120,9 +120,9 @@ describe('quote service', () => {
     expect(noWallet).toMatchObject({ payable: false, blocked: 'wallet' })
   })
   test('rejects bad input', async () => {
-    await expect(quote(env, { token: 'doge', cluster: 'devnet' })).rejects.toThrow('トークン')
+    await expect(quote(env, { token: 'doge', cluster: 'devnet' })).rejects.toThrow('token')
     await expect(quote(env, { token: 'sol', cluster: 'testnet' })).rejects.toThrow('Devnet')
-    await expect(quote(env, { token: 'sol', cluster: 'devnet', buyer: 'nope', requestId })).rejects.toThrow('アドレス')
+    await expect(quote(env, { token: 'sol', cluster: 'devnet', buyer: 'nope', requestId })).rejects.toThrow('address')
   })
 })
 
@@ -130,7 +130,7 @@ describe('CoinGecko client', () => {
   const reply = (body, status = 200) => async () => new Response(JSON.stringify(body), { status })
   test('without a key it explains what is missing instead of calling out', () => {
     expect(() => coingeckoClient({})).toThrow(ConfigError)
-    expect(() => coingeckoClient({ COINGECKO_API_KEY: 'x', COINGECKO_PLAN: 'free' })).toThrow('demo か pro')
+    expect(() => coingeckoClient({ COINGECKO_API_KEY: 'x', COINGECKO_PLAN: 'free' })).toThrow('demo or pro')
   })
   test('uses the demo or pro host and header for the plan', async () => {
     const seen = []
@@ -170,13 +170,13 @@ describe('CoinGecko client', () => {
     expect((await client().marketPrice('solana')).jpy).toBe(2)
     expect(calls).toBe(2)
     clock = 600_000
-    await expect(client().marketPrice('solana')).rejects.toThrow('上限')
+    await expect(client().marketPrice('solana')).rejects.toThrow('rate limit')
   })
   test('turns rate limits and bad keys into readable errors', async () => {
     coingeckoClient.cache = new Map()
     await expect(coingeckoClient({ COINGECKO_API_KEY: 'k' }, { fetch: reply({}, 429) }).marketPrice('solana')).rejects.toThrow(UpstreamError)
     coingeckoClient.cache = new Map()
-    await expect(coingeckoClient({ COINGECKO_API_KEY: 'k' }, { fetch: reply({}, 401) }).marketPrice('solana')).rejects.toThrow('API キー')
+    await expect(coingeckoClient({ COINGECKO_API_KEY: 'k' }, { fetch: reply({}, 401) }).marketPrice('solana')).rejects.toThrow('API key')
   })
 })
 

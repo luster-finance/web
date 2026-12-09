@@ -19,10 +19,17 @@
     "@metaplex-foundation/umi": "1.6.0",
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
+    "@privy-io/react-auth": "^3.53.0",
+    "@solana-program/memo": "^0.16.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0",
     "@solana/web3.js": "1",
     "@wallet-standard/app": "^1.1.1",
     "bs58": "^6.0.0",
-    "buffer": "^6.0.3"
+    "buffer": "^6.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

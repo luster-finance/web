@@ -12,8 +12,8 @@ const [{ Connection, PublicKey, SendTransactionError, Transaction }, { Program }
 
 // draw_paid errors (IDL codes 6000-6013) in words a buyer can act on. Nothing is charged when they fail.
 const paidErrors = {
-  6000: '有料の在庫がなくなり、完売しました。', 6012: '見積りの有効期限が切れました。',
-  6013: '支払い額が足りませんでした。', 6005: '見積りの署名者が登録と一致しません。', 6010: '受取先が登録と一致しません。',
+  6000: 'The paid stock is sold out. ', 6012: 'The quote expired. ',
+  6013: 'The payment was too small. ', 6005: 'The quote signer does not match the registered one. ', 6010: 'The recipient does not match the registered one. ',
 }
 export function paidErrorText(error) {
   const text = [error?.message, ...(error?.logs ?? error?.transactionLogs ?? [])].join('\n')
@@ -25,7 +25,7 @@ const FEE_RESERVE = 0.01e9 // lamports kept aside for fees and the receipt/NFT a
 const faucets = { sol: 'https://faucet.solana.com/', usdc: 'https://faucet.circle.com/' }
 const supported = (wallet, chain) => wallet.chains.includes(chain) && wallet.features['standard:connect'] && wallet.features['solana:signTransaction']
 const short = value => value.slice(0, 4) + '…' + value.slice(-4)
-const yen = value => '¥' + (value >= 100 ? Math.round(value).toLocaleString('ja-JP') : value >= 1 ? value.toFixed(2) : value.toPrecision(3))
+const yen = value => '¥' + (value >= 100 ? Math.round(value).toLocaleString('en-US') : value >= 1 ? value.toFixed(2) : value.toPrecision(3))
 const usd = value => '$' + (value >= 1e9 ? (value / 1e9).toFixed(1) + 'B' : value >= 1e6 ? (value / 1e6).toFixed(1) + 'M' : value >= 1e3 ? (value / 1e3).toFixed(1) + 'K' : Math.round(value))
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
 const utm = '?utm_source=luster&utm_medium=referral'
@@ -40,7 +40,7 @@ const ext = (href, text) => h('a', { href, target: '_blank', rel: 'noopener nore
 async function api(path, body) {
   const response = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw Object.assign(new Error(data.error ?? `見積りサーバーに接続できませんでした（HTTP ${response.status}）。`), { code: data.code })
+  if (!response.ok) throw Object.assign(new Error(data.error ?? `Could not reach the quote server (HTTP ${response.status}).`), { code: data.code })
   return data
 }
 
@@ -72,16 +72,16 @@ export function mountLivePaid(cluster, slots) {
   async function checkChain() {
     chainProblem = null
     try {
-      if (setup.programId && setup.programId !== paid.programId.toBase58()) chainProblem = 'サーバーの PAID_PROGRAM_ID がこのページのプログラムと一致しません。'
+      if (setup.programId && setup.programId !== paid.programId.toBase58()) chainProblem = 'The server’s PAID_PROGRAM_ID does not match this page’s program.'
       else {
         const [onchain, counts] = await Promise.all([paid.readPaidConfig(connection), paid.readInventory(connection, paid.paidInventoryAddress)])
         inventory = counts
-        if (!onchain) chainProblem = '有料抽選の設定がまだ Devnet にありません。'
+        if (!onchain) chainProblem = 'The paid draw is not configured on Devnet yet.'
         else if (onchain.quoteSigner.toBase58() !== setup.signer || onchain.treasury.toBase58() !== setup.recipient)
-          chainProblem = 'サーバーの署名鍵か受取先が、プログラムの設定と一致しません。'
-        else if (!counts?.remaining) chainProblem = '有料の在庫がなくなり、完売しました。'
+          chainProblem = 'The server’s signing key or recipient does not match the program config.'
+        else if (!counts?.remaining) chainProblem = 'The paid stock is sold out.'
       }
-    } catch { chainProblem = `${config.label} に接続できませんでした。再読み込みしてください。` }
+    } catch { chainProblem = `Could not reach ${config.label}. Reload the page.` }
     render()
   }
 
@@ -131,10 +131,10 @@ export function mountLivePaid(cluster, slots) {
   }
 
   function picker() {
-    return h('fieldset', { className: 'tokens' }, h('legend', {}, '払うトークン'),
+    return h('fieldset', { className: 'tokens' }, h('legend', {}, 'Token to pay with'),
       setup.tokens.map(t => h('label', { className: 'token' + (t.id === tokenId ? ' on' : '') },
         h('input', { type: 'radio', name: 'token', value: t.id, checked: t.id === tokenId, disabled: !!busy, onchange: () => choose(t.id) }),
-        h('b', {}, t.symbol), h('small', {}, t.devnet ? t.name : '見積りだけ'))))
+        h('b', {}, t.symbol), h('small', {}, t.devnet ? t.name : 'Quote only'))))
   }
 
   function choose(id) {
@@ -149,86 +149,86 @@ export function mountLivePaid(cluster, slots) {
 
   function quoteCard() {
     if (offerError) return h('div', { className: 'quote', role: 'alert' }, h('p', { className: 'warn' }, offerError),
-      h('button', { type: 'button', className: 'ghost', onclick: requote }, 'もう一度見積る'))
-    if (!offer) return h('div', { className: 'quote' }, h('p', { className: 'muted' }, 'CoinGecko から値段と流動性を取得しています…'))
+      h('button', { type: 'button', className: 'ghost', onclick: requote }, 'Quote again'))
+    if (!offer) return h('div', { className: 'quote' }, h('p', { className: 'muted' }, 'Fetching price and liquidity from CoinGecko…'))
     const d = offer.display
     const verdict = d.liquidity
     const verdictBox = h('div', { className: 'verdict' },
       h('p', { className: 'verdict-title' }, verdict.title),
       h('ul', {}, verdict.reasons.map(text => h('li', {}, text))))
     verdictBox.dataset.level = verdict.level
-    return h('section', { className: 'quote' + (loadingOffer ? ' stale' : ''), ariaLabel: '見積り' },
-      d.source === 'mock' ? h('p', { className: 'mock' }, 'モック価格です（CoinGecko の実データではありません）。') : '',
-      h('p', { className: 'eyebrow' }, `¥${d.ticketJpy.toLocaleString('ja-JP')} の券 1枚`),
+    return h('section', { className: 'quote' + (loadingOffer ? ' stale' : ''), ariaLabel: 'Quote' },
+      d.source === 'mock' ? h('p', { className: 'mock' }, 'Mock prices (not real CoinGecko data).') : '',
+      h('p', { className: 'eyebrow' }, `One ¥${d.ticketJpy.toLocaleString('en-US')} ticket`),
       h('p', { className: 'pay-amount' }, h('b', {}, d.amountText), ' ', d.token.symbol),
       h('dl', { className: 'facts' },
-        h('div', {}, h('dt', {}, '1 ' + d.token.symbol), h('dd', {}, yen(d.priceJpy), h('small', {}, ' 取引所全体の値段'))),
-        h('div', {}, h('dt', {}, 'Solana 上'), h('dd', {}, yen(d.onchainPriceJpy), h('small', {}, ` 差 ${(d.divergence * 100).toFixed(1)}%`))),
-        h('div', {}, h('dt', {}, '24時間'), h('dd', {}, `${d.change24h >= 0 ? '+' : ''}${d.change24h.toFixed(1)}%`))),
+        h('div', {}, h('dt', {}, '1 ' + d.token.symbol), h('dd', {}, yen(d.priceJpy), h('small', {}, ' market price'))),
+        h('div', {}, h('dt', {}, 'Solana DEX'), h('dd', {}, yen(d.onchainPriceJpy), h('small', {}, ` ${(d.divergence * 100).toFixed(1)}% apart`))),
+        h('div', {}, h('dt', {}, '24h'), h('dd', {}, `${d.change24h >= 0 ? '+' : ''}${d.change24h.toFixed(1)}%`))),
       verdictBox,
-      d.pools.length ? h('details', { className: 'pools' }, h('summary', {}, `主な取引の場（上位${d.pools.length}つ）`),
+      d.pools.length ? h('details', { className: 'pools' }, h('summary', {}, `Main pools (top ${d.pools.length})`),
         h('ul', {}, d.pools.map(p => h('li', {}, h('span', {}, `${p.name}`), h('small', {}, p.dex), h('b', {}, usd(p.reserveUsd))))),
-        d.ignoredPools ? h('p', { className: 'muted' }, `取引がほとんどないのに残高だけ大きい取引の場 ${d.ignoredPools} 件は、見かけだけの可能性があるので数えていません。`) : '') : '',
+        d.ignoredPools ? h('p', { className: 'muted' }, `${d.ignoredPools} pools with large reserves but almost no trades are ignored as likely spam.`) : '') : '',
       h('p', { className: 'attribution' }, 'Price data by ', ext('https://www.coingecko.com' + utm, 'CoinGecko'),
         ' · On-chain data provided by ', ext('https://www.geckoterminal.com' + utm, 'GeckoTerminal')),
-      offer.quote ? h('p', { className: 'muted expiry' }, `この見積りは ${new Date(offer.quote.expiresAt * 1000).toLocaleTimeString('ja-JP')} まで有効です。`) : '')
+      offer.quote ? h('p', { className: 'muted expiry' }, `This quote is valid until ${new Date(offer.quote.expiresAt * 1000).toLocaleTimeString('en-US')}.`) : '')
   }
 
   function controls() {
     const box = h('div', { className: 'controls' })
     const t = token()
     if (!t || !offer) return box
-    if (!t.devnet) return box.append(h('p', { className: 'hint' }, `${t.symbol} は Devnet にないため、このデモでは見積りだけです。払うには SOL か USDC を選んでください。`)), box
-    if (offer.display.liquidity.level === 'stop') return box.append(h('p', { className: 'hint' }, '流動性の確認を通らなかったため、このトークンでは払えません。')), box
-    if (!programReady()) return box.append(h('p', { className: 'hint' }, chainProblem ?? '有料抽選のプログラムがまだ Devnet に配置されていないため、今は見積りだけです。')), box
+    if (!t.devnet) return box.append(h('p', { className: 'hint' }, `${t.symbol} does not exist on Devnet, so this demo only quotes it. Choose SOL or USDC to pay.`)), box
+    if (offer.display.liquidity.level === 'stop') return box.append(h('p', { className: 'hint' }, 'This token failed the liquidity check, so you cannot pay with it.')), box
+    if (!programReady()) return box.append(h('p', { className: 'hint' }, chainProblem ?? 'The paid draw program is not on Devnet yet, so this is a quote only.')), box
     if (!account) {
       const wallets = registry.get().filter(w => supported(w, chain))
-      if (!wallets.length) return box.append(h('p', { className: 'hint' }, `払うには ${config.label} に対応したウォレット（Phantom・Solflare・Backpack など）をこのブラウザで開いてください。`)), box
-      const select = h('select', { ariaLabel: '使用するウォレット' }, wallets.map((w, i) => new Option(w.name, String(i))))
+      if (!wallets.length) return box.append(h('p', { className: 'hint' }, `To pay, open a wallet that supports ${config.label} (Phantom, Solflare, Backpack…) in this browser.`)), box
+      const select = h('select', { ariaLabel: 'Wallet to use' }, wallets.map((w, i) => new Option(w.name, String(i))))
       if (wallets.length > 1) box.append(select)
-      box.append(action('ウォレットを接続', () => connect(wallets[Number(select.value)])))
+      box.append(action('Connect wallet', () => connect(wallets[Number(select.value)])))
       return box
     }
     const amount = BigInt(offer.quote?.amount ?? offer.display.amount)
     const lacking = typeof balance === 'bigint' && balance < amount + (t.devnet.native ? BigInt(FEE_RESERVE) : 0n)
-    if (lacking) box.append(h('p', { className: 'hint' }, `${t.symbol} が足りません（手持ち ${formatUnits(balance, t.decimals)} ${t.symbol}）。`, ext(faucets[t.id], `Devnet の ${t.symbol} を受け取る`)))
-    const label = store.intent?.sig ? '同じ抽選を再試行' : `${offer.display.amountText} ${t.symbol} で1回引く`
+    if (lacking) box.append(h('p', { className: 'hint' }, `Not enough ${t.symbol} (you hold ${formatUnits(balance, t.decimals)} ${t.symbol}). `, ext(faucets[t.id], `Get Devnet ${t.symbol}`)))
+    const label = store.intent?.sig ? 'Retry the same draw' : `Pay ${offer.display.amountText} ${t.symbol} and draw`
     box.append(action(label, pay, 'primary', lacking))
-    if (store.intent?.sig) box.append(ext(explorer(cluster, 'tx', store.intent.sig), '送信した取引を見る'))
+    if (store.intent?.sig) box.append(ext(explorer(cluster, 'tx', store.intent.sig), 'View the sent transaction'))
     return box
   }
 
   function renderMachine() {
-    if (setupError) return slots.machine.replaceChildren(h('p', { className: 'warn' }, setupError), h('button', { type: 'button', className: 'ghost', onclick: load }, '再読み込み'))
-    if (!setup) return slots.machine.replaceChildren(h('p', { className: 'muted' }, '読み込み中…'))
+    if (setupError) return slots.machine.replaceChildren(h('p', { className: 'warn' }, setupError), h('button', { type: 'button', className: 'ghost', onclick: load }, 'Reload'))
+    if (!setup) return slots.machine.replaceChildren(h('p', { className: 'muted' }, 'Loading…'))
     const problems = setup.problems.length ? h('div', { className: 'setup-problems', role: 'alert' },
-      h('p', {}, 'サーバーの設定が足りません:'), h('ul', {}, setup.problems.map(text => h('li', {}, text)))) : ''
-    const status = h('p', { className: 'wallet-status', role: 'status' }, busy ? busy : notice?.text ?? (account ? '接続中 ' + short(account.address) : ''))
+      h('p', {}, 'The server is missing settings:'), h('ul', {}, setup.problems.map(text => h('li', {}, text)))) : ''
+    const status = h('p', { className: 'wallet-status', role: 'status' }, busy ? busy : notice?.text ?? (account ? 'Connected ' + short(account.address) : ''))
     if (notice?.tone) status.dataset.tone = notice.tone
-    const left = inventory ? h('p', { className: 'stock' }, '有料の券の在庫 ', h('b', {}, String(inventory.remaining)), ` / ${inventory.total}枚`) : ''
+    const left = inventory ? h('p', { className: 'stock' }, 'Paid stock ', h('b', {}, String(inventory.remaining)), ` of ${inventory.total}`) : ''
     slots.machine.replaceChildren(problems, left, picker(), quoteCard(), controls(), status, result ? resultCard(result) : '')
   }
 
   const art = coin => h('div', { className: 'art ' + coin.theme },
-    h('img', { src: `/images/stream-${coin.id}.webp`, alt: coin.motif + 'の架空コイン', width: 512, height: 512 }))
+    h('img', { src: `/images/stream-${coin.id}.webp`, alt: `Illustrative photo of the ${coin.english} fictional coin`, width: 512, height: 512 }))
 
   // The reveal animation plays once per result, not on every re-render.
   let revealed = null
   function resultCard(item) {
     const fresh = revealed !== item.asset
     revealed = item.asset
-    return h('section', { className: 'result' + (fresh ? '' : ' settled'), ariaLabel: '抽選結果' },
+    return h('section', { className: 'result' + (fresh ? '' : ' settled'), ariaLabel: 'Draw result' },
       h('div', { className: 'plate' }, art(item.design)),
       h('div', {},
         h('p', { className: 'eyebrow' }, `PAID TICKET · NFT ${nftLabel(item.serial)}`),
         h('h3', {}, item.name),
-        h('p', {}, `${item.design.name}の図案のシリアル ${nftLabel(item.serial)} が、Metaplex Core NFT としてこのウォレットに届きました。支払いと抽選は1つの取引で確定しています。`),
+        h('p', {}, `Serial ${nftLabel(item.serial)} of ${item.design.name} arrived in this wallet as a Metaplex Core NFT. Payment and draw settled in one transaction.`),
         h('dl', { className: 'facts' },
-          h('div', {}, h('dt', {}, '支払い'), h('dd', {}, `${item.amountText} ${item.symbol}` + (item.ticketJpy ? `（¥${item.ticketJpy.toLocaleString('ja-JP')} の券）` : ''))),
+          h('div', {}, h('dt', {}, 'Paid'), h('dd', {}, `${item.amountText} ${item.symbol}` + (item.ticketJpy ? ` (¥${item.ticketJpy.toLocaleString('en-US')} ticket)` : ''))),
           h('div', {}, h('dt', {}, 'NFT'), h('dd', {}, ext(explorer(cluster, 'address', item.asset), short(item.asset)))),
-          h('div', {}, h('dt', {}, '受領記録'), h('dd', {}, ext(explorer(cluster, 'address', item.receipt), short(item.receipt)))),
-          h('div', {}, h('dt', {}, '現在の所有者'), h('dd', {}, h('code', {}, short(item.owner)), item.owner !== item.recipient ? '（移転済み）' : ''))),
-        item.sig ? ext(explorer(cluster, 'tx', item.sig), 'Explorerで支払いと抽選の取引を見る') : ''))
+          h('div', {}, h('dt', {}, 'Receipt'), h('dd', {}, ext(explorer(cluster, 'address', item.receipt), short(item.receipt)))),
+          h('div', {}, h('dt', {}, 'Current owner'), h('dd', {}, h('code', {}, short(item.owner)), item.owner !== item.recipient ? ' (transferred)' : ''))),
+        item.sig ? ext(explorer(cluster, 'tx', item.sig), 'View payment and draw on Explorer') : ''))
   }
 
   const symbolOf = mint => setup?.tokens.find(t => t.devnet?.mint === mint)
@@ -252,31 +252,31 @@ export function mountLivePaid(cluster, slots) {
   }
 
   function renderMine() {
-    if (!account) return slots.mine.replaceChildren(h('p', { className: 'muted' }, 'ウォレットを接続すると、この券で引いた NFT を表示します。'))
-    if (mine === null) return slots.mine.replaceChildren(h('p', { className: 'muted' }, '記録を読み込み中…'))
-    if (mine === 'error') return slots.mine.replaceChildren(h('p', { className: 'muted' }, '記録を取得できませんでした。'))
+    if (!account) return slots.mine.replaceChildren(h('p', { className: 'muted' }, 'Connect a wallet to see the NFTs drawn with this ticket.'))
+    if (mine === null) return slots.mine.replaceChildren(h('p', { className: 'muted' }, 'Loading records…'))
+    if (mine === 'error') return slots.mine.replaceChildren(h('p', { className: 'muted' }, 'Could not load records.'))
     const sigOf = asset => Object.values(store?.draws ?? {}).find(d => d.asset === asset)?.sig
     slots.mine.replaceChildren(mine.length
       ? h('ol', { className: 'draws' }, mine.map(item => h('li', {},
           h('span', { className: 'no' }, nftLabel(item.serial)),
-          h('span', { className: 'what' }, h('b', {}, item.design?.name ?? ''), h('small', {}, `${item.amountText} ${item.symbol} で購入`)),
+          h('span', { className: 'what' }, h('b', {}, item.design?.name ?? ''), h('small', {}, `Paid ${item.amountText} ${item.symbol}`)),
           ext(explorer(cluster, 'address', item.asset), 'NFT'),
-          sigOf(item.asset) ? ext(explorer(cluster, 'tx', sigOf(item.asset)), '取引') : '')))
-      : h('p', { className: 'muted' }, 'まだ有料の券で引いていません。'))
+          sigOf(item.asset) ? ext(explorer(cluster, 'tx', sigOf(item.asset)), 'Transaction') : '')))
+      : h('p', { className: 'muted' }, 'No paid draws yet.'))
   }
 
   function action(label, run, cls = '', disabled = false) {
     return h('button', { type: 'button', className: cls, disabled: !!busy || disabled, onclick: async () => {
       if (busy) return
       notice = null
-      busy = label === 'ウォレットを接続' ? '接続中…' : '処理中…'
+      busy = label === 'Connect wallet' ? 'Connecting…' : 'Working…'
       render()
       try { await run() }
       catch (error) {
         const kind = classifyNftError(error)
-        const text = paidErrorText(error) ? paidErrorText(error) + '支払いは行われていません。' : kind === 'rejected' ? 'ウォレットで署名がキャンセルされました。支払いは行われていません。'
-          : kind === 'noFunds' ? '残高が足りないため、支払いと抽選は行われませんでした。'
-          : '処理を完了できませんでした。' + (error?.message ? `（${error.message}）` : '')
+        const text = paidErrorText(error) ? paidErrorText(error) + 'No payment was made.' : kind === 'rejected' ? 'You cancelled the signature. No payment was made.'
+          : kind === 'noFunds' ? 'Your balance is too low, so no payment or draw happened.'
+          : 'Could not finish.' + (error?.message ? ` (${error.message})` : '')
         notice = { tone: 'warn', text }
       } finally { busy = false; render() }
     } }, label)
@@ -285,7 +285,7 @@ export function mountLivePaid(cluster, slots) {
   async function connect(choice) {
     const { accounts } = await choice.features['standard:connect'].connect()
     const candidate = accounts.find(a => a.chains.includes(chain) && a.features.includes('solana:signTransaction'))
-    if (!candidate) throw new Error(config.label + ' のアカウントを選択してください。')
+    if (!candidate) throw new Error('Choose a ' + config.label + ' account.')
     wallet = choice
     account = candidate
     key = ['luster-paid-ticket', cluster, setup.programId, candidate.address].join(':')
@@ -310,7 +310,7 @@ export function mountLivePaid(cluster, slots) {
     if (fields.amount.toString() !== signed.display.amount) problems.push('amount')
     if (Buffer.from(fields.requestId).toString('hex') !== store.intent.requestId) problems.push('request ID')
     if (fields.expiresAt * 1000 < Date.now() + 15_000) problems.push('expiry')
-    if (problems.length) throw new Error('見積りの内容を確認できません: ' + problems.join(', '))
+    if (problems.length) throw new Error('The quote does not match what was shown: ' + problems.join(', '))
     return fields
   }
 
@@ -336,7 +336,7 @@ export function mountLivePaid(cluster, slots) {
     store.draws[intent.requestId] = { sig: intent.sig ?? null, serial: drawn.serial, asset: drawn.asset, at: Date.now() }
     delete store.intent
     remember()
-    notice = { tone: 'ok', text: `支払いと抽選を確認しました。NFT ${nftLabel(drawn.serial)} がこのウォレットに届いています。` }
+    notice = { tone: 'ok', text: `Payment and draw confirmed. NFT ${nftLabel(drawn.serial)} is in this wallet.` }
     loadBalance()
     loadMine()
     checkChain()
@@ -344,9 +344,9 @@ export function mountLivePaid(cluster, slots) {
   }
 
   async function pay() {
-    if ((await connection.getGenesisHash()) !== config.genesisHash) throw new Error('RPCのクラスタが一致しません。')
+    if ((await connection.getGenesisHash()) !== config.genesisHash) throw new Error('The RPC is on a different cluster.')
     if (!wallet.accounts.some(a => a.address === account.address && a.chains.includes(chain)))
-      throw new Error('ウォレットのアカウントが変わりました。ページを再読み込みしてください。')
+      throw new Error('The wallet account changed. Reload the page.')
     if (store.intent?.sig && await settle(store.intent)) return
     const t = token()
     if (store.intent && store.intent.token !== t.id) delete store.intent
@@ -354,10 +354,10 @@ export function mountLivePaid(cluster, slots) {
     const intent = ensureIntent(store, bytes => crypto.getRandomValues(bytes))
     intent.token = t.id
     remember()
-    busy = 'CoinGecko の最新の値段で見積りを作っています…'
+    busy = 'Building a quote from the latest CoinGecko price…'
     render()
     const signed = await api('/api/pay/quote', { token: t.id, cluster, buyer: account.address, requestId: intent.requestId })
-    if (!signed.payable) { offer = signed; throw new Error('このトークンでは今は払えません。') }
+    if (!signed.payable) { offer = signed; throw new Error('You cannot pay with this token right now.') }
     offer = signed
     const fields = checkQuote(signed, t)
     const buyer = new PublicKey(account.address)
@@ -367,19 +367,19 @@ export function mountLivePaid(cluster, slots) {
       quote: quoteBytes, signature: fromB64(signed.quote.signature), quoteSigner: new PublicKey(signed.quote.signer),
       tokenProgram: t.devnet.tokenProgram ? new PublicKey(t.devnet.tokenProgram) : undefined,
     })
-    if (!fields.buyer || !buyer.equals(new PublicKey(fields.buyer))) throw new Error('見積りの購入者が一致しません。')
+    if (!fields.buyer || !buyer.equals(new PublicKey(fields.buyer))) throw new Error('The quote is for a different buyer.')
     const tx = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(...instructions)
-    busy = `ウォレットで ${signed.display.amountText} ${t.symbol} の支払いを確認してください…`
+    busy = `Confirm the ${signed.display.amountText} ${t.symbol} payment in your wallet…`
     render()
     const [out] = await wallet.features['solana:signTransaction'].signTransaction({
       account, chain, transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
     })
     const back = Transaction.from(out.signedTransaction)
     if (!back.serializeMessage().equals(tx.serializeMessage()) || !back.verifySignatures())
-      throw new Error('ウォレットの署名内容を確認できません。')
+      throw new Error('Could not verify the wallet signature.')
     Object.assign(intent, { sig: bs58.encode(back.signature), lastValidBlockHeight, amountText: signed.display.amountText, symbol: t.symbol, ticketJpy: signed.display.ticketJpy })
     remember()
-    busy = '支払いと抽選の確定を待っています…'
+    busy = 'Waiting for payment and draw to confirm…'
     render()
     try {
       await connection.sendRawTransaction(out.signedTransaction, { preflightCommitment: 'confirmed' })
@@ -395,7 +395,7 @@ export function mountLivePaid(cluster, slots) {
     if (await settle(intent)) return
     delete intent.sig
     remember()
-    notice = { tone: 'warn', text: seen?.err ? '取引が失敗しました。支払いは行われていません。もう一度お試しください。' : '取引の有効期限が切れました。支払いは行われていません。もう一度お試しください。' }
+    notice = { tone: 'warn', text: seen?.err ? 'The transaction failed. No payment was made. Please try again.' : 'The transaction expired. No payment was made. Please try again.' }
   }
 
   registry.on('register', () => { if (!busy && !account) render() })

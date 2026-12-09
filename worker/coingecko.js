@@ -15,8 +15,8 @@ const PLANS = {
 // an answer up to staleMs old is reused instead of failing.
 export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, ttlMs = 60_000, staleMs = 5 * 60_000 } = {}) {
   const plan = (env.COINGECKO_PLAN || 'demo').toLowerCase()
-  if (!PLANS[plan]) throw new ConfigError(`COINGECKO_PLAN は demo か pro にしてください（今は "${plan}"）。`)
-  if (!env.COINGECKO_API_KEY) throw new ConfigError('COINGECKO_API_KEY が設定されていないため、価格を取得できません。')
+  if (!PLANS[plan]) throw new ConfigError(`COINGECKO_PLAN must be demo or pro (it is "${plan}").`)
+  if (!env.COINGECKO_API_KEY) throw new ConfigError('COINGECKO_API_KEY is not set, so prices cannot be fetched.')
   const { base, header } = PLANS[plan]
   const cache = coingeckoClient.cache ??= new Map()
 
@@ -26,9 +26,9 @@ export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, t
     const response = await doFetch(base + path, { headers: { accept: 'application/json', [header]: env.COINGECKO_API_KEY } })
     if (!response.ok) {
       if (response.status === 429 && hit && now() - hit.at < staleMs) return hit.body
-      const reason = response.status === 401 || response.status === 403 ? 'API キーが無効か、プランが合っていません'
-        : response.status === 429 ? '呼び出し回数の上限に達しました' : `HTTP ${response.status}`
-      throw new UpstreamError(`CoinGecko から取得できませんでした（${reason}）。`, response.status)
+      const reason = response.status === 401 || response.status === 403 ? 'the API key is invalid or on the wrong plan'
+        : response.status === 429 ? 'the rate limit was reached' : `HTTP ${response.status}`
+      throw new UpstreamError(`Could not fetch from CoinGecko (${reason}).`, response.status)
     }
     const body = await response.json()
     cache.set(plan + path, { at: now(), body })
@@ -41,7 +41,7 @@ export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, t
     async marketPrice(coingeckoId) {
       const body = await get(`/simple/price?ids=${encodeURIComponent(coingeckoId)}&vs_currencies=jpy,usd&include_24hr_change=true`)
       const row = body?.[coingeckoId]
-      if (!(row?.jpy > 0) || !(row?.usd > 0)) throw new UpstreamError('CoinGecko に円建ての価格がありません。')
+      if (!(row?.jpy > 0) || !(row?.usd > 0)) throw new UpstreamError('CoinGecko has no yen price for this token.')
       return { jpy: row.jpy, usd: row.usd, change24h: row.jpy_24h_change ?? row.usd_24h_change ?? 0 }
     },
     // Solana DEX price and liquidity for a mint (CoinGecko onchain /simple/networks/solana/token_price).
@@ -50,7 +50,7 @@ export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, t
       const attrs = body?.data?.attributes ?? {}
       const pick = field => Number(attrs[field]?.[mint] ?? attrs[field]?.[`solana:${mint}`])
       const usd = pick('token_prices')
-      if (!(usd > 0)) throw new UpstreamError('CoinGecko に Solana 上の価格がありません。')
+      if (!(usd > 0)) throw new UpstreamError('CoinGecko has no Solana DEX price for this token.')
       return { usd, totalReserveUsd: pick('total_reserve_in_usd') || 0, volume24hUsd: pick('h24_volume_usd') || 0 }
     },
     // Pools trading the mint (CoinGecko onchain /networks/solana/tokens/{mint}/pools, first page).

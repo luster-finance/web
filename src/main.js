@@ -1,94 +1,138 @@
 import { clusters, coins, serialOf } from './catalog.js'
+import { mountPrivy, onSession, signIn, signOut } from './privy.js'
+import { h, short } from './ui.js'
 import './style.css'
 
 const url = new URL(location.href)
-// Devnet is the default for sales demos; ?cluster=testnet stays available and shows its own state.
+const path = url.pathname.replace(/\/$/, '') || '/'
+
+// Earlier editions keep their own routes: /shop and /demo (V2 NFT by default, ?series=v1 for V1) and /pay.
+// ?cluster=testnet is only meaningful there; Edition V3 runs on Devnet.
 const cluster = url.searchParams.get('cluster') === 'testnet' ? 'testnet' : 'devnet'
 const network = clusters[cluster]
-// Demo V2 is the sales default since it went live on Devnet (contracts client/nft-devnet.json);
-// ?series=v1 keeps the earlier whole-coin assignment demo. The two keep separate inventories and histories.
-const DEFAULT_SERIES = 'v2'
-const series = ['v1', 'v2'].includes(url.searchParams.get('series')) ? url.searchParams.get('series') : DEFAULT_SERIES
-const isV2 = series === 'v2'
-const query = (c, s) => {
+const series = url.searchParams.get('series') === 'v1' ? 'v1' : 'v2'
+const legacyQuery = (c, s) => {
   const params = new URLSearchParams()
   if (c === 'testnet') params.set('cluster', 'testnet')
-  if (s !== DEFAULT_SERIES) params.set('series', s)
+  if (s !== 'v2') params.set('series', s)
   return params.size ? '?' + params : ''
 }
-const suffix = query(cluster, series)
-const href = path => path + suffix
-const seriesLabel = isV2 ? 'Demo V2 NFT' : DEFAULT_SERIES === 'v1' ? '' : '旧ガチャ V1'
-const path = url.pathname.replace(/\/$/, '') || '/'
-const isShop = path === '/' || path === '/shop'
-const isDemo = path === '/demo'
-const isPay = path === '/pay'
-const coin = coins.find(item => path === '/shop/' + item.id)
-const link = (path, name, cls = '') => `<a class="${cls}" href="${href(path)}">${name}</a>`
-const arrow = '<span aria-hidden="true">↗</span>'
-const coinArt = item => `<div class="art ${item.theme}"><img src="/images/stream-${item.id}.webp" alt="${item.motif}の架空コイン" width="512" height="512"></div>`
+const legacyHref = p => p + legacyQuery(cluster, series)
 
-const aboutV2 = `<aside class="method"><div><p class="eyebrow">ABOUT DEMO V2</p><h2>引いたら、NFTを1枚。</h2></div><div><p>Demo V2 は、架空コイン32枚の在庫から1回につき1枚を抽選し、Metaplex Core の NFT としてウォレットに発行します。抽選ごとにブラウザで作る番号（request ID）で受領記録を作るため、同じ抽選を再試行しても二重には発行されません。代金はかからず、必要なのはテストSOLの手数料と NFT アカウントの作成費だけです。これまでのガチャ（V1）とは在庫も獲得履歴も別です。</p>${link('/demo', '発行記録を見る →', 'text-link')}</div></aside>`
-const about = isV2 ? aboutV2 : `<aside class="method"><div><p class="eyebrow">ABOUT THIS DEMO</p><h2>引いたら、丸ごと1枚。</h2></div><div><p>架空コイン32枚の在庫から、1回につき1枚をまるごと抽選してウォレットに割り当てます。同じコインが二人に当たることはなく、在庫がなくなれば完売です。代金はかからず、必要なのはテストSOLのネットワーク手数料だけです。</p>${link('/demo', '抽選記録を見る →', 'text-link')}</div></aside>`
+const coinMatch = /^\/coins\/(\d{1,3})$/.exec(path)
+const legacyCoin = coins.find(item => path === '/shop/' + item.id)
+const routes = {
+  '/': { title: 'Draw one of 100 coins', nav: 'home', page: () => import('./pages/home.js') },
+  '/coins': { title: 'Gallery', nav: 'coins', page: () => import('./pages/gallery.js') },
+  '/draw': { title: 'Draw a coin', nav: 'draw', page: () => import('./pages/draw.js') },
+  '/portfolio': { title: 'Portfolio', nav: 'portfolio', page: () => import('./pages/portfolio.js') },
+  '/activity': { title: 'Activity', nav: 'activity', page: () => import('./pages/activity.js') },
+  '/pay': { title: 'Pay with a Solana token', nav: 'pay', legacy: 'pay' },
+  '/shop': { title: series === 'v1' ? 'Edition V1 draw' : 'Edition V2 NFT draw', nav: 'archive', legacy: 'shop' },
+  '/demo': { title: series === 'v1' ? 'Edition V1 records' : 'Edition V2 records', nav: 'archive', legacy: 'demo' },
+}
+const route = coinMatch ? { title: 'Coin #' + coinMatch[1], nav: 'coins', page: () => import('./pages/coin.js'), serial: Number(coinMatch[1]) }
+  : legacyCoin ? { title: legacyCoin.english, nav: 'archive', legacy: 'coin' }
+  : routes[path] ?? { title: 'Page not found', nav: null }
 
-function gacha() {
-  const lead = isV2 ? '架空コインの Demo V2 在庫から、1回につき1枚を NFT として受け取れます。' : '架空コインの在庫から、1回につき丸ごと1枚を引けます。'
-  return `<section class="intro"><div><p class="eyebrow">FREE COIN GACHA${isV2 ? ' · DEMO V2' : ''}</p><h1>無料コインガチャ<span class="dot">.</span></h1><p>${lead}</p></div>
-    ${link('/demo', '抽選記録 ' + arrow, 'text-link')}</section>
-    <div class="stage"><section class="machine" aria-labelledby="machine-title"><h2 id="machine-title">1回引く</h2><div id="machine"></div></section>
-    <section class="mine" aria-labelledby="mine-title"><h2 id="mine-title">${isV2 ? '獲得履歴（Demo V2）' : '獲得履歴'}</h2><div id="mine"></div></section></div>
-    <section aria-labelledby="lineup-title"><div class="section-head"><h2 id="lineup-title">封入候補</h2><p>3種類の図案、合計32枚。引かれたコインは在庫から外れます。</p></div><div id="lineup" class="catalogue"></div></section>
-    ${about}`
+document.title = route.title + ' · Luster Devnet'
+const link = (href, label, key) => h('a', { href, className: route.nav === key ? 'active' : '', ariaCurrent: route.nav === key ? 'page' : null }, label)
+
+const account = h('div', { className: 'account' })
+const header = h('header', { className: 'site-header' }, h('div', { className: 'bar' },
+  h('a', { href: '/', className: 'brand', ariaLabel: 'Luster home' },
+    h('img', { src: '/brand/lockup-ink.svg', alt: 'Luster', width: 116, height: 26, className: 'lockup' }),
+    h('img', { src: '/brand/mark-ink.svg', alt: '', width: 28, height: 28, className: 'mark', ariaHidden: 'true' })),
+  h('nav', { ariaLabel: 'Main' },
+    link('/coins', 'Gallery', 'coins'), link('/draw', 'Draw', 'draw'), link('/portfolio', 'Portfolio', 'portfolio'),
+    link('/activity', 'Activity', 'activity'), link('/pay', 'Pay with tokens', 'pay')),
+  h('span', { className: 'network', title: 'All transactions use Solana Devnet test tokens' }, h('i', { ariaHidden: 'true' }), route.legacy && cluster === 'testnet' ? 'TESTNET' : 'DEVNET'),
+  account))
+
+const main = h('main', { id: 'content', tabIndex: -1 })
+const footer = h('footer', {}, h('div', { className: 'footer-in' },
+  h('div', {}, h('img', { src: '/brand/lockup-ink.svg', alt: 'Luster', width: 92, height: 21 }),
+    h('p', {}, 'A Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value, no buy-back.')),
+  h('div', { className: 'switches' },
+    h('p', { className: 'eyebrow' }, 'EARLIER EDITIONS'),
+    h('div', { className: 'cluster-links' },
+      h('a', { href: '/shop' }, 'V2 NFT draw'), h('a', { href: '/shop?series=v1' }, 'V1 whole-coin draw'),
+      h('a', { href: '/demo' }, 'V2 records'), h('a', { href: '/shop?cluster=testnet&series=v1' }, 'Testnet')),
+    h('p', { className: 'fine' }, '© Luster Finance'))))
+
+document.getElementById('app').replaceChildren(header, main, footer)
+addEventListener('scroll', () => header.classList.toggle('scrolled', scrollY > 8), { passive: true })
+
+mountPrivy(clusters.devnet.rpc)
+onSession(s => {
+  if (!s.ready) return account.replaceChildren(h('span', { className: 'label-status' }, 'LOADING…'))
+  if (!s.authenticated) return account.replaceChildren(h('button', { type: 'button', className: 'btn-secondary small', onclick: () => signIn().catch(() => {}) }, 'Sign in'))
+  account.replaceChildren(h('details', { className: 'menu' },
+    h('summary', { ariaLabel: 'Account menu' }, h('span', { className: 'dot-ok', ariaHidden: 'true' }), s.wallet ? short(s.wallet.address) : 'Signed in'),
+    h('div', { className: 'menu-panel' },
+      h('p', { className: 'label-status' }, s.user?.method === 'injected' ? 'DIRECT WALLET · NOT PRIVY' : 'SIGNED IN WITH PRIVY'),
+      s.user?.email ? h('p', {}, s.user.email) : '',
+      s.wallet ? h('p', {}, h('code', {}, s.wallet.address), h('br'), h('small', {}, s.wallet.label + ' · Devnet')) : h('p', {}, 'Creating your Solana wallet…'),
+      h('a', { href: '/portfolio' }, 'Portfolio'),
+      h('button', { type: 'button', className: 'btn-secondary small', onclick: () => signOut() }, 'Sign out'))))
+})
+
+// ---- Earlier editions (V1 whole-coin assignment, V2 NFT mint, V2 paid ticket) ----
+const coinArt = item => `<div class="art ${item.theme}"><img src="/images/stream-${item.id}.webp" alt="Illustrative photo of the ${item.english} fictional coin" width="512" height="512"></div>`
+const archived = `<p class="devnet-note">Earlier edition, kept for reference. The current edition is <a class="text-link" href="/coins">Edition V3: 100 pre-minted coins</a>.</p>`
+
+function legacyShop() {
+  const v2 = series === 'v2'
+  return `${archived}<section class="intro"><div><p class="eyebrow">${v2 ? 'EDITION V2 · NFT MINTED ON DRAW' : 'EDITION V1 · WHOLE-COIN ASSIGNMENT'}</p><h1>${v2 ? 'Free NFT draw' : 'Free coin draw'}</h1>
+    <p>${v2 ? 'Each draw picks one of 32 fictional coins and mints it as a Metaplex Core NFT to your wallet.' : 'Each draw assigns one whole fictional coin from a stock of 32 to your wallet.'}</p></div>
+    <a class="text-link" href="${legacyHref('/demo')}">Draw records <span aria-hidden="true">↗</span></a></section>
+    <div class="stage"><section class="machine" aria-labelledby="machine-title"><h2 id="machine-title">Draw once</h2><div id="machine"></div></section>
+    <section class="mine" aria-labelledby="mine-title"><h2 id="mine-title">Your draws</h2><div id="mine"></div></section></div>
+    <section aria-labelledby="lineup-title"><div class="section-head"><h2 id="lineup-title">Designs in this draw</h2><p>Three designs, 32 coins in total. A drawn coin leaves the stock.</p></div><div id="lineup" class="catalogue"></div></section>`
+}
+function legacyRecords() {
+  return `${archived}<a class="back" href="${legacyHref('/shop')}">← Back to the draw</a><section class="intro"><div><p class="eyebrow">DRAW RECORDS</p><h1>Draw records</h1><p>${series === 'v2' ? `NFTs minted by Edition V2 on ${network.label}, with their receipts and current owners.` : `Every draw and transaction recorded in the Edition V1 inventory account on ${network.label}.`}</p></div></section>
+  <section class="receipt" aria-label="Draw records"><div id="ledger"></div></section>`
+}
+function legacyCoinPage(item) {
+  return `${archived}<a class="back" href="${legacyHref('/shop')}">← Back to the draw</a><article class="detail"><div class="plate"><span class="specimen">SPECIMEN / ${item.number}</span>${coinArt(item)}</div>
+  <div class="details"><p class="eyebrow">${item.english.toUpperCase()}</p><h1>${item.english}</h1><p>${item.description}</p>
+  <dl><div><dt>Serials</dt><dd>${serialOf(item.first)} – ${serialOf(item.last)}</dd></div><div><dt>Motif</dt><dd>${item.motif}</dd></div><div><dt>Type</dt><dd>Fictional coin specimen (nothing is shipped)</dd></div><div><dt>Left</dt><dd id="coin-left" data-coin="${item.id}">Loading…</dd></div></dl>
+  <a class="btn-primary" href="${legacyHref('/shop')}">Draw for free</a></div></article>`
+}
+function legacyPay() {
+  return `<section class="intro"><div><p class="eyebrow">PAID TICKET · PAY WITH ANY SOLANA TOKEN</p><h1>A ¥500 ticket, paid in tokens</h1><p>One ticket has a fixed price in Japanese yen. Pick a Solana token you hold: the page turns the live CoinGecko price into the amount to pay and checks that the token is safe to pay with before you draw.</p></div>
+    <a class="text-link" href="/draw">Free draw <span aria-hidden="true">↗</span></a></section>
+    <p class="devnet-note">${cluster === 'devnet' ? 'This runs on Solana Devnet. You can actually pay with Devnet SOL and Devnet USDC; prices and liquidity come from CoinGecko’s Solana mainnet data. No real money moves.' : 'Paid tickets work on Solana Devnet only.'}</p>
+    <div class="stage"><section class="machine" aria-labelledby="machine-title"><h2 id="machine-title">Buy one ticket and draw</h2><div id="machine"></div></section>
+    <section class="mine" aria-labelledby="mine-title"><h2 id="mine-title">Draws with this ticket</h2><div id="mine"></div></section></div>
+    <aside class="method"><div><p class="eyebrow">HOW IT WORKS</p><h2>Priced in yen, paid in tokens.</h2></div><div><p>The server reads the yen price across exchanges and the price and depth of Solana DEX pools from CoinGecko. If the two prices disagree too much or the pools are too thin, it does not quote. The server signs the quote (amount, recipient, your wallet, expiry), and payment and draw settle together in one transaction.</p></div></aside>`
 }
 
-function detail(item) {
-  return `${link('/shop', '← ガチャに戻る', 'back')}<article class="detail"><div class="plate"><span class="specimen">SPECIMEN / ${item.number}</span>${coinArt(item)}</div>
-  <div class="details"><p class="eyebrow">${item.english.toUpperCase()}</p><h1>${item.name}</h1><p>${item.description}</p>
-  <dl><div><dt>シリアル</dt><dd>${serialOf(item.first)} – ${serialOf(item.last)}</dd></div><div><dt>図案</dt><dd>${item.motif}</dd></div><div><dt>種別</dt><dd>架空のコイン見本（実物の配送なし）</dd></div><div><dt>残数</dt><dd id="coin-left" data-coin="${item.id}">読み込み中…</dd></div></dl>
-  ${link('/shop', '無料ガチャで引く →', 'cta')}</div></article>`
-}
-
-// The paid ticket lives on its own page and keeps the free gacha above unchanged.
-function payPage() {
-  return `<section class="intro"><div><p class="eyebrow">PAID TICKET · PAY WITH ANY SOLANA TOKEN</p><h1>円で買う、ガチャ券<span class="dot">.</span></h1><p>1回の値段は円で決まっています。手持ちの Solana トークンを選ぶと、CoinGecko の最新の値段から払う量を計算し、そのトークンで払って大丈夫かを確かめてから引けます。</p></div>
-    ${link('/shop', '無料ガチャ ' + arrow, 'text-link')}</section>
-    <p class="devnet-note">${cluster === 'devnet' ? 'これは Solana Devnet のデモです。実際に払えるのはテスト用の SOL と Devnet USDC で、値段と流動性は Solana メインネットの CoinGecko データを使っています。本物のお金は動きません。' : '有料の券は今のところ Solana Devnet だけで使えます。'}</p>
-    <div class="stage"><section class="machine" aria-labelledby="machine-title"><h2 id="machine-title">券を1枚買って引く</h2><div id="machine"></div></section>
-    <section class="mine" aria-labelledby="mine-title"><h2 id="mine-title">この券で引いた記録</h2><div id="mine"></div></section></div>
-    <aside class="method"><div><p class="eyebrow">HOW IT WORKS</p><h2>値段は円、払うのはトークン。</h2></div><div><p>サーバーが CoinGecko から、取引所全体の円建ての値段と、Solana 上の取引所での値段・取引の場の大きさを取ります。2つの値段が大きく食い違うときや、取引の場が小さすぎるときは、見積りを出しません。見積り（払う量・受取先・あなたのウォレット・有効期限）はサーバーが署名し、支払いと抽選は1つの取引でまとめて確定します。</p></div></aside>`
-}
-
-function records() {
-  return `${link('/shop', '← ガチャに戻る', 'back')}<section class="intro"><div><p class="eyebrow">DRAW RECORD</p><h1>抽選記録<span class="dot">.</span></h1><p>${isV2 ? `${network.label} 上の Demo V2 で発行された NFT と、その受領記録・現在の所有者です。` : `${network.label} 上の在庫アカウントに記録された、すべての抽選結果と取引です。`}</p></div></section>
-  <section class="receipt" aria-label="抽選記録"><div id="ledger"></div></section>${about}`
-}
-
-const title = isShop ? '無料コインガチャ' : isDemo ? '抽選記録' : isPay ? '円で買うガチャ券' : coin?.name ?? 'ページが見つかりません'
-document.title = title + ' | Luster'
-document.getElementById('app').innerHTML = `<header><div class="bar">
-${link('/', '<img src="/images/luster.svg" alt="Luster" width="130" height="24">', 'brand')}
-<nav aria-label="主要メニュー">${link('/shop', 'ガチャ', isShop || coin ? 'active' : '')}${link('/demo', '抽選記録', isDemo ? 'active' : '')}${link('/pay', '円で買う', isPay ? 'active' : '')}</nav>
-<span class="network"><i></i>${network.label}${seriesLabel ? `<small>${seriesLabel}</small>` : ''}</span></div></header>
-<main id="content">${isShop ? gacha() : isPay ? payPage() : isDemo ? records() : coin ? detail(coin) : `<h1>${title}</h1>${link('/shop', 'ガチャに戻る')}`}</main>
-<footer><div class="footer-in"><div><b>Luster</b><p>架空のコインを使った無料のテスト環境です。代金の受け取り、現物の保管・配送、買い戻しは行いません。</p></div>
-<div class="switches"><div class="cluster-links" aria-label="接続先"><span>接続先</span><a href="${path}${query('devnet', series)}" ${cluster==='devnet'?'aria-current="true"':''}>Devnet</a><a href="${path}${query('testnet', series)}" ${cluster==='testnet'?'aria-current="true"':''}>Testnet</a></div>
-<div class="cluster-links" aria-label="ガチャの版"><span>版</span><a href="${path}${query(cluster, 'v1')}" ${!isV2?'aria-current="true"':''}>V1 割当</a><a href="${path}${query(cluster, 'v2')}" ${isV2?'aria-current="true"':''}>Demo V2 NFT</a></div></div></div></footer>`
-
-const slot = id => document.getElementById(id)
-if (isPay) {
-  const slots = { machine: slot('machine'), mine: slot('mine') }
-  slots.machine.textContent = '読み込み中…'
-  if (cluster !== 'devnet') slots.machine.textContent = '有料の券は Solana Devnet で開いてください。'
-  else import('./live-paid.js').then(m => m.mountLivePaid(cluster, slots)).catch(error => {
-    console.error(error)
-    slots.machine.textContent = '券の機能を読み込めませんでした。ページを再読み込みしてください。'
-  })
-} else if (isShop || isDemo || coin) {
-  const slots = { href, machine: slot('machine'), mine: slot('mine'), lineup: slot('lineup'), ledger: slot('ledger'), coin: slot('coin-left') }
-  if (slots.machine) slots.machine.textContent = '読み込み中…'
-  const live = isV2 ? import('./live-nft.js').then(m => m.mountLiveNft) : import('./live.js').then(m => m.mountLive)
+function legacy(kind) {
+  main.innerHTML = kind === 'shop' ? legacyShop() : kind === 'demo' ? legacyRecords() : kind === 'pay' ? legacyPay() : legacyCoinPage(legacyCoin)
+  const slot = id => document.getElementById(id)
+  if (kind === 'pay') {
+    const slots = { machine: slot('machine'), mine: slot('mine') }
+    slots.machine.textContent = cluster !== 'devnet' ? 'Open paid tickets on Solana Devnet.' : 'Loading…'
+    if (cluster === 'devnet') import('./live-paid.js').then(m => m.mountLivePaid(cluster, slots)).catch(error => {
+      console.error(error)
+      slots.machine.textContent = 'The ticket could not load. Reload the page.'
+    })
+    return
+  }
+  const slots = { href: legacyHref, machine: slot('machine'), mine: slot('mine'), lineup: slot('lineup'), ledger: slot('ledger'), coin: slot('coin-left') }
+  if (slots.machine) slots.machine.textContent = 'Loading…'
+  const live = series === 'v2' ? import('./live-nft.js').then(m => m.mountLiveNft) : import('./live.js').then(m => m.mountLive)
   live.then(mount => mount(cluster, slots)).catch(() => {
     const target = slots.machine ?? slots.ledger ?? slots.coin
-    target.textContent = 'ガチャ機能を読み込めませんでした。ページを再読み込みしてください。'
+    target.textContent = 'The draw could not load. Reload the page.'
   })
 }
+
+if (route.legacy) legacy(route.legacy)
+else if (route.page) route.page().then(m => m.default(main, { serial: route.serial })).catch(error => {
+  console.error(error)
+  main.replaceChildren(h('div', { className: 'empty' }, h('h1', {}, 'This page could not load'), h('p', {}, 'Reload the page. If it keeps failing, the site may be updating.')))
+})
+else main.replaceChildren(h('div', { className: 'empty' }, h('p', { className: 'eyebrow' }, '404'), h('h1', {}, 'Page not found'), h('a', { className: 'btn-primary', href: '/coins' }, 'Open the gallery')))

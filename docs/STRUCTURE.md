@@ -11,6 +11,8 @@
 | [src/inventory](../src/inventory)・[scripts](../scripts) | V3 メタデータ定義、公開 JSON 生成、ソース検査                                |
 | [public](../public)                                      | 元の URL で配信する画像と V3 の公開 JSON                                     |
 | [src/edition](../src/edition)・[src/v3](../src/v3)       | V3 のギャラリー、抽選、保有コイン、履歴とインデックス API クライアント       |
+| [src/gacha](../src/gacha)                                | 抽選ページのデモ用の賞品表（tier・参考価格）、排出率と期待値の計算           |
+| [docs/specs](specs)                                      | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                        |
 | [worker/v3](../worker/v3)                                | D1 インデックス、読み取り API、Solana アカウントのデコード                   |
 | [tests](../tests)・[e2e](../e2e)                         | Bun の単体・契約テスト、Playwright のルート・ウォレット・validator テスト    |
 

@@ -462,7 +462,7 @@ export function mountLivePaid(
     const label = store.intent?.sig
       ? "Retry the same draw"
       : `Pay ${offer.display.amountText} ${t.symbol} and draw`
-    box.append(action(label, pay, "primary", lacking))
+    box.append(action(label, pay, "primary btn-draw", lacking))
     if (store.intent?.sig)
       box.append(ext(explorer(cluster, "tx", store.intent.sig), "View the sent transaction"))
     return box

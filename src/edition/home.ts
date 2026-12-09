@@ -6,7 +6,7 @@ import { coinCard, countsRow, errorBox, freshnessBar, loading } from "../v3/view
 export default function home(main: HTMLElement) {
   const status = h("div"),
     stats = h("div")
-  const preview = h("div", { className: "coin-grid" }, loading("Reading the index…"))
+  const preview = h("div", { className: "coin-grid" })
   const how = h(
     "section",
     { className: "method" },
@@ -39,21 +39,16 @@ export default function home(main: HTMLElement) {
       ),
     ),
   )
-  main.replaceChildren(
-    status,
-    stats,
+  const gallery = h(
+    "section",
+    {},
     h(
-      "section",
-      {},
-      h(
-        "div",
-        { className: "section-head" },
-        h("h2", {}, "From the gallery"),
-        h("a", { className: "text-link", href: "/coins" }, "All 100 coins →"),
-      ),
-      preview,
+      "div",
+      { className: "section-head" },
+      h("h2", {}, "From the gallery"),
+      h("a", { className: "text-link", href: "/coins" }, "All 100 coins →"),
     ),
-    how,
+    preview,
   )
 
   async function load(): Promise<void> {
@@ -72,5 +67,6 @@ export default function home(main: HTMLElement) {
       preview.replaceChildren(errorBox(error, load))
     }
   }
-  void load()
+  main.replaceChildren(loading("Reading the index…"))
+  void load().then(() => main.replaceChildren(status, stats, gallery, how))
 }

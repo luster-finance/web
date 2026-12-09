@@ -74,7 +74,8 @@ test("public routes expose their main heading and canonical URL before JavaScrip
     for (const path of ["/", "/draw", "/coins", "/activity", "/portfolio", "/pay"]) {
       await page.goto(path)
       expect(await page.locator("main h1").count()).toBe(1)
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/)
+      await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
         "href",
         "https://testnet.luster.finance" + path,
       )

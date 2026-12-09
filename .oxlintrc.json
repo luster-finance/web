@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "oxc", "react"],
+  "categories": {
+    "correctness": "error"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "ignorePatterns": [
+    ".agents/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".next/**",
+    ".vinext/**",
+    ".cloudflare/**",
+    ".wrangler/**",
+    "dist/**",
+    "node_modules/**",
+    "test-results/**",
+    "shots/**",
+    "playwright-report/**",
+    ".cache/**",
+    "next-env.d.ts",
+    "src/contracts/idl/**",
+    "public/inventory/v3/**"
+  ]
+}

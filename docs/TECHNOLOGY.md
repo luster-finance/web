@@ -1,0 +1,21 @@
+# Web の実行環境
+
+## ブラウザと Worker
+
+[Vite 設定](../vite.config.ts) で vinext と Cloudflare Vite プラグインを起動する。開発時は workerd でページと API を実行する。本番ビルドは `dist/client` に公開アセットを、`dist/server` に Worker と配布用 Wrangler 設定を出力する。`bun run start` はビルド済み Worker のローカルプレビューを開く。
+
+Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
+
+## 設定とデータ
+
+[wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
+
+V1 の割当、Demo V2 の NFT 抽選、有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
+
+```sh
+anchor idl type src/contracts/idl/coin_draw.json -o src/contracts/idl/coin_draw.d.ts
+```
+
+## 検証
+
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。ローカル validator の統合テストは Agave 4.4 以上、jq、対象のプログラムバイナリを使う。起動方法は [README](../README.md#commands) にある。

@@ -9,3 +9,7 @@ shots/
 playwright-report/
 .cache/
 !.env.example
+.next/
+.vinext/
+.dev.vars*
+*.tsbuildinfo

@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "semi": false,
+  "singleQuote": false,
+  "sortImports": true,
+  "sortPackageJson": true,
+  "ignorePatterns": [
+    ".agents/**",
+    ".claude/**",
+    ".codex/**",
+    ".cursor/**",
+    ".next/**",
+    ".vinext/**",
+    ".cloudflare/**",
+    ".wrangler/**",
+    "dist/**",
+    "node_modules/**",
+    "test-results/**",
+    "shots/**",
+    "playwright-report/**",
+    ".cache/**",
+    "next-env.d.ts",
+    "src/contracts/idl/**",
+    "public/inventory/v3/**",
+    "bun.lock",
+    "src/style.css",
+    "src/contracts/*.json",
+    "public/images/**",
+    "public/favicon.svg"
+  ]
+}

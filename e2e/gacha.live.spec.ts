@@ -1,0 +1,65 @@
+import { readFileSync, writeFileSync } from "node:fs"
+
+import { type Page, expect, test } from "@playwright/test"
+import { Keypair } from "@solana/web3.js"
+
+import { injectWallet } from "./wallet.ts"
+
+// Live check of a deployed site: BASE_URL=https://testnet.luster.finance [LIVE_CLUSTER=testnet] LIVE_KEYPAIR=<test-only key json>.
+// The bare URL is Devnet; LIVE_CLUSTER=testnet opens ?cluster=testnet.
+// LIVE_DRAW=1 spends one coin of the shared demo inventory, so only the desktop project draws.
+const cluster = process.env.LIVE_CLUSTER ?? "devnet"
+const query = cluster === "testnet" ? "?cluster=testnet" : ""
+test.skip(!process.env.BASE_URL, "set BASE_URL to run the live suite")
+const shot = (page: Page, name: string) =>
+  page.screenshot({
+    path: `shots/live-${cluster}-${test.info().project.name}-${name}.png`,
+    fullPage: true,
+  })
+
+test("the deployed gacha reads the on-chain inventory", async ({ page }) => {
+  await page.goto("/" + query)
+  await expect(page.locator(".network")).toContainText(cluster === "devnet" ? "Devnet" : "Testnet")
+  await expect(page.locator(".figure, .count.muted").first()).toBeVisible()
+  await expect(page.locator("#machine")).not.toContainText("読み込み中")
+  if (cluster === "testnet") await expect(page.locator("#machine")).toContainText("準備中")
+  await shot(page, "home")
+  await page.goto("/demo" + query)
+  await expect(page.locator("#ledger")).not.toContainText("読み込み中")
+  await expect(page.locator("#ledger .sigs li, #ledger > p.muted").first()).toBeVisible()
+  await shot(page, "record")
+  for (const link of await page.locator("#ledger a").all())
+    await expect(link).toHaveAttribute("href", new RegExp(`\\?cluster=${cluster}$`))
+  await page.goto("/shop/owl" + query)
+  await expect(page.locator("#coin-left")).not.toHaveText("読み込み中…")
+  await expect(page.locator("a.cta")).toHaveAttribute("href", "/shop" + query)
+  await shot(page, "coin")
+})
+
+test("old ?cluster=devnet links still open Devnet", async ({ page }) => {
+  test.skip(cluster !== "devnet")
+  await page.goto("/?cluster=devnet")
+  await expect(page.locator(".network")).toContainText("Solana Devnet")
+  await expect(page.locator("nav a").first()).toHaveAttribute("href", "/shop")
+})
+
+test("a real wallet draw lands on chain", async ({ page }, info) => {
+  test.skip(
+    process.env.LIVE_DRAW !== "1" || info.project.name !== "desktop-chromium",
+    "set LIVE_DRAW=1 to spend one coin",
+  )
+  const key = Keypair.fromSecretKey(
+    Uint8Array.from(JSON.parse(readFileSync(process.env.LIVE_KEYPAIR!, "utf8"))),
+  )
+  await injectWallet(page, key)
+  await page.goto("/" + query)
+  await page.getByRole("button", { name: "ウォレットを接続" }).click()
+  await page.getByRole("button", { name: /無料で1回引く|もう1回/ }).click()
+  const result = page.getByRole("region", { name: "抽選結果" })
+  await expect(result).toBeVisible({ timeout: 90_000 })
+  const href = await result.getByRole("link").getAttribute("href")
+  expect(href).toMatch(new RegExp(`\\?cluster=${cluster}$`))
+  await expect(page.locator("#mine li").first()).toBeVisible()
+  writeFileSync(`shots/live-${cluster}-draw.txt`, `${await result.innerText()}\n${href}\n`)
+  await shot(page, "draw")
+})

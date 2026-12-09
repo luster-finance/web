@@ -1,16 +1,19 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Serves the Vite build at testnet.luster.finance. /api/* runs worker/index.js (paid-ticket quotes signed with
-  // CoinGecko prices); every other path is a static asset. Secrets: COINGECKO_API_KEY, QUOTE_SIGNING_KEY
-  // (`wrangler secret put`). PAID_PROGRAM_ID is the Devnet program with draw_paid; QUOTE_RECIPIENT receives payments.
   "name": "luster-testnet",
-  "main": "worker/index.js",
+  "main": "vinext/server/fetch-handler",
+  "compatibility_flags": ["nodejs_compat"],
   "account_id": "7046457855b37423c07b1b0c6014fe33",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "testnet.luster.finance", "custom_domain": true }],
-  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "assets": {
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*"],
+  },
   "vars": {
     "COINGECKO_PLAN": "demo",
     "TICKET_PRICE_JPY": "500",

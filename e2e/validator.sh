@@ -6,12 +6,12 @@ set -euo pipefail
 so=${1:?path to luster_gacha.so}
 nft=${2:-}
 ledger=$(mktemp -d)
-program=$(bun -p "(await Bun.file('src/contracts/clusters.json').json()).devnet.programId")
+program=$(jq -er '.devnet.programId' src/contracts/clusters.json)
 args=(--bpf-program "$program" "$so")
 if [[ -n $nft ]]; then
   core=CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d
   [[ -f .cache/mpl_core.so ]] || { mkdir -p .cache; solana program dump -u devnet "$core" .cache/mpl_core.so >/dev/null; }
-  coin=$(bun -p "(await Bun.file('src/contracts/idl/coin_draw.json').json()).address")
+  coin=$(jq -er '.address' src/contracts/idl/coin_draw.json)
   args+=(--bpf-program "$core" .cache/mpl_core.so --bpf-program "$coin" "$nft")
 fi
 solana-test-validator --quiet --reset --ledger "$ledger" --rpc-port 18899 --faucet-port 18901 "${args[@]}" &

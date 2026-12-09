@@ -1,0 +1,63 @@
+{
+  "name": "Kymara Dolphin Nymph #53",
+  "symbol": "LDEMO",
+  "description": "Kymara Dolphin Nymph #53 is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Kymara mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/nymph.webp",
+  "external_url": "https://testnet.luster.finance/coins/53",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 53
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dolphin Nymph"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Kymara Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Hellenistic Sicilian style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "4th century BC style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Decadrachm"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Nymph circled by dolphins"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO053"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/nymph.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

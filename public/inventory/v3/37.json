@@ -1,0 +1,63 @@
+{
+  "name": "Torreblanca Twin Pillars #37",
+  "symbol": "LDEMO",
+  "description": "Torreblanca Twin Pillars #37 is a fictional silver eight reales in the Colonial Spanish style, credited to the imaginary Torreblanca mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/pillars.webp",
+  "external_url": "https://testnet.luster.finance/coins/37",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 37
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Twin Pillars"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Torreblanca Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Colonial Spanish style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "18th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Eight reales"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Twin pillars over two hemispheres"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO037"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/pillars.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

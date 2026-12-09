@@ -1,0 +1,63 @@
+{
+  "name": "Torcena Mandorla Ducat #75",
+  "symbol": "LDEMO",
+  "description": "Torcena Mandorla Ducat #75 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Torcena mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/ducat.webp",
+  "external_url": "https://testnet.luster.finance/coins/75",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 75
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Mandorla Ducat"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Torcena Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Venetian Republic style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "15th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Ducat"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Standing figure in a starry mandorla"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO075"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/ducat.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

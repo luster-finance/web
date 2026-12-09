@@ -1,0 +1,63 @@
+{
+  "name": "Nerissa Dolphin Nymph #52",
+  "symbol": "LDEMO",
+  "description": "Nerissa Dolphin Nymph #52 is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Nerissa mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/nymph.webp",
+  "external_url": "https://testnet.luster.finance/coins/52",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 52
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dolphin Nymph"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Nerissa Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Hellenistic Sicilian style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "4th century BC style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Decadrachm"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Nymph circled by dolphins"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO052"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/nymph.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

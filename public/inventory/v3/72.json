@@ -1,0 +1,63 @@
+{
+  "name": "Calvona Mandorla Ducat #72",
+  "symbol": "LDEMO",
+  "description": "Calvona Mandorla Ducat #72 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Calvona mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/ducat.webp",
+  "external_url": "https://testnet.luster.finance/coins/72",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 72
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Mandorla Ducat"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Calvona Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Venetian Republic style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "15th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Ducat"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Standing figure in a starry mandorla"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO072"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/ducat.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

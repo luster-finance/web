@@ -1,0 +1,63 @@
+{
+  "name": "Oakhurst Dragon Rider #67",
+  "symbol": "LDEMO",
+  "description": "Oakhurst Dragon Rider #67 is a fictional gold sovereign in the Edwardian British style, credited to the imaginary Oakhurst mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+  "external_url": "https://testnet.luster.finance/coins/67",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 67
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dragon Rider"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Oakhurst Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Edwardian British style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "Early 20th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Sovereign"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Mounted rider and dragon"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO067"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

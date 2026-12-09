@@ -1,0 +1,63 @@
+{
+  "name": "Dion Lion Helm #95",
+  "symbol": "LDEMO",
+  "description": "Dion Lion Helm #95 is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Dion mint. It is one of 100 pre-minted coins in Luster Demo Edition V3 on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/lion.webp",
+  "external_url": "https://testnet.luster.finance/coins/95",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 95
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Lion Helm"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Dion Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Macedonian style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "4th century BC style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Tetradrachm"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Head in a lion-skin helm"
+    },
+    {
+      "trait_type": "Ticker",
+      "value": "$LDEMO095"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/lion.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

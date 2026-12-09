@@ -7,7 +7,8 @@ export function d1FromSqlite(sqlite) {
     first: async () => statement(sql).get(...params) ?? null,
     all: async () => ({ results: statement(sql).all(...params) }),
     run: async () => { const r = statement(sql).run(...params); return { meta: { changes: Number(r?.changes ?? 0) } } },
-    _run: () => statement(sql).run(...params),
+    // Like D1, a batched SELECT returns its rows.
+    _run: () => /^\s*(SELECT|WITH)\b/i.test(sql) ? { results: statement(sql).all(...params) } : statement(sql).run(...params),
   })
   return {
     prepare: sql => bound(sql),

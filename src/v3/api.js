@@ -37,8 +37,9 @@ export function freshness(index) {
   if (!index?.indexedAt) return { tone: 'pending', text: 'Not indexed yet. The first run starts within a minute.' }
   const s = Math.round(index.ageMs / 1000)
   const lag = index.backlog ? ` · history ${index.backlog} transaction${index.backlog === 1 ? '' : 's'} behind` : ''
+  const scan = index.scanning ? ' · reading older history' : ''
   const history = index.historyError ? ` · history paused (${reason(index.historyError)}); owners are current` : ''
   const error = index.lastError && index.lastErrorAt > index.indexedAt ? ` · last run failed (${reason(index.lastError)})` : ''
   const tone = error || s > 120 ? 'warn' : index.running || index.refreshing ? 'pending' : 'ok'
-  return { tone, text: `Owners read at slot ${index.indexedSlot.toLocaleString('en-US')}, ${s < 60 ? s + 's' : Math.round(s / 60) + ' min'} ago${index.running || index.refreshing ? ' · updating now' : ''}${lag}${history}${error}` }
+  return { tone, text: `Owners read at slot ${index.indexedSlot.toLocaleString('en-US')}, ${s < 60 ? s + 's' : Math.round(s / 60) + ' min'} ago${index.running || index.refreshing ? ' · updating now' : ''}${lag}${scan}${history}${error}` }
 }

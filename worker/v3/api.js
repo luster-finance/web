@@ -36,8 +36,18 @@ export function indexRun(env, options = {}) {
   return runIndex({ db: env.INDEX_DB, rpc: rpcClient(v3Config(env).rpc), config: v3Config(env), fetchMetadata: metadataFetcher(env), ...options })
 }
 
-async function status(db, at) {
-  const rows = (await db.prepare(`SELECT key, value FROM v3_meta WHERE key IN ('indexed_slot','chain_slot','indexed_at','last_error','last_error_at','pool','lease','backlog','history_error','history_at','seed')`).all()).results ?? []
+const statusQuery = db => db.prepare(`SELECT key, value FROM v3_meta WHERE key IN ('indexed_slot','chain_slot','indexed_at','last_error','last_error_at','pool','lease','backlog','history_error','history_at','seed','scanning')`)
+const countsQuery = db => db.prepare(`SELECT COUNT(*) AS indexed, SUM(minted) AS minted, SUM(in_escrow) AS in_escrow FROM v3_assets`)
+async function status(db, at) { return statusFrom((await statusQuery(db).all()).results ?? [], at) }
+
+// One response, one snapshot: D1 runs a batch as a single transaction, so status, totals, rows and counts
+// agree even when an index run commits in between.
+async function snapshot(db, statements) {
+  const results = await db.batch([statusQuery(db), countsQuery(db), ...statements])
+  return results.map(r => r.results ?? [])
+}
+
+function statusFrom(rows, at) {
   const m = Object.fromEntries(rows.map(r => [r.key, r.value]))
   const indexedAt = m.indexed_at ? Number(m.indexed_at) : null
   const leaseUntil = m.lease ? Number(m.lease.split(':')[0]) : 0
@@ -49,6 +59,7 @@ async function status(db, at) {
     backlog: m.backlog ? Number(m.backlog) : 0,
     historyError: m.history_error || null,
     historyAt: m.history_at ? Number(m.history_at) : null,
+    scanning: !!m.scanning,
     seed: m.seed ? JSON.parse(m.seed) : null,
     lastError: m.last_error || null,
     lastErrorAt: m.last_error_at ? Number(m.last_error_at) : null,
@@ -66,8 +77,7 @@ function assetView(row) {
   }
 }
 
-async function counts(db) {
-  const r = await db.prepare(`SELECT COUNT(*) AS indexed, SUM(minted) AS minted, SUM(in_escrow) AS in_escrow FROM v3_assets`).first()
+function countsFrom(r) {
   const minted = r?.minted ?? 0, inEscrow = r?.in_escrow ?? 0
   return { size: SIZE, indexed: r?.indexed ?? 0, minted, inEscrow, claimed: minted - inEscrow }
 }
@@ -95,7 +105,6 @@ export async function handleV3(request, env, ctx, at = Date.now()) {
   if (!db) return { status: 503, body: { error: 'The index database is not configured.', code: 'config' } }
   await ensureSchema(db)
   const route = url.pathname.replace(/^\/api\/v3/, '')
-  const st = await status(db, at)
   const base = { edition: 'V3', network: 'devnet', ...(() => { const a = addresses(v3Config(env)); return { program: a.program, pool: a.pool, collection: a.collection } })() }
 
   if (route === '/inventory' && request.method === 'GET') {
@@ -107,18 +116,22 @@ export async function handleV3(request, env, ctx, at = Date.now()) {
     const where = [filter === 'escrow' ? 'in_escrow = 1' : filter === 'claimed' ? 'minted = 1 AND in_escrow = 0' : null, owner ? 'owner = ?' : null].filter(Boolean)
     const clause = where.length ? 'WHERE ' + where.join(' AND ') : ''
     const binds = owner ? [owner] : []
-    const total = (await db.prepare(`SELECT COUNT(*) AS n FROM v3_assets ${clause}`).bind(...binds).first())?.n ?? 0
-    const rows = (await db.prepare(`SELECT * FROM v3_assets ${clause} ORDER BY serial LIMIT ? OFFSET ?`).bind(...binds, limit, offset).all()).results ?? []
+    const [meta, [c], [{ n: total }], rows] = await snapshot(db, [
+      db.prepare(`SELECT COUNT(*) AS n FROM v3_assets ${clause}`).bind(...binds),
+      db.prepare(`SELECT * FROM v3_assets ${clause} ORDER BY serial LIMIT ? OFFSET ?`).bind(...binds, limit, offset)])
+    const st = statusFrom(meta, at)
     const refreshing = freshen(env, ctx, st, at)
-    return { status: 200, body: { ...base, index: { ...st, refreshing }, counts: await counts(db), page: p, limit, total, pages: Math.max(1, Math.ceil(total / limit)), items: rows.map(assetView) } }
+    return { status: 200, body: { ...base, index: { ...st, refreshing }, counts: countsFrom(c), page: p, limit, total, pages: Math.max(1, Math.ceil(total / limit)), items: rows.map(assetView) } }
   }
 
   const assetMatch = /^\/assets\/(\d{1,3})$/.exec(route)
   if (assetMatch && request.method === 'GET') {
     const serial = Number(assetMatch[1])
     if (serial < 1 || serial > SIZE) throw new NotFound('No such serial')
-    const row = await db.prepare('SELECT * FROM v3_assets WHERE serial = ?').bind(serial).first()
-    const history = (await db.prepare('SELECT signature, from_owner, to_owner, kind, slot, block_time FROM v3_transfers WHERE serial = ? ORDER BY slot DESC LIMIT 50').bind(serial).all()).results ?? []
+    const [meta, , [row], history] = await snapshot(db, [
+      db.prepare('SELECT * FROM v3_assets WHERE serial = ?').bind(serial),
+      db.prepare('SELECT signature, from_owner, to_owner, kind, slot, block_time FROM v3_transfers WHERE serial = ? ORDER BY slot DESC LIMIT 50').bind(serial)])
+    const st = statusFrom(meta, at)
     freshen(env, ctx, st, at)
     return { status: 200, body: { ...base, index: st, asset: row ? assetView(row) : { serial, id: addresses(v3Config(env)).assets[serial - 1], minted: false, indexed: false },
       history: history.map(h => ({ signature: h.signature, from: h.from_owner, to: h.to_owner, kind: h.kind, slot: h.slot, blockTime: h.block_time })) } }
@@ -126,8 +139,10 @@ export async function handleV3(request, env, ctx, at = Date.now()) {
 
   const txMatch = /^\/tx\/([1-9A-HJ-NP-Za-km-z]{64,90})$/.exec(route)
   if (txMatch && request.method === 'GET') {
-    const event = await db.prepare('SELECT * FROM v3_events WHERE signature = ?').bind(txMatch[1]).first()
-    const transfers = (await db.prepare('SELECT asset, serial, from_owner, to_owner, kind, slot FROM v3_transfers WHERE signature = ?').bind(txMatch[1]).all()).results ?? []
+    const [meta, , [event], transfers] = await snapshot(db, [
+      db.prepare('SELECT * FROM v3_events WHERE signature = ?').bind(txMatch[1]),
+      db.prepare('SELECT asset, serial, from_owner, to_owner, kind, slot FROM v3_transfers WHERE signature = ?').bind(txMatch[1])])
+    const st = statusFrom(meta, at)
     const refreshing = event ? false : freshen(env, ctx, { ...st, indexedAt: 0 }, at)
     return { status: 200, body: { ...base, index: { ...st, refreshing }, indexed: !!event,
       event: event && { signature: event.signature, slot: event.slot, blockTime: event.block_time, ok: !!event.ok, kind: event.kind, serials: JSON.parse(event.assets) },
@@ -136,13 +151,18 @@ export async function handleV3(request, env, ctx, at = Date.now()) {
 
   if (route === '/events' && request.method === 'GET') {
     const { page: p, limit, offset } = page(url.searchParams)
-    const total = (await db.prepare('SELECT COUNT(*) AS n FROM v3_events').first())?.n ?? 0
-    const rows = (await db.prepare('SELECT * FROM v3_events ORDER BY slot DESC, signature LIMIT ? OFFSET ?').bind(limit, offset).all()).results ?? []
-    return { status: 200, body: { ...base, index: st, page: p, limit, total, pages: Math.max(1, Math.ceil(total / limit)),
+    const [meta, , [{ n: total }], rows] = await snapshot(db, [
+      db.prepare('SELECT COUNT(*) AS n FROM v3_events'),
+      db.prepare('SELECT * FROM v3_events ORDER BY slot DESC, signature LIMIT ? OFFSET ?').bind(limit, offset)])
+    const st = statusFrom(meta, at)
+    // Local dev has no cron: an Activity-first session still starts indexing (production reads never do).
+    const refreshing = freshen(env, ctx, st, at)
+    return { status: 200, body: { ...base, index: { ...st, refreshing }, page: p, limit, total, pages: Math.max(1, Math.ceil(total / limit)),
       items: rows.map(e => ({ signature: e.signature, slot: e.slot, blockTime: e.block_time, ok: !!e.ok, kind: e.kind, serials: JSON.parse(e.assets) })) } }
   }
 
   if (route === '/refresh' && request.method === 'POST') {
+    const st = await status(db, at)
     // Runs now when no run holds the lease and the index is older than MIN_RUN_GAP_MS; otherwise reports status.
     // Pages call this when they find the index stale, so the guard keeps RPC use to about one run a minute.
     if (st.indexedAt && at - st.indexedAt < MIN_RUN_GAP_MS && new URL(request.url).searchParams.get('force') !== '1') return { status: 200, body: { ...base, result: { skipped: 'fresh' }, index: st } }

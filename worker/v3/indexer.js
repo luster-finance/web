@@ -1,30 +1,34 @@
 // Edition V3 index: an event-backed, persistent index of the 100 pre-minted Core assets, kept in D1.
 //
-// Each run (cron every minute, or on demand when a reader finds it stale):
-//   1. pulls new signatures for the pool (escrow owner: requests, settlements) and the collection (seeding and
-//      every transfer of a collection asset), oldest first, from a saved cursor per address;
-//   2. reads those transactions and stores each one as an event, plus one transfer row per Core transfer, with
-//      the previous owner known to the index;
-//   3. re-reads all 100 asset accounts and the pool in one batch, so current ownership and escrow availability
-//      always equal chain state at `indexed_slot`, even if an event was missed;
-//   4. loads off-chain metadata for assets whose URI it has not read yet (a few per run).
-// Readers get the index slot and the chain slot, so lag is visible instead of hidden.
+// Each run (cron every minute, or POST /api/v3/refresh):
+//   1. reads all 100 asset accounts in one getMultipleAccounts call, plus the pool, and commits that on its own, so
+//      current ownership and escrow availability equal chain state at `indexed_slot` even when history lags;
+//   2. discovers new signatures for the pool (requests, settlements) and the collection (seeding and every transfer
+//      of a collection asset) into a persisted queue. A scan capped by page limits saves where it stopped and
+//      continues next run, so no signature between the saved cursor and the chain head is ever skipped;
+//   3. once every scan is complete, processes the queue oldest first, at most TX_PER_RUN transactions per run, as
+//      events plus one transfer row per Core transfer, with the previous owner taken from the transfer history;
+//   4. loads off-chain metadata for a few assets per run; failures are retried later without blocking others.
+// Every write batch starts with a lease fence: a run that lost its lease cannot overwrite a newer run's state.
+// Readers get the index slot, its age, the history backlog and errors, so lag is visible instead of hidden.
 import { PublicKey } from '@solana/web3.js'
 import { availableSerials, decodeAsset, decodePool, eventKind, fromBase64, readTransaction } from './decode.js'
 
 export const SIZE = 100
 const LEASE_MS = 120_000
 const SIGNATURE_PAGE = 200
+const SCAN_PAGES_PER_RUN = 3
 const TX_PER_RUN = 4
 const RPC_TIMEOUT_MS = 10_000
 const TX_PAUSE_MS = 1000
 const METADATA_PER_RUN = 15
+const METADATA_RETRY_MS = 10 * 60_000
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS v3_meta (key TEXT PRIMARY KEY, value TEXT)`,
   `CREATE TABLE IF NOT EXISTS v3_assets (serial INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, minted INTEGER NOT NULL DEFAULT 0,
      owner TEXT, in_escrow INTEGER NOT NULL DEFAULT 0, name TEXT, uri TEXT, collection TEXT, metadata TEXT, metadata_uri TEXT,
-     metadata_error TEXT, updated_slot INTEGER, last_signature TEXT)`,
+     metadata_error TEXT, updated_slot INTEGER, last_signature TEXT, metadata_retry_at INTEGER)`,
   `CREATE INDEX IF NOT EXISTS v3_assets_owner ON v3_assets (owner)`,
   `CREATE TABLE IF NOT EXISTS v3_events (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, block_time INTEGER, ok INTEGER NOT NULL,
      kind TEXT NOT NULL, assets TEXT NOT NULL DEFAULT '[]', indexed_at INTEGER NOT NULL)`,
@@ -32,7 +36,10 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS v3_transfers (signature TEXT NOT NULL, asset TEXT NOT NULL, serial INTEGER NOT NULL, from_owner TEXT,
      to_owner TEXT, kind TEXT NOT NULL, slot INTEGER NOT NULL, block_time INTEGER, PRIMARY KEY (signature, asset))`,
   `CREATE INDEX IF NOT EXISTS v3_transfers_asset ON v3_transfers (asset, slot DESC)`,
+  `CREATE TABLE IF NOT EXISTS v3_queue (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, address TEXT NOT NULL)`,
 ]
+// Columns added after the first deployment; ALTER fails harmlessly once the column exists.
+const MIGRATIONS = [`ALTER TABLE v3_assets ADD COLUMN metadata_retry_at INTEGER`]
 
 export function addresses(config) {
   const program = new PublicKey(config.programId)
@@ -43,6 +50,8 @@ export function addresses(config) {
 }
 
 const limited = reply => [reply].flat().some(r => [429, -32429, -32029].includes(r?.error?.code))
+// JSON-RPC errors that mean "this node cannot answer now" (internal error, unhealthy or behind): try the next URL.
+const RETRYABLE = new Set([-32603, -32005, -32004, -32014, -32016])
 
 // Public Devnet RPC rate-limits per method; a 429 (HTTP or per call) is retried with backoff.
 // Several URLs fail over in order: some public endpoints refuse requests from Cloudflare Workers (HTTP 403).
@@ -56,6 +65,8 @@ export function rpcClient(urls, doFetch = fetch, wait = ms => new Promise(resolv
         .catch(error => { throw new Error(`RPC ${error.name === 'TimeoutError' ? 'timeout' : 'network error'} from ${new URL(url).host}`) })
       const reply = response.status === 429 ? null : response.ok ? await response.json() : null
       if (!response.ok && response.status !== 429) throw new Error(`RPC HTTP ${response.status} from ${new URL(url).host}: ${(await response.text()).slice(0, 120)}`)
+      const failed = [reply].flat().find(r => RETRYABLE.has(r?.error?.code))
+      if (failed) throw new Error(`RPC ${failed.error.code} from ${new URL(url).host}: ${failed.error.message}`)
       if (reply && !limited(reply)) return reply
       if (attempt === 2) throw new Error(`RPC rate limit (429) from ${new URL(url).host}`)
       await wait(2000 * 2 ** attempt)
@@ -88,37 +99,56 @@ const now = () => Date.now()
 async function meta(db, key) { return (await db.prepare('SELECT value FROM v3_meta WHERE key = ?').bind(key).first())?.value ?? null }
 const setMeta = (db, key, value) => db.prepare('INSERT INTO v3_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value == null ? null : String(value))
 
-export async function ensureSchema(db) { await db.batch(SCHEMA.map(sql => db.prepare(sql))) }
+const migrated = new WeakSet()
+export async function ensureSchema(db) {
+  await db.batch(SCHEMA.map(sql => db.prepare(sql)))
+  if (migrated.has(db)) return
+  for (const sql of MIGRATIONS) await db.prepare(sql).run().catch(() => {})
+  migrated.add(db)
+}
+
+// Aborts the whole batch (one transaction) unless this run still holds the lease it took: json() on invalid text
+// raises an error inside the transaction, so nothing in the batch is written.
+const fence = (db, lease) => db.prepare(`SELECT CASE WHEN EXISTS (SELECT 1 FROM v3_meta WHERE key = 'lease' AND value = ?) THEN 1 ELSE json('lease lost') END`).bind(lease)
+const fenced = (db, lease, statements) => db.batch([fence(db, lease), ...statements])
 
 // One run at a time across isolates: a lease row in D1, taken with a conditional upsert.
 async function takeLease(db, owner, at) {
+  const lease = `${at + LEASE_MS}:${owner}`
   await db.prepare(`INSERT INTO v3_meta (key, value) VALUES ('lease', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    WHERE CAST(substr(v3_meta.value, 1, instr(v3_meta.value, ':') - 1) AS INTEGER) < ?`).bind(`${at + LEASE_MS}:${owner}`, at).run()
-  return (await meta(db, 'lease'))?.endsWith(':' + owner)
+    WHERE CAST(substr(v3_meta.value, 1, instr(v3_meta.value, ':') - 1) AS INTEGER) < ?`).bind(lease, at).run()
+  return (await meta(db, 'lease')) === lease ? lease : null
 }
 
-// Newest-first pages until the saved cursor, returned oldest first.
-async function newSignatures(rpc, address, until) {
-  const out = []
-  let before
-  for (let page = 0; page < 10; page++) {
-    const options = { limit: SIGNATURE_PAGE, commitment: 'confirmed', ...(until ? { until } : {}), ...(before ? { before } : {}) }
-    const batch = await rpc.call('getSignaturesForAddress', [address, options])
-    out.push(...batch)
-    if (batch.length < SIGNATURE_PAGE) break
+// Discovers signatures newer than the address's cursor into v3_queue, newest page first. A scan that hits the page
+// cap stores where it stopped (`scan:`) and the newest signature it saw (`head:`); the next run continues backward
+// from there, and the cursor moves to that newest signature only once the scan has reached the old cursor.
+async function discover(db, rpc, name, address) {
+  const [cursor, scanFrom, scanHead] = await Promise.all(['cursor:', 'scan:', 'head:'].map(k => meta(db, k + name)))
+  const found = []
+  let before = scanFrom, complete = false
+  for (let page = 0; page < SCAN_PAGES_PER_RUN; page++) {
+    const batch = await rpc.call('getSignaturesForAddress', [address, { limit: SIGNATURE_PAGE, commitment: 'confirmed', ...(cursor ? { until: cursor } : {}), ...(before ? { before } : {}) }])
+    found.push(...batch)
+    if (batch.length < SIGNATURE_PAGE) { complete = true; break }
     before = batch.at(-1).signature
   }
-  return out.reverse()
+  const newest = scanHead ?? found[0]?.signature ?? null
+  const writes = found.map(s => db.prepare('INSERT OR IGNORE INTO v3_queue (signature, slot, address) VALUES (?, ?, ?)').bind(s.signature, s.slot, name))
+  if (complete) writes.push(...(newest ? [setMeta(db, 'cursor:' + name, newest)] : []), setMeta(db, 'scan:' + name, null), setMeta(db, 'head:' + name, null))
+  else writes.push(setMeta(db, 'scan:' + name, before), setMeta(db, 'head:' + name, newest))
+  return { writes, complete }
 }
 
 export async function runIndex({ db, rpc, config, fetchMetadata, clock = now, owner = crypto.randomUUID(), pause = ms => new Promise(r => setTimeout(r, ms)) }) {
   const at = clock()
   await ensureSchema(db)
-  if (!(await takeLease(db, owner, at))) return { skipped: true }
+  const lease = await takeLease(db, owner, at)
+  if (!lease) return { skipped: true }
   const addr = addresses(config)
+  const release = () => db.prepare(`UPDATE v3_meta SET value = '0:' WHERE key = 'lease' AND value = ?`).bind(lease).run()
   try {
-    // 1. State first: current owner of all 100 assets in one getMultipleAccounts call, plus the pool. Committed on
-    //    its own, so ownership and escrow availability stay current even when history reads are rate-limited.
+    // 1. State first: current owner of all 100 assets in one getMultipleAccounts call, plus the pool.
     const [assets, pool] = await rpc.batch([
       ['getMultipleAccounts', [addr.assets, { encoding: 'base64', commitment: 'confirmed' }]],
       ['getAccountInfo', [addr.pool, { encoding: 'base64', commitment: 'confirmed' }]],
@@ -143,42 +173,33 @@ export async function runIndex({ db, rpc, config, fetchMetadata, clock = now, ow
       setMeta(db, 'pool', poolState ? JSON.stringify({ ...poolState, available: poolState.available.toString(), availableSerials: availableSerials(poolState.available, SIZE) }) : null),
       setMeta(db, 'indexed_slot', stateSlot), setMeta(db, 'chain_slot', pool.context?.slot ?? stateSlot), setMeta(db, 'indexed_at', at), setMeta(db, 'last_error', null),
     )
-    await db.batch(state)
+    await fenced(db, lease, state)
 
-    // 2. History, in small steps: new signatures since each saved cursor, then at most TX_PER_RUN transactions,
-    //    oldest first. A rate limit here ends the run early and is reported; the next run continues from the cursor.
-    let processed = 0, backlog = 0, historyError = null
+    // 2–3. History: discover into the queue, then process it oldest first. A rate limit pauses history; state stays.
+    let processed = 0, historyError = null, scanning = false
     try {
-      const seen = new Map()
-      const lists = {}
       for (const [name, address] of [['pool', addr.pool], ['collection', addr.collection]]) {
-        lists[name] = await newSignatures(rpc, address, await meta(db, 'cursor:' + name))
-        for (const s of lists[name]) seen.set(s.signature, s)
+        const { writes, complete } = await discover(db, rpc, name, address)
+        await fenced(db, lease, writes)
+        if (!complete) scanning = true
       }
-      const known = new Set()
-      const sigs = [...seen.keys()]
-      for (let i = 0; i < sigs.length; i += 90) {
-        const chunk = sigs.slice(i, i + 90)
-        const rows = (await db.prepare(`SELECT signature FROM v3_events WHERE signature IN (${chunk.map(() => '?').join(',')})`).bind(...chunk).all()).results
-        rows.forEach(r => known.add(r.signature))
-      }
-      const unseen = [...seen.values()].filter(s => !known.has(s.signature)).sort((a, b) => a.slot - b.slot)
-      const done = new Set(known)
+      // Older signatures may still be undiscovered while a scan is incomplete; processing waits so order holds.
+      const queue = scanning ? [] : ((await db.prepare(`SELECT signature, slot FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`).bind(TX_PER_RUN).all()).results ?? [])
       // Previous owners come from the transfer history itself, so they stay right even when history lags state.
       // An asset without any history row records an unknown (null) previous owner rather than a guessed one.
-      const owners = new Map([...((await db.prepare(`SELECT asset, to_owner FROM v3_transfers t WHERE slot = (SELECT MAX(slot) FROM v3_transfers u WHERE u.asset = t.asset)`).all()).results ?? []).map(r => [r.asset, r.to_owner])])
+      const owners = new Map(((await db.prepare(`SELECT asset, to_owner FROM v3_transfers t WHERE slot = (SELECT MAX(slot) FROM v3_transfers u WHERE u.asset = t.asset)`).all()).results ?? []).map(r => [r.asset, r.to_owner]))
       const writes = []
       try {
-        for (const [i, s] of unseen.slice(0, TX_PER_RUN).entries()) {
+        for (const [i, s] of queue.entries()) {
           if (i) await pause(TX_PAUSE_MS)
           const [tx] = await rpc.batch([['getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }]]])
-          if (!tx) break // not yet visible at this commitment; the cursor stops before it
-          done.add(s.signature)
+          if (!tx) break // not yet visible at this commitment; it stays queued
           processed++
           const read = readTransaction(tx)
           const touched = [...new Set(read.keys.filter(k => addr.serialOf.has(k)))]
           writes.push(db.prepare(`INSERT OR IGNORE INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-            .bind(s.signature, read.slot, read.blockTime, read.ok ? 1 : 0, eventKind(read), JSON.stringify(touched.map(a => addr.serialOf.get(a))), at))
+            .bind(s.signature, read.slot, read.blockTime, read.ok ? 1 : 0, eventKind(read), JSON.stringify(touched.map(a => addr.serialOf.get(a))), at),
+            db.prepare('DELETE FROM v3_queue WHERE signature = ?').bind(s.signature))
           if (!read.ok) continue
           for (const c of read.core) {
             if (!addr.serialOf.has(c.asset)) continue
@@ -189,31 +210,29 @@ export async function runIndex({ db, rpc, config, fetchMetadata, clock = now, ow
           }
         }
       } catch (error) { historyError = String(error.message ?? error) }
-      // Each address's cursor moves to the newest signature before its first unprocessed one.
-      for (const [name, list] of Object.entries(lists)) {
-        let last = null
-        for (const s of list) { if (!done.has(s.signature)) break; last = s.signature }
-        if (last) writes.push(setMeta(db, 'cursor:' + name, last))
-      }
-      backlog = unseen.filter(s => !done.has(s.signature)).length
-      writes.push(setMeta(db, 'backlog', backlog), setMeta(db, 'history_at', at))
-      await db.batch(writes)
-      await db.prepare(`UPDATE v3_assets SET last_signature = (SELECT signature FROM v3_transfers t WHERE t.asset = v3_assets.id ORDER BY slot DESC LIMIT 1)`).run()
+      await fenced(db, lease, [...writes,
+        db.prepare('DELETE FROM v3_queue WHERE signature IN (SELECT signature FROM v3_events)'),
+        db.prepare(`UPDATE v3_assets SET last_signature = (SELECT signature FROM v3_transfers t WHERE t.asset = v3_assets.id ORDER BY slot DESC LIMIT 1)`),
+        setMeta(db, 'history_at', at)])
     } catch (error) { historyError = String(error.message ?? error) }
-    await setMeta(db, 'history_error', historyError).run()
+    const backlog = (await db.prepare('SELECT COUNT(*) AS n FROM v3_queue').first())?.n ?? 0
+    await fenced(db, lease, [setMeta(db, 'history_error', historyError), setMeta(db, 'backlog', backlog), setMeta(db, 'scanning', scanning ? 1 : null)])
 
-    // 3. Off-chain metadata for assets whose current URI has not been read.
-    const missing = (await db.prepare(`SELECT serial, uri FROM v3_assets WHERE minted = 1 AND uri IS NOT NULL AND (metadata_uri IS NULL OR metadata_uri != uri) LIMIT ?`).bind(METADATA_PER_RUN).all()).results ?? []
+    // 4. Off-chain metadata: assets whose URI has not been read, skipping recent failures until their retry time.
+    const missing = (await db.prepare(`SELECT serial, uri FROM v3_assets WHERE minted = 1 AND uri IS NOT NULL AND (metadata_uri IS NULL OR metadata_uri != uri)
+      AND (metadata_retry_at IS NULL OR metadata_retry_at <= ?) ORDER BY metadata_retry_at IS NOT NULL, metadata_retry_at, serial LIMIT ?`).bind(at, METADATA_PER_RUN).all()).results ?? []
     const loaded = await Promise.all(missing.map(async row => {
       try { return [row, JSON.stringify(await fetchMetadata(row.uri)), null] } catch (error) { return [row, null, String(error.message ?? error)] }
     }))
-    if (loaded.length) await db.batch(loaded.map(([row, json, error]) =>
-      db.prepare('UPDATE v3_assets SET metadata = ?, metadata_uri = ?, metadata_error = ? WHERE serial = ?').bind(json, json ? row.uri : null, error, row.serial)))
-    await db.prepare(`UPDATE v3_meta SET value = '0:' WHERE key = 'lease' AND value LIKE ?`).bind('%:' + owner).run()
-    return { events: processed, backlog, historyError, indexedSlot: stateSlot, metadataLoaded: loaded.filter(l => l[1]).length }
+    if (loaded.length) await fenced(db, lease, loaded.map(([row, json, error]) =>
+      db.prepare('UPDATE v3_assets SET metadata = ?, metadata_uri = ?, metadata_error = ?, metadata_retry_at = ? WHERE serial = ?')
+        .bind(json, json ? row.uri : null, error, json ? null : at + METADATA_RETRY_MS, row.serial)))
+    await release()
+    return { events: processed, backlog, scanning, historyError, indexedSlot: stateSlot, metadataLoaded: loaded.filter(l => l[1]).length }
   } catch (error) {
-    await db.batch([setMeta(db, 'last_error', String(error.message ?? error)), setMeta(db, 'last_error_at', at)])
-    await db.prepare(`UPDATE v3_meta SET value = '0:' WHERE key = 'lease' AND value LIKE ?`).bind('%:' + owner).run()
+    // Only the lease holder records the failure; a run that lost its lease leaves the newer run's status alone.
+    await fenced(db, lease, [setMeta(db, 'last_error', String(error.message ?? error)), setMeta(db, 'last_error_at', at)]).catch(() => {})
+    await release()
     throw error
   }
 }

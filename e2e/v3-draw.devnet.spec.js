@@ -45,8 +45,11 @@ test('draws one pre-minted coin and sees the transfer in the index', async ({ pa
   const after = await api(request, '/inventory?limit=1')
   writeFileSync(`${out}/draw.json`, JSON.stringify({ wallet: key.publicKey.toBase58(), drawn, indexBeforeAsset: [...before.items, ...before2.items].find(i => i.serial === serial),
     indexAfterAsset: asset.asset, history: asset.history, settleIndexed: tx, countsBefore: before.counts, countsAfter: after.counts, poolBefore: before.index.pool, poolAfter: after.index.pool }, null, 2))
-  expect(asset.asset.owner).toBe(key.publicKey.toBase58())
-  expect(after.counts.inEscrow).toBe(before.counts.inEscrow - 1)
+  // The drawn asset itself: in escrow before, owned by the test wallet after. The page may also settle older
+  // requests in the queue first, so the collection-wide count only has to drop by at least one.
+  expect([...before.items, ...before2.items].find(i => i.serial === serial)).toMatchObject({ inEscrow: true, owner: before.pool })
+  expect(asset.asset).toMatchObject({ owner: key.publicKey.toBase58(), inEscrow: false })
+  expect(after.counts.inEscrow).toBeLessThanOrEqual(before.counts.inEscrow - 1)
 
   await page.goto(`/coins/${String(serial).padStart(2, '0')}`)
   await expect(page.getByText('Ownership history')).toBeVisible()

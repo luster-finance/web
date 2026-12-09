@@ -13,7 +13,7 @@ const shot = (page, name) => page.screenshot({ path: `shots/live-${cluster}-${te
 
 test('the deployed gacha reads the on-chain inventory', async ({ page }) => {
   await page.goto('/shop' + query)
-  await expect(page.locator('.network')).toContainText(cluster === 'devnet' ? 'Devnet' : 'Testnet')
+  await expect(page.locator('.network')).toHaveText(cluster === 'devnet' ? 'DEVNET' : 'TESTNET')
   await expect(page.locator('.figure, .count.muted').first()).toBeVisible()
   await expect(page.locator('#machine')).not.toContainText('Loading')
   if (cluster === 'testnet') await expect(page.locator('#machine')).toContainText('not set up')
@@ -25,15 +25,16 @@ test('the deployed gacha reads the on-chain inventory', async ({ page }) => {
   for (const link of await page.locator('#ledger a').all()) await expect(link).toHaveAttribute('href', new RegExp(`\\?cluster=${cluster}$`))
   await page.goto('/shop/owl' + query)
   await expect(page.locator('#coin-left')).not.toHaveText('Loading the count…')
-  await expect(page.locator('a.cta')).toHaveAttribute('href', '/shop' + query)
+  await expect(page.getByRole('link', { name: 'Draw for free' })).toHaveAttribute('href', '/shop' + query)
   await shot(page, 'coin')
 })
 
 test('old ?cluster=devnet links still open Devnet', async ({ page }) => {
   test.skip(cluster !== 'devnet')
   await page.goto('/shop?cluster=devnet')
-  await expect(page.locator('.network')).toContainText('Solana Devnet')
-  await expect(page.locator('nav a').first()).toHaveAttribute('href', '/shop')
+  await expect(page.locator('.network')).toHaveText('DEVNET')
+  await expect(page.locator('#machine')).not.toContainText('Loading')
+  await expect(page.locator('.count .eyebrow')).toContainText('DEMO V2')
 })
 
 test('a real wallet draw lands on chain', async ({ page }, info) => {

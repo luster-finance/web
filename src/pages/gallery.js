@@ -1,7 +1,7 @@
 import { inventory, syncIfStale } from '../v3/api.js'
 import { coinCard, countsRow, errorBox, freshnessBar, loading } from '../v3/view.js'
 import { session } from '../privy.js'
-import { h } from '../ui.js'
+import { h, loads, lock } from '../ui.js'
 
 const FILTERS = [['all', 'All 100'], ['escrow', 'In escrow'], ['claimed', 'Drawn']]
 const LIMIT = 20
@@ -19,16 +19,24 @@ export default function gallery(main) {
   const grid = h('div', { className: 'coin-grid', ariaLive: 'polite' }), pager = h('nav', { className: 'pager', ariaLabel: 'Gallery pages' })
   main.replaceChildren(head, status, stats, chips, grid, pager)
 
+  const start = loads()
+  let poll = null
+  const go = (to, nextFilter = filter) => { page = to; filter = nextFilter; lock(pager); load() }
   async function load() {
+    // Only the newest load renders: a slow "All" response must not overwrite a later "In escrow" selection.
+    const current = start()
+    clearTimeout(poll)
     const url = new URL(location.href)
     url.searchParams.set('page', page); url.searchParams.set('status', filter)
     history.replaceState(null, '', url)
     chips.replaceChildren(...FILTERS.map(([key, label]) => h('button', { type: 'button', className: 'chip' + (key === filter ? ' selected' : ''), ariaPressed: String(key === filter),
-      onclick: () => { filter = key; page = 1; load() } }, label)))
+      onclick: () => go(1, key) }, label)))
     grid.setAttribute('aria-busy', 'true')
     if (!grid.children.length) grid.replaceChildren(loading('Reading the index…'))
     try {
       const data = await inventory({ page, limit: LIMIT, status: filter })
+      if (!current()) return
+      if (data.total && page > data.pages) return go(data.pages)
       syncIfStale(data.index, load)
       status.replaceChildren(freshnessBar(data.index, load))
       stats.replaceChildren(countsRow(data.counts, data.index.pool))
@@ -37,13 +45,13 @@ export default function gallery(main) {
         : [h('div', { className: 'empty' }, h('h2', {}, data.counts.indexed ? 'No coins match this filter' : 'The index has not seen the collection yet'),
           h('p', {}, data.counts.indexed ? 'Try another filter.' : data.index.lastError ? 'The index cannot read Solana Devnet right now (see the status above). This page retries on its own.' : 'The first index run starts within a minute. This page refreshes on its own.'))]))
       pager.replaceChildren(
-        h('button', { type: 'button', className: 'btn-secondary small', disabled: page <= 1, onclick: () => { page--; load(); scrollTo({ top: 0 }) } }, '← Previous'),
+        h('button', { type: 'button', className: 'btn-secondary small', disabled: page <= 1, onclick: () => { go(page - 1); scrollTo({ top: 0 }) } }, '← Previous'),
         h('span', { className: 'label-md' }, `PAGE ${data.page} OF ${data.pages} · ${data.total} COINS`),
-        h('button', { type: 'button', className: 'btn-secondary small', disabled: page >= data.pages, onclick: () => { page++; load(); scrollTo({ top: 0 }) } }, 'Next →'))
-      if (!data.counts.indexed || data.index.refreshing) setTimeout(load, 20000)
+        h('button', { type: 'button', className: 'btn-secondary small', disabled: page >= data.pages, onclick: () => { go(page + 1); scrollTo({ top: 0 }) } }, 'Next →'))
+      if (!data.counts.indexed || data.index.refreshing) poll = setTimeout(load, 20000)
     } catch (error) {
-      grid.replaceChildren(errorBox(error, load))
-    } finally { grid.removeAttribute('aria-busy') }
+      if (current()) grid.replaceChildren(errorBox(error, load))
+    } finally { if (current()) grid.removeAttribute('aria-busy') }
   }
   load()
 }

@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite'
 import bs58 from 'bs58'
 import { Keypair } from '@solana/web3.js'
 import { CORE_PROGRAM, availableSerials, decodeAsset, decodePool, eventKind, POOL_DISCRIMINATOR, readTransaction } from '../worker/v3/decode.js'
-import { addresses, runIndex } from '../worker/v3/indexer.js'
+import { addresses, rpcClient, runIndex } from '../worker/v3/indexer.js'
 import { handleV3 } from '../worker/v3/api.js'
 import { d1FromSqlite } from '../worker/v3/sqlite-d1.js'
 
@@ -37,6 +37,10 @@ function fakeChain() {
     chain.txs.push(tx(fakeSig('seed'), 900, ['Program log: Instruction: Seed'],
       addr.assets.map((_, i) => ({ programIdIndex: 2, accounts: [i + 3, 1, 0, 0, 0], data: bs58.encode(Buffer.from([20])) })), keys))
   }
+  // Transactions that touch the collection but move no asset (for paging tests).
+  chain.noise = n => {
+    for (let i = 0; i < n; i++) chain.txs.push(tx(fakeSig('noise' + i), ++chain.slot, [], [], [addr.collection, addr.pool]))
+  }
   chain.settle = serial => {
     chain.slot += 10
     owners[serial - 1] = buyer
@@ -47,10 +51,11 @@ function fakeChain() {
     return chain.txs.at(-1).signature
   }
   const handlers = {
-    getSignaturesForAddress: ([address, { until }]) => {
-      const list = chain.txs.filter(t => t.json.transaction.message.accountKeys.includes(address)).sort((a, b) => b.slot - a.slot)
+    getSignaturesForAddress: ([address, { until, before, limit = 1000 }]) => {
+      let list = chain.txs.filter(t => t.json.transaction.message.accountKeys.includes(address)).sort((a, b) => b.slot - a.slot || (a.signature < b.signature ? 1 : -1))
+      if (before) list = list.slice(list.findIndex(t => t.signature === before) + 1)
       const stop = until ? list.findIndex(t => t.signature === until) : -1
-      return (stop >= 0 ? list.slice(0, stop) : list).map(t => ({ signature: t.signature, slot: t.slot, err: null }))
+      return (stop >= 0 ? list.slice(0, stop) : list).slice(0, limit).map(t => ({ signature: t.signature, slot: t.slot, err: null }))
     },
     getTransaction: ([sig]) => chain.txs.find(t => t.signature === sig)?.json ?? null,
     getMultipleAccounts: () => ({ context: { slot: chain.slot }, value: owners.map((o, i) => ({ data: [b64(assetBytes(o, i + 1)), 'base64'] })) }),
@@ -186,9 +191,70 @@ describe('index runs', () => {
     const r = await handleV3(new Request('http://x/api/v3/refresh', { method: 'POST' }), env, null, indexedAt + 10_000)
     expect(r.body.result).toEqual({ skipped: 'fresh' })
   })
+  test('a capped signature scan resumes next run and never skips older signatures', async () => {
+    const { chain, run, db } = setup()
+    chain.seed()
+    await run()
+    chain.noise(650) // more than 3 pages of 200 per run
+    const sig = chain.settle(9)
+    let r = await run()
+    expect(r.scanning).toBe(true)
+    expect(r.events).toBe(0) // nothing is processed until the scan has reached the old cursor
+    for (let i = 0; i < 200 && (r.scanning || r.backlog); i++) r = await run()
+    expect(r).toMatchObject({ scanning: false, backlog: 0 })
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM v3_events').first()).n).toBe(1 + 650 + 1)
+    const t = await db.prepare('SELECT from_owner, to_owner FROM v3_transfers WHERE signature = ?').bind(sig).first()
+    expect(t).toEqual({ from_owner: addr.pool, to_owner: buyer })
+  })
+  test('a run that lost its lease cannot overwrite the newer run', async () => {
+    const { chain, run, env, db } = setup()
+    chain.seed()
+    await run()
+    const { indexedSlot } = (await api(env, '/inventory')).index
+    const batch = chain.rpc.batch
+    chain.rpc.batch = async calls => {
+      const out = await batch(calls)
+      // Another run takes over while this one is reading chain state.
+      if (calls[0][0] === 'getMultipleAccounts') await db.prepare(`UPDATE v3_meta SET value = '99999999999999:other' WHERE key = 'lease'`).run()
+      return out
+    }
+    chain.slot += 50
+    await expect(run()).rejects.toThrow()
+    expect((await api(env, '/inventory')).index.indexedSlot).toBe(indexedSlot)
+  })
+  test('failing metadata is retried later and does not block other assets', async () => {
+    const db = d1FromSqlite(new Database(':memory:'))
+    const chain = fakeChain()
+    chain.seed()
+    let t = 1_000_000
+    const broken = new Set(Array.from({ length: 15 }, (_, i) => i + 1))
+    const fetchMetadata = async uri => { const n = Number(uri.match(/(\d+)\.json$/)[1]); if (broken.has(n)) throw new Error('HTTP 500'); return { name: 'Coin ' + n, attributes: [] } }
+    const run = () => runIndex({ db, rpc: chain.rpc, config, fetchMetadata, clock: () => (t += 1000), pause: async () => {} })
+    await run()
+    await run()
+    const ok = (await db.prepare('SELECT COUNT(*) AS n FROM v3_assets WHERE metadata IS NOT NULL').first()).n
+    expect(ok).toBe(15) // serials 16..30, not the same failing 15 again
+    const failed = await db.prepare('SELECT metadata_error, metadata_retry_at FROM v3_assets WHERE serial = 1').first()
+    expect(failed.metadata_error).toBe('HTTP 500')
+    expect(failed.metadata_retry_at).toBeGreaterThan(t - 2000)
+  })
   test('rejects bad paging and owner input', async () => {
     const { env } = setup()
     await expect(handleV3(new Request('http://x/api/v3/inventory?limit=500'), env, null)).rejects.toThrow('limit')
     await expect(handleV3(new Request('http://x/api/v3/inventory?owner=nope'), env, null)).rejects.toThrow('owner')
+  })
+})
+
+describe('RPC client', () => {
+  const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  test('fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply', async () => {
+    const seen = []
+    const fetch = async url => { seen.push(new URL(url).host); return url.includes('first') ? reply(200, { jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'internal' } }) : reply(200, { jsonrpc: '2.0', id: 1, result: 42 }) }
+    expect(await rpcClient('https://first.example,https://second.example', fetch, async () => {}).call('getSlot', [])).toBe(42)
+    expect(seen).toEqual(['first.example', 'second.example'])
+  })
+  test('a non-retryable JSON-RPC error is returned as an error, not failed over', async () => {
+    const fetch = async () => reply(200, { jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'invalid params' } })
+    await expect(rpcClient('https://a.example,https://b.example', fetch, async () => {}).call('getSlot', [])).rejects.toThrow('-32602')
   })
 })

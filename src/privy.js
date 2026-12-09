@@ -25,10 +25,16 @@ function publish(next) {
 const injected = new URLSearchParams(location.search).get('signer') === 'injected'
 
 export const signIn = () => injected ? connectInjected() : actions ? actions.login() : Promise.reject(new Error('Sign-in is still loading.'))
-export const signOut = () => injected ? publish({ authenticated: false, wallet: null, wallets: [] }) : actions?.logout()
+export const signOut = () => {
+  if (!injected) return actions?.logout()
+  direct = null // a draw still waiting to sign must not sign with the signed-out account
+  publish({ authenticated: false, wallet: null, wallets: [] })
+}
 
 // Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.
-export async function signTransaction(bytes) {
+// `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
+export async function signTransaction(bytes, address) {
+  if (!state.authenticated || !state.wallet || (address && state.wallet.address !== address)) throw new Error('You signed out or switched wallets. Sign in with the same wallet to continue this draw.')
   if (injected) {
     if (!direct) throw new Error('Connect the wallet first.')
     const [out] = await direct.wallet.features['solana:signTransaction'].signTransaction({ account: direct.account, chain: CHAIN, transaction: bytes })

@@ -5,7 +5,7 @@
 //   3. verify   — the page re-derives the serial from ORAO's output, checks the asset's on-chain owner,
 //                 and waits for the index to show the transfer, so the gallery and portfolio agree.
 import { Buffer } from 'buffer'
-import { inventory, refresh as refreshIndex, transaction as indexedTx } from '../v3/api.js'
+import { assetBySerial, inventory, refresh as refreshIndex } from '../v3/api.js'
 import { addressLink, countsRow, errorBox, freshnessBar, loading, txLink } from '../v3/view.js'
 import { onSession, session, signIn, signTransaction } from '../privy.js'
 import { clusters } from '../catalog.js'
@@ -94,7 +94,7 @@ export default async function draw(main) {
       box.push(h('p', { className: 'wallet-line' }, h('span', { className: 'label-md' }, 'WALLET'), ' ', addressLink(s.wallet.address), ' · ', s.wallet.label,
         balance != null ? ` · ${(balance / 1e9).toFixed(4)} SOL` : ''))
       if (balance != null && balance < MIN_LAMPORTS && !store?.intent) box.push(h('div', { className: 'notice warn' }, h('p', {}, MESSAGES.noFunds, ' '), h('a', { className: 'ext', href: FAUCET, target: '_blank', rel: 'noopener noreferrer' }, 'Get Devnet SOL ↗'), h('p', { className: 'fine' }, 'Your address: ', h('code', {}, s.wallet.address))))
-      const label = store?.intent?.requestSig ? 'Continue this draw' : store?.intent ? 'Retry the same draw' : 'Draw one coin'
+      const label = store?.intent?.verified ? 'Check the index again' : store?.intent?.requestSig ? 'Continue this draw' : store?.intent ? 'Retry the same draw' : 'Draw one coin'
       if (left === 0 && !store?.intent) box.push(h('button', { type: 'button', className: 'btn-primary', disabled: true }, 'All coins drawn'))
       else box.push(h('button', { type: 'button', className: 'btn-primary' + (busy ? ' loading' : ''), disabled: !!busy || (balance != null && balance < MIN_LAMPORTS && !store?.intent), onclick: run }, busy ? h('span', { className: 'spinner', ariaHidden: 'true' }) : '', busy ?? label))
       if (left != null) box.push(h('p', { className: 'fine' }, `${left} of 100 coins are in escrow right now.`))
@@ -122,7 +122,7 @@ export default async function draw(main) {
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
     const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(...instructions)
     busy = 'Confirm in your wallet…'; render()
-    const signedBytes = await signTransaction(tx.serialize({ requireAllSignatures: false, verifySignatures: false }))
+    const signedBytes = await signTransaction(tx.serialize({ requireAllSignatures: false, verifySignatures: false }), payer.toBase58())
     const signed = Transaction.from(signedBytes)
     if (!signed.serializeMessage().equals(tx.serializeMessage()) || !signed.verifySignatures()) throw new Error('The wallet returned a transaction that differs from the one shown. Nothing was sent.')
     const sig = bs58.encode(signed.signature)
@@ -143,10 +143,14 @@ export default async function draw(main) {
     notice = null
     const s = session()
     const buyer = new PublicKey(s.wallet.address)
+    // This run keeps writing to the record of the wallet it started with, even if the session changes meanwhile:
+    // a sign-out must not erase the request ID of a draw that is already on chain.
+    const record = { key, store }
+    const keep = () => { try { localStorage.setItem(record.key, JSON.stringify(record.store)); return true } catch { return false } }
     try {
       if ((await connection.getGenesisHash()) !== config.genesisHash) throw new Error('The RPC is not Solana Devnet.')
-      const intent = ensureIntent(store, bytes => crypto.getRandomValues(bytes))
-      if (!remember()) throw new Error('This browser could not save the draw’s request ID, so a reload could not resume it. Check private browsing or storage settings.')
+      const intent = ensureIntent(record.store, bytes => crypto.getRandomValues(bytes))
+      if (!keep()) throw new Error('This browser could not save the draw’s request ID, so a reload could not resume it. Check private browsing or storage settings.')
       const requestId = fromHex(intent.requestId)
       const receipt = receiptAddress(buyer, requestId)
       intent.receipt = receipt.toBase58()
@@ -157,10 +161,10 @@ export default async function draw(main) {
         phase = 'requesting'
         await loadIndex()
         intent.before = snapshot ? { inEscrow: snapshot.counts.inEscrow, claimed: snapshot.counts.claimed, slot: snapshot.index.indexedSlot, available: snapshot.index.pool?.availableSerials ?? null } : null
-        remember()
+        keep()
         const { sig } = await send(await requestInstructions(connection, buyer, requestId), buyer, 'Requesting… waiting for Devnet to confirm')
         intent.requestSig = sig
-        remember()
+        keep()
         existing = await readReceipt(connection, receipt)
       }
 
@@ -174,7 +178,7 @@ export default async function draw(main) {
           const ours = next.receipt.equals(receipt)
           const { sig } = await send([next.instruction], buyer, ours ? 'Handing your coin over…' : 'Settling an earlier request in the queue first…')
           intent.settleSigs = [...(intent.settleSigs ?? []), { sig, receipt: next.receipt.toBase58(), serial: next.serial, ours }]
-          remember()
+          keep()
         } else await new Promise(r => setTimeout(r, 2500))
         existing = await readReceipt(connection, receipt)
       }
@@ -190,33 +194,40 @@ export default async function draw(main) {
       const core = info ? decodeAsset(new Uint8Array(info.data)) : null
       const settle = intent.settleSigs?.find(x => x.ours)?.sig ?? null
       intent.serial = serial
-      remember()
+      keep()
       const verified = { serial, asset: asset.toBase58(), owner: core?.owner, name: core?.name, uri: core?.uri, replayed, receipt: receipt.toBase58(), randomness: randomness.toBase58(),
         sequence: existing.sequence, requestSig: intent.requestSig, settleSig: settle, before: intent.before, ownerOk: core?.owner === buyer.toBase58(), replayOk: replayed === serial }
       renderResult(verified, null)
-      await refreshIndex({ force: true }).catch(() => {})
-      let indexed = settle ? await indexedTx(settle).catch(() => null) : null
-      for (let i = 0; settle && !indexed?.indexed && i < 20; i++) {
+      // The index check reads the asset's own history, so it also works when another wallet settled this receipt.
+      let indexed = await indexedTransfer(serial, buyer.toBase58())
+      for (let i = 0; !indexed && i < 20; i++) {
         busy = 'Waiting for the index to show the transfer…'; render()
         await new Promise(r => setTimeout(r, 3000))
-        await refreshIndex({ force: true }).catch(() => {})
-        indexed = await indexedTx(settle).catch(() => null)
+        indexed = await indexedTransfer(serial, buyer.toBase58())
       }
       await loadIndex()
+      renderResult(verified, indexed ?? { pending: true })
+      if (!indexed) {
+        // Verified on chain, not yet in the index: keep the draw so the button checks the index again.
+        intent.verified = verified
+        keep()
+        phase = 'verifying'
+        notice = { tone: 'warn', text: `${verified.name} is yours on chain. The index has not recorded the transfer yet; press “Check the index again” in a moment.` }
+        return
+      }
       phase = 'done'
-      store.draws.unshift({ ...verified, at: Date.now() })
-      delete store.intent
-      remember()
-      renderResult(verified, indexed)
-      notice = verified.ownerOk && verified.replayOk ? { tone: 'ok', text: `${verified.name} is yours. The selection and the new owner are verified on chain.` }
+      record.store.draws.unshift({ ...verified, indexedSlot: indexed.slot, at: Date.now() })
+      delete record.store.intent
+      keep()
+      notice = verified.ownerOk && verified.replayOk ? { tone: 'ok', text: `${verified.name} is yours. The selection, the new owner and the index are verified.` }
         : { tone: 'error', text: 'The draw settled but a check failed. See the details below.' }
     } catch (error) {
       console.error(error)
       const kind = classify(error)
       notice = { tone: kind === 'rejected' ? '' : 'error', text: MESSAGES[kind] ?? 'The draw could not finish: ' + (error.message ?? error) + '. Press the button again to resume the same draw.' }
       if (kind === 'noFunds') notice.link = h('a', { className: 'ext', href: FAUCET, target: '_blank', rel: 'noopener noreferrer' }, ' Get Devnet SOL ↗')
-      if (kind === 'soldOut') { delete store.intent; remember() }
-      phase = store?.intent?.requestSig ? 'waiting' : 'idle'
+      if (kind === 'soldOut') { delete record.store.intent; keep() }
+      phase = record.store?.intent?.requestSig ? 'waiting' : 'idle'
     } finally {
       busy = null
       try { balance = await connection.getBalance(buyer) } catch {}
@@ -224,9 +235,16 @@ export default async function draw(main) {
     }
   }
 
+  // Asks for one index run, then looks for this asset's transfer to the buyer in its indexed history.
+  async function indexedTransfer(serial, buyer) {
+    await refreshIndex({ force: true }).catch(() => {})
+    const data = await assetBySerial(serial).catch(() => null)
+    const hit = data?.history?.find(h => h.kind === 'transfer' && h.to === buyer)
+    return hit && data.asset?.owner === buyer ? { slot: hit.slot, from: hit.from, to: hit.to, signature: hit.signature } : null
+  }
+
   function renderResult(v, indexed) {
     const after = snapshot?.counts
-    const transfer = indexed?.transfers?.find(t => t.serial === v.serial)
     const check = (ok, text) => h('li', { className: ok ? 'ok' : ok === null ? 'pending' : 'bad' }, h('span', { ariaHidden: 'true' }, ok ? '✓ ' : ok === null ? '… ' : '✗ '), text)
     result.replaceChildren(h('section', { className: 'result-card', ariaLabel: 'Draw result' },
       h('div', { className: 'result-img' }, h('img', { src: `/inventory/v3/images/${imageFor(v.serial)}`, alt: `${v.name}, illustrative photo of a fictional coin`, width: 320, height: 320 })),
@@ -237,7 +255,7 @@ export default async function draw(main) {
         h('ul', { className: 'checks' },
           check(v.replayOk, `Selection replayed from ORAO output: serial ${v.replayed ?? '—'} (receipt says ${v.serial})`),
           check(v.ownerOk, `On-chain owner is your wallet ${short(v.owner)}`),
-          check(indexed ? indexed.indexed : null, indexed?.indexed ? `Indexed at slot ${indexed.event.slot.toLocaleString('en-US')}: ${transfer ? `${short(transfer.from)} (escrow) → ${short(transfer.to)}` : 'transfer recorded'}` : 'Waiting for the index to record the transfer')),
+          check(indexed?.slot ? true : null, indexed?.slot ? `Indexed at slot ${indexed.slot.toLocaleString('en-US')}: ${short(indexed.from)} (escrow) → ${short(indexed.to)}` : indexed?.pending ? 'The index has not recorded the transfer yet' : 'Waiting for the index to record the transfer')),
         h('dl', { className: 'facts' },
           h('div', {}, h('dt', {}, 'Asset'), h('dd', {}, addressLink(v.asset, v.asset))),
           h('div', {}, h('dt', {}, 'Receipt'), h('dd', {}, addressLink(v.receipt), ` · queue #${v.sequence}`)),

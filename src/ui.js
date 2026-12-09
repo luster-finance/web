@@ -25,3 +25,12 @@ export function ago(ms) {
 }
 export const when = seconds => seconds ? new Date(seconds * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : ''
 export const status = (label, tone = '') => h('span', { className: 'label-status ' + tone }, label)
+
+// Each call starts a new load and returns `current()`, true only while no newer load has started. Pages check it
+// before rendering, so a slow, superseded response (another filter, page or wallet) never overwrites newer state.
+export function loads() {
+  let generation = 0
+  return () => { const id = ++generation; return () => id === generation }
+}
+// Disables every button inside `root` until the next render replaces them.
+export const lock = root => root.querySelectorAll('button').forEach(b => { b.disabled = true })

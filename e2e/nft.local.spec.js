@@ -45,7 +45,8 @@ test('draws one Core NFT and verifies serial, asset, recipient, owner and metada
   const before = await remaining()
   await open(page)
   await expect(page.locator('.figure b')).toHaveText(String(before))
-  await expect(page.locator('.network')).toContainText('Demo V2 NFT')
+  await expect(page.locator('.network')).toHaveText('DEVNET')
+  await expect(page.locator('.intro .eyebrow')).toContainText('EDITION V2')
   await shot(page, '01-before')
   await page.getByRole('button', { name: 'Connect wallet' }).click()
   await drawButton(page).click()
@@ -132,8 +133,8 @@ test('a transferred NFT keeps its original recipient and shows the current owner
 })
 
 test('the V1 inventory and history stay separate from Demo V2', async ({ page }) => {
-  await open(page, undefined, '/?series=v1')
-  await expect(page.locator('.network')).not.toContainText('Demo V2')
+  await open(page, undefined, '/shop?series=v1')
+  await expect(page.locator('.intro .eyebrow')).toContainText('EDITION V1')
   await expect(page.locator('.count .eyebrow')).not.toContainText('DEMO V2')
   await page.getByRole('button', { name: 'Connect wallet' }).click()
   await expect(page.getByText('No coins drawn yet.')).toBeVisible()

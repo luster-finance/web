@@ -8,3 +8,4 @@ test-results/
 shots/
 playwright-report/
 .cache/
+!.env.example

@@ -132,7 +132,7 @@ test('a transferred NFT keeps its original recipient and shows the current owner
 })
 
 test('the V1 inventory and history stay separate from Demo V2', async ({ page }) => {
-  await open(page, undefined, '/')
+  await open(page, undefined, '/?series=v1')
   await expect(page.locator('.network')).not.toContainText('Demo V2')
   await expect(page.locator('.count .eyebrow')).not.toContainText('DEMO V2')
   await page.getByRole('button', { name: 'ウォレットを接続' }).click()
@@ -169,5 +169,5 @@ test('a coin page shows the Demo V2 count for that design', async ({ page }) => 
   await useLocalChain(page)
   await page.goto('/shop/owl?series=v2')
   await expect(page.locator('#coin-left')).toHaveText('Demo V2 封入 11枚すべてが引かれました（完売）')
-  await expect(page.locator('a.back')).toHaveAttribute('href', '/shop?series=v2')
+  await expect(page.locator('a.back')).toHaveAttribute('href', '/shop')
 })

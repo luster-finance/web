@@ -32,7 +32,7 @@ test('the deployed gacha reads the on-chain inventory', async ({ page }) => {
 test('old ?cluster=devnet links still open Devnet', async ({ page }) => {
   test.skip(cluster !== 'devnet')
   await page.goto('/?cluster=devnet')
-  await expect(page.locator('.network')).toHaveText('Solana Devnet')
+  await expect(page.locator('.network')).toContainText('Solana Devnet')
   await expect(page.locator('nav a').first()).toHaveAttribute('href', '/shop')
 })
 

@@ -20,7 +20,7 @@ test.beforeAll(async () => {
 async function open(page, options) {
   await useLocalChain(page)
   await injectWallet(page, me, options)
-  await page.goto('/')
+  await page.goto('/?series=v1')
   await expect(page.getByText(`/ 32枚`)).toBeVisible()
 }
 
@@ -37,7 +37,7 @@ test('shows the candidates and remaining count, then draws one whole coin into t
   await expect(result).toContainText(/LUS-DEMO-0\d\d/)
   await expect(page.locator('.figure b')).toHaveText(String(before.remaining - 1))
   await expect(page.locator('#mine li')).toHaveCount(1)
-  await expect(page.locator('.network')).toHaveText('Solana Devnet')
+  await expect(page.locator('.network')).toContainText('Solana Devnet')
   await expect(result.getByRole('link')).toHaveAttribute('href', /\?cluster=devnet$/)
   const after = await inventory()
   const mine = after.assignments.filter(a => a.recipient === me.publicKey.toBase58())
@@ -76,7 +76,7 @@ test('the last coin going to someone else during signing ends in sold out', asyn
 
 test('the draw record lists every assignment and its transactions', async ({ page }) => {
   await useLocalChain(page)
-  await page.goto('/demo')
+  await page.goto('/demo?series=v1')
   await expect(page.locator('#ledger .draws li')).toHaveCount(32)
   await expect(page.locator('#ledger .sigs li').first()).toContainText('成功')
   await shot(page, '05-record')
@@ -84,7 +84,7 @@ test('the draw record lists every assignment and its transactions', async ({ pag
 
 test('a coin page shows how many of that design are left', async ({ page }) => {
   await useLocalChain(page)
-  await page.goto('/shop/owl')
+  await page.goto('/shop/owl?series=v1')
   await expect(page.locator('#coin-left')).toHaveText('封入 11枚すべてが引かれました（完売）')
   await shot(page, '06-coin')
 })

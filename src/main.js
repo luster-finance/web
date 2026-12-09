@@ -5,9 +5,9 @@ const url = new URL(location.href)
 // Devnet is the default for sales demos; ?cluster=testnet stays available and shows its own state.
 const cluster = url.searchParams.get('cluster') === 'testnet' ? 'testnet' : 'devnet'
 const network = clusters[cluster]
-// The current sales demo (V1 whole-coin assignment) stays the default until Demo V2 is live on Devnet;
-// ?series=v2 opens Demo V2 (one Metaplex Core NFT per draw). The two keep separate inventories and histories.
-const DEFAULT_SERIES = 'v1'
+// Demo V2 is the sales default since it went live on Devnet (contracts client/nft-devnet.json);
+// ?series=v1 keeps the earlier whole-coin assignment demo. The two keep separate inventories and histories.
+const DEFAULT_SERIES = 'v2'
 const series = ['v1', 'v2'].includes(url.searchParams.get('series')) ? url.searchParams.get('series') : DEFAULT_SERIES
 const isV2 = series === 'v2'
 const query = (c, s) => {

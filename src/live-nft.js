@@ -1,6 +1,7 @@
 import { getWallets } from '@wallet-standard/app'
 import { Buffer } from 'buffer'
 import { clusters, explorer } from './catalog.js'
+import devnetReceipt from './contracts/nft-devnet.json'
 import { checkDraw, classifyNftError, ensureIntent, fromHex, isSoldOutStatus, nftLabel, nftMessages, summarizeNft } from './nft.js'
 
 // The web3 transaction serializer and the Anchor/Umi decoders use Buffer; set it before they load.
@@ -29,13 +30,15 @@ export function mountLiveNft(cluster, slots) {
   const config = clusters[cluster]
   const chain = 'solana:' + cluster
   const inventory = inventoryAddress.toBase58()
+  // Deployment receipts published by contracts (client/nft-devnet.json); only shown when they match this program.
+  const deployment = cluster === devnetReceipt.cluster && devnetReceipt.programId === programId.toBase58() && devnetReceipt.inventory === inventory ? devnetReceipt : null
   const connection = new Connection(config.rpc, { commitment: 'confirmed', disableRetryOnRateLimit: true })
   const program = new Program(idl, { connection })
   const registry = slots.machine ? getWallets() : null
   let view = null, state = 'loading', wallet, account, store, key, busy = false, notice = null, result = null
   let mine = null, ledger = null
 
-  const remember = () => { try { localStorage.setItem(key, JSON.stringify(store)) } catch {} }
+  const remember = () => { try { localStorage.setItem(key, JSON.stringify(store)); return true } catch { return false } }
   const recall = () => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
   async function refresh() {
@@ -58,7 +61,8 @@ export function mountLiveNft(cluster, slots) {
     const out = []
     for (const { account: r } of receipts) {
       try { out.push(checkDraw(await readDraw(connection, r.recipient, Uint8Array.from(r.requestId)), {
-        recipient: r.recipient.toBase58(), asset: r.asset.toBase58(), view,
+        // No inventory snapshot here: a receipt newer than the last refresh would wrongly fail that check.
+        recipient: r.recipient.toBase58(), asset: r.asset.toBase58(),
       })) } catch (error) { out.push({ serial: r.serial, recipient: r.recipient.toBase58(), asset: r.asset.toBase58(), error: error.message }) }
     }
     return out.sort((a, b) => a.serial - b.serial)
@@ -172,13 +176,15 @@ export function mountLiveNft(cluster, slots) {
     const box = slots.ledger
     const head = h('p', { className: 'accounts' },
       ext(explorer(cluster, 'address', inventory), 'Demo V2 在庫アカウント ' + short(inventory)),
-      ext(explorer(cluster, 'address', programId.toBase58()), 'プログラム ' + short(programId.toBase58())))
+      ext(explorer(cluster, 'address', programId.toBase58()), 'プログラム ' + short(programId.toBase58())),
+      deployment?.deploySignature ? ext(explorer(cluster, 'tx', deployment.deploySignature), 'プログラム配置の取引') : '',
+      deployment?.initializeSignature ? ext(explorer(cluster, 'tx', deployment.initializeSignature), '在庫32枚の初期化の取引') : '')
     if (!view) return box.replaceChildren(head, h('p', { className: 'muted' }, state === 'loading' ? '記録を読み込み中…' : `${config.label} では Demo V2 の在庫がまだ初期化されていません。`))
     const list = h('div', {}, h('p', { className: 'muted' }, '発行済み NFT を読み込み中…'))
     const sigs = h('ul', { className: 'sigs' })
     box.replaceChildren(head, list, h('h3', {}, '最近の取引'), sigs)
     try {
-      ledger = await verifiedReceipts([])
+      ledger = (await verifiedReceipts([])).map(item => item.asset === deployment?.asset ? { ...item, sig: deployment.drawSignature } : item)
       list.replaceChildren(ledger.length ? h('ol', { className: 'draws' }, ledger.map(item => nftRow(item, true))) : h('p', { className: 'muted' }, 'まだ誰も引いていません。'))
     } catch { list.replaceChildren(h('p', { className: 'muted' }, '発行済み NFT を取得できませんでした。')) }
     try {
@@ -240,6 +246,13 @@ export function mountLiveNft(cluster, slots) {
     }
     await refresh()
     if (view?.soldOut) {
+      // The saved transaction may have taken the last coin itself: resolve it before discarding the intent.
+      const sent = intent.sig ? await signatureOutcome(intent) : 'gone'
+      if (await readDraw(connection, recipient, requestId)) return settle(intent, { quiet })
+      if (sent !== 'gone') {
+        notice = { text: '送信した取引の確認を待っています。しばらくしてから、もう一度押して確認してください。' }
+        return true
+      }
       delete store.intent
       remember()
       notice = { kind: 'soldout', tone: 'warn', text: nftMessages.soldout }
@@ -247,6 +260,13 @@ export function mountLiveNft(cluster, slots) {
     }
     if (!quiet && intent.sig) notice = { kind: 'failed', tone: 'warn', text: nftMessages.failed }
     return false
+  }
+
+  async function signatureOutcome({ sig, lastValidBlockHeight }) {
+    const { value: [seen] } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
+    if (seen && !seen.err && ['confirmed', 'finalized'].includes(seen.confirmationStatus)) return 'landed'
+    if (seen?.err) return 'gone'
+    return await connection.getBlockHeight('confirmed') > lastValidBlockHeight ? 'gone' : 'pending'
   }
 
   // Polls instead of subscribing, so confirmation does not depend on the RPC websocket staying up.
@@ -273,7 +293,8 @@ export function mountLiveNft(cluster, slots) {
     if (!view || view.soldOut) return
     result = null
     const intent = ensureIntent(store, bytes => crypto.getRandomValues(bytes))
-    remember()
+    // Without a saved request ID a reload could not retry this intent, so do not sign one.
+    if (!remember()) throw new Error('この抽選の番号をブラウザに保存できませんでした。プライベートブラウズやストレージの設定を確認してください。')
     const payer = new PublicKey(account.address)
     const requestId = fromHex(intent.requestId)
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
@@ -295,6 +316,9 @@ export function mountLiveNft(cluster, slots) {
       await connection.sendRawTransaction(signed.signedTransaction, { preflightCommitment: 'confirmed' })
     } catch (error) {
       if (error instanceof SendTransactionError) {
+        // A preflight rejection was never forwarded, so this signature cannot land; the request ID stays for a retry.
+        delete intent.sig
+        remember()
         const kind = classifyNftError(error)
         if (kind === 'alreadyDrawn' || kind === 'soldout') { await settle(intent); return }
         if (kind) throw error

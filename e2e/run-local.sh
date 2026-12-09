@@ -13,7 +13,7 @@ stop() { [[ -n ${pid:-} ]] && { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/
 trap 'stop; rm -f "$log"' EXIT INT TERM
 for project in desktop-chromium mobile-webkit; do
   if solana -u "$rpc" cluster-version >/dev/null 2>&1; then echo "Port 18899 is already in use; stop that validator first." >&2; exit 1; fi
-  e2e/validator.sh "$so" $nft >"$log" 2>&1 &
+  e2e/validator.sh "$so" "$nft" >"$log" 2>&1 &
   pid=$!
   for ((i = 0; ; i++)); do
     solana -u "$rpc" cluster-version >/dev/null 2>&1 && break

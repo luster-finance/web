@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Serves the Vite build of the free coin gacha at testnet.luster.finance (static assets only).
+  "name": "luster-testnet",
+  "account_id": "7046457855b37423c07b1b0c6014fe33",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "testnet.luster.finance", "custom_domain": true }],
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
+}

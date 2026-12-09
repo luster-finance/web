@@ -1,0 +1,30 @@
+{
+  "name": "luster-testnet-shop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "bun test tests/",
+    "e2e:local": "e2e/run-local.sh",
+    "check": "bun test tests/ && vite build",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@metaplex-foundation/mpl-core": "1.10.0",
+    "@metaplex-foundation/umi": "1.6.0",
+    "@solana/web3.js": "1",
+    "@wallet-standard/app": "^1.1.1",
+    "bs58": "^6.0.0",
+    "buffer": "^6.0.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "vite": "^8.4.2",
+    "wrangler": "4.151.3"
+  }
+}

@@ -22,7 +22,7 @@ test('the deployed gacha reads the on-chain inventory', async ({ page }) => {
 })
 
 test('a real wallet draw lands on chain', async ({ page }, info) => {
-  test.skip(!process.env.LIVE_DRAW || info.project.name !== 'desktop-chromium', 'set LIVE_DRAW=1 to spend one coin')
+  test.skip(process.env.LIVE_DRAW !== '1' || info.project.name !== 'desktop-chromium', 'set LIVE_DRAW=1 to spend one coin')
   const key = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(process.env.LIVE_KEYPAIR, 'utf8'))))
   await injectWallet(page, key)
   await page.goto('/' + query)

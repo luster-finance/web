@@ -1,5 +1,5 @@
 import { getWallets } from '@wallet-standard/app'
-import { Connection, PublicKey, Transaction } from '@solana/web3.js'
+import { Connection, PublicKey, SendTransactionError, Transaction } from '@solana/web3.js'
 import { Buffer } from 'buffer'
 import bs58 from 'bs58'
 import { clusters, coinOf, explorer, serialOf } from './catalog.js'
@@ -226,14 +226,16 @@ export function mountLive(cluster, slots) {
 
   // Polls instead of subscribing, so confirmation does not depend on the RPC websocket staying up.
   async function waitFor({ sig, lastValidBlockHeight }) {
-    for (;;) {
-      const { value: [seen] } = await connection.getSignatureStatuses([sig])
-      if (seen?.err || ['confirmed', 'finalized'].includes(seen?.confirmationStatus)) return seen
-      if (await connection.getBlockHeight('confirmed') > lastValidBlockHeight) {
-        const { value: [late] } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
-        return late?.confirmationStatus ? late : null
-      }
-      await new Promise(resolve => setTimeout(resolve, 1000))
+    for (let delay = 1000; ; delay = Math.min(delay * 1.5, 5000)) {
+      try {
+        const { value: [seen] } = await connection.getSignatureStatuses([sig])
+        if (seen?.err || ['confirmed', 'finalized'].includes(seen?.confirmationStatus)) return seen
+        if (await connection.getBlockHeight('confirmed') > lastValidBlockHeight) {
+          const { value: [late] } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
+          return late?.confirmationStatus ? late : null
+        }
+      } catch {} // A rate limit or dropped request is retried; the pending signature stays saved.
+      await new Promise(resolve => setTimeout(resolve, delay))
     }
   }
 
@@ -264,8 +266,11 @@ export function mountLive(cluster, slots) {
     try {
       await connection.sendRawTransaction(signed.signedTransaction, { preflightCommitment: 'confirmed' })
     } catch (error) {
-      if (classifyError(error)) { delete store.pending; remember(); throw error }
-      return settleFailure(before)
+      // Only a preflight rejection proves the draw never landed; after a network error the signature may still confirm.
+      if (error instanceof SendTransactionError) {
+        if (classifyError(error)) { delete store.pending; remember(); throw error }
+        return settleFailure(before)
+      }
     }
     const seen = await waitFor(pending)
     if (!seen) {

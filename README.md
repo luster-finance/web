@@ -1,11 +1,70 @@
 # web
 
+## Pay with any Solana token: a yen-priced gacha ticket (`/pay`)
+
+Superteam Long Tail · Consumer Apps with CoinGecko data. Built from 2026-12-09 on (branch `feature/lus-35-pay-any-token`).
+
+A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer picks a Solana token they already hold. The page then shows, in plain Japanese:
+
+- how much of that token one ticket costs right now,
+- whether it is safe to pay with that token: a verdict of *OK*, *caution* or *cannot pay*, with the reason (for example "trading is thin, so the price can jump" or "the market price and the Solana DEX price disagree by 8%"),
+- the deepest Solana pools behind that verdict.
+
+Then one wallet signature pays and draws in a single transaction. The prize is a coin NFT sent to the same wallet. Nobody has to know what slippage, liquidity or an oracle is.
+
+| Desktop (SOL, OK) | Desktop (BONK, caution) | Mobile (WIF, blocked) |
+| --- | --- | --- |
+| ![SOL quote](docs/screenshots/pay-sol.png) | ![BONK quote](docs/screenshots/pay-bonk.png) | ![WIF quote on a phone](docs/screenshots/pay-wif-mobile.png) |
+
+### How CoinGecko API is used
+
+CoinGecko data decides both the price and whether a payment is allowed. Every quote is built on the server (`worker/quote.js`, `worker/coingecko.js`) from three calls:
+
+| Endpoint | Used for |
+| --- | --- |
+| `GET /simple/price?ids=<coin>&vs_currencies=jpy,usd&include_24hr_change=true` | The yen price that sets the amount to pay (rounded up), the JPY/USD rate, and the 24h move |
+| `GET /onchain/simple/networks/solana/token_price/<mint>?include_total_reserve_in_usd=true&include_24hr_vol=true` | The token's price on Solana DEXs, total liquidity and 24h volume |
+| `GET /onchain/networks/solana/tokens/<mint>/pools` | The deepest pools, shown to the buyer and compared with the ticket size |
+
+The liquidity check (`assessLiquidity` in `src/pay/quote.js`) refuses to sign a quote when the token has under $10K of liquidity, when the ticket would be more than 1% of the deepest pool, or when the aggregated price and the Solana DEX price differ by more than 5%. It warns, but still allows payment, when liquidity is under $250K, 24h volume is under $50K, or the price moved more than 15% in 24h. Responses are cached for 30 seconds per URL. The API key is read only by the server and never reaches the browser. The page credits "Price data by CoinGecko" and "On-chain data provided by GeckoTerminal" right under the numbers.
+
+### How Solana is used
+
+- The server signs each quote with ed25519: program, buyer, payment mint, amount, recipient, expiry and a 16-byte request ID, in a fixed 168-byte layout (`encodeQuote` in `src/pay/quote.js`).
+- The browser builds one transaction from two instructions: an Ed25519 signature-verify instruction carrying that quote, then the `draw_paid` instruction of the Luster contracts program. The program checks the quote, then takes the payment: SOL as lamports, or SPL/Token-2022 to the recipient's token account. It then draws one coin from the paid inventory and mints a Metaplex Core NFT to the buyer.
+- The program refuses an expired quote. The receipt account is keyed by the request ID, so retrying the same purchase can never charge or mint twice.
+- The page checks every field of the quote against what it showed before asking the wallet to sign. It also verifies the returned signature and checks the receipt on chain afterwards.
+
+### Devnet note
+
+The demo runs on Solana Devnet, where real tokens do not exist. On Devnet you can actually pay with SOL (from faucet.solana.com) and Circle's Devnet USDC (from faucet.circle.com). JUP, BONK and WIF show the live quote and liquidity check only. Prices and liquidity always come from CoinGecko's Solana **mainnet** data, and the page says so.
+
+### Run it
+
+```sh
+bun install
+cp .env.example .env   # set COINGECKO_API_KEY (a free Demo key works: COINGECKO_PLAN=demo)
+                       # QUOTE_SIGNING_KEY: solana-keygen new -o signer.json, then paste the JSON array
+                       # QUOTE_RECIPIENT and PAID_PROGRAM_ID: see .env.example
+bun run dev            # open http://localhost:5173/pay
+bun run check          # unit tests + build
+```
+
+`bun run dev` serves `/api/pay/*` from the same handler as the Cloudflare Worker (`worker/index.js`), using the variables in `.env`.
+
+- **No CoinGecko key:** the page shows what is missing instead of failing.
+- **`COINGECKO_PLAN=mock`:** the server uses fixed fake prices, and the page shows a "モック価格" banner.
+- **Production:** run `wrangler secret put COINGECKO_API_KEY` and `wrangler secret put QUOTE_SIGNING_KEY`. Set the other variables under `vars` in `wrangler.jsonc`.
+
+---
+
 Luster の無料コインガチャ（営業デモ）。架空コイン32枚の在庫から、1回につき丸ごと1枚を抽選してウォレットに割り当てます。
 公開先は https://testnet.luster.finance です。パラメータなしは Solana Devnet（商談で使う接続先）、`?cluster=testnet` で Testnet（program 配置まで「準備中」）を表示します。以前の `?cluster=devnet` も Devnet のまま開けます。
 
 - `/`・`/shop`: 封入候補と残数、無料で1回引く、結果と獲得履歴
 - `/shop/<owl|aureus|kanei>`: 図案ごとの残数
 - `/demo`: 在庫アカウントに記録された全抽選と最近の取引
+- `/pay`: 円建ての有料券を、手持ちの Solana トークンで払って引く（Devnet のみ。上の英語の節を参照）
 
 ### Demo V2（Metaplex Core NFT）
 

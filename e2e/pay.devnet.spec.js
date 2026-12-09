@@ -29,10 +29,13 @@ test('pays a yen ticket with a Solana token and receives the NFT', async ({ page
   await expect(page.getByRole('status')).toContainText('支払いと抽選を確認しました')
   await expect(page.locator('.stock b')).toHaveText(String(before - 1))
   await expect(page.locator('#mine li').first()).toBeVisible()
-  await result.scrollIntoViewIfNeeded()
+  // History and stock reload after the draw and re-render the card; wait for them to settle first.
+  const serial = (await result.locator('h3').textContent()).match(/#\d\d/)[0]
+  await expect(page.locator('#mine')).toContainText(serial, { timeout: 60_000 })
+  await page.waitForLoadState('networkidle')
   await shot(page, '02-result')
   const tx = await result.getByRole('link', { name: /取引を見る/ }).getAttribute('href')
-  const nft = await result.getByRole('link').nth(0).getAttribute('href')
+  const nft = await result.getByRole('link', { name: /…/ }).first().getAttribute('href')
   writeFileSync(`shots/pay-${token}-result.json`, JSON.stringify({ tx, nft, text: await result.innerText() }, null, 2))
   console.log('paid draw', tx)
 })

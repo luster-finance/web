@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { ed25519 } from '@noble/curves/ed25519'
 import { Ed25519Program, Keypair } from '@solana/web3.js'
 import bs58 from 'bs58'
-import { amountFor, assessLiquidity, decodeQuote, encodeQuote, formatUnits, QUOTE_LENGTH, SOL_MINT } from '../src/pay/quote.js'
+import { amountFor, assessLiquidity, decodeQuote, encodeQuote, formatUnits, QUOTE_LENGTH, realPools, SOL_MINT } from '../src/pay/quote.js'
 import { tokens } from '../src/pay/tokens.js'
 import { coingeckoClient, ConfigError, UpstreamError } from '../worker/coingecko.js'
 import { handleApi } from '../worker/index.js'
@@ -48,6 +48,23 @@ describe('amounts', () => {
     expect(formatUnits(20_833_334n, 9)).toBe('0.020834')
     expect(formatUnits(16_666_666_667n, 5)).toBe('166,666.66667')
     expect(formatUnits(3n, 9)).toBe('0.000000003')
+  })
+})
+
+describe('real pools', () => {
+  test('pools with big reserves but almost no trading are ignored', () => {
+    // Shapes seen in CoinGecko onchain data for SOL on 2026-12-09.
+    const pools = [
+      { name: 'MONERO / SOL', reserveUsd: 1_920_213_200, volume24hUsd: 3_174_816, trades24h: 178 },
+      { name: 'ETCHY / SOL', reserveUsd: 126_152_110, volume24hUsd: 1_568_170, trades24h: 126 },
+      { name: 'SOL / USDC', reserveUsd: 14_795_801, volume24hUsd: 70_414_047, trades24h: 73_230 },
+      { name: 'SOL / USDC', reserveUsd: 5_107_954, volume24hUsd: 13_455_786, trades24h: 49_515 },
+      { name: 'Bonk / SOL', reserveUsd: 80_031, volume24hUsd: 376, trades24h: 89 },
+    ]
+    const real = realPools(pools, 3)
+    expect(real.top.map(p => p.reserveUsd)).toEqual([14_795_801, 5_107_954])
+    expect(real.ignored).toBe(3)
+    expect(real.reserveUsd).toBe(14_795_801 + 5_107_954)
   })
 })
 
@@ -126,19 +143,34 @@ describe('CoinGecko client', () => {
     expect(seen[1][0]).toStartWith('https://pro-api.coingecko.com/api/v3/')
     expect(seen[1][1]['x-cg-pro-api-key']).toBe('k')
   })
-  test('reads onchain prices and ranks pools by reserve', async () => {
+  test('reads onchain prices and pool activity', async () => {
     coingeckoClient.cache = new Map()
     const keyed = { COINGECKO_API_KEY: 'k' }
     const price = await coingeckoClient(keyed, { fetch: reply({ data: { attributes: { token_prices: { [SOL_MINT]: '160.5' }, total_reserve_in_usd: { [SOL_MINT]: '1000000' }, h24_volume_usd: { [SOL_MINT]: '5000' } } } }) }).onchainPrice(SOL_MINT)
     expect(price).toEqual({ usd: 160.5, totalReserveUsd: 1e6, volume24hUsd: 5000 })
     const pools = await coingeckoClient(keyed, { fetch: reply({
       data: [
-        { attributes: { name: 'SOL / BONK', reserve_in_usd: '10', volume_usd: { h24: '1' } }, relationships: { dex: { data: { id: 'orca' } } } },
+        { attributes: { name: 'SOL / BONK', reserve_in_usd: '10', volume_usd: { h24: '1' }, transactions: { h24: { buys: 3, sells: 4 } } }, relationships: { dex: { data: { id: 'orca' } } } },
         { attributes: { name: 'SOL / USDC', reserve_in_usd: '900', volume_usd: { h24: '50' } }, relationships: { dex: { data: { id: 'raydium' } } } },
       ],
       included: [{ id: 'raydium', type: 'dex', attributes: { name: 'Raydium' } }],
-    }) }).topPools(SOL_MINT)
-    expect(pools.map(p => [p.name, p.dex, p.reserveUsd])).toEqual([['SOL / USDC', 'Raydium', 900], ['SOL / BONK', 'orca', 10]])
+    }) }).pools(SOL_MINT)
+    expect(pools.map(p => [p.name, p.dex, p.reserveUsd, p.trades24h])).toEqual([['SOL / BONK', 'orca', 10, 7], ['SOL / USDC', 'Raydium', 900, 0]])
+  })
+  test('reuses a recent answer when rate limited', async () => {
+    coingeckoClient.cache = new Map()
+    let clock = 0, calls = 0
+    const doFetch = async () => ++calls === 1 ? new Response(JSON.stringify({ solana: { jpy: 2, usd: 1 } })) : new Response('{}', { status: 429 })
+    const client = () => coingeckoClient({ COINGECKO_API_KEY: 'k' }, { fetch: doFetch, now: () => clock })
+    expect((await client().marketPrice('solana')).jpy).toBe(2)
+    clock = 30_000
+    await client().marketPrice('solana')
+    expect(calls).toBe(1)
+    clock = 120_000
+    expect((await client().marketPrice('solana')).jpy).toBe(2)
+    expect(calls).toBe(2)
+    clock = 600_000
+    await expect(client().marketPrice('solana')).rejects.toThrow('上限')
   })
   test('turns rate limits and bad keys into readable errors', async () => {
     coingeckoClient.cache = new Map()

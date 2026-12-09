@@ -11,7 +11,9 @@ const PLANS = {
   pro: { base: 'https://pro-api.coingecko.com/api/v3', header: 'x-cg-pro-api-key' },
 }
 
-export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, ttlMs = 30_000 } = {}) {
+// Responses are cached per URL for ttlMs. When CoinGecko rate-limits us (the Demo plan allows few calls),
+// an answer up to staleMs old is reused instead of failing.
+export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, ttlMs = 60_000, staleMs = 5 * 60_000 } = {}) {
   const plan = (env.COINGECKO_PLAN || 'demo').toLowerCase()
   if (!PLANS[plan]) throw new ConfigError(`COINGECKO_PLAN は demo か pro にしてください（今は "${plan}"）。`)
   if (!env.COINGECKO_API_KEY) throw new ConfigError('COINGECKO_API_KEY が設定されていないため、価格を取得できません。')
@@ -23,6 +25,7 @@ export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, t
     if (hit && now() - hit.at < ttlMs) return hit.body
     const response = await doFetch(base + path, { headers: { accept: 'application/json', [header]: env.COINGECKO_API_KEY } })
     if (!response.ok) {
+      if (response.status === 429 && hit && now() - hit.at < staleMs) return hit.body
       const reason = response.status === 401 || response.status === 403 ? 'API キーが無効か、プランが合っていません'
         : response.status === 429 ? '呼び出し回数の上限に達しました' : `HTTP ${response.status}`
       throw new UpstreamError(`CoinGecko から取得できませんでした（${reason}）。`, response.status)
@@ -50,8 +53,8 @@ export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, t
       if (!(usd > 0)) throw new UpstreamError('CoinGecko に Solana 上の価格がありません。')
       return { usd, totalReserveUsd: pick('total_reserve_in_usd') || 0, volume24hUsd: pick('h24_volume_usd') || 0 }
     },
-    // Deepest pools for the mint (CoinGecko onchain /networks/solana/tokens/{mint}/pools).
-    async topPools(mint, limit = 3) {
+    // Pools trading the mint (CoinGecko onchain /networks/solana/tokens/{mint}/pools, first page).
+    async pools(mint) {
       const body = await get(`/onchain/networks/solana/tokens/${mint}/pools?page=1`)
       const dexes = new Map((body?.included ?? []).filter(i => i.type === 'dex').map(i => [i.id, i.attributes?.name]))
       return (body?.data ?? []).map(pool => ({
@@ -60,7 +63,8 @@ export function coingeckoClient(env, { fetch: doFetch = fetch, now = Date.now, t
         address: pool.attributes?.address ?? '',
         reserveUsd: Number(pool.attributes?.reserve_in_usd) || 0,
         volume24hUsd: Number(pool.attributes?.volume_usd?.h24) || 0,
-      })).sort((a, b) => b.reserveUsd - a.reserveUsd).slice(0, limit)
+        trades24h: (Number(pool.attributes?.transactions?.h24?.buys) || 0) + (Number(pool.attributes?.transactions?.h24?.sells) || 0),
+      }))
     },
   }
 }

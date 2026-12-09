@@ -1,6 +1,6 @@
 import { ed25519 } from '@noble/curves/ed25519'
 import bs58 from 'bs58'
-import { amountFor, assessLiquidity, encodeQuote, formatUnits } from '../src/pay/quote.js'
+import { amountFor, assessLiquidity, encodeQuote, formatUnits, realPools } from '../src/pay/quote.js'
 import { tokenById, tokens } from '../src/pay/tokens.js'
 import { coingeckoClient, ConfigError } from './coingecko.js'
 import { mockClient } from './mock-coingecko.js'
@@ -46,22 +46,23 @@ function parse(body) {
 export async function quote(env, body, { client = clientFor(env), now = Date.now() } = {}) {
   const { token, buyer, requestId } = parse(body)
   const ticketJpy = ticketPriceJpy(env)
-  const [market, onchain, pools] = await Promise.all([
-    client.marketPrice(token.coingeckoId), client.onchainPrice(token.mint), client.topPools(token.mint),
+  const [market, onchain, allPools] = await Promise.all([
+    client.marketPrice(token.coingeckoId), client.onchainPrice(token.mint), client.pools(token.mint),
   ])
+  const pools = realPools(allPools)
   const jpyPerUsd = market.jpy / market.usd
   const onchainJpy = onchain.usd * jpyPerUsd
   const divergence = onchainJpy / market.jpy - 1
   const liquidity = assessLiquidity({
-    ticketUsd: ticketJpy / jpyPerUsd, totalReserveUsd: onchain.totalReserveUsd, volume24hUsd: onchain.volume24hUsd,
-    change24h: market.change24h, divergence, pools,
+    ticketUsd: ticketJpy / jpyPerUsd, totalReserveUsd: pools.reserveUsd, volume24hUsd: pools.volume24hUsd,
+    change24h: market.change24h, divergence, pools: pools.top,
   })
   const amount = amountFor(ticketJpy, market.jpy, token.decimals)
   const display = {
     token: { id: token.id, symbol: token.symbol, name: token.name, decimals: token.decimals, mainnetMint: token.mint },
     ticketJpy, priceJpy: market.jpy, onchainPriceJpy: onchainJpy, divergence, change24h: market.change24h,
     amount: amount.toString(), amountText: formatUnits(amount, token.decimals), liquidity,
-    totalReserveUsd: onchain.totalReserveUsd, volume24hUsd: onchain.volume24hUsd, pools,
+    totalReserveUsd: pools.reserveUsd, volume24hUsd: pools.volume24hUsd, pools: pools.top, ignoredPools: pools.ignored,
     source: client.plan === 'mock' ? 'mock' : 'coingecko', fetchedAt: new Date(now).toISOString(),
   }
   const blocked = !token.devnet ? 'devnet' : liquidity.level === 'stop' ? 'liquidity' : !buyer || !requestId ? 'wallet' : null

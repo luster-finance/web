@@ -12,13 +12,13 @@ A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer
 
 Then one wallet signature pays and draws in a single transaction. The prize is a coin NFT sent to the same wallet. Nobody has to know what slippage, liquidity or an oracle is.
 
-**Verified on Devnet:** a ¥500 ticket was paid with 0.020834 SOL, and NFT `Luster Demo Coin V2 Paid #10` arrived in the buyer's wallet, all in one transaction: [transaction](https://explorer.solana.com/tx/4wsWBpiF1VicnHK7tSJKxrysYvvCXVbMh7HtiCdhXBrfWA7z9gLk2RRCKVBfj6dW3e76Rz1PtLUbJZb7CAN2EZCH?cluster=devnet) · [NFT](https://explorer.solana.com/address/7yrtnRnPsJV6CYse1HNTijABpYjedjWvUFQWxCAP5JWA?cluster=devnet).
+**Verified on Devnet with live CoinGecko data (2026-12-09):** CoinGecko priced SOL at ¥9,737, so the ¥500 ticket cost 0.051351 SOL. That payment and the mint of NFT `Luster Demo Coin V2 Paid #28` to the buyer went through in one transaction: [transaction](https://explorer.solana.com/tx/4LtTxgzdvaCXBQRVbTfpv4n5GAdvxoBu2neFByEbL2ADPouhPkhzaT45HTTpq7r7K4NknwjjjnfhFrM3KxuxSyoW?cluster=devnet) · [NFT](https://explorer.solana.com/address/E94zHD5PGbSmYDKQ2kapaSfX5oYytvLqzk2fvEZWchdE?cluster=devnet).
 
-![Paid with SOL and received the NFT](docs/screenshots/pay-sol-result.png)
+![Paid with SOL at a live CoinGecko quote and received the NFT](docs/screenshots/pay-sol-result.png)
 
-| Desktop (SOL, OK) | Desktop (BONK, caution) | Mobile (WIF, blocked) |
-| --- | --- | --- |
-| ![SOL quote](docs/screenshots/pay-sol.png) | ![BONK quote](docs/screenshots/pay-bonk.png) | ![WIF quote on a phone](docs/screenshots/pay-wif-mobile.png) |
+| Quote for JUP, with the pools behind the verdict (desktop) | Quote for BONK on a phone, with 14 spam pools ignored |
+| --- | --- |
+| ![JUP quote](docs/screenshots/pay-jup.png) | ![BONK quote on a phone](docs/screenshots/pay-bonk-mobile.png) |
 
 ### How CoinGecko API is used
 
@@ -27,10 +27,12 @@ CoinGecko data decides both the price and whether a payment is allowed. Every qu
 | Endpoint | Used for |
 | --- | --- |
 | `GET /simple/price?ids=<coin>&vs_currencies=jpy,usd&include_24hr_change=true` | The yen price that sets the amount to pay (rounded up), the JPY/USD rate, and the 24h move |
-| `GET /onchain/simple/networks/solana/token_price/<mint>?include_total_reserve_in_usd=true&include_24hr_vol=true` | The token's price on Solana DEXs, total liquidity and 24h volume |
-| `GET /onchain/networks/solana/tokens/<mint>/pools` | The deepest pools, shown to the buyer and compared with the ticket size |
+| `GET /onchain/simple/networks/solana/token_price/<mint>?include_total_reserve_in_usd=true&include_24hr_vol=true` | The token's price on Solana DEXs, compared with the market price |
+| `GET /onchain/networks/solana/tokens/<mint>/pools` | Each pool's reserve, 24h volume and 24h trade count: liquidity is summed from real pools only, and the deepest ones are shown to the buyer |
 
-The liquidity check (`assessLiquidity` in `src/pay/quote.js`) refuses to sign a quote when the token has under $10K of liquidity, when the ticket would be more than 1% of the deepest pool, or when the aggregated price and the Solana DEX price differ by more than 5%. It warns, but still allows payment, when liquidity is under $250K, 24h volume is under $50K, or the price moved more than 15% in 24h. Responses are cached for 30 seconds per URL. The API key is read only by the server and never reaches the browser. The page credits "Price data by CoinGecko" and "On-chain data provided by GeckoTerminal" right under the numbers.
+Solana has many spam pools: they report billions of dollars of "reserve" but see a few hundred trades a day. On 2026-12-09 most of the first page of SOL and USDC pools looked like that, for example `MONERO / SOL` with $1.9B reserve and $3M daily volume. `realPools` in `src/pay/quote.js` counts a pool only if it traded at least 2% of its reserve and saw at least 500 trades in the last 24 hours. The page tells the buyer how many pools it ignored.
+
+The liquidity check (`assessLiquidity` in `src/pay/quote.js`) refuses to sign a quote when the token has under $10K of liquidity, when the ticket would be more than 1% of the deepest pool, or when the aggregated price and the Solana DEX price differ by more than 5%. It warns, but still allows payment, when liquidity is under $250K, 24h volume is under $50K, or the price moved more than 15% in 24h. Responses are cached for 60 seconds per URL, so the Demo plan's rate limit is not hit. If CoinGecko still answers 429, the server reuses an answer up to 5 minutes old. The API key is read only by the server and never reaches the browser. The page credits "Price data by CoinGecko" and "On-chain data provided by GeckoTerminal" right under the numbers.
 
 ### How Solana is used
 

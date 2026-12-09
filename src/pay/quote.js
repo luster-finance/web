@@ -79,10 +79,23 @@ export const LIQUIDITY = {
   maxShareOfTopPool: 0.01, // the ticket should be a sliver of the deepest pool
   maxDivergence: 0.05, // aggregate price vs Solana DEX price
   bigMove: 15, // 24h change in percent
+  minTurnover: 0.02, // a pool must trade at least 2% of its reserve per day to count
+  minTrades: 500, // and see at least this many trades in 24h
 }
 
 const pct = value => (Math.round(value * 10) / 10).toString()
 const usdShort = value => value >= 1e9 ? `${pct(value / 1e9)}B` : value >= 1e6 ? `${pct(value / 1e6)}M` : value >= 1e3 ? `${pct(value / 1e3)}K` : String(Math.round(value))
+
+// A pool's reported reserve only counts when people actually trade there. Spam pools on Solana report
+// billions of dollars of "reserve" with a fraction of a percent of daily turnover and a handful of trades.
+export function realPools(pools, limit = 3) {
+  const real = pools.filter(p => p.reserveUsd > 0 && p.volume24hUsd >= p.reserveUsd * LIQUIDITY.minTurnover && p.trades24h >= LIQUIDITY.minTrades)
+    .sort((a, b) => b.reserveUsd - a.reserveUsd)
+  return {
+    top: real.slice(0, limit), ignored: pools.length - real.length,
+    reserveUsd: real.reduce((sum, p) => sum + p.reserveUsd, 0), volume24hUsd: real.reduce((sum, p) => sum + p.volume24hUsd, 0),
+  }
+}
 
 // Turns CoinGecko market and pool numbers into a verdict a first-time user can read.
 // level: 'ok' (pay), 'caution' (pay, with a warning) or 'stop' (the server will not sign a quote).

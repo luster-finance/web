@@ -167,7 +167,8 @@ export function mountLivePaid(cluster, slots) {
         h('div', {}, h('dt', {}, '24時間'), h('dd', {}, `${d.change24h >= 0 ? '+' : ''}${d.change24h.toFixed(1)}%`))),
       verdictBox,
       d.pools.length ? h('details', { className: 'pools' }, h('summary', {}, `主な取引の場（上位${d.pools.length}つ）`),
-        h('ul', {}, d.pools.map(p => h('li', {}, h('span', {}, `${p.name}`), h('small', {}, p.dex), h('b', {}, usd(p.reserveUsd)))))) : '',
+        h('ul', {}, d.pools.map(p => h('li', {}, h('span', {}, `${p.name}`), h('small', {}, p.dex), h('b', {}, usd(p.reserveUsd))))),
+        d.ignoredPools ? h('p', { className: 'muted' }, `取引がほとんどないのに残高だけ大きい取引の場 ${d.ignoredPools} 件は、見かけだけの可能性があるので数えていません。`) : '') : '',
       h('p', { className: 'attribution' }, 'Price data by ', ext('https://www.coingecko.com' + utm, 'CoinGecko'),
         ' · On-chain data provided by ', ext('https://www.geckoterminal.com' + utm, 'GeckoTerminal')),
       offer.quote ? h('p', { className: 'muted expiry' }, `この見積りは ${new Date(offer.quote.expiresAt * 1000).toLocaleTimeString('ja-JP')} まで有効です。`) : '')
@@ -211,8 +212,12 @@ export function mountLivePaid(cluster, slots) {
   const art = coin => h('div', { className: 'art ' + coin.theme },
     h('img', { src: `/images/stream-${coin.id}.webp`, alt: coin.motif + 'の架空コイン', width: 512, height: 512 }))
 
+  // The reveal animation plays once per result, not on every re-render.
+  let revealed = null
   function resultCard(item) {
-    return h('section', { className: 'result', ariaLabel: '抽選結果' },
+    const fresh = revealed !== item.asset
+    revealed = item.asset
+    return h('section', { className: 'result' + (fresh ? '' : ' settled'), ariaLabel: '抽選結果' },
       h('div', { className: 'plate' }, art(item.design)),
       h('div', {},
         h('p', { className: 'eyebrow' }, `PAID TICKET · NFT ${nftLabel(item.serial)}`),

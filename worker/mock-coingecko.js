@@ -25,12 +25,12 @@ export function mockClient(tokens) {
       const { ratio, totalReserveUsd, volume24hUsd } = ONCHAIN[id]
       return { usd: MARKET[id].usd * ratio, totalReserveUsd, volume24hUsd }
     },
-    async topPools(mint) {
+    async pools(mint) {
       const token = byMint(mint)
       const total = ONCHAIN[token.coingeckoId].totalReserveUsd
       return [0.55, 0.25, 0.1].map((share, i) => ({
         name: `${token.symbol} / ${i === 1 ? 'SOL' : 'USDC'}`, dex: ['Orca', 'Raydium CLMM', 'Meteora DLMM'][i],
-        address: '', reserveUsd: total * share, volume24hUsd: ONCHAIN[token.coingeckoId].volume24hUsd * share,
+        address: '', reserveUsd: total * share, volume24hUsd: ONCHAIN[token.coingeckoId].volume24hUsd * share, trades24h: 5_000,
       }))
     },
   }

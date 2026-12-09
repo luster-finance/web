@@ -39,3 +39,4 @@ button.primary{font-size:1.05rem;padding:15px 28px;min-width:220px}button.ghost{
 .result.paid{grid-template-columns:1fr}
 @media(max-width:520px){.token{min-width:calc(33% - 6px)}.quote{padding:12px}}
 .stock{margin:0 0 14px;font-size:.86rem}.stock b{font:600 1.3rem Georgia,serif;color:var(--ink)}
+.result.settled{animation:none}

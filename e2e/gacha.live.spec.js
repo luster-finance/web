@@ -16,7 +16,8 @@ test('the deployed gacha reads the on-chain inventory', async ({ page }) => {
   await expect(page.locator('.figure, .count.muted').first()).toBeVisible()
   await shot(page, 'home')
   await page.goto('/demo' + query)
-  await expect(page.locator('#ledger .accounts')).toBeVisible()
+  await expect(page.locator('#ledger')).not.toContainText('読み込み中')
+  await expect(page.locator('#ledger .sigs li, #ledger > p.muted').first()).toBeVisible()
   await shot(page, 'record')
 })
 

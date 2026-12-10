@@ -21,7 +21,11 @@ for (const path of paths.filter(Boolean)) {
   const source = authored && path !== "scripts/check-source.ts" ? readFileSync(path, "utf8") : ""
   const localNames = source
     .replace(/https:\/\/(?:[\w.-]+\.)?(?:coingecko\.com|frankfurter\.dev)\/(?:api\/)?v\d+/gi, "")
-    .replace(/(?:actions\/[\w-]+|oven-sh\/setup-bun)@v\d+|sBPF v\d+|fulfill_v\d+/g, "")
+    .replace(
+      /(?:actions\/[\w-]+|oven-sh\/setup-bun|pullfrog\/pullfrog)@v\d+|sBPF v\d+|fulfill_v\d+/g,
+      "",
+    )
+    .replace("https://litellm.example.com/v1", "")
     .replace(/supportedTransactionVersions: \["legacy", 0\]/g, "")
   if (generation.test(path) || generation.test(localNames)) {
     console.error(`Use the feature's current name in ${path}`)

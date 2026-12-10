@@ -90,7 +90,6 @@ export function openCoin(
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
     markListed()
     const generation = loads()
-    const updated = h("p", { className: "coin-updated fine" })
     const status = h("p", { className: "chip-status" }, sk("Checking holder"))
     const price = h(
       "p",
@@ -100,6 +99,7 @@ export function openCoin(
         ? [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]
         : [h("b", { className: "sk" }, "0.00 SOL")]),
     )
+    const updated = h("p", { className: "coin-updated fine" })
     const actions = h(
       "div",
       { className: "coin-actions" },
@@ -195,6 +195,8 @@ export function openCoin(
     function show(next: Tab) {
       tab =
         tabs().includes(next) && !(next === "Offers" && (!market || detailError)) ? next : "Details"
+      if (detailError)
+        actions.replaceChildren(...(tab === "Details" ? [errorBox(detailError, load)] : []))
       const focused = tabsRow.contains(document.activeElement)
         ? (document.activeElement as HTMLElement).dataset.tab
         : undefined
@@ -252,10 +254,10 @@ export function openCoin(
               "Holder",
               a
                 ? !detail?.index.indexedAt || a.indexed === false
-                  ? "Unavailable"
+                  ? "Ownership unavailable"
                   : a.owner
                     ? addressLink(a.owner)
-                    : "Not minted"
+                    : holder(a).text
                 : sk("0000…0000"),
             ),
             tile("Asset", a ? (a.id ? addressLink(a.id) : "—") : sk("0000…0000")),
@@ -348,12 +350,11 @@ export function openCoin(
       if (!detail || detailError) return
       if (!detail.index.indexedAt || detail.asset.indexed === false) {
         status.className = "chip-status warn"
-        setText(status, "Holder unavailable")
+        setText(status, "Ownership unavailable")
         actions.replaceChildren()
-        updated.replaceChildren()
+        repaintPrice()
         return
       }
-      updated.replaceChildren(indexTime(detail.index))
       const wallet = me()
       const listing = market?.listing ?? null
       const own = !!listing && listing.seller === wallet
@@ -543,7 +544,6 @@ export function openCoin(
         detailError = error
         status.className = "chip-status warn"
         setText(status, "Coin data unavailable")
-        actions.replaceChildren(errorBox(error, load))
         if (!detail) {
           price.replaceChildren(h("b", {}, "—"))
           chart.replaceChildren()
@@ -557,6 +557,7 @@ export function openCoin(
       if (!current() || !latest()) return
       const retryFocused = chart.contains(document.activeElement) && charted === "unavailable"
       detail = data
+      updated.replaceChildren(indexTime(data.index))
       detailError = null
       market = quote
       paintChart()

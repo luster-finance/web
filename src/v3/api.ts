@@ -92,6 +92,7 @@ export function freshness(index: IndexStatus) {
   if (index?.live)
     return {
       tone: "ok",
+      label: "Up to date",
       text: `Reading the indexer at slot ${index.indexedSlot?.toLocaleString("en-US") ?? "—"}`,
     }
   if (!index?.indexedAt && index?.lastError)

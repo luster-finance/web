@@ -373,14 +373,13 @@ export default async function market() {
     const { index } = snapshot
     if (!index.live) {
       fresh.className = "fresh"
+      fresh.removeAttribute("title")
       fresh.replaceChildren(indexTime(index))
       return
     }
-    const state = freshness(index)
-    const lost = !!index.live && wired && !feedUp
-    fresh.className =
-      "fresh " + (lost ? "pending" : state.tone) + (index.live && !lost ? " live" : "")
-    fresh.title = state.text
+    const lost = wired && !feedUp
+    fresh.className = lost ? "fresh pending" : "fresh ok live"
+    fresh.title = freshness(index).text
     setText(fresh, lost ? "Reconnecting…" : "Up to date")
   }
   // With the indexer, the page follows the live feed: stock, odds, expected value and recent pulls update

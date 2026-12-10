@@ -1,10 +1,13 @@
+import { BN } from "@anchor-lang/core"
 import { expect, test } from "@playwright/test"
-import { Connection, Keypair } from "@solana/web3.js"
+import { Connection, Keypair, PublicKey } from "@solana/web3.js"
 
 import { clusters } from "../src/catalog"
-import { paidInventoryAddress, program, programId } from "../src/contracts/coin-nft"
+import { inventoryClient, poolAddress, inventoryProgram } from "../src/contracts/inventory-draw"
+import { inventoryRoot } from "../src/inventory/root"
 import { quote } from "../worker/quote"
 import { displayTest } from "./display-worker"
+import { indexedCoin } from "./indexed-coin"
 import { injectWallet } from "./wallet"
 
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
@@ -79,7 +82,7 @@ test("changing the language reformats an existing Profile pull timestamp", async
   await page.addInitScript(
     ({ address, at }) => {
       localStorage.setItem(
-        "luster-v3:test:" + address,
+        "luster-inventory:test:" + address,
         JSON.stringify({ draws: [{ serial: 62, at }] }),
       )
     },
@@ -130,16 +133,24 @@ displayTest(
   "reopening the token ticket updates its currency and language without changing its quote",
   async ({ page, displayURL }) => {
     const rpc = clusters.devnet.rpc
-    const inventory = await program(new Connection(rpc)).coder.accounts.encode("inventory", {
-      available: 0x7f,
+    const inventory = await inventoryClient(new Connection(rpc)).coder.accounts.encode("pool", {
+      admin: PublicKey.default,
+      seeded: 100,
+      settled: 93,
+      root: Array.from(Buffer.from(inventoryRoot, "hex")),
+      available: new BN(127),
+      queue: [],
     })
+    // Anchor's account encoder uses a fixed scratch buffer. Append the Borsh Vec directly.
+    inventory.writeUInt32LE(93, inventory.length - 4)
+    const reservedPool = Buffer.concat([inventory, Buffer.alloc(93 * 32)])
     await page.route(rpc + "/**", async (route) => {
       const { id, params } = route.request().postDataJSON()
       const value =
-        params[0] === paidInventoryAddress.toBase58()
+        params[0] === poolAddress.toBase58()
           ? {
-              data: [inventory.toString("base64"), "base64"],
-              owner: programId.toBase58(),
+              data: [reservedPool.toString("base64"), "base64"],
+              owner: inventoryProgram.toBase58(),
               lamports: 1,
               executable: false,
               rentEpoch: 0,
@@ -156,7 +167,7 @@ displayTest(
     const dialog = page.locator("dialog[open]")
     await dialog.locator("input[value=usdc]").check({ force: true })
     await expect(dialog.locator(".pay-amount")).toContainText("USDC")
-    await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 32")
+    await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 100")
     const amount = await dialog.locator(".pay-amount").innerText()
     await page.keyboard.press("Escape")
     await page.locator(".pref-trigger").click()
@@ -166,9 +177,9 @@ displayTest(
     await expect(euro).toBeEnabled()
     await euro.click()
     await page.keyboard.press("Escape")
-    await expect(page.locator("#m-action button")).toHaveText("トークンで €2.50 支払う")
+    await expect(page.locator("#m-action button")).toHaveText("€2.50をトークンで支払う")
     await page.locator("#m-action button").click()
-    await expect(dialog.locator(".stock")).toHaveText("有料抽選の残り 7 / 32 回")
+    await expect(dialog.locator(".stock")).toHaveText("有料抽選は残り7回（全100回）")
     const price = "€2.50"
     await expect(dialog.locator("h2")).toContainText(price)
     await expect(dialog.locator(".quote-label")).toHaveText(`チケット1枚（${price}）の支払額`)
@@ -200,7 +211,7 @@ test("retired links retain the explicit language and signer when opening their s
 }) => {
   for (const [path, search, lang, body] of [
     ["/pay?lang=ja&signer=injected", "?pay=1&lang=ja&signer=injected", "ja", "トークンで"],
-    ["/coins/01?lang=ko", "?coin=01&lang=ko", "ko", "뽑기 참고가"],
+    ["/coins/01?lang=ko", "?coin=01&lang=ko", "ko", "증명"],
   ]) {
     await page.goto(path)
     expect(new URL(page.url()).search).toBe(search)
@@ -239,7 +250,101 @@ displayTest(
   },
 )
 
+test("mobile header labels fit their links without crowding the other controls", async ({
+  page,
+}) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const lang of ["ja", "zh-CN", "ko", "en"]) {
+      await page.goto("/?lang=" + lang)
+      await page.locator(".account button").waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const controls = page.locator(".bar :is(.brand, nav a, .pref-trigger, .account button)")
+      await expect(controls).toHaveCount(5)
+      const clearances = await controls.evaluateAll((els) => {
+        let previousRight = 0
+        return els.flatMap((el) => {
+          const { left, right } = el.getBoundingClientRect()
+          const space = [left - previousRight, document.documentElement.clientWidth - right]
+          previousRight = right
+          if (el.closest("nav")) {
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            const text = range.getBoundingClientRect()
+            space.push(text.left - left - 4, right - text.right - 4)
+          }
+          return space
+        })
+      })
+      expect(Math.min(...clearances), lang + " @ " + width).toBeGreaterThanOrEqual(-0.1)
+    }
+  }
+})
+
+test("the Japanese market fits at 360px before inventory is known", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.route(/\/inventory\?/, (route) =>
+    route.fulfill({ json: { index: { indexedAt: null, pool: null }, counts: {}, items: [] } }),
+  )
+  for (const path of ["/?lang=ja", "/?coin=79&lang=ja"]) {
+    await page.goto(path)
+    const stock = page.locator("#m-left")
+    await expect(stock).not.toHaveClass(/\bsk\b/)
+    await expect(stock).toContainText("残り")
+    if (path.includes("coin=")) await expect(page.getByRole("dialog")).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const bounds = await stock.evaluate((el) => {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      const column = el.parentElement!.getBoundingClientRect()
+      const price = el.parentElement!.nextElementSibling!.getBoundingClientRect()
+      const card = el.closest(".machine")!.getBoundingClientRect()
+      return {
+        page: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+        stockFits: text.getBoundingClientRect().right <= column.right + 1,
+        columnsFit:
+          column.left >= card.left && column.right <= price.left && price.right <= card.right,
+      }
+    })
+    expect(bounds.page).toBeLessThanOrEqual(bounds.viewport)
+    expect(bounds.stockFits).toBe(true)
+    expect(bounds.columnsFit).toBe(true)
+  }
+})
+
+test("each Japanese chart range keeps space around its full label", async ({ page }) => {
+  await indexedCoin(page)
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto("/?coin=79&lang=ja")
+    const chart = page.getByRole("figure")
+    await expect(chart.locator(".chart-ranges button")).toHaveText(["7日", "30日", "全期間"])
+    await page.evaluate(() => document.fonts.ready)
+    for (const button of await chart.locator(".chart-ranges button").all()) {
+      await button.click()
+      await expect(button).toHaveAttribute("aria-pressed", "true")
+      const layout = await button.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const text = document.createRange()
+        text.selectNodeContents(el)
+        const label = text.getBoundingClientRect()
+        const group = el.closest(".chart-ranges")!
+        return {
+          padding: Math.min(label.left - box.left, box.right - label.right),
+          lines: text.getClientRects().length,
+          fits: group.scrollWidth === group.clientWidth,
+        }
+      })
+      expect(layout.padding).toBeGreaterThanOrEqual(12)
+      expect(layout.lines).toBe(1)
+      expect(layout.fits).toBe(true)
+    }
+  }
+})
+
 test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
+  await indexedCoin(page)
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 })
     for (const locale of ["en", "ja", "zh-CN", "ko"]) {

@@ -1,0 +1,29 @@
+
+Running 2 tests using 1 worker
+
+(node:26430) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Before empty listing 1440 Total
+— Marketplace fee
+0.0000 SOL
+Buy disclosure at 1440px: closed/open height 265, CTA y 552.5
+Before open disclosure 1440 ▴ 20
+Before completion 1440 { x: 576, y: 401.75, width: 330, height: 64 } { x: 882, y: 379.5, width: 36, height: 36 } { x: 599.21875, y: 494.25, width: 241.546875, height: 19.5 }
+Before activity 1440 [
+  [ 'Lunares Twin Pillars #36', 265, 265 ],
+  [ 'Bought · Dec 10, 2026, 5:42 PM', 265, 265 ]
+]
+  ✓  1 [desktop-chromium] › e2e/market.localnet.spec.ts:830:3 › trade confirmations and profile cards at 1440px (10.9s)
+Before empty listing 390 Total
+— Marketplace fee
+0.0000 SOL
+Buy disclosure at 390px: closed/open height 257, CTA y 768
+Before open disclosure 390 ▴ 20
+Before completion 390 { x: 58, y: 617.25, width: 316, height: 64 } { x: 342, y: 599, width: 36, height: 36 } { x: 74.21875, y: 709.75, width: 241.546875, height: 19.5 }
+Before activity 390 [
+  [ 'Lunares Twin Pillars #36', 147, 182 ],
+  [ 'Bought · Dec 10, 2026, 5:42 PM', 147, 173 ]
+]
+  ✓  2 [desktop-chromium] › e2e/market.localnet.spec.ts:830:3 › trade confirmations and profile cards at 390px (9.8s)
+
+  2 passed (22.3s)

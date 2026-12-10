@@ -24,6 +24,14 @@ export async function ProfilePage() {
           <input type="radio" name="tab" value="coins" defaultChecked />
           {copy("Coins")}
         </label>
+        <label hidden>
+          <input type="radio" name="tab" value="listings" />
+          {copy("Listings")}
+        </label>
+        <label hidden>
+          <input type="radio" name="tab" value="offers" />
+          {copy("Offers")}
+        </label>
         <label>
           <input type="radio" name="tab" value="pulls" />
           {copy("Pulls")}
@@ -36,6 +44,7 @@ export async function ProfilePage() {
           ))}
         </ul>
       </section>
+      <section id="p-trades" className="tab-panel" aria-label="Your trades" />
       <section id="p-pulls" className="tab-panel" {...attrs({ "aria-label": "Your pulls" })}>
         <ul className="rows">
           {Array.from({ length: 3 }, (_, i) => (
@@ -43,6 +52,8 @@ export async function ProfilePage() {
           ))}
         </ul>
       </section>
+      <section id="p-listings" className="tab-panel" aria-label="Your listings" />
+      <section id="p-offers" className="tab-panel" aria-label="Your offers" />
     </div>
   )
 }

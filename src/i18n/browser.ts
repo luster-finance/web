@@ -40,7 +40,9 @@ export function updateDisplay() {
     for (const [attr, source] of Object.entries(pairs))
       el.setAttribute(attr, message(source, d.locale))
   }
-  for (const el of document.querySelectorAll<HTMLTimeElement>("time[datetime]"))
+  for (const el of document.querySelectorAll<HTMLTimeElement>(
+    "time[data-localized-time][datetime]",
+  ))
     el.textContent = timeLabel(el.dateTime)
   const iter = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let node = iter.nextNode(); node; node = iter.nextNode()) {

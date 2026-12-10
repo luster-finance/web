@@ -25,6 +25,6 @@
     ".cache/**",
     "next-env.d.ts",
     "src/contracts/idl/**",
-    "public/inventory/v3/**"
+    "public/inventory/**"
   ]
 }

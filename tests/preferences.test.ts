@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
+import { nftLabel } from "../src/gacha/intent"
 import { message, receiptAmount } from "../src/i18n/messages"
 import { preferences, fiat, locales } from "../src/i18n/preferences"
+import { freshness } from "../src/inventory/api"
 
 describe("display preferences", () => {
   test("visitor country determines currency independently from browser language", () => {
@@ -49,7 +51,42 @@ test("the liquidity verdict and chart change use their own translations", () => 
   const verdict =
     "Solana pools hold about $10M and traded about $3M in 24h. A payment this size barely moves the price."
   expect(message(verdict, "ja")).toBe(
-    "Solana プールの流動性は約$10M、24時間取引高は約$3Mです。この支払いによる価格への影響は軽微です。",
+    "Solanaで交換に使える資金は約$10M、過去24時間の取引額は約$3Mです。この支払額が価格に与える影響は小さいと見込まれます。",
   )
   expect(message("+5% in 30d", "ja")).toBe(message("30d", "ja") + "間で +5%")
+})
+
+test("paid draw results and delayed ownership history keep their localized labels", () => {
+  const status = freshness({
+    indexedSlot: 123,
+    indexedAt: 1,
+    ageMs: 600_000,
+    backlog: 0,
+    scanning: false,
+    historyError: "RPC HTTP 403",
+    lastError: null,
+    lastErrorAt: null,
+    running: false,
+    pool: null,
+  }).text
+  for (const [locale, paid, delayed] of [
+    [
+      "ja",
+      "有料チケット · NFT #12",
+      "保有者の取得：スロット 123、10分前 · 履歴の取得を一時停止（RPCが接続を拒否）",
+    ],
+    [
+      "zh-CN",
+      "付费票 · NFT #12",
+      "持有人读取于槽位 123，10 分钟前 · 历史记录暂停更新（RPC 拒绝了连接）",
+    ],
+    [
+      "ko",
+      "유료 티켓 · NFT #12",
+      "소유자 조회: 슬롯 123, 10분 전 · 기록 업데이트 일시 중지(RPC가 연결을 거부함)",
+    ],
+  ] as const) {
+    expect(message(`Paid ticket · NFT ${nftLabel(12)}`, locale)).toBe(paid)
+    expect(message(status, locale)).toBe(delayed)
+  }
 })

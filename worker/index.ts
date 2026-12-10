@@ -38,7 +38,7 @@ export function config(env: PayEnv) {
   return {
     ticketJpy,
     signer,
-    programId: env.PAID_PROGRAM_ID || null,
+    programId: env.INVENTORY_PROGRAM_ID || null,
     recipient: env.QUOTE_RECIPIENT || null,
     source: env.COINGECKO_PLAN === "mock" ? "mock" : "coingecko",
     problems,

@@ -1,4 +1,4 @@
-// The first Edition V3 draw on Solana Devnet, as recorded in luster-finance/contracts
+// The first Demo Collection draw on Solana Devnet, as recorded in luster-finance/contracts
 // client/inventory-first-draw.json. Used only by the development preview of the reveal (`/draw?preview=reveal`).
 export const recordedDraw = {
   serial: 10,

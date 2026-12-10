@@ -1,0 +1,35 @@
+$ playwright test market.localnet --project=desktop-chromium
+
+Running 18 tests using 1 worker
+
+(node:81284) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [desktop-chromium] › e2e/market.localnet.spec.ts:150:1 › Market and Profile read the indexer and follow the live feed (33ms)
+  ✓   2 [desktop-chromium] › e2e/market.localnet.spec.ts:168:1 › a listing reaches another visitor's Market over SSE, and the detail charts real sales (1.6s)
+  ✓   3 [desktop-chromium] › e2e/market.localnet.spec.ts:201:1 › buy now shows the split before signing and settles it exactly (1.3s)
+  ✓   4 [desktop-chromium] › e2e/market.localnet.spec.ts:249:1 › an offer is made, reaches the holder live and is accepted (2.3s)
+  ✓   5 [desktop-chromium] › e2e/market.localnet.spec.ts:284:1 › a listing is repriced and delisted, and an offer is cancelled with a full refund (5.0s)
+  ✓   6 [desktop-chromium] › e2e/market.localnet.spec.ts:326:1 › a fee change after the dialog opened asks the seller again and never lowers their minimum (4.6s)
+  ✓   7 [desktop-chromium] › e2e/market.localnet.spec.ts:391:1 › while trading is paused the seller still delists and the bidder still cancels (4.4s)
+  ✓   8 [desktop-chromium] › e2e/market.localnet.spec.ts:429:1 › after expiry the coin and the SOL stay in escrow until the page takes them back (18.2s)
+  ✓   9 [desktop-chromium] › e2e/market.localnet.spec.ts:473:1 › a rejected signature sends nothing and says so (542ms)
+SSE latency over 10 changes: median 280 ms, max 782 ms
+  ✓  10 [desktop-chromium] › e2e/market.localnet.spec.ts:493:1 › a confirmed change reaches an open page within a second (5.2s)
+  ✓  11 [desktop-chromium] › e2e/market.localnet.spec.ts:532:1 › the feed resumes after the connection drops and replays what was missed (4.4s)
+  ✓  12 [desktop-chromium] › e2e/market.localnet.spec.ts:586:1 › a signed-out visitor who starts a trade signs in and returns to the coin (470ms)
+CLS (trading on) / 390px: 0.0000
+CLS (trading on) /?coin=14 390px: 0.0000
+CLS (trading on) /profile 390px: 0.0000
+  ✓  13 [desktop-chromium] › e2e/market.localnet.spec.ts:606:3 › with trading on, the pages load without layout shift on a phone (22.4s)
+CLS (trading on) / 1440px: 0.0002
+CLS (trading on) /?coin=14 1440px: 0.0002
+CLS (trading on) /profile 1440px: 0.0000
+  ✓  14 [desktop-chromium] › e2e/market.localnet.spec.ts:606:3 › with trading on, the pages load without layout shift on a desktop (22.8s)
+  ✓  15 [desktop-chromium] › e2e/market.localnet.spec.ts:624:1 › phone layouts of the trading views (1.5s)
+  ✓  16 [desktop-chromium] › e2e/market.localnet.spec.ts:702:1 › trade dialog states, worst-case amounts, keyboard focus and phone rows (5.6s)
+Buy disclosure at 1440px: closed/open height 265, CTA y 552.5
+  ✓  17 [desktop-chromium] › e2e/market.localnet.spec.ts:830:3 › trade confirmations and profile cards at 1440px (11.0s)
+Buy disclosure at 390px: closed/open height 257, CTA y 768
+  ✓  18 [desktop-chromium] › e2e/market.localnet.spec.ts:830:3 › trade confirmations and profile cards at 390px (10.0s)
+
+  18 passed (2.0m)

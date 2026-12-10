@@ -1,6 +1,6 @@
 import { message } from "./i18n/messages"
 import { locales, type Locale } from "./i18n/preferences"
-import { ORIGIN, SIZE } from "./inventory/v3"
+import { ORIGIN, SIZE } from "./inventory/metadata"
 
 // The site has two pages. Every earlier address answers with a permanent redirect to one of them.
 export type PageId = "market" | "profile"

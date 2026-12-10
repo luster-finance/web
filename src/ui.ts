@@ -1,3 +1,4 @@
+import { explorerUrl } from "./chain.ts"
 import { textNode, timeLabel } from "./i18n/browser"
 import { message } from "./i18n/messages"
 type Child = Node | string | number | null | undefined | false | Child[]
@@ -64,8 +65,7 @@ export const ext = (href: string, text: string, cls = "ext") =>
     h("span", { className: "sr-only" }, " (opens in a new tab)"),
     h("span", { ariaHidden: "true" }, " ↗"),
   )
-export const explorer = (kind: string, value: string, cluster = "devnet") =>
-  `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}?cluster=${cluster}`
+export const explorer = (kind: "address" | "tx", value: string) => explorerUrl(kind, value)
 export const pad2 = (n?: number) => String(n).padStart(2, "0")
 export const number = (n: number) => new Intl.NumberFormat("en-US").format(n)
 export function ago(ms: number | null) {
@@ -75,10 +75,25 @@ export function ago(ms: number | null) {
   const m = Math.round(s / 60)
   return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
 }
+export const when = (seconds: number | null) =>
+  seconds
+    ? new Date(seconds * 1000).toLocaleString(document.documentElement.lang, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : ""
+/** "3 d left" for a Unix time in seconds; "expired" once it has passed. */
+export function timeLeft(seconds: number, now = Date.now()) {
+  const left = seconds - now / 1000
+  if (left <= 0) return "expired"
+  if (left < 3600) return `${Math.max(1, Math.round(left / 60))} min left`
+  if (left < 86_400) return `${Math.round(left / 3600)} h left`
+  return `${Math.round(left / 86_400)} d left`
+}
 export function timeElement(seconds: number | null) {
   if (seconds == null) return h("time", {})
   const dateTime = new Date(seconds * 1000).toISOString()
-  return h("time", { dateTime }, timeLabel(dateTime))
+  return h("time", { dateTime, dataset: { localizedTime: "" } }, timeLabel(dateTime))
 }
 export const status = (label: string, tone = "") =>
   h("span", { className: "label-status " + tone }, label)

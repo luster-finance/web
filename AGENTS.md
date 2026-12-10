@@ -8,11 +8,11 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 - `bun run dev` で開発サーバーを起動する。`bun run format` で整形し、変更後に `bun run check` を通す。
 - pre-commit は format、lint、typecheck を順に実行し、pre-push は単体テストを実行する。フックの再設定は `bun run prepare`。
 - ページと API の変更はローカルの Workers で確認する。`bun run deploy:dry` で配布物を作り、`bun run start` で開く。Chromium の確認手順は [README](README.md#commands) にある。
-- ウォレットの署名・再試行・受領記録を変えたら単体テストと Devnet 用の Playwright テスト（`v3-draw.devnet`・`pay.devnet`）で確認する。共有 Devnet の抽選や本番へのデプロイは明示依頼がある場合だけ実行する。
+- ウォレットの署名・再試行・受領記録を変えたら単体テストと Devnet 用の Playwright テスト（`inventory-draw.devnet`・`pay.devnet`）で確認する。共有 Devnet の抽選や本番へのデプロイは明示依頼がある場合だけ実行する。
 
 ## ソースと文書の更新
 
-- アプリ、スクリプト、テストは TypeScript で書く。公開済みの V3 メタデータは [公開仕様](docs/inventory-v3.md) に従う。
+- アプリ、スクリプト、テストは TypeScript で書く。公開済みの 在庫メタデータは [公開仕様](docs/inventory.md) に従う。
 - パスやモジュールを移動したら配置表、実行環境や bindings を変えたら技術文書、利用コマンドを変えたら README を同じ変更で更新する。
 - Worker の署名鍵と CoinGecko API キーは Worker の bindings だけで読む。ブラウザと Worker が共有するコードは `src/pay/` に置く。
 - contracts のプログラムと IDL を更新するときはクライアント、アドレス、照合テストを一緒に確認する。署名前のメッセージ照合と request ID の保存・再試行を維持する。

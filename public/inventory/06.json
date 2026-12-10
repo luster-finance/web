@@ -1,0 +1,59 @@
+{
+  "name": "Iraklia Owl #06",
+  "symbol": "LDEMO",
+  "description": "Iraklia Owl #06 is a fictional silver tetradrachm in the Classical Greek style, credited to the imaginary Iraklia mint. It is entry 6 of 100 in Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/owl.webp",
+  "external_url": "https://testnet.luster.finance/coins/06",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 6
+    },
+    {
+      "trait_type": "Edition",
+      "value": "Demo"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Owl"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Iraklia Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Classical Greek style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "5th century BC style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Tetradrachm"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Owl with olive sprig"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/owl.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

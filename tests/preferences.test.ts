@@ -1,0 +1,29 @@
+import { describe, expect, test } from "bun:test"
+
+import { preferences, fiat } from "../src/i18n/preferences"
+
+describe("display preferences", () => {
+  test("visitor country determines currency independently from browser language", () => {
+    expect(preferences("de;q=1,ja;q=0.9,ko;q=0.2", "DE", "")).toEqual({
+      locale: "ja",
+      currency: "EUR",
+    })
+    expect(preferences("ko-KR", "US", "luster_currency=CNY")).toEqual({
+      locale: "ko",
+      currency: "CNY",
+    })
+    expect(preferences("zh-CN", "KR", "luster_locale=en")).toEqual({
+      locale: "en",
+      currency: "KRW",
+    })
+    expect(preferences("de;q=0,fr", null, "luster_locale=bad")).toEqual({
+      locale: "en",
+      currency: "USD",
+    })
+    expect(preferences("ja-JP", null, "")).toEqual({ locale: "ja", currency: "JPY" })
+  })
+  test("a missing rate never relabels the original amount", () => {
+    expect(fiat(500, "JPY", { locale: "en", currency: "USD" }, null)).toBe("¥500")
+    expect(fiat(500, "JPY", { locale: "en", currency: "USD" }, { USD: 1, JPY: 150 })).toBe("$3.33")
+  })
+})

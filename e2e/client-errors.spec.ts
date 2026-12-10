@@ -1,4 +1,10 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping"
 import { expect, test } from "@playwright/test"
+
+import { chunkPath, releaseId } from "../src/client-errors/event"
 
 // Replay old client assets on the current preview origin, including its current ingest route.
 const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
@@ -113,6 +119,20 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect(script.status()).toBe(200)
       expect(await script.text()).not.toMatch(/\/\/[#@] sourceMappingURL=/)
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
+      if (new URL(url).hostname === "127.0.0.1" || new URL(url).hostname === "localhost") {
+        expect(releaseId.test(event.release) && chunkPath.test(frame.filename)).toBe(true)
+        const map = new TraceMap(
+          readFileSync(
+            join(".wrangler/client-errors", event.release, frame.filename + ".map"),
+            "utf8",
+          ),
+        )
+        const point = originalPositionFor(map, { line: frame.lineno, column: frame.colno - 1 })
+        const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
+        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll: true })"))
+        expect(point.source).toMatch(/(?:^|\/)src\/i18n\/switcher\.tsx$/)
+        expect([point.line, point.column]).toEqual([line + 1, lines[line].indexOf("focus")])
+      }
     }
     expect(body).not.toContain("/api/client-errors")
     await testInfo.attach(kind, {

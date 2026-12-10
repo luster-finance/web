@@ -11,29 +11,33 @@ export function clientErrorMaps(release: string): Plugin {
     apply: "build",
     applyToEnvironment: (environment) => environment.name === "client",
     enforce: "post",
-    generateBundle(_options, bundle) {
-      const staging = resolve(".wrangler/client-errors", release)
-      const chunks: string[] = []
-      for (const [filename, output] of Object.entries(bundle)) {
-        if (!filename.endsWith(".map")) continue
-        const chunk = filename.slice(0, -4)
-        if (
-          output.type !== "asset" ||
-          !chunkPath.test("/" + chunk) ||
-          bundle[chunk]?.type !== "chunk"
+    generateBundle: {
+      // Vite adjusts positions when its import-analysis hook prepends preload dependencies.
+      order: "post",
+      handler(_options, bundle) {
+        const staging = resolve(".wrangler/client-errors", release)
+        const chunks: string[] = []
+        for (const [filename, output] of Object.entries(bundle)) {
+          if (!filename.endsWith(".map")) continue
+          const chunk = filename.slice(0, -4)
+          if (
+            output.type !== "asset" ||
+            !chunkPath.test("/" + chunk) ||
+            bundle[chunk]?.type !== "chunk"
+          )
+            throw Error("Unexpected client map: " + filename)
+          const target = join(staging, filename)
+          mkdirSync(dirname(target), { recursive: true })
+          writeFileSync(target, output.source)
+          delete bundle[filename]
+          chunks.push(chunk)
+        }
+        if (!chunks.length) throw Error("No browser maps generated")
+        writeFileSync(
+          resolve(".wrangler/client-errors/build.json"),
+          JSON.stringify({ release, chunks }),
         )
-          throw Error("Unexpected client map: " + filename)
-        const target = join(staging, filename)
-        mkdirSync(dirname(target), { recursive: true })
-        writeFileSync(target, output.source)
-        delete bundle[filename]
-        chunks.push(chunk)
-      }
-      if (!chunks.length) throw Error("No browser maps generated")
-      writeFileSync(
-        resolve(".wrangler/client-errors/build.json"),
-        JSON.stringify({ release, chunks }),
-      )
+      },
     },
     writeBundle({ dir }) {
       if (

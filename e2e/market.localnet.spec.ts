@@ -143,6 +143,15 @@ async function profile(page: Page, tab: "Listings" | "Offers") {
   await profileTab(page, tab).click()
 }
 
+function receiptSignature(url: URL, rpc: string) {
+  expect(url.origin).toBe("https://explorer.solana.com")
+  const signature = url.pathname.split("/").at(-1)!
+  expect(url.pathname).toBe("/tx/" + signature)
+  expect(url.searchParams.get("cluster")).toBe("custom")
+  expect(url.searchParams.get("customUrl")).toBe(rpc)
+  return signature
+}
+
 // Follow the receipt into the validator, then reopen both pages after the indexer has caught up.
 async function checkReceipt(
   dialog: Locator,
@@ -155,8 +164,7 @@ async function checkReceipt(
   const link = dialog.getByRole("link", { name: /View transaction/ })
   await expect(link).toBeVisible()
   const url = new URL((await link.getAttribute("href"))!)
-  expect(url.searchParams.get("customUrl")).toBe(state.rpc)
-  const signature = url.pathname.split("/").at(-1)!
+  const signature = receiptSignature(url, state.rpc)
   const tx = await connection.getParsedTransaction(signature, {
     commitment: "confirmed",
     maxSupportedTransactionVersion: 0,
@@ -271,11 +279,10 @@ async function cancelAndCheckRefund(dialog: Locator, serial: number, escrowed: n
   expect(refund).toBeGreaterThan(200_000_000)
   await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
   await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
-  const signature = new URL(
+  const url = new URL(
     (await dialog.getByRole("link", { name: /View transaction/ }).getAttribute("href"))!,
-  ).pathname
-    .split("/")
-    .at(-1)!
+  )
+  const signature = receiptSignature(url, state.rpc)
   const settled = await connection.getTransaction(signature, {
     commitment: "confirmed",
     maxSupportedTransactionVersion: 0,

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs"
 
 import { expect, type Page } from "@playwright/test"
 
+import { validId } from "../src/analytics/events"
+
 const previewFrame = process.env.FRAME_PREVIEW_URL
 if (
   previewFrame &&
@@ -10,6 +12,12 @@ if (
   throw Error("Expected a fixed dedicated frame preview")
 export const frameOrigin = previewFrame ?? "https://luster-frame.invalid"
 export const fakeId = "G-ABCDEFGHIJ"
+export const offlineTagId = process.env.GA4_OFFLINE_TAG_ID ?? fakeId
+if (
+  !validId(offlineTagId) ||
+  (offlineTagId !== fakeId && (process.env.CI || !process.env.GA4_TAG_FILE))
+)
+  throw Error("Use an ID-matched local tag file in a non-CI browser fixture")
 const markers = [
   "private@example.invalid",
   "walletFixtureSecret",
@@ -47,6 +55,7 @@ export async function capture(
   real = false,
   rpc?: string,
 ) {
+  let collectRequests = 0
   const names: string[] = [],
     operations: string[] = [],
     tags: string[] = [],
@@ -162,6 +171,7 @@ export async function capture(
       ["www.google-analytics.com", "region1.google-analytics.com"].includes(url.hostname) &&
       url.pathname === "/g/collect"
     ) {
+      collectRequests++
       if (headers.referer) leaks.push("collect referer")
       if (real) {
         for (const line of body.split(/\r?\n/)) {
@@ -169,6 +179,7 @@ export async function capture(
           const name = params.get("en")
           if (name) {
             names.push(name)
+            if (params.get("tid") !== id) leaks.push("wrong measurement destination")
             if (params.has("ep.operation"))
               operations.push(
                 [name, params.get("ep.operation"), params.get("ep.transaction_mode")].join("/"),
@@ -198,5 +209,14 @@ export async function capture(
       await route.abort()
     }
   })
-  return { names, operations, tags, leaks, unexpected }
+  return {
+    names,
+    operations,
+    tags,
+    leaks,
+    unexpected,
+    get collectRequests() {
+      return collectRequests
+    },
+  }
 }

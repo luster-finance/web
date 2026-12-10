@@ -1,10 +1,11 @@
+import { chain } from "../chain.ts"
+import { prizeOf } from "../gacha/prizes.ts"
+import { NOT_SET, valueText } from "../gacha/values.ts"
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders. With the
 // indexer configured the page follows the live feed, and with trading on it adds the wallet's listings, the
 // offers it made and received, and its trade history.
-import { chain } from "../chain.ts"
-import { prizeOf } from "../gacha/prizes.ts"
-import { NOT_SET, valueText } from "../gacha/values.ts"
+import { display, setText } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { walletMarket } from "../market/api.ts"
@@ -30,13 +31,14 @@ const TRADE: Record<ActivityView["kind"], (role: ActivityView["role"]) => string
 
 type Pull = { serial: number; name?: string; requestSig?: string; settleSig?: string; at?: number }
 
-const cardDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-})
+const cardDate = () =>
+  new Intl.DateTimeFormat(display().locale, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
 
 async function solBalance(address: string) {
   try {
@@ -164,9 +166,9 @@ export default function profile() {
               const button = event.currentTarget as HTMLElement
               try {
                 await navigator.clipboard.writeText(wallet.address)
-                button.textContent = "Copied"
+                setText(button, "Copied")
               } catch {
-                button.textContent = "Copy failed"
+                setText(button, "Copy failed")
               }
             },
           },
@@ -194,7 +196,7 @@ export default function profile() {
               {},
               coinCell(
                 pull.serial,
-                pull.at ? cardDate.format(pull.at) : "Drawn",
+                pull.at ? cardDate().format(pull.at) : "Drawn",
                 pull.at ? when(Math.round(pull.at / 1000)) : undefined,
               ),
               pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
@@ -275,7 +277,7 @@ export default function profile() {
     for (const label of document.querySelectorAll<HTMLElement>(".profile .tabs label[hidden]"))
       label.hidden = false
     const pulls = document.querySelector(".profile .tabs input[value=pulls] + span")
-    if (pulls) pulls.textContent = "Activity"
+    if (pulls) setText(pulls, "Activity")
   }
   function showTrading(wallet: string) {
     const data = trading
@@ -383,7 +385,7 @@ export default function profile() {
                   ? coinCell(
                       a.serial,
                       TRADE[a.kind](a.role) +
-                        (a.time ? " · " + cardDate.format(a.time * 1000) : ""),
+                        (a.time ? " · " + cardDate().format(a.time * 1000) : ""),
                       a.time ? when(a.time) : undefined,
                     )
                   : h("span", { className: "grow" }, TRADE[a.kind](a.role)),

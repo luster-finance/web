@@ -1,3 +1,5 @@
+import { message } from "./i18n/messages"
+import { locales, type Locale } from "./i18n/preferences"
 import { ORIGIN, SIZE } from "./inventory/v3"
 
 // The site has two pages. Every earlier address answers with a permanent redirect to one of them.
@@ -42,15 +44,29 @@ export function redirectTarget(pathname: string): string | null {
 }
 
 const image = ORIGIN + "/images/devnet-social.jpg"
-export function metadataFor(path: PagePath | null) {
+export function metadataFor(path: PagePath | null, locale: Locale = "en") {
   const page = path ? pages[path] : null
-  const title = page?.title ?? "Page not found · Luster Devnet"
-  const description = page?.description ?? "This page does not exist on the Luster Devnet demo."
-  const canonical = ORIGIN + (path ?? "/")
+  const title = message(page?.title ?? "Page not found · Luster Devnet", locale)
+  const description = message(
+    page?.description ?? "This page does not exist on the Luster Devnet demo.",
+    locale,
+  )
+  const base = ORIGIN + (path ?? "/")
+  const canonical = locale === "en" ? base : base + "?lang=" + locale
   return {
     title,
     description,
-    ...(page ? { alternates: { canonical } } : {}),
+    ...(page
+      ? {
+          alternates: {
+            canonical,
+            languages: {
+              ...Object.fromEntries(locales.map((l) => [l, base + "?lang=" + l])),
+              "x-default": base,
+            },
+          },
+        }
+      : {}),
     robots: { index: !!page, follow: true },
     openGraph: {
       type: "website",

@@ -1,5 +1,8 @@
 import type { ReactNode } from "react"
 
+import { labels } from "../i18n/labels"
+import { requestDisplay } from "../i18n/server"
+
 import "../style.css"
 
 export const metadata = {
@@ -12,9 +15,11 @@ export const metadata = {
   },
 }
 export const viewport = { viewportFit: "cover", themeColor: "#f6f4ee" }
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const d = await requestDisplay()
+  const { copy } = labels(d)
   return (
-    <html lang="en">
+    <html lang={d.locale} data-currency={d.currency} data-rates={JSON.stringify(d.rates)}>
       <head>
         <link
           rel="preload"
@@ -33,10 +38,10 @@ export default function Layout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <a className="skip" href="#content">
-          Skip to content
+          {copy("Skip to content")}
         </a>
         {children}
-        <noscript>This demo needs JavaScript.</noscript>
+        <noscript>{copy("This demo needs JavaScript.")}</noscript>
       </body>
     </html>
   )

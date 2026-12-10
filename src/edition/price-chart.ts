@@ -1,3 +1,4 @@
+import { displayYen, setText } from "../i18n/browser"
 // The price chart of the coin detail: one step line (a price holds until the next sale), the gacha's declared
 // value as a dashed reference, range toggles and a crosshair that reads out the price under the pointer.
 import {
@@ -20,7 +21,8 @@ const signed = (change: number) =>
 export const chartSkeleton = () => h("div", { className: "chart sk", ariaHidden: "true" })
 
 export function priceChart(history: PriceHistory, now = Date.now()) {
-  const yen = (value: number) => money(value, history.currency)
+  const yen = (value: number) =>
+    history.currency === "JPY" ? displayYen(value) : money(value, history.currency)
   const declared = history.declared
   let range: RangeId = "30d"
   const price = h("b", {}),
@@ -61,7 +63,7 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     const stats = summarize(points)
     if (!stats) {
       price.textContent = declared == null ? "—" : yen(declared)
-      note.textContent = declared == null ? "No sales yet" : "gacha value · no sales yet"
+      setText(note, declared == null ? "No sales yet" : "gacha value · no sales yet")
       plot.replaceChildren(
         declared == null
           ? h("p", { className: "chart-empty" }, "The first sale starts the chart.")

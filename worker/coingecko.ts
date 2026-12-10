@@ -86,6 +86,16 @@ export function coingeckoClient(
 
   return {
     plan,
+    async displayRates() {
+      const body = await get<{ bitcoin?: Record<string, number> }>(
+        "/simple/price?ids=bitcoin&vs_currencies=usd,jpy,eur,cny,krw",
+      )
+      return Object.fromEntries(
+        Object.entries(body.bitcoin ?? {})
+          .filter(([, n]) => Number.isFinite(n) && n > 0)
+          .map(([k, n]) => [k.toUpperCase(), n]),
+      )
+    },
     // Aggregated market price in JPY and USD (CoinGecko /simple/price).
     async marketPrice(coingeckoId: string) {
       const body = await get<Market>(

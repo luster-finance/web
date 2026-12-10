@@ -31,7 +31,12 @@ export function preferences(header: string, country: string | null, cookies: str
     .map(({ tag }) => locales.find((l) => l.split("-")[0] === tag.language))
     .find(Boolean)
   const region =
-    country && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : languages[0]?.tag.region
+    country && /^[A-Z]{2}$/.test(country) && country !== "XX"
+      ? country
+      : (languages[0]?.tag.region ??
+        ({ ja: "JP", zh: "CN", ko: "KR" } as Record<string, string>)[
+          languages[0]?.tag.language ?? ""
+        ])
   const regional =
     region === "JP"
       ? "JPY"

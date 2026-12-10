@@ -34,6 +34,14 @@ type DrawStore = {
   intent?: DrawIntent
   draws: (DrawResult & { indexedSlot: number; at: number })[]
 }
+import { Buffer } from "buffer"
+
+import { decodeAsset } from "../../worker/v3/decode.ts"
+import { chain } from "../chain.ts"
+import { formatRange, formatValue, machineOdds, type MachineOdds } from "../gacha/machine-odds.ts"
+import { percent, poolOdds, type DesignId, type PoolOdds } from "../gacha/prizes.ts"
+import { recordedDraw } from "../gacha/recorded-draw.ts"
+import { NOT_SET } from "../gacha/values.ts"
 // Market: the draw panel, the prize pool and recent pulls. The page itself is server-rendered
 // (src/market-page.tsx); this module fills its placeholders and runs the draw.
 // Edition V3 draw: one of the 100 pre-minted coins leaves escrow for your wallet.
@@ -42,14 +50,7 @@ type DrawStore = {
 //                 the queue head with your signature until your own receipt has a serial.
 //   3. verify   — the page re-derives the serial from ORAO's output, checks the asset's on-chain owner,
 //                 and waits for the index to show the transfer, so Market and Profile agree.
-import { Buffer } from "buffer"
-
-import { decodeAsset } from "../../worker/v3/decode.ts"
-import { chain } from "../chain.ts"
-import { formatRange, formatValue, machineOdds, type MachineOdds } from "../gacha/machine-odds.ts"
-import { percent, poolOdds, yen, type DesignId, type PoolOdds } from "../gacha/prizes.ts"
-import { recordedDraw } from "../gacha/recorded-draw.ts"
-import { NOT_SET } from "../gacha/values.ts"
+import { setText, displayYen } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, onLiveStatus, soon } from "../live/feed.ts"
 import { overview } from "../market/api.ts"
@@ -101,7 +102,7 @@ const slot = <T extends HTMLElement = HTMLElement>(id: string) => {
 // Puts a value into a placeholder of the same size.
 const fill = (node: Element | null | undefined, text: string) => {
   if (!node) return
-  node.textContent = text
+  setText(node, text)
   node.classList.remove("sk")
 }
 
@@ -115,6 +116,10 @@ export default async function market() {
   const idle = [...stageBox.children]
   const tickets = [...document.querySelectorAll<HTMLInputElement>("input[name=ticket]")]
 
+  document.addEventListener("luster-display", () => {
+    paint()
+    render()
+  })
   let snapshot: Inventory | null = null,
     odds: PoolOdds | null = null,
     published: MachineOdds | null = null,
@@ -261,7 +266,7 @@ export default async function market() {
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
     if (published) return paintPublished(published)
-    fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
+    fill(evBox, odds?.expectedJpy == null ? "—" : displayYen(odds.expectedJpy))
     fill(leftBox, odds ? `${odds.left} of ${odds.size} coins left` : "Pool not read yet")
     for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
       const tier = odds?.tiers.find((t) => t.id === row.dataset.rate)
@@ -287,7 +292,7 @@ export default async function market() {
   // the machine does not declare reads "Not set".
   function paintPublished(m: MachineOdds) {
     const text = (el: Element | null, value: string) => {
-      if (el && el.textContent !== value) el.textContent = value
+      if (el && el.textContent !== value) setText(el, value)
     }
     fill(evBox, m.expected == null || !m.currency ? NOT_SET : formatValue(m.expected, m.currency))
     fill(leftBox, `${m.left} of ${m.size} coins left`)
@@ -371,13 +376,16 @@ export default async function market() {
     fresh.className =
       "fresh " + (lost ? "pending" : state.tone) + (index.live && !lost ? " live" : "")
     fresh.title = state.text
-    fresh.textContent = index.live
-      ? lost
-        ? "Reconnecting…"
-        : "Up to date"
-      : !index.indexedAt
-        ? "Not indexed yet"
-        : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
+    setText(
+      fresh,
+      index.live
+        ? lost
+          ? "Reconnecting…"
+          : "Up to date"
+        : !index.indexedAt
+          ? "Not indexed yet"
+          : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs),
+    )
   }
   // With the indexer, the page follows the live feed: stock, odds, expected value and recent pulls update
   // when a draw lands, floors when a listing or a sale does. A rollback or a feed reset re-reads everything.
@@ -452,7 +460,7 @@ export default async function market() {
   // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
   async function openPay() {
     openSheet("Pay with a token", [
-      h("h2", {}, "Pay ¥500 with any token"),
+      h("h2", {}, `Pay ${displayYen(500)} with any token`),
       h(
         "p",
         { className: "fine" },
@@ -510,7 +518,7 @@ export default async function market() {
       lines.push(h("p", {}, "Showing the weighted machine’s published odds."))
       for (const input of tickets) input.disabled = true
     } else if (paying) {
-      button = cta("Pay ¥500 with a token", { onclick: () => void openPay() })
+      button = cta(`Pay ${displayYen(500)} with a token`, { onclick: () => void openPay() })
       lines.push(h("p", {}, "SOL, USDC and more at the live CoinGecko rate."))
     } else if (!s.ready) button = cta("Loading…", { disabled: true })
     else if (!s.authenticated) {

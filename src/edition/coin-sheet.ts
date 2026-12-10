@@ -5,8 +5,9 @@
 // What is known without a request (name, tier, traits) renders at once. What the index must answer (holder,
 // proof, activity) and the market (listing, offers, sales) arrive into placeholders of the final size. With the
 // indexer configured the sheet follows the live feed: a sale, a listing or an offer shows without a reload.
-import { designOf, prizeOf, yen } from "../gacha/prizes.ts"
+import { designOf, prizeOf } from "../gacha/prizes.ts"
 import { publishedValue } from "../gacha/values.ts"
+import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { coinMarket } from "../market/api.ts"
@@ -309,7 +310,7 @@ export function openCoin(
             }
           : holder(detail.asset, wallet)
       status.className = "chip-status " + state.tone
-      status.textContent = state.text
+      setText(status, state.text)
       const last = market?.sales[0]
       price.replaceChildren(
         ...(open
@@ -478,13 +479,14 @@ export function openCoin(
           if (!current() || !latest()) return
           failed = error
           status.className = "chip-status warn"
-          status.textContent = "Coin data unavailable"
+          setText(status,"Coin data unavailable")
           actions.replaceChildren(errorBox(error, load))
           if (!detail) {
             price.replaceChildren()
             chart.replaceChildren(h("p", { className: "muted" }, "Price history unavailable."))
             charted = ""
           }
+
           show(tab)
         })
     }

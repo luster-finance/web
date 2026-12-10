@@ -63,6 +63,7 @@ function costs(price: bigint, terms: Quote, minus = true) {
   return { split: s, lines }
 }
 
+import { setText, textNode } from "../i18n/browser"
 function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   if (document.querySelector("dialog.sheet.narrow[open]")) return
   const coin = coinOf(view.serial)
@@ -114,7 +115,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     toggle.onclick = () => {
       const expanded = toggle.getAttribute("aria-expanded") !== "true"
       toggle.setAttribute("aria-expanded", String(expanded))
-      toggle.textContent = expanded ? "Hide fees" : "Includes fees"
+      setText(toggle, expanded ? "Hide fees" : "Includes fees")
       paint()
     }
   }
@@ -225,10 +226,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     if (feeToggle) feeToggle.parentElement!.hidden = !!notice && notice.tone !== "warn"
     button.disabled = busy || !terms || (!spec.whilePaused && terms.paused) || !p
     button.classList.toggle("loading", busy)
-    if (!busy)
-      button.replaceChildren(
-        notice?.pending ? "Check transaction" : failed ? "Try again" : spec.cta(p),
-      )
+    if (!busy) setText(button,notice?.pending ? "Check transaction" : failed ? "Try again" : spec.cta(p))
     if (input) input.disabled = busy
     for (const chip of dayChips) chip.disabled = busy
   }
@@ -256,7 +254,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         (stage) => {
           button.replaceChildren(
             h("span", { className: "spinner", ariaHidden: "true" }),
-            STAGES[stage],
+            textNode(STAGES[stage]),
           )
         },
         terms,

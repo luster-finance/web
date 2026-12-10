@@ -1,9 +1,11 @@
+import { requestDisplay } from "../i18n/server"
 import { MarketPage } from "../market-page"
 import { metadataFor } from "../routes"
 import { Site } from "../site"
-
-export const metadata = metadataFor("/")
-export default function Page() {
+export async function generateMetadata() {
+  return metadataFor("/", (await requestDisplay()).locale)
+}
+export default async function Page() {
   return (
     <Site path="/">
       <script type="application/ld+json">
@@ -12,7 +14,7 @@ export default function Page() {
           "@type": "WebSite",
           name: "Luster Devnet demo",
           url: "https://testnet.luster.finance/",
-          inLanguage: "en",
+          inLanguage: (await requestDisplay()).locale,
         })}
       </script>
       <MarketPage />

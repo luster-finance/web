@@ -16,6 +16,15 @@ export default {
   async fetch(request: Request, env: LiveEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
+    if (path === "/" || path.replace(/\/$/, "") === "/profile") {
+      const pageRequest = new Request(request)
+      pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")
+      const page = await renderer.fetch(pageRequest, env, ctx)
+      const response = new Response(page.body, page)
+      response.headers.set("Cache-Control", "private, no-store")
+      response.headers.append("Vary", "Accept-Language, Cookie, CF-IPCountry")
+      return response
+    }
     const index = path.startsWith("/api/v3/")
     const market = path.startsWith("/api/market/")
     if (!index && !market && path !== "/api/live/stream") return renderer.fetch(request, env, ctx)

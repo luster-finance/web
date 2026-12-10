@@ -188,7 +188,11 @@ button.pull:hover { border-color: var(--primary) }
 .prize-floor { position: absolute; top: 11px; right: 10px; padding: 0 8px; border-radius: var(--r-full); background: var(--primary); color: var(--on-primary); font: 400 11px/20px var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
 .prize-floor b { font-weight: 500 }
 @media (max-width: 479px) {
-  .prize-floor { padding: 2px 6px; font-size: 10px; line-height: 13px; text-align: center; border-radius: var(--r-sm) }
+  .prize-floor { right: 6px; padding: 2px 4px; font-size: 10px; line-height: 13px; border-radius: var(--r-sm) }
+  .prize:has(.prize-floor) > .tier-label { gap: 4px }
+}
+@media (max-width: 379px) {
+  .prize-floor { top: 32px }
 }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }
 

@@ -1,6 +1,7 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 
+import { analyticsConsent, setChoice } from "../analytics/consent"
 import { metadataFor, type PagePath } from "../routes"
 import { updateDisplay } from "./browser"
 import { message } from "./messages"
@@ -10,25 +11,57 @@ const names = { en: "English", ja: "日本語", "zh-CN": "简体中文", ko: "�
 export function Switcher({ initial, path }: { initial: Display; path: PagePath | null }) {
   const [prefs, setPrefs] = useState(initial)
   const [open, setOpen] = useState(false)
+  const enabled = useSyncExternalStore(
+    analyticsConsent.subscribe,
+    analyticsConsent.granted,
+    () => false,
+  )
+  const [notice, setNotice] = useState("")
+  const opener = useRef<HTMLButtonElement | null>(null)
   const panel = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null)
   const t = (s: string) => message(s, prefs.locale)
   const available = (c: Currency) => c === "JPY" || Boolean(initial.rates?.JPY && initial.rates[c])
   const shown = available(prefs.currency) ? prefs.currency : "JPY"
   useEffect(() => {
+    const footer = document.getElementById("analytics-preferences") as HTMLButtonElement | null
+    const fromFooter = () => {
+      opener.current = footer
+      setNotice("")
+      setOpen(true)
+    }
+    footer?.addEventListener("click", fromFooter)
+    return () => footer?.removeEventListener("click", fromFooter)
+  }, [])
+  useEffect(() => {
+    const footer = document.getElementById("analytics-preferences")
+    if (footer) {
+      footer.textContent = message(enabled ? "Analytics: On" : "Analytics: Off", prefs.locale)
+      footer.setAttribute("aria-expanded", String(open))
+    }
+  }, [enabled, open, prefs.locale])
+  useEffect(() => {
     if (!open) return
     const root = panel.current
     root
-      ?.querySelector<HTMLButtonElement>("[lang][aria-pressed=true]")
-      ?.focus({ preventScroll: true })
+      ?.querySelector<HTMLButtonElement>(
+        opener.current === trigger.current
+          ? "[lang][aria-pressed=true]"
+          : ".analytics-pills [aria-pressed=true]",
+      )
+      ?.focus({ preventScroll: opener.current === trigger.current })
     const close = (e: PointerEvent) => {
-      if (!root?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node))
+      if (
+        !root?.contains(e.target as Node) &&
+        !trigger.current?.contains(e.target as Node) &&
+        !document.getElementById("analytics-preferences")?.contains(e.target as Node)
+      )
         setOpen(false)
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false)
-        trigger.current?.focus()
+        opener.current?.focus()
       }
     }
     document.addEventListener("pointerdown", close)
@@ -95,10 +128,14 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
         ref={trigger}
         type="button"
         className="pref-trigger"
-        aria-label={t("Language and currency")}
+        aria-label={t("Settings")}
         aria-expanded={open}
         aria-controls="pref-panel"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          opener.current = trigger.current
+          setNotice("")
+          setOpen(!open)
+        }}
       >
         {prefs.locale.slice(0, 2).toUpperCase()}
         <span> · {shown}</span>
@@ -111,7 +148,7 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
             id="pref-panel"
             className="pref-panel"
             role="group"
-            aria-label={t("Language and currency")}
+            aria-label={t("Settings")}
           >
             <fieldset>
               <legend>{t("Language")}</legend>
@@ -155,6 +192,36 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
             {currencies.some((c) => !available(c)) && (
               <small>{t("Exchange rates unavailable. Prices shown in JPY.")}</small>
             )}
+            <fieldset className="pref-analytics">
+              <legend>{t("Analytics")}</legend>
+              <p>
+                {t(
+                  "Share usage data (pages viewed and buttons tapped) with Google Analytics to help improve Luster. Nothing is sent until you turn it on. Sign-in, wallets and trading work either way.",
+                )}
+              </p>
+              <div className="pref-currencies analytics-pills">
+                {[false, true].map((on) => (
+                  <button
+                    key={String(on)}
+                    type="button"
+                    aria-pressed={enabled === on}
+                    onClick={() => {
+                      const ok = setChoice(on ? "granted" : "denied")
+                      setNotice(
+                        ok
+                          ? on
+                            ? "Analytics on."
+                            : "Analytics off. Nothing more is sent."
+                          : "Could not save your choice. Analytics is off.",
+                      )
+                    }}
+                  >
+                    {t(on ? "On" : "Off")}
+                  </button>
+                ))}
+              </div>
+              <small aria-live="polite">{notice && t(notice)}</small>
+            </fieldset>
           </div>
         </>
       )}

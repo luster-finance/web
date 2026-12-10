@@ -1,3 +1,4 @@
+import { emit } from "../analytics/browser"
 import { designOf, prizeOf } from "../gacha/prizes.ts"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
@@ -252,6 +253,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       info,
     ),
   )
+  emit("coin_detail_open", {})
   sheet.dialog.classList.add("wide")
   select(serial)
 }

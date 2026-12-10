@@ -431,6 +431,13 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .pref-currencies button { flex: 1; height: 36px; padding: 0 }
 .pref-currencies button:disabled { color: var(--secondary); opacity: .55; cursor: default }
 .pref-currencies button[aria-pressed=true] { background: var(--primary); color: var(--on-primary) }
+.pref-panel .pref-analytics { margin-top: 16px; border-top: 1px solid var(--outline); padding-top: 12px }
+.pref-analytics legend { float: left; width: 100% }
+.pref-analytics p { clear: both; font: 400 13px/1.5 var(--sans); color: var(--secondary) }
+.pref-panel .analytics-pills { margin-top: 8px }
+.analytics-pills button { min-width: 72px; flex: none }
+.pref-analytics small { min-height: 1.5em }
+#analytics-preferences { padding: 0; background: none; border: 0; font: inherit; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--tertiary); text-underline-offset: 3px; cursor: pointer }
 .pref-panel small { display: block; font-size: 12px; color: var(--secondary); margin-top: 8px }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
@@ -444,7 +451,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .pref-trigger { width: 44px; height: 44px }
   .pref-trigger span { display: none }
   .pref-shade { position: fixed; inset: 0; background: rgb(22 20 15 / .3) }
-  .pref-panel { position: fixed; inset: auto 0 0; width: auto; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; transform-origin: center bottom }
+  .pref-panel { position: fixed; inset: auto 0 0; width: auto; max-height: 85dvh; overflow-y: auto; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; transform-origin: center bottom }
   .pref-panel [lang], .pref-currencies button { height: 48px }
   .prize-row { gap: 3px }
 }

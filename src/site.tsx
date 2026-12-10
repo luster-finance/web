@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { AnalyticsScreen } from "./analytics/screen"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { Switcher } from "./i18n/switcher"
@@ -67,13 +68,24 @@ export async function Site({ path, children }: { path: PagePath | null; children
         {children}
       </main>
       <footer>
-        <p>
-          {copy(
-            "Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.",
-          )}
-        </p>
+        <div>
+          <p>
+            {copy(
+              "Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.",
+            )}
+          </p>
+          <button
+            type="button"
+            id="analytics-preferences"
+            aria-controls="pref-panel"
+            aria-expanded="false"
+          >
+            {copy("Analytics: Off")}
+          </button>
+        </div>
         <p>© Luster Finance</p>
       </footer>
+      <AnalyticsScreen screen={path === "/" ? "market" : path === "/profile" ? "profile" : null} />
       <LiveControls page={path ? pages[path].id : null} />
     </div>
   )

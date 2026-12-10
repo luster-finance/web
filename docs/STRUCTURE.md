@@ -25,3 +25,5 @@
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、V3 メタデータの項目と公開条件は [inventory-v3](inventory-v3.md) に記録する。
 
 `src/i18n/` は表示言語・通貨の選択、翻訳、金額書式とヘッダーの切り替えを扱う。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
+
+[src/analytics](../src/analytics) が同意と型付きイベントを管理する。[計測仕様](analytics.md)。

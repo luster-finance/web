@@ -1,0 +1,190 @@
+---
+version: alpha
+name: Luster Web
+description: testnet.luster.finance のアプリ画面（Market・Profile）で使う値と使い方。ブランド共通の正本は luster-finance/lp の docs/DESIGN.md。
+colors:
+  primary: "#16140F"
+  on-primary: "#FFFFFF"
+  secondary: "#6E6A60"
+  tertiary: "#A8823A"
+  neutral: "#F6F4EE"
+  surface: "#FFFFFF"
+  outline: "#E3DFD4"
+  highlight: "#F3E3B5"
+  positive: "#2F6F55"
+  negative: "#A8432F"
+  error: "#B4442E"
+  sk: "#E9E5DA"
+  tier-grail: "{colors.tertiary}"
+  tier-rare: "{colors.primary}"
+  tier-scarce: "{colors.secondary}"
+  tier-common: "#B9B4A6"
+typography:
+  serif:
+    fontFamily: Newsreader
+  sans:
+    fontFamily: Geist
+  mono:
+    fontFamily: Geist Mono
+  body:
+    fontFamily: Geist
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.5
+  h1:
+    fontFamily: Newsreader
+    fontSize: 30px
+    fontWeight: 400
+    lineHeight: 1.1
+    letterSpacing: -0.01em
+  h2:
+    fontFamily: Newsreader
+    fontSize: 22px
+    fontWeight: 400
+    lineHeight: 1.2
+    letterSpacing: -0.01em
+  h3:
+    fontFamily: Geist
+    fontSize: 16px
+    fontWeight: 500
+    lineHeight: 1.3
+  data:
+    fontFamily: Geist Mono
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 1.4
+    fontFeature: '"tnum" 1'
+rounded:
+  sm: 6px
+  md: 12px
+  lg: 16px
+  xl: 20px
+  full: 9999px
+spacing:
+  margin: clamp(16px, 4vw, 48px)
+  max: 1200px
+  header: 64px
+components:
+  page:
+    backgroundColor: "{colors.neutral}"
+    textColor: "{colors.primary}"
+  luster-sweep:
+    backgroundColor: "{colors.highlight}"
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.full}"
+    padding: 22px
+    height: 48px
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.full}"
+    padding: 22px
+    height: 48px
+  button-small:
+    rounded: "{rounded.full}"
+    padding: 14px
+    height: 40px
+  button-draw:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.full}"
+    height: 56px
+  chip:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.full}"
+    height: 32px
+  chip-selected:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+  prize-card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.lg}"
+    padding: 12px
+  sheet:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.xl}"
+    padding: 24px
+  row:
+    backgroundColor: "{colors.surface}"
+    height: 64px
+    padding: 16px
+  placeholder:
+    backgroundColor: "{colors.sk}"
+    rounded: "{rounded.sm}"
+---
+
+# Luster Web — Design System
+
+ブランド共通の正本は [lp の DESIGN.md](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md) で、色・書体・形・言葉のルールはそちらが上位になる。ブランドの考え方と言葉のルールは lp の [Overview](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#overview)、ロゴは [Logo](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#logo)、画像は [Imagery](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#imagery) に従う。このファイルには `testnet.luster.finance` のアプリ画面で効いている値と使い方だけを書く。
+
+[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。
+
+## Overview
+
+Solana Devnet のコインガチャと円建てチケットのアプリで、画面は Market と Profile の 2 つ。見た目は lp と同じ **"Private bank meets trading terminal"** を軸にし、white theme だけを使う。アプリの画面では、一番大事な情報と操作がすぐわかることと、読み込みや状態の切り替えで画面が動かないことを優先する。
+
+## Colors
+
+色の役割は lp の [Colors](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#colors) と同じで、アプリでは次の使い方が加わる。
+
+- **Highlight（`highlight`）**：テキスト選択の背景と、Luster sweep の光の帯に使う。
+- **Placeholder（`sk`）**：後から届く値の枠（プレースホルダー）の面に使う。
+- **Tier（`tier-grail`・`tier-rare`・`tier-scarce`・`tier-common`）**：賞品の tier の印（名前の前の点、排出率のバー、Grail の賞品カードの枠）にだけ使う。tier は名前の文字とバーの長さで見分けられるようにし、色は補助にする。
+
+## Typography
+
+書体の役割は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じで、フォントは `public/fonts/` の自前の woff2 を読み込む。
+
+- **差し替え**：書体が差し替わるときに文字を動かさない。英字の subset を先読みし、代替フォント（Georgia・Arial）の大きさと縦の寸法を web フォントに合わせる。文字の箱は行の高さを固定し、隣の要素の位置が文字の幅で変わらないようにする。
+- **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（`serif`・`sans`・`mono`）のままにする。
+
+## Layout
+
+- ヘッダー・本文・フッターは同じ幅にそろえる。幅は `max` まで、左右の余白は `margin` にする。
+- ヘッダーは画面の上に固定し（sticky）、高さは `header` にする。
+- 1 画面で一番大事な情報 1 つと操作 1 つが、見てすぐわかるようにする。情報や文字を羅列するだけの画面にしない。
+- 主要な操作の位置と画面の高さを、読み込み中・データ到着時・状態の切り替えで動かさない（layout shift を起こさない）。
+  - ページはサーバーで最終の寸法のまま描く。後から届く値には、届いた後と同じ寸法のプレースホルダーを先に置く。
+  - 値が変わる要素（金額、残り枚数、アカウントのボタンなど）は幅を固定し、数字は等幅（`tnum`）にする。
+  - 本文の高さを画面の高さ以上にし、後から伸びる一覧が見えている要素を押し下げないようにする。スクロールバーの幅は常に確保する。
+  - シートは最上位のレイヤー（top layer）に開き、ページの要素を動かさない。
+  - 確かめ方は `.agents/skills/fix-layout-shift/SKILL.md` に従う。
+
+## Elevation & Depth
+
+階層は lp と同じく色の段差で表す。面の影は `--shadow` の 1 種類にしてシートに付け、シートの背後には墨色を薄く敷く。
+
+## Shapes
+
+- 操作できる要素（ボタン、チップ、ヘッダーのナビゲーション、select）はピル型（`rounded.full`）にする。
+- ページの大きなパネル（Market の抽選のパネル、Profile のウォレットのカード）とシートは `rounded.xl`、カード・一覧・グラフの枠は `rounded.lg`、その中の小さな面と選択肢・通知は `rounded.md` にする。
+
+## Components
+
+- **Buttons**：主要なボタン（`button-primary`）は 1 画面に 1 つにする。抽選と支払いの操作は、その一番大きい形（`button-draw`）にしてパネルの幅いっぱいに置く。ほかの操作は `button-secondary`、ヘッダーやシートの中の小さな操作は `button-small` の高さにする。ホバーでは Luster sweep を 1 回流し、押下中は少し縮める。無効のときは塗りを変えずに薄くする。
+- **Chips**：コインの通し番号とグラフの期間を選ぶのに使う。選択中は墨色の塗り（`chip-selected`）にし、もう無い番号は破線の枠にする。
+- **Prize card**：Market の賞品と Profile のコインは同じカード（`prize-card`）で出す。もう無い賞品は写真をグレーにして薄くする。
+- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`sheet`）で開く。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸める。閉じるボタンはスクロールしても右上に残す。
+- **Rows**：一覧の 1 行（`row`）は高さをそろえ、左にコインのサムネイルを置く。
+- **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。
+- **Header**：今いるページのナビゲーションは `surface` の面と `outline` の枠で示す。
+- **Charts**：線は `primary` の 1 本にし、下の塗りはごく薄くする。基準の価格は `tertiary` の破線で示し、値の目盛りは右に置く。
+
+## Motion
+
+動きの性格、イージング（`--ease`・`--quick`）、長さ、Luster sweep、reduced motion の扱いは lp の [Motion](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#motion) に従う。
+
+- **抽選の演出**：抽選の処理中は、封をしたコインの円盤をゆっくり左右に振り、金の輪を回す。結果が出たら円盤を 1 回だけ裏返してコインを見せ、その上に Luster sweep を 1 回流す。
+
+## Do's and Don'ts
+
+- Do：1 画面で一番大事な情報 1 つと操作 1 つが、見てすぐわかるようにする。
+- Do：後から届く値には、届いた後と同じ寸法のプレースホルダーを先に置く。
+- Don't：情報や文字を羅列するだけの画面にしない。
+- Don't：主要な操作の位置と画面の高さを、読み込み中・データ到着時・状態の切り替えで動かさない。
+- Don't：日本語・中国語（簡体字）・韓国語の表示のために web フォントを追加で読み込まない。

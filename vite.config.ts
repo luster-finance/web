@@ -1,7 +1,25 @@
+import { randomUUID } from "node:crypto"
+
 import { cloudflare } from "@cloudflare/vite-plugin"
 import vinext from "vinext"
 import { defineConfig } from "vite"
 
+import { clientErrorMaps } from "./scripts/client-error-build.ts"
+
+const release = randomUUID()
 export default defineConfig({
-  plugins: [vinext(), cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } })],
+  define: { "import.meta.env.VITE_CLIENT_ERROR_RELEASE": JSON.stringify(release) },
+  environments: {
+    client: {
+      build: {
+        sourcemap: "hidden",
+        rolldownOptions: { output: { sourcemapExcludeSources: true } },
+      },
+    },
+  },
+  plugins: [
+    clientErrorMaps(release),
+    vinext(),
+    cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } }),
+  ],
 })

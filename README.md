@@ -125,6 +125,7 @@ bun run start          # preview the built Worker (default http://localhost:4173
 bunx playwright install chromium
 bun run test:e2e       # build and start a local Worker for headless checks
 BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
+bun run maps:upload --remote  # register private maps from the current build before a fixed preview
 bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.finance
 ```
 

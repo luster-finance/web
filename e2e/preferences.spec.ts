@@ -219,10 +219,19 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
           left,
           right: innerWidth - right,
           fullTitle: actual.scrollWidth <= actual.clientWidth,
+          lastChipRight:
+            innerWidth -
+            document.querySelector(".chips button:last-child")!.getBoundingClientRect().right,
           chartFits: info.scrollWidth <= info.clientWidth,
         }
       })
-      expect(geometry).toEqual({ left: 16, right: 16, fullTitle: true, chartFits: true })
+      expect(geometry).toEqual({
+        left: 16,
+        right: 16,
+        fullTitle: true,
+        lastChipRight: 16,
+        chartFits: true,
+      })
     }
   }
 })

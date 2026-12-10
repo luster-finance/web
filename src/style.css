@@ -383,7 +383,9 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
 @media (max-width: 767px) {
   dialog.sheet, dialog.sheet.wide { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
-  .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
+  .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
+  .coin-photo { min-width: 0 }
+  .coin-photo img { width: min(240px, 100%); max-height: 100%; object-fit: contain }
   .coin-info h2, .coin-panel .tile dd { white-space: normal; overflow-wrap: anywhere }
   .coin-info .chart-foot { padding-right: 0 }
   .coin-info .chart-read { flex-wrap: wrap; row-gap: 0 }

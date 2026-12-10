@@ -298,6 +298,7 @@ test("an unread coin has unknown ownership until the index checks it", async ({ 
     await route.fulfill({
       json: {
         ...data,
+        index: { ...data.index, indexedAt: Date.now() },
         asset: { serial: 51, id: data.asset.id, minted: false, indexed },
         history: [],
       },
@@ -330,7 +331,7 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   for (const button of await actions.getByRole("button").all())
     if ((await button.innerText()) !== "Draw for a chance") await expect(button).toBeDisabled()
   if (!detail.index?.indexedAt || detail.asset?.indexed === false) {
-    await expect(coin.locator(".chip-status")).toHaveText("Holder unavailable")
+    await expect(coin.locator(".chip-status")).toHaveText("Ownership unavailable")
     await expect(actions.getByRole("button")).toHaveCount(0)
   } else await expect(actions.getByRole("button")).not.toHaveCount(0)
   await page.goto("/pay")

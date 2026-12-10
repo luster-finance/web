@@ -51,14 +51,14 @@ import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { asset, designs } from "../inventory/v3.ts"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
-import { ago, h, loads } from "../ui.ts"
+import { h, loads } from "../ui.ts"
 import {
   assetBySerial,
   events,
   freshness,
   inventory,
   refresh as refreshIndex,
-  syncIfStale,
+  readAfterRun,
 } from "../v3/api.ts"
 import { addressLink, loading, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
@@ -244,21 +244,23 @@ export default async function market() {
   }
 
   async function loadIndex() {
+    if (!fresh.isConnected) return
     try {
       snapshot = await inventory({ limit: 1 })
-      syncIfStale(snapshot.index, () => void loadIndex())
+      readAfterRun(snapshot.index, loadIndex)
       const { index } = snapshot
       const state = freshness(index)
       fresh.className = "fresh " + state.tone
       fresh.title = state.text
-      fresh.textContent = !index.indexedAt
-        ? "Not indexed yet"
-        : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
+      fresh.textContent = state.label
       odds = index.pool ? poolOdds(index.pool.availableSerials) : null
     } catch {
+      odds = null
+      snapshot = null
+      fresh.removeAttribute("title")
       fresh.className = "fresh warn"
       fresh.replaceChildren(
-        "Pool unavailable ",
+        "Index unavailable ",
         h(
           "button",
           { type: "button", className: "link-button", onclick: () => void loadIndex() },
@@ -280,6 +282,17 @@ export default async function market() {
       const draws = []
       for (let page = 1, pages = 1; page <= Math.min(pages, 3) && draws.length < 8; page++) {
         const batch = await events({ page, limit: 50 })
+        if (
+          !batch.index.indexedAt ||
+          (!batch.total &&
+            (batch.index.historyError || batch.index.scanning || batch.index.backlog))
+        ) {
+          if (current())
+            recentBox.replaceChildren(
+              h("li", { className: "pull-note" }, "Recent pulls unavailable."),
+            )
+          return
+        }
         pages = batch.pages
         for (const e of batch.items)
           if (e.kind === "settle" && e.ok && e.serials.length === 1)

@@ -9,7 +9,7 @@ import { asset, designs } from "../inventory/v3.ts"
 import { MARKETPLACE_ENABLED, priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads, pad2, short, when } from "../ui.ts"
-import { assetBySerial } from "../v3/api.ts"
+import { assetBySerial, freshness } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
@@ -50,7 +50,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
     const coin = asset(n),
       prize = prizeOf(n)
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
-    const status = h("p", { className: "chip-status" }, sk("In the pool"))
+    const status = h("p", { className: "chip-status" }, sk("Checking holder"))
     const actions = h(
       "div",
       { className: "coin-actions" },
@@ -93,7 +93,16 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
           h(
             "dl",
             { className: "tiles" },
-            tile("Holder", a ? (a.owner ? addressLink(a.owner) : "Not minted") : sk("0000…0000")),
+            tile(
+              "Holder",
+              a
+                ? !detail?.index.indexedAt || a.indexed === false
+                  ? "Unavailable"
+                  : a.owner
+                    ? addressLink(a.owner)
+                    : "Not minted"
+                : sk("0000…0000"),
+            ),
             tile("Asset", a ? (a.id ? addressLink(a.id) : "—") : sk("0000…0000")),
             tile(
               "Collection",
@@ -168,9 +177,19 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         if (!current()) return
         detail = data
         const me = session().wallet?.address
+        const updated = freshness(data.index)
+        status.title = updated.text
+        if (!data.index.indexedAt || data.asset.indexed === false) {
+          status.className = "chip-status warn"
+          status.textContent = "Holder unavailable"
+          actions.replaceChildren()
+          show(tab)
+          return
+        }
         const state = holder(data.asset, me)
         status.className = "chip-status " + state.tone
-        status.textContent = state.text
+        status.textContent =
+          updated.tone === "warn" ? state.text + " · " + updated.label : state.text
         const button = (label: string, primary = false) =>
           h(
             "button",

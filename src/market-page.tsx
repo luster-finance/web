@@ -41,12 +41,12 @@ export function MarketPage() {
             <div>
               <h1 id="machine-title">Coin gacha</h1>
               <p id="m-left" className="sk">
-                100 of 100 coins left
+                Checking inventory…
               </p>
             </div>
             <p className="ev">
               <b id="m-ev" className="sk">
-                ¥500
+                —
               </b>
               <span>expected per draw</span>
             </p>
@@ -78,7 +78,7 @@ export function MarketPage() {
                   <span className="rate-bar" aria-hidden="true">
                     <i />
                   </span>
-                  <b className="sk">10.0%</b>
+                  <b className="sk">—</b>
                 </li>
               ))}
             </ul>
@@ -119,7 +119,7 @@ export function MarketPage() {
                   </span>
                   <span className="prize-name">{design.name}</span>
                   <span className="prize-row">
-                    <span className="prize-left sk">10 of 10 left</span>
+                    <span className="prize-left sk">Checking…</span>
                     <b>{yen(design.valueJpy)}</b>
                   </span>
                 </button>

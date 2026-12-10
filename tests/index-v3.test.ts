@@ -412,6 +412,20 @@ describe("index runs", () => {
       await upstream.stop(true)
     }
   })
+  test("a cold RPC failure cannot be read as an empty inventory or an unminted coin", async () => {
+    const { chain, run, env } = setup()
+    chain.rpc.batch = () => Promise.reject(new Error("RPC HTTP 403"))
+    expect(await run().catch((error: Error) => error.message)).toContain("403")
+    for (const path of ["/inventory", "/assets/1", "/events"]) {
+      const answer = await handleV3(new Request("http://x/api/v3" + path), env, null)
+      expect(answer).toMatchObject({
+        status: 503,
+        body: { code: "unavailable", index: { indexedAt: null, lastError: "RPC HTTP 403" } },
+      })
+      expect(answer.body).not.toHaveProperty("counts")
+      expect(answer.body).not.toHaveProperty("asset")
+    }
+  })
   test("a capped signature scan resumes next run and never skips older signatures", async () => {
     const { chain, run, db } = setup()
     chain.seed()

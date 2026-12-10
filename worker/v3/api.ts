@@ -87,6 +87,19 @@ function statusFrom(rows: IndexRow[], at: number) {
   }
 }
 
+function readResponse<T extends { index: ReturnType<typeof statusFrom> }>(body: T) {
+  if (!body.index.indexedAt && body.index.lastError)
+    return {
+      status: 503,
+      body: {
+        code: "unavailable",
+        error: "The index has no successful snapshot yet.",
+        index: body.index,
+      },
+    }
+  return { status: 200, body }
+}
+
 function assetView(row: IndexRow) {
   let metadata = null
   try {
@@ -133,7 +146,13 @@ function freshen(
   st: ReturnType<typeof statusFrom>,
   at: number,
 ) {
-  if (!ctx?.local || st.running || (st.indexedAt && at - st.indexedAt < STALE_MS)) return false
+  if (
+    !ctx?.local ||
+    st.running ||
+    (st.indexedAt && at - st.indexedAt < STALE_MS) ||
+    (st.lastError && st.lastErrorAt && at - st.lastErrorAt < MIN_RUN_GAP_MS)
+  )
+    return false
   ctx.waitUntil(indexRun(env).catch((error) => console.error("index run failed", error)))
   return true
 }
@@ -178,19 +197,16 @@ export async function handleV3(
     ])
     const st = statusFrom(meta, at)
     const refreshing = freshen(env, ctx, st, at)
-    return {
-      status: 200,
-      body: {
-        ...base,
-        index: { ...st, refreshing },
-        counts: countsFrom(c),
-        page: p,
-        limit,
-        total,
-        pages: Math.max(1, Math.ceil(total / limit)),
-        items: rows.map(assetView),
-      },
-    }
+    return readResponse({
+      ...base,
+      index: { ...st, refreshing },
+      counts: countsFrom(c),
+      page: p,
+      limit,
+      total,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      items: rows.map(assetView),
+    })
   }
 
   const assetMatch = /^\/assets\/(\d{1,3})$/.exec(route)
@@ -207,29 +223,26 @@ export async function handleV3(
     ])
     const st = statusFrom(meta, at)
     freshen(env, ctx, st, at)
-    return {
-      status: 200,
-      body: {
-        ...base,
-        index: st,
-        asset: row
-          ? assetView(row)
-          : {
-              serial,
-              id: assets[serial - 1],
-              minted: false,
-              indexed: false,
-            },
-        history: history.map((h) => ({
-          signature: h.signature,
-          from: h.from_owner,
-          to: h.to_owner,
-          kind: h.kind,
-          slot: h.slot,
-          blockTime: h.block_time,
-        })),
-      },
-    }
+    return readResponse({
+      ...base,
+      index: st,
+      asset: row
+        ? assetView(row)
+        : {
+            serial,
+            id: assets[serial - 1],
+            minted: false,
+            indexed: false,
+          },
+      history: history.map((h) => ({
+        signature: h.signature,
+        from: h.from_owner,
+        to: h.to_owner,
+        kind: h.kind,
+        slot: h.slot,
+        blockTime: h.block_time,
+      })),
+    })
   }
 
   const txMatch = /^\/tx\/([1-9A-HJ-NP-Za-km-z]{64,90})$/.exec(route)
@@ -244,30 +257,27 @@ export async function handleV3(
     ])
     const st = statusFrom(meta, at)
     const refreshing = event ? false : freshen(env, ctx, { ...st, indexedAt: 0 }, at)
-    return {
-      status: 200,
-      body: {
-        ...base,
-        index: { ...st, refreshing },
-        indexed: !!event,
-        event: event && {
-          signature: event.signature,
-          slot: event.slot,
-          blockTime: event.block_time,
-          ok: !!event.ok,
-          kind: event.kind,
-          serials: JSON.parse(event.assets),
-        },
-        transfers: transfers.map((t) => ({
-          asset: t.asset,
-          serial: t.serial,
-          from: t.from_owner,
-          to: t.to_owner,
-          kind: t.kind,
-          slot: t.slot,
-        })),
+    return readResponse({
+      ...base,
+      index: { ...st, refreshing },
+      indexed: !!event,
+      event: event && {
+        signature: event.signature,
+        slot: event.slot,
+        blockTime: event.block_time,
+        ok: !!event.ok,
+        kind: event.kind,
+        serials: JSON.parse(event.assets),
       },
-    }
+      transfers: transfers.map((t) => ({
+        asset: t.asset,
+        serial: t.serial,
+        from: t.from_owner,
+        to: t.to_owner,
+        kind: t.kind,
+        slot: t.slot,
+      })),
+    })
   }
 
   if (route === "/events" && request.method === "GET") {
@@ -281,31 +291,38 @@ export async function handleV3(
     const st = statusFrom(meta, at)
     // Local dev has no cron: an Activity-first session still starts indexing (production reads never do).
     const refreshing = freshen(env, ctx, st, at)
-    return {
-      status: 200,
-      body: {
-        ...base,
-        index: { ...st, refreshing },
-        page: p,
-        limit,
-        total,
-        pages: Math.max(1, Math.ceil(total / limit)),
-        items: rows.map((e) => ({
-          signature: e.signature,
-          slot: e.slot,
-          blockTime: e.block_time,
-          ok: !!e.ok,
-          kind: e.kind,
-          serials: JSON.parse(e.assets),
-        })),
-      },
-    }
+    return readResponse({
+      ...base,
+      index: { ...st, refreshing },
+      page: p,
+      limit,
+      total,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      items: rows.map((e) => ({
+        signature: e.signature,
+        slot: e.slot,
+        blockTime: e.block_time,
+        ok: !!e.ok,
+        kind: e.kind,
+        serials: JSON.parse(e.assets),
+      })),
+    })
   }
 
   if (route === "/refresh" && request.method === "POST") {
     const st = await status(db, at)
     // Runs now when no run holds the lease and the index is older than MIN_RUN_GAP_MS; otherwise reports status.
-    // Pages call this when they find the index stale, so the guard keeps RPC use to about one run a minute.
+    // A confirmed draw can bypass a fresh snapshot, but cannot retry a failing upstream on every request.
+    if (st.lastError && st.lastErrorAt && at - st.lastErrorAt < MIN_RUN_GAP_MS)
+      return {
+        status: 502,
+        body: {
+          ...base,
+          error: "The index run failed: " + st.lastError,
+          code: "upstream",
+          index: st,
+        },
+      }
     if (
       st.indexedAt &&
       at - st.indexedAt < MIN_RUN_GAP_MS &&

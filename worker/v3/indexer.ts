@@ -138,12 +138,12 @@ export function rpcClient(
           throw new Error("Invalid QuickNode RPC token")
         }
         endpoint.pathname = "/"
-        redirect = "error"
+        redirect = "manual"
       }
     }
     for (let attempt = 0; ; attempt++) {
       // A hung request would hold the run (and its lease) until the platform kills it; give up after RPC_TIMEOUT_MS.
-      const response = await doFetch(redirect === "error" ? endpoint.href : url, {
+      const response = await doFetch(endpoint.href, {
         method: "POST",
         headers,
         redirect,
@@ -154,11 +154,15 @@ export function rpcClient(
           `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,
         )
       })
-      const reply = response.status === 429 ? null : response.ok ? await response.json() : null
+      // Provider response bodies can echo a credential or request URL, including in JSON parser errors.
+      const reply = response.ok
+        ? await response.json().catch(() => {
+            throw new Error(`Invalid RPC response from ${endpoint.host}`)
+          })
+        : null
       if (!response.ok && response.status !== 429)
-        throw new Error(
-          `RPC HTTP ${response.status} from ${endpoint.host}: ${(await response.text()).slice(0, 120)}`,
-        )
+        throw new Error(`RPC HTTP ${response.status} from ${endpoint.host}`)
+      if (redirect && reply?.error) reply.error.message = "Keyed RPC request failed"
       const failed = [reply].flat().find((r) => RETRYABLE.has(r?.error?.code ?? 0))
       if (failed)
         throw new Error(`RPC ${failed.error!.code} from ${endpoint.host}: ${failed.error!.message}`)
@@ -364,6 +368,7 @@ export async function runIndex({
       setMeta(db, "chain_slot", pool.context?.slot ?? stateSlot),
       setMeta(db, "indexed_at", at),
       setMeta(db, "last_error", null),
+      setMeta(db, "last_error_at", null),
     )
     await fenced(db, lease, state)
 
@@ -553,7 +558,7 @@ export async function runIndex({
     // Only the lease holder records the failure; a run that lost its lease leaves the newer run's status alone.
     await fenced(db, lease, [
       setMeta(db, "last_error", errorMessage(error)),
-      setMeta(db, "last_error_at", at),
+      setMeta(db, "last_error_at", clock()),
     ]).catch(() => {})
     await release()
     throw error

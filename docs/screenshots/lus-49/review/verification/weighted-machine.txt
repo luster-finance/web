@@ -1,0 +1,2 @@
+BEFORE 1.8 FkQ4… 90% 10%
+AFTER 8.2 FkQ4… 10% 90%

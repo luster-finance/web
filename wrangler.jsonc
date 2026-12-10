@@ -31,9 +31,12 @@
   "vars": {
     "COINGECKO_PLAN": "demo",
     "TICKET_PRICE_JPY": "500",
-    "PAID_PROGRAM_ID": "8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2",
     "QUOTE_RECIPIENT": "Ac5fjYnZdNAAbj8fKDqbLUZG8yHf35BQaymEu48uJFCY",
-    "V3_PROGRAM_ID": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+    "INVENTORY_PROGRAM_ID": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+    // Trading stays off until the marketplace program is deployed (LUS-52). To turn it on, set this to "true",
+    // add MARKETPLACE_PROGRAM_ID (the program on this cluster) and INDEXER_URL (the indexer's private origin).
+    // Without INDEXER_URL the site reads the D1 index and has no live feed. See docs/TECHNOLOGY.md.
+    "MARKETPLACE_ENABLED": "false",
   },
   "d1_databases": [
     {

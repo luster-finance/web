@@ -1,0 +1,27 @@
+$ playwright test routes.spec.ts --project=desktop-chromium
+
+Running 13 tests using 1 worker
+
+(node:81156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [desktop-chromium] › e2e/routes.spec.ts:7:1 › the site is Market and Profile, and retired addresses redirect to them (498ms)
+  ✓   2 [desktop-chromium] › e2e/routes.spec.ts:42:1 › public metadata, images and uncached payment responses share one origin (45ms)
+  ✓   3 [desktop-chromium] › e2e/routes.spec.ts:73:1 › Market shows the prize pool, the odds, one draw action and the token ticket (620ms)
+  ✓   4 [desktop-chromium] › e2e/routes.spec.ts:122:1 › without an indexer the site reads the D1 index and offers no live feed or trading (206ms)
+  ✓   5 [desktop-chromium] › e2e/routes.spec.ts:148:1 › deep links open the coin sheet and the token ticket on Market (249ms)
+  ✓   6 [desktop-chromium] › e2e/routes.spec.ts:163:1 › Profile asks a signed-out visitor to sign in (171ms)
+  ✓   7 [desktop-chromium] › e2e/routes.spec.ts:171:1 › both pages expose their main heading and canonical URL before JavaScript runs (198ms)
+CLS / 390px: 0.0002
+  ✓   8 [desktop-chromium] › e2e/routes.spec.ts:200:5 › / loads without layout shift on a phone (8.1s)
+CLS /profile 390px: 0.0000
+  ✓   9 [desktop-chromium] › e2e/routes.spec.ts:200:5 › /profile loads without layout shift on a phone (5.9s)
+CLS /?coin=62 390px: 0.0002
+  ✓  10 [desktop-chromium] › e2e/routes.spec.ts:200:5 › /?coin=62 loads without layout shift on a phone (8.2s)
+CLS / 1440px: 0.0000
+  ✓  11 [desktop-chromium] › e2e/routes.spec.ts:200:5 › / loads without layout shift on a desktop (8.2s)
+CLS /profile 1440px: 0.0000
+  ✓  12 [desktop-chromium] › e2e/routes.spec.ts:200:5 › /profile loads without layout shift on a desktop (5.9s)
+CLS /?coin=62 1440px: 0.0000
+  ✓  13 [desktop-chromium] › e2e/routes.spec.ts:200:5 › /?coin=62 loads without layout shift on a desktop (8.6s)
+
+  13 passed (47.4s)

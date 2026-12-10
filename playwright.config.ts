@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test"
 
-// Local runs serve Vite and use a local validator; BASE_URL points the live suite at a deployed site.
+// The route suite needs built Worker assets. Explicit BASE_URL runs use the supplied server.
 const live = !!process.env.BASE_URL
 export default defineConfig({
   testDir: "e2e",
@@ -17,9 +17,8 @@ export default defineConfig({
   webServer: live
     ? undefined
     : {
-        command: "bun run dev --host 127.0.0.1 --port 5179 --strictPort",
+        command: "bun run build && bun run start --host 127.0.0.1 --port 5179 --strictPort",
         url: "http://127.0.0.1:5179",
-        reuseExistingServer: true,
       },
   projects: [
     {

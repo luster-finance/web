@@ -1,11 +1,14 @@
-import { ORIGIN } from "../../inventory/v3"
+import { locales } from "../../i18n/preferences"
+import { ORIGIN } from "../../inventory/metadata"
 import { pages } from "../../routes"
 
 export function GET() {
   return new Response(
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
       Object.keys(pages)
-        .map((path) => "<url><loc>" + ORIGIN + path + "</loc></url>")
+        .flatMap((path) =>
+          locales.map((locale) => `<url><loc>${ORIGIN}${path}?lang=${locale}</loc></url>`),
+        )
         .join("") +
       "</urlset>",
     {

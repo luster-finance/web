@@ -1,0 +1,18 @@
+{
+  "name": "Luster Demo Edition",
+  "symbol": "LDEMO",
+  "description": "A fictional collection of 100 demo coins on Solana Devnet. Each draw hands one original coin to the winner. Illustrative demo only: no physical coins, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/collection.webp",
+  "external_url": "https://testnet.luster.finance/",
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/collection.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin",
+  "size": 100
+}

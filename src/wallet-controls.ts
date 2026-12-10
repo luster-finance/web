@@ -1,11 +1,11 @@
-import { clusters } from "./catalog"
+import { chain } from "./chain"
 import { mountPrivy, onSession, signIn } from "./privy"
 import type { PageId } from "./routes"
 import { h, short } from "./ui"
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountWalletControls(page: PageId | null) {
-  mountPrivy(clusters.devnet.rpc)
+  mountPrivy(chain.rpc)
   const account = document.querySelector(".account")
   const unsubscribe =
     account &&
@@ -28,7 +28,16 @@ export function mountWalletControls(page: PageId | null) {
           "a",
           { className: "btn btn-secondary small", href: "/profile", ariaLabel: "Your profile" },
           h("span", { className: "dot-ok", ariaHidden: "true" }),
-          h("span", { className: "data" }, s.wallet ? short(s.wallet.address) : "Signed in"),
+          s.wallet
+            ? [
+                h("span", { className: "data wallet-full" }, short(s.wallet.address)),
+                h(
+                  "span",
+                  { className: "data wallet-short" },
+                  s.wallet.address.slice(0, 3) + "…" + s.wallet.address.slice(-3),
+                ),
+              ]
+            : h("span", {}, "Signed in"),
         ),
       )
     })

@@ -1,16 +1,16 @@
 import bs58 from "bs58"
 
-// Byte layout of a paid-draw quote, shared with contracts (draw_paid verifies these 168 bytes through an
+// Byte layout of a paid-draw quote, shared with contracts (inventory request verifies these 168 bytes through an
 // Ed25519 instruction placed right before it). All integers are little endian.
-//   [0..8]     'LUSQUOT1'
+//   [0..8]     'LUSQUOTE'
 //   [8..40]    program id
-//   [40..72]   buyer (must sign draw_paid)
+//   [40..72]   buyer (must sign inventory request)
 //   [72..104]  payment mint (SOL is the wrapped SOL mint, paid as lamports)
 //   [104..112] amount u64 in base units
 //   [112..144] recipient wallet (SPL goes to its associated token account)
 //   [144..152] expires_at i64, unix seconds
 //   [152..168] request id, 16 bytes (also the receipt seed)
-export const QUOTE_MAGIC = "LUSQUOT1"
+export const QUOTE_MAGIC = "LUSQUOTE"
 export const QUOTE_LENGTH = 168
 export const SOL_MINT = "So11111111111111111111111111111111111111112"
 

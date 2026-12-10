@@ -1,0 +1,59 @@
+{
+  "name": "Kurenai Square Cash #28",
+  "symbol": "LDEMO",
+  "description": "Kurenai Square Cash #28 is a fictional copper one mon in the Edo Japanese style, credited to the imaginary Kurenai mint. It is entry 28 of 100 in Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/square.webp",
+  "external_url": "https://testnet.luster.finance/coins/28",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 28
+    },
+    {
+      "trait_type": "Edition",
+      "value": "Demo"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Square Cash"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Kurenai Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Edo Japanese style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "17th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "One mon"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Copper"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Square hole with four-character legend"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/square.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

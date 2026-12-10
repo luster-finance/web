@@ -10,7 +10,10 @@ import {
   SYSVAR_INSTRUCTIONS_PUBKEY,
 } from "@solana/web3.js"
 
-import type { SignedQuote } from "./coin-nft.ts"
+import { requireInventoryRoot } from "../inventory/root"
+import type { InventoryDraw } from "./idl/inventory_draw.d"
+import idl from "./idl/inventory_draw.json" with { type: "json" }
+import type { SignedQuote } from "./payments.ts"
 import {
   associatedTokenAddress,
   coreProgram,
@@ -18,9 +21,7 @@ import {
   encodeQuote,
   nativeMint,
   paidConfigAddress,
-} from "./coin-nft.ts"
-import type { InventoryDraw } from "./idl/inventory_draw.d"
-import idl from "./idl/inventory_draw.json" with { type: "json" }
+} from "./payments.ts"
 
 export const inventoryProgram = new PublicKey(idl.address)
 export const oraoProgram = new PublicKey("VRFzZoJdhFWL8rkvu87LpKM3RbcVezpMEc6X5GVDr7y")
@@ -33,7 +34,7 @@ export const poolAddress = pda(inventoryProgram, bytes("pool"))
 export const collectionAddress = pda(inventoryProgram, bytes("collection"))
 export const oracleNetwork = pda(oraoProgram, bytes("orao-vrf-network-configuration"))
 export const inventorySize = 100
-const program = (connection: Connection) =>
+export const inventoryClient = (connection: Connection) =>
   new Program<InventoryDraw>(idl as unknown as InventoryDraw, { connection })
 export const digest = (...parts: Bytes[]) => Buffer.from(sha256(Buffer.concat(parts.map(bytes))))
 
@@ -50,7 +51,7 @@ export function receiptAddress(buyer: PublicKey, requestId: Uint8Array) {
 }
 
 export function oracleAddress(root: Uint8Array | number[], receipt: PublicKey) {
-  const seed = digest("luster-v3/request", root, receipt.toBuffer())
+  const seed = digest("luster-inventory/request", root, receipt.toBuffer())
   return { seed, randomness: pda(oraoProgram, bytes("orao-vrf-randomness-request"), seed) }
 }
 
@@ -59,7 +60,13 @@ export function appendInventoryHash(
   serial: number,
   metadataHash: Uint8Array,
 ) {
-  return digest("luster-v3/inventory", root, [serial], assetAddress(serial).toBytes(), metadataHash)
+  return digest(
+    "luster-inventory/inventory",
+    root,
+    [serial],
+    assetAddress(serial).toBytes(),
+    metadataHash,
+  )
 }
 
 export function selectSerial(output: Uint8Array, available: { toString(): string }) {
@@ -72,7 +79,7 @@ export function selectSerial(output: Uint8Array, available: { toString(): string
   for (let round = 0; ; round++) {
     const counter = Buffer.alloc(4)
     counter.writeUInt32LE(round)
-    const hash = digest("luster-v3/select", output, counter)
+    const hash = digest("luster-inventory/select", output, counter)
     for (let i = 0; i < 32; i += 4) {
       const value = hash.readUInt32LE(i)
       if (value >= threshold) return live[value % live.length]
@@ -80,22 +87,126 @@ export function selectSerial(output: Uint8Array, available: { toString(): string
   }
 }
 
-export function encodeInventoryQuote(fields: Parameters<typeof encodeQuote>[0]) {
-  const quote = encodeQuote(fields)
-  inventoryProgram.toBuffer().copy(quote, 8)
-  return quote
+export function encodeInventoryQuote(fields: Parameters<typeof encodeQuote>[1]) {
+  return encodeQuote(inventoryProgram, fields)
 }
 
-export function readPool(connection: Connection) {
-  return program(connection).account.pool.fetchNullable(poolAddress)
+const le64 = (n: bigint) => {
+  const encoded = Buffer.alloc(8)
+  encoded.writeBigUInt64LE(n)
+  return encoded
 }
-export function readReceipt(connection: Connection, receipt: PublicKey) {
-  return program(connection).account.receipt.fetchNullable(receipt)
+
+export const machineAddress = (id: bigint) => pda(inventoryProgram, bytes("machine"), le64(id))
+export function machinePrize(pool: PublicKey, tier: number, position: number) {
+  if (
+    !Number.isInteger(tier) ||
+    tier < 0 ||
+    tier >= 4 ||
+    !Number.isInteger(position) ||
+    position < 0 ||
+    position >= 128
+  )
+    throw new RangeError("Invalid prize slot")
+  return pda(inventoryProgram, bytes("prize"), pool.toBytes(), bytes([tier]), bytes([position]))
+}
+export function machineTicket(pool: PublicKey, buyer: PublicKey, id: Uint8Array) {
+  if (id.length !== 16) throw new RangeError("Expected 16 request bytes")
+  return pda(inventoryProgram, bytes("ticket"), pool.toBytes(), buyer.toBytes(), id)
+}
+export function machineOracle(receipt: PublicKey, version: bigint) {
+  const seed = digest("luster-machine/request", receipt.toBytes(), le64(version))
+  return { seed, randomness: pda(oraoProgram, bytes("orao-vrf-randomness-request"), seed) }
+}
+
+export function encodeBuybackOffer(
+  receipt: PublicKey,
+  ticket: Pick<IdlAccounts<InventoryDraw>["ticket"], "pool" | "buyer" | "asset" | "buybackAmount">,
+  currencyMint: PublicKey,
+  expiresSlot: bigint,
+) {
+  return digest(
+    "luster-machine/buyback",
+    inventoryProgram.toBytes(),
+    ticket.pool.toBytes(),
+    receipt.toBytes(),
+    ticket.buyer.toBytes(),
+    ticket.asset.toBytes(),
+    currencyMint.toBytes(),
+    le64(BigInt(ticket.buybackAmount.toString())),
+    le64(expiresSlot),
+  )
+}
+export function encodeMachineQuote(
+  pool: PublicKey,
+  state: Pick<
+    IdlAccounts<InventoryDraw>["machine"],
+    "version" | "currencyMint" | "decimals" | "price"
+  >,
+  fields: Omit<Parameters<typeof encodeQuote>[1], "treasury" | "requestId"> & {
+    requestId: Uint8Array
+  },
+) {
+  const treasury = machineTicket(pool, fields.buyer, fields.requestId)
+  const commitment = digest(
+    "luster-machine/quote",
+    pool.toBytes(),
+    fields.requestId,
+    le64(BigInt(state.version.toString())),
+    state.currencyMint.toBytes(),
+    [state.decimals],
+    le64(BigInt(state.price.toString())),
+  )
+  return encodeInventoryQuote({ ...fields, treasury, requestId: commitment.subarray(0, 16) })
+}
+
+/** Replay the two independent rejection samples using the receipt's pre-draw inventory. */
+export function replayMachineDraw(
+  output: Uint8Array,
+  ticket: Pick<IdlAccounts<InventoryDraw>["ticket"], "availableBefore" | "weights">,
+) {
+  if (output.length !== 64) throw new RangeError("Expected 64 ORAO bytes")
+  const sample = (domain: string, bound: number) => {
+    const n = BigInt(bound),
+      threshold = (1n << 64n) % n
+    const hash = digest("luster-machine/select", domain, output)
+    for (let i = 0; i < 32; i += 8) {
+      const value = hash.readBigUInt64LE(i)
+      if (value >= threshold) return Number(value % n)
+    }
+    throw new Error("Sampling exhausted")
+  }
+  const masks = ticket.availableBefore.map((m) => BigInt(m.toString()))
+  const sum = ticket.weights.reduce((n, w, i) => n + (masks[i] ? w : 0), 0)
+  if (!sum) throw new RangeError("Empty machine")
+  let roll = sample("tier", sum)
+  for (const [tier, mask] of masks.entries()) {
+    if (!mask) continue
+    if (roll < ticket.weights[tier]) {
+      const positions = Array.from({ length: 128 }, (_, i) => i).filter(
+        (i) => mask & (1n << BigInt(i)),
+      )
+      return { tier, position: positions[sample("position", positions.length)] }
+    }
+    roll -= ticket.weights[tier]
+  }
+  throw new Error("Invalid machine weights")
+}
+
+export async function readPool(connection: Connection) {
+  const pool = await inventoryClient(connection).account.pool.fetchNullable(poolAddress)
+  if (pool) requireInventoryRoot(pool.root)
+  return pool
+}
+export async function readReceipt(connection: Connection, receipt: PublicKey) {
+  const record = await inventoryClient(connection).account.receipt.fetchNullable(receipt)
+  if (record) requireInventoryRoot(record.root)
+  return record
 }
 
 export function initializeInventory(connection: Connection, admin: PublicKey) {
   const loader = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111")
-  return program(connection)
+  return inventoryClient(connection)
     .methods.initialize()
     .accountsStrict({
       admin,
@@ -116,7 +227,7 @@ export function seedInstruction(
   name: string,
   metadataHash: Uint8Array,
 ) {
-  return program(connection)
+  return inventoryClient(connection)
     .methods.seed(serial, name, Array.from(metadataHash))
     .accountsStrict({
       admin,
@@ -164,7 +275,7 @@ export async function requestInstructions(
       ]
     : []
   instructions.push(
-    await program(connection)
+    await inventoryClient(connection)
       .methods.request(Array.from(requestId), paid ? bytes(paid.quote) : null)
       .accountsStrict({
         buyer,
@@ -193,7 +304,7 @@ export async function requestInstructions(
 /** Read and validate ORAO RandomnessV2. Null while validators are still collecting signatures. */
 export async function readOracleOutput(
   connection: Connection,
-  receipt: IdlAccounts<InventoryDraw>["receipt"],
+  receipt: Pick<IdlAccounts<InventoryDraw>["receipt"], "randomness" | "buyer" | "seed">,
 ) {
   const info = await connection.getAccountInfo(receipt.randomness)
   if (
@@ -219,7 +330,7 @@ export async function nextSettlement(connection: Connection, payer: PublicKey) {
   if (!output) return null
   const serial = selectSerial(output, pool.available)
   const asset = assetAddress(serial)
-  const instruction = await program(connection)
+  const instruction = await inventoryClient(connection)
     .methods.settle()
     .accountsStrict({
       payer,

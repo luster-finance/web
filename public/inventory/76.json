@@ -1,0 +1,59 @@
+{
+  "name": "Brentola Mandorla Ducat #76",
+  "symbol": "LDEMO",
+  "description": "Brentola Mandorla Ducat #76 is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Brentola mint. It is entry 76 of 100 in Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/ducat.webp",
+  "external_url": "https://testnet.luster.finance/coins/76",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 76
+    },
+    {
+      "trait_type": "Edition",
+      "value": "Demo"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Mandorla Ducat"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Brentola Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Venetian Republic style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "15th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Ducat"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Standing figure in a starry mandorla"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/ducat.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

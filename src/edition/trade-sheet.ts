@@ -3,7 +3,7 @@
 // is asked to sign, then follows the transaction: confirm in wallet, sending, confirming, done or a plain reason.
 import { asset as coinOf } from "../inventory/v3.ts"
 import { bps, parseSol, sol, split } from "../market/fees.ts"
-import type { Terms, TradeAction } from "../market/trade.ts"
+import type { Quote, TradeAction } from "../market/trade.ts"
 import type { ListingView, MarketPolicy, OfferView } from "../market/types"
 import { h } from "../ui.ts"
 import { txLink } from "../v3/view.ts"
@@ -28,10 +28,11 @@ interface Spec {
   days?: { choices: number[]; initial: number }
   /** Withdrawals stay possible while the market is paused. */
   whilePaused?: boolean
+  refund?: boolean
   discloseFees?: boolean
   note?: string
-  lines: (price: bigint, terms: Terms) => Line[]
-  total: (price: bigint, terms: Terms) => { label: string; value: bigint }
+  lines: (price: bigint, terms: Quote) => Line[]
+  total: (price: bigint, terms: Quote) => { label: string; value: bigint }
   cta: (price: bigint | null) => string
   /** `proceeds` is what the dialog shows the seller for `price`; sellers' actions carry it on chain as is. */
   action: (price: bigint, days: number, proceeds: bigint) => TradeAction
@@ -48,7 +49,7 @@ const amount = (lamports: bigint) => `${sol(lamports)} SOL`
 const daysLabel = (days: number) => (days === 1 ? "1 day" : `${days} days`)
 
 // The same floor arithmetic as the program (src/market/fees.ts), on the fee and royalties read from the chain.
-function costs(price: bigint, terms: Terms, minus = true) {
+function costs(price: bigint, terms: Quote, minus = true) {
   const s = split(price, terms.feeBps, terms.royalties)
   const lines: Line[] = [
     { label: `Marketplace fee ${bps(terms.feeBps)}`, value: amount(s.fee), minus },
@@ -63,14 +64,15 @@ function costs(price: bigint, terms: Terms, minus = true) {
 }
 
 function tradeDialog(view: TradeView, asset: string, spec: Spec) {
+  if (document.querySelector("dialog.sheet.narrow[open]")) return
   const coin = coinOf(view.serial)
   const [name, serial] = coin.name.split(/ (?=#\d+$)/)
   const lib = import("../market/trade.ts")
-  let terms: Terms | null = null
+  let terms: Quote | null = null
   let days = spec.days?.initial ?? 0
   let busy = false
   let failed = false
-  let notice: { text: string; tone: string } | null = null
+  let notice: { text: string; tone: string; signature?: string; pending?: boolean } | null = null
 
   const input = spec.amount
     ? h("input", {
@@ -193,7 +195,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
       lines.replaceChildren(
         ...spec
           .lines(p ?? 0n, terms)
-          .map((line) => (p ? row(line) : h("div", {}, h("dt", {}, line.label), h("dd", {}, "—")))),
+          .map((line) => (p ? row(line) : h("div", {}, h("dt", {}, line.label)))),
       )
       if (feeToggle) lines.hidden = feeToggle.getAttribute("aria-expanded") !== "true"
       total.replaceChildren(
@@ -213,37 +215,39 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
               role: notice.tone === "error" ? "alert" : undefined,
             },
             notice.text,
+            notice.signature ? [" ", txLink(notice.signature, "View transaction")] : "",
           )
         : spec.note
           ? h("p", { className: "fine" }, spec.note)
           : "",
     )
     status.hidden = !notice && !spec.note
-    if (feeToggle) feeToggle.parentElement!.hidden = !!notice
-    button.disabled = busy || !terms || !p
+    if (feeToggle) feeToggle.parentElement!.hidden = !!notice && notice.tone !== "warn"
+    button.disabled = busy || !terms || (!spec.whilePaused && terms.paused) || !p
     button.classList.toggle("loading", busy)
-    if (!busy) button.replaceChildren(failed ? "Try again" : spec.cta(p))
+    if (!busy)
+      button.replaceChildren(
+        notice?.pending ? "Check transaction" : failed ? "Try again" : spec.cta(p),
+      )
     if (input) input.disabled = busy
     for (const chip of dayChips) chip.disabled = busy
   }
 
   input?.addEventListener("input", () => {
-    // Digits and one decimal point only; the breakdown follows every keystroke.
-    const clean = input.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1")
-    if (clean !== input.value) input.value = clean
+    // Preserve the entered amount; an invalid value cannot be signed.
     paint()
   })
   form.addEventListener("submit", async (event) => {
     event.preventDefault()
     const p = price()
-    if (busy || !terms || !p) return
+    if (busy || !terms || !p || (terms.paused && !spec.whilePaused)) return
     // What the seller is looking at right now is what goes on chain as their minimum.
     const proceeds = split(p, terms.feeBps, terms.royalties).proceeds
     busy = true
     failed = false
     notice = null
     paint()
-    const { trade, explain, TermsChanged } = await lib
+    const { trade, explain, TermsChanged, PendingTrade } = await lib
     try {
       const signature = await trade(
         spec.action(p, days, proceeds),
@@ -255,6 +259,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
             STAGES[stage],
           )
         },
+        terms,
       )
       const height = sheet.body.getBoundingClientRect().height
       sheet.body.replaceChildren(
@@ -285,26 +290,50 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         ),
       )
       sheet.body.style.minHeight = `${height}px`
+      busy = false
       view.onDone?.()
     } catch (error) {
       console.error(error)
       const reason = explain(error)
       // The fee or royalty moved: show the new breakdown and wait for the seller to confirm it. Nothing was signed.
       const changed = error instanceof TermsChanged
-      if (changed) terms = await (await lib).terms(view.policy, asset).catch(() => terms)
-      failed = !reason.cancelled && !changed
+      if (changed) {
+        try {
+          terms = await (await lib).terms(view.policy, asset)
+        } catch (refreshError) {
+          terms = null
+          notice = {
+            text: explain(refreshError).text + " Reopen to refresh the quote.",
+            tone: "error",
+          }
+          busy = false
+          paint()
+          return
+        }
+      }
+      failed = !reason.cancelled && !changed && !(error instanceof PendingTrade)
       busy = false
-      notice = { text: reason.text, tone: reason.cancelled ? "" : changed ? "warn" : "error" }
+      notice =
+        error instanceof PendingTrade
+          ? {
+              text: error.message,
+              tone: "warn",
+              signature: error.signature,
+              pending: !error.confirmed,
+            }
+          : { text: reason.text, tone: reason.cancelled ? "" : changed ? "warn" : "error" }
       paint()
     }
   })
 
-  const sheet = openSheet(`${spec.kicker}: ${coin.name}`, form)
+  const sheet = openSheet(`${spec.kicker}: ${coin.name}`, form, undefined, () => !busy)
   sheet.dialog.classList.add("narrow")
   paint()
   input?.focus()
   lib
-    .then((m) => m.terms(view.policy, asset))
+    .then(async (m) =>
+      spec.refund ? { ...view.policy, royalties: null } : m.terms(view.policy, asset),
+    )
     .then((t) => {
       terms = t
       if (t.paused && !spec.whilePaused)
@@ -314,9 +343,12 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         }
       paint()
     })
-    .catch(async (error: unknown) => {
+    .catch((error: unknown) => {
       console.error(error)
-      notice = { text: (await lib).explain(error).text, tone: "error" }
+      notice = {
+        text: error instanceof Error ? error.message : "The trade details could not be loaded.",
+        tone: "error",
+      }
       paint()
     })
 }
@@ -328,7 +360,7 @@ export function openBuy(view: TradeView, listing: ListingView) {
     discloseFees: true,
     lines: (price, terms) => [
       {
-        label: "Fee " + bps(terms.feeBps),
+        label: "Fee " + bps(terms.feeBps) + " ·",
         value: amount(split(price, terms.feeBps, terms.royalties).fee),
       },
       { label: "Royalty", value: amount(split(price, terms.feeBps, terms.royalties).royalty) },
@@ -395,6 +427,7 @@ export function openOffer(view: TradeView, asset: string, listing?: ListingView 
 export function openCancel(view: TradeView, offer: OfferView) {
   tradeDialog(view, offer.asset, {
     kicker: "Cancel offer",
+    refund: true,
     price: BigInt(offer.price),
     whilePaused: true,
     lines: () => [],

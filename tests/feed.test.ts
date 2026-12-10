@@ -114,6 +114,8 @@ describe("the live feed", () => {
     stale.fire("reset")
     expect(stale.closed).toBe(true)
     expect(FakeSource.opened[1].url).toBe("/api/live/stream")
+    expect(changes).toEqual([])
+    FakeSource.opened[1].fire("open")
     expect(openAtReset).toBe(2)
     expect(changes).toEqual([{ cursor: null, action: "reset", kinds: [] }])
     // The old connection's late error does not schedule a second reopen.

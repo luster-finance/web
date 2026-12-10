@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { prizeOf } from "../src/gacha/prizes.ts"
 import {
   demoPriceHistory,
+  money,
   pointAt,
   pointsInRange,
   summarize,
@@ -31,6 +32,11 @@ describe("price history", () => {
       }
     }
     expect(demoPriceHistory(1, NOW).points).not.toEqual(demoPriceHistory(2, NOW).points)
+  })
+
+  test("the SOL chart distinguishes a positive one-lamport sale from zero", () => {
+    expect(money(0.000000001, "SOL")).toBe("<0.0001 SOL")
+    expect(money(0, "SOL")).toBe("0 SOL")
   })
 
   test("a range starts at the price in force and ends now", () => {

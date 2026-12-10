@@ -24,7 +24,7 @@ Both are off in production until the programs are deployed (LUS-52) and the inde
 | `INDEXER_URL`                                           | The same read API (`/api/v3/*`) is answered from the [Luster indexer](https://github.com/luster-finance/contracts/tree/main/indexer) instead of D1, and `GET /api/live/stream` passes its SSE feed to the page. Optional `INDEXER_TOKEN` (secret) is sent as a bearer token. |
 | `MARKETPLACE_ENABLED=true` and `MARKETPLACE_PROGRAM_ID` | Trading is on. Needs `INDEXER_URL`.                                                                                                                                                                                                                                          |
 
-**Live feed** (`worker/indexer/client.ts`, `worker/v3/live.ts`, `worker/live/stream.ts`, `src/live/feed.ts`). A page reads a snapshot, opens the feed at the snapshot's cursor and refetches what it shows when a change arrives: stock, drop rates, expected value and recent pulls on Market, coins, listings, offers and trades on Profile, and the open coin sheet. A dropped connection resumes with `Last-Event-ID`; a refused one is retried with backoff at the last cursor; `reset` (cursor outside the indexer's replay window, or an indexer restart) reopens at the tail and re-reads. Measured on a local validator, from the sender seeing its transaction confirmed to the change being in another visitor's DOM: median 181 ms, maximum 782 ms over ten changes.
+**Live feed** (`worker/indexer/client.ts`, `worker/v3/live.ts`, `worker/live/stream.ts`, `src/live/feed.ts`). A page reads a snapshot, opens the feed at the snapshot's cursor and refetches what it shows when a change arrives: stock, drop rates, expected value and recent pulls on Market, coins, listings, offers and trades on Profile, and the open coin sheet. A dropped connection resumes with `Last-Event-ID`; a refused one is retried with backoff at the last cursor; `reset` (cursor outside the indexer's replay window, or an indexer restart) reopens at the tail and re-reads. Measured on a local validator, from the sender seeing its transaction confirmed to the change being in another visitor's DOM: [median 277 ms, maximum 781 ms over ten changes](docs/screenshots/lus-49/review/refinements/market.txt).
 
 **Trading** (`src/contracts/marketplace.ts`, `src/market/`, `src/edition/trade-sheet.ts`, `worker/market/api.ts`). Escrowed listings, buy now and item offers in SOL, on the marketplace program of [contracts](https://github.com/luster-finance/contracts/blob/main/docs/MARKETPLACE.md).
 
@@ -38,14 +38,17 @@ Both are off in production until the programs are deployed (LUS-52) and the inde
 The fixture checks the pinned SHA-256 hashes of `core-release.so` and `orao.so` before starting. Place these binaries in the contracts checkout's `.demo/nft/` or the web checkout's `.local/`.
 
 ```sh
-CONTRACTS_DIR=../contracts bun run localnet        # prints the settings for the next command
+# Terminal 1: keep the local services running.
+CONTRACTS_DIR=../contracts bun run localnet
+# Terminal 2: keep the site running.
 CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=http://127.0.0.1:19059 MARKETPLACE_ENABLED=true \
   MARKETPLACE_PROGRAM_ID=3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4 \
-  VITE_SOLANA_RPC=http://127.0.0.1:18999 bun run dev --port 5180
+  V3_RPC_URLS=http://127.0.0.1:18999 VITE_SOLANA_RPC=http://127.0.0.1:18999 bun run dev --port 5180
+# Terminal 3
 BASE_URL=http://127.0.0.1:5180 bun run test:e2e:market
 ```
 
-`e2e/market.localnet.spec.ts` lists, buys, offers, accepts, reprices, delists and cancels through the page with two test wallets, checks the lamports that moved, the live update on a second page, the resume after a dropped feed and layout shift with trading on. It never talks to Devnet. Run it against a build (`VITE_SOLANA_RPC=… bun run build`, then `bun run start` with the same settings) for the layout-shift check: the unbundled dev server is too slow under its throttling.
+`e2e/market.localnet.spec.ts` lists, buys, offers, accepts, reprices, delists and cancels through the page with two test wallets, checks the lamports that moved, the live update on a second page, the resume after a dropped feed and layout shift with trading on. It never talks to Devnet. Run it against a build (`VITE_SOLANA_RPC=… bun run build`, then `bun run start` with the same settings) for the layout-shift check: the unbundled dev server is too slow under its throttling. For flags-off local testing, omit the marketplace and indexer settings, retain both loopback RPC overrides, and use a fresh local D1 database. The fallback index reads from the Worker’s V3_RPC_URLS.
 
 ![Coin detail before and after](docs/screenshots/lus-49/desktop-detail-buyer-before-after.webp)
 

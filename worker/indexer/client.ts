@@ -151,7 +151,7 @@ export function httpIndexer(options: IndexerOptions): Indexer {
 
 /**
  * Reads every page of a list (the indexer caps a page at 100) up to `maxPages`. Each page is its own snapshot,
- * so the head of the last page is returned: a caller that needs one consistent book re-reads after a change.
+ * so return the latest page head and replay from the earliest cursor to catch changes between pages.
  */
 export async function readAll<T>(
   page: (paging: Paging) => Promise<Snapshot<Page<T>>>,
@@ -160,11 +160,13 @@ export async function readAll<T>(
   const items: T[] = []
   let after: string | undefined
   let last: Snapshot<Page<T>> | null = null
+  let cursor = Infinity
   for (let i = 0; i < maxPages; i++) {
     last = await page({ limit: 100, after })
+    cursor = Math.min(cursor, last.cursor)
     items.push(...last.data.items)
     if (!last.data.next) break
     after = last.data.next
   }
-  return { head: last!.head, finalized: last!.finalized, cursor: last!.cursor, data: items }
+  return { head: last!.head, finalized: last!.finalized, cursor, data: items }
 }

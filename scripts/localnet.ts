@@ -10,9 +10,17 @@
 // test keys of this run to .local/localnet.json (ignored by git) for the Playwright suite.
 import { spawn, type ChildProcess } from "node:child_process"
 import { createHash, createPrivateKey, sign } from "node:crypto"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 import {
   ComputeBudgetProgram,
@@ -52,7 +60,7 @@ const port = Number(process.env.LOCALNET_PORT ?? 18999)
 const indexerPort = Number(process.env.LOCALNET_INDEXER_PORT ?? port + 60)
 const rpc = `http://127.0.0.1:${port}`
 const indexer = `http://127.0.0.1:${indexerPort}`
-const stateFile = resolve(".local/localnet.json")
+const stateFile = resolve(process.env.LOCALNET_STATE ?? ".local/localnet.json")
 const marketProgram = new PublicKey(idl.address)
 /** How many coins each test wallet draws before the market opens. */
 const DRAWS = { seller: 4, buyer: 1 }
@@ -77,24 +85,36 @@ function external(name: string, sha256: string) {
 
 const children: ChildProcess[] = []
 const scratch = mkdtempSync(join(tmpdir(), "luster-localnet-"))
+let ownsState = false
 let stopping = false
 function stop(code = 0) {
   if (stopping) return
   stopping = true
   for (const child of children) child.kill("SIGTERM")
-  rmSync(stateFile, { force: true })
+  if (ownsState) rmSync(stateFile, { force: true })
   rmSync(scratch, { recursive: true, force: true })
   process.exit(code)
 }
 process.once("SIGINT", () => stop())
 process.once("SIGTERM", () => stop())
 
-async function until(what: string, check: () => Promise<boolean>, seconds = 60) {
-  for (let i = 0; i < seconds * 4; i++) {
-    if (await check().catch(() => false)) return
-    await Bun.sleep(250)
+async function until(what: string, check: (signal: AbortSignal) => Promise<boolean>, seconds = 60) {
+  const deadline = Date.now() + seconds * 1000
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timed out waiting for ${what}`)), seconds * 1000)
+  })
+  try {
+    while (Date.now() < deadline) {
+      if (await Promise.race([check(controller.signal).catch(() => false), timeout])) return
+      await Bun.sleep(250)
+    }
+    throw new Error(`Timed out waiting for ${what}`)
+  } finally {
+    controller.abort()
+    clearTimeout(timer)
   }
-  throw new Error(`Timed out waiting for ${what}`)
 }
 
 const payer = Keypair.generate()
@@ -201,6 +221,10 @@ try {
     ],
     { stdio: ["ignore", "ignore", "inherit"] },
   )
+  validator.once("error", (error) => {
+    console.error(error)
+    stop(1)
+  })
   children.push(validator)
   validator.once("exit", (code) => {
     if (!stopping) {
@@ -289,6 +313,10 @@ try {
     },
     stdio: ["ignore", "ignore", "inherit"],
   })
+  indexerProcess.once("error", (error) => {
+    console.error(error)
+    stop(1)
+  })
   children.push(indexerProcess)
   indexerProcess.once("exit", (code) => {
     if (!stopping) {
@@ -296,16 +324,17 @@ try {
       stop(1)
     }
   })
-  await until("the indexer", async () => (await fetch(indexer + "/v1/health")).ok)
+  await until("the indexer", async (signal) => (await fetch(indexer + "/v1/health", { signal })).ok)
   console.log(`Indexer ready at ${indexer}`)
 
   const held: Record<keyof typeof wallets, number[]> = { seller: [], buyer: [] }
   for (const name of ["seller", "buyer"] as const)
     for (let i = 0; i < DRAWS[name]; i++) held[name].push(await draw(wallets[name]))
 
-  mkdirSync(resolve(".local"), { recursive: true })
+  mkdirSync(dirname(stateFile), { recursive: true })
+  const ready = stateFile + "." + process.pid
   writeFileSync(
-    stateFile,
+    ready,
     JSON.stringify(
       {
         rpc,
@@ -336,6 +365,12 @@ try {
     ),
     { mode: 0o600 },
   )
+  try {
+    linkSync(ready, stateFile)
+    ownsState = true
+  } finally {
+    rmSync(ready, { force: true })
+  }
   console.log(
     [
       `Seller ${wallets.seller.publicKey.toBase58()} holds #${held.seller.join(", #")}`,
@@ -344,7 +379,7 @@ try {
       "",
       "Run the site against it:",
       `  CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=${indexer} MARKETPLACE_ENABLED=true \\`,
-      `  MARKETPLACE_PROGRAM_ID=${marketProgram.toBase58()} VITE_SOLANA_RPC=${rpc} bun run dev`,
+      `  MARKETPLACE_PROGRAM_ID=${marketProgram.toBase58()} V3_RPC_URLS=${rpc} VITE_SOLANA_RPC=${rpc} bun run dev`,
       "",
       "Ctrl-C stops the validator and the indexer.",
     ].join("\n"),

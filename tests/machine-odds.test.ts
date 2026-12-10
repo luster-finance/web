@@ -86,6 +86,7 @@ describe("odds and values from the machine", () => {
     // 0.4 × 0.05 + 0.3 × 0.2 + 0.2 × 1 + 0.1 × 10 = 1.28 SOL
     expect(shifted.expected).toBeCloseTo(1_280_000_000, 3)
     expect(formatValue(m.expected!, m.currency!)).toBe("0.265 SOL")
+    expect(formatValue(123_400_000, m.currency!)).toBe("0.1234 SOL")
     expect(formatValue(shifted.expected!, shifted.currency!)).toBe("1.28 SOL")
     expect(formatRange(m.tiers.find((t) => t.id === "grail")!.declared, m.currency)).toBe("10 SOL")
     expect(m.valueOf(100)).toBe(10e9)

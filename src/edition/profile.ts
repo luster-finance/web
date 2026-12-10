@@ -416,7 +416,11 @@ export default function profile() {
       if (!data.policy) return
       mountTrading(wallet)
       showTrading(wallet)
-    } catch {}
+    } catch (error) {
+      if (!current() || wallet !== address) return
+      for (const id of ["p-listings", "p-offers", "p-trades"])
+        document.getElementById(id)?.replaceChildren(errorBox(error, loadMarket))
+    }
   }
   // With the indexer the page follows the live feed: coins, listings, offers and trades update on their own.
   function follow() {
@@ -446,6 +450,7 @@ export default function profile() {
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
       syncIfStale(data.index, load)
+      showPulls(wallet)
       if (data.index.live) {
         follow()
         if (data.index.live.trading && !trading) void loadMarket()
@@ -527,6 +532,9 @@ export default function profile() {
     address = wallet.address
     page = 1
     trading = null
+    for (const id of ["p-coins", "p-listings", "p-offers", "p-trades"])
+      document.getElementById(id)?.replaceChildren()
+    for (const count of document.querySelectorAll(".profile .tab-count")) count.remove()
     showWallet(wallet, null)
     showPulls(wallet.address)
     void load()

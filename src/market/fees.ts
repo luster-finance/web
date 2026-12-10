@@ -49,7 +49,7 @@ export function split(price: bigint, feeBps: number, royalties: Royalties | null
 
 /** "0.25" → 250000000n. Null when the text is not a positive SOL amount with at most nine decimals. */
 export function parseSol(text: string): bigint | null {
-  const match = /^(\d{0,10})(?:\.(\d{0,9}))?$/.exec(text.trim())
+  const match = /^0*(\d{0,11})(?:\.(\d{0,9}))?$/.exec(text.trim())
   if (!match || (!match[1] && !match[2])) return null
   const lamports =
     BigInt(match[1] || "0") * LAMPORTS_PER_SOL + BigInt((match[2] ?? "").padEnd(9, "0"))

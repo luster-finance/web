@@ -46,7 +46,7 @@ export function recentPulls(draws: RecentDraw[], open: (serial: number) => void,
             draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
           ),
         ),
-        h("span", { className: "pull-value" }, valueText(draw.serial) ?? ""),
+        h("span", { className: "pull-value" }, valueText(draw.serial) ?? NOT_SET),
       ),
     )
   })

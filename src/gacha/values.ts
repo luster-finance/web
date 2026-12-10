@@ -25,6 +25,7 @@ export function setMachine(machine: Machine) {
   )
 }
 /** "¥360" (demo), "0.25 SOL" (declared) or null when the machine declares no value for this coin. */
+export const publishedValue = (serial: number) => declared?.get(serial) ?? null
 export const valueText = (serial: number) =>
   declared ? (declared.get(serial) ?? null) : yen(prizeOf(serial).valueJpy)
 /** The words that go next to a value. */

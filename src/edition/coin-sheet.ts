@@ -6,6 +6,7 @@
 // proof, activity) and the market (listing, offers, sales) arrive into placeholders of the final size. With the
 // indexer configured the sheet follows the live feed: a sale, a listing or an offer shows without a reload.
 import { designOf, prizeOf, yen } from "../gacha/prizes.ts"
+import { publishedValue } from "../gacha/values.ts"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { coinMarket } from "../market/api.ts"
@@ -86,6 +87,7 @@ export function openCoin(
       prize = prizeOf(n)
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
     markListed()
+    const generation = loads()
     const status = h("p", { className: "chip-status" }, sk("In the pool"))
     const price = h(
       "p",
@@ -186,6 +188,9 @@ export function openCoin(
 
     function show(next: Tab) {
       tab = tabs().includes(next) ? next : "Details"
+      const focused = tabsRow.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement).dataset.tab
+        : undefined
       tabsRow.replaceChildren(
         ...tabs().map((name) =>
           h(
@@ -193,6 +198,7 @@ export function openCoin(
             {
               type: "button",
               role: "tab",
+              dataset: { tab: name },
               className: "tab",
               ariaSelected: String(name === tab),
               onclick: () => show(name),
@@ -204,6 +210,10 @@ export function openCoin(
           ),
         ),
       )
+      if (focused)
+        tabsRow
+          .querySelector<HTMLElement>(`[data-tab="${focused}"]`)
+          ?.focus({ preventScroll: true })
       if (tab === "Details")
         return panel.replaceChildren(
           h(
@@ -284,7 +294,7 @@ export function openCoin(
     // Who holds the coin, what it costs and what the visitor can do with it. Called on every answer and on
     // every change of the live feed, so it replaces content in place and never resets the tab or the chart.
     function paint() {
-      if (!detail) return
+      if (!detail || failed) return
       const wallet = me()
       const listing = market?.listing ?? null
       const own = !!listing && listing.seller === wallet
@@ -311,7 +321,12 @@ export function openCoin(
             ? [h("b", {}, `${solShort(last.price)} SOL`), h("span", {}, "last sale")]
             : market
               ? [
-                  h("b", {}, market.declared ? `${solShort(market.declared)} SOL` : "Not set"),
+                  h(
+                    "b",
+                    {},
+                    publishedValue(n) ??
+                      (market.declared ? `${solShort(market.declared)} SOL` : "Not set"),
+                  ),
                   h("span", {}, "gacha value"),
                 ]
               : [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]),
@@ -443,12 +458,14 @@ export function openCoin(
     if (liveBackend() === null) paintChart()
 
     function load() {
+      if (!current()) return
+      const latest = generation()
       assetBySerial(n)
         .then(async (data) => {
-          if (!current()) return
+          if (!current() || !latest()) return
           // Trading can be off while the indexer answers: the chart still shows real sales (none yet).
-          const next = data.index.live ? await coinMarket(n).catch(() => null) : null
-          if (!current()) return
+          const next = data.index.live ? await coinMarket(n) : null
+          if (!current() || !latest()) return
           detail = data
           market = next
           failed = null
@@ -458,12 +475,16 @@ export function openCoin(
           show(tab)
         })
         .catch((error: unknown) => {
-          if (!current() || detail) return
+          if (!current() || !latest()) return
           failed = error
           status.className = "chip-status warn"
-          status.textContent = "Holder unavailable"
-          actions.replaceChildren()
-          if (!charted) paintChart()
+          status.textContent = "Coin data unavailable"
+          actions.replaceChildren(errorBox(error, load))
+          if (!detail) {
+            price.replaceChildren()
+            chart.replaceChildren(h("p", { className: "muted" }, "Price history unavailable."))
+            charted = ""
+          }
           show(tab)
         })
     }
@@ -514,6 +535,7 @@ export function openCoin(
       off()
       offSession()
       document.removeEventListener("luster:listings", markListed)
+      refresh = () => {}
       start() // drops any answer still on its way
     },
   )

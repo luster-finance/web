@@ -1,15 +1,17 @@
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
 // The marketplace and the live feed, end to end, on a local validator with the real programs and the real
 // indexer. It never talks to Devnet. Start the chain and the site first (see README, "Local chain"):
 //
 //   CONTRACTS_DIR=../contracts bun scripts/localnet.ts
 //   CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=… MARKETPLACE_ENABLED=true MARKETPLACE_PROGRAM_ID=… \
-//     VITE_SOLANA_RPC=… bun run dev --port 5180
+//     V3_RPC_URLS=… VITE_SOLANA_RPC=… bun run dev --port 5180
 //   BASE_URL=http://127.0.0.1:5180 bunx playwright test market.localnet --project=desktop-chromium
 //
 // The suite reads the run's addresses and test keys from .local/localnet.json and skips without it.
-import { existsSync, mkdirSync, readFileSync } from "node:fs"
+import { createServer, request as forward, type ServerResponse } from "node:http"
+import type { AddressInfo } from "node:net"
 
-import { expect, test, type Browser, type Page } from "@playwright/test"
+import { expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test"
 import {
   ComputeBudgetProgram,
   Connection,
@@ -26,7 +28,7 @@ import { decodeAsset } from "../worker/v3/decode.ts"
 import { loadShifts } from "./shifts.ts"
 import { injectWallet } from "./wallet.ts"
 
-const STATE = ".local/localnet.json"
+const STATE = process.env.LOCALNET_STATE ?? ".local/localnet.json"
 test.skip(!existsSync(STATE), "start scripts/localnet.ts first")
 test.describe.configure({ mode: "serial" })
 
@@ -134,6 +136,29 @@ async function profile(page: Page, tab: "Listings" | "Offers") {
   await profileTab(page, tab).click()
 }
 
+async function cancelAndCheckRefund(dialog: Locator, serial: number, escrowed: number) {
+  const offers = await (
+    await buyerPage.request.get("/api/market/users/" + state.wallets.buyer.address)
+  ).json()
+  const order = offers.made.find((o: { serial: number }) => o.serial === serial).order
+  const refund = await balance(order)
+  expect(refund).toBeGreaterThan(200_000_000)
+  await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
+  await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
+  const signature = new URL(
+    (await dialog.getByRole("link", { name: /View transaction/ }).getAttribute("href"))!,
+  ).pathname
+    .split("/")
+    .at(-1)!
+  const settled = await connection.getTransaction(signature, {
+    commitment: "confirmed",
+    maxSupportedTransactionVersion: 0,
+  })
+  expect(settled?.meta?.err).toBeNull()
+  // The 0.2 SOL and the offer account's rent come back; only the network fee is spent.
+  expect((await balance(state.wallets.buyer.address)) - escrowed).toBe(refund - settled!.meta!.fee)
+}
+
 test.beforeAll(async ({ browser }) => {
   mkdirSync(out, { recursive: true })
   connection = new Connection(state.rpc, "confirmed")
@@ -163,6 +188,30 @@ test("Market and Profile read the indexer and follow the live feed", async () =>
     "Offers",
     "Activity",
   ])
+})
+
+test("a new draw requires a fresh inventory read before asking for a signature", async ({
+  browser,
+}) => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  let signatures = 0
+  await injectWallet(page, buyer, {
+    beforeSign: () => {
+      signatures++
+    },
+  })
+  await page.goto("/?signer=injected")
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  const draw = page.getByRole("button", { name: "Draw one coin" })
+  await expect(draw).toBeEnabled()
+  await page.route("**/api/v3/inventory?**", (route) =>
+    route.fulfill({ status: 503, json: { error: "Inventory unavailable" } }),
+  )
+  await draw.click()
+  await expect(page.getByText(/The Edition draw pool could not be confirmed/).first()).toBeVisible()
+  expect(signatures).toBe(0)
+  await context.close()
 })
 
 test("a listing reaches another visitor's Market over SSE, and the detail charts real sales", async () => {
@@ -218,12 +267,21 @@ test("buy now shows the split before signing and settles it exactly", async () =
   await expect(dialog.locator(".trade-lines")).toBeHidden()
   await dialog.getByRole("button", { name: "Includes fees" }).click()
   await expect(dialog.locator(".trade-lines div")).toHaveText([
-    "Fee 2.5%0.0125 SOL",
+    "Fee 2.5% ·0.0125 SOL",
     "Royalty0 SOL",
   ])
   await dialog.getByRole("button", { name: "Hide fees" }).click()
   await expect(dialog.locator(".trade-total")).toHaveText("You pay0.5 SOL")
   await buyerPage.screenshot({ path: `${out}/buy-dialog-desktop.png` })
+  await policy({ feeBps: 500 })
+  await dialog.getByRole("button", { name: "Buy for 0.5 SOL" }).click()
+  await expect(dialog.locator(".trade-status")).toContainText("The fee or royalty changed")
+  expect(await owner(first)).not.toBe(state.wallets.buyer.address)
+  await dialog.getByRole("button", { name: "Includes fees" }).click()
+  await expect(dialog.locator(".trade-lines")).toContainText("Fee 5% ·0.025 SOL")
+  await policy({ feeBps: 250 })
+  await dialog.getByRole("button", { name: "Buy for 0.5 SOL" }).click()
+  await expect(dialog.locator(".trade-lines")).toContainText("Fee 2.5% ·0.0125 SOL")
   await dialog.getByRole("button", { name: "Buy for 0.5 SOL" }).click()
   await expect(dialog.getByRole("heading", { name: `${asset(first).name} is yours` })).toBeVisible()
   await dialog.getByRole("button", { name: "Done" }).click()
@@ -245,6 +303,67 @@ test("buy now shows the split before signing and settles it exactly", async () =
   await expect(sellerPage.locator("#p-trades li").first()).toContainText("Sold")
   await expect(sellerPage.locator("#p-trades li").first()).toContainText("0.5 SOL")
 })
+
+for (const width of [1440, 390]) {
+  test(`Market card price history matches settled sales, zero sales and a failed read at ${width}px`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width, height: width === 390 ? 844 : 900 },
+    })
+    const page = await context.newPage()
+    await injectWallet(page, buyer)
+    const [sold, unsold] = state.wallets.seller.serials
+    for (const [serial, count] of [
+      [sold, 1],
+      [unsold, 0],
+    ]) {
+      const sheet = await openCoin(page, serial)
+      const response = await page.request.get("/api/market/coins/" + serial)
+      expect(response.ok()).toBe(true)
+      const data = await response.json()
+      expect(data.sales).toHaveLength(count)
+      const chart = sheet.getByRole("figure")
+      await expect(chart.getByRole("button", { name: "30D" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      )
+      if (count) {
+        expect(data.sales[0].price).toBe("500000000")
+        await expect(chart.locator(".chart-read b")).toHaveText("0.5 SOL")
+      } else await expect(chart).toContainText("The first sale starts the chart.")
+      await chart.scrollIntoViewIfNeeded()
+      console.log("Chart", {
+        width,
+        serial,
+        count,
+        range: "30D",
+        label: await chart.getAttribute("aria-label"),
+        bounds: await chart.boundingBox(),
+      })
+      await page.screenshot({ path: `${out}/chart-${width}-${count ? "sale" : "empty"}.png` })
+      for (const range of ["7D", "All"]) {
+        await chart.getByRole("button", { name: range, exact: true }).click()
+        await expect(chart.getByRole("button", { name: range, exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        )
+      }
+    }
+    await page.route("**/api/market/coins/" + sold, (route) =>
+      route.fulfill({ status: 503, json: { error: "Price index temporarily unavailable" } }),
+    )
+    const sheet = await openCoin(page, sold)
+    await expect(sheet.getByText("Price history unavailable.", { exact: true })).toBeVisible()
+    await expect(sheet.locator("figure.chart")).toHaveCount(0)
+    await expect(sheet.getByRole("button", { name: "Try again" }).first()).toBeVisible()
+    await page.screenshot({ path: `${out}/chart-${width}-error.png` })
+    await page.unroute("**/api/market/coins/" + sold)
+    await sheet.getByRole("button", { name: "Try again" }).first().click()
+    await expect(sheet.locator(".chart-read b")).toHaveText("0.5 SOL")
+    await context.close()
+  })
+}
 
 test("an offer is made, reaches the holder live and is accepted", async () => {
   const second = state.wallets.seller.serials[1]
@@ -315,10 +434,7 @@ test("a listing is repriced and delisted, and an offer is cancelled with a full 
   await buyerSheet.getByRole("tab", { name: /Offers/ }).click()
   await buyerSheet.getByRole("button", { name: "Cancel" }).click()
   dialog = trade(buyerPage, "Cancel offer")
-  await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
-  await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
-  // The 0.2 SOL and the offer account's rent come back; only the network fee is spent.
-  expect((await balance(state.wallets.buyer.address)) - escrowed).toBeGreaterThan(200_000_000)
+  await cancelAndCheckRefund(dialog, third, escrowed)
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(buyerSheet.getByRole("tabpanel")).toContainText("No offers yet.")
 })
@@ -414,12 +530,22 @@ test("while trading is paused the seller still delists and the bidder still canc
     await profile(buyerPage, "Offers")
     const made = buyerPage.locator("#p-offers li").filter({ hasText: asset(fourth).name })
     const escrowed = await balance(state.wallets.buyer.address)
+    let reads = 0
+    const blockCoin = (route: Route) => {
+      const req = route.request().postDataJSON()
+      if (req?.method === "getAccountInfo" && req.params[0] === coinAt(3).asset.toBase58()) {
+        reads++
+        return route.abort()
+      }
+      return route.continue()
+    }
+    await buyerPage.route(state.rpc + "/**", blockCoin)
     await made.getByRole("button", { name: "Cancel" }).click()
     dialog = trade(buyerPage, "Cancel offer")
-    await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
-    await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
+    await cancelAndCheckRefund(dialog, fourth, escrowed)
+    await buyerPage.unroute(state.rpc + "/**", blockCoin)
+    expect(reads).toBe(0)
     await dialog.getByRole("button", { name: "Done" }).click()
-    expect((await balance(state.wallets.buyer.address)) - escrowed).toBeGreaterThan(200_000_000)
     await expect(made).toHaveCount(0)
   } finally {
     await policy({})
@@ -462,10 +588,8 @@ test("after expiry the coin and the SOL stay in escrow until the page takes them
   await made.getByRole("button", { name: "Cancel" }).click()
   dialog = trade(buyerPage, "Cancel offer")
   await expect(dialog.locator(".trade-status")).toContainText("This offer expired")
-  await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
-  await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
+  await cancelAndCheckRefund(dialog, fourth, escrowed)
   await dialog.getByRole("button", { name: "Done" }).click()
-  expect((await balance(state.wallets.buyer.address)) - escrowed).toBeGreaterThan(200_000_000)
   await expect(made).toHaveCount(0)
   await buyerPage.goto("/?signer=injected")
 })
@@ -531,6 +655,7 @@ test("a confirmed change reaches an open page within a second", async () => {
 
 test("the feed resumes after the connection drops and replays what was missed", async ({
   browser,
+  baseURL,
 }) => {
   const fourth = state.wallets.seller.serials[3]
   const market = marketplace(connection, new PublicKey(state.marketProgram))
@@ -540,47 +665,96 @@ test("the feed resumes after the connection drops and replays what was missed", 
   }
   const context = await browser.newContext()
   const page = await context.newPage()
-  // The first stream ends at once, as a dropped connection does. The reconnect is held back until a listing
-  // has landed in the gap, then let through to the real feed.
+  // A real HTTP response remains open until Chromium consumes an event ID. The next connection
+  // waits until the local indexer has persisted a listing, then forwards to the actual Worker stream.
+  const upstream = new URL(baseURL!)
+  if (!["127.0.0.1", "localhost"].includes(upstream.hostname))
+    throw new Error("Local Worker required")
   const streams: string[] = []
+  let first: ServerResponse | undefined
+  let resumedId: string | string[] | undefined
   let release = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
-  await page.route("**/api/live/stream*", async (route) => {
-    streams.push(route.request().url())
-    if (streams.length === 1)
-      return route.fulfill({ status: 200, contentType: "text/event-stream", body: ": bye\n\n" })
-    await gate
-    await route.continue()
+  const relay = createServer(async (req, res) => {
+    const url = new URL(req.url!, upstream)
+    if (url.pathname === "/api/live/stream") {
+      streams.push(url.href)
+      if (streams.length === 1) {
+        first = res
+        const cursor = url.searchParams.get("cursor")
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" })
+        res.write(`id: ${cursor}\nevent: update\ndata: {"cursor":${cursor},"keys":{}}\n\n`)
+        return
+      }
+      resumedId = req.headers["last-event-id"]
+      await gate
+    }
+    const proxied = forward(
+      url,
+      { headers: { ...req.headers, host: upstream.host }, method: req.method },
+      (answer) => {
+        res.writeHead(answer.statusCode!, answer.headers)
+        answer.pipe(res)
+      },
+    )
+    proxied.on("error", () => res.destroy())
+    res.on("close", () => proxied.destroy())
+    req.pipe(proxied)
   })
-  await page.goto("/")
-  const floor = page.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
-  await expect(page.locator("#m-fresh")).toHaveText("Reconnecting…")
-  await expect(floor).toHaveCount(0)
-  await sendAndConfirmTransaction(
-    connection,
-    new Transaction().add(
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
-      await market.list(
-        seller.publicKey,
-        coin,
-        2n * SOL,
-        1_900_000_000n,
-        Math.floor(Date.now() / 1000) + 3600,
+  await new Promise<void>((resolve) => relay.listen(0, "127.0.0.1", resolve))
+  const cdp = await context.newCDPSession(page)
+  await cdp.send("Network.enable")
+  const frame = new Promise<string>((resolve) =>
+    cdp.on("Network.eventSourceMessageReceived", (e) => resolve(e.eventId)),
+  )
+  try {
+    await page.goto(`http://127.0.0.1:${(relay.address() as AddressInfo).port}/`)
+    expect(await frame).toBe(new URL(streams[0]).searchParams.get("cursor")!)
+    first!.end()
+    const floor = page.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
+    await expect(page.locator("#m-fresh")).toHaveText("Reconnecting…")
+    await expect(floor).toHaveCount(0)
+    await sendAndConfirmTransaction(
+      connection,
+      new Transaction().add(
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+        await market.list(
+          seller.publicKey,
+          coin,
+          2n * SOL,
+          1_900_000_000n,
+          Math.floor(Date.now() / 1000) + 3600,
+        ),
       ),
-    ),
-    [seller],
-    { commitment: "confirmed" },
-  )
-  await expect.poll(() => streams.length, { timeout: 30_000 }).toBeGreaterThan(1)
-  await expect(floor).toHaveCount(0)
-  release()
-  await expect(page.locator("#m-fresh")).toHaveText("Up to date")
-  // The page was never reloaded: the listing arrives because the feed resumed at the snapshot's cursor.
-  await expect(floor).toHaveText(/2 SOL$/)
-  expect(new URL(streams[1]).searchParams.get("cursor")).toBe(
-    new URL(streams[0]).searchParams.get("cursor"),
-  )
-  await context.close()
+      [seller],
+      { commitment: "confirmed" },
+    )
+    await expect
+      .poll(async () => {
+        const snapshot = await (
+          await page.request.get(new URL("/api/market/overview", upstream).href)
+        ).json()
+        return snapshot.listings.some(
+          (listing: { asset: string }) => listing.asset === coin.asset.toBase58(),
+        )
+      })
+      .toBe(true)
+    await expect.poll(() => streams.length, { timeout: 30_000 }).toBeGreaterThan(1)
+    await expect(floor).toHaveCount(0)
+    release()
+    await expect(page.locator("#m-fresh")).toHaveText("Up to date")
+    // The page was never reloaded: the listing arrives because the feed resumed at the snapshot's cursor.
+    await expect(floor).toHaveText(/2 SOL$/)
+    expect(resumedId).toBe(new URL(streams[0]).searchParams.get("cursor")!)
+    expect(new URL(streams[1]).searchParams.get("cursor")).toBe(
+      new URL(streams[0]).searchParams.get("cursor"),
+    )
+  } finally {
+    release()
+    await context.close()
+    relay.closeAllConnections()
+    relay.close()
+  }
 })
 
 test("a signed-out visitor who starts a trade signs in and returns to the coin", async ({
@@ -608,11 +782,12 @@ for (const [name, viewport] of [
     for (const path of ["/", `/?coin=${pad(fourth)}`, "/profile"]) {
       const context = await browser.newContext()
       const page = await context.newPage()
-      const shifts = await loadShifts(page, path, viewport)
-      // The floor chip and the listed coin's price arrived from the indexer during the measured load.
-      if (path === "/") await expect(page.locator(".prize-floor")).toHaveCount(1)
-      else if (path !== "/profile")
-        await expect(page.getByRole("button", { name: /Buy now/ })).toBeVisible()
+      const shifts = await loadShifts(page, path, viewport, async () => {
+        // The floor chip and the listed coin's price arrived from the indexer during the measured load.
+        if (path === "/") await expect(page.locator(".prize-floor")).toHaveCount(1)
+        else if (path !== "/profile")
+          await expect(page.getByRole("button", { name: /Buy now/ })).toBeVisible()
+      })
       const total = shifts.reduce((sum, shift) => sum + shift.value, 0)
       console.log(`CLS (trading on) ${path} ${viewport.width}px: ${total.toFixed(4)}`)
       expect(shifts.filter((shift) => shift.value > 0.01)).toEqual([])
@@ -669,7 +844,7 @@ function stagedWallet(browser: Browser) {
   // Each stage of a transaction waits for its gate, so the dialog can be captured in that state.
   const release: Record<string, () => void> = {}
   const gates: Record<string, Promise<void>> = {}
-  const controls = { reject: false }
+  const controls = { reject: false, loseStatus: false }
   const hold = () => {
     for (const stage of stages) gates[stage] = new Promise((resolve) => (release[stage] = resolve))
   }
@@ -689,7 +864,13 @@ function stagedWallet(browser: Browser) {
     await page.route(state.rpc + "/**", async (route) => {
       const body = route.request().postData() ?? ""
       if (body.includes('"sendTransaction"')) await gates.send
-      if (body.includes('"getSignatureStatuses"')) await gates.confirm
+      if (body.includes('"getSignatureStatuses"')) {
+        await gates.confirm
+        if (controls.loseStatus) {
+          controls.loseStatus = false
+          return route.abort()
+        }
+      }
       await route.continue()
     })
     return page
@@ -860,7 +1041,7 @@ for (const width of [1440, 390]) {
         const hitHeight = (await toggle.boundingBox())!.height
         expect(hitHeight).toBeGreaterThanOrEqual(width === 390 ? 44 : 24)
         await expect(modal.locator(".trade-lines")).toBeVisible()
-        await expect(modal.locator(".trade-lines")).toContainText("Fee 2.5%0.00625 SOL")
+        await expect(modal.locator(".trade-lines")).toContainText("Fee 2.5% ·0.00625 SOL")
         expect(await box(page)).toEqual(start)
         console.log(
           `Buy disclosure at ${width}px: closed/open height ${start.height}, CTA y ${start.buttonY}, hit height ${hitHeight}`,
@@ -876,6 +1057,7 @@ for (const width of [1440, 390]) {
       await shot(page, name + "-error")
       controls.reject = false
       hold()
+      controls.loseStatus = name === "offer"
       await cta.click()
       for (const [stage, label] of [
         ["sign", "Confirm in your wallet…"],
@@ -884,6 +1066,11 @@ for (const width of [1440, 390]) {
       ] as const) {
         await expect(cta).toHaveText(label)
         expect(await box(page)).toEqual(start)
+        if (stage === "confirm") {
+          await page.keyboard.press("Escape")
+          await modal.getByRole("button", { name: "Close" }).click()
+          await expect(modal).toBeVisible()
+        }
         await shot(page, name + "-" + stage)
         release[stage]()
       }
@@ -1018,6 +1205,12 @@ for (const width of [1440, 390]) {
       await note.evaluate((el) => [el.scrollWidth, el.clientWidth]),
     )
     await expect(holder.locator("#p-pulls .orders li")).toContainText(asset(serial).name)
+    const lookup = await (await holder.request.get("/api/v3/tx/" + settleSig)).json()
+    expect(lookup.indexed).toBe(true)
+    expect(lookup.event).toMatchObject({ signature: settleSig, kind: "settle", ok: true })
+    expect(lookup.transfers).toEqual(
+      expect.arrayContaining([expect.objectContaining({ serial, from: draw.pool })]),
+    )
     await shot(holder, "profile-activity")
     await holder.context().close()
     await bidder.context().close()

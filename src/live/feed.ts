@@ -15,6 +15,7 @@ let last: number | null = null
 let connected = false
 let retry: ReturnType<typeof setTimeout> | undefined
 let delay = 1000
+let resetPending = false
 
 function emit(change: LiveChange) {
   for (const listener of listeners) listener(change)
@@ -31,6 +32,7 @@ function open(cursor: number | null) {
   const stream = new EventSource("/api/live/stream" + (cursor == null ? "" : `?cursor=${cursor}`))
   source = stream
   const change = (action: "update" | "rollback") => (event: MessageEvent<string>) => {
+    if (source !== stream) return
     let keys: Record<string, unknown> = {}
     try {
       const data = JSON.parse(event.data)
@@ -40,16 +42,23 @@ function open(cursor: number | null) {
     emit({ cursor: last, action, kinds: action === "update" ? Object.keys(keys) : [] })
   }
   stream.addEventListener("open", () => {
+    if (source !== stream) return
     delay = 1000
     setConnected(true)
+    if (resetPending) {
+      resetPending = false
+      emit({ cursor: last, action: "reset", kinds: [] })
+    }
   })
   stream.addEventListener("update", change("update"))
   stream.addEventListener("rollback", change("rollback"))
   stream.addEventListener("reset", () => {
+    if (source !== stream) return
     // Listen from the tail first, then have the pages re-read: nothing committed in between is missed.
     last = null
+    resetPending = true
+    setConnected(false)
     open(null)
-    emit({ cursor: null, action: "reset", kinds: [] })
   })
   stream.addEventListener("error", () => {
     if (stream !== source) return

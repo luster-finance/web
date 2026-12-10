@@ -118,7 +118,7 @@ describe("indexer client", () => {
         data: pages[paging.after ?? ""],
       })
     }
-    expect((await readAll(read)).data).toEqual([1, 2, 3, 4, 5])
+    expect(await readAll(read)).toMatchObject({ data: [1, 2, 3, 4, 5], cursor: 11 })
     expect(seen).toEqual([undefined, "2", "4"])
     expect((await readAll(read, 2)).data).toEqual([1, 2, 3, 4])
   })

@@ -174,7 +174,7 @@ export async function handleMarket(
       const asset = a.assets[serial - 1]
       const [config, offers, history, prize] = await Promise.all([
         indexer.market(),
-        readAll((paging) => indexer.offers({ asset }, paging), 2),
+        readAll((paging) => indexer.offers({ asset }, paging), Infinity),
         readAll(async (paging) => {
           const page = await indexer.priceHistory(asset, NATIVE_MINT, paging)
           return { ...page, data: page.data.sales }

@@ -12,9 +12,15 @@ import { Connection, PublicKey, type TransactionInstruction } from "@solana/web3
 import { chain } from "../chain.ts"
 import { marketplace, readCoin } from "../contracts/marketplace.ts"
 import { errorDetails } from "../errors.ts"
-import { signAndSend, type SendStage } from "../solana/send.ts"
+import {
+  checkPrevious,
+  ExpiredSubmission,
+  SignatureCancelled,
+  signAndSend,
+  type SendStage,
+} from "../solana/send.ts"
 import type { Royalties } from "./fees.ts"
-import { TradeError, agreedProceeds } from "./terms.ts"
+import { TermsChanged, TradeError, agreedProceeds } from "./terms.ts"
 import type { ListingView, MarketPolicy, OfferView } from "./types"
 
 export type TradeAction =
@@ -32,6 +38,7 @@ export type TradeAction =
 globalThis.Buffer ??= Buffer
 
 export { TermsChanged, TradeError } from "./terms.ts"
+export { PendingTrade } from "../solana/send.ts"
 
 const DAY = 86_400
 // Network fee plus the rent of a listing or offer account, which comes back when the order closes.
@@ -57,11 +64,13 @@ export async function terms(policy: MarketPolicy, asset: string) {
   }
 }
 export type Terms = Awaited<ReturnType<typeof terms>>
+export type Quote = Pick<Terms, "feeBps" | "royalties" | "paused">
 export async function trade(
   action: TradeAction,
   policy: MarketPolicy,
   wallet: string,
   onStage: (stage: "check" | SendStage) => void,
+  shown: Quote,
 ) {
   onStage("check")
   const c = connection()
@@ -69,6 +78,27 @@ export async function trade(
     throw new TradeError("The RPC is not the expected Solana cluster. Nothing was sent.")
   const client = marketplace(c, new PublicKey(policy.program))
   const me = new PublicKey(wallet)
+  const order =
+    "offer" in action
+      ? action.offer.order
+      : "listing" in action && action.listing
+        ? action.listing.order
+        : "asset" in action
+          ? action.asset
+          : ""
+  const key = `luster-market:${c.rpcEndpoint}:${policy.program}:${wallet}:${action.kind}:${order}`
+  await checkPrevious(c, key)
+  if (action.kind === "cancel") {
+    const buyer = new PublicKey(action.offer.buyer)
+    if (!buyer.equals(me)) throw new TradeError("Sign in with the wallet that made this offer.")
+    return signAndSend(
+      c,
+      me,
+      [await client.cancelOffer(me, buyer, BigInt(action.offer.nonce))],
+      onStage,
+      key,
+    )
+  }
   const collection = new PublicKey(policy.collection)
   const asset = new PublicKey(
     "listing" in action && action.listing
@@ -80,8 +110,12 @@ export async function trade(
   const coin = { asset, collection }
   const now = Math.floor(Date.now() / 1000)
   const t = await terms(policy, asset.toBase58())
-  if (t.paused && !["delist", "cancel"].includes(action.kind))
+  if (t.paused && action.kind !== "delist")
     throw new TradeError("Trading is paused. Listings and offers can still be withdrawn.")
+  if (action.kind !== "offer" && action.kind !== "delist") {
+    const royaltyBps = (q: Quote) => (q.royalties?.creators.length ? q.royalties.basisPoints : 0)
+    if (shown.feeBps !== t.feeBps || royaltyBps(shown) !== royaltyBps(t)) throw new TermsChanged()
+  }
   const royalties: Royalties | null = t.royalties
   const afford = async (lamports: bigint) => {
     if (BigInt(await c.getBalance(me)) < lamports + HEADROOM)
@@ -92,7 +126,10 @@ export async function trade(
   const liveListing = async (shown: ListingView) => {
     const listing = await client.readListing(asset)
     if (!listing) throw new TradeError("This listing is no longer open.")
-    if (listing.seller.toBase58() !== shown.seller || listing.price.toString() !== shown.price)
+    if (
+      listing.seller.toBase58() !== shown.seller ||
+      (action.kind !== "delist" && listing.price.toString() !== shown.price)
+    )
       throw new TradeError("The listing changed while you were looking. Review the new price.")
     return listing
   }
@@ -105,7 +142,8 @@ export async function trade(
       if (t.owner.toBase58() !== action.listing.order)
         throw new TradeError("This listing no longer holds the coin.")
       const price = BigInt(action.listing.price)
-      await afford(price)
+      if (BigInt(await c.getBalance(me)) < price)
+        throw new TradeError("This wallet does not hold enough SOL for the price.")
       instructions = [await client.buy(me, listing.seller, coin, price, t.treasury, royalties)]
       break
     }
@@ -139,11 +177,6 @@ export async function trade(
       ]
       break
     }
-    case "cancel":
-      instructions = [
-        await client.cancelOffer(me, new PublicKey(action.offer.buyer), BigInt(action.offer.nonce)),
-      ]
-      break
     case "accept": {
       const buyer = new PublicKey(action.offer.buyer)
       const nonce = BigInt(action.offer.nonce)
@@ -161,7 +194,7 @@ export async function trade(
       break
     }
   }
-  return signAndSend(c, me, instructions, onStage)
+  return signAndSend(c, me, instructions, onStage, key)
 }
 
 const PROGRAM_ERRORS: Record<string, string> = {
@@ -177,10 +210,11 @@ const PROGRAM_ERRORS: Record<string, string> = {
 }
 /** A short reason a person can act on. `cancelled` is true when the wallet prompt was dismissed. */
 export function explain(error: unknown): { text: string; cancelled: boolean } {
-  if (error instanceof TradeError) return { text: error.message, cancelled: false }
+  if (error instanceof TradeError || error instanceof ExpiredSubmission)
+    return { text: error.message, cancelled: false }
   const details = errorDetails(error)
   const text = [details.message, ...details.logs].join("\n")
-  if (/reject|denied|cancel/i.test(text) || details.code === 4001)
+  if (error instanceof SignatureCancelled)
     return { text: "Signature cancelled. Nothing was sent.", cancelled: true }
   const code = /Error Code: (\w+)/.exec(text)?.[1]
   if (code && PROGRAM_ERRORS[code]) return { text: PROGRAM_ERRORS[code], cancelled: false }
@@ -190,7 +224,7 @@ export function explain(error: unknown): { text: string; cancelled: boolean } {
     return { text: "This coin is already listed. Reload and try again.", cancelled: false }
   if (/blockhash not found|block height exceeded|expired/i.test(text))
     return {
-      text: "The transaction expired before it was confirmed. Nothing changed.",
+      text: "The transaction expired. Check the order before trying again.",
       cancelled: false,
     }
   return {

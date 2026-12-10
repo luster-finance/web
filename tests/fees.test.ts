@@ -113,6 +113,8 @@ describe("SOL amounts", () => {
       expect(parseSol(bad)).toBeNull()
     // More than u64 lamports cannot be an order.
     expect(parseSol("18446744074")).toBeNull()
+    expect(parseSol("18446744073.709551615")).toBe(MAX_U64)
+    expect(parseSol("00000000001")).toBe(1_000_000_000n)
   })
 
   test("lamports print exactly, and headlines round down", () => {

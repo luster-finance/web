@@ -610,6 +610,8 @@ describe("orders that still hold a coin or SOL", () => {
       w.offers.push(offer("z" + String(i).padStart(4, "0"), BOB, a.assets[1], String(2000 + i)))
     offerQueries.length = 0
     const mine = (await read(w, "/api/market/users/" + ALICE)) as WalletMarket
+    const coin = (await read(w, "/api/market/coins/2")) as CoinMarket
+    expect(coin.offers).toHaveLength(1030)
     expect(mine.received).toHaveLength(1032)
     expect(mine.received[0]).toMatchObject({ order: "o2", serial: 3 })
     expect(mine.received.filter((o) => o.serial === 2)).toHaveLength(1030)

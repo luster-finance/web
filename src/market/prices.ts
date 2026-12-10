@@ -122,4 +122,6 @@ export function summarize(points: PricePoint[]) {
 export const money = (value: number, currency: PriceHistory["currency"]) =>
   currency === "JPY"
     ? "¥" + Math.round(value).toLocaleString("en-US")
-    : `${+value.toFixed(value < 1 ? 4 : 2)} SOL`
+    : value > 0 && value < 0.0001
+      ? "<0.0001 SOL"
+      : `${+value.toFixed(value < 1 ? 4 : 2)} SOL`

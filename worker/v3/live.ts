@@ -5,7 +5,9 @@ import { metadata, metadataUrl } from "../../src/inventory/v3.ts"
 import { IndexerError, readAll, type Indexer } from "../indexer/client.ts"
 import { NATIVE_MINT, type Draw, type Head, type Prize, type Sale } from "../indexer/model.ts"
 import { Invalid, NotFound } from "./api.ts"
-import { SIZE } from "./indexer.ts"
+import { eventKind, readTransaction } from "./decode.ts"
+import { rpcClient, SIZE } from "./indexer.ts"
+import type { ChainTransaction } from "./types.ts"
 
 export interface V3Addresses {
   program: string
@@ -17,6 +19,7 @@ export interface V3Addresses {
 export interface LiveOptions {
   trading: boolean
   machine?: string
+  rpc?: string
 }
 
 const DEFAULT_LIMIT = 20
@@ -224,6 +227,60 @@ export async function handleLiveV3(
               .reverse(),
             ...(draw ? [awarded(a, draw)] : []),
           ],
+        },
+      }
+    }
+
+    const tx = /^\/tx\/([1-9A-HJ-NP-Za-km-z]{64,90})$/.exec(route)
+    if (tx && request.method === "GET" && options.rpc) {
+      const signature = tx[1]
+      const [pool, raw] = await Promise.all([
+        indexer.pool(a.pool),
+        rpcClient(options.rpc).call("getTransaction", [
+          signature,
+          { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 },
+        ]) as Promise<ChainTransaction | null>,
+      ])
+      // The indexer's high-water mark distinguishes a confirmed transaction from one it has caught up to.
+      const read = raw && pool.head && raw.slot <= pool.head.slot ? readTransaction(raw) : null
+      const indexed = !!read && (read.keys.includes(a.pool) || read.keys.includes(a.collection))
+      const event =
+        indexed && read
+          ? {
+              signature,
+              slot: read.slot,
+              blockTime: read.blockTime,
+              ok: read.ok,
+              kind: eventKind(read),
+              serials: [...new Set(read.keys.flatMap((key) => a.serialOf.get(key) ?? []))],
+            }
+          : null
+      const transfers =
+        indexed && read?.ok
+          ? read.core.flatMap((c) => {
+              const serial = a.serialOf.get(c.asset)
+              return serial
+                ? [
+                    {
+                      asset: c.asset,
+                      serial,
+                      from: event?.kind === "settle" ? a.pool : null,
+                      to: c.owner,
+                      kind: c.kind,
+                      slot: read.slot,
+                    },
+                  ]
+                : []
+            })
+          : []
+      return {
+        status: 200,
+        body: {
+          ...base,
+          index: status(pool.head, pool.cursor, at, options, null),
+          indexed,
+          event,
+          transfers,
         },
       }
     }

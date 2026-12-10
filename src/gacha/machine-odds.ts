@@ -54,7 +54,7 @@ export function currencyOf(machine: Machine): Currency | null {
 export function formatValue(units: number, currency: Currency) {
   const value = units / 10 ** currency.decimals
   const digits = value >= 100 ? 0 : value >= 1 ? 2 : 4
-  return `${(+value.toFixed(digits)).toLocaleString("en-US")} ${currency.symbol}`
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: digits })} ${currency.symbol}`
 }
 const range = (values: (number | null)[]): Range | null => {
   const set = values.filter((v): v is number => v != null)

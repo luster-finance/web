@@ -177,6 +177,7 @@ export default async function market() {
     void openPay()
   }
 
+  follow()
   void loadIndex()
   // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
   const early = onSession(() => {
@@ -394,19 +395,21 @@ export default async function market() {
       feedUp = up
       showFresh()
     })
-    void loadMarket()
   }
 
   async function loadIndex() {
+    let canRequest = false
     try {
+      const hadLive = !!snapshot?.index.live
       snapshot = await inventory({ limit: 1 })
       syncIfStale(snapshot.index, () => void loadIndex())
       const { index } = snapshot
-      if (index.live) follow()
+      if (index.live && !hadLive) void loadMarket()
       showFresh()
       published =
         index.machine && index.pool ? machineOdds(index.machine, index.pool.availableSerials) : null
       odds = !published && index.pool ? poolOdds(index.pool.availableSerials) : null
+      canRequest = !index.live || (!!published && !published.weighted)
     } catch (error) {
       console.error(error)
       fresh.className = "fresh warn"
@@ -423,6 +426,7 @@ export default async function market() {
     void loadRecent()
     // Coins may have left the pool since the controls were drawn (sold out, queue length).
     if (started || published?.weighted) render()
+    return canRequest
   }
 
   // Recent pulls load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
@@ -699,8 +703,7 @@ export default async function market() {
       let existing = await readReceipt(connection, receipt)
       if (!existing) {
         phase = "requesting"
-        await loadIndex()
-        if (published?.weighted) throw new Error("The Edition draw pool could not be confirmed.")
+        if (!(await loadIndex())) throw new Error("The Edition draw pool could not be confirmed.")
         intent.before = snapshot
           ? {
               inEscrow: snapshot.counts.inEscrow,

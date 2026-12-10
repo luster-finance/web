@@ -6,6 +6,7 @@ export async function loadShifts(
   page: Page,
   path: string,
   viewport: { width: number; height: number },
+  ready?: () => Promise<void>,
 ) {
   await page.setViewportSize(viewport)
   const cdp = await page.context().newCDPSession(page)
@@ -42,6 +43,7 @@ export async function loadShifts(
   await page.goto(path, { waitUntil: "networkidle" })
   // The session, the index and recent pulls have answered once these placeholders are gone.
   await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
+  await ready?.()
   await page.waitForTimeout(1500)
   const shifts = await page.evaluate(
     () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,

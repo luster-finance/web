@@ -107,6 +107,3 @@ export function summarize(points: PricePoint[]) {
     change: first ? (last - first) / first : 0,
   }
 }
-
-/** Marketplace actions (buy, offer, list) are wired in LUS-49. Until then the detail shows them disabled. */
-export const MARKETPLACE_ENABLED = false

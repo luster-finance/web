@@ -7,9 +7,14 @@ import { createTestHarness } from "wrangler"
 
 // Run the built Worker with a deterministic country and upstream. The production bundle and its
 // payment/config handlers are the same ones served by the route tests.
-export const displayTest = base.extend<{ fxAvailable: boolean; displayURL: string }>({
+export const displayTest = base.extend<{
+  fxAvailable: boolean
+  emptyIndex: boolean
+  displayURL: string
+}>({
   fxAvailable: [true, { option: true }],
-  displayURL: async ({ fxAvailable }, use) => {
+  emptyIndex: [false, { option: true }],
+  displayURL: async ({ fxAvailable, emptyIndex }, use) => {
     const dir = await mkdtemp(join(tmpdir(), "luster-display-"))
     const configPath = join(dir, "test.json")
     const server = createTestHarness({ workers: [{ configPath }] })
@@ -20,6 +25,7 @@ export const displayTest = base.extend<{ fxAvailable: boolean; displayURL: strin
       })
       const config = JSON.parse(await readFile(join(dir, "wrangler.json"), "utf8"))
       config.main = "test-entry.js"
+      if (emptyIndex) config.vars.V3_RPC_URLS = "https://offline.invalid"
       config.assets.directory = resolve("dist/client")
       await writeFile(configPath, JSON.stringify(config))
       await writeFile(
@@ -36,6 +42,7 @@ export default { ...app, fetch(req,env,ctx) {
         `const live=globalThis.fetch
 globalThis.fetch=(target,init)=>{
  const url=new URL(typeof target==="string" || target instanceof URL ? target : target.url)
+ if(url.hostname==="offline.invalid") return Promise.resolve(new Response(null,{status:503}))
  if(url.hostname!=="api.frankfurter.dev") return live.call(globalThis,target,init)
  const date=new Date().toISOString().slice(0,10)
  const rows=Object.entries({USD:1.1,JPY:200,CNY:8,KRW:1500}).map(([quote,rate])=>({date,base:"EUR",quote,rate}))

@@ -7,7 +7,7 @@ import { designOf, prizeOf } from "../gacha/prizes.ts"
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
 import { displayYen as yen, display, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
-import { MARKETPLACE_ENABLED, priceHistory } from "../market/prices.ts"
+import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads, pad2, short, timeElement } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
@@ -52,11 +52,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       prize = prizeOf(n)
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
     const status = h("p", { className: "chip-status" }, sk("In the pool"))
-    const actions = h(
-      "div",
-      { className: "coin-actions" },
-      h("span", { className: "sk sk-button" }),
-    )
+    const actions = h("div", { className: "coin-actions" })
     const chart = h("div", { className: "chart-slot" }, chartSkeleton())
     const panel = h("div", { className: "coin-panel", role: "tabpanel" })
     let detail: Detail | null = null,
@@ -70,6 +66,8 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
     )
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
+
+    const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
       tab = next
@@ -94,7 +92,16 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
           h(
             "dl",
             { className: "tiles" },
-            tile("Holder", a ? (a.owner ? addressLink(a.owner) : "Not minted") : sk("0000…0000")),
+            tile(
+              "Holder",
+              detail && a
+                ? hasOwnership(detail)
+                  ? a.owner
+                    ? addressLink(a.owner)
+                    : holder(a).text
+                  : "Ownership unavailable"
+                : sk("0000…0000"),
+            ),
             tile("Asset", a ? (a.id ? addressLink(a.id) : "—") : sk("0000…0000")),
             tile(
               "Collection",
@@ -132,15 +139,25 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
                     h(
                       "span",
                       { className: "grow" },
-                      h("b", {}, KIND[e.kind] ?? e.kind),
-                      e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : "",
+                      h(
+                        "b",
+                        {},
+                        (KIND[e.kind] ?? e.kind) +
+                          (e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : ""),
+                      ),
                     ),
                     timeElement(e.blockTime),
                     txLink(e.signature, "Tx"),
                   ),
                 ),
               )
-            : h("p", { className: "muted" }, "No transfers indexed yet."),
+            : h(
+                "p",
+                { className: "muted" },
+                hasOwnership(detail)
+                  ? "No transfers indexed yet."
+                  : "Transfer history unavailable.",
+              ),
       )
     }
 
@@ -175,20 +192,13 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         if (!current()) return
         detail = data
         const me = session().wallet?.address
-        const state = holder(data.asset, me)
+        const known = hasOwnership(data)
+        const state = known
+          ? holder(data.asset, me)
+          : { text: "Ownership unavailable", tone: "warn" }
         status.className = "chip-status " + state.tone
         setText(status, state.text)
-        const button = (label: string, primary = false) =>
-          h(
-            "button",
-            {
-              type: "button",
-              className: "btn " + (primary ? "btn-primary" : "btn-secondary"),
-              disabled: !MARKETPLACE_ENABLED,
-            },
-            label,
-          )
-        if (data.asset.inEscrow)
+        if (known && data.asset.inEscrow)
           actions.replaceChildren(
             onDraw
               ? h(
@@ -204,14 +214,6 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
                   "Draw for a chance",
                 )
               : h("a", { className: "btn btn-primary", href: "/" }, "Draw for a chance"),
-          )
-        // The marketplace slot (LUS-49). The buttons stay disabled until buying, offers and listings exist.
-        else
-          actions.replaceChildren(
-            ...(me && data.asset.owner === me
-              ? [button("List for sale", true)]
-              : [button("Buy now", true), button("Make offer")]),
-            MARKETPLACE_ENABLED ? "" : h("small", {}, "Trading opens soon"),
           )
         show(tab)
       })

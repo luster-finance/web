@@ -131,7 +131,7 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Market: the machine */
 .market-grid { display: grid; gap: 24px; align-items: start }
-.machine { display: grid; gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl); padding: 16px }
+.machine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl); padding: 16px }
 .stage { display: grid; place-items: center; height: 216px; border-radius: var(--r-md); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%); overflow: hidden }
 .stage-coin { width: 188px; height: 188px; filter: drop-shadow(0 14px 14px rgba(22, 20, 15, .14)) }
 .machine-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px }
@@ -139,7 +139,7 @@ button.pull:hover { border-color: var(--primary) }
 .machine-head h1 { margin-bottom: 4px; white-space: nowrap }
 .machine-head > div { min-width: 0 }
 .machine-head #m-left { white-space: nowrap }
-.pool-head p, .tickets small { white-space: nowrap }
+.tickets small { white-space: nowrap }
 .machine-head .ev { flex: none; width: 116px; text-align: right }
 .ev b { display: block; min-block-size: 36px; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .ev span { display: block; font-size: 12px; line-height: 16px }
@@ -169,7 +169,8 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Prize cards (Market pool and Profile coins) */
 .pool { min-width: 0 }
-.pool-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px }
+.pool-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px }
+.pool-head .btn { flex: none }
 .pool-head p { font-size: 13px; color: var(--secondary) }
 .prizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0 }
 .prize { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 12px; text-align: left; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); cursor: pointer; transition: border-color 200ms var(--ease) }
@@ -214,6 +215,7 @@ dialog.sheet::backdrop { background: rgba(22, 20, 15, .45) }
 .how b { color: var(--primary); font-weight: 500 }
 /* Coin detail: image and its ten serials on one side; identity, value, action, chart and tabs on the other. */
 dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
+dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-view { display: grid; gap: 20px; min-width: 0 }
 .coin-media { display: grid; gap: 12px; align-content: start; min-width: 0 }
 .coin-photo { display: grid; place-items: center; aspect-ratio: 1.5; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%) }
@@ -230,8 +232,7 @@ dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }
 .coin-price b { font: 400 40px/44px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .coin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; margin: 12px 0 16px }
-.coin-actions .sk-button { width: 180px; height: 48px }
-.coin-actions small { font-size: 12px; color: var(--secondary) }
+.coin-actions:empty { display: none }
 .chart-slot { height: 236px }
 .chart { display: grid; grid-template-rows: 32px 1fr 20px; gap: 8px; height: 236px; margin: 0; padding: 12px 12px 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .chart.sk { border: 0 }
@@ -239,7 +240,7 @@ dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
 .chart-read { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; color: var(--secondary); white-space: nowrap }
 .chart-read b { font: 500 16px/20px var(--sans); color: var(--primary); font-feature-settings: "tnum" 1 }
 .chart-ranges { display: flex; gap: 4px; flex: none }
-.chart-ranges .chip { width: 44px; height: 28px }
+.chart-ranges .chip { min-width: 44px; height: 28px; padding: 0 12px; white-space: nowrap }
 .chart-body { display: grid; grid-template-columns: minmax(0, 1fr) 52px; min-height: 0 }
 .chart-plot { position: relative; min-width: 0; touch-action: pan-y; cursor: crosshair }
 .chart-plot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible }
@@ -327,7 +328,12 @@ dd { overflow-wrap: anywhere }
 .setup-problems { border: 1px solid var(--error); background: #fbf3f0; border-radius: var(--r-md); padding: 8px 12px; font-size: 13px; color: var(--error) }
 .setup-problems ul { margin: 4px 0 0; padding-left: 1.1em }
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
-select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(--outline); background: var(--surface); color: var(--primary); border-radius: var(--r-full); font: inherit }
+select, .text-input { height: 48px; max-width: 100%; min-width: 0; padding: 0 16px; border: 1px solid var(--outline); background: var(--surface); color: var(--primary); border-radius: var(--r-full); font: inherit }
+/* Controls are pills (lp DESIGN.md). The chevron is ours: 16px, 1.5px stroke, 20px from the right, so the 48px right padding keeps text clear of it. */
+select { -webkit-appearance: none; appearance: none; padding: 0 48px 0 22px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2316140F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 20px center / 16px 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer }
+select:hover:enabled { border-color: var(--primary) }
+select:focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
+select:disabled { cursor: not-allowed; opacity: .55 }
 .hint { font-size: 13px; color: var(--secondary) }
 .wallet-status { min-height: 20px; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .wallet-status[data-tone=warn] { color: var(--error) }
@@ -381,7 +387,7 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
-  dialog.sheet, dialog.sheet.wide { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet, dialog.sheet.wide, dialog.sheet.narrow { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
   .coin-photo { min-width: 0 }
@@ -428,9 +434,9 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .pref-panel small { display: block; font-size: 12px; color: var(--secondary); margin-top: 8px }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
-  .bar, .bar nav { gap: 8px }
-  .bar nav a { width: 64px; padding-inline: 0 }
-  .bar nav a:last-child { width: 80px }
+  .bar { gap: 4px }
+  .bar nav { gap: 2px }
+  .bar nav a { width: auto; min-width: 44px; padding-inline: 4px }
   .account, .account .sk-pill { width: 74px }
   .account .btn { padding-inline: 4px; gap: 3px }
   .account .wallet-full { display: none }
@@ -445,4 +451,43 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
   .btn-primary::after, .face.coin::after { display: none }
+}
+
+.trade-demo { max-width: 768px; padding: 0 var(--margin) 48px; margin: auto }
+.trade-demo > header, .trade-demo nav, .demo-card footer, .demo-chart figcaption, .demo-axis, .demo-dialog-title, .demo-total { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.trade-demo > header { padding: 20px 0 }
+.trade-demo nav a { color: var(--secondary); font-size: 13px; text-decoration: none; padding: 4px 0 }
+.trade-demo nav [aria-current] { color: var(--primary); text-decoration: underline; text-underline-offset: 4px }
+.demo-card { min-height: auto; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--surface); padding: clamp(16px,4vw,32px); display: grid; gap: 20px }
+.demo-product { display: flex; gap: 24px; align-items: center }
+.demo-product img { width: clamp(80px,18vw,156px); height: auto; aspect-ratio: 1; object-fit: contain; border-radius: var(--r-lg) }
+.demo-product h1 { font: 400 clamp(28px,5vw,40px)/1.1 var(--serif); margin: 6px 0 }
+.demo-product p,.demo-confirm small,.demo-card small { color: var(--secondary); font-size: 14px; line-height: 1.5 }
+.demo-tagline { font: 500 12px/1.3 var(--mono); letter-spacing: .08em; color: var(--secondary) }
+.demo-facts,.demo-controls { display: flex; align-items: end; gap: 12px 28px; flex-wrap: wrap }
+.demo-facts { border-block: 1px solid var(--outline); padding: 14px 0 }
+.demo-facts > div,.demo-history li div,.demo-controls label,.demo-confirm label { display: grid; gap: 4px }
+.demo-facts strong,.demo-axis,.demo-history li > span,.demo-total strong { font: 500 14px/1.4 var(--mono); overflow-wrap: anywhere }
+.demo-controls label,.demo-confirm label { font-size: 14px; color: var(--secondary) }
+.demo-controls { justify-content: space-between }
+.demo-chart { margin: 0; padding: 16px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
+.trade-demo h2 { font: 400 26px/1.2 var(--serif); margin: 0 }
+.demo-chart-line { position: relative; height: 112px; margin: 12px 0; border-block: 1px solid var(--outline) }
+.demo-chart-line svg { width: 100%; height: 100%; display: block }
+.demo-chart-line polyline { fill: none; stroke: var(--primary); stroke-width: 1.5; vector-effect: non-scaling-stroke }
+.demo-chart-line i { position: absolute; transform: translate(-50%,-50%); width: 5px; height: 5px; border-radius: 50%; background: var(--primary) }
+.demo-axis { font-size: 12px; color: var(--secondary) }
+.demo-axis strong { color: var(--primary); text-align: end }
+.demo-history ol { list-style: none; padding: 0; margin: 8px 0 0 }
+.demo-history li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--outline) }
+.demo-history li > span { text-align: end }
+.demo-card footer { padding: 0; margin: 0; border: 0; font-size: 13px; flex-wrap: wrap }
+dialog.demo-confirm { border-radius: var(--r-lg) }
+.demo-dialog-title { justify-content: flex-start; padding-right: 40px; flex-wrap: wrap }
+.demo-confirm p,.demo-product p { margin: 0 }
+@media (max-width: 520px) {
+  .demo-product { align-items: flex-start; gap: 12px }
+  .demo-facts { gap: 12px 20px }
+  .demo-product p { font-size: 13px }
+  .demo-controls { align-items: stretch }
 }

@@ -1,17 +1,19 @@
 # web
 
-## Two pages: Market and Profile (LUS-46)
+## Market, Profile and the trade demo
 
-https://testnet.luster.finance (Solana Devnet). The whole UI is in English and follows the Luster design system (`luster-finance/lp` `docs/DESIGN.md`: Newsreader, Geist and Geist Mono; Limestone, Ink and Luster Gold; pill controls, 16px cards).
+https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system (`luster-finance/lp`, `docs/DESIGN.md`).
 
 | Page       | What it holds                                                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`        | **Market**: the machine (expected value, drop rates, one draw button, the reveal), the ticket choice (free on Devnet, or ¥500 paid with any Solana token), the prize pool and recent pulls. |
 | `/profile` | **Profile**: the signed-in wallet, the Edition V3 coins it holds and the pulls made in this browser.                                                                                        |
 
-Everything else is a sheet on one of those pages: a coin (its ten serials, owner and history), the draw result with its proof, the token payment and how a draw is decided.
+From the Market prize pool, open `/trade-demo` to list and buy coin #79 as two fictional collectors. The listing and sale history stay in the browser tab. A demo purchase requires no wallet and does not add a coin to Profile.
 
-**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace slot (Buy now and Make offer, or List for sale for its holder) disabled until `MARKETPLACE_ENABLED` in `src/market/prices.ts` is turned on with LUS-49.
+Market and Profile use sheets for coin details, the draw result and its proof, token payments, and draw rules.
+
+**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". The action appears when the index confirms that the coin is in the prize pool.
 
 **Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. It draws whatever `priceHistory(serial)` in `src/market/prices.ts` returns (`PriceHistory`: currency, source, declared value, points oldest first). Today that is a generated demo series, labelled "Demo data, not real sales" in the chart; when the index serves sales history (LUS-47), only the body of `priceHistory` changes.
 

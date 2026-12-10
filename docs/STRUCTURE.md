@@ -32,3 +32,5 @@
 売買デモのページとクライアントは `src/app/trade-demo/` にある。専用プレビューの設定とデータの出所は [TECHNOLOGY.md](TECHNOLOGY.md#pr-11-の売買デモ) を参照。
 
 [src/analytics](../src/analytics) が同意と型付きイベントを管理する。[計測仕様](analytics.md)。
+
+ブラウザ例外の初期化と送信前のフィルタは `src/instrumentation-client.ts` と `src/client-errors/`、React で捕捉した例外は `src/app/global-error.tsx` が扱う。受信側は `src/app/api/client-errors/route.ts` と `worker/client-errors.ts`。ビルド・登録・調査は [TECHNOLOGY.md](TECHNOLOGY.md#ブラウザ例外の調査) を参照。

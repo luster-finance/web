@@ -16,6 +16,8 @@ export default {
   async fetch(request: Request & { cf?: { country?: string } }, env: LiveEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
+    if (path.startsWith("/_next/static/") && path.endsWith(".map"))
+      return new Response(null, { status: 404 })
     if (
       path === "/" ||
       path.replace(/\/$/, "") === "/trade-demo" ||

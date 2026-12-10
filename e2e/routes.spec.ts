@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
+import { Keypair } from "@solana/web3.js"
+
+import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
 
@@ -245,6 +248,50 @@ test("Profile asks a signed-out visitor to sign in", async ({ page }) => {
   await expect(page.getByText("Sign in to see your coins")).toBeVisible()
   await page.getByText("Pulls", { exact: true }).click()
   await expect(page.getByText("Sign in to see your pulls")).toBeVisible()
+})
+
+test("a connected Profile retries a cold holdings read without claiming the wallet is empty", async ({
+  page,
+}) => {
+  const wallet = Keypair.generate()
+  await injectWallet(page, wallet, {
+    beforeSign: () => {
+      throw new Error("Unexpected signature request")
+    },
+  })
+  let failed = true
+  const methods: string[] = []
+  await page.route("**/api/v3/inventory?**", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("owner")).toBe(
+      wallet.publicKey.toBase58(),
+    )
+    methods.push(route.request().method())
+    return failed
+      ? route.fulfill({
+          status: 503,
+          json: {
+            error: "The index has no successful snapshot yet.",
+            code: "unavailable",
+            index: { indexedAt: null, lastError: "RPC HTTP 403" },
+          },
+        })
+      : route.fulfill({
+          json: {
+            total: 0,
+            pages: 1,
+            items: [],
+            index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0 },
+          },
+        })
+  })
+  await page.goto("/profile?signer=injected")
+  await page.locator("#p-wallet").getByRole("button", { name: "Sign in" }).click()
+  await expect(page.locator("#p-coins")).toContainText("The index has no successful snapshot yet.")
+  await expect(page.locator("#p-coins")).not.toContainText("No coins")
+  failed = false
+  await page.locator("#p-coins").getByRole("button", { name: "Try again" }).click()
+  await expect(page.locator("#p-coins")).toContainText("No coins in this snapshot")
+  expect(methods).toEqual(["GET", "GET"])
 })
 
 test("both pages expose their main heading and canonical URL before JavaScript runs", async ({

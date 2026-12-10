@@ -225,6 +225,7 @@ dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
 .coin-info { display: grid; gap: 4px; align-content: start; min-width: 0 }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
+.coin-updated { min-height: 20px; line-height: 20px }
 .coin-info h2 { font-size: 30px; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .coin-kind { font-size: 14px; line-height: 20px; color: var(--secondary) }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }

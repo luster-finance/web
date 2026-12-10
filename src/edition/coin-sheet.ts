@@ -51,6 +51,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       prize = prizeOf(n)
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
     const status = h("p", { className: "chip-status" }, sk("Checking holder"))
+    const updated = h("p", { className: "coin-updated fine" })
     const actions = h(
       "div",
       { className: "coin-actions" },
@@ -154,6 +155,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
 
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
+      updated,
       h("h2", {}, coin.name),
       h("p", { className: "coin-kind" }, `${coin.metal} ${coin.denomination.toLowerCase()}`),
       h(
@@ -186,7 +188,8 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         }
         const state = holder(data.asset, me)
         status.className = "chip-status " + state.tone
-        status.replaceChildren(h("span", {}, state.text), indexTime(data.index))
+        status.replaceChildren(h("span", {}, state.text))
+        updated.replaceChildren(indexTime(data.index))
         const button = (label: string, primary = false) =>
           h(
             "button",

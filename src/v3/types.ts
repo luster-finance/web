@@ -3,6 +3,7 @@ export type Metadata = ReturnType<typeof metadata>
 export interface Asset {
   serial: number
   id: string
+  indexed?: boolean
   minted: boolean
   metadata?: Metadata | null
   metadataError?: string | null

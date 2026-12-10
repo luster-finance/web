@@ -131,7 +131,7 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Market: the machine */
 .market-grid { display: grid; gap: 24px; align-items: start }
-.machine { display: grid; gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl); padding: 16px }
+.machine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl); padding: 16px }
 .stage { display: grid; place-items: center; height: 216px; border-radius: var(--r-md); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%); overflow: hidden }
 .stage-coin { width: 188px; height: 188px; filter: drop-shadow(0 14px 14px rgba(22, 20, 15, .14)) }
 .machine-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px }
@@ -233,8 +233,6 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-price b { font: 400 40px/44px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .coin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; margin: 12px 0 16px }
 .coin-actions:empty { display: none }
-.coin-actions .sk-button { width: 180px; height: 48px }
-.coin-actions small { font-size: 12px; color: var(--secondary) }
 .chart-slot { height: 236px }
 .chart { display: grid; grid-template-rows: 32px 1fr 20px; gap: 8px; height: 236px; margin: 0; padding: 12px 12px 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .chart.sk { border: 0 }

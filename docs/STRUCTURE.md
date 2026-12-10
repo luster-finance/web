@@ -16,7 +16,7 @@
 | [public](../public)                                                                            | 元の URL で配信する画像と V3 の公開 JSON                                                        |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                             | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント |
 | [src/live-paid.ts](../src/live-paid.ts)                                                        | 円建てチケットのトークン払い（Market の支払いシートに表示）                                     |
-| [src/market](../src/market)                                                                    | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列、マーケット操作のフラグ                    |
+| [src/market](../src/market)                                                                    | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                            |
 | [src/gacha](../src/gacha)                                                                      | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                 |
 | [docs/specs](specs)                                                                            | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                           |
 | [worker/v3](../worker/v3)                                                                      | D1 インデックス、読み取り API、Solana アカウントのデコード                                      |

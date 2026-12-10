@@ -320,3 +320,95 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
     }
   }
 })
+
+displayTest.describe("inventory before the first successful index run", () => {
+  displayTest.use({ emptyIndex: true })
+  displayTest(
+    "unread stock fits the card and coin 79 has no action gap",
+    async ({ page, request, displayURL }) => {
+      const detail = await request.get(displayURL + "/api/v3/assets/79")
+      expect(detail.status()).toBe(200)
+      expect(await detail.json()).toMatchObject({
+        index: { indexedAt: null },
+        asset: { serial: 79, indexed: false },
+      })
+      for (const width of [360, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        for (const path of ["/?lang=ja", "/?coin=79&lang=ja"]) {
+          await page.goto(displayURL + path)
+          const stock = page.locator("#m-left")
+          await expect(stock).toHaveText("残り枚数は未確認です")
+          await page.evaluate(() => document.fonts.ready)
+          expect(
+            await stock.evaluate((el) => {
+              const text = document.createRange()
+              text.selectNodeContents(el)
+              const column = el.parentElement!.getBoundingClientRect()
+              const price = el.parentElement!.nextElementSibling!.getBoundingClientRect()
+              const card = el.closest(".machine")!.getBoundingClientRect()
+              return (
+                text.getBoundingClientRect().right <= column.right + 1 &&
+                column.right <= price.left &&
+                price.right <= card.right &&
+                document.documentElement.scrollWidth <= innerWidth
+              )
+            }),
+          ).toBe(true)
+          if (path.includes("coin=")) {
+            await expect(page.locator(".chip-status")).toHaveText("保有者を確認できません")
+            await expect(page.locator(".coin-actions")).toBeHidden()
+            const gap = await page
+              .locator(".chart-slot")
+              .evaluate(
+                (el) =>
+                  el.getBoundingClientRect().top -
+                  el.parentElement!.querySelector(".coin-price")!.getBoundingClientRect().bottom,
+              )
+            expect(gap).toBeLessThanOrEqual(16)
+          }
+        }
+      }
+    },
+  )
+})
+
+test("coin 79's recorded mint to the pool reads as one localized event", async ({ page }) => {
+  const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+  await page.route("**/api/v3/assets/79", (route) =>
+    route.fulfill({
+      json: {
+        pool,
+        index: { indexedAt: 1796914897102 },
+        asset: {
+          serial: 79,
+          id: "9rn7bFbJE5MXjTNAxTKVypgPw8ERgPLo9feRNLgBHVbs",
+          minted: true,
+          inEscrow: true,
+          owner: pool,
+        },
+        history: [
+          {
+            kind: "create",
+            from: null,
+            to: pool,
+            slot: 531159634,
+            blockTime: 1796813605,
+            signature:
+              "61pbatrStEuuvaxo6G7fnUtz1Krt5pYDLGFyoAGxFjYHk1eK1ueSXUrMgEyNFgN3DQAFLAn9WWBWtGcZFmpZEgAQ",
+          },
+        ],
+      },
+    }),
+  )
+  for (const [locale, label] of [
+    ["en", "Minted to the pool"],
+    ["ja", "賞品プールに発行"],
+    ["zh-CN", "已铸造到奖池"],
+    ["ko", "경품 풀에 발행"],
+  ]) {
+    await page.goto("/?coin=79&lang=" + locale)
+    await expect(page.locator(".coin-actions button")).toBeEnabled()
+    await page.getByRole("tab").nth(2).click()
+    await expect(page.locator(".coin-panel li b")).toHaveText(label)
+  }
+})

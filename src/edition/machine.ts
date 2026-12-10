@@ -1,6 +1,6 @@
+import { percent, prizeOf } from "../gacha/prizes.ts"
 // Views of the draw on Market: recent pulls, the reveal, the result with its proof and how a draw is decided.
 // Tiers and values are demo data (src/gacha/prizes.ts) and every value on screen says so.
-import { percent, prizeOf } from "../gacha/prizes.ts"
 import { NOT_SET, valueNote, valueText } from "../gacha/values.ts"
 import { asset } from "../inventory/v3.ts"
 import { ago, h, pad2, short } from "../ui.ts"
@@ -9,7 +9,8 @@ import { addressLink, tierLabel, txLink } from "../v3/view.ts"
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
 export const thumb = (serial: number, size = 40) =>
   h("img", {
-    className: "thumb",
+    className: "thumb pending",
+    onload: (event: Event) => (event.currentTarget as HTMLImageElement).classList.remove("pending"),
     src: `/images/coins/${asset(serial).design}-320.webp`,
     alt: "",
     width: size,

@@ -5,8 +5,9 @@
 // What is known without a request (name, tier, traits) renders at once. What the index must answer (holder,
 // proof, activity) and the market (listing, offers, sales) arrive into placeholders of the final size. With the
 // indexer configured the sheet follows the live feed: a sale, a listing or an offer shows without a reload.
-import { designOf, prizeOf, yen } from "../gacha/prizes.ts"
+import { designOf, prizeOf } from "../gacha/prizes.ts"
 import { onPublishedValues, publishedValue } from "../gacha/values.ts"
+import { displayYen as yen, display, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { coinMarket } from "../market/api.ts"
@@ -14,7 +15,7 @@ import { sol, solShort } from "../market/fees.ts"
 import { demoPriceHistory, salesHistory } from "../market/prices.ts"
 import type { CoinMarket, OfferView } from "../market/types"
 import { onSession, session, signIn } from "../privy.ts"
-import { h, loads, pad2, short, timeLeft as until, when } from "../ui.ts"
+import { h, loads, pad2, short, timeLeft as until, timeElement } from "../ui.ts"
 import { assetBySerial, liveBackend } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
@@ -288,7 +289,7 @@ export function openCoin(
                       e.price ? ` for ${sol(e.price)} SOL` : "",
                       e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : "",
                     ),
-                    h("time", {}, when(e.blockTime)),
+                    timeElement(e.blockTime),
                     txLink(e.signature, "Tx"),
                   ),
                 ),
@@ -349,7 +350,7 @@ export function openCoin(
             }
           : holder(detail.asset, wallet)
       status.className = "chip-status " + state.tone
-      status.textContent = state.text
+      setText(status, state.text)
       repaintPrice()
       const button = (label: string, onclick: (() => void) | null, primary = false) =>
         h(
@@ -492,7 +493,13 @@ export function openCoin(
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
       h("h2", {}, coin.name),
-      h("p", { className: "coin-kind" }, `${coin.metal} ${coin.denomination.toLowerCase()}`),
+      h(
+        "p",
+        { className: "coin-kind" },
+        coin.metal,
+        " ",
+        display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
+      ),
       price,
       actions,
       chart,
@@ -516,7 +523,7 @@ export function openCoin(
         if (!current() || !latest()) return
         detailError = error
         status.className = "chip-status warn"
-        status.textContent = "Coin data unavailable"
+        setText(status, "Coin data unavailable")
         actions.replaceChildren(errorBox(error, load))
         if (!detail) {
           price.replaceChildren(h("b", {}, "—"))

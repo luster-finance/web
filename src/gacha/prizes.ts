@@ -127,7 +127,6 @@ export function poolOdds(available: Iterable<number>): PoolOdds {
   }
 }
 
-export const yen = (value: number) => "¥" + Math.round(value).toLocaleString("en-US")
 /** 0.1031 → "10.3%". Rates below 0.1% that are not zero show as "<0.1%". */
 export function percent(rate: number) {
   if (rate <= 0) return "0%"

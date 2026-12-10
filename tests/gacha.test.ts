@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { demoPrizes, percent, poolOdds, prizeOf, tiers, yen } from "../src/gacha/prizes.ts"
+import { demoPrizes, percent, poolOdds, prizeOf, tiers } from "../src/gacha/prizes.ts"
 import { designs } from "../src/inventory/v3.ts"
 
 const all = Array.from({ length: 100 }, (_, i) => i + 1)
@@ -59,9 +59,7 @@ describe("poolOdds", () => {
   })
 })
 
-test("formats yen and percentages", () => {
-  expect(yen(519.6)).toBe("¥520")
-  expect(yen(2000)).toBe("¥2,000")
+test("formats percentages", () => {
   expect(percent(0.1)).toBe("10%")
   expect(percent(9 / 97)).toBe("9.3%")
   expect(percent(1 / 97)).toBe("1%")

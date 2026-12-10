@@ -63,6 +63,7 @@ function costs(price: bigint, terms: Quote, minus = true) {
   return { split: s, lines }
 }
 
+import { setText, textNode } from "../i18n/browser"
 function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   if (document.querySelector("dialog.sheet.narrow[open]")) return
   const coin = coinOf(view.serial)
@@ -115,7 +116,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     toggle.onclick = () => {
       const expanded = toggle.getAttribute("aria-expanded") !== "true"
       toggle.setAttribute("aria-expanded", String(expanded))
-      toggle.textContent = expanded ? "Hide fees" : "Includes fees"
+      setText(toggle, expanded ? "Hide fees" : "Includes fees")
       paint()
     }
   }
@@ -236,8 +237,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     button.disabled =
       busy || (!pending && (!!quoteError || !terms || (!spec.whilePaused && terms.paused) || !p))
     button.classList.toggle("loading", busy)
-    if (!busy)
-      button.replaceChildren(pending ? "Check transaction" : failed ? "Try again" : spec.cta(p))
+    if (!busy) setText(button, pending ? "Check transaction" : failed ? "Try again" : spec.cta(p))
     if (input) input.disabled = busy || !!pending
     for (const chip of dayChips) chip.disabled = busy || !!pending
   }
@@ -291,7 +291,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     const { trade, explain, TermsChanged, PendingTrade } = await lib
     try {
       if (pending) {
-        button.textContent = STAGES.confirm
+        setText(button, STAGES.confirm)
         const previous = pending
         // A second tab may reconcile this receipt or start a new trade while this dialog is open.
         const signature = await navigator.locks.request(previous.key, previous.check)
@@ -305,7 +305,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         (stage) => {
           button.replaceChildren(
             h("span", { className: "spinner", ariaHidden: "true" }),
-            STAGES[stage],
+            textNode(STAGES[stage]),
           )
         },
         terms,

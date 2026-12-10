@@ -1,4 +1,4 @@
-// Runs only in the opaque, sandboxed frame. Its document has a fixed URL and an empty referrer.
+// Runs on the isolated tag origin. Its document has a fixed URL and an empty referrer.
 import { payload, screens, validId } from "./events"
 
 declare global {
@@ -10,7 +10,9 @@ window.addEventListener("message", function connect(event) {
   if (
     event.source !== parent ||
     parent === window ||
-    event.origin !== location.origin ||
+    event.origin === location.origin ||
+    event.origin !==
+      document.querySelector<HTMLMetaElement>('meta[name="analytics-parent"]')?.content ||
     location.search ||
     location.hash ||
     document.referrer ||
@@ -19,9 +21,6 @@ window.addEventListener("message", function connect(event) {
   )
     return
   window.removeEventListener("message", connect)
-  // Chromium throws on cookie reads in an opaque origin. Give the tag a permanently empty,
-  // frame-local cookie view; writes are discarded and no site cookie is ever accessible.
-  Object.defineProperty(document, "cookie", { get: () => "", set: () => {} })
   const id = event.data
   const port = event.ports[0]
   const layer = (window.dataLayer = [] as IArguments[])
@@ -48,7 +47,7 @@ window.addEventListener("message", function connect(event) {
     if (!loaded) {
       loaded = true
       gtag("consent", "default", {
-        analytics_storage: "denied",
+        analytics_storage: "granted",
         ad_storage: "denied",
         ad_user_data: "denied",
         ad_personalization: "denied",
@@ -57,6 +56,9 @@ window.addEventListener("message", function connect(event) {
       gtag("config", id, {
         ...context,
         send_page_view: false,
+        cookie_domain: "none",
+        cookie_flags: "SameSite=None;Secure;Partitioned",
+        cookie_expires: 0,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         ignore_referrer: true,

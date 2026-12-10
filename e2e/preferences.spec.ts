@@ -1,8 +1,9 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import { Connection, Keypair } from "@solana/web3.js"
 
 import { clusters } from "../src/catalog"
 import { paidInventoryAddress, program, programId } from "../src/contracts/coin-nft"
+import { assetAddress, poolAddress } from "../src/contracts/inventory-draw"
 import { quote } from "../worker/quote"
 import { displayTest } from "./display-worker"
 import { injectWallet } from "./wallet"
@@ -200,7 +201,7 @@ test("retired links retain the explicit language and signer when opening their s
 }) => {
   for (const [path, search, lang, body] of [
     ["/pay?lang=ja&signer=injected", "?pay=1&lang=ja&signer=injected", "ja", "トークンで"],
-    ["/coins/01?lang=ko", "?coin=01&lang=ko", "ko", "뽑기 참고가"],
+    ["/coins/01?lang=ko", "?coin=01&lang=ko", "ko", "증명"],
   ]) {
     await page.goto(path)
     expect(new URL(page.url()).search).toBe(search)
@@ -271,7 +272,30 @@ test("the Japanese market fits at 360px before inventory is known", async ({ pag
   }
 })
 
+// The range and gutter checks need an indexed coin even when the external RPC is unavailable.
+async function showIndexedCoin(page: Page) {
+  const pool = poolAddress.toBase58()
+  await page.route(/\/api\/v3\/assets\/\d+$/, (route) => {
+    const serial = Number(new URL(route.request().url()).pathname.split("/").pop())
+    return route.fulfill({
+      json: {
+        pool,
+        index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0, pool: null },
+        asset: {
+          id: assetAddress(serial).toBase58(),
+          serial,
+          minted: true,
+          inEscrow: true,
+          owner: pool,
+        },
+        history: [],
+      },
+    })
+  })
+}
+
 test("each Japanese chart range keeps space around its full label", async ({ page }) => {
+  await showIndexedCoin(page)
   for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto("/?coin=79&lang=ja")
@@ -301,6 +325,7 @@ test("each Japanese chart range keeps space around its full label", async ({ pag
 })
 
 test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
+  await showIndexedCoin(page)
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 })
     for (const locale of ["en", "ja", "zh-CN", "ko"]) {

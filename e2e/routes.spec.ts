@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
+import { assetAddress, poolAddress } from "../src/contracts/inventory-draw"
+import { indexedCoin } from "./indexed-coin"
 import { loadShifts } from "./shifts.ts"
 import { injectWallet } from "./wallet"
 
@@ -89,6 +91,7 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(page.locator(".prize[data-design]")).toHaveCount(10)
 
   // A coin opens as a sheet, not a page.
+  await indexedCoin(page)
   const assetRequest = page.waitForResponse((r) =>
     new URL(r.url()).pathname.startsWith("/api/assets/"),
   )
@@ -225,6 +228,8 @@ test("coin Proof retries a cold 503 with a read and displays the recovered holde
   await expect(dialog.getByRole("tabpanel")).toContainText(
     "The index has no successful snapshot yet.",
   )
+  await expect(dialog.getByRole("figure")).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(1)
   failed = false
   await dialog.getByRole("button", { name: "Try again" }).click()
   await expect(dialog.getByRole("tabpanel")).toContainText("Prize pool")
@@ -245,6 +250,7 @@ test("without an indexer the site reads the D1 index and offers no live feed or 
   }
   const requests: string[] = []
   page.on("request", (r) => requests.push(new URL(r.url()).pathname))
+  await indexedCoin(page)
   await page.goto("/?coin=62")
   const coin = page.getByRole("dialog", { name: "Dragon Rider" })
   await expect(coin.locator(".coin-actions .sk")).toHaveCount(0)
@@ -259,6 +265,7 @@ test("without an indexer the site reads the D1 index and offers no live feed or 
 })
 
 test("a stale D1 snapshot remains browsable without posting a refresh", async ({ page }) => {
+  await indexedCoin(page)
   const writes: string[] = []
   await page.route("**/api/refresh*", (route) => {
     writes.push(route.request().method())
@@ -299,7 +306,8 @@ test("an unread coin has unknown ownership until the index checks it", async ({ 
       json: {
         ...data,
         index: { ...data.index, indexedAt: Date.now() },
-        asset: { serial: 51, id: data.asset.id, minted: false, indexed },
+        pool: poolAddress.toBase58(),
+        asset: { serial: 51, id: assetAddress(51).toBase58(), minted: false, indexed },
         history: [],
       },
     })
@@ -321,19 +329,25 @@ test("an unread coin has unknown ownership until the index checks it", async ({ 
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
   const detailRequest = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/assets/12")
   await page.goto("/coins/12")
-  const detail = await (await detailRequest).json()
+  const response = await detailRequest
+  const detail = await response.json()
   await expect(page).toHaveURL(/\/\?coin=12$/)
   const coin = page.getByRole("dialog", { name: "Laureate" })
   await expect(coin).toBeVisible()
   // One real action for a coin still in the pool; the marketplace actions exist only as a disabled slot.
   const actions = coin.locator(".coin-actions")
   await expect(actions.locator(".sk")).toHaveCount(0)
-  for (const button of await actions.getByRole("button").all())
-    if ((await button.innerText()) !== "Draw for a chance") await expect(button).toBeDisabled()
-  if (!detail.index?.indexedAt || detail.asset?.indexed === false) {
+  if (response.status() === 503) {
+    await expect(coin.locator(".chip-status")).toHaveText("Coin data unavailable")
+    await expect(actions.getByRole("button", { name: "Try again" })).toBeEnabled()
+  } else if (!detail.index?.indexedAt || detail.asset?.indexed === false) {
     await expect(coin.locator(".chip-status")).toHaveText("Ownership unavailable")
     await expect(actions.getByRole("button")).toHaveCount(0)
-  } else await expect(actions.getByRole("button")).not.toHaveCount(0)
+  } else {
+    await expect(actions.getByRole("button")).not.toHaveCount(0)
+    for (const button of await actions.getByRole("button").all())
+      if ((await button.innerText()) !== "Draw for a chance") await expect(button).toBeDisabled()
+  }
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })

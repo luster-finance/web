@@ -129,7 +129,9 @@ export function mountLivePaid(
   const remember = () => {
     try {
       localStorage.setItem(key, JSON.stringify(store))
-    } catch {}
+    } catch {
+      throw new Error("Could not save the request. Enable browser storage to draw.")
+    }
   }
   const recall = () => {
     try {
@@ -143,7 +145,8 @@ export function mountLivePaid(
     inventory: { remaining: number; total: number } | null = null,
     mine: DisplayDraw[] | "error" | null = null
   const programReady = () =>
-    !!(setup?.programId && setup?.recipient && setup?.signer) && !chainProblem
+    !!(setup?.programId && setup?.recipient && setup?.signer && inventory?.remaining) &&
+    !chainProblem
 
   async function load() {
     try {
@@ -171,7 +174,7 @@ export function mountLivePaid(
           draw.readPool(connection),
         ])
         inventory = counts
-          ? { total: counts.seeded, remaining: counts.seeded - counts.settled }
+          ? { total: counts.seeded, remaining: counts.seeded - counts.queue.length }
           : null
         if (!onchain) chainProblem = "The paid draw is not configured on Devnet yet."
         else if (
@@ -179,9 +182,11 @@ export function mountLivePaid(
           onchain.treasury.toBase58() !== setup.recipient
         )
           chainProblem = "The server’s signing key or recipient does not match the program config."
-        else if (!inventory?.remaining) chainProblem = "The paid stock is sold out."
+        else if (!inventory) chainProblem = "The pool is not initialized."
+        else if (!inventory.remaining) chainProblem = "The paid stock is sold out."
       }
     } catch {
+      inventory = null
       chainProblem = `Could not reach ${config.label}. Reload the page.`
     }
     render()
@@ -395,6 +400,28 @@ export function mountLivePaid(
       box.append(action("Retry the same draw", pay, "btn btn-primary btn-draw"))
       return box
     }
+    if (!account) {
+      const wallets = registry.get().filter((w): w is SigningWallet => supported(w, chain))
+      if (!wallets.length)
+        return (
+          box.append(
+            h(
+              "p",
+              { className: "hint" },
+              `To pay, open a wallet that supports ${config.label} (Phantom, Solflare, Backpack…) in this browser.`,
+            ),
+          ),
+          box
+        )
+      const select = h(
+        "select",
+        { ariaLabel: "Wallet to use" },
+        wallets.map((w, i) => new Option(w.name, String(i))),
+      )
+      if (wallets.length > 1) box.append(select)
+      box.append(action("Connect wallet", () => connect(wallets[Number(select.value)])))
+      return box
+    }
     if (!t || !offer) return box
     if (!t.devnet)
       return (
@@ -429,28 +456,6 @@ export function mountLivePaid(
         ),
         box
       )
-    if (!account) {
-      const wallets = registry.get().filter((w): w is SigningWallet => supported(w, chain))
-      if (!wallets.length)
-        return (
-          box.append(
-            h(
-              "p",
-              { className: "hint" },
-              `To pay, open a wallet that supports ${config.label} (Phantom, Solflare, Backpack…) in this browser.`,
-            ),
-          ),
-          box
-        )
-      const select = h(
-        "select",
-        { ariaLabel: "Wallet to use" },
-        wallets.map((w, i) => new Option(w.name, String(i))),
-      )
-      if (wallets.length > 1) box.append(select)
-      box.append(action("Connect wallet", () => connect(wallets[Number(select.value)])))
-      return box
-    }
     const amount = BigInt(offer.quote?.amount ?? offer.display.amount)
     const lacking =
       typeof balance === "bigint" && balance < amount + (t.devnet.native ? BigInt(FEE_RESERVE) : 0n)

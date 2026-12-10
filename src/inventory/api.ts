@@ -23,6 +23,7 @@ export async function get<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     body = await response.json()
   } catch {}
+  if (body?.index) noteBackend(body.index)
   if (!response.ok)
     throw new IndexError(
       body?.error ?? `The index answered HTTP ${response.status}.`,
@@ -30,7 +31,6 @@ export async function get<T>(url: string, init?: RequestInit): Promise<T> {
     )
   if (body === null || typeof body !== "object")
     throw new IndexError("The index returned an invalid response.", response.status)
-  if (body.index) noteBackend(body.index)
   return body
 }
 

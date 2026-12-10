@@ -3,8 +3,7 @@
 Descriptions state only static facts (entry N of 100, fictional, Devnet). Whether a coin is minted, in escrow or
 owned is never written here: the gallery reads that from the live index.
 
-100 pre-minted Metaplex Core assets in the collection **Luster Demo Edition** on Solana Devnet.
-Each asset's on-chain `uri` points at a static JSON file served by this site:
+The **Luster Demo Edition** catalogue contains 100 coins. The table lists the URI each newly seeded asset receives. Previously issued NFTs retain their original on-chain URI. The build extracts their 101 JSON files and 11 images from `assets/published-inventory.tar.gz`, taken from web commit `ab2ee39c308d27ef09bbde4ec491aaaa29fd7150`. Serving those bytes requires only the Worker's static assets.
 
 | File               | URL                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------ |

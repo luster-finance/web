@@ -7,6 +7,7 @@ import { inventoryClient, poolAddress, inventoryProgram } from "../src/contracts
 import { inventoryRoot } from "../src/inventory/root"
 import { quote } from "../worker/quote"
 import { displayTest } from "./display-worker"
+import { indexedCoin } from "./indexed-coin"
 import { injectWallet } from "./wallet"
 
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
@@ -140,12 +141,15 @@ displayTest(
       available: new BN(127),
       queue: [],
     })
+    // Anchor's account encoder uses a fixed scratch buffer. Append the Borsh Vec directly.
+    inventory.writeUInt32LE(93, inventory.length - 4)
+    const reservedPool = Buffer.concat([inventory, Buffer.alloc(93 * 32)])
     await page.route(rpc + "/**", async (route) => {
       const { id, params } = route.request().postDataJSON()
       const value =
         params[0] === poolAddress.toBase58()
           ? {
-              data: [inventory.toString("base64"), "base64"],
+              data: [reservedPool.toString("base64"), "base64"],
               owner: inventoryProgram.toBase58(),
               lamports: 1,
               executable: false,
@@ -279,6 +283,7 @@ test("the Japanese market fits at 360px before inventory is known", async ({ pag
 })
 
 test("each Japanese chart range keeps space around its full label", async ({ page }) => {
+  await indexedCoin(page)
   for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto("/?coin=79&lang=ja")
@@ -308,6 +313,7 @@ test("each Japanese chart range keeps space around its full label", async ({ pag
 })
 
 test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
+  await indexedCoin(page)
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 })
     for (const locale of ["en", "ja", "zh-CN", "ko"]) {

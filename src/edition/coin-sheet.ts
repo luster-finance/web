@@ -297,9 +297,13 @@ export function openCoin(
                     h(
                       "span",
                       { className: "grow" },
-                      h("b", {}, KIND[e.kind] ?? e.kind),
-                      e.price ? ` for ${sol(e.price)} SOL` : "",
-                      e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : "",
+                      h(
+                        "b",
+                        {},
+                        (KIND[e.kind] ?? e.kind) +
+                          (e.price ? ` for ${sol(e.price)} SOL` : "") +
+                          (e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : ""),
+                      ),
                     ),
                     timeElement(e.blockTime),
                     txLink(e.signature, "Tx"),

@@ -26,7 +26,7 @@ test("pays a yen ticket with a Solana token and receives the NFT", async ({ page
   const quote = page.getByRole("region", { name: "Quote" })
   if (token !== "sol") await page.locator(`input[value=${token}]`).check({ force: true })
   await expect(quote).toContainText(token.toUpperCase())
-  await expect(page.locator(".stock b")).toHaveText(/\d+/)
+  await expect(page.locator(".stock")).toHaveText(/Paid stock \d+ of 100/)
   const before = Number((await page.locator(".stock").innerText()).match(/\d+/)![0])
   await shot(page, "01-quote")
   await page.getByRole("button", { name: "Connect wallet" }).click()
@@ -40,9 +40,8 @@ test("pays a yen ticket with a Solana token and receives the NFT", async ({ page
   await page.getByText("Your paid draws").click()
   await expect(page.locator("#mine li").first()).toBeVisible()
   // History and stock reload after the draw and re-render the card; wait for them to settle first.
-  const serial = (await result.locator("h3").innerText()).match(/#\d\d/)![0]
+  const serial = (await result.locator("h3").innerText()).match(/#\d{2,3}$/)![0]
   await expect(page.locator("#mine")).toContainText(serial, { timeout: 60_000 })
-  await page.waitForLoadState("networkidle")
   await shot(page, "02-result")
   const tx = await result.getByRole("link", { name: /on Explorer/ }).getAttribute("href")
   const nft = await result.getByRole("link", { name: /…/ }).first().getAttribute("href")

@@ -48,6 +48,7 @@ import {
   oraoProgram,
   poolAddress,
   readReceipt,
+  readPool,
   receiptAddress,
   requestInstructions,
   seedInstruction,
@@ -68,7 +69,8 @@ const indexer = `http://127.0.0.1:${indexerPort}`
 const stateFile = resolve(process.env.LOCALNET_STATE ?? ".local/localnet.json")
 const marketProgram = new PublicKey(idl.address)
 /** How many coins each test wallet draws before the market opens. */
-const DRAWS = { seller: 4, buyer: 1 }
+const lastTicket = process.env.LOCALNET_LAST_TICKET === "1"
+const DRAWS = lastTicket ? { seller: inventorySize - 1, buyer: 0 } : { seller: 4, buyer: 1 }
 
 function program(name: string) {
   const file = join(contracts, "target/deploy", name + ".so")
@@ -406,6 +408,7 @@ try {
         pool: poolAddress.toBase58(),
         collection: collectionAddress.toBase58(),
         treasury: treasury.toBase58(),
+        paymentTreasury: paymentTreasury.toBase58(),
         // The market's admin on this throwaway chain, so tests can change the fee and pause trading.
         admin: [...payer.secretKey],
         feeBps: 250,
@@ -431,6 +434,22 @@ try {
     ownsState = true
   } finally {
     rmSync(ready, { force: true })
+  }
+  if (lastTicket) {
+    // The final-ticket browser suite releases the local oracle only after reconnecting.
+    process.once("SIGUSR1", () => {
+      void (async () => {
+        const pool = await readPool(connection)
+        const address = pool?.queue[pool.settled]
+        const receipt = address && (await readReceipt(connection, address))
+        if (!receipt || pool?.queue.length !== inventorySize)
+          throw new Error("Expected the last reserved ticket")
+        await fulfill(receipt.buyer, Uint8Array.from(receipt.seed), receipt.randomness)
+      })().catch((error) => {
+        console.error(error)
+        stop(1)
+      })
+    })
   }
   console.log(
     [

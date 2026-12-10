@@ -14,5 +14,7 @@ playwright-report/
 .dev.vars*
 *.tsbuildinfo
 .local/
+/public/inventory/*/
+!/public/inventory/images/
 e2e/.*.tmp.mjs
 docs/screenshots/lus-36/

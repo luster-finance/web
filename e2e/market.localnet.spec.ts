@@ -1203,6 +1203,7 @@ test("a signed-out visitor who starts a trade signs in and returns to the coin",
   const fourth = state.wallets.seller.serials[3]
   const context = await browser.newContext()
   const page = await context.newPage()
+  const analytics = await captureLocalOperation(page, state.rpc)
   await injectWallet(page, buyer)
   await page.goto(`/?coin=${pad(fourth)}&signer=injected`)
   const sheet = coinSheet(page, fourth)
@@ -1210,6 +1211,7 @@ test("a signed-out visitor who starts a trade signs in and returns to the coin",
   await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
   await sheet.getByRole("button", { name: "Buy now · 2 SOL" }).click()
   await expect(trade(page, "Buy now").locator(".trade-total")).toHaveText("You pay2 SOL")
+  expect(analytics.names.filter((name) => name === "coin_detail_open")).toHaveLength(1)
   await context.close()
 })
 

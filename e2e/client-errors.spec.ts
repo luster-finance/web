@@ -154,7 +154,8 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
       if (local) {
         const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
-        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll: true })"))
+        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll:"))
+        expect(line).toBeGreaterThanOrEqual(0)
         await expect
           .poll(async () => {
             const response = await request.post(explorer + "/local/observability/query", {

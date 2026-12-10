@@ -71,15 +71,17 @@ export function machineOdds(machine: Machine, available: Iterable<number>): Mach
   const prizes = machine.prizes.map((prize) => {
     const tier = tierOf.get(prize.tier)
     const index = Number(/:([0-3])$/.exec(prize.tier)?.[1])
-    const design = designOf(prize.serial)
+    const design = prize.serial == null ? null : designOf(prize.serial)
+    const available = prize.available ?? (prize.serial !== null && live.has(prize.serial))
     return {
       serial: prize.serial,
-      design: design.id,
+      design: design?.id,
+      available,
       // A weighted machine's tier is the prize's own; the uniform pool has one, so rows use the catalog grade.
-      row: weighted ? BY_INDEX[index] : demoPrizes[design.id].tier,
+      row: weighted ? BY_INDEX[index] : design && demoPrizes[design.id].tier,
       declared: currency && prize.declared != null ? Number(prize.declared) : null,
       chance:
-        live.has(prize.serial) && tier && tier.denominator && tier.remaining
+        available && tier && tier.denominator && tier.remaining
           ? tier.numerator / (tier.denominator * tier.remaining)
           : 0,
     }
@@ -88,7 +90,7 @@ export function machineOdds(machine: Machine, available: Iterable<number>): Mach
   const sum = (list: typeof prizes) => list.reduce((n, p) => n + p.chance, 0)
   const bySerial = new Map(prizes.map((p) => [p.serial, p.declared]))
   return {
-    left: live.size,
+    left: prizes.filter((p) => p.available).length,
     size: machine.prizes.length,
     weighted,
     currency,
@@ -100,7 +102,7 @@ export function machineOdds(machine: Machine, available: Iterable<number>): Mach
       const inTier = prizes.filter((p) => p.row === tier.id)
       return {
         ...tier,
-        left: inTier.filter((p) => live.has(p.serial)).length,
+        left: inTier.filter((p) => p.available).length,
         rate: sum(inTier),
         declared: range(inTier.map((p) => p.declared)),
       }
@@ -111,7 +113,7 @@ export function machineOdds(machine: Machine, available: Iterable<number>): Mach
         return [
           design.id,
           {
-            left: of.filter((p) => live.has(p.serial)).length,
+            left: of.filter((p) => p.available).length,
             rate: sum(of),
             declared: range(of.map((p) => p.declared)),
           },

@@ -16,6 +16,7 @@ export interface V3Addresses {
 }
 export interface LiveOptions {
   trading: boolean
+  machine?: string
 }
 
 const DEFAULT_LIMIT = 20
@@ -108,11 +109,20 @@ export async function handleLiveV3(
       if (!["all", "escrow", "claimed"].includes(filter))
         throw new Invalid("status must be all, escrow or claimed")
       if (owner && !isAddress(owner)) throw new Invalid("owner must be a Solana address")
-      const [pool, prizes, odds] = await Promise.all([
-        indexer.pool(a.pool),
-        readAll((paging) => indexer.prizes(a.pool, paging), 2),
-        indexer.odds(a.pool),
+      const target = options.machine || a.pool
+      const selected = target !== a.pool
+      const editionPool = indexer.pool(a.pool)
+      const editionPrizes = readAll((paging) => indexer.prizes(a.pool, paging), 2)
+      const [pool, prizes, odds, machine, registry] = await Promise.all([
+        editionPool,
+        editionPrizes,
+        indexer.odds(target),
+        selected ? indexer.pool(target) : editionPool,
+        selected ? readAll((paging) => indexer.prizes(target, paging), Infinity) : editionPrizes,
       ])
+      if (selected && machine.data.version !== "weighted")
+        throw new IndexerError("The configured machine is not a weighted pool", 502)
+
       const all = prizes.data
         .filter((prize) => a.serialOf.get(prize.id) === prize.serial)
         .sort((x, y) => x.serial - y.serial)
@@ -128,15 +138,23 @@ export async function handleLiveV3(
           ...base,
           // The older of the two cursors: the feed then replays anything committed between the two reads.
           index: {
-            ...status(prizes.head, Math.min(pool.cursor, prizes.cursor, odds.cursor), at, options, {
-              pending: pool.data.requested - pool.data.settled,
-              availableSerials: all.filter((prize) => prize.available).map((prize) => prize.serial),
-            }),
+            ...status(
+              prizes.head,
+              Math.min(pool.cursor, prizes.cursor, odds.cursor, machine.cursor, registry.cursor),
+              at,
+              options,
+              {
+                pending: pool.data.requested - pool.data.settled,
+                availableSerials: all
+                  .filter((prize) => prize.available)
+                  .map((prize) => prize.serial),
+              },
+            ),
             // What the pool's own machine publishes: tier weights, each prize's tier and declared value, and
             // the ticket currency those values are in. Nothing here comes from the site's demo table.
             machine: {
-              ticket: pool.data.ticket,
-              decimals: pool.data.config?.decimals ?? null,
+              ticket: machine.data.ticket,
+              decimals: machine.data.config?.decimals ?? null,
               tiers: odds.data.map(({ id, weight, remaining, numerator, denominator }) => ({
                 id,
                 weight,
@@ -144,8 +162,10 @@ export async function handleLiveV3(
                 numerator,
                 denominator,
               })),
-              prizes: all.map((prize) => ({
-                serial: prize.serial,
+              prizes: (selected ? registry.data : all).map((prize) => ({
+                // A weighted registry position is local to a tier. Only the asset address identifies an Edition serial.
+                serial: a.serialOf.get(prize.id) ?? null,
+                ...(selected ? { available: prize.available } : {}),
                 tier: prize.tier,
                 declared: prize.declaredValue ?? null,
               })),

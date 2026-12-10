@@ -28,6 +28,7 @@ interface Spec {
   days?: { choices: number[]; initial: number }
   /** Withdrawals stay possible while the market is paused. */
   whilePaused?: boolean
+  discloseFees?: boolean
   note?: string
   lines: (price: bigint, terms: Terms) => Line[]
   total: (price: bigint, terms: Terms) => { label: string; value: bigint }
@@ -94,7 +95,29 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
       daysLabel(d),
     ),
   )
-  const lines = h("dl", { className: "trade-lines" })
+  const lines = h("dl", { className: "trade-lines", hidden: spec.discloseFees })
+  const feeToggle = spec.discloseFees
+    ? h(
+        "button",
+        {
+          type: "button",
+          className: "fee-toggle",
+          ariaExpanded: "false",
+          title: "Marketplace fee and creator royalty included",
+        },
+        "Includes fees",
+      )
+    : null
+  if (feeToggle) {
+    const toggle = feeToggle
+    toggle.onclick = () => {
+      const expanded = toggle.getAttribute("aria-expanded") !== "true"
+      toggle.setAttribute("aria-expanded", String(expanded))
+      toggle.textContent = expanded ? "▴" : "Includes fees"
+      toggle.setAttribute("aria-label", expanded ? "Hide fees" : "Includes fees")
+      paint()
+    }
+  }
   const total = h("p", { className: "trade-total" })
   const button = h("button", { type: "submit", className: "btn btn-primary btn-draw" })
   // One line of fixed minimum height above the button: the note about this action, or what just went wrong.
@@ -135,8 +158,16 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           dayChips,
         )
       : "",
-    lines,
     total,
+    feeToggle
+      ? h(
+          "div",
+          { className: "fee-summary" },
+          feeToggle,
+          lines,
+          h("span", {}, " · Network fee extra"),
+        )
+      : lines,
     status,
     button,
   )
@@ -170,6 +201,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
       const t = spec.total(p, terms)
       const text = amount(t.value)
       lines.replaceChildren(...spec.lines(p, terms).map(row))
+      if (feeToggle) lines.hidden = feeToggle.getAttribute("aria-expanded") !== "true"
       total.replaceChildren(
         h("span", {}, t.label),
         h("b", { className: text.length > 14 ? "long" : "" }, text),
@@ -195,6 +227,8 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           ? h("p", { className: "fine" }, spec.note)
           : "",
     )
+    status.hidden = !notice && !spec.note
+    if (feeToggle) feeToggle.parentElement!.hidden = !!notice
     button.disabled = busy || !terms || !p
     button.classList.toggle("loading", busy)
     if (!busy) button.replaceChildren(failed ? "Try again" : spec.cta(p))
@@ -231,6 +265,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           )
         },
       )
+      const height = sheet.body.getBoundingClientRect().height
       sheet.body.replaceChildren(
         h(
           "div",
@@ -250,6 +285,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           ),
         ),
       )
+      sheet.body.style.minHeight = `${height}px`
       view.onDone?.()
     } catch (error) {
       console.error(error)
@@ -290,16 +326,15 @@ export function openBuy(view: TradeView, listing: ListingView) {
   tradeDialog(view, listing.asset, {
     kicker: "Buy now",
     price: BigInt(listing.price),
-    lines: (price, terms) => {
-      const c = costs(price, terms, false)
-      return [
-        { label: "Price", value: amount(price) },
-        ...c.lines,
-        { label: "Seller receives", value: amount(c.split.proceeds) },
-      ]
-    },
+    discloseFees: true,
+    lines: (price, terms) => [
+      {
+        label: "Fee " + bps(terms.feeBps),
+        value: amount(split(price, terms.feeBps, terms.royalties).fee),
+      },
+      { label: "Royalty", value: amount(split(price, terms.feeBps, terms.royalties).royalty) },
+    ],
     total: (price) => ({ label: "You pay", value: price }),
-    note: "Fee and royalty are included in the price. The network fee is extra, under 0.0001 SOL.",
     cta: () => `Buy for ${amount(BigInt(listing.price))}`,
     action: () => ({ kind: "buy", listing }),
     done: () => `${coinOf(view.serial).name} is yours`,
@@ -314,9 +349,7 @@ export function openList(view: TradeView, asset: string, existing?: ListingView 
     days: { choices: [7, 30, 90], initial: 30 },
     lines: (price, terms) => costs(price, terms).lines,
     total: (price, terms) => ({ label: "You receive", value: costs(price, terms).split.proceeds }),
-    note: existing
-      ? "The new price and validity replace the old ones. The coin stays in escrow."
-      : "The coin stays in escrow until it sells or you delist it, also after the listing expires.",
+    note: existing ? "The coin stays in escrow." : "Delist to reclaim the coin, even after expiry.",
     cta: (price) =>
       price ? `${existing ? "Update to" : "List for"} ${amount(price)}` : "Enter a price",
     action: (price, days, minProceeds) =>
@@ -353,7 +386,7 @@ export function openOffer(view: TradeView, asset: string, listing?: ListingView 
     days: { choices: [1, 7, 30], initial: 7 },
     lines: () => [],
     total: (price) => ({ label: "Held in escrow", value: price }),
-    note: "Your SOL stays in escrow until the holder accepts or you cancel. Cancelling refunds it in full, also after the offer expires.",
+    note: "Cancel to reclaim your SOL, even after expiry.",
     cta: (price) => (price ? `Offer ${amount(price)}` : "Enter an amount"),
     action: (price, days) => ({ kind: "offer", asset, price, days }),
     done: (price) => `Offer of ${amount(price)} placed`,
@@ -379,14 +412,9 @@ export function openAccept(view: TradeView, offer: OfferView, listing: ListingVi
   tradeDialog(view, offer.asset, {
     kicker: "Accept offer",
     price: BigInt(offer.price),
-    lines: (price, terms) => [
-      { label: "Offer", value: amount(price) },
-      ...costs(price, terms).lines,
-    ],
+    lines: (price, terms) => costs(price, terms).lines,
     total: (price, terms) => ({ label: "You receive", value: costs(price, terms).split.proceeds }),
-    note: listing
-      ? "Your listing closes and the coin goes to the bidder in the same transaction."
-      : "The coin goes to the bidder and the SOL to your wallet in one transaction.",
+    note: listing ? "Accepting also closes your listing." : "The coin goes to the bidder.",
     cta: () => `Accept ${amount(BigInt(offer.price))}`,
     action: (_price, _days, minProceeds) => ({ kind: "accept", offer, minProceeds, listing }),
     done: (price) => `Sold for ${amount(price)}`,

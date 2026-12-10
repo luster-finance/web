@@ -35,7 +35,7 @@ export interface Machine {
   ticket: { mint: string; amount: string } | null
   decimals: number | null
   tiers: { id: string; weight: number; remaining: number; numerator: number; denominator: number }[]
-  prizes: { serial: number; tier: string; declared: string | null }[]
+  prizes: { serial: number | null; available?: boolean; tier: string; declared: string | null }[]
 }
 export interface Counts {
   size: number

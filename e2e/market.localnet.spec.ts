@@ -215,11 +215,13 @@ test("buy now shows the split before signing and settles it exactly", async () =
   await buyerPage.screenshot({ path: `${out}/detail-buyer-desktop.png` })
   await sheet.getByRole("button", { name: "Buy now · 0.5 SOL" }).click()
   const dialog = trade(buyerPage, "Buy now")
+  await expect(dialog.locator(".trade-lines")).toBeHidden()
+  await dialog.getByRole("button", { name: "Includes fees" }).click()
   await expect(dialog.locator(".trade-lines div")).toHaveText([
-    "Price0.5 SOL",
-    "Marketplace fee 2.5%0.0125 SOL",
-    "Seller receives0.4875 SOL",
+    "Fee 2.5%0.0125 SOL",
+    "Royalty0 SOL",
   ])
+  await dialog.getByRole("button", { name: "Hide fees" }).click()
   await expect(dialog.locator(".trade-total")).toHaveText("You pay0.5 SOL")
   await buyerPage.screenshot({ path: `${out}/buy-dialog-desktop.png` })
   await dialog.getByRole("button", { name: "Buy for 0.5 SOL" }).click()
@@ -435,7 +437,7 @@ test("after expiry the coin and the SOL stay in escrow until the page takes them
   )
   await profile(sellerPage, "Listings")
   const row = sellerPage.locator("#p-listings li").filter({ hasText: asset(fourth).name })
-  await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Edit", "Delist"])
+  await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Edit price", "Delist"])
   // The clock passes the expiry. Nothing moves by itself: the coin is still owned by the listing account.
   await expect.poll(chainTime, { timeout: 60_000 }).toBeGreaterThan(expiry)
   await sellerPage.reload()
@@ -661,3 +663,327 @@ test("phone layouts of the trading views", async ({ browser }) => {
   await expect(sellerPage.locator("#p-listings li")).toHaveCount(1)
   await sellerPage.screenshot({ path: `${out}/profile-listings-desktop.png`, fullPage: true })
 })
+
+function stagedWallet(browser: Browser) {
+  const stages = ["sign", "send", "confirm"] as const
+  // Each stage of a transaction waits for its gate, so the dialog can be captured in that state.
+  const release: Record<string, () => void> = {}
+  const gates: Record<string, Promise<void>> = {}
+  const controls = { reject: false }
+  const hold = () => {
+    for (const stage of stages) gates[stage] = new Promise((resolve) => (release[stage] = resolve))
+  }
+  const open = () => {
+    for (const stage of stages) gates[stage] = Promise.resolve()
+  }
+  open()
+  async function gated(options: Parameters<Browser["newContext"]>[0], key: Keypair) {
+    const context = await browser.newContext(options)
+    const page = await context.newPage()
+    await injectWallet(page, key, {
+      beforeSign: async () => {
+        if (controls.reject) throw new Error("User rejected the request")
+        await gates.sign
+      },
+    })
+    await page.route(state.rpc + "/**", async (route) => {
+      const body = route.request().postData() ?? ""
+      if (body.includes('"sendTransaction"')) await gates.send
+      if (body.includes('"getSignatureStatuses"')) await gates.confirm
+      await route.continue()
+    })
+    return page
+  }
+  return { gated, controls, hold, open, release }
+}
+
+// Design evidence: the states and edge cases a reviewer cannot see in a single happy-path screenshot. Each
+// capture is also checked (the button does not move between states, the chip clears the tier label, rows fit).
+test("trade dialog states, worst-case amounts, keyboard focus and phone rows", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000)
+  const fourth = state.wallets.seller.serials[3]
+  const WORST = "12345.678901234"
+  const phone = {
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  }
+  const { gated, controls, hold, release, open } = stagedWallet(browser)
+  const top = async (page: Page) =>
+    (await page.locator("dialog.narrow button[type=submit]").boundingBox())!.y
+
+  // Desktop, the seller edits a listing to the longest amount the field accepts.
+  const desk = await gated({ viewport: { width: 1440, height: 1000 } }, seller)
+  const sheet = await openCoin(desk, fourth)
+  await sheet.getByRole("button", { name: "Edit price" }).click()
+  let dialog = trade(desk, "Edit price")
+  const box = dialog.getByRole("textbox", { name: "Price" })
+  await box.fill(WORST)
+  await expect(dialog.locator(".trade-total")).toHaveText("You receive12,037.036928704 SOL")
+  // The title keeps the serial whatever the name's length, and nothing in the dialog scrolls sideways.
+  await expect(dialog.locator(".trade-head h2 span").last()).toHaveText("#" + pad(fourth))
+  expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await desk.screenshot({ path: `${out}/evidence-desktop-worst-amount.png` })
+  const idle = await top(desk)
+  await desk.keyboard.press("Tab")
+  await expect(dialog.getByRole("button", { name: "7 days" })).toBeFocused()
+  await desk.screenshot({ path: `${out}/evidence-desktop-focus-chip.png` })
+  await desk.keyboard.press("Tab")
+  await desk.keyboard.press("Tab")
+  await desk.keyboard.press("Tab")
+  const cta = dialog.locator("button[type=submit]")
+  await expect(cta).toBeFocused()
+  await desk.screenshot({ path: `${out}/evidence-desktop-focus-button.png` })
+
+  // The wallet refuses: the reason takes the note's place above the button, and the button stays where it was.
+  controls.reject = true
+  await desk.keyboard.press("Enter")
+  await expect(dialog.locator(".trade-status")).toContainText("Signature cancelled")
+  expect(await top(desk)).toBe(idle)
+  await desk.screenshot({ path: `${out}/evidence-desktop-state-error.png` })
+  controls.reject = false
+
+  hold()
+  await cta.click()
+  for (const [stage, label] of [
+    ["sign", "Confirm in your wallet…"],
+    ["send", "Sending…"],
+    ["confirm", "Confirming on Solana…"],
+  ] as const) {
+    await expect(cta).toHaveText(label)
+    expect(await top(desk)).toBe(idle)
+    await desk.screenshot({ path: `${out}/evidence-desktop-state-${stage}.png` })
+    release[stage]()
+  }
+  await expect(dialog.getByRole("heading", { name: /Price updated to 12,345/ })).toBeVisible()
+  await desk.screenshot({ path: `${out}/evidence-desktop-state-done.png` })
+  await dialog.getByRole("button", { name: "Done" }).click()
+  open()
+
+  // Phone: a five-figure floor on a two-column card sits beside the tier label, not over it.
+  const visitor = await (await browser.newContext(phone)).newPage()
+  await visitor.goto("/")
+  const card = visitor.locator(`.prize[data-design=${asset(fourth).design}]`)
+  await expect(card.locator(".prize-floor")).toHaveText(/12\.3K SOL$/)
+  const [chip, label] = await Promise.all([
+    card.locator(".prize-floor").boundingBox(),
+    card.locator(".tier-label").boundingBox(),
+  ])
+  expect(chip!.x).toBeGreaterThan(label!.x + label!.width)
+  await card.scrollIntoViewIfNeeded()
+  await visitor.screenshot({ path: `${out}/evidence-mobile-floor-chip.png` })
+  await visitor.context().close()
+
+  // Phone, the bidder: the offer dialog with the amount focused, then the offer in Profile.
+  const bidder = await gated(phone, buyer)
+  const bidSheet = await openCoin(bidder, fourth)
+  await bidSheet.getByRole("button", { name: "Make offer" }).click()
+  dialog = trade(bidder, "Make offer")
+  await dialog.getByRole("textbox", { name: "Your offer" }).fill("0.25")
+  await expect(dialog.getByRole("textbox", { name: "Your offer" })).toBeFocused()
+  await bidder.screenshot({ path: `${out}/evidence-mobile-offer-dialog.png` })
+  await dialog.getByRole("button", { name: "Offer 0.25 SOL" }).click()
+  await expect(dialog.getByRole("heading", { name: "Offer of 0.25 SOL placed" })).toBeVisible()
+  await bidder.screenshot({ path: `${out}/evidence-mobile-state-done.png` })
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await profile(bidder, "Offers")
+  await expect(bidder.locator("#p-offers li")).toHaveCount(1)
+  await bidder.screenshot({
+    path: `${out}/evidence-mobile-profile-offers-made.png`,
+    fullPage: true,
+  })
+  await bidder.context().close()
+
+  // Phone, the seller: rows with their actions, and the list dialog with the worst-case amount.
+  const owner = await gated(phone, seller)
+  for (const tab of ["Offers", "Listings"] as const) {
+    await profile(owner, tab)
+    const row = owner.locator(tab === "Offers" ? "#p-offers li" : "#p-listings li").first()
+    await expect(row).toBeVisible()
+    // Touch targets are at least 44px tall, and the row neither clips nor scrolls sideways.
+    for (const button of await row.locator(".row-actions button").all())
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await row.evaluate((r) => r.scrollWidth <= r.clientWidth)).toBe(true)
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    )
+    await owner.screenshot({
+      path: `${out}/evidence-mobile-profile-${tab.toLowerCase()}.png`,
+      fullPage: true,
+    })
+  }
+  await owner.locator("#p-listings li").first().getByRole("button", { name: "Edit price" }).click()
+  dialog = trade(owner, "Edit price")
+  await expect(dialog.getByRole("textbox", { name: "Price" })).toHaveValue(WORST)
+  await dialog.getByRole("textbox", { name: "Price" }).focus()
+  await expect(dialog.locator(".trade-total")).toHaveText("You receive12,037.036928704 SOL")
+  expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await owner.screenshot({ path: `${out}/evidence-mobile-list-dialog-worst.png` })
+  await owner.context().close()
+  await desk.context().close()
+})
+
+for (const width of [1440, 390]) {
+  test(`trade confirmations and profile cards at ${width}px`, async ({ browser }) => {
+    test.setTimeout(240_000)
+    const serial = state.wallets.buyer.serials[0]
+    const settings = {
+      viewport: { width, height: width === 390 ? 844 : 1000 },
+      hasTouch: width === 390,
+    }
+    const { gated, controls, hold, release, open } = stagedWallet(browser)
+    const holder = await gated(settings, buyer)
+    const bidder = await gated(settings, seller)
+    const shot = (page: Page, name: string) =>
+      page.screenshot({ path: `${out}/${width}-${name}.png` })
+    const dialog = (page: Page) => page.locator("dialog.narrow")
+    const box = async (page: Page) => ({
+      height: (await dialog(page).boundingBox())!.height,
+      buttonY: (await dialog(page).locator(".btn-primary").boundingBox())!.y,
+    })
+    async function confirm(page: Page, name: string) {
+      const modal = dialog(page)
+      const cta = modal.locator("button[type=submit]")
+      await expect(cta).toBeEnabled()
+      await shot(page, name + "-ready")
+      const start = await box(page)
+      if (name === "buy") {
+        const toggle = modal.locator(".fee-toggle")
+        await expect(toggle).toHaveAttribute("aria-expanded", "false")
+        await expect(modal.locator(".trade-lines")).toBeHidden()
+        await toggle.focus()
+        await page.keyboard.press("Space")
+        await expect(modal.locator(".trade-lines")).toBeVisible()
+        await expect(modal.locator(".trade-lines")).toContainText("Fee 2.5%0.00625 SOL")
+        expect(await box(page)).toEqual(start)
+        console.log(
+          `Buy disclosure at ${width}px: closed/open height ${start.height}, CTA y ${start.buttonY}`,
+        )
+        await shot(page, "buy-fees-open")
+        await page.keyboard.press("Enter")
+        await expect(modal.locator(".trade-lines")).toBeHidden()
+      }
+      controls.reject = true
+      await cta.click()
+      await expect(modal.locator(".trade-status")).toContainText("Signature cancelled")
+      expect(await box(page)).toEqual(start)
+      await shot(page, name + "-error")
+      controls.reject = false
+      hold()
+      await cta.click()
+      for (const [stage, label] of [
+        ["sign", "Confirm in your wallet…"],
+        ["send", "Sending…"],
+        ["confirm", "Confirming on Solana…"],
+      ] as const) {
+        await expect(cta).toHaveText(label)
+        expect(await box(page)).toEqual(start)
+        await shot(page, name + "-" + stage)
+        release[stage]()
+      }
+      await expect(modal.getByRole("button", { name: "Done" })).toBeVisible()
+      expect(await box(page)).toEqual(start)
+      await shot(page, name + "-done")
+      await modal.getByRole("button", { name: "Done" }).click()
+      open()
+    }
+    async function card(page: Page, tab: "Listings" | "Offers", name: string) {
+      await profile(page, tab)
+      const row = page
+        .locator(tab === "Listings" ? "#p-listings li" : "#p-offers li")
+        .filter({ hasText: asset(serial).name })
+        .first()
+      await expect(row).toBeVisible()
+      if (width === 390) {
+        const columns = await row.evaluate((el) =>
+          getComputedStyle(el.parentElement!).gridTemplateColumns.split(" "),
+        )
+        expect(columns).toHaveLength(2)
+        expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      }
+      await row.scrollIntoViewIfNeeded()
+      await shot(page, "profile-" + name)
+      return row
+    }
+    const longest = [...state.wallets.seller.serials, ...state.wallets.buyer.serials].sort(
+      (a, b) => asset(b).name.length - asset(a).name.length,
+    )[0]
+    const nameSheet = await openCoin(holder, longest)
+    await shot(holder, "long-detail")
+    const action = nameSheet.locator(".coin-actions button:enabled").first()
+    await action.click()
+    const title = dialog(holder).locator(".trade-head h2")
+    await expect(title.locator("span").last()).toHaveText("#" + pad(longest))
+    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await shot(holder, "long-title")
+    await holder.keyboard.press("Escape")
+    await holder.keyboard.press("Escape")
+    await profile(holder, "Listings")
+    await expect(holder.locator("#p-listings")).toContainText("Nothing listed")
+    await shot(holder, "empty")
+    let sheet = await openCoin(holder, serial)
+    await sheet.getByRole("button", { name: "List for sale" }).click()
+    const input = dialog(holder).getByRole("textbox", { name: "Price" })
+    await input.fill("123456.789")
+    await expect(dialog(holder).locator(".trade-total")).toContainText("120,370.369275 SOL")
+    await shot(holder, "large")
+    await input.fill("0.25")
+    await confirm(holder, "list")
+    const listing = await card(holder, "Listings", "listings")
+    await listing.getByRole("button", { name: "Edit price" }).click()
+    await dialog(holder).getByRole("textbox", { name: "Price" }).fill("0.3")
+    await confirm(holder, "edit")
+    sheet = await openCoin(bidder, serial)
+    await sheet.getByRole("button", { name: "Make offer" }).click()
+    const bid = dialog(bidder).getByRole("textbox", { name: "Your offer" })
+    await bid.fill("0.000000001")
+    await expect(dialog(bidder).locator(".trade-total")).toContainText("0.000000001 SOL")
+    await shot(bidder, "tiny")
+    await bid.fill("0.25")
+    await confirm(bidder, "offer")
+    await card(bidder, "Offers", "made")
+    const received = await card(holder, "Offers", "received")
+    await received.getByRole("button", { name: "Accept", exact: true }).click()
+    await confirm(holder, "accept")
+    const coin = {
+      asset: new PublicKey(state.wallets.buyer.assets[0]),
+      collection: new PublicKey(state.collection),
+    }
+    await submit(
+      seller,
+      await client().list(
+        seller.publicKey,
+        coin,
+        SOL / 4n,
+        243_750_000n,
+        (await chainTime()) + 3600,
+      ),
+    )
+    sheet = await openCoin(holder, serial)
+    await sheet.getByRole("button", { name: /Buy now/ }).click()
+    await confirm(holder, "buy")
+    expect(await owner(serial)).toBe(state.wallets.buyer.address)
+    // Restore the browser history entry for this fixture's real settled draw.
+    const draw = await (await holder.request.get("/api/v3/assets/" + serial)).json()
+    const settleSig = draw.history.find(
+      (event: { kind: string }) => event.kind === "transfer",
+    ).signature
+    await holder.evaluate(
+      ({ key, record }) => localStorage.setItem(key, JSON.stringify({ draws: [record] })),
+      {
+        key: `luster-v3:${draw.pool}:${state.wallets.buyer.address}`,
+        record: { serial, settleSig },
+      },
+    )
+    await profile(holder, "Listings")
+    await profileTab(holder, "Activity").click()
+    await expect(holder.locator("#p-trades li").first()).toContainText("Bought")
+    await expect(holder.locator("#p-pulls .orders li")).toContainText(asset(serial).name)
+    await shot(holder, "profile-activity")
+    await holder.context().close()
+    await bidder.context().close()
+  })
+}

@@ -198,6 +198,17 @@ export default async function market() {
       import("bs58").then((m) => m.default),
     ]))
   slot("m-how").addEventListener("click", async () => {
+    if (published?.weighted) {
+      openSheet("Published draw odds", [
+        h("h2", {}, "Published draw odds"),
+        h(
+          "p",
+          {},
+          "The machine picks a nonempty tier by its published weight, then one available prize in that tier with equal probability.",
+        ),
+      ])
+      return
+    }
     const [, program] = await libraries()
     openSheet(
       "How a draw is decided",
@@ -289,7 +300,14 @@ export default async function market() {
     }
     for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
       const design = m.designs.get(card.dataset.design as DesignId)
-      paintLeft(card, design?.left)
+      paintLeft(
+        card,
+        m.weighted
+          ? snapshot?.index.pool?.availableSerials.filter(
+              (serial) => asset(serial).design === card.dataset.design,
+            ).length
+          : design?.left,
+      )
       text(
         card.querySelector(".prize-row b"),
         formatRange(design?.declared ?? null, m.currency) ?? NOT_SET,
@@ -297,7 +315,7 @@ export default async function market() {
     }
     text(
       document.querySelector(".pool-head p"),
-      [...m.designs.values()].some((d) => d.declared)
+      m.tiers.some((tier) => tier.declared)
         ? `Values declared by the machine, in ${m.currency?.symbol}`
         : "The machine declares no values",
     )
@@ -323,7 +341,7 @@ export default async function market() {
             className: "prize-floor",
             title: `${entry.count} for sale, from ${solShort(entry.price)} SOL`,
           },
-          h("span", { className: "sr-only" }, `${entry.count} for sale, from `),
+          h("span", { className: "floor-label" }, "From "),
           h("b", {}, solCompact(entry.price)),
           " SOL",
         )
@@ -404,7 +422,7 @@ export default async function market() {
     paint()
     void loadRecent()
     // Coins may have left the pool since the controls were drawn (sold out, queue length).
-    if (started) render()
+    if (started || published?.weighted) render()
   }
 
   // Recent pulls load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
@@ -483,7 +501,11 @@ export default async function market() {
       h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
     const lines: (Node | string)[] = []
     let button
-    if (paying) {
+    if (published?.weighted && !store?.intent) {
+      button = cta("Weighted draws unavailable", { disabled: true })
+      lines.push(h("p", {}, "Showing the weighted machine’s published odds."))
+      for (const input of tickets) input.disabled = true
+    } else if (paying) {
       button = cta("Pay ¥500 with a token", { onclick: () => void openPay() })
       lines.push(h("p", {}, "SOL, USDC and more at the live CoinGecko rate."))
     } else if (!s.ready) button = cta("Loading…", { disabled: true })
@@ -678,6 +700,7 @@ export default async function market() {
       if (!existing) {
         phase = "requesting"
         await loadIndex()
+        if (published?.weighted) throw new Error("The Edition draw pool could not be confirmed.")
         intent.before = snapshot
           ? {
               inEscrow: snapshot.counts.inEscrow,

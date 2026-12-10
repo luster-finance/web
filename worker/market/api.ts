@@ -172,7 +172,7 @@ export async function handleMarket(
       const serial = Number(coin[1])
       if (serial < 1 || serial > SIZE) throw new NotFound("No such serial")
       const asset = a.assets[serial - 1]
-      const [config, offers, history, prize, pool] = await Promise.all([
+      const [config, offers, history, prize] = await Promise.all([
         indexer.market(),
         readAll((paging) => indexer.offers({ asset }, paging), 2),
         readAll(async (paging) => {
@@ -180,10 +180,10 @@ export async function handleMarket(
           return { ...page, data: page.data.sales }
         }, 5),
         indexer.prize(asset),
-        indexer.pool(a.pool),
       ])
       // A listed coin is owned by its listing account. Reading that account's order directly also finds a
       // listing the public list leaves out (paused market, expired), which its seller must still delist.
+      const pool = prize?.data.declaredValue != null ? await indexer.pool(prize.data.pool) : null
       const holder = prize?.data.owner
       const escrow = holder && holder !== a.pool ? await indexer.listing(holder) : null
       const body: CoinMarket = {
@@ -196,7 +196,7 @@ export async function handleMarket(
         sales: present(history.data.map((s) => saleView(a, s))).reverse(),
         // A declared value is a guide in the machine's own ticket currency; it is shown only when that is SOL.
         declared:
-          pool.data.ticket?.mint === NATIVE_MINT ? (prize?.data.declaredValue ?? null) : null,
+          pool?.data.ticket?.mint === NATIVE_MINT ? (prize?.data.declaredValue ?? null) : null,
       }
       return { status: 200, body }
     }
@@ -208,7 +208,7 @@ export async function handleMarket(
       const [config, activity, sales, prizes] = await Promise.all([
         indexer.market(),
         // The whole history: an order from long ago can still hold a coin or SOL.
-        readAll((paging) => indexer.activity(wallet, paging), 30),
+        readAll((paging) => indexer.activity(wallet, paging), Infinity),
         readAll((paging) => indexer.sales({ wallet }, paging)),
         readAll((paging) => indexer.prizes(a.pool, paging), 2),
       ])
@@ -231,7 +231,7 @@ export async function handleMarket(
         ...mine.map((l) => l.asset),
       ]
       const received = await each(sellable, (asset) =>
-        readAll((paging) => indexer.offers({ asset }, paging), 10),
+        readAll((paging) => indexer.offers({ asset }, paging), Infinity),
       )
       const body: WalletMarket = {
         cursor: Math.min(

@@ -175,6 +175,23 @@ export default function profile() {
 
   function showPulls(wallet: string) {
     const pulls = pullsOf(wallet)
+    if (mounted && pulls.length) {
+      pullsBox!.replaceChildren(
+        h(
+          "ul",
+          { className: "prizes orders" },
+          pulls.map((pull) =>
+            h(
+              "li",
+              {},
+              coinCell(pull.serial, pull.at ? when(Math.round(pull.at / 1000)) : "Drawn"),
+              pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
+            ),
+          ),
+        ),
+      )
+      return
+    }
     pullsBox!.replaceChildren(
       pulls.length
         ? h(
@@ -211,22 +228,19 @@ export default function profile() {
     )
   }
 
-  // The name of a coin as a button that opens its sheet, with its tier underneath.
-  const coinCell = (serial: number, note: string) => {
-    const prize = prizeOf(serial)
-    return h(
-      "span",
-      { className: "grow" },
-      h(
-        "button",
-        { type: "button", className: "link-button", onclick: () => openCoin(serial) },
-        asset(serial).name,
-      ),
-      h("br"),
-      tierLabel(prize.tier, prize.tierName),
-      note ? h("small", {}, " · " + note) : "",
+  const coinCell = (serial: number, note: string) =>
+    h(
+      "button",
+      {
+        type: "button",
+        className: "order-coin",
+        ariaLabel: asset(serial).name,
+        onclick: () => openCoin(serial),
+      },
+      h("span", { className: "prize-img" }, thumb(serial, 320)),
+      h("span", { className: "prize-name" }, asset(serial).name),
+      h("small", { title: note }, note),
     )
-  }
   const small = (label: string, onclick: () => void) =>
     h("button", { type: "button", className: "btn btn-secondary small", onclick }, label)
   const price = (lamports: string) => h("b", { className: "row-price" }, `${sol(lamports)} SOL`)
@@ -235,14 +249,17 @@ export default function profile() {
       "section",
       { className: "row-group" },
       h("h2", {}, title),
-      rows.length ? h("ul", { className: "rows" }, rows) : h("p", { className: "muted" }, none),
+      rows.length
+        ? h("ul", { className: "prizes orders" }, rows)
+        : h("p", { className: "muted" }, none),
     )
 
   // Listings, offers and trade history are in the page but hidden until the index says trading is on.
   let mounted = false
-  function mountTrading() {
+  function mountTrading(wallet: string) {
     if (mounted) return
     mounted = true
+    showPulls(wallet)
     for (const label of document.querySelectorAll<HTMLElement>(".profile .tabs label[hidden]"))
       label.hidden = false
     const pulls = document.querySelector(".profile .tabs input[value=pulls] + span")
@@ -266,7 +283,6 @@ export default function profile() {
       h(
         "li",
         { className: l.expired ? "stale" : "" },
-        thumb(l.serial),
         coinCell(
           l.serial,
           l.expired ? "Expired · delist to get the coin back" : timeLeft(l.expiry),
@@ -278,7 +294,7 @@ export default function profile() {
           l.expired || paused
             ? ""
             : small(
-                "Edit",
+                "Edit price",
                 run(l.serial, (v) => openList(v, l.asset, l)),
               ),
           small(
@@ -291,7 +307,6 @@ export default function profile() {
       h(
         "li",
         { className: o.expired ? "stale" : "" },
-        thumb(o.serial),
         coinCell(
           o.serial,
           received
@@ -328,7 +343,7 @@ export default function profile() {
     listings.replaceChildren(
       data.listings.length ? pausedNote() : "",
       data.listings.length
-        ? h("ul", { className: "rows" }, data.listings.map(listingRow))
+        ? h("ul", { className: "prizes orders" }, data.listings.map(listingRow))
         : empty("Nothing listed. Open one of your coins to list it.", toMarket()),
     )
     offers.replaceChildren(
@@ -352,12 +367,10 @@ export default function profile() {
               h(
                 "li",
                 {},
-                a.serial ? thumb(a.serial) : "",
                 a.serial
-                  ? coinCell(a.serial, TRADE[a.kind](a.role))
+                  ? coinCell(a.serial, TRADE[a.kind](a.role) + (a.time ? " · " + when(a.time) : ""))
                   : h("span", { className: "grow" }, TRADE[a.kind](a.role)),
                 a.price ? price(a.price) : "",
-                a.time ? h("time", {}, when(a.time)) : "",
                 txLink(a.signature, "Tx"),
               ),
             ),
@@ -384,7 +397,7 @@ export default function profile() {
       if (!current() || wallet !== address) return
       trading = data
       if (!data.policy) return
-      mountTrading()
+      mountTrading(wallet)
       showTrading(wallet)
     } catch {}
   }

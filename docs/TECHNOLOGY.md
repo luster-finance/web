@@ -23,6 +23,8 @@ V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts
 | localnet | `3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4`（IDL の genesis ID） |
 | Devnet   | 未デプロイ（LUS-52 で決まる ID を `MARKETPLACE_PROGRAM_ID` に設定） |
 
+`INDEXER_MACHINE_ID` に weighted machine の PDA を指定すると、その機械の公表確率、残数、宣言額を表示する。未指定時は Edition V3 のプールを読む。weighted machine 用のチケット発行は未実装のため、表示中は新しい抽選を開始できない。マーケットの取引対象は Edition V3 コレクション。
+
 ブラウザの RPC は Solana Devnet。ビルド時の `VITE_SOLANA_RPC` はローカル validator 向けの上書きで、本番ビルドでは設定しない。ローカル実行では `CLOUDFLARE_INCLUDE_PROCESS_ENV=true` を付けるとシェルの環境変数が Worker に渡る。マーケットの IDL と型は contracts の `client/idl/marketplace.json`・`client/types/marketplace.ts` を `src/contracts/idl/` にコピーしたもの。
 
 V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。

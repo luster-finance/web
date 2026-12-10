@@ -10,10 +10,18 @@ let declared: Map<number, string | null> | null = null
 export function setMachine(machine: Machine) {
   const currency = currencyOf(machine)
   declared = new Map(
-    machine.prizes.map((prize) => [
-      prize.serial,
-      currency && prize.declared != null ? formatValue(Number(prize.declared), currency) : null,
-    ]),
+    machine.prizes.flatMap((prize) =>
+      prize.serial === null
+        ? []
+        : [
+            [
+              prize.serial,
+              currency && prize.declared != null
+                ? formatValue(Number(prize.declared), currency)
+                : null,
+            ] as const,
+          ],
+    ),
   )
 }
 /** "¥360" (demo), "0.25 SOL" (declared) or null when the machine declares no value for this coin. */

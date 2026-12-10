@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test"
 
+import { machineOdds } from "../src/gacha/machine-odds.ts"
 import { salesHistory } from "../src/market/prices.ts"
 import type { CoinMarket, MarketOverview, WalletMarket } from "../src/market/types"
 import { IndexerError, type Indexer } from "../worker/indexer/client.ts"
@@ -604,14 +605,14 @@ describe("orders that still hold a coin or SOL", () => {
     // 600 offers on coins this wallet has nothing to do with, all sorting before the one that matters.
     for (let i = 0; i < 600; i++)
       w.offers.push(offer("a" + String(i).padStart(4, "0"), BOB, a.assets[50 + (i % 40)], "1000"))
-    // And more offers on her own coin than one page holds.
-    for (let i = 0; i < 130; i++)
+    // And more than ten pages of offers on her own coin.
+    for (let i = 0; i < 1030; i++)
       w.offers.push(offer("z" + String(i).padStart(4, "0"), BOB, a.assets[1], String(2000 + i)))
     offerQueries.length = 0
     const mine = (await read(w, "/api/market/users/" + ALICE)) as WalletMarket
-    expect(mine.received).toHaveLength(132)
+    expect(mine.received).toHaveLength(1032)
     expect(mine.received[0]).toMatchObject({ order: "o2", serial: 3 })
-    expect(mine.received.filter((o) => o.serial === 2)).toHaveLength(130)
+    expect(mine.received.filter((o) => o.serial === 2)).toHaveLength(1030)
     expect(mine.received.at(-1)).toMatchObject({ order: "z0000", price: "2000" })
     // Every list walked was one coin's: nothing depends on where an offer sorts in the whole market.
     expect(offerQueries.length).toBeGreaterThan(0)
@@ -644,6 +645,70 @@ describe("what the machine publishes", () => {
     expect(machine.prizes).toHaveLength(100)
     expect(machine.prizes[99]).toEqual({ serial: 100, tier: a.pool + ":3", declared: "5000000000" })
     expect(machine.prizes[0]).toEqual({ serial: 1, tier: a.pool + ":uniform", declared: null })
+  })
+
+  test("a selected machine has its own pool, currency and positions independent of Edition serials", async () => {
+    const w = world()
+    const machine = "selected"
+    const upstream = fake(w)
+    const pool = upstream.pool.bind(upstream)
+    const prizes = upstream.prizes.bind(upstream)
+    upstream.pool = async (id) => {
+      const snapshot = await pool(id)
+      return id === machine
+        ? {
+            ...snapshot,
+            data: { ...snapshot.data, version: "weighted", ticket: { mint: USDC, amount: "10" } },
+          }
+        : snapshot
+    }
+    upstream.prizes = async (id, paging) => {
+      const snapshot = await prizes(id, paging)
+      return id === machine
+        ? {
+            ...snapshot,
+            data: {
+              next: null,
+              items: [a.assets[1], "another-collection"].map((id, tier) => ({
+                ...w.prizes[0],
+                id,
+                pool: machine,
+                tier: machine + ":" + tier,
+                serial: 0,
+                available: true,
+                declaredValue: String((tier + 1) * 1000000),
+              })),
+            },
+          }
+        : snapshot
+    }
+    upstream.odds = async (id) => {
+      expect(id).toBe(machine)
+      return {
+        head: null,
+        finalized: null,
+        cursor: 1,
+        data: [80, 20].map((weight, i) => ({
+          id: machine + ":" + i,
+          pool: machine,
+          remaining: 1,
+          weight,
+          numerator: weight,
+          denominator: 100,
+        })),
+      }
+    }
+    const { body } = await handleLiveV3(get("/api/v3/inventory"), upstream, a, {
+      trading: false,
+      machine,
+    })
+    const published = (body as Json).index.machine
+    expect(published.ticket.mint).toBe(USDC)
+    expect(published.prizes.map((p: { serial: number | null }) => p.serial)).toEqual([2, null])
+    const result = machineOdds(published, [])
+    expect(result.left).toBe(2)
+    expect(result.expected).toBe(1200000)
+    expect(result.valueOf(1)).toBeNull()
   })
 
   test("a coin's history lists SOL sales only", async () => {

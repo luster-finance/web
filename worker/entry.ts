@@ -38,6 +38,7 @@ export default {
       const { status, body } = indexer
         ? await handleLiveV3(request, indexer, await addresses(v3Config(env)), {
             trading: !!tradingProgram(env),
+            machine: env.INDEXER_MACHINE_ID,
           })
         : await handleV3(request, env, {
             local: ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),

@@ -6,6 +6,8 @@ import type { IndexEnv } from "../v3/types"
 export interface LiveEnv extends IndexEnv {
   /** Private origin of the Luster indexer (luster-finance/contracts `indexer/`), e.g. https://indexer.internal. */
   INDEXER_URL?: string
+  /** Optional weighted machine whose published odds and prize values appear on Market. */
+  INDEXER_MACHINE_ID?: string
   /** Optional bearer token for a proxy in front of the indexer. A Workers secret. */
   INDEXER_TOKEN?: string
   /** "true" turns trading on. It also needs INDEXER_URL and MARKETPLACE_PROGRAM_ID. */

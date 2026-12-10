@@ -166,7 +166,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 書体の役割と段階は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じにし、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は lp の値に合わせて詰める。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
 
 - **差し替え**：書体が差し替わるときに文字を動かさない。英字の subset を先読みし、代替フォント（Georgia・Arial）の大きさと縦の寸法を web フォントに合わせる。文字の箱は行の高さを固定し、隣の要素の位置が文字の幅で変わらないようにする。
-- **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（Newsreader・Geist・Geist Mono）のままにする。この表示は [LUS-60](https://linear.app/luster-finance/issue/LUS-60)（[PR #15](https://github.com/luster-finance/web/pull/15)）で実装する。それまでは、見出しのこれらの文字は見出しの書体の最後の総称（OS の明朝体など）で表示される。
+- **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（Newsreader・Geist・Geist Mono）のままにする。この表示は [LUS-60](https://linear.app/luster-finance/issue/LUS-60)（[PR #16](https://github.com/luster-finance/web/pull/16)）で実装した。
 
 ## Layout
 
@@ -178,7 +178,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
   - 値が変わる要素（金額、残り枚数、アカウントのボタンなど）は幅を固定し、数字は等幅（`tnum`）にする。
   - 本文の高さを画面の高さ以上にし、後から伸びる一覧が見えている要素を押し下げないようにする。スクロールバーの幅は常に確保する。
   - シートは最上位のレイヤー（top layer）に開き、ページの要素を動かさない。
-  - 確かめ方は `.agents/skills/fix-layout-shift/SKILL.md` に従う。このスキルは [PR #12](https://github.com/luster-finance/web/pull/12) で追加する。マージ前は [PR #12 の SKILL.md](https://github.com/luster-finance/web/blob/6658363235192ebab78e2bc5b06e6889ae432835/.agents/skills/fix-layout-shift/SKILL.md) を読む。
+  - 確かめ方は [fix-layout-shift のスキル](../.agents/skills/fix-layout-shift/SKILL.md) に従う。
 
 ## Elevation & Depth
 
@@ -197,7 +197,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 - **Cards**：Market の賞品と Profile のコインは同じカード（`card`）で出す。写真・token name・tier・グレードまたは通し番号・値を載せる。もう無い賞品は写真をグレーにして薄くする。
 - **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
 - **Rows**：一覧の 1 行（`token-row`）は左にコインのサムネイル（40px の正円）を置く。`height` は最小の高さ、`padding` は左右の余白で、長いラベルは折り返し、行を伸ばして収める。
-- **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。
+- **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。今の画面（コインの詳細シートの価格グラフ、Market の支払いシートの 24h）は `+` `−` の記号で、12/21 のデモの後に `▲` `▼` へ揃える。
 - **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。
 - **Header**：ページ上部では透明の背景にし、スクロール後は `neutral` を 60% の不透明度にした背景に `backdrop-filter: blur(16px) saturate(140%)` をかけ、下罫線を `outline` にする。今いるページのナビゲーションは `surface` の面と `outline` の枠で示す。
 - **Charts**：線は `primary` の 1 本、1.5px にし、下の塗りは付けないかごく薄くする。軸と罫線は `outline`、基準の価格は `tertiary` の破線で示し、値の目盛りは右に置く。

@@ -25,7 +25,7 @@ Before uses the existing guest Profile settings on version 5630a512. All images 
 
 ## Release
 
-[Fixed preview](https://cfc4d0e2-luster-lus69-preview.yamadaasuma.workers.dev) · [Application commit](https://github.com/luster-finance/web/commit/c5214f56e11c819309680b2328fa7b6619d9cbe0)
+[Fixed preview](https://9a8fd572-luster-lus69-preview.yamadaasuma.workers.dev) · [Application commit](https://github.com/luster-finance/web/commit/e74f6eb5c02d6c792969e32ac5d04a0c2959c3de) · [Isolated frame version](https://8f9ad4d1-luster-ga4-frame.yamadaasuma.workers.dev)
 
 | Width | Language | Before | Settings On | Footer On |
 |---|---|---|---|---|

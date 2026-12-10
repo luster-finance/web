@@ -34,40 +34,36 @@ type DrawStore = {
   intent?: DrawIntent
   draws: (DrawResult & { indexedSlot: number; at: number })[]
 }
+// Market: the draw panel, the prize pool and recent pulls. The page itself is server-rendered
+// (src/market-page.tsx); this module fills its placeholders and runs the draw.
 // Edition V3 draw: one of the 100 pre-minted coins leaves escrow for your wallet.
 //   1. request  — you sign one transaction; the program records a receipt and asks ORAO VRF for randomness.
 //   2. settle   — once ORAO has answered, anyone may settle the oldest open request (FIFO). The page settles
 //                 the queue head with your signature until your own receipt has a serial.
 //   3. verify   — the page re-derives the serial from ORAO's output, checks the asset's on-chain owner,
-//                 and waits for the index to show the transfer, so the gallery and portfolio agree.
+//                 and waits for the index to show the transfer, so Market and Profile agree.
 import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
 import { clusters } from "../catalog.ts"
-import { poolOdds, type PoolOdds } from "../gacha/prizes.ts"
+import { percent, poolOdds, yen, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
-import { asset } from "../inventory/v3.ts"
+import { asset, designs } from "../inventory/v3.ts"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
-import { h, loads } from "../ui.ts"
+import { ago, h, loads } from "../ui.ts"
 import {
   assetBySerial,
   events,
+  freshness,
   inventory,
   refresh as refreshIndex,
   syncIfStale,
 } from "../v3/api.ts"
-import { addressLink, errorBox, freshnessBar, loading, txLink } from "../v3/view.ts"
-import {
-  dropRates,
-  fairness,
-  prizePool,
-  recentDraws,
-  resultCard,
-  stage,
-  summary,
-  type Beat,
-} from "./machine.ts"
+import { addressLink, loading, txLink } from "../v3/view.ts"
+import { openCoin } from "./coin-sheet.ts"
+import { fairness, recentPulls, resultCard, stage, type Beat } from "./machine.ts"
+import { openSheet, type Sheet } from "./sheet.ts"
 
 globalThis.Buffer ??= Buffer
 const FAUCET = "https://faucet.solana.com/"
@@ -84,72 +80,34 @@ export function classify(value: unknown) {
   return null
 }
 const MESSAGES = {
-  rejected:
-    "You cancelled the signature. Nothing was sent. Press the button again to retry the same draw.",
-  noFunds:
-    "Your wallet needs a little Devnet SOL for fees and the randomness request (about 0.01 SOL).",
-  alreadyRequested: "This draw was already requested. The page is following it.",
-  soldOut: "All 100 coins have been drawn. Nothing was charged beyond the network fee.",
-  expired:
-    "The transaction expired before it landed. Press the button again to retry the same draw.",
+  rejected: "Signature cancelled. Nothing was sent.",
+  noFunds: "Add about 0.01 Devnet SOL for fees.",
+  alreadyRequested: "This draw was already requested. Following it.",
+  soldOut: "All 100 coins have been drawn.",
+  expired: "The transaction expired. Press the button to retry the same draw.",
 }
 
-export default async function draw(main: HTMLElement) {
-  const status = h("div")
-  const result = h("div", { ariaLive: "polite" })
-  const summaryBox = h("div", {}, summary(null, null)),
-    ratesBox = h("div", {}, dropRates(null, null)),
-    stageBox = h("div"),
-    machine = h("div", { id: "machine" }, loading("Loading…"))
-  const panel = h(
-    "aside",
-    { className: "machine-panel", ariaLabel: "Draw" },
-    summaryBox,
-    stageBox,
-    machine,
-    ratesBox,
-    h(
-      "div",
-      { className: "panel-foot" },
-      h("a", { className: "btn-secondary", href: "/pay" }, "Pay ¥500 with tokens"),
-      h("a", { className: "text-link", href: "#fairness" }, "How a draw is decided"),
-    ),
-  )
-  const poolBox = h("div", { className: "pool" }, loading("Reading the prize pool…"))
-  const recentBox = h("div", {}, recentDraws(null))
-  const pending = loading("Reading the prize pool…")
-  main.replaceChildren(pending)
-  const layout = h(
-    "div",
-    { className: "gacha" },
-    h(
-      "div",
-      { className: "gacha-main" },
-      h(
-        "section",
-        { id: "pool", ariaLabelledby: "pool-title" },
-        h(
-          "div",
-          { className: "section-head" },
-          h("h2", { id: "pool-title" }, "Prize pool"),
-          h("p", {}, "Ten designs, ten coins each. Values are demo values in yen."),
-        ),
-        poolBox,
-      ),
-      h(
-        "section",
-        { ariaLabelledby: "recent-title" },
-        h(
-          "div",
-          { className: "section-head" },
-          h("h2", { id: "recent-title" }, "Recent draws"),
-          h("a", { className: "text-link", href: "/activity" }, "All activity →"),
-        ),
-        recentBox,
-      ),
-    ),
-    panel,
-  )
+const slot = <T extends HTMLElement = HTMLElement>(id: string) => {
+  const node = document.getElementById(id)
+  if (!node) throw new Error(`Missing #${id}`)
+  return node as T
+}
+// Puts a value into a placeholder of the same size.
+const fill = (node: Element | null | undefined, text: string) => {
+  if (!node) return
+  node.textContent = text
+  node.classList.remove("sk")
+}
+
+export default async function market() {
+  const stageBox = slot("m-stage"),
+    machine = slot("m-action"),
+    evBox = slot("m-ev"),
+    leftBox = slot("m-left"),
+    recentBox = slot("m-recent"),
+    fresh = slot("m-fresh")
+  const idle = [...stageBox.children]
+  const tickets = [...document.querySelectorAll<HTMLInputElement>("input[name=ticket]")]
 
   let snapshot: Inventory | null = null,
     odds: PoolOdds | null = null,
@@ -162,18 +120,76 @@ export default async function draw(main: HTMLElement) {
     wallet: string | null = null,
     drawn: number | null = null,
     stageKey = "",
-    started = false
+    started = false,
+    resultSheet: Sheet | null = null,
+    shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
   const recentLoad = loads()
+  const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
+  const showCoin = (serial: number) => openCoin(serial, live())
 
-  const firstRead = loadIndex().then(() => {
-    if (pending.parentNode === main) main.replaceChildren(status, result, layout)
+  // The prize pool, the coin sheet and the pay sheet work before the Solana libraries have loaded.
+  document.querySelector(".prizes")?.addEventListener("click", (event) => {
+    const id = (event.target as Element).closest<HTMLElement>("[data-design]")?.dataset.design
+    const index = designs.findIndex((d) => d.id === id)
+    if (index < 0) return
+    const pool = live()
+    const serials = Array.from({ length: 10 }, (_, i) => index * 10 + i + 1)
+    showCoin(serials.find((n) => pool?.has(n)) ?? serials[0])
   })
-  const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] =
-    await Promise.all([
+  for (const input of tickets) input.addEventListener("change", render)
+  const params = new URLSearchParams(location.search)
+  const linked = Number(params.get("coin"))
+  if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
+  else if (params.has("pay")) {
+    for (const input of tickets) input.checked = input.value === "token"
+    void openPay()
+  }
+
+  void loadIndex()
+  // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
+  const early = onSession(() => {
+    if (!started) render()
+  })
+  let loaded:
+    | Promise<
+        [
+          typeof import("@solana/web3.js"),
+          typeof import("../contracts/inventory-draw.ts"),
+          typeof import("bs58").default,
+        ]
+      >
+    | undefined
+  const libraries = () =>
+    (loaded ??= Promise.all([
       import("@solana/web3.js"),
       import("../contracts/inventory-draw.ts"),
       import("bs58").then((m) => m.default),
-    ])
+    ]))
+  slot("m-how").addEventListener("click", async () => {
+    const [, program] = await libraries()
+    openSheet(
+      "How a draw is decided",
+      fairness({
+        program: program.inventoryProgram.toBase58(),
+        pool: program.poolAddress.toBase58(),
+        collection: program.collectionAddress.toBase58(),
+      }),
+    )
+  })
+  // Development only: `/?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
+  // stage and the result can be reviewed without a wallet. It never sends anything.
+  const beat = import.meta.env.DEV ? params.get("preview") : null
+  // A signed-out visitor never downloads the Solana libraries: they load once the session has a wallet.
+  await new Promise<void>((resolve) => {
+    let off: (() => void) | undefined
+    const stop = () => off?.()
+    off = onSession((s) => {
+      if (!s.wallet && !beat) return
+      resolve()
+      queueMicrotask(stop)
+    })
+  })
+  const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] = await libraries()
   const {
     assetAddress,
     nextSettlement,
@@ -198,47 +214,104 @@ export default async function draw(main: HTMLElement) {
     }
   }
 
+  // Coins left, expected value and drop rates go into the placeholders the server rendered.
+  function paint() {
+    fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
+    fill(leftBox, odds ? `${odds.left} of ${odds.size} coins left` : "Pool not read yet")
+    for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
+      const tier = odds?.tiers.find((t) => t.id === row.dataset.rate)
+      fill(row.querySelector("b"), tier ? percent(tier.rate) : "—")
+      const bar = row.querySelector<HTMLElement>(".rate-bar i")
+      if (bar) bar.style.width = tier ? `${Math.max(tier.rate * 100, tier.rate > 0 ? 2 : 0)}%` : "0"
+    }
+    const left = new Map(
+      odds?.tiers.flatMap((t) => t.designs.map((d) => [d.id as string, d.left.length])),
+    )
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
+      const n = left.get(card.dataset.design ?? "")
+      fill(card.querySelector(".prize-left"), n == null ? "—" : n ? `${n} of 10 left` : "All drawn")
+      card.classList.toggle("gone", n === 0)
+    }
+  }
+
   async function loadIndex() {
     try {
       snapshot = await inventory({ limit: 1 })
       syncIfStale(snapshot.index, () => void loadIndex())
-      status.replaceChildren(freshnessBar(snapshot.index))
-      const pool = snapshot.index.pool
-      odds = pool ? poolOdds(pool.availableSerials) : null
-      summaryBox.replaceChildren(summary(odds, pool?.pending ?? null))
-      ratesBox.replaceChildren(dropRates(odds, pool?.pending ?? null))
-      poolBox.replaceChildren(
-        ...(odds
-          ? prizePool(odds)
-          : [h("p", { className: "muted" }, "The index has not read the prize pool yet.")]),
+      const { index } = snapshot
+      const state = freshness(index)
+      fresh.className = "fresh " + state.tone
+      fresh.title = state.text
+      fresh.textContent = !index.indexedAt
+        ? "Not indexed yet"
+        : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
+      odds = index.pool ? poolOdds(index.pool.availableSerials) : null
+    } catch {
+      fresh.className = "fresh warn"
+      fresh.replaceChildren(
+        "Pool unavailable ",
+        h(
+          "button",
+          { type: "button", className: "link-button", onclick: () => void loadIndex() },
+          "Retry",
+        ),
       )
-    } catch (error) {
-      status.replaceChildren(errorBox(error, () => void loadIndex()))
     }
+    paint()
     void loadRecent()
     // Coins may have left the pool since the controls were drawn (sold out, queue length).
     if (started) render()
   }
 
-  // Recent draws load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
-  // every kind share the pages, so this reads on until it has eight settlements or the history ends.
+  // Recent pulls load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
+  // every kind share the pages, so this reads on until it has eight settlements or three pages.
   async function loadRecent() {
     const current = recentLoad()
     try {
       const draws = []
-      for (let page = 1, pages = 1; page <= Math.min(pages, 6) && draws.length < 8; page++) {
+      for (let page = 1, pages = 1; page <= Math.min(pages, 3) && draws.length < 8; page++) {
         const batch = await events({ page, limit: 50 })
         pages = batch.pages
         for (const e of batch.items)
           if (e.kind === "settle" && e.ok && e.serials.length === 1)
             draws.push({ signature: e.signature, serial: e.serials[0], blockTime: e.blockTime })
       }
-      if (current()) recentBox.replaceChildren(recentDraws(draws.slice(0, 8)))
+      if (current()) recentBox.replaceChildren(...recentPulls(draws.slice(0, 8), showCoin))
     } catch {
       if (current())
-        recentBox.replaceChildren(
-          h("p", { className: "muted" }, "Recent draws could not be read from the index."),
-        )
+        recentBox.replaceChildren(h("li", { className: "pull-note" }, "Recent pulls unavailable."))
+    }
+  }
+
+  // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
+  async function openPay() {
+    const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
+    const mine = h("div", { id: "mine" })
+    let dispose: (() => void) | undefined,
+      closed = false
+    openSheet(
+      "Pay with a token",
+      [
+        h("h2", {}, "Pay ¥500 with any token"),
+        h(
+          "p",
+          { className: "fine" },
+          "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
+        ),
+        paid,
+        h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
+      ],
+      () => {
+        closed = true
+        dispose?.()
+      },
+    )
+    try {
+      const m = await import("../live-paid.ts")
+      if (!closed) dispose = m.mountLivePaid("devnet", { machine: paid, mine })
+    } catch (error) {
+      console.error(error)
+      paid.textContent = "The ticket could not load. Reload the page."
     }
   }
 
@@ -247,7 +320,7 @@ export default async function draw(main: HTMLElement) {
     const next = beat ? `${beat}:${serial ?? ""}` : ""
     if (next !== stageKey) {
       stageKey = next
-      stageBox.replaceChildren(...(beat ? [stage(beat, text, serial)] : []))
+      stageBox.replaceChildren(...(beat ? [stage(beat, text, serial)] : idle))
     } else if (beat) stageBox.querySelector(".reveal-text")!.textContent = text
   }
 
@@ -260,58 +333,36 @@ export default async function draw(main: HTMLElement) {
       showStage("handover", busy ?? "Transferring your coin…")
     else if (phase === "waiting" && busy) showStage("randomness", busy)
     else if (phase === "requesting") showStage("sealed", busy ?? "Sealing your draw in the queue…")
-    else if (intent?.requestSig)
-      showStage("sealed", "Your draw is in the queue. Press Continue to follow it.")
+    else if (intent?.requestSig) showStage("sealed", "Your draw is in the queue.")
     else showStage(null)
   }
 
+  // Always one button and one status block of fixed minimum height, whatever the session says.
   function render() {
     renderStage()
     const s = session()
-    const box = []
-    if (!s.ready) box.push(loading("Loading sign-in…"))
-    else if (s.error && !s.authenticated)
-      box.push(
-        h(
-          "div",
-          { className: "notice error", role: "alert" },
-          h("p", {}, "Sign-in failed: " + s.error),
-        ),
+    const paying = !busy && !store?.intent && tickets.some((i) => i.checked && i.value === "token")
+    for (const input of tickets) input.disabled = !!busy
+    const cta = (label: Node | string | (Node | string)[], props: Record<string, unknown> = {}) =>
+      h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
+    const lines: (Node | string)[] = []
+    let button
+    if (paying) {
+      button = cta("Pay ¥500 with a token", { onclick: () => void openPay() })
+      lines.push(h("p", {}, "SOL, USDC and more at the live CoinGecko rate."))
+    } else if (!s.ready) button = cta("Loading…", { disabled: true })
+    else if (!s.authenticated) {
+      button = cta("Sign in to draw", { onclick: () => signIn().catch(() => {}) })
+      lines.push(
+        s.error
+          ? h("p", { className: "notice error", role: "alert" }, "Sign-in failed: " + s.error)
+          : h("p", {}, "Email or Solana wallet. Privy creates a Devnet wallet for you."),
       )
-    if (s.ready && !s.authenticated) {
-      box.push(
-        h(
-          "button",
-          {
-            type: "button",
-            className: "btn-primary btn-draw",
-            onclick: () => signIn().catch(() => {}),
-          },
-          "Sign in to draw",
-        ),
-        h(
-          "p",
-          { className: "fine" },
-          "Sign in with your email or a Solana wallet. With email, Privy creates a Devnet wallet for you.",
-        ),
-      )
-    } else if (s.authenticated && !s.wallet) box.push(loading("Creating your Solana wallet…"))
-    else if (s.wallet) {
+    } else if (!s.wallet) button = cta("Creating your wallet…", { disabled: true })
+    else if (!started) button = cta("Loading…", { disabled: true })
+    else {
       const left = odds?.left ?? null
-      if (balance != null && balance < MIN_LAMPORTS && !store?.intent)
-        box.push(
-          h(
-            "div",
-            { className: "notice warn" },
-            h("p", {}, MESSAGES.noFunds, " "),
-            h(
-              "a",
-              { className: "ext", href: FAUCET, target: "_blank", rel: "noopener noreferrer" },
-              "Get Devnet SOL ↗",
-            ),
-            h("p", { className: "fine" }, "Your address: ", h("code", {}, s.wallet.address)),
-          ),
-        )
+      const short = balance != null && balance < MIN_LAMPORTS && !store?.intent
       const label = store?.intent?.verified
         ? "Check the index again"
         : store?.intent?.requestSig
@@ -321,43 +372,39 @@ export default async function draw(main: HTMLElement) {
             : phase === "done"
               ? "Draw again"
               : "Draw one coin"
-      if (left === 0 && !store?.intent)
-        box.push(
-          h(
-            "button",
-            { type: "button", className: "btn-primary btn-draw", disabled: true },
-            "All coins drawn",
-          ),
-        )
-      else
-        box.push(
-          h(
-            "button",
-            {
-              type: "button",
-              className: "btn-primary btn-draw" + (busy ? " loading" : ""),
-              disabled: !!busy || (balance != null && balance < MIN_LAMPORTS && !store?.intent),
-              onclick: run,
-            },
-            busy ? h("span", { className: "spinner", ariaHidden: "true" }) : "",
-            busy ?? label,
-          ),
-        )
-      box.push(
-        h(
-          "p",
-          { className: "wallet-line" },
-          h("span", { className: "label-md" }, "WALLET"),
-          " ",
-          addressLink(s.wallet.address),
-          " · ",
-          s.wallet.label,
-          balance != null ? ` · ${(balance / 1e9).toFixed(4)} SOL` : "",
-        ),
+      button =
+        left === 0 && !store?.intent
+          ? cta("All coins drawn", { disabled: true })
+          : cta(
+              [busy ? h("span", { className: "spinner", ariaHidden: "true" }) : "", busy ?? label],
+              {
+                className: "btn btn-primary btn-draw" + (busy ? " loading" : ""),
+                disabled: !!busy || short,
+                onclick: run,
+              },
+            )
+      lines.push(
+        short
+          ? h(
+              "p",
+              { className: "notice warn" },
+              MESSAGES.noFunds + " ",
+              h(
+                "a",
+                { className: "ext", href: FAUCET, target: "_blank", rel: "noopener noreferrer" },
+                "Get Devnet SOL ↗",
+              ),
+            )
+          : h(
+              "p",
+              { className: "wallet-line" },
+              addressLink(s.wallet.address),
+              balance != null ? ` · ${(balance / 1e9).toFixed(4)} SOL` : "",
+            ),
       )
     }
-    if (notice)
-      box.push(
+    if (notice && !paying)
+      lines.push(
         h(
           "p",
           {
@@ -366,13 +413,18 @@ export default async function draw(main: HTMLElement) {
           },
           notice.text,
           notice.link ?? "",
+          shown && phase === "done"
+            ? h(
+                "button",
+                { type: "button", className: "link-button", onclick: () => openResult() },
+                "Details",
+              )
+            : "",
         ),
       )
-    if (store?.intent?.requestSig)
-      box.push(
-        h("p", { className: "fine" }, "Request transaction: ", txLink(store.intent.requestSig)),
-      )
-    machine.replaceChildren(...box)
+    if (store?.intent?.requestSig && !paying)
+      lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
+    machine.replaceChildren(button, h("div", { className: "status" }, lines))
   }
 
   async function onWallet(s: Session) {
@@ -381,7 +433,8 @@ export default async function draw(main: HTMLElement) {
     wallet = address
     // A finished reveal belongs to the wallet that drew it.
     drawn = null
-    result.replaceChildren()
+    shown = null
+    resultSheet?.close()
     if (!busy) {
       phase = "idle"
       notice = null
@@ -591,7 +644,7 @@ export default async function draw(main: HTMLElement) {
         phase = "verifying"
         notice = {
           tone: "warn",
-          text: `${verified.name} is yours on chain. The index has not recorded the transfer yet; press “Check the index again” in a moment.`,
+          text: `${verified.name} is yours on chain. The index has not recorded it yet.`,
         }
         return
       }
@@ -603,9 +656,9 @@ export default async function draw(main: HTMLElement) {
         verified.ownerOk && verified.replayOk
           ? {
               tone: "ok",
-              text: `${verified.name} is yours. The selection, the new owner and the index are verified.`,
+              text: `${verified.name} is yours. Verified.`,
             }
-          : { tone: "error", text: "The draw settled but a check failed. See the details below." }
+          : { tone: "error", text: "The draw settled but a check failed." }
     } catch (error) {
       console.error(error)
       const kind = classify(error)
@@ -615,7 +668,7 @@ export default async function draw(main: HTMLElement) {
           (kind && MESSAGES[kind]) ??
           "The draw could not finish: " +
             (error instanceof Error ? error.message : String(error)) +
-            ". Press the button again to resume the same draw.",
+            ". Press the button to resume the same draw.",
       }
       if (kind === "noFunds")
         notice.link = h(
@@ -647,24 +700,24 @@ export default async function draw(main: HTMLElement) {
       : null
   }
 
+  // The result opens once per draw as a sheet. Later calls (the index check) update it only while it is open.
+  function openResult() {
+    if (!shown) return
+    const card = resultCard(shown.v, shown.indexed, snapshot?.counts.inEscrow ?? null, () =>
+      resultSheet?.close(),
+    )
+    if (resultSheet?.dialog.isConnected) resultSheet.body.replaceChildren(card)
+    else resultSheet = openSheet("Your coin", card)
+  }
   function renderResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]) {
-    result.replaceChildren(resultCard(v, indexed, snapshot?.counts.inEscrow ?? null))
+    const first = shown?.v.receipt !== v.receipt
+    shown = { v, indexed }
+    if (first || resultSheet?.dialog.isConnected) openResult()
   }
 
-  await firstRead
-  main.append(
-    fairness({
-      program: v3.inventoryProgram.toBase58(),
-      pool: poolAddress.toBase58(),
-      collection: v3.collectionAddress.toBase58(),
-    }),
-  )
-  // Development only: `/draw?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
-  // stage and the result can be reviewed without a wallet. It never sends anything.
-  const beat = import.meta.env.DEV ? new URLSearchParams(location.search).get("preview") : null
   if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
     const text = {
-      sealed: "Your draw is in the queue. Position 1.",
+      sealed: "Your draw is in the queue.",
       randomness: "Waiting for ORAO randomness…",
       handover: "Transferring your coin from the pool…",
       reveal: `You drew ${recordedDraw.name}.`,
@@ -673,20 +726,25 @@ export default async function draw(main: HTMLElement) {
     machine.replaceChildren(
       h(
         "button",
-        { type: "button", className: "btn-primary btn-draw", disabled: beat !== "reveal" },
+        { type: "button", className: "btn btn-primary btn-draw", disabled: beat !== "reveal" },
         beat === "reveal" ? "" : h("span", { className: "spinner", ariaHidden: "true" }),
         beat === "reveal" ? "Draw again" : text,
       ),
       h(
-        "p",
-        { className: "notice", role: "status" },
-        "Preview of a recorded Devnet draw. Nothing is sent.",
+        "div",
+        { className: "status" },
+        h(
+          "p",
+          { className: "notice", role: "status" },
+          "Preview of a recorded draw. Nothing is sent.",
+        ),
       ),
     )
     if (beat === "reveal") renderResult(recordedDraw, recordedDraw.indexed)
     return
   }
   started = true
+  early()
   onSession(onWallet)
   render()
 }

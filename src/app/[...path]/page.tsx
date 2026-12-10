@@ -1,11 +1,17 @@
-import { metadataFor, shopRoute, type Query } from "../../shop-route"
-type Props = { params: Promise<{ path: string[] }>; searchParams: Query }
-async function pathname(params: Props["params"]) {
-  return "/" + (await params).path.join("/")
-}
-export async function generateMetadata({ params }: Props) {
-  return metadataFor(await pathname(params))
-}
-export default async function Page({ params, searchParams }: Props) {
-  return shopRoute(await pathname(params), searchParams)
+import { metadataFor } from "../../routes"
+import { Site } from "../../site"
+
+// Any address that is neither a page nor a retired page (those redirect in src/proxy.ts).
+export const metadata = metadataFor(null)
+export default function Page() {
+  return (
+    <Site path={null}>
+      <div className="empty">
+        <h1>Page not found</h1>
+        <a className="btn btn-primary" href="/">
+          Open the market
+        </a>
+      </div>
+    </Site>
+  )
 }

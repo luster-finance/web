@@ -1,21 +1,71 @@
-import { coins, type Cluster } from "./catalog"
-export type Series = "v1" | "v2"
-export type ShopPageProps = { path: string; cluster: Cluster; series: Series }
+import { ORIGIN, SIZE } from "./inventory/v3"
 
-const titles: Record<string, string> = {
-  "/": "Draw one of 100 coins",
-  "/coins": "Gallery",
-  "/draw": "Draw a coin",
-  "/portfolio": "Portfolio",
-  "/activity": "Activity",
-  "/pay": "Pay with a Solana token",
+// The site has two pages. Every earlier address answers with a permanent redirect to one of them.
+export type PageId = "market" | "profile"
+export const pages = {
+  "/": {
+    id: "market",
+    name: "Market",
+    title: "Coin gacha on Solana Devnet · Luster",
+    description:
+      "Draw one of 100 pre-minted fictional coins on Solana Devnet. Free with test SOL, or pay a ¥500 ticket with any Solana token at the live CoinGecko rate.",
+  },
+  "/profile": {
+    id: "profile",
+    name: "Profile",
+    title: "Profile · Luster Devnet",
+    description: "Your Luster coins, pull history and wallet on Solana Devnet.",
+  },
+} as const satisfies Record<
+  string,
+  { id: PageId; name: string; title: string; description: string }
+>
+export type PagePath = keyof typeof pages
+
+const toMarket = new Set(["/draw", "/coins", "/activity", "/shop", "/demo"])
+
+/**
+ * Where a retired address now lives, or null for a current page or an unknown path. Trailing slashes are ignored.
+ * `/coins/NN` is the `external_url` of the published coin metadata, so it opens that coin's sheet on Market.
+ */
+export function redirectTarget(pathname: string): string | null {
+  const path = pathname.replace(/\/+$/, "") || "/"
+  if (toMarket.has(path) || path.startsWith("/shop/")) return "/"
+  if (path === "/pay") return "/?pay=1"
+  if (path === "/portfolio") return "/profile"
+  const serial = /^\/coins\/(\d{1,3})$/.exec(path)?.[1]
+  if (serial) {
+    const n = Number(serial)
+    return n >= 1 && n <= SIZE ? `/?coin=${String(n).padStart(2, "0")}` : "/"
+  }
+  return null
 }
-export function pageTitle(path: string, series: Series = "v2") {
-  if (path === "/shop") return series === "v1" ? "Edition V1 draw" : "Edition V2 NFT draw"
-  if (path === "/demo") return series === "v1" ? "Edition V1 records" : "Edition V2 records"
-  return (
-    titles[path] ??
-    coins.find((c) => path === "/shop/" + c.id)?.english ??
-    (/^\/coins\/(\d{1,3})$/.test(path) ? "Coin #" + path.split("/").pop() : "Page not found")
-  )
+
+const image = ORIGIN + "/images/devnet-social.jpg"
+export function metadataFor(path: PagePath | null) {
+  const page = path ? pages[path] : null
+  const title = page?.title ?? "Page not found · Luster Devnet"
+  const description = page?.description ?? "This page does not exist on the Luster Devnet demo."
+  const canonical = ORIGIN + (path ?? "/")
+  return {
+    title,
+    description,
+    ...(page ? { alternates: { canonical } } : {}),
+    robots: { index: !!page, follow: true },
+    openGraph: {
+      type: "website",
+      url: canonical,
+      title,
+      description,
+      images: [
+        {
+          url: image,
+          width: 1200,
+          height: 630,
+          alt: "Luster Solana Devnet demo featuring the fictional Owl coin",
+        },
+      ],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  }
 }

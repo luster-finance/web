@@ -5,7 +5,7 @@ import { Keypair } from "@solana/web3.js"
 
 import { injectWallet } from "./wallet.ts"
 
-// One real Edition V3 draw on Solana Devnet through /draw, with a dedicated test key. It moves one coin out of
+// One real Edition V3 draw on Solana Devnet through Market (/), with a dedicated test key. It moves one coin out of
 // escrow, so it only runs when asked:
 //   V3_KEYPAIR=<test-only key json> [V3_SIGNER=injected|privy] BASE_URL=http://localhost:5173 bunx playwright test v3-draw.devnet --project=desktop-chromium
 // It records the index before and after (counts and the drawn asset's row), both signatures and the receipt.
@@ -32,11 +32,9 @@ test("draws one pre-minted coin and sees the transfer in the index", async ({ pa
     JSON.stringify({ ...before, items: [...before.items, ...before2.items] }, null, 2),
   )
 
-  await page.goto("/coins?status=escrow")
-  await expect(page.locator(".coin-card").first()).toBeVisible()
-  await page.screenshot({ path: `${out}/01-gallery-before.png`, fullPage: true })
-
-  await page.goto(`/draw?signer=${process.env.V3_SIGNER ?? "injected"}`)
+  await page.goto(`/?signer=${process.env.V3_SIGNER ?? "injected"}`)
+  await expect(page.locator(".prize[data-design]")).toHaveCount(10)
+  await page.screenshot({ path: `${out}/01-market-before.png`, fullPage: true })
   await page.getByRole("button", { name: "Sign in to draw" }).click()
   const draw = page.getByRole("button", {
     name: /Draw one coin|Retry the same draw|Continue this draw/,
@@ -90,10 +88,10 @@ test("draws one pre-minted coin and sees the transfer in the index", async ({ pa
   expect(asset.asset).toMatchObject({ owner: key.publicKey.toBase58(), inEscrow: false })
   expect(after.counts.inEscrow).toBeLessThanOrEqual(before.counts.inEscrow - 1)
 
-  await page.goto(`/coins/${String(serial).padStart(2, "0")}`)
-  await expect(page.getByText("Ownership history")).toBeVisible()
+  // The coin's old page address opens its sheet on Market, with the new owner from the index.
+  await page.goto(
+    `/coins/${String(serial).padStart(2, "0")}?signer=${process.env.V3_SIGNER ?? "injected"}`,
+  )
+  await expect(page.getByRole("dialog").getByText(/^Drawn by|^Yours$/)).toBeVisible()
   await page.screenshot({ path: `${out}/04-coin-after.png`, fullPage: true })
-  await page.goto("/coins?status=claimed")
-  await expect(page.locator(".coin-card").first()).toBeVisible()
-  await page.screenshot({ path: `${out}/05-gallery-after.png`, fullPage: true })
 })

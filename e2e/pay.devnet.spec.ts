@@ -5,7 +5,7 @@ import { Keypair } from "@solana/web3.js"
 
 import { injectWallet } from "./wallet.ts"
 
-// Buys one paid ticket on Solana Devnet through /pay with a test-only key, then checks the NFT on chain.
+// Buys one paid ticket on Solana Devnet through the token ticket on Market (/?pay=1, where /pay redirects) with a test-only key, then checks the NFT on chain.
 //   PAY_KEYPAIR=<test-only key json with Devnet SOL> [PAY_TOKEN=sol|usdc] bunx playwright test pay.devnet --project=desktop-chromium
 // Runs against `bun run dev` (or BASE_URL) whose .env points at the Devnet draw_paid program. It spends one paid coin.
 test.skip(!process.env.PAY_KEYPAIR!, "set PAY_KEYPAIR to buy a ticket on Devnet")
@@ -22,7 +22,7 @@ test("pays a yen ticket with a Solana token and receives the NFT", async ({ page
     Uint8Array.from(JSON.parse(readFileSync(process.env.PAY_KEYPAIR!, "utf8"))),
   )
   await injectWallet(page, key)
-  await page.goto("/pay")
+  await page.goto("/?pay=1")
   const quote = page.getByRole("region", { name: "Quote" })
   if (token !== "sol") await page.locator(`input[value=${token}]`).check({ force: true })
   await expect(quote).toContainText(token.toUpperCase())

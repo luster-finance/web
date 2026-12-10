@@ -1,15 +1,40 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
-test("deep links render the selected design, series and cluster", async ({ page }) => {
-  await page.goto("/shop/owl?cluster=testnet&series=v1")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Owl")
-  await expect(
-    page.getByRole("link", { name: "Back to the draw", exact: false }).first(),
-  ).toHaveAttribute("href", "/shop?cluster=testnet&series=v1")
-  await page.goto("/pay")
-  await expect(page.locator("input[value=sol]")).toBeChecked()
-  await page.locator("input[value=bonk]").check({ force: true })
-  await expect(page.locator("input[value=bonk]")).toBeChecked()
+const ORIGIN = "https://testnet.luster.finance"
+
+test("the site is Market and Profile, and retired addresses redirect to them", async ({
+  page,
+  request,
+}) => {
+  const moved = {
+    "/draw": "/",
+    "/coins": "/",
+    "/activity": "/",
+    "/shop": "/",
+    "/shop/owl?series=v1": "/",
+    "/demo": "/",
+    "/pay": "/?pay=1",
+    "/portfolio": "/profile",
+    "/coins/07": "/?coin=07",
+    "/draw?signer=injected": "/?signer=injected",
+  }
+  for (const [from, to] of Object.entries(moved)) {
+    const response = await request.get(from, { maxRedirects: 0 })
+    expect(response.status(), from).toBe(301)
+    expect(response.headers().location, from).toBe(to)
+  }
+  const sitemap = await (await request.get("/sitemap.xml")).text()
+  expect(sitemap.match(/<loc>[^<]+<\/loc>/g)).toEqual([
+    `<loc>${ORIGIN}/</loc>`,
+    `<loc>${ORIGIN}/profile</loc>`,
+  ])
+  await page.goto("/")
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
+    "Market",
+    "Profile",
+  ])
+  await page.goto("/missing")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
 })
 
 test("public metadata, images and uncached payment responses share one origin", async ({
@@ -31,7 +56,7 @@ test("public metadata, images and uncached payment responses share one origin", 
   const postedPage = await request.post("/missing")
   expect(postedPage.status()).toBe(405)
   expect(await postedPage.text()).toBe("")
-  const trailingPage = await request.get("/pay/", { maxRedirects: 0 })
+  const trailingPage = await request.get("/profile/", { maxRedirects: 0 })
   expect(trailingPage.status()).toBe(200)
   for (const path of ["/api/", "/api/pay/config/"]) {
     const missing = await request.get(path, { maxRedirects: 0 })
@@ -43,44 +68,136 @@ test("public metadata, images and uncached payment responses share one origin", 
   expect(await wrongMethod.json()).toEqual({ error: "Not found" })
 })
 
-test("opens the indexed gallery and free draw from the V3 home", async ({ page, request }) => {
+test("Market shows the prize pool, the odds, one draw action and the token ticket", async ({
+  page,
+  request,
+}) => {
   await page.goto("/?signer=injected")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One coin per draw.")
-  await page.getByRole("link", { name: "Browse all 100" }).click()
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The gallery")
-  await page.getByRole("button", { name: "In escrow", exact: true }).click()
-  await expect(page).toHaveURL(/status=escrow/)
-  await page.goto("/draw?signer=injected")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coin gacha")
   await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "DROP RATES" })).toBeVisible()
-  await expect(page.getByText("expected value per draw")).toBeVisible()
-  await expect(page.getByRole("link", { name: "Pay ¥500 with tokens" })).toHaveAttribute(
-    "href",
-    "/pay",
-  )
+  await expect(page.getByRole("heading", { name: "Drop rates" })).toBeVisible()
+  await expect(page.getByText("expected per draw")).toBeVisible()
+  await expect(page.locator(".prize[data-design]")).toHaveCount(10)
+
+  // A coin opens as a sheet, not a page.
+  await page.locator(".prize[data-design=owl]").click()
+  const coin = page.getByRole("dialog", { name: "Owl" })
+  await expect(
+    coin.getByRole("group", { name: "Coins of this design" }).getByRole("button"),
+  ).toHaveCount(10)
+  await page.keyboard.press("Escape")
+  await expect(coin).toBeHidden()
+
+  // The yen ticket paid with any Solana token stays inside the draw flow.
+  await page.getByText("Any Solana token").click()
+  await page.getByRole("button", { name: "Pay ¥500 with a token" }).click()
+  const pay = page.getByRole("dialog", { name: "Pay with a token" })
+  await expect(pay.locator("input[value=sol]")).toBeChecked()
+  await pay.locator("input[value=bonk]").check({ force: true })
+  await expect(pay.locator("input[value=bonk]")).toBeChecked()
+
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)
   expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
 })
 
-test("public routes expose their main heading and canonical URL before JavaScript runs", async ({
+test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
+  await page.goto("/coins/12")
+  await expect(page).toHaveURL(/\/\?coin=12$/)
+  await expect(page.getByRole("dialog", { name: "Laureate" })).toBeVisible()
+  await page.goto("/pay")
+  await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
+})
+
+test("Profile asks a signed-out visitor to sign in", async ({ page }) => {
+  await page.goto("/profile")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile")
+  await expect(page.getByText("Sign in to see your coins")).toBeVisible()
+  await page.getByText("Pulls", { exact: true }).click()
+  await expect(page.getByText("Sign in to see your pulls")).toBeVisible()
+})
+
+test("both pages expose their main heading and canonical URL before JavaScript runs", async ({
   browser,
   baseURL,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL })
   try {
     const page = await context.newPage()
-    for (const path of ["/", "/draw", "/coins", "/activity", "/portfolio", "/pay"]) {
+    for (const path of ["/", "/profile"]) {
       await page.goto(path)
       expect(await page.locator("main h1").count()).toBe(1)
       await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/)
       await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
         "href",
-        "https://testnet.luster.finance" + path,
+        ORIGIN + path,
       )
     }
+    // The prize pool is in the first HTML, with its images' dimensions.
+    await page.goto("/")
+    await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(10)
   } finally {
     await context.close()
   }
 })
+
+// Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
+// as in Core Web Vitals.
+async function loadShifts(page: Page, path: string, viewport: { width: number; height: number }) {
+  await page.setViewportSize(viewport)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Network.enable")
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  })
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+  await page.addInitScript(() => {
+    const shifts: { value: number; sources: string[] }[] = []
+    Object.assign(window, { __shifts: shifts })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          value: number
+          hadRecentInput: boolean
+          sources?: { node?: Node | null }[]
+        }
+        if (!shift.hadRecentInput)
+          shifts.push({
+            value: shift.value,
+            sources: (shift.sources ?? []).map((s) =>
+              s.node instanceof Element
+                ? `${s.node.tagName.toLowerCase()}#${s.node.id}.${s.node.className}`
+                : String(s.node?.nodeName),
+            ),
+          })
+      }
+    }).observe({ type: "layout-shift", buffered: true })
+  })
+  await page.goto(path, { waitUntil: "networkidle" })
+  // The session, the index and recent pulls have answered once these placeholders are gone.
+  await expect(page.locator("main .sk")).toHaveCount(0)
+  await page.waitForTimeout(1500)
+  const shifts = await page.evaluate(
+    () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,
+  )
+  await cdp.detach()
+  return shifts
+}
+
+for (const [name, viewport] of [
+  ["a phone", { width: 390, height: 844 }],
+  ["a desktop", { width: 1440, height: 900 }],
+] as const)
+  for (const path of ["/", "/profile"])
+    test(`${path} loads without layout shift on ${name}`, async ({ page }) => {
+      const shifts = await loadShifts(page, path, viewport)
+      const total = shifts.reduce((sum, shift) => sum + shift.value, 0)
+      test.info().annotations.push({ type: "CLS", description: total.toFixed(4) })
+      console.log(`CLS ${path} ${viewport.width}px: ${total.toFixed(4)}`)
+      expect(shifts.filter((shift) => shift.value > 0.01)).toEqual([])
+      expect(total).toBeLessThan(0.01)
+    })

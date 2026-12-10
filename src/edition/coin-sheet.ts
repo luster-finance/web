@@ -1,14 +1,15 @@
+import { designOf, prizeOf } from "../gacha/prizes.ts"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
 // sheet on Market and Profile; `/?coin=NN` (where the published `/coins/NN` redirects) opens it directly.
 //
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
-import { designOf, prizeOf, yen } from "../gacha/prizes.ts"
+import { displayYen as yen, display, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { MARKETPLACE_ENABLED, priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
-import { h, loads, pad2, short, when } from "../ui.ts"
+import { h, loads, pad2, short, timeElement } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
@@ -134,7 +135,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
                       h("b", {}, KIND[e.kind] ?? e.kind),
                       e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : "",
                     ),
-                    h("time", {}, when(e.blockTime)),
+                    timeElement(e.blockTime),
                     txLink(e.signature, "Tx"),
                   ),
                 ),
@@ -146,7 +147,13 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
       h("h2", {}, coin.name),
-      h("p", { className: "coin-kind" }, `${coin.metal} ${coin.denomination.toLowerCase()}`),
+      h(
+        "p",
+        { className: "coin-kind" },
+        coin.metal,
+        " ",
+        display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
+      ),
       h(
         "p",
         { className: "coin-price" },
@@ -170,7 +177,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         const me = session().wallet?.address
         const state = holder(data.asset, me)
         status.className = "chip-status " + state.tone
-        status.textContent = state.text
+        setText(status, state.text)
         const button = (label: string, primary = false) =>
           h(
             "button",
@@ -212,7 +219,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         if (!current()) return
         failed = error
         status.className = "chip-status warn"
-        status.textContent = "Holder unavailable"
+        setText(status, "Holder unavailable")
         actions.replaceChildren()
         show(tab)
       })

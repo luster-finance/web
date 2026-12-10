@@ -1,16 +1,27 @@
 import type { ReactNode } from "react"
 
+import { labels } from "./i18n/labels"
+import { requestDisplay } from "./i18n/server"
+import { Switcher } from "./i18n/switcher"
 import { LiveControls } from "./live-controls"
 import { pages, type PagePath } from "./routes"
 
 // Header, footer and the client entry shared by Market, Profile and the 404 page. Every slot the browser fills
 // later (account button, prices, counts, lists) is rendered here or in the page at its final size, so nothing moves.
-export function Site({ path, children }: { path: PagePath | null; children: ReactNode }) {
+export async function Site({ path, children }: { path: PagePath | null; children: ReactNode }) {
+  const d = await requestDisplay()
+  const hrefFor = (path: string) => (d.linkedLocale ? path + "?lang=" + d.locale : path)
+  const { copy, attrs } = labels(d)
   return (
     <div id="app">
       <header className="site-header">
         <div className="bar">
-          <a href="/" className="brand" aria-label="Luster home">
+          <a
+            href={hrefFor("/")}
+            data-locale-path="/"
+            className="brand"
+            {...attrs({ "aria-label": "Luster home" })}
+          >
             <img
               src="/brand/lockup-ink.svg"
               alt="Luster"
@@ -27,17 +38,26 @@ export function Site({ path, children }: { path: PagePath | null; children: Reac
               aria-hidden="true"
             />
           </a>
-          <nav aria-label="Main">
+          <nav {...attrs({ "aria-label": "Main" })}>
             {Object.entries(pages).map(([href, page]) => (
-              <a key={href} href={href} aria-current={path === href ? "page" : undefined}>
-                {page.name}
+              <a
+                key={href}
+                href={hrefFor(href)}
+                data-locale-path={href}
+                aria-current={path === href ? "page" : undefined}
+              >
+                {copy(page.name)}
               </a>
             ))}
           </nav>
-          <span className="network" title="Every transaction uses Solana Devnet test tokens">
+          <span
+            className="network"
+            {...attrs({ title: "Every transaction uses Solana Devnet test tokens" })}
+          >
             <i aria-hidden="true" />
             Devnet
           </span>
+          <Switcher initial={d} path={path} />
           <div className="account">
             <span className="sk sk-pill" />
           </div>
@@ -48,8 +68,9 @@ export function Site({ path, children }: { path: PagePath | null; children: Reac
       </main>
       <footer>
         <p>
-          Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical
-          coins, no value.
+          {copy(
+            "Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.",
+          )}
         </p>
         <p>© Luster Finance</p>
       </footer>

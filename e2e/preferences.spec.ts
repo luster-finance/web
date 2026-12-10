@@ -174,3 +174,33 @@ test("retired links retain the explicit language and signer when opening their s
     await expect(page.locator("dialog[open]")).toContainText(body)
   }
 })
+
+displayTest(
+  "fiat range text clears the odds bars on narrow screens",
+  async ({ page, displayURL }) => {
+    await page.goto(displayURL + "/?lang=zh-CN")
+    await page.locator(".account button").waitFor()
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const currency of ["USD", "JPY", "EUR", "CNY", "KRW"]) {
+        await page.locator(".pref-trigger").click()
+        await page
+          .locator("#pref-panel")
+          .getByRole("button", { name: currency, exact: true })
+          .click()
+        await page.keyboard.press("Escape")
+        const gaps = await page.locator(".odds li").evaluateAll((rows) =>
+          rows.map((row) => {
+            const text = document.createRange()
+            text.selectNodeContents(row.querySelector(".rate-range")!)
+            return (
+              row.querySelector(".rate-bar")!.getBoundingClientRect().left -
+              text.getBoundingClientRect().right
+            )
+          }),
+        )
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(6)
+      }
+    }
+  },
+)

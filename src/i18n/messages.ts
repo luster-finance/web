@@ -39,7 +39,6 @@ const messages = {
   "7D": ["7日", "7天", "7일"],
   "30D": ["30日", "30天", "30일"],
   "all time": ["全期間", "全部时间", "전체 기간"],
-  "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
   "{1} all time": ["全期間 {1}", "全部时间 {1}", "전체 기간 {1}"],
   "Price history, {1}: latest {2}, low {3}, high {4}, gacha value {5}.": [
     "価格推移（{1}）。最新 {2}、最安 {3}、最高 {4}、ガチャ参考額 {5}。",
@@ -638,6 +637,7 @@ const messages = {
       "在 Solana Devnet 上抽取 100 枚预铸虚构硬币中的一枚。可用测试 SOL 免费抽取，也可按 CoinGecko 实时汇率用 Solana 代币购买 500 日元的抽奖券。",
       "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 뽑으세요. 테스트 SOL 무료 추첨 또는 CoinGecko 환율을 적용한 Solana 토큰으로 500엔 티켓을 이용할 수 있습니다.",
     ],
+  "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
 // Dynamic messages originate in the existing DOM views. Preserve the amount/address parameters verbatim.

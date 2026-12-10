@@ -23,6 +23,12 @@ export function displayYen(n: number, compact = false) {
   const d = display()
   return fiat(n, "JPY", d, d.rates, compact)
 }
+export function timeLabel(dateTime: string) {
+  return new Date(dateTime).toLocaleString(document.documentElement.lang, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  })
+}
 export function updateDisplay() {
   const d = display()
   for (const el of document.querySelectorAll<HTMLElement>("[data-copy]"))
@@ -34,6 +40,8 @@ export function updateDisplay() {
     for (const [attr, source] of Object.entries(pairs))
       el.setAttribute(attr, message(source, d.locale))
   }
+  for (const el of document.querySelectorAll<HTMLTimeElement>("time[datetime]"))
+    el.textContent = timeLabel(el.dateTime)
   const iter = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let node = iter.nextNode(); node; node = iter.nextNode()) {
     if (node instanceof Text) {

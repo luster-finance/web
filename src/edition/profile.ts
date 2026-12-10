@@ -5,7 +5,7 @@ import { prizeOf } from "../gacha/prizes.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { onSession, signIn, signOut } from "../privy.ts"
-import { h, loads, lock, pad2, when } from "../ui.ts"
+import { h, loads, lock, pad2, timeElement } from "../ui.ts"
 import { inventory, syncIfStale } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
@@ -183,7 +183,7 @@ export default function profile() {
                   tierLabel(prize.tier, prize.tierName),
                   h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
                 ),
-                pull.at ? h("time", {}, when(Math.round(pull.at / 1000))) : "",
+                pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
                 pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
               )
             }),

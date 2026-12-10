@@ -43,7 +43,7 @@ export async function displayRates() {
   if (now < retryAt) return saved
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(2500) })
-    const snapshot = response.ok ? referenceSnapshot(await response.json(), now) : null
+    const snapshot = response.ok ? referenceSnapshot(await response.json(), Date.now()) : null
     if (snapshot) {
       saved = snapshot
       retryAt = now + 3_600_000
@@ -52,6 +52,8 @@ export async function displayRates() {
   } catch {
     /* A still-current publication can serve through a temporary outage. */
   }
-  retryAt = now + 60_000
+  const completed = Date.now()
+  retryAt = completed + 60_000
+  if (saved && !current(saved.date, completed)) saved = null
   return saved
 }

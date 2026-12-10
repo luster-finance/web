@@ -9,7 +9,7 @@ import { displayYen as yen, display, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { MARKETPLACE_ENABLED, priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
-import { h, loads, pad2, short, when } from "../ui.ts"
+import { h, loads, pad2, short, timeElement } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
@@ -135,7 +135,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
                       h("b", {}, KIND[e.kind] ?? e.kind),
                       e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : "",
                     ),
-                    h("time", {}, when(e.blockTime)),
+                    timeElement(e.blockTime),
                     txLink(e.signature, "Tx"),
                   ),
                 ),

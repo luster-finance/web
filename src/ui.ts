@@ -1,4 +1,4 @@
-import { textNode, display } from "./i18n/browser"
+import { textNode, timeLabel } from "./i18n/browser"
 import { message } from "./i18n/messages"
 type Child = Node | string | number | null | undefined | false | Child[]
 // Small DOM helpers shared by every page.
@@ -75,13 +75,11 @@ export function ago(ms: number | null) {
   const m = Math.round(s / 60)
   return m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
 }
-export const when = (seconds: number | null) =>
-  seconds
-    ? new Date(seconds * 1000).toLocaleString(display().locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
-    : ""
+export function timeElement(seconds: number | null) {
+  if (seconds == null) return h("time", {})
+  const dateTime = new Date(seconds * 1000).toISOString()
+  return h("time", { dateTime }, timeLabel(dateTime))
+}
 export const status = (label: string, tone = "") =>
   h("span", { className: "label-status " + tone }, label)
 

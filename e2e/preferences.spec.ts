@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test"
-import { Connection } from "@solana/web3.js"
+import { Connection, Keypair } from "@solana/web3.js"
 
 import { clusters } from "../src/catalog"
 import { paidInventoryAddress, program, programId } from "../src/contracts/coin-nft"
 import { quote } from "../worker/quote"
 import { displayTest } from "./display-worker"
+import { injectWallet } from "./wallet"
 
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
   request,
@@ -66,6 +67,39 @@ displayTest(
     await context.close()
   },
 )
+
+test("changing the language reformats an existing Profile pull timestamp", async ({ page }) => {
+  const wallet = Keypair.generate()
+  await injectWallet(page, wallet, {
+    beforeSign: () => {
+      throw new Error("Read-only test")
+    },
+  })
+  const at = Date.UTC(2026, 10, 20, 10, 30)
+  await page.addInitScript(
+    ({ address, at }) => {
+      localStorage.setItem(
+        "luster-v3:test:" + address,
+        JSON.stringify({ draws: [{ serial: 62, at }] }),
+      )
+    },
+    { address: wallet.publicKey.toBase58(), at },
+  )
+  await page.goto("/profile?lang=ja&signer=injected")
+  await page.locator(".account button").click()
+  await page.locator("label:has(input[value=pulls])").click()
+  const timestamp = page.locator("#p-pulls time")
+  const label = (locale: string) =>
+    page.evaluate(
+      ({ locale, at }) =>
+        new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }),
+      { locale, at },
+    )
+  await expect(timestamp).toHaveText(await label("ja"))
+  await page.locator(".pref-trigger").click()
+  await page.locator('#pref-panel [lang="en"]').click()
+  await expect(timestamp).toHaveText(await label("en"))
+})
 
 test("each alternate leads to a self-canonical document in the advertised language", async ({
   browser,

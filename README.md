@@ -121,7 +121,8 @@ bun run check          # format, lint, typecheck and unit tests
 bun run deploy:dry     # build vinext and package the Worker locally
 bun run start          # preview the built Worker (default http://localhost:4173)
 bunx playwright install chromium
-BASE_URL=http://localhost:4173 bun run test:e2e  # headless checks against the preview
+bun run test:e2e       # build and start a local Worker for headless checks
+BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
 bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.finance
 ```
 

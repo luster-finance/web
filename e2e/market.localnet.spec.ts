@@ -350,17 +350,102 @@ for (const width of [1440, 390]) {
         )
       }
     }
+    // A real outstanding offer makes the count appear on recovery; the other tabs must stay put.
+    const nonce = BigInt(width)
+    await submit(
+      seller,
+      await client().makeOffer(
+        seller.publicKey,
+        coinAt(0).asset,
+        nonce,
+        100_000_000n,
+        (await chainTime()) + 3600,
+      ),
+    )
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get("/api/market/coins/" + sold)).json()).offers.length,
+      )
+      .toBe(1)
     await page.route("**/api/market/coins/" + sold, (route) =>
       route.fulfill({ status: 503, json: { error: "Price index temporarily unavailable" } }),
     )
     const sheet = await openCoin(page, sold)
-    await expect(sheet.getByText("Price history unavailable.", { exact: true })).toBeVisible()
-    await expect(sheet.locator("figure.chart")).toHaveCount(0)
-    await expect(sheet.getByRole("button", { name: "Try again" }).first()).toBeVisible()
+    const frame = sheet.locator(".chart-slot .chart")
+    const retry = frame.getByRole("button", { name: "Try again" })
+    const price = sheet.locator(".coin-price")
+    const primary = sheet.getByRole("button", { name: "List for sale" })
+    const offers = sheet.getByRole("tab", { name: "Offers" })
+    await expect(frame.getByRole("status")).toHaveText("Price history unavailable")
+    await expect(sheet.getByRole("button", { name: "Try again" })).toHaveCount(1)
+    await expect(sheet.getByRole("alert")).toHaveCount(0)
+    await expect(sheet.locator(".chip-status")).toHaveText("Yours")
+    await expect(price).toHaveText("—")
+    await expect(primary).toBeDisabled()
+    await expect(offers).toBeDisabled()
+    await expect(sheet.getByRole("tab")).toHaveText(["Details", "Offers", "Proof", "Activity"])
+    await sheet.getByRole("tab", { name: "Activity" }).scrollIntoViewIfNeeded()
+    const bounds = () =>
+      sheet.evaluate((el) => {
+        const rect = (selector: string) => {
+          const { x, y, width, height } = el.querySelector(selector)!.getBoundingClientRect()
+          return { x, y, width, height }
+        }
+        return {
+          price: rect(".coin-price"),
+          primary: rect(".coin-actions .btn"),
+          chart: rect(".chart-slot .chart"),
+          offers: rect('[data-tab="Offers"]'),
+          proof: rect('[data-tab="Proof"]'),
+          activity: rect('[data-tab="Activity"]'),
+        }
+      })
+    const unavailable = await bounds()
+    expect(unavailable.chart.height).toBe(236)
     await page.screenshot({ path: `${out}/chart-${width}-error.png` })
     await page.unroute("**/api/market/coins/" + sold)
-    await sheet.getByRole("button", { name: "Try again" }).first().click()
+    await retry.click()
     await expect(sheet.locator(".chart-read b")).toHaveText("0.5 SOL")
+    await expect(price).toHaveText("0.5 SOLlast sale")
+    await expect(primary).toBeEnabled()
+    await expect(offers).toBeEnabled()
+    await expect(offers).toContainText("1")
+    const recovered = await bounds()
+    expect(recovered).toEqual(unavailable)
+    console.log(
+      "Chart recovery",
+      JSON.stringify({
+        width,
+        serial: sold,
+        unavailable,
+        recovered,
+        price: await price.innerText(),
+      }),
+    )
+    await page.screenshot({ path: `${out}/chart-${width}-recovered.png` })
+    await submit(seller, await client().cancelOffer(seller.publicKey, seller.publicKey, nonce))
+    if (width === 390) {
+      const inventory = await (await page.request.get("/api/v3/inventory?limit=1")).json()
+      const inPool = inventory.index.pool.availableSerials[0]
+      await page.route("**/api/market/coins/" + inPool, (route) =>
+        route.fulfill({ status: 503, json: { error: "Price index temporarily unavailable" } }),
+      )
+      const pooled = await openCoin(page, inPool)
+      await expect(pooled.getByText("Price history unavailable")).toBeVisible()
+      await expect(pooled.getByRole("button", { name: "Draw for a chance" })).toBeEnabled()
+      // The independently available asset data still powers its Proof and Activity. A real
+      // asset-read error gets its own message and retry instead of a price-history message.
+      await page.route("**/api/v3/assets/" + sold, (route) =>
+        route.fulfill({ status: 503, json: { error: "Asset details unavailable" } }),
+      )
+      const failed = await openCoin(page, sold)
+      await expect(failed.getByRole("alert")).toContainText("Asset details unavailable")
+      await expect(failed.getByText("Price history unavailable")).toHaveCount(0)
+      await page.unroute("**/api/v3/assets/" + sold)
+      await failed.getByRole("button", { name: "Try again" }).click()
+      await expect(failed.locator(".chart-read b")).toHaveText("0.5 SOL")
+    }
     await context.close()
   })
 }

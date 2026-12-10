@@ -39,3 +39,21 @@ The Design Lead accepted the trading UI at `d174b57`. The follow-up retains “Y
 - With an empty isolated D1 directory, both RPC overrides on loopback, no indexer, and the marketplace flag off, routes passed 13/13. CLS peaked at 0.0002 across both modes and widths. Local mobile Lighthouse 12.8.2 over HTTPS/HTTP2 with gzip scored **99/100/99** on both Market and Profile. Lighthouse CLS was 0.0000511 on Market and zero on Profile.
 - Native dialog suspension survived an immediately rejected signer in Chromium, then one user dismissal ran cleanup exactly once. Localnet confirmed exact ordinary, paused and expired escrow refunds, buyer/seller fee reconfirmation, successful settlement after a lost RPC response, and the indexed settlement transaction lookup.
 - Prior flags-off previews used the default Devnet RPC for D1 background reads (observed D1 slot 531493211). Those runs are excluded from the follow-up measurements. The earlier fixture also read the public ORAO program binary once. All signing and settlement used disposable localnet wallets. The corrected setup pins the browser and Worker RPC to loopback and reads the external programs from hash-verified local files.
+
+## Price-history retry in the coin sheet
+
+Market → Dolphin Nymph → Eudora Dolphin Nymph #56. The same local validator, buyer, 0.5 SOL sale and one outstanding offer supplied all four captures. Playwright returned HTTP 503 for this serial’s market read. The separate asset read continued to return its holder and activity. The images show the entire viewport; on mobile, the sheet was scrolled to include the tabs.
+
+| Viewport   | Market read returns 503                                | After pressing Try again                                    |
+| ---------- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| 1440 × 900 | [Desktop failure](chart-recovery/chart-1440-error.png) | [Desktop recovery](chart-recovery/chart-1440-recovered.png) |
+| 390 × 844  | [Phone failure](chart-recovery/chart-390-error.png)    | [Phone recovery](chart-recovery/chart-390-recovered.png)    |
+
+Positions below are CSS pixels from the viewport’s top left (x, y). The regression compares the full rectangles, including width and height, before and after the retry. All matched exactly, including when the Offers count appeared.
+
+| Viewport | Price row                   | List for sale               | Chart origin and size          | Offers / Proof / Activity tab origins                        |
+| -------- | --------------------------- | --------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| 1440 px  | (693.812, 182) · 44 px high | (693.812, 242) · 48 px high | (693.812, 310) · 482.188 × 236 | (759.703, 566) / (867.703, 566) / (923.422, 566)             |
+| 390 px   | (16, 191.531) · 44 px high  | (16, 251.531) · 48 px high  | (16, 319.531) · 358 × 236      | (81.8906, 575.531) / (189.891, 575.531) / (245.609, 575.531) |
+
+The old failure collapsed the price row to 0 px. In the revised sheet the unknown price reads “—”, the market-dependent controls are disabled, and the 236 px chart contains a single retry action. The retry restored the last sale to **0.5 SOL** and enabled List for sale and Offers. Draw for a chance remained usable for an asset confirmed to be in the pool. A separate failed asset lookup retained its own error and retry.

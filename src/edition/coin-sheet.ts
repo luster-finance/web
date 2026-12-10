@@ -106,8 +106,9 @@ export function openCoin(
     const panel = h("div", { className: "coin-panel", role: "tabpanel" })
     const tabsRow = h("div", { className: "tabs-row", role: "tablist" })
     let detail: Detail | null = null,
-      market: CoinMarket | null = null,
-      failed: unknown = null,
+      // null is the D1 backend. An unavailable live quote must never show demo prices.
+      market: CoinMarket | null | undefined,
+      detailError: unknown = null,
       charted = ""
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
@@ -140,7 +141,9 @@ export function openCoin(
     }
 
     function tabs(): Tab[] {
-      return market?.policy
+      return (
+        market === undefined ? (detail?.index.live ?? liveBackend())?.trading : market?.policy
+      )
         ? ["Details", "Offers", "Proof", "Activity"]
         : ["Details", "Proof", "Activity"]
     }
@@ -187,7 +190,8 @@ export function openCoin(
     }
 
     function show(next: Tab) {
-      tab = tabs().includes(next) ? next : "Details"
+      tab =
+        tabs().includes(next) && !(next === "Offers" && (!market || detailError)) ? next : "Details"
       const focused = tabsRow.contains(document.activeElement)
         ? (document.activeElement as HTMLElement).dataset.tab
         : undefined
@@ -201,6 +205,7 @@ export function openCoin(
               dataset: { tab: name },
               className: "tab",
               ariaSelected: String(name === tab),
+              disabled: name === "Offers" && (!market || !!detailError),
               onclick: () => show(name),
             },
             name,
@@ -233,7 +238,7 @@ export function openCoin(
             ? h("ul", { className: "rows compact offers" }, market.offers.map(offerRow))
             : h("p", { className: "muted" }, "No offers yet."),
         )
-      if (failed) return panel.replaceChildren(errorBox(failed, () => select(n)))
+      if (detailError) return panel.replaceChildren(errorBox(detailError, load))
       if (tab === "Proof") {
         const a = detail?.asset
         return panel.replaceChildren(
@@ -294,7 +299,7 @@ export function openCoin(
     // Who holds the coin, what it costs and what the visitor can do with it. Called on every answer and on
     // every change of the live feed, so it replaces content in place and never resets the tab or the chart.
     function paint() {
-      if (!detail || failed) return
+      if (!detail || detailError) return
       const wallet = me()
       const listing = market?.listing ?? null
       const own = !!listing && listing.seller === wallet
@@ -329,7 +334,9 @@ export function openCoin(
                   ),
                   h("span", {}, "gacha value"),
                 ]
-              : [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]),
+              : market === null
+                ? [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]
+                : [h("b", { ariaLabel: "Price unavailable" }, "—")]),
       )
       const button = (label: string, onclick: (() => void) | null, primary = false) =>
         h(
@@ -363,6 +370,15 @@ export function openCoin(
               )
             : h("a", { className: "btn btn-primary", href: "/" }, "Draw for a chance"),
         )
+      else if (market === undefined && detail.index.live?.trading) {
+        const owner = wallet && detail.asset.owner === wallet
+        const forSale = listed?.().has(n)
+        actions.replaceChildren(
+          ...(forSale
+            ? [button("Buy now", null, true), button("Make offer", null)]
+            : [button(owner ? "List for sale" : "Make offer", null, true)]),
+        )
+      }
       // The seller can always take their coin back: while trading is paused and after the listing expired,
       // delisting is the one thing left to do.
       else if (listing && own && market?.policy && (listing.expired || market.policy.paused))
@@ -435,6 +451,23 @@ export function openCoin(
     }
     // The chart is redrawn only when its series changes, so a crosshair or a chosen range survives other updates.
     function paintChart() {
+      if (market === undefined) {
+        if (charted === "unavailable") return
+        charted = "unavailable"
+        chart.replaceChildren(
+          h(
+            "div",
+            { className: "chart chart-unavailable" },
+            h("p", { role: "status" }, "Price history unavailable"),
+            h(
+              "button",
+              { type: "button", className: "btn btn-secondary small", onclick: load },
+              "Try again",
+            ),
+          ),
+        )
+        return
+      }
       const key = market
         ? "sales:" + market.sales.map((s) => s.id).join() + market.declared
         : "demo"
@@ -455,45 +488,53 @@ export function openCoin(
     )
     show(tab)
     // The D1 index has no sales: its chart is the labelled demo series and needs no request.
-    if (liveBackend() === null) paintChart()
+    if (liveBackend() === null) {
+      market = null
+      paintChart()
+    }
 
-    function load() {
+    async function load() {
       if (!current()) return
       const latest = generation()
-      assetBySerial(n)
-        .then(async (data) => {
-          if (!current() || !latest()) return
-          // Trading can be off while the indexer answers: the chart still shows real sales (none yet).
-          const next = data.index.live ? await coinMarket(n) : null
-          if (!current() || !latest()) return
-          detail = data
-          market = next
-          failed = null
-          paintChart()
-          paint()
-          markListed()
-          show(tab)
-        })
-        .catch((error: unknown) => {
-          if (!current() || !latest()) return
-          failed = error
-          status.className = "chip-status warn"
-          status.textContent = "Coin data unavailable"
-          actions.replaceChildren(errorBox(error, load))
-          if (!detail) {
-            price.replaceChildren()
-            chart.replaceChildren(h("p", { className: "muted" }, "Price history unavailable."))
-            charted = ""
-          }
-          show(tab)
-        })
+      let data: Detail
+      try {
+        data = await assetBySerial(n)
+      } catch (error) {
+        if (!current() || !latest()) return
+        detailError = error
+        status.className = "chip-status warn"
+        status.textContent = "Coin data unavailable"
+        actions.replaceChildren(errorBox(error, load))
+        if (!detail) {
+          price.replaceChildren(h("b", {}, "—"))
+          chart.replaceChildren()
+          charted = ""
+        }
+        show(tab)
+        return
+      }
+      if (!current() || !latest()) return
+      const quote = data.index.live ? await coinMarket(n).catch(() => undefined) : null
+      if (!current() || !latest()) return
+      const retryFocused = chart.contains(document.activeElement) && charted === "unavailable"
+      detail = data
+      detailError = null
+      market = quote
+      paintChart()
+      paint()
+      markListed()
+      show(tab)
+      if (retryFocused && market)
+        chart
+          .querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+          ?.focus({ preventScroll: true })
     }
     refresh = load
     repaint = () => {
       paint()
       show(tab)
     }
-    load()
+    void load()
   }
 
   const again = soon(() => refresh())

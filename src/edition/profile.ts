@@ -6,9 +6,9 @@ import { displayYen as yen, setText } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { onSession, signIn, signOut } from "../privy.ts"
 import { h, loads, lock, pad2, timeElement } from "../ui.ts"
-import { inventory, syncIfStale } from "../v3/api.ts"
+import { inventory, readAfterRun } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
-import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
+import { addressLink, errorBox, indexTime, tierLabel, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
 import { thumb } from "./machine.ts"
 
@@ -196,17 +196,20 @@ export default function profile() {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
     const wallet = address
-    if (!wallet) return
+    if (!wallet || !coinsBox!.isConnected) return
     try {
       const data = await inventory({ owner: wallet, page, limit: 20 })
       if (!current() || wallet !== address) return
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
-      syncIfStale(data.index, load)
+      readAfterRun(data.index, load)
       coinsBox!.replaceChildren(
-        data.items.length
-          ? h("ul", { className: "prizes" }, data.items.map(coinCard))
-          : empty("No coins yet", toMarket()),
+        h("p", { className: "fine" }, indexTime(data.index)),
+        !data.index.indexedAt
+          ? ""
+          : data.items.length
+            ? h("ul", { className: "prizes" }, data.items.map(coinCard))
+            : empty("No coins in this snapshot", toMarket()),
         data.pages > 1
           ? h(
               "nav",

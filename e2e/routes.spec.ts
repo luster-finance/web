@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
+import { Keypair } from "@solana/web3.js"
+
+import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
 
@@ -85,6 +88,9 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(page.locator(".prize[data-design]")).toHaveCount(10)
 
   // A coin opens as a sheet, not a page.
+  const assetRequest = page.waitForResponse((r) =>
+    new URL(r.url()).pathname.startsWith("/api/v3/assets/"),
+  )
   await page.locator(".prize[data-design=owl]").click()
   const coin = page.getByRole("dialog", { name: "Owl" })
   await expect(
@@ -100,7 +106,11 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(chart).toHaveAttribute("aria-label", /Price history, 7D:/)
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
-  await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
+  if ((await assetRequest).status() === 503)
+    await expect(
+      coin.getByRole("tabpanel").getByRole("button", { name: "Try again" }),
+    ).toBeVisible()
+  else await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   await page.keyboard.press("Escape")
   await expect(coin).toBeHidden()
 
@@ -117,12 +127,112 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(pay.locator("input[value=bonk]")).toBeChecked()
 
   const inventory = await request.get("/api/v3/inventory?limit=1")
-  expect(inventory.status()).toBe(200)
-  expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
+  if (inventory.status() === 503)
+    expect(await inventory.json()).toMatchObject({
+      code: "unavailable",
+      index: { indexedAt: null, lastError: expect.any(String) },
+    })
+  else {
+    expect(inventory.status()).toBe(200)
+    expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
+  }
+})
+
+test("a cold or stale index stays read-only on Market and shows the next successful snapshot", async ({
+  page,
+}) => {
+  const writes: string[] = []
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v3/refresh")
+      writes.push(request.url())
+  })
+  await page.clock.install()
+  const indexedAt = Date.now() - 600_000
+  const error = "RPC rate limit (429); RPC HTTP 403"
+  const pool = { availableSerials: [1, 2], pending: 0 }
+  const samples = [
+    { indexedAt: null, ageMs: null, lastError: error, lastErrorAt: Date.now(), pool: null },
+    { indexedAt, ageMs: 600_000, lastError: error, lastErrorAt: Date.now(), pool },
+    {
+      indexedAt: Date.now(),
+      ageMs: 1000,
+      lastError: null,
+      pool: { ...pool, availableSerials: [2] },
+    },
+  ]
+  let index = samples[0]
+  await page.route("**/api/v3/inventory?**", (route) =>
+    index.indexedAt
+      ? route.fulfill({ json: { index } })
+      : route.fulfill({
+          status: 503,
+          json: { code: "unavailable", error: "The index has no successful snapshot yet.", index },
+        }),
+  )
+  await page.goto("/")
+  await expect(page.locator("#m-fresh")).toContainText("Index unavailable")
+  await expect(page.locator("#m-left")).toHaveText("Pool not read yet")
+  index = samples[1]
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
+  await expect(page.locator("#m-fresh")).toHaveText("Last indexed 10 min ago")
+  await expect(page.locator("#m-left")).toHaveText("2 of 100 coins left")
+  index = samples[2]
+  await page.reload()
+  await expect(page.locator("#m-fresh")).toHaveText("Updated 1s ago")
+  await expect(page.locator("#m-left")).toHaveText("1 of 100 coins left")
+  await page.clock.fastForward(300_000)
+  await expect(page.locator("#m-fresh")).toHaveText("Last indexed 5 min ago")
+  await page.locator(".pref-trigger").click()
+  await page.locator('#pref-panel [lang="ja"]').click()
+  await expect(page.locator("#m-fresh")).toHaveText("最終取得：5分前")
+  expect(writes).toEqual([])
+})
+
+test("coin Proof retries a cold 503 with a read and displays the recovered holder", async ({
+  page,
+}) => {
+  const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+  let failed = true
+  const methods: string[] = []
+  await page.route("**/api/v3/assets/12", (route) => {
+    methods.push(route.request().method())
+    return failed
+      ? route.fulfill({
+          status: 503,
+          json: {
+            code: "unavailable",
+            error: "The index has no successful snapshot yet.",
+            index: { indexedAt: null, lastError: "RPC HTTP 403" },
+          },
+        })
+      : route.fulfill({
+          json: {
+            pool,
+            index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0 },
+            asset: { serial: 12, owner: pool, inEscrow: true, minted: true },
+            history: [],
+          },
+        })
+  })
+  await page.goto("/?coin=12")
+  const dialog = page.getByRole("dialog", { name: "Laureate" })
+  await dialog.getByRole("tab", { name: "Proof" }).click()
+  await expect(dialog.getByRole("tabpanel")).toContainText(
+    "The index has no successful snapshot yet.",
+  )
+  failed = false
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await expect(dialog.getByRole("tabpanel")).toContainText("Prize pool")
+  await expect(dialog.locator(".chip-status")).toContainText("In the pool")
+  expect(methods).toEqual(["GET", "GET"])
 })
 
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
+  const detailRequest = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/v3/assets/12",
+  )
   await page.goto("/coins/12")
+  const detail = await (await detailRequest).json()
   await expect(page).toHaveURL(/\/\?coin=12$/)
   const coin = page.getByRole("dialog", { name: "Laureate" })
   await expect(coin).toBeVisible()
@@ -131,7 +241,10 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   await expect(actions.locator(".sk")).toHaveCount(0)
   for (const button of await actions.getByRole("button").all())
     if ((await button.innerText()) !== "Draw for a chance") await expect(button).toBeDisabled()
-  await expect(actions.getByRole("button")).not.toHaveCount(0)
+  if (!detail.index?.indexedAt || detail.asset?.indexed === false) {
+    await expect(coin.locator(".chip-status")).toHaveText("Holder unavailable")
+    await expect(actions.getByRole("button")).toHaveCount(0)
+  } else await expect(actions.getByRole("button")).not.toHaveCount(0)
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })
@@ -143,6 +256,54 @@ test("Profile asks a signed-out visitor to sign in", async ({ page }) => {
   await page.getByText("Pulls", { exact: true }).click()
   await expect(page.getByText("Sign in to see your pulls")).toBeVisible()
 })
+
+for (const [locale, unavailable, empty] of [
+  ["en", "The index has no successful snapshot yet.", "No coins in this snapshot"],
+  ["ja", "在庫情報をまだ取得できていません。", "この取得時点で保有コインはありません"],
+  ["zh-CN", "尚未成功获取库存快照。", "此次快照中没有持有的硬币"],
+  ["ko", "아직 재고 정보를 가져오지 못했습니다.", "이 조회 시점에는 보유한 코인이 없습니다"],
+])
+  test(`a connected Profile retries a cold holdings read in ${locale}`, async ({ page }) => {
+    const wallet = Keypair.generate()
+    await injectWallet(page, wallet, {
+      beforeSign: () => {
+        throw new Error("Unexpected signature request")
+      },
+    })
+    let failed = true
+    const methods: string[] = []
+    await page.route("**/api/v3/inventory?**", (route) => {
+      expect(new URL(route.request().url()).searchParams.get("owner")).toBe(
+        wallet.publicKey.toBase58(),
+      )
+      methods.push(route.request().method())
+      return failed
+        ? route.fulfill({
+            status: 503,
+            json: {
+              error: "The index has no successful snapshot yet.",
+              code: "unavailable",
+              index: { indexedAt: null, lastError: "RPC HTTP 403" },
+            },
+          })
+        : route.fulfill({
+            json: {
+              total: 0,
+              pages: 1,
+              items: [],
+              index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0 },
+            },
+          })
+    })
+    await page.goto("/profile?signer=injected&lang=" + locale)
+    await page.locator("#p-wallet").getByRole("button").click()
+    await expect(page.locator("#p-coins")).toContainText(unavailable)
+    await expect(page.locator("#p-coins")).not.toContainText(empty)
+    failed = false
+    await page.locator("#p-coins").getByRole("button").click()
+    await expect(page.locator("#p-coins")).toContainText(empty)
+    expect(methods).toEqual(["GET", "GET"])
+  })
 
 test("both pages expose their main heading and canonical URL before JavaScript runs", async ({
   browser,

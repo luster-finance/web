@@ -78,7 +78,7 @@ export function ago(ms: number | null) {
 export function timeElement(seconds: number | null) {
   if (seconds == null) return h("time", {})
   const dateTime = new Date(seconds * 1000).toISOString()
-  return h("time", { dateTime }, timeLabel(dateTime))
+  return h("time", { dateTime, dataset: { localizedTime: "" } }, timeLabel(dateTime))
 }
 export const status = (label: string, tone = "") =>
   h("span", { className: "label-status " + tone }, label)

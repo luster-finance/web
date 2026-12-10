@@ -36,6 +36,78 @@ const messages = {
     "可按 CoinGecko 实时价格使用 SOL、USDC 等代币。",
     "CoinGecko 시세로 SOL, USDC 등을 사용할 수 있습니다.",
   ],
+  "Checking inventory…": ["在庫を確認中…", "正在查询库存…", "재고 확인 중…"],
+  "Checking…": ["確認中…", "查询中…", "확인 중…"],
+  "Checking holder": ["保有者を確認中", "正在查询持有人", "소유자 확인 중"],
+  "Index unavailable": [
+    "在庫情報を取得できません",
+    "无法获取索引数据",
+    "재고 정보를 불러올 수 없습니다",
+  ],
+  "Last indexed {1}": ["最終取得：{1}", "上次读取：{1}", "마지막 조회: {1}"],
+  Unavailable: ["取得できません", "无法获取", "확인 불가"],
+  "No coins in this snapshot": [
+    "この取得時点で保有コインはありません",
+    "此次快照中没有持有的硬币",
+    "이 조회 시점에는 보유한 코인이 없습니다",
+  ],
+  "No recent pulls indexed.": [
+    "記録された最近の抽選はありません。",
+    "暂无已记录的近期抽取。",
+    "최근에 기록된 뽑기가 없습니다.",
+  ],
+  "The index has no successful snapshot yet.": [
+    "在庫情報をまだ取得できていません。",
+    "尚未成功获取库存快照。",
+    "아직 재고 정보를 가져오지 못했습니다.",
+  ],
+  "The index has no snapshot yet.": [
+    "在庫情報はまだありません。",
+    "尚无库存快照。",
+    "아직 재고 정보가 없습니다.",
+  ],
+  "No successful index update ({1}).": [
+    "在庫情報を取得できません（{1}）。",
+    "未能更新库存索引（{1}）。",
+    "재고 정보를 업데이트하지 못했습니다({1}).",
+  ],
+  "Owners read at slot {1}, {2}": [
+    "保有者の取得：スロット {1}、{2}",
+    "持有人读取于槽位 {1}，{2}",
+    "소유자 조회: 슬롯 {1}, {2}",
+  ],
+  "updating now": ["更新中", "正在更新", "업데이트 중"],
+  "history {1} transactions behind": [
+    "履歴はあと{1}件",
+    "还有 {1} 笔交易尚未写入历史记录",
+    "거래 {1}건의 기록이 대기 중",
+  ],
+  "history {1} transaction behind": [
+    "履歴はあと{1}件",
+    "还有 {1} 笔交易尚未写入历史记录",
+    "거래 {1}건의 기록이 대기 중",
+  ],
+  "reading older history": ["過去の履歴を取得中", "正在读取早期记录", "이전 기록을 불러오는 중"],
+  "history paused ({1})": [
+    "履歴の取得を一時停止（{1}）",
+    "历史记录暂停更新（{1}）",
+    "기록 업데이트 일시 중지({1})",
+  ],
+  "last run failed ({1})": [
+    "前回の更新に失敗（{1}）",
+    "上次更新失败（{1}）",
+    "최근 업데이트 실패({1})",
+  ],
+  "public RPC rate limit": ["公開RPCの利用制限", "公共 RPC 请求频率受限", "공용 RPC 요청 제한"],
+  "RPC refused this server": ["RPCが接続を拒否", "RPC 拒绝了连接", "RPC가 연결을 거부함"],
+  "RPC timeout": ["RPCの応答時間切れ", "RPC 请求超时", "RPC 응답 시간 초과"],
+  "a transaction the RPC could not return was skipped": [
+    "取得できない取引をスキップ",
+    "已跳过无法读取的交易",
+    "불러올 수 없는 거래를 건너뜀",
+  ],
+  "RPC error": ["RPCエラー", "RPC 错误", "RPC 오류"],
+  "Updated {1}": ["更新 {1}", "更新于 {1}", "업데이트 {1}"],
   "7D": ["7日", "7天", "7일"],
   "30D": ["30日", "30天", "30일"],
   "all time": ["全期間", "全部时间", "전체 기간"],
@@ -261,7 +333,6 @@ const messages = {
   "{1}s ago": ["{1}秒前", "{1} 秒前", "{1}초 전"],
   "{1} min ago": ["{1}分前", "{1} 分钟前", "{1}분 전"],
   "{1} h ago": ["{1}時間前", "{1} 小时前", "{1}시간 전"],
-  "Updated {1}": ["更新 {1}", "更新于 {1}", "업데이트 {1}"],
   "One {1} ticket costs": [
     "チケット1枚（{1}）の支払額",
     "一张 {1} 抽奖券需支付",
@@ -664,6 +735,13 @@ export function message(text: string, locale: Locale): string {
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2
   if (Object.hasOwn(messages, key))
     return text.replace(key, () => messages[key as keyof typeof messages][index])
+  if (key.startsWith("Owners read at slot ") && key.includes(" · "))
+    return text.replace(key, () =>
+      key
+        .split(" · ")
+        .map((part) => message(part, locale))
+        .join(" · "),
+    )
   for (const { pattern, translations } of templates) {
     const match = pattern.exec(key)
     if (match)

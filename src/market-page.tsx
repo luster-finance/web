@@ -50,7 +50,7 @@ export async function MarketPage() {
             <div>
               <h1 id="machine-title">{copy("Coin gacha")}</h1>
               <p id="m-left" className="sk">
-                {copy("100 of 100 coins left")}
+                {copy("Checking inventory…")}
               </p>
             </div>
             <p className="ev">
@@ -88,7 +88,7 @@ export async function MarketPage() {
                   <span className="rate-bar" aria-hidden="true">
                     <i />
                   </span>
-                  <b className="sk">10.0%</b>
+                  <b className="sk">—</b>
                 </li>
               ))}
             </ul>
@@ -129,7 +129,7 @@ export async function MarketPage() {
                   </span>
                   <span className="prize-name">{design.name}</span>
                   <span className="prize-row">
-                    <span className="prize-left sk">{copy("10 of 10 left")}</span>
+                    <span className="prize-left sk">{copy("Checking…")}</span>
                     <b>{price(design.valueJpy, true)}</b>
                   </span>
                 </button>

@@ -11,6 +11,10 @@ https://testnet.luster.finance (Solana Devnet). The whole UI is in English and f
 
 Everything else is a sheet on one of those pages: a coin (its ten serials, owner and history), the draw result with its proof, the token payment and how a draw is decided.
 
+**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace slot (Buy now and Make offer, or List for sale for its holder) disabled until `MARKETPLACE_ENABLED` in `src/market/prices.ts` is turned on with LUS-49.
+
+**Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. It draws whatever `priceHistory(serial)` in `src/market/prices.ts` returns (`PriceHistory`: currency, source, declared value, points oldest first). Today that is a generated demo series, labelled "Demo data, not real sales" in the chart; when the index serves sales history (LUS-47), only the body of `priceHistory` changes.
+
 Retired addresses answer `301` (`redirectTarget` in `src/routes.ts`, applied in `src/proxy.ts`):
 
 | Old address                                 | Now                                                                                                                                          |

@@ -125,7 +125,11 @@ export default async function market() {
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
   const recentLoad = loads()
   const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
-  const showCoin = (serial: number) => openCoin(serial, live())
+  const showCoin = (serial: number) =>
+    openCoin(serial, live(), () => {
+      machine.scrollIntoView({ block: "center" })
+      machine.querySelector("button")?.focus({ preventScroll: true })
+    })
 
   // The prize pool, the coin sheet and the pay sheet work before the Solana libraries have loaded.
   document.querySelector(".prizes")?.addEventListener("click", (event) => {

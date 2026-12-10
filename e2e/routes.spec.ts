@@ -86,6 +86,17 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(
     coin.getByRole("group", { name: "Coins of this design" }).getByRole("button"),
   ).toHaveCount(10)
+  // The detail: value, one action, a price chart with ranges, and the rest behind tabs.
+  await expect(coin.getByRole("heading", { level: 2 })).toHaveText(/Owl #\d\d$/)
+  const chart = coin.getByRole("figure")
+  await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest ¥[\d,]+/)
+  await expect(chart).toContainText("Demo data, not real sales")
+  await expect(chart).toContainText("Gacha value ¥300")
+  await chart.getByRole("button", { name: "7D", exact: true }).click()
+  await expect(chart).toHaveAttribute("aria-label", /Price history, 7D:/)
+  await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
+  await coin.getByRole("tab", { name: "Proof" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   await page.keyboard.press("Escape")
   await expect(coin).toBeHidden()
 
@@ -105,7 +116,14 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/\?coin=12$/)
-  await expect(page.getByRole("dialog", { name: "Laureate" })).toBeVisible()
+  const coin = page.getByRole("dialog", { name: "Laureate" })
+  await expect(coin).toBeVisible()
+  // One real action for a coin still in the pool; the marketplace actions exist only as a disabled slot.
+  const actions = coin.locator(".coin-actions")
+  await expect(actions.locator(".sk")).toHaveCount(0)
+  for (const button of await actions.getByRole("button").all())
+    if ((await button.innerText()) !== "Draw for a chance") await expect(button).toBeDisabled()
+  await expect(actions.getByRole("button")).not.toHaveCount(0)
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })
@@ -179,7 +197,7 @@ async function loadShifts(page: Page, path: string, viewport: { width: number; h
   })
   await page.goto(path, { waitUntil: "networkidle" })
   // The session, the index and recent pulls have answered once these placeholders are gone.
-  await expect(page.locator("main .sk")).toHaveCount(0)
+  await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
   await page.waitForTimeout(1500)
   const shifts = await page.evaluate(
     () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,
@@ -192,7 +210,7 @@ for (const [name, viewport] of [
   ["a phone", { width: 390, height: 844 }],
   ["a desktop", { width: 1440, height: 900 }],
 ] as const)
-  for (const path of ["/", "/profile"])
+  for (const path of ["/", "/profile", "/?coin=62"])
     test(`${path} loads without layout shift on ${name}`, async ({ page }) => {
       const shifts = await loadShifts(page, path, viewport)
       const total = shifts.reduce((sum, shift) => sum + shift.value, 0)

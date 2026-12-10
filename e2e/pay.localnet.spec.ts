@@ -41,6 +41,7 @@ test("the last paid reservation survives a reload and settles without charging a
   expect(receipt.buyer.equals(buyer.publicKey)).toBe(true)
   expect(receipt.amount.toString()).toBe(quote.amount)
   expect((await rpc.getBalance(treasury)) - before).toBe(Number(quote.amount))
+  await expect(stock).toHaveText("Paid stock 0 of 100")
   await page.reload()
   await expect(stock).toHaveText("Paid stock 0 of 100")
   await page.getByRole("button", { name: "Connect wallet" }).click()

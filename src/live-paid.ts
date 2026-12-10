@@ -787,6 +787,7 @@ export function mountLivePaid(
     if (await settle(intent)) return true
     busy = "Waiting for oracle randomness…"
     render()
+    await checkChain()
     const until = Date.now() + 60_000
     while (Date.now() < until) {
       if (await settle(intent)) return true

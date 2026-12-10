@@ -87,18 +87,16 @@ for (const real of [false, true]) {
         return [canReadParent, document.referrer, document.cookie.includes("luster_analytics")]
       }),
     ).toEqual([false, "", false])
-    if (real) {
-      const cookies = (await page.context().cookies(frameOrigin)).filter((c) =>
-        c.name.startsWith("_ga"),
-      )
-      expect(cookies.map((c) => c.name)).toContain("_ga")
-      for (const cookie of cookies) {
-        expect(cookie.domain).toBe(new URL(frameOrigin).hostname)
-        expect(cookie.secure).toBe(true)
-        expect(cookie.sameSite).toBe("None")
-        expect(cookie.expires).toBe(-1)
-        if (browserName === "chromium") expect(cookie.partitionKey).toBeTruthy()
-      }
+    const cookies = (await page.context().cookies(frameOrigin)).filter((c) =>
+      c.name.startsWith("_ga"),
+    )
+    expect(cookies.map((c) => c.name)).toContain(real ? "_ga" : "_ga_probe")
+    for (const cookie of cookies) {
+      expect(cookie.domain).toBe(new URL(frameOrigin).hostname)
+      expect(cookie.secure).toBe(true)
+      expect(cookie.sameSite).toBe("None")
+      expect(cookie.expires).toBe(-1)
+      if (browserName === "chromium") expect(cookie.partitionKey).toBeTruthy()
     }
     expect(cap.names.filter((n) => n === "operation_start")).toHaveLength(3)
     expect(cap.names.filter((n) => n === "page_view")).toHaveLength(1)

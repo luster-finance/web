@@ -25,15 +25,25 @@ const markers = [
   "campaignFixtureSecret",
   "referrerFixtureSecret",
   "titleFixtureSecret",
+  "synthetic_private_marker",
 ]
 // Stand-in for the vendor only. All commands come from the built application's frame bootstrap.
-const stub = `const receive = args => {
- if(args[0] === "event") fetch("https://www.google-analytics.com/g/collect?en="+args[1], {
- method:"POST", body:JSON.stringify(args[2]), mode:"no-cors"
- })
+const stub = `const defaults = {};
+const send = (name, params) => fetch("https://www.google-analytics.com/g/collect?en=" + name, {
+  method: "POST", body: JSON.stringify(params), mode: "no-cors"
+});
+const receive = ([command, value, params]) => {
+  if (command === "set") Object.assign(defaults, value);
+  if (command === "js") {
+    const domain = defaults.cookie_domain === "none" ? "" : "; Domain=" + location.hostname;
+    const expiry = defaults.cookie_expires === 0 ? "" : "; Max-Age=3600";
+    document.cookie = "_ga_probe=1; Path=/" + domain + expiry + "; " + (defaults.cookie_flags || "");
+    if (defaults.send_page_view !== false) send("page_view", {});
+  }
+  if (command === "event") send(value, params);
 };
 window.dataLayer.forEach(receive);
-window.dataLayer.push = (...entries) => {entries.forEach(receive); return 0};`
+window.dataLayer.push = (...entries) => { entries.forEach(receive); return 0 };`
 
 // These optional Google tag health pings are intentionally denied by the frame CSP.
 export function blockedTagDiagnostic(message: string) {
@@ -161,6 +171,7 @@ export async function capture(
     }
     if (url.hostname === "www.googletagmanager.com" && url.pathname === "/gtag/js") {
       tags.push(url.searchParams.get("id") ?? "")
+      if (url.searchParams.get("id") !== id) unexpected.push("wrong tag destination")
       if (headers.referer) leaks.push("tag referer")
       await route.fulfill({
         headers: { "Access-Control-Allow-Origin": "*" },

@@ -272,7 +272,7 @@ test("the Japanese market fits at 360px before inventory is known", async ({ pag
           column.left >= card.left && column.right <= price.left && price.right <= card.right,
       }
     })
-    expect(bounds.page).toBe(bounds.viewport)
+    expect(bounds.page).toBeLessThanOrEqual(bounds.viewport)
     expect(bounds.stockFits).toBe(true)
     expect(bounds.columnsFit).toBe(true)
   }

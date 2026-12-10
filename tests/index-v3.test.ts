@@ -480,6 +480,31 @@ describe("index runs", () => {
 describe("RPC client", () => {
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+  test("sends a QuickNode URL token in the header and leaves the public fallback unauthenticated", async () => {
+    const seen: Array<{
+      url: string
+      token: string | null
+      redirect: RequestRedirect | undefined
+    }> = []
+    const quickNode = "https://example.solana-devnet.quiknode.pro"
+    const fallback = "https://public.example/"
+    let quickNodeCalls = 0
+    const fetch = async (url: string, init: RequestInit) => {
+      const token = new Headers(init.headers).get("x-token")
+      seen.push({ url, token, redirect: init.redirect })
+      if (url === `${quickNode}/` && token === "dummy-token" && ++quickNodeCalls === 1)
+        return reply(200, { jsonrpc: "2.0", id: 1, result: 41 })
+      return url === fallback ? reply(200, { jsonrpc: "2.0", id: 1, result: 42 }) : reply(503, {})
+    }
+    const rpc = rpcClient(`${quickNode}/dummy-token/,${fallback}`, fetch)
+    expect(await rpc.call("getSlot", [])).toBe(41)
+    expect(await rpc.call("getSlot", [])).toBe(42)
+    expect(seen).toEqual([
+      { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
+      { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
+      { url: fallback, token: null, redirect: undefined },
+    ])
+  })
   test("fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply", async () => {
     const seen: string[] = []
     const fetch = async (url: string) => {

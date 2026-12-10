@@ -9,6 +9,7 @@
     }
   },
   "scripts": {
+    "reviews": "gh run list --workflow pullfrog.yml --limit 10",
     "dev": "vite dev",
     "build": "vite build",
     "start": "vite preview",

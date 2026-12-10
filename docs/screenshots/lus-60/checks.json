@@ -1,0 +1,190 @@
+{
+  "geometry360": [
+    {
+      ".bar": [16, 0, 328, 64],
+      ".account": [278, 12, 66, 40],
+      ".pref-trigger": [230, 10, 44, 44],
+      "#m-action button": [33, 545, 294, 56],
+      ".prize[data-design]": [16, 950.390625, 158, 231]
+    },
+    {
+      ".bar": [16, 0, 328, 64],
+      ".account": [278, 12, 66, 40],
+      ".pref-trigger": [230, 10, 44, 44],
+      "#m-action button": [33, 545, 308, 56],
+      ".prize[data-design]": [16, 950.390625, 158, 231]
+    },
+    {
+      ".bar": [16, 0, 328, 64],
+      ".account": [278, 12, 66, 40],
+      ".pref-trigger": [230, 10, 44, 44],
+      "#m-action button": [33, 545, 294, 56],
+      ".prize[data-design]": [16, 950.390625, 158, 231]
+    },
+    {
+      ".bar": [16, 0, 328, 64],
+      ".account": [278, 12, 66, 40],
+      ".pref-trigger": [230, 10, 44, 44],
+      "#m-action button": [33, 545, 294, 56],
+      ".prize[data-design]": [16, 950.390625, 158, 231]
+    },
+    {
+      ".bar": [16, 0, 328, 64],
+      ".account": [278, 12, 66, 40],
+      ".pref-trigger": [230, 10, 44, 44],
+      "#m-action button": [33, 545, 294, 56],
+      ".prize[data-design]": [16, 950.390625, 158, 231]
+    },
+    {
+      ".bar": [16, 0, 328, 64],
+      ".account": [278, 12, 66, 40],
+      ".pref-trigger": [230, 10, 44, 44],
+      "#m-action button": [33, 545, 294, 56],
+      ".prize[data-design]": [16, 950.390625, 158, 231]
+    }
+  ],
+  "geometry390": [
+    {
+      ".bar": [16, 0, 358, 64],
+      ".account": [308, 12, 66, 40],
+      ".pref-trigger": [260, 10, 44, 44],
+      "#m-action button": [33, 545, 324, 56],
+      ".prize[data-design]": [16, 950.390625, 173, 246]
+    },
+    {
+      ".bar": [16, 0, 358, 64],
+      ".account": [308, 12, 66, 40],
+      ".pref-trigger": [260, 10, 44, 44],
+      "#m-action button": [33, 545, 324, 56],
+      ".prize[data-design]": [16, 950.390625, 173, 246]
+    },
+    {
+      ".bar": [16, 0, 358, 64],
+      ".account": [308, 12, 66, 40],
+      ".pref-trigger": [260, 10, 44, 44],
+      "#m-action button": [33, 545, 324, 56],
+      ".prize[data-design]": [16, 950.390625, 173, 246]
+    },
+    {
+      ".bar": [16, 0, 358, 64],
+      ".account": [308, 12, 66, 40],
+      ".pref-trigger": [260, 10, 44, 44],
+      "#m-action button": [33, 545, 324, 56],
+      ".prize[data-design]": [16, 950.390625, 173, 246]
+    },
+    {
+      ".bar": [16, 0, 358, 64],
+      ".account": [308, 12, 66, 40],
+      ".pref-trigger": [260, 10, 44, 44],
+      "#m-action button": [33, 545, 324, 56],
+      ".prize[data-design]": [16, 950.390625, 173, 246]
+    },
+    {
+      ".bar": [16, 0, 358, 64],
+      ".account": [308, 12, 66, 40],
+      ".pref-trigger": [260, 10, 44, 44],
+      "#m-action button": [33, 545, 324, 56],
+      ".prize[data-design]": [16, 950.390625, 173, 246]
+    }
+  ],
+  "stressCNY": {
+    "amount": "CN¥1.2M",
+    "clearance": 22.09375,
+    "nowrap": "nowrap"
+  },
+  "stressKRW": {
+    "amount": "₩2900만",
+    "clearance": 26.296875,
+    "nowrap": "nowrap"
+  },
+  "geometry1440": [
+    {
+      ".bar": [120, 0, 1200, 64],
+      ".account": [1216, 12, 104, 40],
+      ".pref-trigger": [1100, 12, 96, 40],
+      "#m-action button": [957, 549, 342, 56],
+      ".prize[data-design]": [120, 187.390625, 189, 262]
+    },
+    {
+      ".bar": [120, 0, 1200, 64],
+      ".account": [1216, 12, 104, 40],
+      ".pref-trigger": [1100, 12, 96, 40],
+      "#m-action button": [957, 549, 342, 56],
+      ".prize[data-design]": [120, 187.390625, 189, 262]
+    },
+    {
+      ".bar": [120, 0, 1200, 64],
+      ".account": [1216, 12, 104, 40],
+      ".pref-trigger": [1100, 12, 96, 40],
+      "#m-action button": [957, 549, 342, 56],
+      ".prize[data-design]": [120, 187.390625, 189, 262]
+    },
+    {
+      ".bar": [120, 0, 1200, 64],
+      ".account": [1216, 12, 104, 40],
+      ".pref-trigger": [1100, 12, 96, 40],
+      "#m-action button": [957, 549, 342, 56],
+      ".prize[data-design]": [120, 187.390625, 189, 262]
+    },
+    {
+      ".bar": [120, 0, 1200, 64],
+      ".account": [1216, 12, 104, 40],
+      ".pref-trigger": [1100, 12, 96, 40],
+      "#m-action button": [957, 549, 342, 56],
+      ".prize[data-design]": [120, 187.390625, 189, 262]
+    },
+    {
+      ".bar": [120, 0, 1200, 64],
+      ".account": [1216, 12, 104, 40],
+      ".pref-trigger": [1100, 12, 96, 40],
+      "#m-action button": [957, 549, 342, 56],
+      ".prize[data-design]": [120, 187.390625, 189, 262]
+    }
+  ],
+  "first-ja": {
+    "lang": "ja",
+    "entries": []
+  },
+  "first-zh-CN": {
+    "lang": "zh-CN",
+    "entries": []
+  },
+  "first-ko": {
+    "lang": "ko",
+    "entries": []
+  },
+  "first-de": {
+    "lang": "en",
+    "entries": []
+  },
+  "payUI": {
+    "url": "http://127.0.0.1:4894/?pay=1&signer=injected",
+    "ticket": "One $3.33 ticket costs",
+    "tokens": "0.020834 SOL"
+  },
+  "signed-USD": {
+    "amount": "20833334",
+    "ticketJpy": 500,
+    "bytes": 168
+  },
+  "signed-JPY": {
+    "amount": "20833334",
+    "ticketJpy": 500,
+    "bytes": 168
+  },
+  "signed-EUR": {
+    "amount": "20833334",
+    "ticketJpy": 500,
+    "bytes": 168
+  },
+  "signed-CNY": {
+    "amount": "20833334",
+    "ticketJpy": 500,
+    "bytes": 168
+  },
+  "signed-KRW": {
+    "amount": "20833334",
+    "ticketJpy": 500,
+    "bytes": 168
+  }
+}

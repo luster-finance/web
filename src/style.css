@@ -189,7 +189,6 @@ button.pull:hover { border-color: var(--primary) }
 .prize-floor b { font-weight: 500 }
 @media (max-width: 479px) {
   .prize-floor { padding: 2px 6px; font-size: 10px; line-height: 13px; text-align: center; border-radius: var(--r-sm) }
-  .prize-floor .floor-label { display: block }
 }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }
 
@@ -312,6 +311,7 @@ dd { overflow-wrap: anywhere }
 .orders li { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--surface) }
 .order-coin { display: grid; width: 100%; min-width: 0; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer }
 .order-coin img { height: auto }
+.order-coin .prize-name { white-space: normal; overflow: visible; text-wrap: pretty }
 .order-coin small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--secondary); font: 400 12px/16px var(--sans) }
 .orders .row-price { font: 400 22px/1.1 var(--serif); overflow-wrap: anywhere; white-space: normal }
 .orders .row-actions { flex-wrap: wrap; margin-top: auto; padding-top: 6px }
@@ -326,9 +326,7 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .trade-head > div { min-width: 0 }
 .trade-head .thumb { width: 48px; height: 48px; flex: none }
 .trade-kicker { font-size: 13px; line-height: 18px; color: var(--secondary) }
-.trade-head h2 { display: flex; gap: .25em; font-size: 24px; line-height: 28px; align-items: baseline }
-.trade-head h2 span { flex: none }
-.trade-head h2 .trade-name { flex: 0 1 auto; min-width: 0; text-wrap: balance }
+.trade-head h2 { font-size: 24px; line-height: 28px; text-wrap: balance }
 .trade-amount { display: grid; gap: 6px; font-size: 13px; line-height: 18px; color: var(--secondary) }
 .amount-box { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 16px; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--surface) }
 .amount-box:focus-within { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
@@ -343,9 +341,14 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .trade-lines div { display: inline-flex; align-items: baseline; gap: 4px }
 .trade-lines dt, .trade-lines dd, .fee-summary { font: 400 12px/18px var(--sans); color: var(--secondary) }
 .trade-lines dd { font-variant-numeric: tabular-nums }
-.fee-summary { min-height: 20px; line-height: 20px }
-.fee-summary .trade-lines:not([hidden]) { display: inline-flex; gap: 6px; margin-left: 4px }
-.fee-toggle { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer }
+.with-disclosure { --fee-height: 36px }
+.fee-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; min-height: var(--fee-height) }
+.fee-summary[hidden] { display: none }
+.fee-detail { display: grid; align-content: center }
+.fee-detail .trade-lines { column-gap: 8px }
+.fee-detail .trade-lines div + div { border-left: 1px solid var(--outline); padding-left: 8px }
+.fee-toggle { min-height: var(--fee-height); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.with-disclosure .trade-status { min-height: var(--fee-height); align-content: center }
 .trade-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 12px; border-top: 1px solid var(--outline); font-size: 14px; color: var(--secondary) }
 .trade-total b { font: 400 28px/32px var(--serif); letter-spacing: -.01em; color: var(--primary); font-feature-settings: "tnum" 1; white-space: nowrap }
 .trade-total b.long { font-size: 20px }
@@ -355,7 +358,8 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .trade-status .notice { margin: 0; padding: 0; border: 0; background: none; line-height: 20px }
 .trade-status .notice.error { color: var(--error) }
 
-.trade-done { gap: 8px; justify-items: center; align-content: stretch; align-items: center; text-align: center }
+.trade-done { grid-template-rows: 1fr auto; align-items: center; text-align: center }
+.trade-receipt { display: grid; justify-items: center; gap: 8px; padding-inline: 24px }
 .trade-done button { width: 100%; align-self: end }
 .trade-success-title { display: flex; align-items: center; justify-content: center; gap: 10px }
 .trade-done h2 { font-size: 26px; line-height: 32px }
@@ -462,6 +466,7 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
+  .with-disclosure { --fee-height: 44px }
   dialog.sheet, dialog.sheet.wide, dialog.sheet.narrow { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .result { grid-template-columns: 1fr }

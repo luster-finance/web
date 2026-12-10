@@ -30,6 +30,14 @@ const TRADE: Record<ActivityView["kind"], (role: ActivityView["role"]) => string
 
 type Pull = { serial: number; name?: string; requestSig?: string; settleSig?: string; at?: number }
 
+const cardDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
 async function solBalance(address: string) {
   try {
     const response = await fetch(chain.rpc, {
@@ -184,7 +192,11 @@ export default function profile() {
             h(
               "li",
               {},
-              coinCell(pull.serial, pull.at ? when(Math.round(pull.at / 1000)) : "Drawn"),
+              coinCell(
+                pull.serial,
+                pull.at ? cardDate.format(pull.at) : "Drawn",
+                pull.at ? when(Math.round(pull.at / 1000)) : undefined,
+              ),
               pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
             ),
           ),
@@ -228,7 +240,7 @@ export default function profile() {
     )
   }
 
-  const coinCell = (serial: number, note: string) =>
+  const coinCell = (serial: number, note: string, title = note) =>
     h(
       "button",
       {
@@ -238,8 +250,8 @@ export default function profile() {
         onclick: () => openCoin(serial),
       },
       h("span", { className: "prize-img" }, thumb(serial, 320)),
-      h("span", { className: "prize-name" }, asset(serial).name),
-      h("small", { title: note }, note),
+      h("span", { className: "prize-name" }, asset(serial).name.replace(/ (?=#\d+$)/, "\u00a0")),
+      h("small", { title }, note),
     )
   const small = (label: string, onclick: () => void) =>
     h("button", { type: "button", className: "btn btn-secondary small", onclick }, label)
@@ -368,7 +380,12 @@ export default function profile() {
                 "li",
                 {},
                 a.serial
-                  ? coinCell(a.serial, TRADE[a.kind](a.role) + (a.time ? " · " + when(a.time) : ""))
+                  ? coinCell(
+                      a.serial,
+                      TRADE[a.kind](a.role) +
+                        (a.time ? " · " + cardDate.format(a.time * 1000) : ""),
+                      a.time ? when(a.time) : undefined,
+                    )
                   : h("span", { className: "grow" }, TRADE[a.kind](a.role)),
                 a.price ? price(a.price) : "",
                 txLink(a.signature, "Tx"),

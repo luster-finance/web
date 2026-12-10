@@ -856,11 +856,14 @@ for (const width of [1440, 390]) {
         await expect(modal.locator(".trade-lines")).toBeHidden()
         await toggle.focus()
         await page.keyboard.press("Space")
+        await expect(toggle).toHaveText("Hide fees")
+        const hitHeight = (await toggle.boundingBox())!.height
+        expect(hitHeight).toBeGreaterThanOrEqual(width === 390 ? 44 : 24)
         await expect(modal.locator(".trade-lines")).toBeVisible()
         await expect(modal.locator(".trade-lines")).toContainText("Fee 2.5%0.00625 SOL")
         expect(await box(page)).toEqual(start)
         console.log(
-          `Buy disclosure at ${width}px: closed/open height ${start.height}, CTA y ${start.buttonY}`,
+          `Buy disclosure at ${width}px: closed/open height ${start.height}, CTA y ${start.buttonY}, hit height ${hitHeight}`,
         )
         await shot(page, "buy-fees-open")
         await page.keyboard.press("Enter")
@@ -886,6 +889,15 @@ for (const width of [1440, 390]) {
       }
       await expect(modal.getByRole("button", { name: "Done" })).toBeVisible()
       expect(await box(page)).toEqual(start)
+      const heading = (await modal.locator("h2").boundingBox())!
+      const close = (await modal.getByRole("button", { name: "Close" }).boundingBox())!
+      expect(heading.y >= close.y + close.height || heading.x + heading.width <= close.x).toBe(true)
+      const confirmation = (await modal.getByRole("status").boundingBox())!
+      expect(confirmation.y - heading.y - heading.height).toBeLessThanOrEqual(12)
+      if (name === "buy")
+        console.log(
+          `Receipt at ${width}px: heading y ${heading.y}, close ends ${close.y + close.height}, confirmation gap ${confirmation.y - heading.y - heading.height}`,
+        )
       await shot(page, name + "-done")
       await modal.getByRole("button", { name: "Done" }).click()
       open()
@@ -897,6 +909,9 @@ for (const width of [1440, 390]) {
         .filter({ hasText: asset(serial).name })
         .first()
       await expect(row).toBeVisible()
+      expect(
+        await row.locator(".prize-name").evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
       if (width === 390) {
         const columns = await row.evaluate((el) =>
           getComputedStyle(el.parentElement!).gridTemplateColumns.split(" "),
@@ -918,6 +933,16 @@ for (const width of [1440, 390]) {
     const title = dialog(holder).locator(".trade-head h2")
     await expect(title.locator("span").last()).toHaveText("#" + pad(longest))
     expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const tailAligned = await title.evaluate((el) => {
+      const name = el.firstChild as Text
+      const word = document.createRange()
+      word.setStart(name, name.data.trimEnd().lastIndexOf(" ") + 1)
+      word.setEnd(name, name.length - 1)
+      return (
+        word.getBoundingClientRect().top === el.querySelector("span")!.getBoundingClientRect().top
+      )
+    })
+    expect(tailAligned).toBe(true)
     await shot(holder, "long-title")
     await holder.keyboard.press("Escape")
     await holder.keyboard.press("Escape")
@@ -927,6 +952,10 @@ for (const width of [1440, 390]) {
     let sheet = await openCoin(holder, serial)
     await sheet.getByRole("button", { name: "List for sale" }).click()
     const input = dialog(holder).getByRole("textbox", { name: "Price" })
+    await expect(dialog(holder).locator(".trade-total")).toHaveText("You receive—")
+    await expect(dialog(holder).locator(".trade-lines")).toContainText("Marketplace fee 2.5%")
+    await expect(dialog(holder).locator(".sk")).toHaveCount(0)
+    await shot(holder, "list-empty")
     await input.fill("123456.789")
     await expect(dialog(holder).locator(".trade-total")).toContainText("120,370.369275 SOL")
     await shot(holder, "large")
@@ -981,6 +1010,13 @@ for (const width of [1440, 390]) {
     await profile(holder, "Listings")
     await profileTab(holder, "Activity").click()
     await expect(holder.locator("#p-trades li").first()).toContainText("Bought")
+    const note = holder.locator("#p-trades li").first().locator("small")
+    expect(await note.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    console.log(
+      `Activity at ${width}px:`,
+      await note.innerText(),
+      await note.evaluate((el) => [el.scrollWidth, el.clientWidth]),
+    )
     await expect(holder.locator("#p-pulls .orders li")).toContainText(asset(serial).name)
     await shot(holder, "profile-activity")
     await holder.context().close()

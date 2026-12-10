@@ -64,7 +64,6 @@ function costs(price: bigint, terms: Terms, minus = true) {
 
 function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   const coin = coinOf(view.serial)
-  // "Greyhaven Dragon Rider #69": the name may be cut on a narrow dialog, the serial never is.
   const [name, serial] = coin.name.split(/ (?=#\d+$)/)
   const lib = import("../market/trade.ts")
   let terms: Terms | null = null
@@ -113,8 +112,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     toggle.onclick = () => {
       const expanded = toggle.getAttribute("aria-expanded") !== "true"
       toggle.setAttribute("aria-expanded", String(expanded))
-      toggle.textContent = expanded ? "▴" : "Includes fees"
-      toggle.setAttribute("aria-label", expanded ? "Hide fees" : "Includes fees")
+      toggle.textContent = expanded ? "Hide fees" : "Includes fees"
       paint()
     }
   }
@@ -124,7 +122,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   const status = h("div", { className: "trade-status", role: "status" })
   const form = h(
     "form",
-    { className: "trade", noValidate: true },
+    { className: feeToggle ? "trade with-disclosure" : "trade", noValidate: true },
     h(
       "header",
       { className: "trade-head" },
@@ -133,12 +131,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         "div",
         {},
         h("p", { className: "trade-kicker" }, spec.kicker),
-        h(
-          "h2",
-          {},
-          h("span", { className: "trade-name" }, name),
-          serial ? h("span", {}, serial) : "",
-        ),
+        h("h2", {}, name + (serial ? "\u00a0" : ""), serial ? h("span", {}, serial) : ""),
       ),
     ),
     input
@@ -164,8 +157,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           "div",
           { className: "fee-summary" },
           feeToggle,
-          lines,
-          h("span", {}, " · Network fee extra"),
+          h("div", { className: "fee-detail" }, lines, h("span", {}, "Network fee extra")),
         )
       : lines,
     status,
@@ -195,23 +187,22 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     )
   function paint() {
     const p = price()
-    // The breakdown comes from the chain (market fee, the coin's royalties). Until it is read, and while no
-    // valid price is typed, the rows keep their place as placeholders.
-    if (terms && p) {
-      const t = spec.total(p, terms)
-      const text = amount(t.value)
-      lines.replaceChildren(...spec.lines(p, terms).map(row))
+    if (terms) {
+      const t = spec.total(p ?? 0n, terms)
+      const text = p ? amount(t.value) : "—"
+      lines.replaceChildren(
+        ...spec
+          .lines(p ?? 0n, terms)
+          .map((line) => (p ? row(line) : h("div", {}, h("dt", {}, line.label), h("dd", {}, "—")))),
+      )
       if (feeToggle) lines.hidden = feeToggle.getAttribute("aria-expanded") !== "true"
       total.replaceChildren(
         h("span", {}, t.label),
-        h("b", { className: text.length > 14 ? "long" : "" }, text),
+        h("b", { className: !p ? "muted-total" : text.length > 14 ? "long" : "" }, text),
       )
     } else {
       lines.replaceChildren(row({ label: "Marketplace fee", value: null }))
-      total.replaceChildren(
-        h("span", {}, "Total"),
-        h("b", { className: terms ? "muted-total" : "sk" }, terms ? "—" : "0.0000 SOL"),
-      )
+      total.replaceChildren(h("span", {}, "Total"), h("b", { className: "sk" }, "0.0000 SOL"))
     }
     status.replaceChildren(
       notice
@@ -272,15 +263,19 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           { className: "trade trade-done" },
           h(
             "div",
-            { className: "trade-success-title" },
-            h("span", { className: "trade-check", ariaHidden: "true" }, "✓"),
-            h("h2", {}, spec.done(p)),
-          ),
-          h(
-            "p",
-            { className: "fine", role: "status" },
-            "Confirmed on Solana. ",
-            txLink(signature, "View transaction"),
+            { className: "trade-receipt" },
+            h(
+              "div",
+              { className: "trade-success-title" },
+              h("span", { className: "trade-check", ariaHidden: "true" }, "✓"),
+              h("h2", {}, spec.done(p)),
+            ),
+            h(
+              "p",
+              { className: "fine", role: "status" },
+              "Confirmed on Solana. ",
+              txLink(signature, "View transaction"),
+            ),
           ),
           h(
             "button",

@@ -29,6 +29,8 @@ Market と Profile は Worker で最初の HTML の言語と通貨を決める�
 
 表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。`/pay` のチケット原価、CoinGecko のトークン価格と流動性チェック、署名・送信額は従来の円建て決済経路で決まる。
 
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
+
 ## ブラウザ例外の調査
 
 vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。

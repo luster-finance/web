@@ -1,5 +1,6 @@
 import type { TransactionInstruction, PublicKey } from "@solana/web3.js"
 
+import { emit, receipt as analyticsReceipt } from "../analytics/browser"
 import { errorDetails } from "../errors"
 import type { Intent } from "../nft"
 import type { Session } from "../privy"
@@ -538,6 +539,7 @@ export default async function market() {
     try {
       if ((await connection.getGenesisHash()) !== config.genesisHash)
         throw new Error("The RPC is not Solana Devnet.")
+      const fresh = !record.store.intent
       const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
         crypto.getRandomValues(bytes),
       )
@@ -545,6 +547,10 @@ export default async function market() {
         throw new Error(
           "This browser could not save the draw’s request ID, so a reload could not resume it. Check private browsing or storage settings.",
         )
+      if (fresh) {
+        emit("operation_start", { operation: "draw", transaction_mode: "on_chain" })
+        analyticsReceipt("remember", "draw", intent.requestId)
+      }
       const requestId = fromHex(intent.requestId)
       const receipt = receiptAddress(buyer, requestId)
       intent.receipt = receipt.toBase58()
@@ -636,6 +642,8 @@ export default async function market() {
         ownerOk: core?.owner === buyer.toBase58(),
         replayOk: replayed === serial,
       }
+      if (verified.ownerOk && verified.replayOk)
+        analyticsReceipt("confirm", "draw", intent.requestId)
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         await new Promise((r) => setTimeout(r, 1800))
       if (here()) renderResult(verified, null)

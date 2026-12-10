@@ -26,4 +26,8 @@
 
 `src/i18n/` は表示言語・通貨の選択、翻訳、金額書式とヘッダーの切り替えを扱う。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 
+[src/analytics](../src/analytics) が同意と型付きイベントを管理する。[計測仕様](analytics.md)。
+
+`analytics-frame/` は専用オリジンで計測フレームとその JS を返す。ビルドは `scripts/build-analytics-frame.ts`、タグの共通実装は `src/analytics/frame.ts`。
+
 ブラウザ例外の初期化と送信前のフィルタは `src/instrumentation-client.ts` と `src/client-errors/`、React で捕捉した例外は `src/app/global-error.tsx` が扱う。受信側は `src/app/api/client-errors/route.ts` と `worker/client-errors.ts`。ビルド・登録・調査は [TECHNOLOGY.md](TECHNOLOGY.md#ブラウザ例外の調査) を参照。

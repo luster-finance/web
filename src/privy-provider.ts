@@ -1,4 +1,4 @@
-import { CHAIN, publish } from "./privy"
+import { CHAIN, finishLogin, publish } from "./privy"
 type Actions = {
   login: ReturnType<typeof useLogin>["login"]
   logout: ReturnType<typeof usePrivy>["logout"]
@@ -36,8 +36,14 @@ function Bridge() {
   const { ready, authenticated, user, logout } = usePrivy()
   // Privy reports a cancelled or failed sign-in here (for example an origin not allowed for this app ID).
   const { login } = useLogin({
-    onComplete: () => publish({ error: null }),
-    onError: (error) => publish({ error: error === "exited_auth_flow" ? null : String(error) }),
+    onComplete: ({ wasAlreadyAuthenticated }) => {
+      finishLogin(!wasAlreadyAuthenticated)
+      publish({ error: null })
+    },
+    onError: (error) => {
+      finishLogin(false)
+      publish({ error: error === "exited_auth_flow" ? null : String(error) })
+    },
   })
   const { wallets, ready: walletsReady } = useWallets()
   const signing = useSignTransaction()

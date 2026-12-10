@@ -15,6 +15,10 @@ export const displayTest = base.extend<{
   fxAvailable: [true, { option: true }],
   emptyIndex: [false, { option: true }],
   displayURL: async ({ fxAvailable, emptyIndex }, use) => {
+    if (process.env.DEMO_PREVIEW_URL && !emptyIndex && fxAvailable) {
+      await use(process.env.DEMO_PREVIEW_URL)
+      return
+    }
     const dir = await mkdtemp(join(tmpdir(), "luster-display-"))
     const configPath = join(dir, "test.json")
     const server = createTestHarness({ workers: [{ configPath }] })

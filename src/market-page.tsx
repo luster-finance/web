@@ -103,8 +103,10 @@ export async function MarketPage() {
         </section>
         <section className="pool" aria-labelledby="pool-title">
           <div className="pool-head">
-            <h2 id="pool-title">{copy("Prize pool")}</h2>
-            <p>{copy("Prize values are for demo purposes")}</p>
+            <div>
+              <h2 id="pool-title">{copy("Prize pool")}</h2>
+              <p>{copy("Prize values are for demo purposes")}</p>
+            </div>
             <a
               className="btn btn-secondary small"
               data-locale-path="/trade-demo"

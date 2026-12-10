@@ -139,7 +139,7 @@ button.pull:hover { border-color: var(--primary) }
 .machine-head h1 { margin-bottom: 4px; white-space: nowrap }
 .machine-head > div { min-width: 0 }
 .machine-head #m-left { white-space: nowrap }
-.pool-head p, .tickets small { white-space: nowrap }
+.tickets small { white-space: nowrap }
 .machine-head .ev { flex: none; width: 116px; text-align: right }
 .ev b { display: block; min-block-size: 36px; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .ev span { display: block; font-size: 12px; line-height: 16px }
@@ -169,7 +169,8 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Prize cards (Market pool and Profile coins) */
 .pool { min-width: 0 }
-.pool-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px }
+.pool-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px }
+.pool-head .btn { flex: none }
 .pool-head p { font-size: 13px; color: var(--secondary) }
 .prizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0 }
 .prize { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 12px; text-align: left; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); cursor: pointer; transition: border-color 200ms var(--ease) }

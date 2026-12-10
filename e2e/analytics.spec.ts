@@ -7,11 +7,17 @@ import { Keypair } from "@solana/web3.js"
 import { message } from "../src/i18n/messages"
 import { locales } from "../src/i18n/preferences"
 import { quote } from "../worker/quote"
-import { blockedTagDiagnostic, capture, fakeId, frameOrigin } from "./analytics-capture"
+import {
+  blockedTagDiagnostic,
+  capture,
+  fakeId,
+  frameOrigin,
+  offlineTagId,
+} from "./analytics-capture"
 import { displayTest as test } from "./display-worker"
 import { injectWallet } from "./wallet"
 
-test.use({ tradeDemo: true })
+test.use({ tradeDemo: true, serviceWorkers: "block" })
 const dirty =
   "?lang=en&email=private%40example.invalid&wallet=walletFixtureSecret&utm_source=campaignFixtureSecret#signatureFixtureSecret"
 
@@ -41,13 +47,14 @@ for (const real of [false, true]) {
   }) => {
     test.skip(
       real && !process.env.GA4_TAG_FILE,
-      "Supply a local copy of gtag.js for the synthetic measurement ID",
+      "Supply a local copy of gtag.js for the matching measurement ID",
     )
     if (real && browserName === "chromium") {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send("Network.setCookieControls", { enableThirdPartyCookieRestriction: true })
     }
-    const cap = await capture(page, new URL(displayURL).origin, fakeId, real)
+    const id = real ? offlineTagId : fakeId
+    const cap = await capture(page, new URL(displayURL).origin, id, real)
     await page
       .context()
       .addCookies([{ name: "luster_analytics", value: "granted", url: displayURL }])
@@ -80,6 +87,17 @@ for (const real of [false, true]) {
         return [canReadParent, document.referrer, document.cookie.includes("luster_analytics")]
       }),
     ).toEqual([false, "", false])
+    const cookies = (await page.context().cookies(frameOrigin)).filter((c) =>
+      c.name.startsWith("_ga"),
+    )
+    expect(cookies.map((c) => c.name)).toContain(real ? "_ga" : "_ga_probe")
+    for (const cookie of cookies) {
+      expect(cookie.domain).toBe(new URL(frameOrigin).hostname)
+      expect(cookie.secure).toBe(true)
+      expect(cookie.sameSite).toBe("None")
+      expect(cookie.expires).toBe(-1)
+      if (browserName === "chromium") expect(cookie.partitionKey).toBeTruthy()
+    }
     expect(cap.names.filter((n) => n === "operation_start")).toHaveLength(3)
     expect(cap.names.filter((n) => n === "page_view")).toHaveLength(1)
     expect(cap.names).not.toContain("operation_cancel")
@@ -94,7 +112,7 @@ for (const real of [false, true]) {
     await expect(page.locator(".demo-history li")).toHaveCount(3)
     await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(2)
     expect(cap.names.filter((n) => n === "operation_complete")).toHaveLength(2)
-    expect(cap.tags).toEqual([fakeId, fakeId])
+    expect(cap.tags).toEqual([id, id])
     expect([...cap.leaks, ...cap.unexpected]).toEqual([])
   })
 }
@@ -103,7 +121,12 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
   page,
   displayURL,
 }) => {
-  const cap = await capture(page, new URL(displayURL).origin, fakeId, !!process.env.GA4_TAG_FILE)
+  const cap = await capture(
+    page,
+    new URL(displayURL).origin,
+    offlineTagId,
+    !!process.env.GA4_TAG_FILE,
+  )
   const errors: string[] = []
   page.on("pageerror", (e) => errors.push(e.message))
   page.on("console", (m) => {
@@ -114,7 +137,7 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
   const footer = page.locator("#analytics-preferences")
   await footer.click()
   await expect(page.getByRole("button", { name: "Off", exact: true })).toBeFocused()
-  expect(cap.tags).toEqual([])
+  expect([cap.tags.length, cap.collectRequests]).toEqual([0, 0])
   await page.getByRole("button", { name: "On", exact: true }).click()
   await expect(
     page.locator("[aria-live=polite]").filter({ hasText: "Analytics on." }),
@@ -129,18 +152,31 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
   await expect(page.locator("dialog.sheet.wide")).toBeVisible()
   await expect.poll(() => cap.names.includes("coin_detail_open")).toBe(true)
   await page.getByRole("button", { name: "Close", exact: true }).click()
+  await page.getByRole("link", { name: "Try a demo trade" }).click()
+  await list(page)
+  const listing = ["operation_start/list/demo", "operation_complete/list/demo"]
+  await expect.poll(() => [...cap.operations]).toEqual(listing)
+  expect(cap.names.filter((n) => n === "page_view")).toHaveLength(3)
+  await page.reload()
+  await expect(page.getByRole("button", { name: "Switch to buyer" })).toBeVisible()
+  await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(4)
+  expect(cap.operations).toEqual(listing)
+  await page.goto(displayURL + "/profile" + dirty)
+  await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(5)
   await footer.click()
   await expect(page.getByRole("button", { name: "On", exact: true })).toBeFocused()
   await page.getByRole("button", { name: "Off", exact: true }).click()
   await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(0)
-  const previous = { names: [...cap.names], tags: [...cap.tags] }
+  const previous = [cap.tags.length, cap.collectRequests]
   await page.keyboard.press("Escape")
-  await page.getByRole("link", { name: "Try a demo trade" }).click()
-  await list(page)
+  await page.goto(displayURL + "/trade-demo" + dirty)
+  await page.getByRole("button", { name: "Switch to buyer" }).click()
+  await page.getByRole("button", { name: "Buy now" }).click()
+  await page.getByRole("button", { name: "Confirm purchase" }).click()
   await page.reload()
-  await expect(page.getByRole("button", { name: "Switch to buyer" })).toBeVisible()
-  expect({ names: cap.names, tags: cap.tags }).toEqual(previous)
-  expect(cap.names.filter((n) => n === "page_view")).toHaveLength(2)
+  await expect(page.locator(".demo-history li")).toHaveCount(3)
+  expect([cap.tags.length, cap.collectRequests]).toEqual(previous)
+  expect(cap.operations).toEqual(listing)
   expect([...cap.leaks, ...cap.unexpected, ...errors]).toEqual([])
 })
 
@@ -323,7 +359,9 @@ test("withdrawing despite a blocked cookie write stops both tabs through reload"
   const other = await context.newPage()
   const pages = [page, other]
   const caps = await Promise.all(
-    pages.map((p) => capture(p, new URL(displayURL).origin, fakeId, !!process.env.GA4_TAG_FILE)),
+    pages.map((p) =>
+      capture(p, new URL(displayURL).origin, offlineTagId, !!process.env.GA4_TAG_FILE),
+    ),
   )
   const frame = (p: Page) => p.locator('iframe[title="Analytics"]')
   const footer = (p: Page) => p.locator("#analytics-preferences")

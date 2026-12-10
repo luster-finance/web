@@ -13,7 +13,9 @@
 
 ## Screenshots
 
-<!-- For any visible UI change, embed actual before and after screenshots in the PR body, side by side in the table below. Omit this section only when there is no visible UI change. -->
+<!-- For any visible UI change, embed actual before and after screenshots in the PR body, side by side in the table below.
+When editing the PR body directly on GitHub, omit this section only when there is no visible UI change.
+When using create-pr for a change with no visible UI impact, keep the Screenshots heading and replace the table with "N/A: No visible UI change." -->
 
 | Before | After |
 | ------ | ----- |

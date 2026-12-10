@@ -3,16 +3,8 @@ import { useEffect } from "react"
 
 import { mountWalletControls } from "#wallet-controls"
 
-import type { ShopPageProps } from "./routes"
-export function LiveControls({
-  path,
-  cluster,
-  series,
-  suffix,
-}: ShopPageProps & { suffix: string }) {
-  useEffect(
-    () => mountWalletControls({ path, cluster, series, suffix }),
-    [path, cluster, series, suffix],
-  )
+import type { PageId } from "./routes"
+export function LiveControls({ page }: { page: PageId | null }) {
+  useEffect(() => mountWalletControls(page), [page])
   return null
 }

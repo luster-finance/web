@@ -1,5 +1,7 @@
 # Gacha redesign (LUS-41)
 
+> **Superseded in part by LUS-46 (2026-12-10).** The site is now two pages, Market (`/`) and Profile (`/profile`). The machine described here lives on Market; `/draw`, `/pay`, `/coins`, `/portfolio` and `/activity` redirect (see the README). The analysis and the contract notes below still apply.
+
 Status: spec for the first implementation PR. Scope is the web app's draw and pay flows. Contract changes are
 listed in [section 9](#9-contract-changes-needed) and are not part of this work.
 

@@ -1,8 +1,11 @@
-import { shopRoute, metadataFor, type Query } from "../shop-route"
+import { MarketPage } from "../market-page"
+import { metadataFor } from "../routes"
+import { Site } from "../site"
+
 export const metadata = metadataFor("/")
-export default async function Page({ searchParams }: { searchParams: Query }) {
+export default function Page() {
   return (
-    <>
+    <Site path="/">
       <script type="application/ld+json">
         {JSON.stringify({
           "@context": "https://schema.org",
@@ -12,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Query }) {
           inLanguage: "en",
         })}
       </script>
-      {await shopRoute("/", searchParams)}
-    </>
+      <MarketPage />
+    </Site>
   )
 }

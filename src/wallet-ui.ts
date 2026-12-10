@@ -29,14 +29,6 @@ export function supported(wallet: Wallet, chain: Chain): wallet is SigningWallet
   )
 }
 
-export interface Slots {
-  href: (path: string) => string
-  machine: HTMLElement | null
-  mine: HTMLElement | null
-  lineup: HTMLElement | null
-  ledger: HTMLElement | null
-  coin: HTMLElement | null
-}
 export interface Notice {
   text: string
   tone?: string

@@ -1,6 +1,6 @@
 # Luster Web
 
-Solana Devnet のコインガチャと円建てチケットを `testnet.luster.finance` で提供する。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
+Solana Devnet のコインガチャと円建てチケットを `testnet.luster.finance` で提供する。ページは Market（`/`）と Profile（`/profile`）の 2 つ。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
 
 ## 開発と確認
 
@@ -8,7 +8,7 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 - `bun run dev` で開発サーバーを起動する。`bun run format` で整形し、変更後に `bun run check` を通す。
 - pre-commit は format、lint、typecheck を順に実行し、pre-push は単体テストを実行する。フックの再設定は `bun run prepare`。
 - ページと API の変更はローカルの Workers で確認する。`bun run deploy:dry` で配布物を作り、`bun run start` で開く。Chromium の確認手順は [README](README.md#commands) にある。
-- ウォレットの署名・再試行・受領記録を変えたらローカル validator で確認する。共有 Devnet の抽選や本番へのデプロイは明示依頼がある場合だけ実行する。
+- ウォレットの署名・再試行・受領記録を変えたら単体テストと Devnet 用の Playwright テスト（`v3-draw.devnet`・`pay.devnet`）で確認する。共有 Devnet の抽選や本番へのデプロイは明示依頼がある場合だけ実行する。
 
 ## ソースと文書の更新
 

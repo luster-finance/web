@@ -266,7 +266,11 @@ export function mountLivePaid(
         "div",
         { className: "quote", role: "alert" },
         h("p", { className: "warn" }, offerError),
-        h("button", { type: "button", className: "ghost", onclick: requote }, "Quote again"),
+        h(
+          "button",
+          { type: "button", className: "btn btn-secondary small", onclick: requote },
+          "Quote again",
+        ),
       )
     if (!offer)
       return h(
@@ -293,7 +297,11 @@ export function mountLivePaid(
       d.source === "mock"
         ? h("p", { className: "mock" }, "Mock prices (not real CoinGecko data).")
         : "",
-      h("p", { className: "eyebrow" }, `One ¥${d.ticketJpy.toLocaleString("en-US")} ticket`),
+      h(
+        "p",
+        { className: "quote-label" },
+        `One ¥${d.ticketJpy.toLocaleString("en-US")} ticket costs`,
+      ),
       h("p", { className: "pay-amount" }, h("b", {}, d.amountText), " ", d.token.symbol),
       h(
         "dl",
@@ -442,7 +450,7 @@ export function mountLivePaid(
     const label = store.intent?.sig
       ? "Retry the same draw"
       : `Pay ${offer.display.amountText} ${t.symbol} and draw`
-    box.append(action(label, pay, "primary btn-draw", lacking))
+    box.append(action(label, pay, "btn btn-primary btn-draw", lacking))
     if (store.intent?.sig)
       box.append(ext(explorer(cluster, "tx", store.intent.sig), "View the sent transaction"))
     return box
@@ -452,7 +460,11 @@ export function mountLivePaid(
     if (setupError)
       return slots.machine.replaceChildren(
         h("p", { className: "warn" }, setupError),
-        h("button", { type: "button", className: "ghost", onclick: load }, "Reload"),
+        h(
+          "button",
+          { type: "button", className: "btn btn-secondary small", onclick: load },
+          "Reload",
+        ),
       )
     if (!setup) return slots.machine.replaceChildren(h("p", { className: "muted" }, "Loading…"))
     const problems = setup.problems.length
@@ -517,12 +529,12 @@ export function mountLivePaid(
       h(
         "div",
         {},
-        h("p", { className: "eyebrow" }, `PAID TICKET · NFT ${nftLabel(item.serial)}`),
+        h("p", { className: "quote-label" }, `Paid ticket · NFT ${nftLabel(item.serial)}`),
         h("h3", {}, item.name),
         h(
           "p",
           {},
-          `Serial ${nftLabel(item.serial)} of ${item.design!.name} arrived in this wallet as a Metaplex Core NFT. Payment and draw settled in one transaction.`,
+          `${item.design!.name}, minted to this wallet. Payment and draw settled in one transaction.`,
         ),
         h(
           "dl",
@@ -601,7 +613,7 @@ export function mountLivePaid(
   function renderMine() {
     if (!account)
       return slots.mine.replaceChildren(
-        h("p", { className: "muted" }, "Connect a wallet to see the NFTs drawn with this ticket."),
+        h("p", { className: "muted" }, "Connect a wallet to see them."),
       )
     if (mine === null)
       return slots.mine.replaceChildren(h("p", { className: "muted" }, "Loading records…"))
@@ -636,7 +648,12 @@ export function mountLivePaid(
     )
   }
 
-  function action(label: string, run: () => void | Promise<unknown>, cls = "", disabled = false) {
+  function action(
+    label: string,
+    run: () => void | Promise<unknown>,
+    cls = "btn btn-secondary",
+    disabled = false,
+  ) {
     return h(
       "button",
       {

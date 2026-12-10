@@ -106,7 +106,7 @@ for (const width of [1440, 390, 360]) {
       expect(
         await label.evaluate((el) => {
           const text = document.createRange()
-          text.selectNodeContents(el)
+          text.selectNodeContents(el.querySelector("[data-copy]") ?? el)
           const lines = Array.from(text.getClientRects())
           const box = el.getBoundingClientRect()
           return lines.length === 1 && lines[0].left >= box.left && lines[0].right <= box.right

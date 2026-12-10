@@ -32,11 +32,11 @@ describe("routes", () => {
   test("each page has its own title, description and canonical URL; unknown paths are not indexed", () => {
     const market = metadataFor("/"),
       profile = metadataFor("/profile")
-    expect(market.alternates?.canonical).toBe("https://testnet.luster.finance/")
-    expect(profile.alternates?.canonical).toBe("https://testnet.luster.finance/profile")
+    expect(market.alternates?.canonical).toBe("https://testnet.luster.finance/?lang=en")
+    expect(profile.alternates?.canonical).toBe("https://testnet.luster.finance/profile?lang=en")
     expect(market.title).not.toBe(profile.title)
     expect(market.description).not.toBe(profile.description)
-    expect(market.openGraph.url).toBe("https://testnet.luster.finance/")
+    expect(market.openGraph.url).toBe("https://testnet.luster.finance/?lang=en")
     expect(market.robots.index).toBe(true)
     expect(metadataFor(null).robots.index).toBe(false)
     expect(metadataFor(null).alternates).toBeUndefined()

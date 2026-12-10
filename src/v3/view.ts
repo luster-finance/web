@@ -12,8 +12,7 @@ export function indexTime(index: IndexStatus) {
     const ageMs = index.ageMs == null ? null : index.ageMs + Math.max(0, Date.now() - receivedAt)
     const state = freshness({ ...index, ageMs })
     time.className = "fresh " + state.tone
-    time.title = state.text
-    time.replaceChildren(h("span", {}, state.label))
+    time.replaceChildren(h("span", { title: state.text }, state.label))
     if (index.indexedAt) {
       time.dateTime = new Date(index.indexedAt).toISOString()
       setTimeout(

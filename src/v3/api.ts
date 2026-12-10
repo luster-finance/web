@@ -70,7 +70,7 @@ const reason = (error: string) =>
         ? "RPC timeout"
         : /no transaction for/i.test(error)
           ? "a transaction the RPC could not return was skipped"
-          : String(error).slice(0, 60)
+          : "RPC error"
 
 // Index freshness in words, so pages never present stale data as current.
 export function freshness(index: IndexStatus) {

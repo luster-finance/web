@@ -28,8 +28,9 @@ test("the site is Market and Profile, and retired addresses redirect to them", a
   }
   const sitemap = await (await request.get("/sitemap.xml")).text()
   expect(sitemap.match(/<loc>[^<]+<\/loc>/g)).toEqual([
-    `<loc>${ORIGIN}/</loc>`,
-    `<loc>${ORIGIN}/profile</loc>`,
+    ...["/", "/profile"].flatMap((path) =>
+      ["en", "ja", "zh-CN", "ko"].map((lang) => `<loc>${ORIGIN}${path}?lang=${lang}</loc>`),
+    ),
   ])
   await page.goto("/")
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
@@ -75,6 +76,9 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   page,
   request,
 }) => {
+  await page
+    .context()
+    .addCookies([{ name: "luster_currency", value: "JPY", url: (await request.get("/")).url() }])
   await page.goto("/?signer=injected")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coin gacha")
   await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
@@ -178,6 +182,9 @@ test("a cold or stale index stays read-only on Market and shows the next success
   await expect(page.locator("#m-left")).toHaveText("1 of 100 coins left")
   await page.clock.fastForward(300_000)
   await expect(page.locator("#m-fresh")).toHaveText("Last indexed 5 min ago")
+  await page.locator(".pref-trigger").click()
+  await page.locator('#pref-panel [lang="ja"]').click()
+  await expect(page.locator("#m-fresh")).toHaveText("最終取得：5分前")
   expect(writes).toEqual([])
 })
 
@@ -250,49 +257,53 @@ test("Profile asks a signed-out visitor to sign in", async ({ page }) => {
   await expect(page.getByText("Sign in to see your pulls")).toBeVisible()
 })
 
-test("a connected Profile retries a cold holdings read without claiming the wallet is empty", async ({
-  page,
-}) => {
-  const wallet = Keypair.generate()
-  await injectWallet(page, wallet, {
-    beforeSign: () => {
-      throw new Error("Unexpected signature request")
-    },
+for (const [locale, unavailable, empty] of [
+  ["en", "The index has no successful snapshot yet.", "No coins in this snapshot"],
+  ["ja", "在庫情報をまだ取得できていません。", "この取得時点で保有コインはありません"],
+  ["zh-CN", "尚未成功获取库存快照。", "此次快照中没有持有的硬币"],
+  ["ko", "아직 재고 정보를 가져오지 못했습니다.", "이 조회 시점에는 보유한 코인이 없습니다"],
+])
+  test(`a connected Profile retries a cold holdings read in ${locale}`, async ({ page }) => {
+    const wallet = Keypair.generate()
+    await injectWallet(page, wallet, {
+      beforeSign: () => {
+        throw new Error("Unexpected signature request")
+      },
+    })
+    let failed = true
+    const methods: string[] = []
+    await page.route("**/api/v3/inventory?**", (route) => {
+      expect(new URL(route.request().url()).searchParams.get("owner")).toBe(
+        wallet.publicKey.toBase58(),
+      )
+      methods.push(route.request().method())
+      return failed
+        ? route.fulfill({
+            status: 503,
+            json: {
+              error: "The index has no successful snapshot yet.",
+              code: "unavailable",
+              index: { indexedAt: null, lastError: "RPC HTTP 403" },
+            },
+          })
+        : route.fulfill({
+            json: {
+              total: 0,
+              pages: 1,
+              items: [],
+              index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0 },
+            },
+          })
+    })
+    await page.goto("/profile?signer=injected&lang=" + locale)
+    await page.locator("#p-wallet").getByRole("button").click()
+    await expect(page.locator("#p-coins")).toContainText(unavailable)
+    await expect(page.locator("#p-coins")).not.toContainText(empty)
+    failed = false
+    await page.locator("#p-coins").getByRole("button").click()
+    await expect(page.locator("#p-coins")).toContainText(empty)
+    expect(methods).toEqual(["GET", "GET"])
   })
-  let failed = true
-  const methods: string[] = []
-  await page.route("**/api/v3/inventory?**", (route) => {
-    expect(new URL(route.request().url()).searchParams.get("owner")).toBe(
-      wallet.publicKey.toBase58(),
-    )
-    methods.push(route.request().method())
-    return failed
-      ? route.fulfill({
-          status: 503,
-          json: {
-            error: "The index has no successful snapshot yet.",
-            code: "unavailable",
-            index: { indexedAt: null, lastError: "RPC HTTP 403" },
-          },
-        })
-      : route.fulfill({
-          json: {
-            total: 0,
-            pages: 1,
-            items: [],
-            index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0 },
-          },
-        })
-  })
-  await page.goto("/profile?signer=injected")
-  await page.locator("#p-wallet").getByRole("button", { name: "Sign in" }).click()
-  await expect(page.locator("#p-coins")).toContainText("The index has no successful snapshot yet.")
-  await expect(page.locator("#p-coins")).not.toContainText("No coins")
-  failed = false
-  await page.locator("#p-coins").getByRole("button", { name: "Try again" }).click()
-  await expect(page.locator("#p-coins")).toContainText("No coins in this snapshot")
-  expect(methods).toEqual(["GET", "GET"])
-})
 
 test("both pages expose their main heading and canonical URL before JavaScript runs", async ({
   browser,
@@ -307,7 +318,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
       await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/)
       await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
         "href",
-        ORIGIN + path,
+        ORIGIN + path + "?lang=en",
       )
     }
     // The prize pool is in the first HTML, with its images' dimensions.

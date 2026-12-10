@@ -4,6 +4,8 @@ import { getWallets } from "@wallet-standard/app"
 
 import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
 import { errorDetails } from "./errors"
+import { display, displayYen } from "./i18n/browser"
+import { receiptAmount } from "./i18n/messages"
 import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./nft.ts"
 import {
   payConfig,
@@ -297,11 +299,7 @@ export function mountLivePaid(
       d.source === "mock"
         ? h("p", { className: "mock" }, "Mock prices (not real CoinGecko data).")
         : "",
-      h(
-        "p",
-        { className: "quote-label" },
-        `One ¥${d.ticketJpy.toLocaleString("en-US")} ticket costs`,
-      ),
+      h("p", { className: "quote-label" }, `One ${displayYen(d.ticketJpy)} ticket costs`),
       h("p", { className: "pay-amount" }, h("b", {}, d.amountText), " ", d.token.symbol),
       h(
         "dl",
@@ -486,13 +484,7 @@ export function mountLivePaid(
     )
     if (notice?.tone) status.dataset.tone = notice.tone
     const left = inventory
-      ? h(
-          "p",
-          { className: "stock" },
-          "Paid stock ",
-          h("b", {}, String(inventory.remaining)),
-          ` of ${inventory.total}`,
-        )
+      ? h("p", { className: "stock" }, `Paid stock ${inventory.remaining} of ${inventory.total}`)
       : ""
     slots.machine.replaceChildren(
       problems,
@@ -546,8 +538,7 @@ export function mountLivePaid(
             h(
               "dd",
               {},
-              `${item.amountText} ${item.symbol}` +
-                (item.ticketJpy ? ` (¥${item.ticketJpy.toLocaleString("en-US")} ticket)` : ""),
+              receiptAmount(`${item.amountText} ${item.symbol}`, item.ticketJpy, display()),
             ),
           ),
           h(
@@ -635,7 +626,7 @@ export function mountLivePaid(
                   "span",
                   { className: "what" },
                   h("b", {}, item.design?.name ?? ""),
-                  h("small", {}, `Paid ${item.amountText} ${item.symbol}`),
+                  h("small", {}, "Paid", ` ${item.amountText} ${item.symbol}`),
                 ),
                 ext(explorer(cluster, "address", item.asset), "NFT"),
                 sigOf(item.asset)
@@ -858,11 +849,13 @@ export function mountLivePaid(
   const onWallets = () => {
     if (!busy && !account) render()
   }
+  document.addEventListener("luster-display", render)
   const offRegister = registry?.on("register", onWallets)
   const offUnregister = registry?.on("unregister", onWallets)
   render()
   void load()
   return () => {
+    document.removeEventListener("luster-display", render)
     offRegister?.()
     offUnregister?.()
     disposed = true

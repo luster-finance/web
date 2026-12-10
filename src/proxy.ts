@@ -1,4 +1,5 @@
 import { missingEndpoint } from "../worker/index"
+import { locales } from "./i18n/preferences"
 import { redirectTarget } from "./routes"
 
 // Static-site deep links accepted GET and HEAD. API methods retain their JSON error contract.
@@ -15,6 +16,8 @@ export function proxy(request: Request) {
   if (target) {
     const to = new URL(target, url)
     const signer = url.searchParams.get("signer")
+    const locale = locales.find((l) => l === url.searchParams.get("lang"))
+    if (locale) to.searchParams.set("lang", locale)
     if (signer) to.searchParams.set("signer", signer)
     return new Response(null, {
       status: 301,

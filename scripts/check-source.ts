@@ -26,6 +26,7 @@ for (const path of paths.filter(Boolean)) {
       "",
     )
     .replace("https://litellm.example.com/v1", "")
+    .replace("model: opencode-go/deepseek-v4.1-flash", "")
     .replace(/supportedTransactionVersions: \["legacy", 0\]/g, "")
   if (generation.test(path) || generation.test(localNames)) {
     console.error(`Use the feature's current name in ${path}`)

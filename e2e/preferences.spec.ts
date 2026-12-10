@@ -166,9 +166,9 @@ displayTest(
     await expect(euro).toBeEnabled()
     await euro.click()
     await page.keyboard.press("Escape")
-    await expect(page.locator("#m-action button")).toHaveText("トークンで €2.50 支払う")
+    await expect(page.locator("#m-action button")).toHaveText("€2.50をトークンで支払う")
     await page.locator("#m-action button").click()
-    await expect(dialog.locator(".stock")).toHaveText("有料抽選の残り 7 / 32 回")
+    await expect(dialog.locator(".stock")).toHaveText("有料抽選は残り7回（全32回）")
     const price = "€2.50"
     await expect(dialog.locator("h2")).toContainText(price)
     await expect(dialog.locator(".quote-label")).toHaveText(`チケット1枚（${price}）の支払額`)
@@ -238,6 +238,35 @@ displayTest(
     }
   },
 )
+
+test("each Japanese chart range keeps space around its full label", async ({ page }) => {
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto("/?coin=79&lang=ja")
+    const chart = page.getByRole("figure")
+    await expect(chart.locator(".chart-ranges button")).toHaveText(["7日", "30日", "全期間"])
+    await page.evaluate(() => document.fonts.ready)
+    for (const button of await chart.locator(".chart-ranges button").all()) {
+      await button.click()
+      await expect(button).toHaveAttribute("aria-pressed", "true")
+      const layout = await button.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const text = document.createRange()
+        text.selectNodeContents(el)
+        const label = text.getBoundingClientRect()
+        const group = el.closest(".chart-ranges")!
+        return {
+          padding: Math.min(label.left - box.left, box.right - label.right),
+          lines: text.getClientRects().length,
+          fits: group.scrollWidth === group.clientWidth,
+        }
+      })
+      expect(layout.padding).toBeGreaterThanOrEqual(12)
+      expect(layout.lines).toBe(1)
+      expect(layout.fits).toBe(true)
+    }
+  }
+})
 
 test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
   for (const width of [360, 390]) {

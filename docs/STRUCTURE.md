@@ -5,6 +5,7 @@
 | [src/app](../src/app)                                                                          | vinext App Router のページ、HTML レイアウト、API ルート                                         |
 | [src/site.tsx](../src/site.tsx)                                                                | 全ページ共通のヘッダー・フッター・ナビゲーション                                                |
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx) | Market（`/`）と Profile（`/profile`）のサーバー描画。後から届く値の枠（`.sk`）を最終寸法で出す  |
+| [src/app/trade-demo](../src/app/trade-demo)                                                    | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                     |
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                             | 2 ページの定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                          |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)             | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                             |
 | [src/wallet-controls.ts](../src/wallet-controls.ts)                                            | ヘッダーのアカウント表示、ページごとのクライアントモジュールの読み込み                          |

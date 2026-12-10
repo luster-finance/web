@@ -1,6 +1,6 @@
 # Luster Web
 
-Solana Devnet のコインガチャと円建てチケットを `testnet.luster.finance` で提供する。ページは Market（`/`）と Profile（`/profile`）の 2 つ。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
+Solana Devnet のコインガチャと円建てチケットを `testnet.luster.finance` で提供する。Market（`/`）と Profile（`/profile`）に加え、タブ内で売買を試せるデモ（`/trade-demo`）がある。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
 
 ## 開発と確認
 

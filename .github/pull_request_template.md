@@ -24,7 +24,7 @@
 
 ## Testing
 
-<!-- List the local steps, commands, and results so a reviewer can repeat them. For page or API changes, check the local Workers build. For signing, retries, or receipts, record the unit and Devnet Playwright results. -->
+<!-- List the local steps, commands, and results so a reviewer can repeat them. For page or API changes, check the local Workers build. For signing, retries, or receipts, record the unit test results. Run the Devnet Playwright suites only when explicitly requested, using a dedicated test key. Record the results or why you skipped them. -->
 
 - [ ] I tested the change locally.
 - [ ] I added or updated automated tests, or explained why none were needed.

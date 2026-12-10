@@ -11,19 +11,25 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { createServer, request as forward, type ServerResponse } from "node:http"
 import type { AddressInfo } from "node:net"
 
+import { getCreateCollectionV2InstructionDataSerializer } from "@metaplex-foundation/mpl-core"
+import { publicKey } from "@metaplex-foundation/umi"
 import { expect, test, type Browser, type Locator, type Page, type Route } from "@playwright/test"
 import {
   ComputeBudgetProgram,
   Connection,
   Keypair,
   PublicKey,
+  SystemProgram,
   Transaction,
+  TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js"
 
-import { marketplace } from "../src/contracts/marketplace.ts"
+import { coreProgram, marketplace } from "../src/contracts/marketplace.ts"
 import { asset } from "../src/inventory/v3.ts"
 import { split } from "../src/market/fees.ts"
+import { tokens } from "../src/pay/tokens.ts"
+import type { Inventory } from "../src/v3/types"
 import { decodeAsset } from "../worker/v3/decode.ts"
 import { loadShifts } from "./shifts.ts"
 import { injectWallet } from "./wallet.ts"
@@ -188,6 +194,107 @@ test("Market and Profile read the indexer and follow the live feed", async () =>
     "Offers",
     "Activity",
   ])
+})
+
+test("a deep-linked coin updates when its machine publishes a delayed SPL value", async ({
+  page,
+}) => {
+  const serial = state.wallets.seller.serials[0]
+  const inventory = Promise.withResolvers<void>()
+  await page.route("**/api/live/stream*", (route) => route.fulfill({ status: 204 }))
+  await page.route("**/api/v3/inventory?**", async (route) => {
+    const response = await route.fetch()
+    const data: Inventory = await response.json()
+    const machine = data.index.machine!
+    const usdc = tokens.find((token) => token.id === "usdc")!
+    machine.ticket = { mint: usdc.mint, amount: "1000000" }
+    machine.decimals = 6
+    machine.prizes.find((prize) => prize.serial === serial)!.declared = "4250000"
+    await inventory.promise
+    await route.fulfill({ response, json: data })
+  })
+  await page.goto(`/?coin=${serial}`)
+  const price = coinSheet(page, serial).locator(".coin-price")
+  await expect(price).toHaveText("Not setgacha value")
+  inventory.resolve()
+  await expect(price).toHaveText("4.25 USDCgacha value")
+})
+
+test("two tabs keep one offer signature and both show its original receipt on recovery", async ({
+  browser,
+}) => {
+  const serial = state.wallets.seller.serials[0]
+  const context = await browser.newContext()
+  const first = await context.newPage()
+  const other = await context.newPage()
+  const signing = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let signatures = 0
+  await injectWallet(first, buyer, {
+    beforeSign: async () => {
+      signatures++
+      signing.resolve()
+      await release.promise
+    },
+  })
+  await injectWallet(other, buyer, {
+    beforeSign: () => {
+      throw new Error("Unexpected second signature request")
+    },
+  })
+  await context.route("**/api/live/stream*", (route) => route.fulfill({ status: 204 }))
+  const order = async (page: Page, price: string) => {
+    const sheet = await openCoin(page, serial)
+    await sheet.getByRole("button", { name: "Make offer" }).click()
+    const dialog = trade(page, "Make offer")
+    await dialog.getByRole("textbox").fill(price)
+    return dialog
+  }
+  try {
+    const original = await order(first, "0.2")
+    const competing = await order(other, "0.4")
+    let offline = true
+    await first.route(state.rpc + "/**", async (route) => {
+      const req = route.request().postDataJSON()
+      if (offline && req.method === "getSignatureStatuses") return route.abort()
+      if (offline && req.method === "getBlockHeight")
+        return route.fulfill({ json: { jsonrpc: "2.0", id: req.id, result: 999999999 } })
+      await route.continue()
+    })
+    await original.getByRole("button", { name: "Offer 0.2 SOL" }).click()
+    await signing.promise
+    await competing.getByRole("button", { name: "Offer 0.4 SOL" }).click()
+    await expect(competing.getByRole("alert")).toContainText("being submitted in another tab")
+    release.resolve()
+    await expect(original.getByRole("button", { name: "Check transaction" })).toBeEnabled()
+    // A reloaded tab reads the durable receipt; the still-open tab can recheck the exact same signature.
+    const reopened = await order(other, "0.4")
+    await reopened.getByRole("button", { name: "Offer 0.4 SOL" }).click()
+    await expect(reopened.getByRole("heading", { name: "Offer of 0.2 SOL placed" })).toBeVisible()
+    const tx = await reopened.getByRole("link", { name: "View transaction" }).getAttribute("href")
+    await reopened.getByRole("button", { name: "Done" }).click()
+    offline = false
+    await original.getByRole("button", { name: "Check transaction" }).click()
+    await expect(original.getByRole("heading", { name: "Offer of 0.2 SOL placed" })).toBeVisible()
+    await expect(original.getByRole("link", { name: "View transaction" })).toHaveAttribute(
+      "href",
+      tx!,
+    )
+    await original.getByRole("button", { name: "Done" }).click()
+    const sheet = coinSheet(first, serial)
+    await sheet.getByRole("tab", { name: "Offers" }).click()
+    await expect(sheet.getByRole("tabpanel")).toContainText("0.2 SOL · yours")
+    const { offers } = await (await first.request.get("/api/market/coins/" + serial)).json()
+    expect(offers).toHaveLength(1)
+    expect(signatures).toBe(1)
+    await submit(
+      buyer,
+      await client().cancelOffer(buyer.publicKey, buyer.publicKey, BigInt(offers[0].nonce)),
+    )
+  } finally {
+    release.resolve()
+    await context.close()
+  }
 })
 
 test("a new draw requires a fresh inventory read before asking for a signature", async ({
@@ -597,7 +704,66 @@ test("while trading is paused the seller still delists and the bidder still canc
     buyer,
     await client().makeOffer(buyer.publicKey, coinAt(3).asset, 78n, 200_000_000n, expiry),
   )
+  // Feed the browser an actual Core collection with a 100% royalty. The indexed Edition
+  // collection has no royalty; only the read-side quote changes, and withdrawals still settle on chain.
+  const royaltyCollection = Keypair.generate()
+  await sendAndConfirmTransaction(
+    connection,
+    new Transaction().add(
+      new TransactionInstruction({
+        programId: coreProgram,
+        keys: [
+          { pubkey: royaltyCollection.publicKey, isSigner: true, isWritable: true },
+          { pubkey: seller.publicKey, isSigner: false, isWritable: false },
+          { pubkey: seller.publicKey, isSigner: true, isWritable: true },
+          { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+        ],
+        data: Buffer.from(
+          getCreateCollectionV2InstructionDataSerializer().serialize({
+            name: "Local royalty fixture",
+            uri: "",
+            plugins: [
+              {
+                plugin: {
+                  __kind: "Royalties",
+                  fields: [
+                    {
+                      basisPoints: 10000,
+                      creators: [
+                        { address: publicKey(seller.publicKey.toBase58()), percentage: 100 },
+                      ],
+                      ruleSet: { __kind: "None" },
+                    },
+                  ],
+                },
+                authority: null,
+              },
+            ],
+          }),
+        ),
+      }),
+    ),
+    [seller, royaltyCollection],
+    { commitment: "confirmed" },
+  )
+  const royaltyRead = async (route: Route) => {
+    const req = route.request().postDataJSON()
+    if (req.method !== "getMultipleAccounts" || req.params[0][1] !== state.collection)
+      return route.continue()
+    req.params[0][1] = royaltyCollection.publicKey.toBase58()
+    await route.fulfill({ response: await route.fetch({ postData: req }) })
+  }
+  await sellerPage.route(state.rpc + "/**", royaltyRead)
   try {
+    const sheet = await openCoin(sellerPage, fourth)
+    await sheet.getByRole("button", { name: "Edit price" }).click()
+    const edit = trade(sellerPage, "Edit price")
+    await expect(edit.getByRole("alert")).toHaveText("Fee and royalty exceed the price")
+    await expect(edit.getByRole("button", { name: /Update to/ })).toBeDisabled()
+    await edit.getByRole("textbox").fill("0.000000001")
+    await expect(edit.locator(".trade-total")).toHaveText("You receive0 SOL")
+    await expect(edit.getByRole("button", { name: /Update to/ })).toBeEnabled()
+    await edit.getByRole("button", { name: "Close" }).click()
     await policy({ paused: true })
     // The indexer drops paused orders from its public lists; the wallet's own orders are still on Profile.
     await profile(sellerPage, "Listings")
@@ -633,6 +799,7 @@ test("while trading is paused the seller still delists and the bidder still canc
     await dialog.getByRole("button", { name: "Done" }).click()
     await expect(made).toHaveCount(0)
   } finally {
+    await sellerPage.unroute(state.rpc + "/**", royaltyRead)
     await policy({})
   }
 })

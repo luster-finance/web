@@ -48,6 +48,8 @@ CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=http://127.0.0.1:19059 MARKETPLA
 BASE_URL=http://127.0.0.1:5180 bun run test:e2e:market
 ```
 
+If a fixture stops abruptly, its state file can survive. Inspect only the process ID and loopback endpoints with `jq '{pid, rpc, indexer}' .local/localnet.json`. Check the recorded process with `ps -p <pid>` and both recorded ports with `lsof -nP -iTCP:<port> -sTCP:LISTEN`. Older state files omit the process ID. Once the previous fixture and its services have stopped, move its state file into a private backup directory before restarting. To start independently while another fixture is active or its ownership is unclear, choose two unused ports and a new state path, for example `LOCALNET_STATE="$(mktemp -d)/localnet.json"`. Export the same state path for Playwright along with the new URLs.
+
 `e2e/market.localnet.spec.ts` lists, buys, offers, accepts, reprices, delists and cancels through the page with two test wallets, checks the lamports that moved, the live update on a second page, the resume after a dropped feed and layout shift with trading on. It never talks to Devnet. Run it against a build (`VITE_SOLANA_RPC=… bun run build`, then `bun run start` with the same settings) for the layout-shift check: the unbundled dev server is too slow under its throttling. For flags-off local testing, omit the marketplace and indexer settings, retain both loopback RPC overrides, and use a fresh local D1 database. The fallback index reads from the Worker’s V3_RPC_URLS.
 
 ![Coin detail before and after](docs/screenshots/lus-49/desktop-detail-buyer-before-after.webp)

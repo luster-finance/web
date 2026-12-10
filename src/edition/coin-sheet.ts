@@ -6,7 +6,7 @@
 // proof, activity) and the market (listing, offers, sales) arrive into placeholders of the final size. With the
 // indexer configured the sheet follows the live feed: a sale, a listing or an offer shows without a reload.
 import { designOf, prizeOf } from "../gacha/prizes.ts"
-import { publishedValue } from "../gacha/values.ts"
+import { onPublishedValues, publishedValue } from "../gacha/values.ts"
 import { display, displayYen as yen, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
@@ -57,6 +57,7 @@ export function openCoin(
   let selected = serial
   let refresh = () => {}
   let repaint = () => {}
+  let repaintPrice = () => {}
   const info = h("div", { className: "coin-info" })
   const chips = Array.from({ length: 10 }, (_, i) => {
     const n = first + i
@@ -297,25 +298,10 @@ export function openCoin(
       )
     }
 
-    // Who holds the coin, what it costs and what the visitor can do with it. Called on every answer and on
-    // every change of the live feed, so it replaces content in place and never resets the tab or the chart.
-    function paint() {
+    repaintPrice = () => {
       if (!detail || detailError) return
-      const wallet = me()
-      const listing = market?.listing ?? null
-      const own = !!listing && listing.seller === wallet
-      // A listing past its expiry cannot be bought; its coin waits in escrow for the seller to delist it.
+      const listing = market?.listing
       const open = listing && !listing.expired ? listing : null
-      const state = listing?.expired
-        ? { tone: "warn", text: own ? "Your listing expired" : "Listing expired" }
-        : listing
-          ? {
-              tone: own ? "mine" : "ok",
-              text: own ? "Your listing" : `Listed by ${short(listing.seller)}`,
-            }
-          : holder(detail.asset, wallet)
-      status.className = "chip-status " + state.tone
-      setText(status, state.text)
       const last = market?.sales[0]
       price.replaceChildren(
         ...(open
@@ -339,6 +325,27 @@ export function openCoin(
                 ? [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]
                 : [h("b", { ariaLabel: "Price unavailable" }, "—")]),
       )
+    }
+    // Who holds the coin, what it costs and what the visitor can do with it. Called on every answer and on
+    // every change of the live feed, so it replaces content in place and never resets the tab or the chart.
+    function paint() {
+      if (!detail || detailError) return
+      const wallet = me()
+      const listing = market?.listing ?? null
+      const own = !!listing && listing.seller === wallet
+      // A listing past its expiry cannot be bought; its coin waits in escrow for the seller to delist it.
+      const open = listing && !listing.expired ? listing : null
+      const state = listing?.expired
+        ? { tone: "warn", text: own ? "Your listing expired" : "Listing expired" }
+        : listing
+          ? {
+              tone: own ? "mine" : "ok",
+              text: own ? "Your listing" : `Listed by ${short(listing.seller)}`,
+            }
+          : holder(detail.asset, wallet)
+      status.className = "chip-status " + state.tone
+      setText(status, state.text)
+      repaintPrice()
       const button = (label: string, onclick: (() => void) | null, primary = false) =>
         h(
           "button",
@@ -554,6 +561,7 @@ export function openCoin(
   })
   // Signing in or switching wallets changes what the visitor may do with the coin.
   const offSession = onSession(() => repaint())
+  const offValues = onPublishedValues(() => repaintPrice())
   document.addEventListener("luster:listings", markListed)
   const sheet = openSheet(
     design.name,
@@ -582,6 +590,7 @@ export function openCoin(
     () => {
       off()
       offSession()
+      offValues()
       document.removeEventListener("luster:listings", markListed)
       refresh = () => {}
       start() // drops any answer still on its way

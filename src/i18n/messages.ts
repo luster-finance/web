@@ -89,6 +89,31 @@ const messages = {
     "首笔成交后将显示走势图。",
     "첫 거래가 체결되면 차트가 표시됩니다.",
   ],
+  "This order is being submitted in another tab.": [
+    "別のタブでこの注文を送信中です。",
+    "正在另一个标签页提交此订单。",
+    "다른 탭에서 이 주문을 제출하고 있습니다.",
+  ],
+  "Previous transaction confirmed": [
+    "前の取引が確定しました",
+    "上一笔交易已确认",
+    "이전 거래가 확정되었습니다",
+  ],
+  "Confirmation is pending. Check this transaction again before starting another.": [
+    "取引の確定を待っています。次の取引の前に、この取引をもう一度確認してください。",
+    "交易正在等待确认。开始下一笔交易前，请再次检查此交易。",
+    "거래 확정을 기다리고 있습니다. 새 거래를 시작하기 전에 이 거래를 다시 확인하세요.",
+  ],
+  "Fee and royalty exceed the price": [
+    "手数料とロイヤリティの合計が価格を超えています",
+    "手续费与版税之和超过了价格",
+    "수수료와 로열티의 합이 가격을 초과합니다",
+  ],
+  "The trade amounts could not be calculated.": [
+    "取引額を計算できませんでした。",
+    "无法计算交易金额。",
+    "거래 금액을 계산할 수 없습니다.",
+  ],
   "Check transaction": ["取引を確認", "检查交易", "거래 확인"],
   "Coin data unavailable": [
     "コイン情報を取得できません",

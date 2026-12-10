@@ -54,9 +54,7 @@ export async function MarketPage() {
               </p>
             </div>
             <p className="ev">
-              <b id="m-ev" className="sk">
-                <span>—</span>
-              </b>
+              <b id="m-ev" className="sk" />
               <span>{copy("expected per draw")}</span>
             </p>
           </div>

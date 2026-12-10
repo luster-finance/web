@@ -141,7 +141,7 @@ button.pull:hover { border-color: var(--primary) }
 .machine-head #m-left { white-space: nowrap }
 .pool-head p, .tickets small { white-space: nowrap }
 .machine-head .ev { flex: none; width: 116px; text-align: right }
-.ev b { display: block; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
+.ev b { display: block; min-block-size: 36px; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .ev span { display: block; font-size: 12px; line-height: 16px }
 .tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0 }
 .tickets label { display: grid; padding: 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }

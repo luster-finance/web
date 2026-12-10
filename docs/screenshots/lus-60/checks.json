@@ -2,43 +2,43 @@
   "geometry360": [
     {
       ".bar": [16, 0, 328, 64],
-      ".account": [278, 12, 66, 40],
-      ".pref-trigger": [230, 10, 44, 44],
+      ".account": [270, 12, 74, 40],
+      ".pref-trigger": [218, 10, 44, 44],
       "#m-action button": [33, 545, 294, 56],
       ".prize[data-design]": [16, 950.390625, 158, 231]
     },
     {
       ".bar": [16, 0, 328, 64],
-      ".account": [278, 12, 66, 40],
-      ".pref-trigger": [230, 10, 44, 44],
+      ".account": [270, 12, 74, 40],
+      ".pref-trigger": [218, 10, 44, 44],
       "#m-action button": [33, 545, 308, 56],
       ".prize[data-design]": [16, 950.390625, 158, 231]
     },
     {
       ".bar": [16, 0, 328, 64],
-      ".account": [278, 12, 66, 40],
-      ".pref-trigger": [230, 10, 44, 44],
+      ".account": [270, 12, 74, 40],
+      ".pref-trigger": [218, 10, 44, 44],
       "#m-action button": [33, 545, 294, 56],
       ".prize[data-design]": [16, 950.390625, 158, 231]
     },
     {
       ".bar": [16, 0, 328, 64],
-      ".account": [278, 12, 66, 40],
-      ".pref-trigger": [230, 10, 44, 44],
+      ".account": [270, 12, 74, 40],
+      ".pref-trigger": [218, 10, 44, 44],
       "#m-action button": [33, 545, 294, 56],
       ".prize[data-design]": [16, 950.390625, 158, 231]
     },
     {
       ".bar": [16, 0, 328, 64],
-      ".account": [278, 12, 66, 40],
-      ".pref-trigger": [230, 10, 44, 44],
+      ".account": [270, 12, 74, 40],
+      ".pref-trigger": [218, 10, 44, 44],
       "#m-action button": [33, 545, 294, 56],
       ".prize[data-design]": [16, 950.390625, 158, 231]
     },
     {
       ".bar": [16, 0, 328, 64],
-      ".account": [278, 12, 66, 40],
-      ".pref-trigger": [230, 10, 44, 44],
+      ".account": [270, 12, 74, 40],
+      ".pref-trigger": [218, 10, 44, 44],
       "#m-action button": [33, 545, 294, 56],
       ".prize[data-design]": [16, 950.390625, 158, 231]
     }
@@ -46,43 +46,43 @@
   "geometry390": [
     {
       ".bar": [16, 0, 358, 64],
-      ".account": [308, 12, 66, 40],
-      ".pref-trigger": [260, 10, 44, 44],
+      ".account": [300, 12, 74, 40],
+      ".pref-trigger": [248, 10, 44, 44],
       "#m-action button": [33, 545, 324, 56],
       ".prize[data-design]": [16, 950.390625, 173, 246]
     },
     {
       ".bar": [16, 0, 358, 64],
-      ".account": [308, 12, 66, 40],
-      ".pref-trigger": [260, 10, 44, 44],
+      ".account": [300, 12, 74, 40],
+      ".pref-trigger": [248, 10, 44, 44],
       "#m-action button": [33, 545, 324, 56],
       ".prize[data-design]": [16, 950.390625, 173, 246]
     },
     {
       ".bar": [16, 0, 358, 64],
-      ".account": [308, 12, 66, 40],
-      ".pref-trigger": [260, 10, 44, 44],
+      ".account": [300, 12, 74, 40],
+      ".pref-trigger": [248, 10, 44, 44],
       "#m-action button": [33, 545, 324, 56],
       ".prize[data-design]": [16, 950.390625, 173, 246]
     },
     {
       ".bar": [16, 0, 358, 64],
-      ".account": [308, 12, 66, 40],
-      ".pref-trigger": [260, 10, 44, 44],
+      ".account": [300, 12, 74, 40],
+      ".pref-trigger": [248, 10, 44, 44],
       "#m-action button": [33, 545, 324, 56],
       ".prize[data-design]": [16, 950.390625, 173, 246]
     },
     {
       ".bar": [16, 0, 358, 64],
-      ".account": [308, 12, 66, 40],
-      ".pref-trigger": [260, 10, 44, 44],
+      ".account": [300, 12, 74, 40],
+      ".pref-trigger": [248, 10, 44, 44],
       "#m-action button": [33, 545, 324, 56],
       ".prize[data-design]": [16, 950.390625, 173, 246]
     },
     {
       ".bar": [16, 0, 358, 64],
-      ".account": [308, 12, 66, 40],
-      ".pref-trigger": [260, 10, 44, 44],
+      ".account": [300, 12, 74, 40],
+      ".pref-trigger": [248, 10, 44, 44],
       "#m-action button": [33, 545, 324, 56],
       ".prize[data-design]": [16, 950.390625, 173, 246]
     }
@@ -158,7 +158,7 @@
     "entries": []
   },
   "payUI": {
-    "url": "http://127.0.0.1:4894/?pay=1&signer=injected",
+    "url": "http://127.0.0.1:4924/?pay=1&signer=injected",
     "ticket": "One $3.33 ticket costs",
     "tokens": "0.020834 SOL"
   },

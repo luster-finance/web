@@ -52,7 +52,7 @@ export function metadataFor(path: PagePath | null, locale: Locale = "en") {
     locale,
   )
   const base = ORIGIN + (path ?? "/")
-  const canonical = locale === "en" ? base : base + "?lang=" + locale
+  const canonical = base + "?lang=" + locale
   return {
     title,
     description,

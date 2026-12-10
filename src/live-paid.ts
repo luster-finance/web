@@ -855,11 +855,13 @@ export function mountLivePaid(
   const onWallets = () => {
     if (!busy && !account) render()
   }
+  document.addEventListener("luster-display", render)
   const offRegister = registry?.on("register", onWallets)
   const offUnregister = registry?.on("unregister", onWallets)
   render()
   void load()
   return () => {
+    document.removeEventListener("luster-display", render)
     offRegister?.()
     offUnregister?.()
     disposed = true

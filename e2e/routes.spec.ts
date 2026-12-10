@@ -27,8 +27,9 @@ test("the site is Market and Profile, and retired addresses redirect to them", a
   }
   const sitemap = await (await request.get("/sitemap.xml")).text()
   expect(sitemap.match(/<loc>[^<]+<\/loc>/g)).toEqual([
-    `<loc>${ORIGIN}/</loc>`,
-    `<loc>${ORIGIN}/profile</loc>`,
+    ...["/", "/profile"].flatMap((path) =>
+      ["en", "ja", "zh-CN", "ko"].map((lang) => `<loc>${ORIGIN}${path}?lang=${lang}</loc>`),
+    ),
   ])
   await page.goto("/")
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
@@ -181,7 +182,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
       await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/)
       await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
         "href",
-        ORIGIN + path,
+        ORIGIN + path + "?lang=en",
       )
     }
     // The prize pool is in the first HTML, with its images' dimensions.

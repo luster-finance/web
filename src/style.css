@@ -459,6 +459,9 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
 .tab-panel { display: grid; gap: 16px }
 .pager { display: flex; justify-content: center; align-items: center; gap: 16px; font-size: 13px; color: var(--secondary) }
 
+@media (max-width: 639px) {
+  .wallet-card:not(:has(.wallet-actions)) { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
+}
 @media (min-width: 640px) {
   .prizes { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .wallet-card { min-height: 96px }

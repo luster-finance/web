@@ -62,7 +62,7 @@ Retired addresses answer `301` (`redirectTarget` in `src/routes.ts`, applied in 
 | `/portfolio`                                | `/profile`                                                                                                                                   |
 | `/shop`, `/shop/<design>`, `/demo` (V1, V2) | `/`. The V1 and V2 free-draw pages were removed; their contract clients stay in `src/contracts/`.                                            |
 
-Both pages are indexable, each with its own title, description, canonical URL and social card; the sitemap lists the two of them. Crawlers are excluded from the API. The Worker sends payment and index responses with `Cache-Control: no-store`.
+Both pages are indexable, each with its own title, description, canonical URL and social card; the sitemap lists the four language-specific canonical URLs for each page. Crawlers are excluded from the API. The Worker sends payment and index responses with `Cache-Control: no-store`.
 
 **No layout shift.** The server renders both pages at their final size: the prize pool (designs, tiers and demo values are fixed data) is in the first HTML, and every value that arrives later (coins left, expected value, drop rates, recent pulls, the account button, the wallet card, the first row of coins) has a placeholder (`.sk`) of the same size. Sheets open in the top layer. Fonts are preloaded and swap from fallbacks with matched metrics. `e2e/routes.spec.ts` loads both pages on a throttled phone and desktop and fails on any layout shift above 0.01.
 

@@ -1,0 +1,12 @@
+{
+  "before": {
+    "amount": "3.333334 USDC",
+    "label": "One $3.33 ticket costs",
+    "heading": "Pay $3.33 with any token"
+  },
+  "after": {
+    "amount": "3.333334 USDC",
+    "label": "チケット1枚（€3.00）の支払額",
+    "heading": "トークンで €3.00 支払う"
+  }
+}

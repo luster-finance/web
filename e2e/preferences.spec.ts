@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import { quote } from "../worker/quote"
+
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
   request,
 }) => {
@@ -59,4 +61,58 @@ test("the picker changes the active page and keeps independent preferences on a 
   await expect(revisit.locator("h1")).toHaveText("个人主页")
   await expect(revisit.locator("html")).toHaveAttribute("data-currency", "JPY")
   await context.close()
+})
+
+test("each alternate leads to a self-canonical document in the advertised language", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL, locale: "ja-JP", javaScriptEnabled: false })
+  try {
+    const page = await context.newPage()
+    for (const path of ["/", "/profile"]) {
+      await page.goto(path)
+      for (const locale of ["en", "ja", "zh-CN", "ko"]) {
+        const href = await page
+          .locator(`link[rel=alternate][hreflang="${locale}"]`)
+          .getAttribute("href")
+        expect(href).toBe("https://testnet.luster.finance" + path + "?lang=" + locale)
+        const url = new URL(href!)
+        await page.goto(url.pathname + url.search)
+        await expect(page.locator("html")).toHaveAttribute("lang", locale)
+        await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", url.href)
+      }
+    }
+  } finally {
+    await context.close()
+  }
+})
+
+test("reopening the token ticket updates its currency and language without changing its quote", async ({
+  page,
+}) => {
+  await page.route("**/api/pay/quote", async (route) => {
+    await route.fulfill({
+      json: await quote({ COINGECKO_PLAN: "mock" }, route.request().postDataJSON()),
+    })
+  })
+  await page.goto("/pay?lang=en&signer=injected")
+  const dialog = page.locator("dialog[open]")
+  await dialog.locator("input[value=usdc]").check({ force: true })
+  await expect(dialog.locator(".pay-amount")).toContainText("USDC")
+  const amount = await dialog.locator(".pay-amount").innerText()
+  await page.keyboard.press("Escape")
+  await page.locator(".pref-trigger").click()
+  const picker = page.locator("#pref-panel")
+  await picker.locator("[lang=ja]").click()
+  const euro = picker.getByRole("button", { name: "EUR", exact: true })
+  const converted = await euro.isEnabled()
+  if (converted) await euro.click()
+  await page.keyboard.press("Escape")
+  await page.locator("#m-action button").click()
+  const price = converted ? "€3.00" : "￥500"
+  await expect(dialog.locator("h2")).toContainText(price)
+  await expect(dialog.locator(".quote-label")).toHaveText(`チケット1枚（${price}）の支払額`)
+  await expect(dialog.locator("input[value=usdc]")).toBeChecked()
+  await expect(dialog.locator(".pay-amount")).toHaveText(amount)
 })

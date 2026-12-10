@@ -204,3 +204,25 @@ displayTest(
     }
   },
 )
+
+test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const locale of ["en", "ja", "zh-CN", "ko"]) {
+      await page.goto("/?coin=62&lang=" + locale)
+      await expect(page.locator(".chart-foot")).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const geometry = await page.locator(".coin-info").evaluate((info) => {
+        const { left, right } = info.querySelector(".coin-top")!.getBoundingClientRect()
+        const actual = info.querySelector("h2")!
+        return {
+          left,
+          right: innerWidth - right,
+          fullTitle: actual.scrollWidth <= actual.clientWidth,
+          chartFits: info.scrollWidth <= info.clientWidth,
+        }
+      })
+      expect(geometry).toEqual({ left: 16, right: 16, fullTitle: true, chartFits: true })
+    }
+  }
+})

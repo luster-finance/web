@@ -56,6 +56,8 @@ Worker とブラウザは pool の root と公開 JSON 100件から得た root �
 
 [各資産の対応表](inventory-metadata.csv) に Devnet の記録と新しい公開先の SHA-256 を記載する。ビルド時に同梱の固定アーカイブを展開し、既発行 NFT の URI から元の JSON、コレクション、参照画像を同じホストで返す。配信時の外部取得はない。
 
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
+
 ## ブラウザ例外の調査
 
 vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。

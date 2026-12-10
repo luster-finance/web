@@ -5,6 +5,7 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js"
 
 import { assetAddress, readPool, readReceipt } from "../src/contracts/inventory-draw"
 import { decodeAsset } from "../worker/inventory/decode"
+import { captureLocalOperation } from "./analytics-capture"
 import { injectWallet } from "./wallet"
 
 const fixture = process.env.PAY_LOCALNET_STATE
@@ -22,6 +23,7 @@ test("the last paid reservation survives a reload and settles without charging a
   const buyer = Keypair.fromSecretKey(Uint8Array.from(state.wallets.buyer.secretKey))
   const treasury = new PublicKey(state.paymentTreasury)
   const before = await rpc.getBalance(treasury)
+  const cap = await captureLocalOperation(page, state.rpc)
   await injectWallet(page, buyer)
   await page.goto("/?pay=1&lang=en&signer=injected")
   const stock = page.locator(".stock")
@@ -48,6 +50,7 @@ test("the last paid reservation survives a reload and settles without charging a
   await expect(page.getByRole("button", { name: /and draw/ })).toHaveCount(0)
   const retry = page.getByRole("button", { name: "Retry the same draw" })
   await expect(retry).toBeEnabled()
+  expect(cap.operations).toEqual(["operation_start/paid_draw/on_chain"])
   process.kill(state.pid, "SIGUSR1")
   await retry.click()
   const result = page.getByRole("region", { name: "Draw result" })
@@ -59,6 +62,15 @@ test("the last paid reservation survives a reload and settles without charging a
   await expect(page.locator("#mine")).toContainText(serial)
   expect(await rpc.getBalance(treasury)).toBe(before + Number(quote.amount))
   expect((await readPool(rpc))?.settled).toBe(100)
+  await expect
+    .poll(() => cap.operations)
+    .toEqual(["operation_start/paid_draw/on_chain", "operation_complete/paid_draw/on_chain"])
+  await page.reload()
+  await expect(stock).toHaveText("Paid stock 0 of 100")
+  expect(cap.operations).toEqual([
+    "operation_start/paid_draw/on_chain",
+    "operation_complete/paid_draw/on_chain",
+  ])
   const coin = await rpc.getAccountInfo(assetAddress(settled.serial))
   expect(decodeAsset(coin!.data).owner).toBe(buyer.publicKey.toBase58())
   console.log(

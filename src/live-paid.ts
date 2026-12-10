@@ -3,6 +3,7 @@ import { Buffer } from "buffer"
 import { getWallets } from "@wallet-standard/app"
 
 import { decodeAsset } from "../worker/inventory/decode"
+import { emit, receipt as analyticsReceipt } from "./analytics/browser"
 import { type Cluster, clusters, explorer } from "./catalog.ts"
 import { chain as network } from "./chain"
 import { errorDetails } from "./errors"
@@ -760,6 +761,7 @@ export function mountLivePaid(
       fromHex(intent.requestId),
     )
     if (!drawn) return false
+    if (drawn.owner === drawn.recipient) analyticsReceipt("confirm", "paid_draw", intent.requestId)
     result = { ...describe(drawn), sig: intent.sig, ticketJpy: intent.ticketJpy }
     store.draws[intent.requestId] = {
       sig: intent.sig ?? null,
@@ -830,7 +832,12 @@ export function mountLivePaid(
     if (!t?.devnet) return
     if (store.intent && store.intent.token !== t.id) delete store.intent
     result = null
+    const fresh = !store.intent
     const intent = ensureIntent(store, (bytes) => crypto.getRandomValues(bytes))
+    if (fresh) {
+      emit("operation_start", { operation: "paid_draw", transaction_mode: "on_chain" })
+      analyticsReceipt("remember", "paid_draw", intent.requestId)
+    }
     intent.token = t.id
     remember()
     busy = "Building a quote from the latest CoinGecko price…"

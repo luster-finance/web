@@ -117,6 +117,7 @@ async function submitOrder(
       onStage,
       key,
       receipt,
+      action.kind,
     )
   }
   const collection = new PublicKey(policy.collection)
@@ -214,7 +215,7 @@ async function submitOrder(
       break
     }
   }
-  return signAndSend(c, me, instructions, onStage, key, receipt)
+  return signAndSend(c, me, instructions, onStage, key, receipt, action.kind)
 }
 
 const PROGRAM_ERRORS: Record<string, string> = {

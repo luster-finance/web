@@ -1,3 +1,4 @@
+import { emit, onceDuringConsent } from "./analytics/browser"
 import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type SessionWallet = { address: string; label: string }
 export type Session = {
@@ -53,10 +54,27 @@ export function publish(next: Partial<Session>) {
 // automated Devnet runs with a dedicated test key and is labelled as such everywhere it shows.
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
+let loginResult: (() => void) | undefined
+export function finishLogin(success: boolean) {
+  if (success) loginResult?.()
+  loginResult = undefined
+}
+function beginLogin() {
+  emit("login_start", {})
+  return onceDuringConsent(() => emit("login", {}))
+}
 export const signIn = async () => {
-  if (injected) return connectInjected()
+  if (injected) {
+    const complete = state.authenticated ? undefined : beginLogin()
+    await connectInjected()
+    complete?.()
+    return
+  }
   const sdk = await provider()
-  if (!state.authenticated) sdk.login()
+  if (!state.authenticated) {
+    loginResult ??= beginLogin()
+    sdk.login()
+  }
 }
 export const signOut = async () => {
   if (!injected) return (await provider()).logout()

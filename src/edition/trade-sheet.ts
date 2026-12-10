@@ -1,6 +1,7 @@
 // The trade dialogs of the coin detail: buy, list and edit, delist, make, cancel and accept an offer. Each one
 // shows what will move (price, the market's fee, the creators' royalty, what the seller keeps) before the wallet
 // is asked to sign, then follows the transaction: confirm in wallet, sending, confirming, done or a plain reason.
+import { emit, receipt as analyticsReceipt } from "../analytics/browser"
 import { asset as coinOf } from "../inventory/metadata.ts"
 import { txLink } from "../inventory/view.ts"
 import { bps, parseSol, sol, split } from "../market/fees.ts"
@@ -20,6 +21,7 @@ export interface TradeView {
 }
 type Line = { label: string; value: string; minus?: boolean }
 interface Spec {
+  operation: TradeAction["kind"]
   kicker: string
   /** Asks for a price. Without it the dialog trades at `price`. */
   amount?: { label: string; initial?: string; hint?: string }
@@ -247,6 +249,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     paint()
   })
   function complete(signature: string, title: string) {
+    analyticsReceipt("confirm", spec.operation, signature)
     const height = sheet.body.getBoundingClientRect().height
     sheet.body.replaceChildren(
       h(
@@ -347,6 +350,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   })
 
   const sheet = openSheet(`${spec.kicker}: ${coin.name}`, form, undefined, () => !busy)
+  emit("operation_start", { operation: spec.operation, transaction_mode: "on_chain" })
   sheet.dialog.classList.add("narrow")
   paint()
   input?.focus()
@@ -375,6 +379,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
 
 export function openBuy(view: TradeView, listing: ListingView) {
   tradeDialog(view, listing.asset, {
+    operation: "buy",
     kicker: "Buy now",
     price: BigInt(listing.price),
     discloseFees: true,
@@ -395,6 +400,7 @@ export function openBuy(view: TradeView, listing: ListingView) {
 /** Lists a coin the wallet holds, or changes the price of its own listing when `existing` is given. */
 export function openList(view: TradeView, asset: string, existing?: ListingView | null) {
   tradeDialog(view, asset, {
+    operation: existing ? "reprice" : "list",
     kicker: existing ? "Edit price" : "List for sale",
     amount: { label: "Price", initial: existing ? sol(existing.price).replaceAll(",", "") : "" },
     days: { choices: [7, 30, 90], initial: 30 },
@@ -415,6 +421,7 @@ export function openList(view: TradeView, asset: string, existing?: ListingView 
 
 export function openDelist(view: TradeView, listing: ListingView) {
   tradeDialog(view, listing.asset, {
+    operation: "delist",
     kicker: "Delist",
     price: BigInt(listing.price),
     whilePaused: true,
@@ -431,6 +438,7 @@ export function openDelist(view: TradeView, listing: ListingView) {
 
 export function openOffer(view: TradeView, asset: string, listing?: ListingView | null) {
   tradeDialog(view, asset, {
+    operation: "offer",
     kicker: "Make offer",
     amount: {
       label: "Your offer",
@@ -448,6 +456,7 @@ export function openOffer(view: TradeView, asset: string, listing?: ListingView 
 
 export function openCancel(view: TradeView, offer: OfferView) {
   tradeDialog(view, offer.asset, {
+    operation: "cancel",
     kicker: "Cancel offer",
     refund: true,
     price: BigInt(offer.price),
@@ -464,6 +473,7 @@ export function openCancel(view: TradeView, offer: OfferView) {
 /** `listing` is the seller's own listing of this coin, if any: accepting returns it and settles in one step. */
 export function openAccept(view: TradeView, offer: OfferView, listing: ListingView | null) {
   tradeDialog(view, offer.asset, {
+    operation: "accept",
     kicker: "Accept offer",
     price: BigInt(offer.price),
     lines: (price, terms) => costs(price, terms).lines,

@@ -1,3 +1,4 @@
+import { emit } from "../analytics/browser"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, the actions, the price chart, then everything else behind tabs. It opens as a sheet on
 // Market and Profile; `/?coin=NN` (where the published `/coins/NN` redirects) opens it directly.
@@ -49,6 +50,7 @@ export function openCoin(
   live?: ReadonlySet<number> | null,
   onDraw?: () => void,
   listed?: () => ReadonlySet<number>,
+  reason: "open" | "resume_after_login" = "open",
 ) {
   const design = designOf(serial)
   const first = designs.indexOf(design) * 10 + 1
@@ -135,7 +137,7 @@ export function openCoin(
         off = onSession((s) => {
           if (!s.wallet) return
           queueMicrotask(stop)
-          openCoin(n, live, onDraw, listed)
+          openCoin(n, live, onDraw, listed, "resume_after_login")
         })
         setTimeout(stop, 120_000)
         void signIn().catch(stop)
@@ -626,6 +628,7 @@ export function openCoin(
       start() // drops any answer still on its way
     },
   )
+  if (reason === "open") emit("coin_detail_open", {})
   sheet.dialog.classList.add("wide")
   select(serial)
   return { serial: () => selected, close: () => sheet.close() }

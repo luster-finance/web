@@ -3,6 +3,8 @@ import { join } from "node:path"
 
 import { expect, test } from "@playwright/test"
 
+import { capture, fakeId } from "./analytics-capture"
+
 // Replay old client assets on the current preview origin, including its current ingest route.
 const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
 const oldClient = process.env.OLD_CLIENT_URL
@@ -61,12 +63,22 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   page.on("request", (req) => {
     if (req.postData()?.includes('"type":"event"')) reports.push(req.url())
   })
+  const analytics = oldClient
+    ? null
+    : await capture(page, baseURL!, fakeId, Boolean(process.env.GA4_TAG_FILE))
   await page.goto("/")
-  const preferences = page.getByRole("button", { name: "Language and currency" })
+  const preferences = page.getByRole("button", {
+    name: oldClient ? "Language and currency" : "Settings",
+  })
   await expect(async () => {
     if ((await preferences.getAttribute("aria-expanded")) !== "true") await preferences.click()
     await expect(preferences).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
   }).toPass({ timeout: 30000 })
+  if (analytics) {
+    expect(analytics.tags).toHaveLength(0)
+    await page.getByRole("button", { name: "On", exact: true }).click()
+    await expect.poll(() => analytics.names.filter((n) => n === "page_view")).toEqual(["page_view"])
+  }
   await preferences.click()
   await expect(preferences).toHaveAttribute("aria-expanded", "false")
   const url = baseURL + "/api/client-errors"
@@ -142,7 +154,8 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
       if (local) {
         const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
-        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll: true })"))
+        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll:"))
+        expect(line).toBeGreaterThanOrEqual(0)
         await expect
           .poll(async () => {
             const response = await request.post(explorer + "/local/observability/query", {
@@ -175,6 +188,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       }
     }
     expect(body).not.toContain("/api/client-errors")
+    expect(body).not.toMatch(/google-analytics|googletagmanager|luster-frame|G-ABCDEFGHIJ/)
     await testInfo.attach(kind, {
       body: JSON.stringify({ url, event }, null, 2),
       contentType: "application/json",

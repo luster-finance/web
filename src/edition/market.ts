@@ -124,6 +124,11 @@ export default async function market() {
     resultSheet: Sheet | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
   const recentLoad = loads()
+  // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
+  // payment still confirming never runs beside a second controller writing the same saved request.
+  const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
+  const mine = h("div", { id: "mine" })
+  let payMounted = false
   const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
   const showCoin = (serial: number) =>
     openCoin(serial, live(), () => {
@@ -288,11 +293,6 @@ export default async function market() {
   }
 
   // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
-  // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
-  // payment still confirming never runs beside a second controller writing the same saved request.
-  const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
-  const mine = h("div", { id: "mine" })
-  let payMounted = false
   async function openPay() {
     openSheet("Pay with a token", [
       h("h2", {}, "Pay ¥500 with any token"),

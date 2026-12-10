@@ -27,7 +27,7 @@ Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラ�
 
 ブラウザの RPC は Solana Devnet。ビルド時の `VITE_SOLANA_RPC` はローカル validator 向けの上書きで、本番ビルドでは設定しない。ローカル実行では `CLOUDFLARE_INCLUDE_PROCESS_ENV=true` を付けるとシェルの環境変数が Worker に渡る。マーケットの IDL と型は contracts の `client/idl/marketplace.json`・`client/types/marketplace.ts` を `src/contracts/idl/` にコピーしたもの。
 
-在庫の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
+無料・有料の抽選は同じプールと受領記録を使う。有料券は署名付き見積りを添えて支払いと抽選要求を同時に記録し、ORAO の応答後にコインを受け取る。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
 
 ```sh
 anchor idl type src/contracts/idl/payments.json -o src/contracts/idl/payments.d.ts
@@ -47,3 +47,11 @@ Market と Profile は Worker で最初の HTML の言語と通貨を決める�
 ### PR #11 の売買デモ
 
 専用プレビューだけに Worker 変数 `TRADE_DEMO=true` を設定すると、Market から `/trade-demo` を開ける。未設定時は入口が表示されず、直接アクセスは 404。商品は Demo Collection カタログの #79、最初の2件は固定サンプルの 0.20、0.25 デモ SOL。以降の価格・所有者・履歴は同じタブで確定したデモ売買から計算する。保管先はそのタブの sessionStorage で、ウォレット、RPC、D1、実際の Profile に書き込まない。「デモをリセット」で初期状態に戻る。
+
+## Deployment compatibility
+
+IDL と quote・ORAO・抽選のハッシュ形式は [contracts の固定コミット](https://github.com/luster-finance/contracts/tree/69930da842f3f3f72b8e88257216ec1bf07df26f/client) に対応する。固定プールのアドレスを導く seed と program ID は継続するが、既存 Devnet プールの確定済み root は書き換えられない。対応するバイナリとデータを同じ環境に用意するまでは現行 Devnet に接続しない。新環境のプログラム ID や PDA が変わる場合は、IDL・クライアント・設定と metadata の root を一緒に再検証する。
+
+Worker とブラウザは pool の root と公開 JSON 100件から得た root を照合する。一致しない場合、インデックスはスナップショットを確定できず、ウォレットは抽選に署名できない。D1 は新しいテーブルにチェーンから再構築する。既存の D1 とブラウザ保存データには削除処理を行わない。保存済み抽選の再開には同じプール・契約の組み合わせが必要。
+
+[各資産の対応表](inventory-metadata.csv) に Devnet の記録と新しい公開先の SHA-256 を記載する。Worker への公開前は、既存 NFT に記録された URI と配信中の JSON を維持する必要がある。

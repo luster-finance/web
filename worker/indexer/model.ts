@@ -17,8 +17,6 @@ export type MachineConfig = {
 export type Pool = {
   config?: MachineConfig
   refunded?: number
-  issuedMask?: number
-  paidConfig?: { quoteSigner: string; treasury: string }
   id: string
   kind: "inventory" | "weighted"
   capacity: number

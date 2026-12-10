@@ -207,7 +207,7 @@ test("retired links retain the explicit language and signer when opening their s
 }) => {
   for (const [path, search, lang, body] of [
     ["/pay?lang=ja&signer=injected", "?pay=1&lang=ja&signer=injected", "ja", "トークンで"],
-    ["/coins/01?lang=ko", "?coin=01&lang=ko", "ko", "뽑기 참고가"],
+    ["/coins/01?lang=ko", "?coin=01&lang=ko", "ko", "증명"],
   ]) {
     await page.goto(path)
     expect(new URL(page.url()).search).toBe(search)

@@ -15,6 +15,8 @@ Everything else is a sheet on one of those pages: a coin (its ten serials, owner
 
 **Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. With the indexer configured it draws the coin's settled sales in SOL (`salesHistory` in `src/market/prices.ts`) and the declared value of its machine when the machine publishes one in SOL. Without the indexer it draws the generated demo series, labelled "Demo data, not real sales".
 
+The fixed pool and its metadata must be deployed together. The existing Devnet pool commits to different bytes. See [deployment compatibility](docs/TECHNOLOGY.md#deployment-compatibility) before pointing a Worker or wallet at a cluster.
+
 ## Live data and marketplace (LUS-44, LUS-49)
 
 Both are off in production until the programs are deployed (LUS-52) and the indexer is hosted. With nothing configured the site behaves as before: it reads the D1 index and shows the disabled marketplace slot.
@@ -113,7 +115,7 @@ The liquidity check (`assessLiquidity` in `src/pay/quote.ts`) refuses to sign a 
 
 - The server signs each quote with ed25519: program, buyer, payment mint, amount, recipient, expiry and a 16-byte request ID, in a fixed 168-byte layout (`encodeQuote` in `src/pay/quote.ts`).
 - The browser verifies the quote and submits the payment with the inventory request. Once ORAO answers, settlement transfers a pre-minted coin to the buyer.
-- The program refuses an expired quote. The receipt account is keyed by the request ID, so retrying the same purchase can never charge or mint twice.
+- The program refuses an expired quote. The receipt account is keyed by the request ID, so retrying the same purchase cannot charge twice.
 - The page checks every field of the quote against what it showed before asking the wallet to sign. It also verifies the returned signature and checks the receipt on chain afterwards.
 
 ### Devnet note

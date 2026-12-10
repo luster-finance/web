@@ -3,7 +3,7 @@
 //
 //   CONTRACTS_DIR=../contracts bun scripts/localnet.ts
 //
-// CONTRACTS_DIR is a checkout of luster-finance/contracts with the programs built (`just build-nft`) and
+// CONTRACTS_DIR is a checkout of luster-finance/contracts with the programs built (`just build`) and
 // dependencies installed. The programs are sBPF v3, so the validator must be Agave 4.4.2 or newer, as contracts
 // pins it; SOLANA_TEST_VALIDATOR names the binary when the one on PATH is older. Third-party programs must
 // already be cached locally. The script stays up until interrupted and writes the addresses and
@@ -73,7 +73,7 @@ const DRAWS = { seller: 4, buyer: 1 }
 function program(name: string) {
   const file = join(contracts, "target/deploy", name + ".so")
   if (!existsSync(file))
-    throw new Error(`${file} is missing. Build the programs in ${contracts} (just build-nft).`)
+    throw new Error(`${file} is missing. Build the programs in ${contracts} (just build).`)
   return file
 }
 // Metaplex Core and ORAO VRF are not Luster programs: the validator loads the same pinned binaries as the
@@ -126,6 +126,7 @@ const payer = Keypair.generate()
 const oracle = Keypair.generate()
 const wallets = { seller: Keypair.generate(), buyer: Keypair.generate() }
 const treasury = Keypair.generate().publicKey
+const paymentTreasury = Keypair.generate().publicKey
 const connection = new Connection(rpc, "confirmed")
 const send = (signer: Keypair, ...instructions: TransactionInstruction[]) =>
   sendAndConfirmTransaction(
@@ -191,7 +192,7 @@ async function draw(buyer: Keypair, paid: boolean) {
         COINGECKO_PLAN: "mock",
         INVENTORY_PROGRAM_ID: inventoryProgram.toBase58(),
         QUOTE_SIGNING_KEY: JSON.stringify([...payer.secretKey]),
-        QUOTE_RECIPIENT: treasury.toBase58(),
+        QUOTE_RECIPIENT: paymentTreasury.toBase58(),
       },
       {
         token: "sol",
@@ -201,7 +202,7 @@ async function draw(buyer: Keypair, paid: boolean) {
       },
     ))
   if (offer && !offer.payable) throw new Error("Local ticket has no payable quote")
-  const before = await connection.getBalance(treasury)
+  const before = await connection.getBalance(paymentTreasury)
   const signed = offer
     ? {
         quote: Buffer.from(offer.quote.bytes, "base64"),
@@ -223,7 +224,8 @@ async function draw(buyer: Keypair, paid: boolean) {
   if (
     offer &&
     (final.amount.toString() !== offer.quote.amount ||
-      BigInt((await connection.getBalance(treasury)) - before) !== BigInt(offer.quote.amount))
+      BigInt((await connection.getBalance(paymentTreasury)) - before) !==
+        BigInt(offer.quote.amount))
   )
     throw new Error("Paid draw receipt or treasury balance differs from the signed quote")
   return settlement.serial
@@ -295,10 +297,15 @@ try {
       toPubkey: treasury,
       lamports: 2_000_000,
     }),
+    SystemProgram.transfer({
+      fromPubkey: payer.publicKey,
+      toPubkey: paymentTreasury,
+      lamports: 2_000_000,
+    }),
   )
   await send(
     payer,
-    await initializePaidInstruction(connection, payer.publicKey, payer.publicKey, treasury),
+    await initializePaidInstruction(connection, payer.publicKey, payer.publicKey, paymentTreasury),
   )
   const network = Buffer.alloc(77)
   network.writeBigUInt64LE(300_000n)

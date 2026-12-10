@@ -126,4 +126,4 @@ BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
 bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.finance
 ```
 
-The route suite needs no wallet and sends nothing. The two suites that send real Devnet transactions (`v3-draw.devnet`, `pay.devnet`) run only with a dedicated test key and only when asked; each uses one coin of shared stock.
+Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The two suites that send real Devnet transactions (`v3-draw.devnet`, `pay.devnet`) run only with a dedicated test key and only when asked; each uses one coin of shared stock.

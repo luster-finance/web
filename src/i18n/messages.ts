@@ -91,7 +91,8 @@ const messages = {
     "无法获取硬币信息",
     "코인 정보 확인 불가",
   ],
-  "Price history unavailable.": [
+  "Price unavailable": ["価格を取得できません", "价格暂不可用", "가격을 불러올 수 없음"],
+  "Price history unavailable": [
     "価格履歴を取得できません。",
     "无法获取价格记录。",
     "가격 기록을 불러올 수 없습니다.",

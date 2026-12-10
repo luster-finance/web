@@ -5,9 +5,9 @@ import { prizeOf, yen } from "../gacha/prizes.ts"
 import { asset } from "../inventory/v3.ts"
 import { onSession, signIn, signOut } from "../privy.ts"
 import { h, loads, lock, pad2, when } from "../ui.ts"
-import { freshness, inventory, readAfterRun } from "../v3/api.ts"
+import { inventory, readAfterRun } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
-import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
+import { addressLink, errorBox, indexTime, tierLabel, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
 import { thumb } from "./machine.ts"
 
@@ -202,9 +202,8 @@ export default function profile() {
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
       readAfterRun(data.index, load)
-      const status = freshness(data.index)
       coinsBox!.replaceChildren(
-        h("p", { className: "fine " + status.tone, title: status.text }, status.label),
+        h("p", { className: "fine" }, indexTime(data.index)),
         !data.index.indexedAt
           ? ""
           : data.items.length

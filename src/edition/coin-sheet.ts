@@ -9,9 +9,9 @@ import { asset, designs } from "../inventory/v3.ts"
 import { MARKETPLACE_ENABLED, priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads, pad2, short, when } from "../ui.ts"
-import { assetBySerial, freshness } from "../v3/api.ts"
+import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
-import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
+import { addressLink, errorBox, holder, indexTime, tierLabel, txLink } from "../v3/view.ts"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 
@@ -177,8 +177,6 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         if (!current()) return
         detail = data
         const me = session().wallet?.address
-        const updated = freshness(data.index)
-        status.title = updated.text
         if (!data.index.indexedAt || data.asset.indexed === false) {
           status.className = "chip-status warn"
           status.textContent = "Holder unavailable"
@@ -188,8 +186,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
         }
         const state = holder(data.asset, me)
         status.className = "chip-status " + state.tone
-        status.textContent =
-          updated.tone === "warn" ? state.text + " · " + updated.label : state.text
+        status.replaceChildren(h("span", {}, state.text), indexTime(data.index))
         const button = (label: string, primary = false) =>
           h(
             "button",

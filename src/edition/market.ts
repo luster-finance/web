@@ -55,12 +55,11 @@ import { h, loads } from "../ui.ts"
 import {
   assetBySerial,
   events,
-  freshness,
   inventory,
   refresh as refreshIndex,
   readAfterRun,
 } from "../v3/api.ts"
-import { addressLink, loading, txLink } from "../v3/view.ts"
+import { addressLink, indexTime, loading, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
 import { fairness, recentPulls, resultCard, stage, type Beat } from "./machine.ts"
 import { openSheet, type Sheet } from "./sheet.ts"
@@ -249,10 +248,8 @@ export default async function market() {
       snapshot = await inventory({ limit: 1 })
       readAfterRun(snapshot.index, loadIndex)
       const { index } = snapshot
-      const state = freshness(index)
-      fresh.className = "fresh " + state.tone
-      fresh.title = state.text
-      fresh.textContent = state.label
+      fresh.className = "fresh"
+      fresh.replaceChildren(indexTime(index))
       odds = index.pool ? poolOdds(index.pool.availableSerials) : null
     } catch {
       odds = null

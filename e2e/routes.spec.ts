@@ -81,6 +81,9 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(page.locator(".prize[data-design]")).toHaveCount(10)
 
   // A coin opens as a sheet, not a page.
+  const assetRequest = page.waitForResponse((r) =>
+    new URL(r.url()).pathname.startsWith("/api/v3/assets/"),
+  )
   await page.locator(".prize[data-design=owl]").click()
   const coin = page.getByRole("dialog", { name: "Owl" })
   await expect(
@@ -96,7 +99,11 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(chart).toHaveAttribute("aria-label", /Price history, 7D:/)
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
-  await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
+  if ((await assetRequest).status() === 503)
+    await expect(
+      coin.getByRole("tabpanel").getByRole("button", { name: "Try again" }),
+    ).toBeVisible()
+  else await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   await page.keyboard.press("Escape")
   await expect(coin).toBeHidden()
 
@@ -132,6 +139,7 @@ test("a cold or stale index stays read-only on Market and shows the next success
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v3/refresh")
       writes.push(request.url())
   })
+  await page.clock.install()
   const indexedAt = Date.now() - 600_000
   const error = "RPC rate limit (429); RPC HTTP 403"
   const pool = { availableSerials: [1, 2], pending: 0 }
@@ -146,19 +154,67 @@ test("a cold or stale index stays read-only on Market and shows the next success
     },
   ]
   let index = samples[0]
-  await page.route("**/api/v3/inventory?**", (route) => route.fulfill({ json: { index } }))
+  await page.route("**/api/v3/inventory?**", (route) =>
+    index.indexedAt
+      ? route.fulfill({ json: { index } })
+      : route.fulfill({
+          status: 503,
+          json: { code: "unavailable", error: "The index has no successful snapshot yet.", index },
+        }),
+  )
   await page.goto("/")
-  await expect(page.locator("#m-fresh")).toHaveText("Index unavailable")
+  await expect(page.locator("#m-fresh")).toContainText("Index unavailable")
   await expect(page.locator("#m-left")).toHaveText("Pool not read yet")
   index = samples[1]
-  await page.reload()
+  await page.getByRole("button", { name: "Retry", exact: true }).click()
   await expect(page.locator("#m-fresh")).toHaveText("Last indexed 10 min ago")
   await expect(page.locator("#m-left")).toHaveText("2 of 100 coins left")
   index = samples[2]
   await page.reload()
   await expect(page.locator("#m-fresh")).toHaveText("Updated 1s ago")
   await expect(page.locator("#m-left")).toHaveText("1 of 100 coins left")
+  await page.clock.fastForward(300_000)
+  await expect(page.locator("#m-fresh")).toHaveText("Last indexed 5 min ago")
   expect(writes).toEqual([])
+})
+
+test("coin Proof retries a cold 503 with a read and displays the recovered holder", async ({
+  page,
+}) => {
+  const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+  let failed = true
+  const methods: string[] = []
+  await page.route("**/api/v3/assets/12", (route) => {
+    methods.push(route.request().method())
+    return failed
+      ? route.fulfill({
+          status: 503,
+          json: {
+            code: "unavailable",
+            error: "The index has no successful snapshot yet.",
+            index: { indexedAt: null, lastError: "RPC HTTP 403" },
+          },
+        })
+      : route.fulfill({
+          json: {
+            pool,
+            index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0 },
+            asset: { serial: 12, owner: pool, inEscrow: true, minted: true },
+            history: [],
+          },
+        })
+  })
+  await page.goto("/?coin=12")
+  const dialog = page.getByRole("dialog", { name: "Laureate" })
+  await dialog.getByRole("tab", { name: "Proof" }).click()
+  await expect(dialog.getByRole("tabpanel")).toContainText(
+    "The index has no successful snapshot yet.",
+  )
+  failed = false
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await expect(dialog.getByRole("tabpanel")).toContainText("Prize pool")
+  await expect(dialog.locator(".chip-status")).toContainText("In the pool")
+  expect(methods).toEqual(["GET", "GET"])
 })
 
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {

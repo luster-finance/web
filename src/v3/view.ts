@@ -1,7 +1,32 @@
 // Views shared by Market and Profile. Everything shown comes from the index: on-chain state plus the
 // metadata JSON the asset URI points at. Missing data is said to be missing, never filled in.
 import { explorer, ext, h, short } from "../ui.ts"
-import type { Asset, Metadata } from "./types"
+import { freshness } from "./api"
+import type { Asset, Metadata, IndexStatus } from "./types"
+
+// Age the server snapshot while it is visible. Replacing/removing the element stops its clock.
+export function indexTime(index: IndexStatus) {
+  const time = h("time", {})
+  const receivedAt = Date.now()
+  const update = () => {
+    const ageMs = index.ageMs == null ? null : index.ageMs + Math.max(0, Date.now() - receivedAt)
+    const state = freshness({ ...index, ageMs })
+    time.className = "fresh " + state.tone
+    time.title = state.text
+    time.replaceChildren(h("span", {}, state.label))
+    if (index.indexedAt) {
+      time.dateTime = new Date(index.indexedAt).toISOString()
+      setTimeout(
+        () => {
+          if (time.isConnected) update()
+        },
+        (ageMs ?? 0) < 60_000 ? 1000 : 30_000,
+      )
+    }
+  }
+  update()
+  return time
+}
 
 export const tierLabel = (id: string, name: string) =>
   h("span", { className: "tier-label", dataset: { tier: id } }, name)

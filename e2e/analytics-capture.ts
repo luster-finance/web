@@ -39,6 +39,14 @@ export async function capture(
     tags: string[] = [],
     leaks: string[] = [],
     unexpected: string[] = []
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      /content security policy/i.test(message.text()) &&
+      /googletagmanager|google-analytics|google\.com/i.test(message.text())
+    )
+      unexpected.push("Google request blocked by the frame CSP")
+  })
   await page.route("**/*", async (route) => {
     const request = route.request(),
       url = new URL(request.url())

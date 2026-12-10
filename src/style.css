@@ -388,7 +388,9 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
   .coin-photo img { width: min(240px, 100%); max-height: 100%; object-fit: contain }
   .coin-info h2, .coin-panel .tile dd { white-space: normal; overflow-wrap: anywhere }
   .coin-info h2 { padding-inline-end: 44px }
+  .coin-info .chart { grid-template-rows: 32px minmax(0, 1fr) auto }
   .coin-info .chart-foot { padding-right: 0 }
+  .coin-info .demo-tag { white-space: normal; text-align: center }
   .coin-info .chart-read { flex-wrap: wrap; row-gap: 0 }
   .result { grid-template-columns: 1fr }
   .result .art { width: 120px }

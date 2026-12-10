@@ -80,7 +80,10 @@ export async function signTransaction(bytes: Uint8Array, address: string) {
     })
     return out.signedTransaction
   }
-  return (await provider()).sign(bytes, address)
+  const sdk = await provider()
+  // Privy shows its own confirmation for the embedded wallet inside the page; an open sheet would cover it.
+  const { withoutSheets } = await import("./edition/sheet.ts")
+  return withoutSheets(() => sdk.sign(bytes, address))
 }
 let direct: { wallet: SigningWallet; account: WalletAccount } | null = null
 async function connectInjected() {

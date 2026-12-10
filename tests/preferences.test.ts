@@ -51,7 +51,7 @@ test("the liquidity verdict and chart change use their own translations", () => 
   const verdict =
     "Solana pools hold about $10M and traded about $3M in 24h. A payment this size barely moves the price."
   expect(message(verdict, "ja")).toBe(
-    "Solana プールの流動性は約$10M、24時間取引高は約$3Mです。この支払いによる価格への影響は軽微です。",
+    "Solanaで交換に使える資金は約$10M、過去24時間の取引額は約$3Mです。この支払額が価格に与える影響は小さいと見込まれます。",
   )
   expect(message("+5% in 30d", "ja")).toBe(message("30d", "ja") + "間で +5%")
 })

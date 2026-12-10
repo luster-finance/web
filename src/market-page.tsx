@@ -11,7 +11,8 @@ import { assets } from "./inventory/v3"
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
 export async function MarketPage() {
-  const { copy, attrs, price } = labels(await requestDisplay())
+  const display = await requestDisplay()
+  const { copy, attrs, price } = labels(display)
   let ticket: number | null = null
   try {
     ticket = ticketPriceJpy(env)
@@ -104,6 +105,15 @@ export async function MarketPage() {
           <div className="pool-head">
             <h2 id="pool-title">{copy("Prize pool")}</h2>
             <p>{copy("Prize values are for demo purposes")}</p>
+            {env.TRADE_DEMO === "true" && (
+              <a
+                className="btn btn-secondary small"
+                data-locale-path="/trade-demo"
+                href={"/trade-demo?lang=" + display.locale}
+              >
+                {copy("Try a demo trade")}
+              </a>
+            )}
           </div>
           <ul className="prizes">
             {designs.map(({ design, tier }) => (

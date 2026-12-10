@@ -45,17 +45,24 @@ type DrawStore = {
 import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
-import { clusters } from "../catalog.ts"
-import { percent, poolOdds, type PoolOdds } from "../gacha/prizes.ts"
+import { chain } from "../chain.ts"
+import { formatRange, formatValue, machineOdds, type MachineOdds } from "../gacha/machine-odds.ts"
+import { percent, poolOdds, type DesignId, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
+import { NOT_SET } from "../gacha/values.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
+import { onLive, onLiveStatus, soon } from "../live/feed.ts"
+import { overview } from "../market/api.ts"
+import { solCompact, solShort } from "../market/fees.ts"
+import type { ListingView } from "../market/types"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import {
   assetBySerial,
   events,
+  freshness,
   inventory,
   refresh as refreshIndex,
   readAfterRun,
@@ -115,6 +122,7 @@ export default async function market() {
   })
   let snapshot: Inventory | null = null,
     odds: PoolOdds | null = null,
+    published: MachineOdds | null = null,
     store: DrawStore | null = null,
     key: string | null = null,
     busy: string | null = null,
@@ -133,12 +141,23 @@ export default async function market() {
   const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
   const mine = h("div", { id: "mine" })
   let payMounted = false
+  // Open listings, cheapest first (empty without the indexer). The cards show each design's floor.
+  let listings: ListingView[] = []
+  // Live feed state. Declared up here because the first index read runs before the draw code below is reached.
+  let wired = false,
+    feedUp = false
+  const marketLoad = loads()
   const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
   const showCoin = (serial: number) =>
-    openCoin(serial, live(), () => {
-      machine.scrollIntoView({ block: "center" })
-      machine.querySelector("button")?.focus({ preventScroll: true })
-    })
+    openCoin(
+      serial,
+      live(),
+      () => {
+        machine.scrollIntoView({ block: "center" })
+        machine.querySelector("button")?.focus({ preventScroll: true })
+      },
+      () => new Set(listings.map((l) => l.serial)),
+    )
 
   // The prize pool, the coin sheet and the pay sheet work before the Solana libraries have loaded.
   document.querySelector(".prizes")?.addEventListener("click", (event) => {
@@ -147,7 +166,12 @@ export default async function market() {
     if (index < 0) return
     const pool = live()
     const serials = Array.from({ length: 10 }, (_, i) => index * 10 + i + 1)
-    showCoin(serials.find((n) => pool?.has(n)) ?? serials[0])
+    // A design with coins for sale opens on its cheapest listing, otherwise on a coin still in the pool.
+    showCoin(
+      listings.find((l) => serials.includes(l.serial))?.serial ??
+        serials.find((n) => pool?.has(n)) ??
+        serials[0],
+    )
   })
   for (const input of tickets) input.addEventListener("change", render)
   const params = new URLSearchParams(location.search)
@@ -158,6 +182,7 @@ export default async function market() {
     void openPay()
   }
 
+  follow()
   void loadIndex()
   // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
   const early = onSession(() => {
@@ -179,6 +204,17 @@ export default async function market() {
       import("bs58").then((m) => m.default),
     ]))
   slot("m-how").addEventListener("click", async () => {
+    if (published?.weighted) {
+      openSheet("Published draw odds", [
+        h("h2", {}, "Published draw odds"),
+        h(
+          "p",
+          {},
+          "The machine picks a nonempty tier by its published weight, then one available prize in that tier with equal probability.",
+        ),
+      ])
+      return
+    }
     const [, program] = await libraries()
     openSheet(
       "How a draw is decided",
@@ -213,7 +249,7 @@ export default async function market() {
     requestInstructions,
     selectSerial,
   } = v3
-  const config = clusters.devnet
+  const config = chain
   const connection = new Connection(config.rpc, {
     commitment: "confirmed",
     disableRetryOnRateLimit: true,
@@ -229,35 +265,159 @@ export default async function market() {
 
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
+    if (published) return paintPublished(published)
     fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
     fill(leftBox, odds ? `${odds.left} of ${odds.size} coins left` : "Pool not read yet")
     for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
       const tier = odds?.tiers.find((t) => t.id === row.dataset.rate)
-      fill(row.querySelector("b"), tier ? percent(tier.rate) : "—")
-      const bar = row.querySelector<HTMLElement>(".rate-bar i")
-      if (bar) bar.style.width = tier ? `${Math.max(tier.rate * 100, tier.rate > 0 ? 2 : 0)}%` : "0"
+      paintRate(row, tier?.rate)
     }
     const left = new Map(
       odds?.tiers.flatMap((t) => t.designs.map((d) => [d.id as string, d.left.length])),
     )
-    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
-      const n = left.get(card.dataset.design ?? "")
-      fill(card.querySelector(".prize-left"), n == null ? "—" : n ? `${n} of 10 left` : "All drawn")
-      card.classList.toggle("gone", n === 0)
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]"))
+      paintLeft(card, left.get(card.dataset.design ?? ""))
+  }
+  function paintRate(row: HTMLElement, rate: number | undefined) {
+    fill(row.querySelector("b"), rate == null ? "—" : percent(rate))
+    const bar = row.querySelector<HTMLElement>(".rate-bar i")
+    if (bar) bar.style.width = rate == null ? "0" : `${Math.max(rate * 100, rate > 0 ? 2 : 0)}%`
+  }
+  function paintLeft(card: HTMLElement, n: number | undefined) {
+    fill(card.querySelector(".prize-left"), n == null ? "—" : n ? `${n} of 10 left` : "All drawn")
+    card.classList.toggle("gone", n === 0)
+  }
+  // With the indexer, every number in the panel and on the cards is what the pool's machine publishes: its
+  // tier weights, and the values it declares in its own currency. The demo yen values are replaced, and a value
+  // the machine does not declare reads "Not set".
+  function paintPublished(m: MachineOdds) {
+    const text = (el: Element | null, value: string) => {
+      if (el && el.textContent !== value) setText(el, value)
     }
+    fill(evBox, m.expected == null || !m.currency ? NOT_SET : formatValue(m.expected, m.currency))
+    fill(leftBox, `${m.left} of ${m.size} coins left`)
+    for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
+      const tier = m.tiers.find((t) => t.id === row.dataset.rate)
+      paintRate(row, tier?.rate)
+      text(
+        row.querySelector(".rate-range"),
+        formatRange(tier?.declared ?? null, m.currency) ?? NOT_SET,
+      )
+    }
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
+      const design = m.designs.get(card.dataset.design as DesignId)
+      paintLeft(
+        card,
+        m.weighted
+          ? snapshot?.index.pool?.availableSerials.filter(
+              (serial) => asset(serial).design === card.dataset.design,
+            ).length
+          : design?.left,
+      )
+      text(
+        card.querySelector(".prize-row b"),
+        formatRange(design?.declared ?? null, m.currency) ?? NOT_SET,
+      )
+    }
+    text(
+      document.querySelector(".pool-head p"),
+      m.tiers.some((tier) => tier.declared)
+        ? `Values declared by the machine, in ${m.currency?.symbol}`
+        : "The machine declares no values",
+    )
+  }
+
+  // One floor chip per design with coins for sale, inside the card: nothing else on the page moves.
+  function paintFloors() {
+    const floor = new Map<string, { price: string; count: number }>()
+    for (const listing of listings) {
+      const id = asset(listing.serial).design
+      const seen = floor.get(id)
+      if (seen) seen.count++
+      else floor.set(id, { price: listing.price, count: 1 })
+    }
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
+      const entry = floor.get(card.dataset.design ?? "")
+      const chip = card.querySelector(".prize-floor")
+      if (!entry) chip?.remove()
+      else {
+        const next = h(
+          "span",
+          {
+            className: "prize-floor",
+            title: `${entry.count} for sale, from ${solShort(entry.price)} SOL`,
+          },
+          h("span", { className: "floor-label" }, "From "),
+          h("b", {}, solCompact(entry.price)),
+          " SOL",
+        )
+        if (chip) chip.replaceWith(next)
+        else card.append(next)
+      }
+    }
+  }
+  async function loadMarket() {
+    const current = marketLoad()
+    try {
+      const data = await overview()
+      if (!current()) return
+      listings = data.listings
+      paintFloors()
+      // An open coin sheet marks the serials that are for sale.
+      document.dispatchEvent(new Event("luster:listings"))
+    } catch {}
+  }
+
+  function showFresh() {
+    if (!snapshot) return
+    const { index } = snapshot
+    if (!index.live) {
+      fresh.className = "fresh"
+      fresh.replaceChildren(indexTime(index))
+      return
+    }
+    const state = freshness(index)
+    const lost = !!index.live && wired && !feedUp
+    fresh.className =
+      "fresh " + (lost ? "pending" : state.tone) + (index.live && !lost ? " live" : "")
+    fresh.title = state.text
+    setText(fresh, lost ? "Reconnecting…" : "Up to date")
+  }
+  // With the indexer, the page follows the live feed: stock, odds, expected value and recent pulls update
+  // when a draw lands, floors when a listing or a sale does. A rollback or a feed reset re-reads everything.
+  function follow() {
+    if (wired) return
+    wired = true
+    const index = soon(() => void loadIndex())
+    const market = soon(() => void loadMarket())
+    onLive((change) => {
+      const all = change.action !== "update"
+      if (all || change.kinds.some((k) => ["pool", "prize", "draw", "tier"].includes(k))) index()
+      if (all || change.kinds.some((k) => ["listing", "sale", "market"].includes(k))) market()
+    })
+    onLiveStatus((up) => {
+      feedUp = up
+      showFresh()
+    })
   }
 
   async function loadIndex() {
     if (!fresh.isConnected) return
+    let canRequest = false
     try {
+      const hadLive = !!snapshot?.index.live
       snapshot = await inventory({ limit: 1 })
       readAfterRun(snapshot.index, loadIndex)
       const { index } = snapshot
-      fresh.className = "fresh"
-      fresh.replaceChildren(indexTime(index))
-      odds = index.pool ? poolOdds(index.pool.availableSerials) : null
+      if (index.live && !hadLive) void loadMarket()
+      showFresh()
+      published =
+        index.machine && index.pool ? machineOdds(index.machine, index.pool.availableSerials) : null
+      odds = !published && index.pool ? poolOdds(index.pool.availableSerials) : null
+      canRequest = !index.live || (!!published && !published.weighted)
     } catch {
       odds = null
+      published = null
       snapshot = null
       fresh.removeAttribute("title")
       fresh.className = "fresh warn"
@@ -273,7 +433,8 @@ export default async function market() {
     paint()
     void loadRecent()
     // Coins may have left the pool since the controls were drawn (sold out, queue length).
-    if (started) render()
+    if (started || published?.weighted) render()
+    return canRequest
   }
 
   // Recent pulls load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
@@ -366,7 +527,11 @@ export default async function market() {
       h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
     const lines: (Node | string)[] = []
     let button
-    if (paying) {
+    if (published?.weighted && !store?.intent) {
+      button = cta("Weighted draws unavailable", { disabled: true })
+      lines.push(h("p", {}, "Showing the weighted machine’s published odds."))
+      for (const input of tickets) input.disabled = true
+    } else if (paying) {
       button = cta(`Pay ${ticketAmount()} with a token`, { onclick: () => void openPay() })
       lines.push(h("p", {}, "SOL, USDC and more at the live CoinGecko rate."))
     } else if (!s.ready) button = cta("Loading…", { disabled: true })
@@ -380,7 +545,7 @@ export default async function market() {
     } else if (!s.wallet) button = cta("Creating your wallet…", { disabled: true })
     else if (!started) button = cta("Loading…", { disabled: true })
     else {
-      const left = odds?.left ?? null
+      const left = (published ?? odds)?.left ?? null
       const short = balance != null && balance < MIN_LAMPORTS && !store?.intent
       const label = store?.intent?.verified
         ? "Check the index again"
@@ -543,7 +708,7 @@ export default async function market() {
       }
     }
     try {
-      if ((await connection.getGenesisHash()) !== config.genesisHash)
+      if (config.genesisHash && (await connection.getGenesisHash()) !== config.genesisHash)
         throw new Error("The RPC is not Solana Devnet.")
       const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
         crypto.getRandomValues(bytes),
@@ -560,7 +725,7 @@ export default async function market() {
       let existing = await readReceipt(connection, receipt)
       if (!existing) {
         phase = "requesting"
-        await loadIndex()
+        if (!(await loadIndex())) throw new Error("The Edition draw pool could not be confirmed.")
         intent.before = snapshot
           ? {
               inEscrow: snapshot.counts.inEscrow,

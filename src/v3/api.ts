@@ -1,3 +1,5 @@
+import { setMachine } from "../gacha/values.ts"
+import { watch } from "../live/feed.ts"
 import { ago } from "../ui"
 import type { Inventory, Detail, Events, IndexStatus } from "./types"
 // Browser client for the Edition V3 index (/api/v3/*, served by worker/v3/api.ts).
@@ -10,10 +12,10 @@ export class IndexError extends Error {
   }
 }
 
-async function get<T>(path: string, init?: RequestInit): Promise<T> {
+export async function get<T>(url: string, init?: RequestInit): Promise<T> {
   let response
   try {
-    response = await fetch("/api/v3" + path, { headers: { accept: "application/json" }, ...init })
+    response = await fetch(url, { headers: { accept: "application/json" }, ...init })
   } catch {
     throw new IndexError("The index could not be reached. Check your connection and try again.", 0)
   }
@@ -28,8 +30,20 @@ async function get<T>(path: string, init?: RequestInit): Promise<T> {
     )
   if (body === null || typeof body !== "object")
     throw new IndexError("The index returned an invalid response.", response.status)
+  if (body.index) noteBackend(body.index)
   return body
 }
+
+// Which backend answers this deployment's reads, learnt from the first index response: the Luster indexer (live
+// feed, optionally trading) or the D1 index. Null until then.
+let live: IndexStatus["live"] | null | undefined
+function noteBackend(index: IndexStatus) {
+  live = index.live ?? null
+  if (index.live) watch(index.live.cursor)
+  if (index.machine) setMachine(index.machine)
+}
+/** `undefined`: not known yet. `null`: the D1 index. Otherwise the live feed's state. */
+export const liveBackend = () => live
 
 export const inventory = ({
   page = 1,
@@ -38,19 +52,20 @@ export const inventory = ({
   owner,
 }: { page?: number; limit?: number; status?: string; owner?: string } = {}) =>
   get<Inventory>(
-    `/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`,
+    `/api/v3/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`,
   )
-export const assetBySerial = (serial: number) => get<Detail>(`/assets/${serial}`)
+export const assetBySerial = (serial: number) => get<Detail>(`/api/v3/assets/${serial}`)
 export const events = ({ page = 1, limit = 20 } = {}) =>
-  get<Events>(`/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`)
+  get<Events>(`/api/v3/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`)
 export const refresh = ({ force = false } = {}) =>
-  get<{ result?: { skipped?: boolean | string } }>("/refresh" + (force ? "?force=1" : ""), {
+  get<{ result?: { skipped?: boolean | string } }>("/api/v3/refresh" + (force ? "?force=1" : ""), {
     method: "POST",
   })
 
 // While the worker owns a run, reread its snapshot. Browsing never requests an index run.
 const waits = new WeakMap<() => void, number>()
 export function readAfterRun(index: IndexStatus, reload: () => void) {
+  if (index.live) return
   const n = waits.get(reload) ?? 0
   if (index.running || index.refreshing) {
     if (n < 6) {
@@ -74,6 +89,11 @@ const reason = (error: string) =>
 
 // Index freshness in words, so pages never present stale data as current.
 export function freshness(index: IndexStatus) {
+  if (index?.live)
+    return {
+      tone: "ok",
+      text: `Reading the indexer at slot ${index.indexedSlot?.toLocaleString("en-US") ?? "—"}`,
+    }
   if (!index?.indexedAt && index?.lastError)
     return {
       tone: "warn",

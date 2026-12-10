@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
+import { loadShifts } from "./shifts.ts"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
@@ -227,6 +228,91 @@ test("coin Proof retries a cold 503 with a read and displays the recovered holde
   expect(methods).toEqual(["GET", "GET"])
 })
 
+test("without an indexer the site reads the D1 index and offers no live feed or trading", async ({
+  page,
+  request,
+}) => {
+  const { index } = await (await request.get("/api/v3/inventory?limit=1")).json()
+  test.skip(!!index.live, "this deployment is configured with an indexer")
+  for (const path of ["/api/live/stream", "/api/market/overview", "/api/market/coins/1"]) {
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(404)
+    expect(await response.json()).toMatchObject({ code: "disabled" })
+  }
+  const requests: string[] = []
+  page.on("request", (r) => requests.push(new URL(r.url()).pathname))
+  await page.goto("/?coin=62")
+  const coin = page.getByRole("dialog", { name: "Dragon Rider" })
+  await expect(coin.locator(".coin-actions .sk")).toHaveCount(0)
+  await expect(coin.getByRole("figure")).toContainText("Demo data, not real sales")
+  await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
+  await expect(page.locator(".prize-floor")).toHaveCount(0)
+  await page.goto("/profile")
+  await expect(page.locator(".profile .tabs label:visible")).toHaveText(["Coins", "Pulls"])
+  expect(requests.filter((p) => p.startsWith("/api/live") || p.startsWith("/api/market"))).toEqual(
+    [],
+  )
+})
+
+test("a stale D1 snapshot remains browsable without posting a refresh", async ({ page }) => {
+  const writes: string[] = []
+  await page.route("**/api/v3/refresh*", (route) => {
+    writes.push(route.request().method())
+    return route.fulfill({ status: 502, json: { error: "RPC unavailable" } })
+  })
+  await page.route("**/api/v3/inventory?*", async (route) => {
+    const data = await (await route.fetch()).json()
+    await route.fulfill({
+      json: {
+        ...data,
+        index: {
+          ...data.index,
+          live: null,
+          running: false,
+          refreshing: false,
+          indexedAt: Date.now() - 600_000,
+          ageMs: 600_000,
+          indexedSlot: 42,
+          pool: { availableSerials: [1, 2], pending: 0 },
+        },
+      },
+    })
+  })
+  await page.goto("/?lang=en")
+  await expect(page.locator("#m-left")).toHaveText("2 of 100 coins left")
+  await expect(page.locator("#m-fresh")).toContainText("10 min ago")
+  await page.locator(".prize[data-design=owl]").click()
+  await expect(page.getByRole("dialog").getByRole("figure")).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test("an unread coin has unknown ownership until the index checks it", async ({ page }) => {
+  let indexed = false
+  await page.route("**/api/v3/assets/51", async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    await route.fulfill({
+      json: {
+        ...data,
+        asset: { serial: 51, id: data.asset.id, minted: false, indexed },
+        history: [],
+      },
+    })
+  })
+  await page.goto("/?coin=51")
+  const coin = page.getByRole("dialog")
+  await expect(coin.locator(".chip-status")).toHaveText("Ownership unavailable")
+  await coin.getByRole("tab", { name: "Proof" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Ownership unavailable")
+  await coin.getByRole("tab", { name: "Activity" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Transfer history unavailable")
+  indexed = true
+  await page.reload()
+  await expect(coin.locator(".chip-status")).toHaveText("Not minted")
+  await coin.getByRole("tab", { name: "Proof" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Not minted")
+})
+
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
   const detailRequest = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/api/v3/assets/12",
@@ -328,52 +414,6 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     await context.close()
   }
 })
-
-// Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
-// as in Core Web Vitals.
-async function loadShifts(page: Page, path: string, viewport: { width: number; height: number }) {
-  await page.setViewportSize(viewport)
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send("Network.enable")
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: 150,
-    downloadThroughput: (1.6 * 1024 * 1024) / 8,
-    uploadThroughput: (750 * 1024) / 8,
-  })
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
-  await page.addInitScript(() => {
-    const shifts: { value: number; sources: string[] }[] = []
-    Object.assign(window, { __shifts: shifts })
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        const shift = entry as PerformanceEntry & {
-          value: number
-          hadRecentInput: boolean
-          sources?: { node?: Node | null }[]
-        }
-        if (!shift.hadRecentInput)
-          shifts.push({
-            value: shift.value,
-            sources: (shift.sources ?? []).map((s) =>
-              s.node instanceof Element
-                ? `${s.node.tagName.toLowerCase()}#${s.node.id}.${s.node.className}`
-                : String(s.node?.nodeName),
-            ),
-          })
-      }
-    }).observe({ type: "layout-shift", buffered: true })
-  })
-  await page.goto(path, { waitUntil: "networkidle" })
-  // The session, the index and recent pulls have answered once these placeholders are gone.
-  await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
-  await page.waitForTimeout(1500)
-  const shifts = await page.evaluate(
-    () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,
-  )
-  await cdp.detach()
-  return shifts
-}
 
 for (const [name, viewport] of [
   ["a phone", { width: 390, height: 844 }],

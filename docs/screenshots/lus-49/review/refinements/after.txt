@@ -1,0 +1,15 @@
+
+Running 2 tests using 1 worker
+
+(node:31312) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Buy disclosure at 1440px: closed/open height 281, CTA y 560.5, hit height 36
+Receipt at 1440px: heading y 418.25, close ends 407.5, confirmation gap 8
+Activity at 1440px: Bought · Dec 10, 17:44 [ 265, 265 ]
+  ✓  1 [desktop-chromium] › e2e/market.localnet.spec.ts:830:3 › trade confirmations and profile cards at 1440px (11.2s)
+Buy disclosure at 390px: closed/open height 281, CTA y 768, hit height 44
+Receipt at 390px: heading y 621.75, close ends 611, confirmation gap 8
+Activity at 390px: Bought · Dec 10, 17:44 [ 147, 147 ]
+  ✓  2 [desktop-chromium] › e2e/market.localnet.spec.ts:830:3 › trade confirmations and profile cards at 390px (8.6s)
+
+  2 passed (21.1s)

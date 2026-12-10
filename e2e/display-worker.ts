@@ -7,9 +7,18 @@ import { createTestHarness } from "wrangler"
 
 // Run the built Worker with a deterministic country and upstream. The production bundle and its
 // payment/config handlers are the same ones served by the route tests.
-export const displayTest = base.extend<{ fxAvailable: boolean; displayURL: string }>({
+export const displayTest = base.extend<{
+  fxAvailable: boolean
+  tradeDemo: boolean
+  displayURL: string
+}>({
   fxAvailable: [true, { option: true }],
-  displayURL: async ({ fxAvailable }, use) => {
+  tradeDemo: [false, { option: true }],
+  displayURL: async ({ fxAvailable, tradeDemo }, use) => {
+    if (tradeDemo && process.env.DEMO_PREVIEW_URL) {
+      await use(process.env.DEMO_PREVIEW_URL)
+      return
+    }
     const dir = await mkdtemp(join(tmpdir(), "luster-display-"))
     const configPath = join(dir, "test.json")
     const server = createTestHarness({ workers: [{ configPath }] })
@@ -19,6 +28,7 @@ export const displayTest = base.extend<{ fxAvailable: boolean; displayURL: strin
         filter: (path) => !path.includes("/.wrangler"),
       })
       const config = JSON.parse(await readFile(join(dir, "wrangler.json"), "utf8"))
+      if (tradeDemo) config.vars.TRADE_DEMO = "true"
       config.main = "test-entry.js"
       config.assets.directory = resolve("dist/client")
       await writeFile(configPath, JSON.stringify(config))

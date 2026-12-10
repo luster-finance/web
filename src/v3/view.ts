@@ -12,6 +12,7 @@ export const trait = (metadata: Metadata | null | undefined, name: string) => {
 }
 
 export function holder(item: Asset, me?: string | null) {
+  if (item.indexed === false) return { text: "Ownership unavailable", tone: "pending" }
   if (!item.minted) return { text: "Not minted", tone: "warn" }
   if (item.inEscrow) return { text: "In the pool", tone: "ok" }
   if (me && item.owner === me) return { text: "Yours", tone: "mine" }

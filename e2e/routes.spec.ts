@@ -145,6 +145,33 @@ test("without an indexer the site reads the D1 index and offers no live feed or 
   )
 })
 
+test("an unread coin has unknown ownership until the index checks it", async ({ page }) => {
+  let indexed = false
+  await page.route("**/api/v3/assets/51", async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    await route.fulfill({
+      json: {
+        ...data,
+        asset: { serial: 51, id: data.asset.id, minted: false, indexed },
+        history: [],
+      },
+    })
+  })
+  await page.goto("/?coin=51")
+  const coin = page.getByRole("dialog")
+  await expect(coin.locator(".chip-status")).toHaveText("Ownership unavailable")
+  await coin.getByRole("tab", { name: "Proof" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Ownership unavailable")
+  await coin.getByRole("tab", { name: "Activity" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Transfer history unavailable")
+  indexed = true
+  await page.reload()
+  await expect(coin.locator(".chip-status")).toHaveText("Not minted")
+  await coin.getByRole("tab", { name: "Proof" }).click()
+  await expect(coin.getByRole("tabpanel")).toContainText("Not minted")
+})
+
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/\?coin=12$/)

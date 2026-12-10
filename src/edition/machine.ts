@@ -24,7 +24,7 @@ export interface RecentDraw {
 }
 /** The items of the recent-pulls strip. Each one opens its coin. */
 export function recentPulls(draws: RecentDraw[], open: (serial: number) => void, now = Date.now()) {
-  if (!draws.length) return [h("li", { className: "pull-note" }, "No pulls yet. Be the first.")]
+  if (!draws.length) return [h("li", { className: "pull-note" }, "No recent pulls indexed.")]
   return draws.map((draw) => {
     const coin = asset(draw.serial),
       prize = prizeOf(draw.serial)

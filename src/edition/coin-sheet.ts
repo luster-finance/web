@@ -246,7 +246,7 @@ export function openCoin(
           h(
             "dl",
             { className: "tiles" },
-            tile("Holder", a ? (a.owner ? addressLink(a.owner) : "Not minted") : sk("0000…0000")),
+            tile("Holder", a ? (a.owner ? addressLink(a.owner) : holder(a).text) : sk("0000…0000")),
             tile("Asset", a ? (a.id ? addressLink(a.id) : "—") : sk("0000…0000")),
             tile(
               "Collection",
@@ -293,7 +293,13 @@ export function openCoin(
                   ),
                 ),
               )
-            : h("p", { className: "muted" }, "No transfers indexed yet."),
+            : h(
+                "p",
+                { className: "muted" },
+                detail.asset.indexed === false
+                  ? "Transfer history unavailable."
+                  : "No transfers indexed yet.",
+              ),
       )
     }
 
@@ -451,7 +457,7 @@ export function openCoin(
         actions.replaceChildren(
           button(
             "Make offer",
-            act((v) => openOffer(v, detail!.asset.id)),
+            detail.asset.minted ? act((v) => openOffer(v, detail!.asset.id)) : null,
             true,
           ),
         )

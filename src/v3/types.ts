@@ -4,6 +4,8 @@ export interface Asset {
   serial: number
   id: string
   minted: boolean
+  /** False when the index has no observation for this serial. */
+  indexed?: boolean
   metadata?: Metadata | null
   metadataError?: string | null
   name?: string | null

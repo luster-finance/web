@@ -17,6 +17,11 @@ permissions:
 
 jobs:
   pullfrog:
+    if: >-
+      github.repository == 'luster-finance/web' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.name == 'LUS-73 web PR 14 review' &&
+      inputs.prompt == 'Review luster-finance/web PR #14 for functional correctness and compatibility. Submit exactly one GitHub pull request review with event COMMENT. Make no code changes, approvals, change requests, or other GitHub writes.'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -31,4 +36,6 @@ jobs:
         uses: pullfrog/pullfrog@v0
         with:
           prompt: ${{ inputs.prompt }}
+          model: openai/gpt-sol
+          effort: medium
           push: disabled

@@ -1,5 +1,5 @@
 import { httpIndexer, type Indexer } from "../indexer/client.ts"
-import type { IndexEnv } from "../v3/types"
+import type { IndexEnv } from "../inventory/types"
 
 // Worker configuration of the live data path. Without INDEXER_URL the site reads the D1 index as before and
 // has no live feed and no trading.

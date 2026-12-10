@@ -137,10 +137,10 @@ export async function quote(
 
   const signer = signerFrom(env)
   const recipient = env.QUOTE_RECIPIENT,
-    programId = env.PAID_PROGRAM_ID
+    programId = env.INVENTORY_PROGRAM_ID
   if (!isKey(recipient)) throw new ConfigError("QUOTE_RECIPIENT (the receiving wallet) is not set.")
   if (!isKey(programId))
-    throw new ConfigError("PAID_PROGRAM_ID (the paid draw program) is not set.")
+    throw new ConfigError("INVENTORY_PROGRAM_ID (the paid draw program) is not set.")
   const ttl = Number(env.QUOTE_TTL_SECONDS ?? 120)
   const fields = {
     programId,

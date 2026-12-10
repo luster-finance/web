@@ -1,8 +1,10 @@
+import { BN } from "@anchor-lang/core"
 import { expect, test } from "@playwright/test"
-import { Connection, Keypair } from "@solana/web3.js"
+import { Connection, Keypair, PublicKey } from "@solana/web3.js"
 
 import { clusters } from "../src/catalog"
-import { paidInventoryAddress, program, programId } from "../src/contracts/coin-nft"
+import { inventoryClient, poolAddress, inventoryProgram } from "../src/contracts/inventory-draw"
+import { inventoryRoot } from "../src/inventory/root"
 import { quote } from "../worker/quote"
 import { displayTest } from "./display-worker"
 import { injectWallet } from "./wallet"
@@ -79,7 +81,7 @@ test("changing the language reformats an existing Profile pull timestamp", async
   await page.addInitScript(
     ({ address, at }) => {
       localStorage.setItem(
-        "luster-v3:test:" + address,
+        "luster-inventory:test:" + address,
         JSON.stringify({ draws: [{ serial: 62, at }] }),
       )
     },
@@ -130,16 +132,21 @@ displayTest(
   "reopening the token ticket updates its currency and language without changing its quote",
   async ({ page, displayURL }) => {
     const rpc = clusters.devnet.rpc
-    const inventory = await program(new Connection(rpc)).coder.accounts.encode("inventory", {
-      available: 0x7f,
+    const inventory = await inventoryClient(new Connection(rpc)).coder.accounts.encode("pool", {
+      admin: PublicKey.default,
+      seeded: 100,
+      settled: 93,
+      root: Array.from(Buffer.from(inventoryRoot, "hex")),
+      available: new BN(127),
+      queue: [],
     })
     await page.route(rpc + "/**", async (route) => {
       const { id, params } = route.request().postDataJSON()
       const value =
-        params[0] === paidInventoryAddress.toBase58()
+        params[0] === poolAddress.toBase58()
           ? {
               data: [inventory.toString("base64"), "base64"],
-              owner: programId.toBase58(),
+              owner: inventoryProgram.toBase58(),
               lamports: 1,
               executable: false,
               rentEpoch: 0,
@@ -156,7 +163,7 @@ displayTest(
     const dialog = page.locator("dialog[open]")
     await dialog.locator("input[value=usdc]").check({ force: true })
     await expect(dialog.locator(".pay-amount")).toContainText("USDC")
-    await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 32")
+    await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 100")
     const amount = await dialog.locator(".pay-amount").innerText()
     await page.keyboard.press("Escape")
     await page.locator(".pref-trigger").click()
@@ -168,7 +175,7 @@ displayTest(
     await page.keyboard.press("Escape")
     await expect(page.locator("#m-action button")).toHaveText("€2.50をトークンで支払う")
     await page.locator("#m-action button").click()
-    await expect(dialog.locator(".stock")).toHaveText("有料抽選は残り7回（全32回）")
+    await expect(dialog.locator(".stock")).toHaveText("有料抽選は残り7回（全100回）")
     const price = "€2.50"
     await expect(dialog.locator("h2")).toContainText(price)
     await expect(dialog.locator(".quote-label")).toHaveText(`チケット1枚（${price}）の支払額`)

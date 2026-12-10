@@ -1,10 +1,10 @@
-# Browser trade rehearsal for Edition V3 #79
+# Browser trade rehearsal for Demo Collection #79
 
 [Open the Japanese demo](https://pr11-trade-demo-luster-testnet-pr11.yamadaasuma.workers.dev/trade-demo?lang=ja) · [immutable build 91ed5ad](https://e9397829-luster-testnet-pr11.yamadaasuma.workers.dev/trade-demo?lang=en).
 
 Mira owns Rialva Mandorla Ducat #79 at the start. Choose **List for sale**, enter **0.375 demo SOL**, and confirm. Choose **Switch to buyer** to act as Noor, then **Buy now** and **Confirm purchase**. The last sale changes from 0.25 to 0.375, the owner changes to Noor, and the new point and row use that same price. Reloading retains the sale. **Reset demo** restores Mira and the two original sample sales. New visitors start with their own book.
 
-The coin name and art come from the checked-in Edition V3 catalogue. The opening 0.20 and 0.25 prices are authored fixtures. The later sale is an interaction in this tab. Amounts use the marketplace's SOL parser and exact integer lamports. The demo uses sessionStorage, signs nothing and makes no browser API, RPC or wallet requests. The normal Market and Profile continue to use their configured network data. The dedicated preview has its own D1 database, no quote credentials, and network trading disabled.
+The coin name and art come from the checked-in Demo Collection catalogue. The opening 0.20 and 0.25 prices are authored fixtures. The later sale is an interaction in this tab. Amounts use the marketplace's SOL parser and exact integer lamports. The demo uses sessionStorage, signs nothing and makes no browser API, RPC or wallet requests. The normal Market and Profile continue to use their configured network data. The dedicated preview has its own D1 database, no quote credentials, and network trading disabled.
 
 ## Browser results
 

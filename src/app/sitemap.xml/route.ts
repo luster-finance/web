@@ -1,5 +1,5 @@
 import { locales } from "../../i18n/preferences"
-import { ORIGIN } from "../../inventory/v3"
+import { ORIGIN } from "../../inventory/metadata"
 import { pages } from "../../routes"
 
 export function GET() {

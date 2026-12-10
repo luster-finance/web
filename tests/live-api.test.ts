@@ -15,19 +15,19 @@ import {
   type Sale,
   type WalletActivity,
 } from "../worker/indexer/model.ts"
+import { inventoryConfig } from "../worker/inventory/api.ts"
+import { addresses } from "../worker/inventory/indexer.ts"
+import { handleLiveInventory, type InventoryAddresses } from "../worker/inventory/live.ts"
 import { handleStream } from "../worker/live/stream.ts"
 import { handleMarket } from "../worker/market/api.ts"
-import { v3Config } from "../worker/v3/api.ts"
-import { addresses } from "../worker/v3/indexer.ts"
-import { handleLiveV3, type V3Addresses } from "../worker/v3/live.ts"
 
 const ALICE = "A1iceA1iceA1iceA1iceA1iceA1iceA1iceA1iceA1ic"
 const BOB = "BobBobBobBobBobBobBobBobBobBobBobBobBobBobBo"
 const PROGRAM = "3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4"
 const USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
-let a: V3Addresses
+let a: InventoryAddresses
 beforeAll(async () => {
-  a = await addresses(v3Config({}))
+  a = await addresses(inventoryConfig({}))
 })
 
 interface World {
@@ -51,7 +51,7 @@ function world(): World {
     cursor: 500,
     pool: {
       id: a.pool,
-      version: "v3",
+      kind: "inventory",
       capacity: 100,
       seeded: 100,
       requested: 5,
@@ -286,10 +286,10 @@ const failure = (call: Promise<unknown>) =>
   )
 const get = (path: string, init?: RequestInit) => new Request("https://site.test" + path, init)
 
-describe("the V3 read API answered from the indexer", () => {
+describe("the inventory read API answered from the indexer", () => {
   test("inventory keeps the D1 contract and adds the live cursor", async () => {
-    const { status, body } = await handleLiveV3(
-      get("/api/v3/inventory?limit=2&page=2&owner=" + ALICE),
+    const { status, body } = await handleLiveInventory(
+      get("/api/inventory?limit=2&page=2&owner=" + ALICE),
       fake(world()),
       a,
       { trading: true },
@@ -298,7 +298,7 @@ describe("the V3 read API answered from the indexer", () => {
     expect(status).toBe(200)
     const data = body as Json
     expect(data).toMatchObject({
-      edition: "V3",
+      edition: "Demo",
       pool: a.pool,
       collection: a.collection,
       counts: { size: 100, indexed: 100, minted: 100, inEscrow: 96, claimed: 4 },
@@ -320,7 +320,7 @@ describe("the V3 read API answered from the indexer", () => {
     expect(data.index.pool.availableSerials).toHaveLength(96)
     expect(data.index.pool.availableSerials.slice(0, 2)).toEqual([5, 6])
 
-    const mine = await handleLiveV3(get("/api/v3/inventory?owner=" + ALICE), fake(world()), a, {
+    const mine = await handleLiveInventory(get("/api/inventory?owner=" + ALICE), fake(world()), a, {
       trading: false,
     })
     const items = (mine.body as Json).items
@@ -331,12 +331,12 @@ describe("the V3 read API answered from the indexer", () => {
       minted: true,
       owner: ALICE,
       inEscrow: false,
-      uri: "https://testnet.luster.finance/inventory/v3/01.json",
+      uri: "https://testnet.luster.finance/inventory/01.json",
       metadata: { name: "Theron Owl #01" },
     })
     expect((mine.body as Json).index.live.trading).toBe(false)
-    const escrow = await handleLiveV3(
-      get("/api/v3/inventory?status=escrow&limit=50"),
+    const escrow = await handleLiveInventory(
+      get("/api/inventory?status=escrow&limit=50"),
       fake(world()),
       a,
       {
@@ -347,7 +347,7 @@ describe("the V3 read API answered from the indexer", () => {
   })
 
   test("a coin's history is its sales, newest first, then the draw that awarded it", async () => {
-    const { body } = await handleLiveV3(get("/api/v3/assets/1"), fake(world()), a, {
+    const { body } = await handleLiveInventory(get("/api/assets/1"), fake(world()), a, {
       trading: true,
     })
     const data = body as Json
@@ -371,13 +371,15 @@ describe("the V3 read API answered from the indexer", () => {
         to: ALICE,
       },
     ])
-    const pooled = await handleLiveV3(get("/api/v3/assets/50"), fake(world()), a, { trading: true })
+    const pooled = await handleLiveInventory(get("/api/assets/50"), fake(world()), a, {
+      trading: true,
+    })
     expect((pooled.body as Json).asset.inEscrow).toBe(true)
     expect((pooled.body as Json).history).toEqual([])
   })
 
   test("recent pulls are the pool's settled draws, newest first", async () => {
-    const { body } = await handleLiveV3(get("/api/v3/events?limit=50"), fake(world()), a, {
+    const { body } = await handleLiveInventory(get("/api/events?limit=50"), fake(world()), a, {
       trading: true,
     })
     expect(
@@ -395,8 +397,8 @@ describe("the V3 read API answered from the indexer", () => {
   })
 
   test("refresh is a no-op, bad input is rejected and an indexer that is behind answers 503", async () => {
-    const refresh = await handleLiveV3(
-      get("/api/v3/refresh?force=1", { method: "POST" }),
+    const refresh = await handleLiveInventory(
+      get("/api/refresh?force=1", { method: "POST" }),
       fake(world()),
       a,
       { trading: true },
@@ -404,21 +406,23 @@ describe("the V3 read API answered from the indexer", () => {
     expect(refresh.body).toMatchObject({ result: { skipped: "live" } })
     expect(
       await failure(
-        handleLiveV3(get("/api/v3/inventory?limit=500"), fake(world()), a, { trading: true }),
+        handleLiveInventory(get("/api/inventory?limit=500"), fake(world()), a, { trading: true }),
       ),
     ).toContain("limit")
     expect(
-      await failure(handleLiveV3(get("/api/v3/assets/101"), fake(world()), a, { trading: true })),
+      await failure(
+        handleLiveInventory(get("/api/assets/101"), fake(world()), a, { trading: true }),
+      ),
     ).toContain("No such serial")
-    const behind = await handleLiveV3(
-      get("/api/v3/inventory"),
+    const behind = await handleLiveInventory(
+      get("/api/inventory"),
       fake(world(), new IndexerError("Index catching up or disconnected", 503)),
       a,
       { trading: true },
     )
     expect(behind).toMatchObject({ status: 503, body: { code: "upstream" } })
-    const down = await handleLiveV3(
-      get("/api/v3/assets/1"),
+    const down = await handleLiveInventory(
+      get("/api/assets/1"),
       fake(world(), new IndexerError("connection refused", 0)),
       a,
       { trading: true },
@@ -635,7 +639,7 @@ describe("what the machine publishes", () => {
     ]
     w.prizes[99].tier = a.pool + ":3"
     w.prizes[99].declaredValue = "5000000000"
-    const { body } = await handleLiveV3(get("/api/v3/inventory?limit=1"), fake(w), a, {
+    const { body } = await handleLiveInventory(get("/api/inventory?limit=1"), fake(w), a, {
       trading: true,
     })
     const machine = (body as Json).index.machine
@@ -660,7 +664,7 @@ describe("what the machine publishes", () => {
       return id === machine
         ? {
             ...snapshot,
-            data: { ...snapshot.data, version: "weighted", ticket: { mint: USDC, amount: "10" } },
+            data: { ...snapshot.data, kind: "weighted", ticket: { mint: USDC, amount: "10" } },
           }
         : snapshot
     }
@@ -700,7 +704,7 @@ describe("what the machine publishes", () => {
         })),
       }
     }
-    const { body } = await handleLiveV3(get("/api/v3/inventory"), upstream, a, {
+    const { body } = await handleLiveInventory(get("/api/inventory"), upstream, a, {
       trading: false,
       machine,
     })
@@ -719,7 +723,7 @@ describe("what the machine publishes", () => {
       { ...sale("0002", a.assets[0], ALICE, BOB, "25000000", 1_800_000_100), mint: USDC },
       sale("0003", a.assets[0], BOB, ALICE, "450000000", 1_800_000_200),
     )
-    const { body } = await handleLiveV3(get("/api/v3/assets/1"), fake(w), a, { trading: true })
+    const { body } = await handleLiveInventory(get("/api/assets/1"), fake(w), a, { trading: true })
     // 25 USDC must not read as 0.025 SOL.
     expect(
       (body as Json).history.map((e: { kind: string; price?: string }) => [e.kind, e.price]),

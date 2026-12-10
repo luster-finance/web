@@ -1,5 +1,5 @@
 // Browser client of the marketplace reads (/api/market/*, served by worker/market/api.ts).
-import { get } from "../v3/api.ts"
+import { get } from "../inventory/api.ts"
 import type { CoinMarket, MarketOverview, WalletMarket } from "./types"
 
 export const overview = () => get<MarketOverview>("/api/market/overview")

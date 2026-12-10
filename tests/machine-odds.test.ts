@@ -2,13 +2,13 @@ import { describe, expect, test } from "bun:test"
 
 import { formatRange, formatValue, machineOdds } from "../src/gacha/machine-odds.ts"
 import { poolOdds } from "../src/gacha/prizes.ts"
-import type { Machine } from "../src/v3/types"
+import type { Machine } from "../src/inventory/types"
 
 const SOL_MINT = "11111111111111111111111111111111"
 const POOL = "pool"
 const all = Array.from({ length: 100 }, (_, i) => i + 1)
 
-/** The uniform V3 pool as the indexer publishes it: one tier, no ticket price, no declared values. */
+/** The uniform inventory pool as the indexer publishes it: one tier, no ticket price, no declared values. */
 function uniform(left = all): Machine {
   return {
     ticket: null,

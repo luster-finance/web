@@ -4,7 +4,7 @@ import { ticketPriceJpy } from "../worker/quote"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
-import { assets } from "./inventory/v3"
+import { assets } from "./inventory/metadata"
 
 // Designs, tiers and demo values are fixed, so the whole prize pool is in the first HTML. Only what the chain
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
@@ -38,8 +38,8 @@ export async function MarketPage() {
           <div id="m-stage" className="stage">
             <img
               className="stage-coin"
-              src="/inventory/v3/images/owl.webp"
-              srcSet="/images/coins/owl-376.webp 376w, /images/coins/owl-480.webp 480w, /inventory/v3/images/owl.webp 600w"
+              src="/inventory/images/owl.webp"
+              srcSet="/images/coins/owl-376.webp 376w, /images/coins/owl-480.webp 480w, /inventory/images/owl.webp 600w"
               sizes="188px"
               {...attrs({ alt: "Illustrative photo of the fictional Owl coin" })}
               width="600"
@@ -127,8 +127,8 @@ export async function MarketPage() {
                   <span className="tier-label">{tier.name}</span>
                   <span className="prize-img">
                     <img
-                      src={`/inventory/v3/images/${design.image}`}
-                      srcSet={`/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`}
+                      src={`/inventory/images/${design.image}`}
+                      srcSet={`/images/coins/${design.id}-320.webp 320w, /inventory/images/${design.image} 600w`}
                       sizes="(max-width: 767px) 34vw, 140px"
                       alt=""
                       width="320"

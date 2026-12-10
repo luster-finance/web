@@ -1,12 +1,12 @@
 import renderer from "vinext/server/fetch-handler"
 export * from "vinext/server/fetch-handler"
 import { json } from "./index"
+import { handleInventory, Invalid, NotFound, indexRun, inventoryConfig } from "./inventory/api"
+import { addresses, verifyIndexerPool } from "./inventory/indexer"
+import { handleLiveInventory } from "./inventory/live"
 import { indexerFrom, tradingProgram, type LiveEnv } from "./live/env"
 import { handleStream } from "./live/stream"
 import { handleMarket } from "./market/api"
-import { handleV3, Invalid, NotFound, indexRun, v3Config } from "./v3/api"
-import { addresses } from "./v3/indexer"
-import { handleLiveV3 } from "./v3/live"
 
 interface Context {
   waitUntil(task: Promise<unknown>): void
@@ -30,12 +30,22 @@ export default {
       response.headers.append("Vary", "Accept-Language, Cookie, CF-IPCountry")
       return response
     }
-    const index = path.startsWith("/api/v3/")
+    const index = /^\/api\/(?:inventory|assets|tx|events|refresh)(?:\/|$)/.test(path)
     const market = path.startsWith("/api/market/")
     if (!index && !market && path !== "/api/live/stream") return renderer.fetch(request, env, ctx)
     try {
       // With an indexer configured, the same read API is answered from it and the live feed opens.
       const indexer = indexerFrom(env)
+      if (indexer) {
+        try {
+          await verifyIndexerPool(inventoryConfig(env))
+        } catch {
+          return json(
+            { error: "The configured inventory could not be verified.", code: "unavailable" },
+            503,
+          )
+        }
+      }
       if (!index) {
         if (!indexer)
           return json({ error: "Not enabled on this deployment.", code: "disabled" }, 404)
@@ -44,18 +54,18 @@ export default {
         const { status, body } = await handleMarket(
           request,
           indexer,
-          await addresses(v3Config(env)),
+          await addresses(inventoryConfig(env)),
           tradingProgram(env),
         )
         return json(body, status)
       }
       const { status, body } = indexer
-        ? await handleLiveV3(request, indexer, await addresses(v3Config(env)), {
+        ? await handleLiveInventory(request, indexer, await addresses(inventoryConfig(env)), {
             trading: !!tradingProgram(env),
             machine: env.INDEXER_MACHINE_ID,
-            rpc: v3Config(env).rpc,
+            rpc: inventoryConfig(env).rpc,
           })
-        : await handleV3(request, env, {
+        : await handleInventory(request, env, {
             local: ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
             waitUntil: (task) => ctx.waitUntil(task),
           })

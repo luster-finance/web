@@ -1,0 +1,59 @@
+{
+  "name": "Galenia Dolphin Nymph #58",
+  "symbol": "LDEMO",
+  "description": "Galenia Dolphin Nymph #58 is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Galenia mint. It is entry 58 of 100 in Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/nymph.webp",
+  "external_url": "https://testnet.luster.finance/coins/58",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 58
+    },
+    {
+      "trait_type": "Edition",
+      "value": "Demo"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dolphin Nymph"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Galenia Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Hellenistic Sicilian style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "4th century BC style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Decadrachm"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Nymph circled by dolphins"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/nymph.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

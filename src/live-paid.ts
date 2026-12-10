@@ -2,11 +2,14 @@ import { Buffer } from "buffer"
 
 import { getWallets } from "@wallet-standard/app"
 
-import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
+import { decodeAsset } from "../worker/inventory/decode"
+import { type Cluster, clusters, explorer } from "./catalog.ts"
+import { chain as network } from "./chain"
 import { errorDetails } from "./errors"
+import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./gacha/intent.ts"
 import { display, displayYen } from "./i18n/browser"
 import { receiptAmount } from "./i18n/messages"
-import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./nft.ts"
+import { asset as coinOf } from "./inventory/metadata"
 import {
   payConfig,
   payQuote,
@@ -25,30 +28,13 @@ import {
 } from "./wallet-ui"
 
 Reflect.set(globalThis, "Buffer", globalThis.Buffer ?? Buffer)
-const [{ Connection, PublicKey, SendTransactionError, Transaction }, bs58, paid] =
+const [{ Connection, PublicKey, SendTransactionError, Transaction }, bs58, paid, draw] =
   await Promise.all([
     import("@solana/web3.js"),
     import("bs58").then((m) => m.default),
-    import("./contracts/coin-nft.ts"),
+    import("./contracts/payments.ts"),
+    import("./contracts/inventory-draw.ts"),
   ])
-
-// draw_paid errors (IDL codes 6000-6013) in words a buyer can act on. Nothing is charged when they fail.
-const paidErrors: Record<number, string> = {
-  6000: "The paid stock is sold out. ",
-  6012: "The quote expired. ",
-  6013: "The payment was too small. ",
-  6005: "The quote signer does not match the registered one. ",
-  6010: "The recipient does not match the registered one. ",
-}
-export function paidErrorText(error: unknown) {
-  const text = [errorDetails(error).message, ...errorDetails(error).logs].join("\n")
-  const code = Number(
-    text.match(/custom program error: 0x([0-9a-f]+)/i)?.[1]
-      ? parseInt(text.match(/custom program error: 0x([0-9a-f]+)/i)![1], 16)
-      : text.match(/"Custom":\s*(\d+)/)?.[1],
-  )
-  return paidErrors[code] ?? null
-}
 
 const FEE_RESERVE = 0.01e9 // lamports kept aside for fees and the receipt/NFT accounts
 const faucets: Record<string, string> = {
@@ -74,10 +60,36 @@ const usd = (value: number) =>
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 const utm = "?utm_source=luster&utm_medium=referral"
 
-type Intent = import("./nft").Intent
-type PaidDraw = NonNullable<Awaited<ReturnType<typeof paid.readPaidDraw>>>
+async function readPaidDraw(
+  rpc: InstanceType<typeof Connection>,
+  buyer: InstanceType<typeof PublicKey>,
+  request: Uint8Array,
+) {
+  const address = draw.receiptAddress(buyer, request)
+  const receipt = await draw.readReceipt(rpc, address)
+  if (!receipt?.serial || !receipt.buyer.equals(buyer) || receipt.amount.isZero()) return null
+  const asset = draw.assetAddress(receipt.serial)
+  const info = await rpc.getAccountInfo(asset)
+  if (!info?.owner.equals(paid.coreProgram)) throw new Error("Coin unavailable")
+  const { name, owner, authority } = decodeAsset(info.data)
+  if (authority.address !== draw.collectionAddress.toBase58() || authority.type !== "collection")
+    throw new Error("Unexpected coin collection")
+  return {
+    asset: asset.toBase58(),
+    name,
+    owner,
+    recipient: buyer.toBase58(),
+    serial: receipt.serial,
+    receipt: address.toBase58(),
+    amount: BigInt(receipt.amount.toString()),
+    paymentMint: receipt.paymentMint.toBase58(),
+  }
+}
+
+type Intent = import("./gacha/intent").Intent
+type PaidDraw = NonNullable<Awaited<ReturnType<typeof readPaidDraw>>>
 type DisplayDraw = PaidDraw & {
-  design: Coin | undefined
+  design: ReturnType<typeof coinOf>
   symbol: string
   amountText: string
   sig?: string
@@ -90,7 +102,7 @@ export function mountLivePaid(
 ) {
   const config = clusters[cluster]
   const chain = `solana:${cluster}` as const
-  const connection = new Connection(config.rpc, {
+  const connection = new Connection(network.rpc, {
     commitment: "confirmed",
     disableRetryOnRateLimit: true,
   })
@@ -126,9 +138,9 @@ export function mountLivePaid(
       return null
     }
   }
-  const program = paid.program(connection)
+  const program = draw.inventoryClient(connection)
   let chainProblem: string | null = null,
-    inventory: Awaited<ReturnType<typeof paid.readInventory>> = null,
+    inventory: { remaining: number; total: number } | null = null,
     mine: DisplayDraw[] | "error" | null = null
   const programReady = () =>
     !!(setup?.programId && setup?.recipient && setup?.signer) && !chainProblem
@@ -151,21 +163,23 @@ export function mountLivePaid(
     if (!setup) return
     chainProblem = null
     try {
-      if (setup.programId && setup.programId !== paid.programId.toBase58())
-        chainProblem = "The server’s PAID_PROGRAM_ID does not match this page’s program."
+      if (setup.programId && setup.programId !== draw.inventoryProgram.toBase58())
+        chainProblem = "The server’s INVENTORY_PROGRAM_ID does not match this page’s program."
       else {
         const [onchain, counts] = await Promise.all([
           paid.readPaidConfig(connection),
-          paid.readInventory(connection, paid.paidInventoryAddress),
+          draw.readPool(connection),
         ])
         inventory = counts
+          ? { total: counts.seeded, remaining: counts.seeded - counts.settled }
+          : null
         if (!onchain) chainProblem = "The paid draw is not configured on Devnet yet."
         else if (
           onchain.quoteSigner.toBase58() !== setup.signer ||
           onchain.treasury.toBase58() !== setup.recipient
         )
           chainProblem = "The server’s signing key or recipient does not match the program config."
-        else if (!counts?.remaining) chainProblem = "The paid stock is sold out."
+        else if (!inventory?.remaining) chainProblem = "The paid stock is sold out."
       }
     } catch {
       chainProblem = `Could not reach ${config.label}. Reload the page.`
@@ -242,7 +256,7 @@ export function mountLivePaid(
             name: "token",
             value: t.id,
             checked: t.id === tokenId,
-            disabled: !!busy,
+            disabled: !!busy || !!store?.intent?.sig,
             onchange: () => choose(t.id),
           }),
           h("b", {}, t.symbol),
@@ -253,7 +267,7 @@ export function mountLivePaid(
   }
 
   function choose(id: string) {
-    if (busy || id === tokenId) return
+    if (busy || store?.intent?.sig || id === tokenId) return
     tokenId = id
     offer = null
     notice = null
@@ -377,6 +391,10 @@ export function mountLivePaid(
   function controls() {
     const box = h("div", { className: "controls" })
     const t = token()
+    if (store?.intent?.sig && account) {
+      box.append(action("Retry the same draw", pay, "btn btn-primary btn-draw"))
+      return box
+    }
     if (!t || !offer) return box
     if (!t.devnet)
       return (
@@ -497,13 +515,13 @@ export function mountLivePaid(
     )
   }
 
-  const art = (coin: Coin) =>
+  const art = (coin: ReturnType<typeof coinOf>) =>
     h(
       "div",
-      { className: "art " + coin.theme },
+      { className: "art" },
       h("img", {
-        src: `/images/stream-${coin.id}.webp`,
-        alt: `Illustrative photo of the ${coin.english} fictional coin`,
+        src: `/inventory/images/${coin.image}`,
+        alt: `Illustrative photo of the ${coin.designName} fictional coin`,
         width: 512,
         height: 512,
       }),
@@ -523,11 +541,7 @@ export function mountLivePaid(
         {},
         h("p", { className: "quote-label" }, `Paid ticket · NFT ${nftLabel(item.serial)}`),
         h("h3", {}, item.name),
-        h(
-          "p",
-          {},
-          `${item.design!.name}, minted to this wallet. Payment and draw settled in one transaction.`,
-        ),
+        h("p", {}, `${item.design.name}, transferred from the prize pool.`),
         h(
           "dl",
           { className: "facts" },
@@ -584,13 +598,13 @@ export function mountLivePaid(
   // The on-chain paid receipts of this wallet, each re-read with its NFT.
   async function loadMine() {
     try {
-      const receipts = await program.account.paidReceipt.all([
+      const receipts = await program.account.receipt.all([
         { memcmp: { offset: 8, bytes: account.address } },
       ])
       const out = []
       for (const { account: r } of receipts) {
         try {
-          const drawn = await paid.readPaidDraw(connection, r.buyer, Uint8Array.from(r.requestId))
+          const drawn = await readPaidDraw(connection, r.buyer, Uint8Array.from(r.requestId))
           if (drawn) out.push(describe(drawn))
         } catch {}
       }
@@ -660,10 +674,9 @@ export function mountLivePaid(
             await run()
           } catch (error) {
             const kind = classifyNftError(error)
-            const text = paidErrorText(error)
-              ? paidErrorText(error) + "No payment was made."
-              : kind === "rejected"
-                ? "You cancelled the signature. No payment was made."
+            const text =
+              kind === "rejected"
+                ? "You cancelled the wallet signature."
                 : kind === "noFunds"
                   ? "Your balance is too low, so no payment or draw happened."
                   : "Could not finish." +
@@ -736,7 +749,7 @@ export function mountLivePaid(
 
   // A paid receipt for this request ID means the payment and the draw both landed.
   async function settle(intent: Intent) {
-    const drawn = await paid.readPaidDraw(
+    const drawn = await readPaidDraw(
       connection,
       new PublicKey(account.address),
       fromHex(intent.requestId),
@@ -761,12 +774,52 @@ export function mountLivePaid(
     return true
   }
 
+  // The payment is recorded when the request lands. Only that same receipt can be resumed.
+  async function resume(intent: Intent) {
+    const payer = new PublicKey(account.address)
+    const address = draw.receiptAddress(payer, fromHex(intent.requestId))
+    if (!(await draw.readReceipt(connection, address))) return false
+    if (await settle(intent)) return true
+    busy = "Waiting for oracle randomness…"
+    render()
+    const until = Date.now() + 60_000
+    while (Date.now() < until) {
+      if (await settle(intent)) return true
+      const next = await draw.nextSettlement(connection, payer)
+      if (!next) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        continue
+      }
+      const block = await connection.getLatestBlockhash("confirmed")
+      const tx = new Transaction({ feePayer: payer, ...block }).add(next.instruction)
+      const [out] = await wallet.features["solana:signTransaction"].signTransaction({
+        account,
+        chain,
+        transaction: tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
+      })
+      const back = Transaction.from(out.signedTransaction)
+      if (!back.serializeMessage().equals(tx.serializeMessage()) || !back.verifySignatures())
+        throw new Error("Could not verify the wallet signature.")
+      const sig = await connection.sendRawTransaction(out.signedTransaction, {
+        preflightCommitment: "confirmed",
+      })
+      const seen = await waitFor({ sig, lastValidBlockHeight: block.lastValidBlockHeight })
+      if (seen?.err && !(await settle(intent)))
+        throw new Error("Settlement failed. Retry the same draw.")
+    }
+    notice = {
+      tone: "warn",
+      text: "Your payment is recorded. Retry the same draw to finish settlement.",
+    }
+    return true
+  }
+
   async function pay() {
-    if ((await connection.getGenesisHash()) !== config.genesisHash)
+    if (network.genesisHash && (await connection.getGenesisHash()) !== network.genesisHash)
       throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
       throw new Error("The wallet account changed. Reload the page.")
-    if (store.intent?.sig && (await settle(store.intent))) return
+    if (store.intent && (await resume(store.intent))) return
     const t = token()
     if (!t?.devnet) return
     if (store.intent && store.intent.token !== t.id) delete store.intent
@@ -791,12 +844,17 @@ export function mountLivePaid(
     const buyer = new PublicKey(account.address)
     const quoteBytes = fromB64(signed.quote.bytes)
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed")
-    const instructions = await paid.drawPaidInstructions(connection, {
-      quote: quoteBytes,
-      signature: fromB64(signed.quote.signature),
-      quoteSigner: new PublicKey(signed.quote.signer),
-      tokenProgram: t.devnet.tokenProgram ? new PublicKey(t.devnet.tokenProgram!) : undefined,
-    })
+    const instructions = await draw.requestInstructions(
+      connection,
+      buyer,
+      fromHex(intent.requestId),
+      {
+        quote: quoteBytes,
+        signature: fromB64(signed.quote.signature),
+        quoteSigner: new PublicKey(signed.quote.signer),
+        tokenProgram: t.devnet.tokenProgram ? new PublicKey(t.devnet.tokenProgram!) : undefined,
+      },
+    )
     if (!fields.buyer || !buyer.equals(new PublicKey(fields.buyer)))
       throw new Error("The quote is for a different buyer.")
     const tx = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
@@ -828,14 +886,14 @@ export function mountLivePaid(
       })
     } catch (error) {
       if (error instanceof SendTransactionError) {
-        if (await settle(intent)) return
+        if (await resume(intent)) return
         delete intent.sig
         remember()
         throw error
       }
     }
     const seen = await waitFor(sent)
-    if (await settle(intent)) return
+    if (await resume(intent)) return
     delete intent.sig
     remember()
     notice = {

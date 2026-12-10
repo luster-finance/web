@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { demoPrizes, percent, poolOdds, prizeOf, tiers } from "../src/gacha/prizes.ts"
-import { designs } from "../src/inventory/v3.ts"
+import { designs } from "../src/inventory/metadata.ts"
 
 const all = Array.from({ length: 100 }, (_, i) => i + 1)
 

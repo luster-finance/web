@@ -1,4 +1,4 @@
-// Marketplace reads (/api/market/*) for the Edition V3 collection, composed from the indexer. Each route is one
+// Marketplace reads (/api/market/*) for the Demo Collection collection, composed from the indexer. Each route is one
 // request for the page: the Worker fans out to the indexer and returns what the view draws. SOL orders only.
 import type {
   ActivityView,
@@ -19,9 +19,9 @@ import {
   type Sale,
   type WalletActivity,
 } from "../indexer/model.ts"
-import { Invalid, NotFound } from "../v3/api.ts"
-import { SIZE } from "../v3/indexer.ts"
-import { unavailable, type V3Addresses } from "../v3/live.ts"
+import { Invalid, NotFound } from "../inventory/api.ts"
+import { SIZE } from "../inventory/indexer.ts"
+import { unavailable, type InventoryAddresses } from "../inventory/live.ts"
 
 const isAddress = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)
 // Compares u64 decimal strings without losing digits.
@@ -32,7 +32,7 @@ const byPrice = (x: { price: string }, y: { price: string }) =>
 export const policyView = (
   config: MarketConfig | null,
   program: string | null,
-  a: V3Addresses,
+  a: InventoryAddresses,
 ): MarketPolicy | null =>
   config && program
     ? {
@@ -45,7 +45,11 @@ export const policyView = (
     : null
 
 /** `now` is Unix seconds. Callers decide which orders to show; this only shapes one. */
-export function listingView(a: V3Addresses, listing: Listing, now: number): ListingView | null {
+export function listingView(
+  a: InventoryAddresses,
+  listing: Listing,
+  now: number,
+): ListingView | null {
   const serial = a.serialOf.get(listing.asset)
   if (!serial || listing.mint !== NATIVE_MINT) return null
   const expiry = Number(listing.expiry)
@@ -60,7 +64,7 @@ export function listingView(a: V3Addresses, listing: Listing, now: number): List
     expired: expiry <= now,
   }
 }
-export function offerView(a: V3Addresses, offer: Offer, now: number): OfferView | null {
+export function offerView(a: InventoryAddresses, offer: Offer, now: number): OfferView | null {
   const serial = offer.asset ? a.serialOf.get(offer.asset) : undefined
   if (!serial || offer.collectionBid || offer.mint !== NATIVE_MINT) return null
   const expiry = Number(offer.expiry)
@@ -94,7 +98,7 @@ async function each<T, R>(items: T[], task: (item: T) => Promise<R>, width = 8) 
     out.push(...(await Promise.all(items.slice(i, i + width).map(task))))
   return out
 }
-export function saleView(a: V3Addresses, sale: Sale): SaleView | null {
+export function saleView(a: InventoryAddresses, sale: Sale): SaleView | null {
   const serial = a.serialOf.get(sale.asset)
   if (!serial || sale.mint !== NATIVE_MINT) return null
   return {
@@ -114,7 +118,7 @@ export function saleView(a: V3Addresses, sale: Sale): SaleView | null {
  * kept. Sales carry their price and time; the other events do not record them.
  */
 export function activityView(
-  a: V3Addresses,
+  a: InventoryAddresses,
   wallet: string,
   rows: WalletActivity[],
   sales: Sale[],
@@ -144,7 +148,7 @@ const present = <T>(items: (T | null)[]) => items.filter((item): item is T => it
 export async function handleMarket(
   request: Request,
   indexer: Indexer,
-  a: V3Addresses,
+  a: InventoryAddresses,
   program: string | null,
   at = Date.now(),
 ): Promise<{ status: number; body: unknown }> {

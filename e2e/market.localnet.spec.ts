@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs"
 //
 //   CONTRACTS_DIR=../contracts bun scripts/localnet.ts
 //   CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=… MARKETPLACE_ENABLED=true MARKETPLACE_PROGRAM_ID=… \
-//     V3_RPC_URLS=… VITE_SOLANA_RPC=… bun run dev --port 5180
+//     INVENTORY_RPC_URLS=… VITE_SOLANA_RPC=… bun run dev --port 5180
 //   BASE_URL=http://127.0.0.1:5180 bunx playwright test market.localnet --project=desktop-chromium
 //
 // The suite reads the run's addresses and test keys from .local/localnet.json and skips without it.
@@ -26,11 +26,11 @@ import {
 } from "@solana/web3.js"
 
 import { coreProgram, marketplace } from "../src/contracts/marketplace.ts"
-import { asset } from "../src/inventory/v3.ts"
+import { asset } from "../src/inventory/metadata.ts"
+import type { Inventory } from "../src/inventory/types"
 import { split } from "../src/market/fees.ts"
 import { tokens } from "../src/pay/tokens.ts"
-import type { Inventory } from "../src/v3/types"
-import { decodeAsset } from "../worker/v3/decode.ts"
+import { decodeAsset } from "../worker/inventory/decode.ts"
 import { loadShifts } from "./shifts.ts"
 import { injectWallet } from "./wallet.ts"
 
@@ -181,7 +181,7 @@ test.afterAll(async () => {
 test("Market and Profile read the indexer and follow the live feed", async () => {
   await expect(buyerPage.locator("#m-fresh")).toHaveText("Up to date")
   await expect(buyerPage.locator("#m-left")).toHaveText("95 of 100 coins left")
-  // The uniform V3 pool declares no values: the page says so instead of showing the demo yen figures.
+  // The uniform inventory pool declares no values: the page says so instead of showing the demo yen figures.
   await expect(buyerPage.locator("#m-ev")).toHaveText("Not set")
   await expect(buyerPage.locator(".prize[data-design] .prize-row b").first()).toHaveText("Not set")
   await expect(buyerPage.locator(".pool-head p")).toHaveText("The machine declares no values")
@@ -202,7 +202,7 @@ test("a deep-linked coin updates when its machine publishes a delayed SPL value"
   const serial = state.wallets.seller.serials[0]
   const inventory = Promise.withResolvers<void>()
   await page.route("**/api/live/stream*", (route) => route.fulfill({ status: 204 }))
-  await page.route("**/api/v3/inventory?**", async (route) => {
+  await page.route("**/api/inventory?**", async (route) => {
     const response = await route.fetch()
     const data: Inventory = await response.json()
     const machine = data.index.machine!
@@ -312,7 +312,7 @@ test("a new draw requires a fresh inventory read before asking for a signature",
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
   const draw = page.getByRole("button", { name: "Draw one coin" })
   await expect(draw).toBeEnabled()
-  await page.route("**/api/v3/inventory?**", (route) =>
+  await page.route("**/api/inventory?**", (route) =>
     route.fulfill({ status: 503, json: { error: "Inventory unavailable" } }),
   )
   await draw.click()
@@ -533,7 +533,7 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: `${out}/chart-${width}-recovered.png` })
     await submit(seller, await client().cancelOffer(seller.publicKey, seller.publicKey, nonce))
     if (width === 390) {
-      const inventory = await (await page.request.get("/api/v3/inventory?limit=1")).json()
+      const inventory = await (await page.request.get("/api/inventory?limit=1")).json()
       const inPool = inventory.index.pool.availableSerials[0]
       await page.route("**/api/market/coins/" + inPool, (route) =>
         route.fulfill({ status: 503, json: { error: "Price index temporarily unavailable" } }),
@@ -543,13 +543,13 @@ for (const width of [1440, 390]) {
       await expect(pooled.getByRole("button", { name: "Draw for a chance" })).toBeEnabled()
       // The independently available asset data still powers its Proof and Activity. A real
       // asset-read error gets its own message and retry instead of a price-history message.
-      await page.route("**/api/v3/assets/" + sold, (route) =>
+      await page.route("**/api/assets/" + sold, (route) =>
         route.fulfill({ status: 503, json: { error: "Asset details unavailable" } }),
       )
       const failed = await openCoin(page, sold)
       await expect(failed.getByRole("alert")).toContainText("Asset details unavailable")
       await expect(failed.getByText("Price history unavailable")).toHaveCount(0)
-      await page.unroute("**/api/v3/assets/" + sold)
+      await page.unroute("**/api/assets/" + sold)
       await failed.getByRole("button", { name: "Try again" }).click()
       await expect(failed.locator(".chart-read b")).toHaveText("0.5 SOL")
     }
@@ -1435,14 +1435,14 @@ for (const width of [1440, 390]) {
     await confirm(holder, "buy")
     expect(await owner(serial)).toBe(state.wallets.buyer.address)
     // Restore the browser history entry for this fixture's real settled draw.
-    const draw = await (await holder.request.get("/api/v3/assets/" + serial)).json()
+    const draw = await (await holder.request.get("/api/assets/" + serial)).json()
     const settleSig = draw.history.find(
       (event: { kind: string }) => event.kind === "transfer",
     ).signature
     await holder.evaluate(
       ({ key, record }) => localStorage.setItem(key, JSON.stringify({ draws: [record] })),
       {
-        key: `luster-v3:${draw.pool}:${state.wallets.buyer.address}`,
+        key: `luster-inventory:${draw.pool}:${state.wallets.buyer.address}`,
         record: { serial, settleSig },
       },
     )
@@ -1457,7 +1457,7 @@ for (const width of [1440, 390]) {
       await note.evaluate((el) => [el.scrollWidth, el.clientWidth]),
     )
     await expect(holder.locator("#p-pulls .orders li")).toContainText(asset(serial).name)
-    const lookup = await (await holder.request.get("/api/v3/tx/" + settleSig)).json()
+    const lookup = await (await holder.request.get("/api/tx/" + settleSig)).json()
     expect(lookup.indexed).toBe(true)
     expect(lookup.event).toMatchObject({ signature: settleSig, kind: "settle", ok: true })
     expect(lookup.transfers).toEqual(

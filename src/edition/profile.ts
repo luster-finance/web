@@ -1,4 +1,4 @@
-// Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
+// Profile: the signed-in wallet, the Demo Collection coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders. With the
 // indexer configured the page follows the live feed, and with trading on it adds the wallet's listings, the
 // offers it made and received, and its trade history.
@@ -6,16 +6,16 @@ import { chain } from "../chain.ts"
 import { prizeOf } from "../gacha/prizes.ts"
 import { NOT_SET, valueText } from "../gacha/values.ts"
 import { display, setText } from "../i18n/browser"
-import { asset } from "../inventory/v3.ts"
+import { inventory, readAfterRun } from "../inventory/api.ts"
+import { asset } from "../inventory/metadata.ts"
+import type { Asset } from "../inventory/types"
+import { addressLink, errorBox, indexTime, tierLabel, txLink } from "../inventory/view.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { walletMarket } from "../market/api.ts"
 import { sol } from "../market/fees.ts"
 import type { ActivityView, ListingView, OfferView, WalletMarket } from "../market/types"
 import { onSession, signIn, signOut } from "../privy.ts"
 import { h, loads, lock, pad2, short, timeLeft, when, timeElement } from "../ui.ts"
-import { inventory, readAfterRun } from "../v3/api.ts"
-import type { Asset } from "../v3/types"
-import { addressLink, errorBox, indexTime, tierLabel, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
 import { thumb } from "./machine.ts"
 import { openAccept, openCancel, openDelist, openList, type TradeView } from "./trade.ts"
@@ -59,11 +59,11 @@ async function solBalance(address: string) {
   }
 }
 
-// Draws are saved per wallet by the draw on Market (`luster-v3:<pool>:<wallet>`).
+// Draws are saved per wallet by the draw on Market (`luster-inventory:<pool>:<wallet>`).
 function pullsOf(wallet: string): Pull[] {
   try {
     const key = Object.keys(localStorage).find(
-      (k) => k.startsWith("luster-v3:") && k.endsWith(wallet),
+      (k) => k.startsWith("luster-inventory:") && k.endsWith(wallet),
     )
     return (key && JSON.parse(localStorage.getItem(key) ?? "null")?.draws) || []
   } catch {
@@ -101,8 +101,8 @@ function coinCard(item: Asset) {
         "span",
         { className: "prize-img" },
         h("img", {
-          src: `/inventory/v3/images/${coin.image}`,
-          srcset: `/images/coins/${coin.design}-320.webp 320w, /inventory/v3/images/${coin.image} 600w`,
+          src: `/inventory/images/${coin.image}`,
+          srcset: `/images/coins/${coin.design}-320.webp 320w, /inventory/images/${coin.image} 600w`,
           sizes: "(max-width: 767px) 34vw, 180px",
           alt: "",
           width: 320,

@@ -1,9 +1,9 @@
 import { displayYen } from "../i18n/browser"
-import { h } from "../ui"
 // What a coin is "worth" on the pages outside the machine panel. Reading the D1 index, that is the labelled demo
 // value in yen. Once the indexer has published the pool's machine, it is the value the machine declares, in the
 // machine's currency, or nothing when it declares none.
-import type { Machine } from "../v3/types"
+import type { Machine } from "../inventory/types"
+import { h } from "../ui"
 import { currencyOf, formatValue } from "./machine-odds.ts"
 import { prizeOf } from "./prizes.ts"
 

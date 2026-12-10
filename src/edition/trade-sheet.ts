@@ -1,12 +1,12 @@
 // The trade dialogs of the coin detail: buy, list and edit, delist, make, cancel and accept an offer. Each one
 // shows what will move (price, the market's fee, the creators' royalty, what the seller keeps) before the wallet
 // is asked to sign, then follows the transaction: confirm in wallet, sending, confirming, done or a plain reason.
-import { asset as coinOf } from "../inventory/v3.ts"
+import { asset as coinOf } from "../inventory/metadata.ts"
+import { txLink } from "../inventory/view.ts"
 import { bps, parseSol, sol, split } from "../market/fees.ts"
 import type { PendingTrade, Quote, TradeAction } from "../market/trade.ts"
 import type { ListingView, MarketPolicy, OfferView } from "../market/types"
 import { h } from "../ui.ts"
-import { txLink } from "../v3/view.ts"
 import { thumb } from "./machine.ts"
 import { openSheet } from "./sheet.ts"
 

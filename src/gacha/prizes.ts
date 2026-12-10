@@ -1,9 +1,9 @@
-// DEMO DATA. The Edition V3 program has no tiers and no prices: it picks one coin uniformly from the coins still
+// DEMO DATA. The Demo Collection program has no tiers and no prices: it picks one coin uniformly from the coins still
 // in escrow. The tier of each design and its reference value below exist only in this file, for the demo. The
 // coins are fictional and have no market price. Drop rates are not demo data: they follow from the on-chain
 // availability bitmap (see `poolOdds`). docs/specs/gacha-redesign.md lists the contract changes that would move
 // tiers and values on chain.
-import { SIZE, designs } from "../inventory/v3.ts"
+import { SIZE, designs } from "../inventory/metadata.ts"
 
 export type TierId = "grail" | "rare" | "scarce" | "common"
 export interface Tier {

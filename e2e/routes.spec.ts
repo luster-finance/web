@@ -15,7 +15,7 @@ test("the site is Market and Profile, and retired addresses redirect to them", a
     "/coins": "/",
     "/activity": "/",
     "/shop": "/",
-    "/shop/owl?series=v1": "/",
+    "/shop/owl?series=owl": "/",
     "/demo": "/",
     "/pay": "/?pay=1",
     "/portfolio": "/profile",
@@ -45,10 +45,10 @@ test("the site is Market and Profile, and retired addresses redirect to them", a
 test("public metadata, images and uncached payment responses share one origin", async ({
   request,
 }) => {
-  const metadata = await request.get("/inventory/v3/01.json")
+  const metadata = await request.get("/inventory/01.json")
   expect(metadata.ok()).toBe(true)
   expect(await metadata.json()).toMatchObject({ name: "Theron Owl #01" })
-  const image = await request.get("/inventory/v3/images/owl.webp")
+  const image = await request.get("/inventory/images/owl.webp")
   expect(image.headers()["content-type"]).toContain("image/webp")
   const config = await request.get("/api/pay/config")
   expect(await config.json()).toMatchObject({
@@ -90,7 +90,7 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
 
   // A coin opens as a sheet, not a page.
   const assetRequest = page.waitForResponse((r) =>
-    new URL(r.url()).pathname.startsWith("/api/v3/assets/"),
+    new URL(r.url()).pathname.startsWith("/api/assets/"),
   )
   await page.locator(".prize[data-design=owl]").click()
   const coin = page.getByRole("dialog", { name: "Owl" })
@@ -127,7 +127,7 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await page.getByRole("button", { name: "Pay ¥500 with a token" }).click()
   await expect(pay.locator("input[value=bonk]")).toBeChecked()
 
-  const inventory = await request.get("/api/v3/inventory?limit=1")
+  const inventory = await request.get("/api/inventory?limit=1")
   if (inventory.status() === 503)
     expect(await inventory.json()).toMatchObject({
       code: "unavailable",
@@ -135,7 +135,11 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
     })
   else {
     expect(inventory.status()).toBe(200)
-    expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
+    expect(await inventory.json()).toMatchObject({
+      edition: "Demo",
+      counts: { size: 100 },
+      limit: 1,
+    })
   }
 })
 
@@ -144,7 +148,7 @@ test("a cold or stale index stays read-only on Market and shows the next success
 }) => {
   const writes: string[] = []
   page.on("request", (request) => {
-    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v3/refresh")
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/refresh")
       writes.push(request.url())
   })
   await page.clock.install()
@@ -162,7 +166,7 @@ test("a cold or stale index stays read-only on Market and shows the next success
     },
   ]
   let index = samples[0]
-  await page.route("**/api/v3/inventory?**", (route) =>
+  await page.route("**/api/inventory?**", (route) =>
     index.indexedAt
       ? route.fulfill({ json: { index } })
       : route.fulfill({
@@ -195,7 +199,7 @@ test("coin Proof retries a cold 503 with a read and displays the recovered holde
   const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
   let failed = true
   const methods: string[] = []
-  await page.route("**/api/v3/assets/12", (route) => {
+  await page.route("**/api/assets/12", (route) => {
     methods.push(route.request().method())
     return failed
       ? route.fulfill({
@@ -232,7 +236,7 @@ test("without an indexer the site reads the D1 index and offers no live feed or 
   page,
   request,
 }) => {
-  const { index } = await (await request.get("/api/v3/inventory?limit=1")).json()
+  const { index } = await (await request.get("/api/inventory?limit=1")).json()
   test.skip(!!index.live, "this deployment is configured with an indexer")
   for (const path of ["/api/live/stream", "/api/market/overview", "/api/market/coins/1"]) {
     const response = await request.get(path)
@@ -256,11 +260,11 @@ test("without an indexer the site reads the D1 index and offers no live feed or 
 
 test("a stale D1 snapshot remains browsable without posting a refresh", async ({ page }) => {
   const writes: string[] = []
-  await page.route("**/api/v3/refresh*", (route) => {
+  await page.route("**/api/refresh*", (route) => {
     writes.push(route.request().method())
     return route.fulfill({ status: 502, json: { error: "RPC unavailable" } })
   })
-  await page.route("**/api/v3/inventory?*", async (route) => {
+  await page.route("**/api/inventory?*", async (route) => {
     const data = await (await route.fetch()).json()
     await route.fulfill({
       json: {
@@ -288,7 +292,7 @@ test("a stale D1 snapshot remains browsable without posting a refresh", async ({
 
 test("an unread coin has unknown ownership until the index checks it", async ({ page }) => {
   let indexed = false
-  await page.route("**/api/v3/assets/51", async (route) => {
+  await page.route("**/api/assets/51", async (route) => {
     const response = await route.fetch()
     const data = await response.json()
     await route.fulfill({
@@ -314,9 +318,7 @@ test("an unread coin has unknown ownership until the index checks it", async ({ 
 })
 
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
-  const detailRequest = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/api/v3/assets/12",
-  )
+  const detailRequest = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/assets/12")
   await page.goto("/coins/12")
   const detail = await (await detailRequest).json()
   await expect(page).toHaveURL(/\/\?coin=12$/)
@@ -358,7 +360,7 @@ for (const [locale, unavailable, empty] of [
     })
     let failed = true
     const methods: string[] = []
-    await page.route("**/api/v3/inventory?**", (route) => {
+    await page.route("**/api/inventory?**", (route) => {
       expect(new URL(route.request().url()).searchParams.get("owner")).toBe(
         wallet.publicKey.toBase58(),
       )

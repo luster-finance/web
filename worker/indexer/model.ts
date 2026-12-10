@@ -20,7 +20,7 @@ export type Pool = {
   issuedMask?: number
   paidConfig?: { quoteSigner: string; treasury: string }
   id: string
-  version: "v2" | "v3" | "weighted"
+  kind: "inventory" | "weighted"
   capacity: number
   seeded: number
   requested: number

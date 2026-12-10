@@ -4,11 +4,11 @@ import { useSyncExternalStore, useRef, useState } from "react"
 
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
-import { asset } from "../../inventory/v3"
+import { asset } from "../../inventory/metadata"
 import { parseSol, sol } from "../../market/fees"
 
 const coin = asset(79)
-const storageKey = "luster:trade-demo:79:v1"
+const storageKey = "luster:trade-demo:79"
 const people = ["Mira", "Noor"] as const
 type Person = (typeof people)[number]
 type Sale = { buyer: Person; lamports: string }
@@ -123,7 +123,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
       </header>
       <main id="content" className="demo-card">
         <div className="demo-product">
-          <img src={"/inventory/v3/images/" + coin.image} alt="" width="160" height="160" />
+          <img src={"/inventory/images/" + coin.image} alt="" width="160" height="160" />
           <div>
             <span className="demo-tagline">DEMO</span>
             <h1>{coin.name}</h1>

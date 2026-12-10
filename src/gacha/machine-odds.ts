@@ -3,11 +3,11 @@
 // demo values of ./prizes.ts; a value the machine does not declare is null and the page says it is not set.
 //
 // A tier with weight w and n prizes left is drawn with probability w/W over the tiers that still hold prizes,
-// and each of its prizes with w/(W × n) (luster-finance/contracts client/MACHINES.md). The uniform V3 pool is
+// and each of its prizes with w/(W × n) (luster-finance/contracts client/MACHINES.md). The uniform inventory pool is
 // the one-tier case: every coin left is equally likely.
-import { designs } from "../inventory/v3.ts"
+import { designs } from "../inventory/metadata.ts"
+import type { Machine } from "../inventory/types"
 import { tokens } from "../pay/tokens.ts"
-import type { Machine } from "../v3/types"
 import { demoPrizes, designOf, tiers, type DesignId, type TierId } from "./prizes.ts"
 
 const NATIVE = "11111111111111111111111111111111"

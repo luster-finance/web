@@ -39,17 +39,17 @@ describe("indexer client", () => {
     await indexer.priceHistory("ASSET", "MINT")
     await indexer.activity("WALLET", { limit: 20 })
     expect(calls.map((c) => c.url.pathname + c.url.search)).toEqual([
-      "/v1/pools/POOL",
-      "/v1/pools/POOL/odds",
-      "/v1/pools/POOL/prizes?limit=100&after=x",
-      "/v1/pools/POOL/draws",
-      "/v1/recent-draws?limit=8",
-      "/v1/market",
-      "/v1/listings?collection=COL&mint=MINT&limit=100",
-      "/v1/offers?asset=ASSET",
-      "/v1/sales?wallet=WALLET",
-      "/v1/price-history/coin/ASSET?mint=MINT",
-      "/v1/users/WALLET/activity?limit=20",
+      "/pools/POOL",
+      "/pools/POOL/odds",
+      "/pools/POOL/prizes?limit=100&after=x",
+      "/pools/POOL/draws",
+      "/recent-draws?limit=8",
+      "/market",
+      "/listings?collection=COL&mint=MINT&limit=100",
+      "/offers?asset=ASSET",
+      "/sales?wallet=WALLET",
+      "/price-history/coin/ASSET?mint=MINT",
+      "/users/WALLET/activity?limit=20",
     ])
     // The token stays between the Worker and the indexer.
     for (const call of calls) expect(call.headers.get("authorization")).toBe("Bearer secret")
@@ -94,9 +94,9 @@ describe("indexer client", () => {
     await indexer.stream({ cursor: "41", lastEventId: "57" })
     await indexer.stream({})
     expect(calls.map((c) => c.url.pathname + c.url.search)).toEqual([
-      "/v1/stream?cursor=41",
-      "/v1/stream?cursor=41",
-      "/v1/stream",
+      "/stream?cursor=41",
+      "/stream?cursor=41",
+      "/stream",
     ])
     expect(calls.map((c) => c.headers.get("last-event-id"))).toEqual([null, "57", null])
     expect(calls[0].headers.get("accept")).toBe("text/event-stream")

@@ -8,7 +8,10 @@
 import { designOf, prizeOf } from "../gacha/prizes.ts"
 import { onPublishedValues, publishedValue } from "../gacha/values.ts"
 import { displayYen as yen, display, setText } from "../i18n/browser"
-import { asset, designs } from "../inventory/v3.ts"
+import { assetBySerial, liveBackend } from "../inventory/api.ts"
+import { asset, designs } from "../inventory/metadata.ts"
+import type { Detail } from "../inventory/types"
+import { addressLink, errorBox, holder, indexTime, tierLabel, txLink } from "../inventory/view.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { coinMarket } from "../market/api.ts"
 import { sol, solShort } from "../market/fees.ts"
@@ -16,9 +19,6 @@ import { demoPriceHistory, salesHistory } from "../market/prices.ts"
 import type { CoinMarket, OfferView } from "../market/types"
 import { onSession, session, signIn } from "../privy.ts"
 import { h, loads, pad2, short, timeLeft as until, timeElement } from "../ui.ts"
-import { assetBySerial, liveBackend } from "../v3/api.ts"
-import type { Detail } from "../v3/types"
-import { addressLink, errorBox, holder, indexTime, tierLabel, txLink } from "../v3/view.ts"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 import {
@@ -600,8 +600,8 @@ export function openCoin(
           "div",
           { className: "coin-photo" },
           h("img", {
-            src: `/inventory/v3/images/${design.image}`,
-            srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`,
+            src: `/inventory/images/${design.image}`,
+            srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/images/${design.image} 600w`,
             sizes: "(max-width: 767px) 240px, 360px",
             alt: `${design.name}, illustrative photo of a fictional coin`,
             width: 600,

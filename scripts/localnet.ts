@@ -1,5 +1,5 @@
 // A local chain for the marketplace and the live feed: a Solana test validator with the Luster programs, a
-// seeded Edition V3 pool, a few settled draws, an initialized market and the indexer following it.
+// seeded Demo Collection pool, a few settled draws, an initialized market and the indexer following it.
 //
 //   CONTRACTS_DIR=../contracts bun scripts/localnet.ts
 //
@@ -53,7 +53,12 @@ import {
   seedInstruction,
 } from "../src/contracts/inventory-draw.ts"
 import { coreProgram, marketplace } from "../src/contracts/marketplace.ts"
-import { asset } from "../src/inventory/v3.ts"
+import {
+  initializePaidInstruction,
+  programId as paymentsProgram,
+} from "../src/contracts/payments.ts"
+import { asset } from "../src/inventory/metadata.ts"
+import { quote } from "../worker/quote.ts"
 
 const contracts = resolve(process.env.CONTRACTS_DIR ?? "../contracts")
 const port = Number(process.env.LOCALNET_PORT ?? 18999)
@@ -176,10 +181,35 @@ async function fulfill(buyer: PublicKey, seed: Uint8Array, randomness: PublicKey
   )
 }
 
-/** One free draw for `buyer`, through request, oracle answer and settlement. Returns the serial drawn. */
-async function draw(buyer: Keypair) {
+/** Request, fulfill, settle, and read the receipt back from the local programs. */
+async function draw(buyer: Keypair, paid: boolean) {
   const requestId = crypto.getRandomValues(new Uint8Array(16))
-  await send(buyer, ...(await requestInstructions(connection, buyer.publicKey, requestId)))
+  const offer =
+    paid &&
+    (await quote(
+      {
+        COINGECKO_PLAN: "mock",
+        INVENTORY_PROGRAM_ID: inventoryProgram.toBase58(),
+        QUOTE_SIGNING_KEY: JSON.stringify([...payer.secretKey]),
+        QUOTE_RECIPIENT: treasury.toBase58(),
+      },
+      {
+        token: "sol",
+        cluster: "devnet",
+        buyer: buyer.publicKey.toBase58(),
+        requestId: Buffer.from(requestId).toString("hex"),
+      },
+    ))
+  if (offer && !offer.payable) throw new Error("Local ticket has no payable quote")
+  const before = await connection.getBalance(treasury)
+  const signed = offer
+    ? {
+        quote: Buffer.from(offer.quote.bytes, "base64"),
+        signature: Buffer.from(offer.quote.signature, "base64"),
+        quoteSigner: payer.publicKey,
+      }
+    : null
+  await send(buyer, ...(await requestInstructions(connection, buyer.publicKey, requestId, signed)))
   const address = receiptAddress(buyer.publicKey, requestId)
   const receipt = await readReceipt(connection, address)
   if (!receipt) throw new Error("The request left no receipt")
@@ -187,6 +217,15 @@ async function draw(buyer: Keypair) {
   const settlement = await nextSettlement(connection, payer.publicKey)
   if (!settlement?.receipt.equals(address)) throw new Error("Unexpected settlement queue")
   await send(payer, settlement.instruction)
+  const final = await readReceipt(connection, address)
+  if (final?.serial !== settlement.serial || !final.buyer.equals(buyer.publicKey))
+    throw new Error("Settled receipt does not match the draw")
+  if (
+    offer &&
+    (final.amount.toString() !== offer.quote.amount ||
+      BigInt((await connection.getBalance(treasury)) - before) !== BigInt(offer.quote.amount))
+  )
+    throw new Error("Paid draw receipt or treasury balance differs from the signed quote")
   return settlement.serial
 }
 
@@ -220,6 +259,7 @@ try {
         payerFile,
       ],
       ...["--upgradeable-program", marketProgram.toBase58(), program("marketplace"), payerFile],
+      ...["--upgradeable-program", paymentsProgram.toBase58(), program("payments"), payerFile],
       ...["--bpf-program", oraoProgram.toBase58(), orao],
       ...["--bpf-program", coreProgram.toBase58(), core],
     ],
@@ -256,6 +296,10 @@ try {
       lamports: 2_000_000,
     }),
   )
+  await send(
+    payer,
+    await initializePaidInstruction(connection, payer.publicKey, payer.publicKey, treasury),
+  )
   const network = Buffer.alloc(77)
   network.writeBigUInt64LE(300_000n)
   payer.publicKey.toBuffer().copy(network, 8)
@@ -285,7 +329,11 @@ try {
             payer.publicKey,
             first + i,
             asset(first + i).name,
-            digest(String(first + i)),
+            digest(
+              readFileSync(
+                resolve("public/inventory", String(first + i).padStart(2, "0") + ".json"),
+              ),
+            ),
           ),
         ),
       )),
@@ -328,12 +376,13 @@ try {
       stop(1)
     }
   })
-  await until("the indexer", async (signal) => (await fetch(indexer + "/v1/health", { signal })).ok)
+  await until("the indexer", async (signal) => (await fetch(indexer + "/health", { signal })).ok)
   console.log(`Indexer ready at ${indexer}`)
 
   const held: Record<keyof typeof wallets, number[]> = { seller: [], buyer: [] }
   for (const name of ["seller", "buyer"] as const)
-    for (let i = 0; i < DRAWS[name]; i++) held[name].push(await draw(wallets[name]))
+    for (let i = 0; i < DRAWS[name]; i++)
+      held[name].push(await draw(wallets[name], name === "buyer"))
 
   mkdirSync(dirname(stateFile), { recursive: true })
   const ready = stateFile + "." + process.pid
@@ -384,7 +433,7 @@ try {
       "",
       "Run the site against it:",
       `  CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=${indexer} MARKETPLACE_ENABLED=true \\`,
-      `  MARKETPLACE_PROGRAM_ID=${marketProgram.toBase58()} V3_RPC_URLS=${rpc} VITE_SOLANA_RPC=${rpc} bun run dev`,
+      `  MARKETPLACE_PROGRAM_ID=${marketProgram.toBase58()} INVENTORY_RPC_URLS=${rpc} VITE_SOLANA_RPC=${rpc} bun run dev`,
       "",
       "Ctrl-C stops the validator and the indexer.",
     ].join("\n"),

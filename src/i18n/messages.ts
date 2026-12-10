@@ -39,10 +39,25 @@ const messages = {
   "Paid ticket · NFT {1}": ["有料チケット · NFT {1}", "付费票 · NFT {1}", "유료 티켓 · NFT {1}"],
   Paid: ["支払額", "已支付", "결제액"],
   Receipt: ["受領記録", "收据", "영수증"],
-  "{1}, minted to this wallet. Payment and draw settled in one transaction.": [
-    "{1}をこのウォレットに発行しました。支払いと抽選は同じ取引で確定しました。",
-    "{1} 已铸造到此钱包。付款与抽取在同一笔交易中完成。",
-    "{1}이 이 지갑에 발행되었습니다. 결제와 추첨이 한 거래에서 완료되었습니다.",
+  "{1}, transferred from the prize pool.": [
+    "賞品プールから{1}を受け取りました。",
+    "已从奖池转出 {1}。",
+    "경품 풀에서 {1}을 받았습니다.",
+  ],
+  "Waiting for oracle randomness…": [
+    "抽選の乱数を待っています…",
+    "正在等待随机数…",
+    "추첨 난수를 기다리는 중…",
+  ],
+  "Your payment is recorded. Retry the same draw to finish settlement.": [
+    "支払いは記録済みです。同じ抽選を再開してコインを受け取ってください。",
+    "付款已记录。请继续本次抽奖以领取硬币。",
+    "결제가 기록되었습니다. 같은 추첨을 재개해 코인을 받으세요.",
+  ],
+  "You cancelled the wallet signature.": [
+    "ウォレットで署名をキャンセルしました。",
+    "已取消钱包签名。",
+    "지갑 서명을 취소했습니다.",
   ],
   "(transferred)": ["（移転済み）", "（已转移）", "(이전됨)"],
   "View payment and draw on Explorer": [
@@ -434,11 +449,11 @@ const messages = {
       "남은 코인의 확률은 같습니다. 이 페이지에서 다시 계산해 결과가 일치하는지 확인합니다.",
     ],
   "Your paid draws": ["有料抽選の履歴", "付费抽取记录", "유료 추첨 기록"],
-  "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.":
+  "Pay the yen ticket price in a Solana token at the CoinGecko rate. Your draw transfers one coin from the prize pool.":
     [
-      "チケット代は円建てです。CoinGeckoのレートで換算した額をSolanaトークンで支払います。このチケットはV2の抽選用で、当たったコインはその場で発行されます。",
-      "抽奖券以日元计价，按 CoinGecko 汇率用 Solana 代币支付。此券使用 V2 奖池，抽取时铸造硬币。",
-      "티켓은 엔화로 책정되며 CoinGecko 환율로 Solana 토큰을 결제합니다. V2 풀에서 추첨할 때 코인이 발행됩니다.",
+      "円建てのチケット代をCoinGeckoのレートでSolanaトークンに換算して支払います。抽選で賞品プールからコインを1枚受け取れます。",
+      "按 CoinGecko 汇率用 Solana 代币支付日元票价。抽奖后将从奖池转出一枚硬币。",
+      "CoinGecko 환율에 따라 엔화 티켓 가격을 Solana 토큰으로 결제합니다. 추첨하면 경품 풀에서 코인 한 개를 받습니다.",
     ],
   "All coins drawn": ["抽選終了", "已抽完", "추첨 종료"],
   "Continue this draw": ["抽選を続ける", "继续抽取", "추첨 계속"],

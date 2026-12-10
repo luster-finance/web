@@ -74,7 +74,7 @@ const query = (values: Record<string, string | number | undefined>) => {
 }
 
 export function httpIndexer(options: IndexerOptions): Indexer {
-  const base = options.url.replace(/\/+$/, "") + "/v1"
+  const base = options.url.replace(/\/+$/, "")
   const send = options.fetch ?? fetch
   const headers = (extra: Record<string, string> = {}) => ({
     ...(options.token ? { authorization: "Bearer " + options.token } : {}),

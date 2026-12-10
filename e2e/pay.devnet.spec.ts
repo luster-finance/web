@@ -7,7 +7,7 @@ import { injectWallet } from "./wallet.ts"
 
 // Buys one paid ticket on Solana Devnet through the token ticket on Market (/?pay=1, where /pay redirects) with a test-only key, then checks the NFT on chain.
 //   PAY_KEYPAIR=<test-only key json with Devnet SOL> [PAY_TOKEN=sol|usdc] bunx playwright test pay.devnet --project=desktop-chromium
-// Runs against `bun run dev` (or BASE_URL) whose .env points at the Devnet draw_paid program. It spends one paid coin.
+// Runs against `bun run dev` (or BASE_URL) whose .env points at the Devnet inventory request program. It spends one inventory coin.
 test.skip(!process.env.PAY_KEYPAIR!, "set PAY_KEYPAIR to buy a ticket on Devnet")
 const token = process.env.PAY_TOKEN ?? "sol"
 const shot = (page: Page, name: string) =>
@@ -27,15 +27,15 @@ test("pays a yen ticket with a Solana token and receives the NFT", async ({ page
   if (token !== "sol") await page.locator(`input[value=${token}]`).check({ force: true })
   await expect(quote).toContainText(token.toUpperCase())
   await expect(page.locator(".stock b")).toHaveText(/\d+/)
-  const before = Number(await page.locator(".stock b").textContent())
+  const before = Number((await page.locator(".stock").innerText()).match(/\d+/)![0])
   await shot(page, "01-quote")
   await page.getByRole("button", { name: "Connect wallet" }).click()
   await page.getByRole("button", { name: /and draw|Retry the same draw/ }).click()
   const result = page.getByRole("region", { name: "Draw result" })
   await expect(result).toBeVisible({ timeout: 180_000 })
-  await expect(result).toContainText(/Luster Demo Coin V2 Paid #\d\d/)
-  await expect(page.getByRole("status")).toContainText("Payment and draw confirmed")
-  await expect(page.locator(".stock b")).toHaveText(String(before - 1))
+  await expect(result).toContainText(/#\d{2,3}/)
+  await expect(page.locator(".wallet-status")).toContainText("Payment and draw confirmed")
+  await expect(page.locator(".stock")).toContainText("Paid stock " + (before - 1) + " of")
   // The history sits in a collapsed disclosure of the payment sheet.
   await page.getByText("Your paid draws").click()
   await expect(page.locator("#mine li").first()).toBeVisible()

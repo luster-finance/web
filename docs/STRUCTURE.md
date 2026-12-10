@@ -11,9 +11,9 @@
 | [src/contracts](../src/contracts)                                                                     | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                                        |
 | [src/pay](../src/pay)                                                                                 | 共有の見積りバイト形式、流動性判定、トークン一覧                                                                    |
 | [worker](../worker)                                                                                   | API の応答、CoinGecko 呼び出し、見積りの署名                                                                        |
-| [src/inventory](../src/inventory)・[scripts](../scripts)                                              | V3 メタデータ定義、公開 JSON 生成、ソース検査                                                                       |
-| [public](../public)                                                                                   | 元の URL で配信する画像と V3 の公開 JSON                                                                            |
-| [src/edition](../src/edition)・[src/v3](../src/v3)                                                    | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い・取引）、インデックス API クライアント               |
+| [src/inventory](../src/inventory)・[scripts](../scripts)                                              | 在庫メタデータ定義、公開 JSON 生成、ソース検査                                                                      |
+| [public](../public)                                                                                   | 元の URL で配信する画像と 在庫の公開 JSON                                                                           |
+| [src/edition](../src/edition)・[src/inventory](../src/inventory)                                      | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い・取引）、インデックス API クライアント               |
 | [src/live-paid.ts](../src/live-paid.ts)                                                               | 円建てチケットのトークン払い（Market の支払いシートに表示）                                                         |
 | [src/market](../src/market)                                                                           | 価格履歴（売買系列とデモ系列）、手数料・ロイヤリティの計算、マーケット API の型とクライアント、取引の組み立てと送信 |
 | [src/live](../src/live)・[src/chain.ts](../src/chain.ts)                                              | ライブフィード（SSE）の接続・再接続、ブラウザが接続するクラスタと RPC                                               |
@@ -22,10 +22,10 @@
 | [scripts/localnet.ts](../scripts/localnet.ts)                                                         | ローカル検証環境（validator・プログラム・プール・マーケット・インデクサー）の起動                                   |
 | [src/gacha](../src/gacha)                                                                             | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                                     |
 | [docs/specs](specs)                                                                                   | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                               |
-| [worker/v3](../worker/v3)                                                                             | D1 インデックス、読み取り API（D1 版とインデクサー版 `live.ts`）、Solana アカウントのデコード                       |
+| [worker/inventory](../worker/inventory)                                                               | D1 インデックス、読み取り API（D1 版とインデクサー版 `live.ts`）、Solana アカウントのデコード                       |
 | [tests](../tests)・[e2e](../e2e)                                                                      | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト・操作要素の見た目の検査、Devnet 実取引テスト    |
 
-開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、V3 メタデータの項目と公開条件は [inventory-v3](inventory-v3.md) に記録する。
+開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、在庫メタデータの項目と公開条件は [inventory](inventory.md) に記録する。
 
 `src/i18n/` は表示言語・通貨の選択、翻訳、金額書式とヘッダーの切り替えを扱う。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 

@@ -1,9 +1,9 @@
 import type { TransactionInstruction, PublicKey } from "@solana/web3.js"
 
 import { errorDetails } from "../errors"
-import type { Intent } from "../nft"
+import type { Intent } from "../gacha/intent"
+import type { Inventory } from "../inventory/types"
 import type { Session } from "../privy"
-import type { Inventory } from "../v3/types"
 type Before = { inEscrow: number; claimed: number; slot: number | null; available: number[] | null }
 type DrawResult = {
   serial: number
@@ -36,7 +36,7 @@ type DrawStore = {
 }
 // Market: the draw panel, the prize pool and recent pulls. The page itself is server-rendered
 // (src/market-page.tsx); this module fills its placeholders and runs the draw.
-// Edition V3 draw: one of the 100 pre-minted coins leaves escrow for your wallet.
+// Demo Collection draw: one of the 100 pre-minted coins leaves escrow for your wallet.
 //   1. request  — you sign one transaction; the program records a receipt and asks ORAO VRF for randomness.
 //   2. settle   — once ORAO has answered, anyone may settle the oldest open request (FIFO). The page settles
 //                 the queue head with your signature until your own receipt has a serial.
@@ -44,21 +44,14 @@ type DrawStore = {
 //                 and waits for the index to show the transfer, so Market and Profile agree.
 import { Buffer } from "buffer"
 
-import { decodeAsset } from "../../worker/v3/decode.ts"
+import { decodeAsset } from "../../worker/inventory/decode.ts"
 import { chain } from "../chain.ts"
+import { ensureIntent, fromHex } from "../gacha/intent.ts"
 import { formatRange, formatValue, machineOdds, type MachineOdds } from "../gacha/machine-odds.ts"
 import { percent, poolOdds, type DesignId, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { NOT_SET } from "../gacha/values.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { asset, designs } from "../inventory/v3.ts"
-import { onLive, onLiveStatus, soon } from "../live/feed.ts"
-import { overview } from "../market/api.ts"
-import { solCompact, solShort } from "../market/fees.ts"
-import type { ListingView } from "../market/types"
-import { ensureIntent, fromHex } from "../nft.ts"
-import { onSession, session, signIn, signTransaction } from "../privy.ts"
-import { h, loads } from "../ui.ts"
 import {
   assetBySerial,
   events,
@@ -66,8 +59,15 @@ import {
   inventory,
   refresh as refreshIndex,
   readAfterRun,
-} from "../v3/api.ts"
-import { addressLink, indexTime, loading, txLink } from "../v3/view.ts"
+} from "../inventory/api.ts"
+import { asset, designs } from "../inventory/metadata.ts"
+import { addressLink, indexTime, loading, txLink } from "../inventory/view.ts"
+import { onLive, onLiveStatus, soon } from "../live/feed.ts"
+import { overview } from "../market/api.ts"
+import { solCompact, solShort } from "../market/fees.ts"
+import type { ListingView } from "../market/types"
+import { onSession, session, signIn, signTransaction } from "../privy.ts"
+import { h, loads } from "../ui.ts"
 import { openCoin } from "./coin-sheet.ts"
 import { fairness, recentPulls, resultCard, stage, type Beat } from "./machine.ts"
 import { openSheet, type Sheet } from "./sheet.ts"
@@ -238,7 +238,8 @@ export default async function market() {
       queueMicrotask(stop)
     })
   })
-  const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] = await libraries()
+  const [{ Connection, PublicKey, Transaction, SendTransactionError }, inventoryClient, bs58] =
+    await libraries()
   const {
     assetAddress,
     nextSettlement,
@@ -248,7 +249,7 @@ export default async function market() {
     receiptAddress,
     requestInstructions,
     selectSerial,
-  } = v3
+  } = inventoryClient
   const config = chain
   const connection = new Connection(config.rpc, {
     commitment: "confirmed",
@@ -478,7 +479,7 @@ export default async function market() {
       h(
         "p",
         { className: "fine" },
-        "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
+        "Pay the yen ticket price in a Solana token at the CoinGecko rate. Your draw transfers one coin from the prize pool.",
       ),
       paid,
       h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
@@ -629,7 +630,7 @@ export default async function market() {
       balance = null
       return render()
     }
-    key = ["luster-v3", poolAddress.toBase58(), address].join(":")
+    key = ["luster-inventory", poolAddress.toBase58(), address].join(":")
     store = recall(key) ?? { draws: [] }
     store.draws ??= []
     render()

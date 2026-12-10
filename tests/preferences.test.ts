@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
+import { nftLabel } from "../src/gacha/intent"
 import { message, receiptAmount } from "../src/i18n/messages"
 import { preferences, fiat, locales } from "../src/i18n/preferences"
-import { nftLabel } from "../src/nft"
-import { freshness } from "../src/v3/api"
+import { freshness } from "../src/inventory/api"
 
 describe("display preferences", () => {
   test("visitor country determines currency independently from browser language", () => {

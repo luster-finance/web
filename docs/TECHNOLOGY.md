@@ -10,11 +10,11 @@ Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラ�
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。
+在庫のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/*` を受け、ページと有料券 API は vinext に渡す。`INVENTORY_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。
 
 ## ライブデータとマーケット
 
-`INDEXER_URL`（contracts の `indexer/` の非公開オリジン）を設定すると、`/api/v3/*` は同じ応答形式のままインデクサーから答え、`/api/live/stream` がインデクサーの SSE をそのままブラウザへ中継する。未設定なら D1 の経路だけが動き、cron も従来どおり D1 を更新する（設定時は cron の D1 更新を止める）。インデクサーの前段に認証プロキシがある場合は `INDEXER_TOKEN` を Workers secret に入れる。インデクサーのオリジンとトークンはブラウザに出さない。
+`INDEXER_URL`（contracts の `indexer/` の非公開オリジン）を設定すると、`/api/*` は同じ応答形式のままインデクサーから答え、`/api/live/stream` がインデクサーの SSE をそのままブラウザへ中継する。未設定なら D1 の経路だけが動き、cron も従来どおり D1 を更新する（設定時は cron の D1 更新を止める）。インデクサーの前段に認証プロキシがある場合は `INDEXER_TOKEN` を Workers secret に入れる。インデクサーのオリジンとトークンはブラウザに出さない。
 
 取引は `MARKETPLACE_ENABLED=true`、`MARKETPLACE_PROGRAM_ID`（そのクラスタのマーケットプログラム）、`INDEXER_URL` の 3 つがそろったときだけ有効になる。本番の `wrangler.jsonc` は `MARKETPLACE_ENABLED=false` で、LUS-52 のデプロイ後に切り替える。
 
@@ -23,20 +23,20 @@ V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts
 | localnet | `3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4`（IDL の genesis ID） |
 | Devnet   | 未デプロイ（LUS-52 で決まる ID を `MARKETPLACE_PROGRAM_ID` に設定） |
 
-`INDEXER_MACHINE_ID` に weighted machine の PDA を指定すると、その機械の公表確率、残数、宣言額を表示する。未指定時は Edition V3 のプールを読む。weighted machine 用のチケット発行は未実装のため、表示中は新しい抽選を開始できない。マーケットの取引対象は Edition V3 コレクション。
+`INDEXER_MACHINE_ID` に weighted machine の PDA を指定すると、その機械の公表確率、残数、宣言額を表示する。未指定時は Demo Collection のプールを読む。weighted machine 用のチケット発行は未実装のため、表示中は新しい抽選を開始できない。マーケットの取引対象は Demo Collection コレクション。
 
 ブラウザの RPC は Solana Devnet。ビルド時の `VITE_SOLANA_RPC` はローカル validator 向けの上書きで、本番ビルドでは設定しない。ローカル実行では `CLOUDFLARE_INCLUDE_PROCESS_ENV=true` を付けるとシェルの環境変数が Worker に渡る。マーケットの IDL と型は contracts の `client/idl/marketplace.json`・`client/types/marketplace.ts` を `src/contracts/idl/` にコピーしたもの。
 
-V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
+在庫の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
 
 ```sh
-anchor idl type src/contracts/idl/coin_draw.json -o src/contracts/idl/coin_draw.d.ts
+anchor idl type src/contracts/idl/payments.json -o src/contracts/idl/payments.d.ts
 anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inventory_draw.d.ts
 ```
 
 ## 検証
 
-`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）、ビルド済み CSS で select がピル型と独自の矢印になること（`e2e/controls.spec.ts`）を確認する。単体テストの `tests/style.test.ts` は `src/style.css` の select・text 系 input の角丸と `appearance` を検査する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。マーケットとライブフィードの Chromium テスト（`market.localnet`）はローカル validator と実インデクサーに対して実行し、Devnet には接続しない。CI では実行しない。起動方法は [README](../README.md#commands) にある。
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）、ビルド済み CSS で select がピル型と独自の矢印になること（`e2e/controls.spec.ts`）を確認する。単体テストの `tests/style.test.ts` は `src/style.css` の select・text 系 input の角丸と `appearance` を検査する。Devnet に実取引を送るテスト（`inventory-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。マーケットとライブフィードの Chromium テスト（`market.localnet`）はローカル validator と実インデクサーに対して実行し、Devnet には接続しない。CI では実行しない。起動方法は [README](../README.md#commands) にある。
 
 ### 表示言語と参考為替レート
 
@@ -46,4 +46,4 @@ Market と Profile は Worker で最初の HTML の言語と通貨を決める�
 
 ### PR #11 の売買デモ
 
-専用プレビューだけに Worker 変数 `TRADE_DEMO=true` を設定すると、Market から `/trade-demo` を開ける。未設定時は入口が表示されず、直接アクセスは 404。商品は Edition V3 カタログの #79、最初の2件は固定サンプルの 0.20、0.25 デモ SOL。以降の価格・所有者・履歴は同じタブで確定したデモ売買から計算する。保管先はそのタブの sessionStorage で、ウォレット、RPC、D1、実際の Profile に書き込まない。「デモをリセット」で初期状態に戻る。
+専用プレビューだけに Worker 変数 `TRADE_DEMO=true` を設定すると、Market から `/trade-demo` を開ける。未設定時は入口が表示されず、直接アクセスは 404。商品は Demo Collection カタログの #79、最初の2件は固定サンプルの 0.20、0.25 デモ SOL。以降の価格・所有者・履歴は同じタブで確定したデモ売買から計算する。保管先はそのタブの sessionStorage で、ウォレット、RPC、D1、実際の Profile に書き込まない。「デモをリセット」で初期状態に戻る。

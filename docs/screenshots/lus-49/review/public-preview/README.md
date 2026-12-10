@@ -1,6 +1,6 @@
 # PR #11 public preview verification
 
-[Cloudflare preview](https://fbb330cb-luster-testnet-pr11.yamadaasuma.workers.dev) of [29f9474](https://github.com/luster-finance/web/commit/29f947457152fadb84524472da426ef2bb00418e) · [original preview of ef84beb](https://fd4d7824-luster-testnet-pr11.yamadaasuma.workers.dev) · [browser observations](observations.json) · [original PNGs and mobile before/after videos](originals.zip).
+[Cloudflare preview](https://fbb330cb-luster-testnet-pr11.yamadaasuma.workers.dev) of [29f9474](https://github.com/luster-finance/web/commit/29f947457152fadb84524472da426ef2bb00418e) · [original preview of ef84beb](https://fd4d7824-luster-testnet-pr11.yamadaasuma.workers.dev) · [browser observations](https://github.com/luster-finance/web/blob/5056d13/docs/screenshots/lus-49/review/public-preview/observations.json) · [original PNGs and mobile before/after videos](originals.zip).
 
 ## Guest browser on the public preview
 

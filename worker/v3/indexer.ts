@@ -116,30 +116,54 @@ export function rpcClient(
   let id = 0,
     current = 0
   const sendTo = async (url: string, body: RpcRequest) => {
+    const endpoint = URL.parse(url)
+    if (!endpoint) throw new Error("Invalid RPC URL")
+    const headers = new Headers({ "content-type": "application/json" })
+    let redirect: RequestRedirect | undefined
+    if (endpoint.hostname.replace(/\.$/, "").endsWith(".quiknode.pro")) {
+      const token = /^\/([^/]+)\/?$/.exec(endpoint.pathname)?.[1]
+      if (
+        endpoint.protocol !== "https:" ||
+        endpoint.username ||
+        endpoint.password ||
+        endpoint.search ||
+        endpoint.hash ||
+        (endpoint.pathname !== "/" && !token)
+      )
+        throw new Error("Unsupported QuickNode RPC URL format")
+      if (token) {
+        try {
+          headers.set("x-token", decodeURIComponent(token))
+        } catch {
+          throw new Error("Invalid QuickNode RPC token")
+        }
+        endpoint.pathname = "/"
+        redirect = "error"
+      }
+    }
     for (let attempt = 0; ; attempt++) {
       // A hung request would hold the run (and its lease) until the platform kills it; give up after RPC_TIMEOUT_MS.
-      const response = await doFetch(url, {
+      const response = await doFetch(redirect === "error" ? endpoint.href : url, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
+        redirect,
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
       }).catch((error) => {
         throw new Error(
-          `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${new URL(url).host}`,
+          `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,
         )
       })
       const reply = response.status === 429 ? null : response.ok ? await response.json() : null
       if (!response.ok && response.status !== 429)
         throw new Error(
-          `RPC HTTP ${response.status} from ${new URL(url).host}: ${(await response.text()).slice(0, 120)}`,
+          `RPC HTTP ${response.status} from ${endpoint.host}: ${(await response.text()).slice(0, 120)}`,
         )
       const failed = [reply].flat().find((r) => RETRYABLE.has(r?.error?.code ?? 0))
       if (failed)
-        throw new Error(
-          `RPC ${failed.error!.code} from ${new URL(url).host}: ${failed.error!.message}`,
-        )
+        throw new Error(`RPC ${failed.error!.code} from ${endpoint.host}: ${failed.error!.message}`)
       if (reply && !limited(reply)) return reply
-      if (attempt === 2) throw new Error(`RPC rate limit (429) from ${new URL(url).host}`)
+      if (attempt === 2) throw new Error(`RPC rate limit (429) from ${endpoint.host}`)
       await wait(2000 * 2 ** attempt)
     }
   }

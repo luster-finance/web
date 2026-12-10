@@ -250,6 +250,37 @@ displayTest(
   },
 )
 
+test("mobile header labels fit their links without crowding the other controls", async ({
+  page,
+}) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const lang of ["ja", "zh-CN", "ko", "en"]) {
+      await page.goto("/?lang=" + lang)
+      await page.locator(".account button").waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const controls = page.locator(".bar :is(.brand, nav a, .pref-trigger, .account button)")
+      await expect(controls).toHaveCount(5)
+      const clearances = await controls.evaluateAll((els) => {
+        let previousRight = 0
+        return els.flatMap((el) => {
+          const { left, right } = el.getBoundingClientRect()
+          const space = [left - previousRight, document.documentElement.clientWidth - right]
+          previousRight = right
+          if (el.closest("nav")) {
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            const text = range.getBoundingClientRect()
+            space.push(text.left - left - 4, right - text.right - 4)
+          }
+          return space
+        })
+      })
+      expect(Math.min(...clearances), lang + " @ " + width).toBeGreaterThanOrEqual(-0.1)
+    }
+  }
+})
+
 test("the Japanese market fits at 360px before inventory is known", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.route(/\/inventory\?/, (route) =>

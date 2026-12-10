@@ -378,7 +378,7 @@ test("the activity tab translates mint and transfer destinations in all language
 
 test("an unread coin has unknown ownership until the index checks it", async ({ page }) => {
   let indexed = false
-  await page.route("**/api/assets/51", async (route) => {
+  await page.route("**/api/assets/79", async (route) => {
     const response = await route.fetch()
     const data = await response.json()
     await route.fulfill({
@@ -386,14 +386,17 @@ test("an unread coin has unknown ownership until the index checks it", async ({ 
         ...data,
         index: { ...data.index, indexedAt: Date.now() },
         pool: poolAddress.toBase58(),
-        asset: { serial: 51, id: assetAddress(51).toBase58(), minted: false, indexed },
+        asset: { serial: 79, id: assetAddress(79).toBase58(), minted: false, indexed },
         history: [],
       },
     })
   })
-  await page.goto("/?coin=51")
+  await page.goto("/?coin=79")
   const coin = page.getByRole("dialog")
   await expect(coin.locator(".chip-status")).toHaveText("Ownership unavailable")
+  const price = await coin.locator(".coin-price").boundingBox()
+  const chart = await coin.getByRole("figure").boundingBox()
+  expect(chart!.y - (price!.y + price!.height)).toBeLessThanOrEqual(8)
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Ownership unavailable")
   await coin.getByRole("tab", { name: "Activity" }).click()

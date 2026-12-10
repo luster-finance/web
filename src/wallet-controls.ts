@@ -1,11 +1,11 @@
-import { clusters } from "./catalog"
+import { chain } from "./chain"
 import { mountPrivy, onSession, signIn } from "./privy"
 import type { PageId } from "./routes"
 import { h, short } from "./ui"
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountWalletControls(page: PageId | null) {
-  mountPrivy(clusters.devnet.rpc)
+  mountPrivy(chain.rpc)
   const account = document.querySelector(".account")
   const unsubscribe =
     account &&

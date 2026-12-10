@@ -1,8 +1,8 @@
 // The price chart of the coin detail: one step line (a price holds until the next sale), the gacha's declared
 // value as a dashed reference, range toggles and a crosshair that reads out the price under the pointer.
-import { yen } from "../gacha/prizes.ts"
 import {
   RANGES,
+  money,
   pointAt,
   pointsInRange,
   summarize,
@@ -20,6 +20,8 @@ const signed = (change: number) =>
 export const chartSkeleton = () => h("div", { className: "chart sk", ariaHidden: "true" })
 
 export function priceChart(history: PriceHistory, now = Date.now()) {
+  const yen = (value: number) => money(value, history.currency)
+  const declared = history.declared
   let range: RangeId = "30d"
   const price = h("b", {}),
     note = h("span", {})
@@ -58,10 +60,21 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     const points = pointsInRange(history, range, now)
     const stats = summarize(points)
     if (!stats) {
-      price.textContent = "—"
-      note.textContent = "No sales yet"
-      plot.replaceChildren()
+      price.textContent = declared == null ? "—" : yen(declared)
+      note.textContent = declared == null ? "No sales yet" : "gacha value · no sales yet"
+      plot.replaceChildren(
+        declared == null
+          ? h("p", { className: "chart-empty" }, "The first sale starts the chart.")
+          : h(
+              "span",
+              { className: "chart-ref", style: "top:50%" },
+              h("em", {}, `Gacha value ${yen(declared)}`),
+            ),
+      )
       gutter.replaceChildren()
+      from.textContent = ""
+      figure.setAttribute("aria-label", "Price history: no sales yet.")
+      plot.onpointermove = plot.onpointerleave = null
       return
     }
     const label = RANGES.find((r) => r.id === range)!.label
@@ -72,26 +85,28 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     rest()
     const t0 = points[0].time,
       t1 = points.at(-1)!.time
-    const low = Math.min(stats.low, history.declaredJpy),
-      high = Math.max(stats.high, history.declaredJpy)
+    const low = Math.min(stats.low, declared ?? stats.low),
+      high = Math.max(stats.high, declared ?? stats.high)
     const pad = (high - low || high || 1) * 0.12
     const min = low - pad,
       max = high + pad
     const x = (time: number) => ((time - t0) / (t1 - t0 || 1)) * 100
     const y = (value: number) => (1 - (value - min) / (max - min)) * 100
-    let line = `M0 ${y(points[0].priceJpy).toFixed(2)}`
+    let line = `M0 ${y(points[0].price).toFixed(2)}`
     for (const point of points.slice(1))
-      line += `H${x(point.time).toFixed(2)}V${y(point.priceJpy).toFixed(2)}`
+      line += `H${x(point.time).toFixed(2)}V${y(point.price).toFixed(2)}`
     const cross = h("span", { className: "chart-cross", hidden: true }, h("i", {}))
     plot.innerHTML =
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">` +
       `<path class="chart-area" d="${line}V100H0Z"/><path class="chart-line" d="${line}"/></svg>`
     plot.append(
-      h(
-        "span",
-        { className: "chart-ref", style: `top:${y(history.declaredJpy).toFixed(2)}%` },
-        h("em", {}, `Gacha value ${yen(history.declaredJpy)}`),
-      ),
+      declared == null
+        ? ""
+        : h(
+            "span",
+            { className: "chart-ref", style: `top:${y(declared).toFixed(2)}%` },
+            h("em", {}, `Gacha value ${yen(declared)}`),
+          ),
       h("span", { className: "chart-end", style: `top:${y(stats.last).toFixed(2)}%` }),
       cross,
     )
@@ -104,7 +119,7 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     from.textContent = day(t0)
     figure.setAttribute(
       "aria-label",
-      `Price history, ${range === "all" ? "all time" : label}: latest ${yen(stats.last)}, low ${yen(stats.low)}, high ${yen(stats.high)}, gacha value ${yen(history.declaredJpy)}.` +
+      `Price history, ${range === "all" ? "all time" : label}: latest ${yen(stats.last)}, low ${yen(stats.low)}, high ${yen(stats.high)}${declared == null ? "" : `, gacha value ${yen(declared)}`}.` +
         (history.source === "index" ? "" : " Demo data, not real sales."),
     )
     plot.onpointermove = (event) => {
@@ -114,8 +129,8 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
       const at = pointAt(points, time)
       cross.hidden = false
       cross.style.left = `${part * 100}%`
-      cross.querySelector("i")!.style.top = `${y(at.priceJpy)}%`
-      price.textContent = yen(at.priceJpy)
+      cross.querySelector("i")!.style.top = `${y(at.price)}%`
+      price.textContent = yen(at.price)
       note.textContent = day(time)
     }
     plot.onpointerleave = () => {

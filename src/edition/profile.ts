@@ -1,21 +1,37 @@
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
-// browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
-import { clusters } from "../catalog.ts"
+// browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders. With the
+// indexer configured the page follows the live feed, and with trading on it adds the wallet's listings, the
+// offers it made and received, and its trade history.
+import { chain } from "../chain.ts"
 import { prizeOf, yen } from "../gacha/prizes.ts"
 import { asset } from "../inventory/v3.ts"
+import { onLive, soon } from "../live/feed.ts"
+import { walletMarket } from "../market/api.ts"
+import { sol } from "../market/fees.ts"
+import type { ActivityView, ListingView, OfferView, WalletMarket } from "../market/types"
 import { onSession, signIn, signOut } from "../privy.ts"
-import { h, loads, lock, pad2, when } from "../ui.ts"
+import { h, loads, lock, pad2, short, timeLeft, when } from "../ui.ts"
 import { inventory, syncIfStale } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
 import { thumb } from "./machine.ts"
+import { openAccept, openCancel, openDelist, openList, type TradeView } from "./trade.ts"
+
+const TRADE: Record<ActivityView["kind"], (role: ActivityView["role"]) => string> = {
+  Sold: (role) => (role === "buyer" ? "Bought" : "Sold"),
+  Listed: () => "Listed",
+  ListingUpdated: () => "Price changed",
+  Delisted: () => "Delisted",
+  OfferMade: () => "Offer made",
+  OfferCancelled: () => "Offer cancelled",
+}
 
 type Pull = { serial: number; name?: string; requestSig?: string; settleSig?: string; at?: number }
 
 async function solBalance(address: string) {
   try {
-    const response = await fetch(clusters.devnet.rpc, {
+    const response = await fetch(chain.rpc, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -99,8 +115,11 @@ export default function profile() {
     pullsBox = document.getElementById("p-pulls")
   if (!walletBox || !coinsBox || !pullsBox) return
   let address: string | null = null,
-    page = 1
+    page = 1,
+    following = false,
+    trading: WalletMarket | null = null
   const start = loads()
+  const marketLoad = loads()
   const go = (to: number): void => {
     page = to
     lock(coinsBox)
@@ -191,6 +210,176 @@ export default function profile() {
     )
   }
 
+  // The name of a coin as a button that opens its sheet, with its tier underneath.
+  const coinCell = (serial: number, note: string) => {
+    const prize = prizeOf(serial)
+    return h(
+      "span",
+      { className: "grow" },
+      h(
+        "button",
+        { type: "button", className: "link-button", onclick: () => openCoin(serial) },
+        asset(serial).name,
+      ),
+      h("br"),
+      tierLabel(prize.tier, prize.tierName),
+      note ? h("small", {}, " " + note) : "",
+    )
+  }
+  const small = (label: string, onclick: () => void) =>
+    h("button", { type: "button", className: "btn btn-secondary small", onclick }, label)
+  const price = (lamports: string) => h("b", { className: "row-price" }, `${sol(lamports)} SOL`)
+  const group = (title: string, rows: Node[], none: string) =>
+    h(
+      "section",
+      { className: "row-group" },
+      h("h2", {}, title),
+      rows.length ? h("ul", { className: "rows" }, rows) : h("p", { className: "muted" }, none),
+    )
+
+  // Listings, offers and trade history are in the page but hidden until the index says trading is on.
+  let mounted = false
+  function mountTrading() {
+    if (mounted) return
+    mounted = true
+    for (const label of document.querySelectorAll<HTMLElement>(".profile .tabs label[hidden]"))
+      label.hidden = false
+    const pulls = document.querySelector(".profile .tabs input[value=pulls] + span")
+    if (pulls) pulls.textContent = "Activity"
+  }
+  function showTrading(wallet: string) {
+    const data = trading
+    const listings = document.getElementById("p-listings"),
+      offers = document.getElementById("p-offers"),
+      trades = document.getElementById("p-trades")
+    if (!data || !listings || !offers || !trades) return
+    const view = (serial: number): TradeView | null =>
+      data.policy && { serial, policy: data.policy, wallet, onDone: () => void loadMarket() }
+    const run = (serial: number, open: (v: TradeView) => void) => () => {
+      const v = view(serial)
+      if (v) open(v)
+    }
+    const listingRow = (l: ListingView) =>
+      h(
+        "li",
+        {},
+        thumb(l.serial),
+        coinCell(l.serial, timeLeft(l.expiry)),
+        price(l.price),
+        h(
+          "span",
+          { className: "row-actions" },
+          small(
+            "Edit",
+            run(l.serial, (v) => openList(v, l.asset, l)),
+          ),
+          small(
+            "Delist",
+            run(l.serial, (v) => openDelist(v, l)),
+          ),
+        ),
+      )
+    const offerRow = (o: OfferView, received: boolean) =>
+      h(
+        "li",
+        {},
+        thumb(o.serial),
+        coinCell(o.serial, (received ? `from ${short(o.buyer)} · ` : "") + timeLeft(o.expiry)),
+        price(o.price),
+        h(
+          "span",
+          { className: "row-actions" },
+          received
+            ? small(
+                "Accept",
+                run(o.serial, (v) =>
+                  openAccept(v, o, data.listings.find((l) => l.asset === o.asset) ?? null),
+                ),
+              )
+            : small(
+                "Cancel",
+                run(o.serial, (v) => openCancel(v, o)),
+              ),
+        ),
+      )
+    listings.replaceChildren(
+      data.listings.length
+        ? h("ul", { className: "rows" }, data.listings.map(listingRow))
+        : empty("Nothing listed. Open one of your coins to list it.", toMarket()),
+    )
+    offers.replaceChildren(
+      group(
+        "Received",
+        data.received.map((o) => offerRow(o, true)),
+        "No offers on your coins yet.",
+      ),
+      group(
+        "Made",
+        data.made.map((o) => offerRow(o, false)),
+        "You have no open offers.",
+      ),
+    )
+    trades.replaceChildren(
+      data.activity.length
+        ? group(
+            "Trades",
+            data.activity.map((a) =>
+              h(
+                "li",
+                {},
+                a.serial ? thumb(a.serial) : "",
+                a.serial
+                  ? coinCell(a.serial, TRADE[a.kind](a.role))
+                  : h("span", { className: "grow" }, TRADE[a.kind](a.role)),
+                a.price ? price(a.price) : "",
+                a.time ? h("time", {}, when(a.time)) : "",
+                txLink(a.signature, "Tx"),
+              ),
+            ),
+            "",
+          )
+        : "",
+      h("h2", { className: "group-title" }, "Pulls"),
+    )
+    for (const [value, n] of [
+      ["listings", data.listings.length],
+      ["offers", data.received.length],
+    ] as const) {
+      const label = document.querySelector(`.profile .tabs input[value=${value}]`)?.parentElement
+      label?.querySelector(".tab-count")?.remove()
+      if (n) label?.append(h("span", { className: "tab-count" }, String(n)))
+    }
+  }
+  async function loadMarket() {
+    const current = marketLoad()
+    const wallet = address
+    if (!wallet) return
+    try {
+      const data = await walletMarket(wallet)
+      if (!current() || wallet !== address) return
+      trading = data
+      if (!data.policy) return
+      mountTrading()
+      showTrading(wallet)
+    } catch {}
+  }
+  // With the indexer the page follows the live feed: coins, listings, offers and trades update on their own.
+  function follow() {
+    if (following) return
+    following = true
+    const coins = soon(() => void load())
+    const market = soon(() => void loadMarket())
+    onLive((change) => {
+      const all = change.action !== "update"
+      if (all || change.kinds.some((k) => ["prize", "draw", "pool"].includes(k))) coins()
+      if (
+        all ||
+        change.kinds.some((k) => ["listing", "offer", "sale", "activity", "market"].includes(k))
+      )
+        market()
+    })
+  }
+
   async function load(): Promise<void> {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
@@ -202,6 +391,10 @@ export default function profile() {
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
       syncIfStale(data.index, load)
+      if (data.index.live) {
+        follow()
+        if (data.index.live.trading && !trading) void loadMarket()
+      }
       coinsBox!.replaceChildren(
         data.items.length
           ? h("ul", { className: "prizes" }, data.items.map(coinCard))
@@ -243,7 +436,9 @@ export default function profile() {
     if (!s.ready) return
     if (!s.authenticated || !s.wallet) {
       address = null
+      trading = null
       start()
+      marketLoad()
       const wait = s.authenticated
       walletBox.replaceChildren(
         h(
@@ -261,6 +456,14 @@ export default function profile() {
       if (!wait) {
         coinsBox.replaceChildren(empty("Sign in to see your coins", signInButton()))
         pullsBox.replaceChildren(empty("Sign in to see your pulls", signInButton()))
+        document.getElementById("p-trades")?.replaceChildren()
+        for (const [id, what] of [
+          ["p-listings", "listings"],
+          ["p-offers", "offers"],
+        ])
+          document
+            .getElementById(id)
+            ?.replaceChildren(empty(`Sign in to see your ${what}`, signInButton()))
       }
       return
     }
@@ -268,6 +471,7 @@ export default function profile() {
     const wallet = s.wallet
     address = wallet.address
     page = 1
+    trading = null
     showWallet(wallet, null)
     showPulls(wallet.address)
     void load()

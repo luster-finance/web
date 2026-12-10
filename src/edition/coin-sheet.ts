@@ -1,34 +1,60 @@
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
-// worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
-// sheet on Market and Profile; `/?coin=NN` (where the published `/coins/NN` redirects) opens it directly.
+// worth and who holds it, the actions, the price chart, then everything else behind tabs. It opens as a sheet on
+// Market and Profile; `/?coin=NN` (where the published `/coins/NN` redirects) opens it directly.
 //
-// What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
-// (holder, proof, activity) and the price history arrive into placeholders of the final size.
+// What is known without a request (name, tier, traits) renders at once. What the index must answer (holder,
+// proof, activity) and the market (listing, offers, sales) arrive into placeholders of the final size. With the
+// indexer configured the sheet follows the live feed: a sale, a listing or an offer shows without a reload.
 import { designOf, prizeOf, yen } from "../gacha/prizes.ts"
 import { asset, designs } from "../inventory/v3.ts"
-import { MARKETPLACE_ENABLED, priceHistory } from "../market/prices.ts"
-import { session } from "../privy.ts"
-import { h, loads, pad2, short, when } from "../ui.ts"
-import { assetBySerial } from "../v3/api.ts"
+import { onLive, soon } from "../live/feed.ts"
+import { coinMarket } from "../market/api.ts"
+import { sol, solShort } from "../market/fees.ts"
+import { demoPriceHistory, salesHistory } from "../market/prices.ts"
+import type { CoinMarket, OfferView } from "../market/types"
+import { onSession, session, signIn } from "../privy.ts"
+import { h, loads, pad2, short, timeLeft as until, when } from "../ui.ts"
+import { assetBySerial, liveBackend } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
+import {
+  openAccept,
+  openBuy,
+  openCancel,
+  openDelist,
+  openList,
+  openOffer,
+  type TradeView,
+} from "./trade.ts"
 
-const KIND: Record<string, string> = { create: "Minted", transfer: "Transferred", burn: "Burned" }
-const TABS = ["Details", "Proof", "Activity"] as const
-type Tab = (typeof TABS)[number]
+const KIND: Record<string, string> = {
+  create: "Minted",
+  transfer: "Transferred",
+  burn: "Burned",
+  sale: "Sold",
+}
+type Tab = "Details" | "Offers" | "Proof" | "Activity"
 const sk = (text: string) => h("span", { className: "sk" }, text)
-
 /**
  * `serial` selects one coin; `live` is the set of serials still in the pool, when the page knows it. `onDraw`
- * takes the visitor to the draw button (Market passes it; elsewhere the action is a link to Market).
+ * takes the visitor to the draw button (Market passes it; elsewhere the action is a link to Market). `listed`
+ * marks the serials with an open listing.
  */
-export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDraw?: () => void) {
+export function openCoin(
+  serial: number,
+  live?: ReadonlySet<number> | null,
+  onDraw?: () => void,
+  listed?: () => ReadonlySet<number>,
+) {
   const design = designOf(serial)
   const first = designs.indexOf(design) * 10 + 1
   const start = loads()
   let tab: Tab = "Details"
+  let selected = serial
+  let refresh = () => {}
+  let repaint = () => {}
   const info = h("div", { className: "coin-info" })
   const chips = Array.from({ length: 10 }, (_, i) => {
     const n = first + i
@@ -44,13 +70,29 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       pad2(n),
     )
   })
+  const markListed = () => {
+    const set = listed?.()
+    chips.forEach((chip, i) => {
+      const on = !!set?.has(first + i)
+      chip.classList.toggle("listed", on)
+      chip.setAttribute("aria-label", `Coin ${pad2(first + i)}${on ? ", for sale" : ""}`)
+    })
+  }
 
   function select(n: number) {
     const current = start()
+    selected = n
     const coin = asset(n),
       prize = prizeOf(n)
     chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
+    markListed()
     const status = h("p", { className: "chip-status" }, sk("In the pool"))
+    const price = h(
+      "p",
+      { className: "coin-price" },
+      h("b", {}, yen(prize.valueJpy)),
+      h("span", {}, "gacha value, demo"),
+    )
     const actions = h(
       "div",
       { className: "coin-actions" },
@@ -58,21 +100,108 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
     )
     const chart = h("div", { className: "chart-slot" }, chartSkeleton())
     const panel = h("div", { className: "coin-panel", role: "tabpanel" })
+    const tabsRow = h("div", { className: "tabs-row", role: "tablist" })
     let detail: Detail | null = null,
-      failed: unknown = null
-    const tabs = TABS.map((name) =>
-      h(
-        "button",
-        { type: "button", role: "tab", className: "tab", onclick: () => show(name) },
-        name,
-      ),
-    )
+      market: CoinMarket | null = null,
+      failed: unknown = null,
+      charted = ""
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
+    const me = () => session().wallet?.address ?? null
+    const policy = () => (market?.policy && !market.policy.paused ? market.policy : null)
+    const mine = () => {
+      const wallet = me()
+      const a = detail?.asset
+      return !!wallet && (a?.owner === wallet || market?.listing?.seller === wallet)
+    }
+    // A trade needs a wallet. The sheet is modal, and a sign-in prompt cannot show above a modal: a signed-out
+    // visitor signs in with the sheet closed and returns to the same coin.
+    const view = (): TradeView | null => {
+      const wallet = me()
+      const p = market?.policy
+      if (wallet && p) return { serial: n, policy: p, wallet, onDone: () => refresh() }
+      if (!wallet) {
+        sheet.close()
+        let off: (() => void) | undefined
+        const stop = () => off?.()
+        off = onSession((s) => {
+          if (!s.wallet) return
+          queueMicrotask(stop)
+          openCoin(n, live, onDraw, listed)
+        })
+        setTimeout(stop, 120_000)
+        void signIn().catch(stop)
+      }
+      return null
+    }
+
+    function tabs(): Tab[] {
+      return market?.policy
+        ? ["Details", "Offers", "Proof", "Activity"]
+        : ["Details", "Proof", "Activity"]
+    }
+    function offerRow(offer: OfferView) {
+      const own = offer.buyer === me()
+      return h(
+        "li",
+        {},
+        h(
+          "span",
+          { className: "grow" },
+          h("b", {}, `${sol(offer.price)} SOL`),
+          own ? " · yours" : ` · ${short(offer.buyer)}`,
+        ),
+        h("time", {}, until(offer.expiry)),
+        own
+          ? h(
+              "button",
+              {
+                type: "button",
+                className: "btn btn-secondary small",
+                onclick: () => {
+                  const v = view()
+                  if (v) openCancel(v, offer)
+                },
+              },
+              "Cancel",
+            )
+          : mine() && policy()
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "btn btn-secondary small",
+                  onclick: () => {
+                    const v = view()
+                    if (v) openAccept(v, offer, market?.listing ?? null)
+                  },
+                },
+                "Accept",
+              )
+            : "",
+      )
+    }
 
     function show(next: Tab) {
-      tab = next
-      tabs.forEach((button, i) => button.setAttribute("aria-selected", String(TABS[i] === tab)))
+      tab = tabs().includes(next) ? next : "Details"
+      tabsRow.replaceChildren(
+        ...tabs().map((name) =>
+          h(
+            "button",
+            {
+              type: "button",
+              role: "tab",
+              className: "tab",
+              ariaSelected: String(name === tab),
+              onclick: () => show(name),
+            },
+            name,
+            name === "Offers" && market?.offers.length
+              ? h("span", { className: "tab-count" }, String(market.offers.length))
+              : "",
+          ),
+        ),
+      )
       if (tab === "Details")
         return panel.replaceChildren(
           h(
@@ -85,6 +214,12 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
             tile("Motif", coin.motif),
             tile("Mint", coin.issuer),
           ),
+        )
+      if (tab === "Offers")
+        return panel.replaceChildren(
+          market?.offers.length
+            ? h("ul", { className: "rows compact offers" }, market.offers.map(offerRow))
+            : h("p", { className: "muted" }, "No offers yet."),
         )
       if (failed) return panel.replaceChildren(errorBox(failed, () => select(n)))
       if (tab === "Proof") {
@@ -132,6 +267,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
                       "span",
                       { className: "grow" },
                       h("b", {}, KIND[e.kind] ?? e.kind),
+                      e.price ? ` for ${sol(e.price)} SOL` : "",
                       e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : "",
                     ),
                     h("time", {}, when(e.blockTime)),
@@ -143,81 +279,185 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       )
     }
 
+    // Who holds the coin, what it costs and what the visitor can do with it. Called on every answer and on
+    // every change of the live feed, so it replaces content in place and never resets the tab or the chart.
+    function paint() {
+      if (!detail) return
+      const wallet = me()
+      const listing = market?.listing ?? null
+      const state = listing
+        ? {
+            tone: listing.seller === wallet ? "mine" : "ok",
+            text: listing.seller === wallet ? "Your listing" : `Listed by ${short(listing.seller)}`,
+          }
+        : holder(detail.asset, wallet)
+      status.className = "chip-status " + state.tone
+      status.textContent = state.text
+      const last = market?.sales[0]
+      price.replaceChildren(
+        ...(listing
+          ? [
+              h("b", {}, `${solShort(listing.price)} SOL`),
+              h("span", {}, `listed · ${until(listing.expiry)}`),
+            ]
+          : last
+            ? [h("b", {}, `${solShort(last.price)} SOL`), h("span", {}, "last sale")]
+            : [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]),
+      )
+      const button = (label: string, onclick: (() => void) | null, primary = false) =>
+        h(
+          "button",
+          {
+            type: "button",
+            className: "btn " + (primary ? "btn-primary" : "btn-secondary"),
+            disabled: !onclick,
+            onclick,
+          },
+          label,
+        )
+      const act = (open: (v: TradeView) => void) => () => {
+        const v = view()
+        if (v) open(v)
+      }
+      if (detail.asset.inEscrow)
+        actions.replaceChildren(
+          onDraw
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  className: "btn btn-primary",
+                  onclick: () => {
+                    sheet.close()
+                    onDraw()
+                  },
+                },
+                "Draw for a chance",
+              )
+            : h("a", { className: "btn btn-primary", href: "/" }, "Draw for a chance"),
+        )
+      // Trading is off on this deployment, or paused on chain: the slot shows what will be possible.
+      else if (!policy())
+        actions.replaceChildren(
+          ...(wallet && detail.asset.owner === wallet
+            ? [button("List for sale", null, true)]
+            : [button("Buy now", null, true), button("Make offer", null)]),
+          h("small", {}, market?.policy?.paused ? "Trading is paused" : "Trading opens soon"),
+        )
+      else if (listing && listing.seller === wallet)
+        actions.replaceChildren(
+          button(
+            "Edit price",
+            act((v) => openList(v, listing.asset, listing)),
+            true,
+          ),
+          button(
+            "Delist",
+            act((v) => openDelist(v, listing)),
+          ),
+        )
+      else if (listing)
+        actions.replaceChildren(
+          button(
+            `Buy now · ${solShort(listing.price)} SOL`,
+            act((v) => openBuy(v, listing)),
+            true,
+          ),
+          button(
+            "Make offer",
+            act((v) => openOffer(v, listing.asset, listing)),
+          ),
+        )
+      else if (wallet && detail.asset.owner === wallet)
+        actions.replaceChildren(
+          button(
+            "List for sale",
+            act((v) => openList(v, detail!.asset.id)),
+            true,
+          ),
+          market?.offers.length
+            ? button(`${market.offers.length} offer${market.offers.length === 1 ? "" : "s"}`, () =>
+                show("Offers"),
+              )
+            : "",
+        )
+      else
+        actions.replaceChildren(
+          button(
+            "Make offer",
+            act((v) => openOffer(v, detail!.asset.id)),
+            true,
+          ),
+        )
+    }
+    // The chart is redrawn only when its series changes, so a crosshair or a chosen range survives other updates.
+    function paintChart() {
+      const key = market
+        ? "sales:" + market.sales.map((s) => s.id).join() + market.declared
+        : "demo"
+      if (key === charted) return
+      charted = key
+      chart.replaceChildren(priceChart(market ? salesHistory(n, market) : demoPriceHistory(n)))
+    }
+
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
       h("h2", {}, coin.name),
       h("p", { className: "coin-kind" }, `${coin.metal} ${coin.denomination.toLowerCase()}`),
-      h(
-        "p",
-        { className: "coin-price" },
-        h("b", {}, yen(prize.valueJpy)),
-        h("span", {}, "gacha value, demo"),
-      ),
+      price,
       actions,
       chart,
-      h("div", { className: "tabs-row", role: "tablist" }, tabs),
+      tabsRow,
       panel,
     )
     show(tab)
+    // The D1 index has no sales: its chart is the labelled demo series and needs no request.
+    if (liveBackend() === null) paintChart()
 
-    void priceHistory(n).then((history) => {
-      if (current()) chart.replaceChildren(priceChart(history))
-    })
-    assetBySerial(n)
-      .then((data) => {
-        if (!current()) return
-        detail = data
-        const me = session().wallet?.address
-        const state = holder(data.asset, me)
-        status.className = "chip-status " + state.tone
-        status.textContent = state.text
-        const button = (label: string, primary = false) =>
-          h(
-            "button",
-            {
-              type: "button",
-              className: "btn " + (primary ? "btn-primary" : "btn-secondary"),
-              disabled: !MARKETPLACE_ENABLED,
-            },
-            label,
-          )
-        if (data.asset.inEscrow)
-          actions.replaceChildren(
-            onDraw
-              ? h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "btn btn-primary",
-                    onclick: () => {
-                      sheet.close()
-                      onDraw()
-                    },
-                  },
-                  "Draw for a chance",
-                )
-              : h("a", { className: "btn btn-primary", href: "/" }, "Draw for a chance"),
-          )
-        // The marketplace slot (LUS-49). The buttons stay disabled until buying, offers and listings exist.
-        else
-          actions.replaceChildren(
-            ...(me && data.asset.owner === me
-              ? [button("List for sale", true)]
-              : [button("Buy now", true), button("Make offer")]),
-            MARKETPLACE_ENABLED ? "" : h("small", {}, "Trading opens soon"),
-          )
-        show(tab)
-      })
-      .catch((error: unknown) => {
-        if (!current()) return
-        failed = error
-        status.className = "chip-status warn"
-        status.textContent = "Holder unavailable"
-        actions.replaceChildren()
-        show(tab)
-      })
+    function load() {
+      assetBySerial(n)
+        .then(async (data) => {
+          if (!current()) return
+          // Trading can be off while the indexer answers: the chart still shows real sales (none yet).
+          const next = data.index.live ? await coinMarket(n).catch(() => null) : null
+          if (!current()) return
+          detail = data
+          market = next
+          failed = null
+          paintChart()
+          paint()
+          markListed()
+          show(tab)
+        })
+        .catch((error: unknown) => {
+          if (!current() || detail) return
+          failed = error
+          status.className = "chip-status warn"
+          status.textContent = "Holder unavailable"
+          actions.replaceChildren()
+          if (!charted) paintChart()
+          show(tab)
+        })
+    }
+    refresh = load
+    repaint = () => {
+      paint()
+      show(tab)
+    }
+    load()
   }
 
+  const again = soon(() => refresh())
+  const off = onLive((change) => {
+    if (
+      change.action !== "update" ||
+      change.kinds.some((k) => ["listing", "offer", "sale", "prize", "draw", "market"].includes(k))
+    )
+      again()
+  })
+  // Signing in or switching wallets changes what the visitor may do with the coin.
+  const offSession = onSession(() => repaint())
+  document.addEventListener("luster:listings", markListed)
   const sheet = openSheet(
     design.name,
     h(
@@ -242,7 +482,14 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       ),
       info,
     ),
+    () => {
+      off()
+      offSession()
+      document.removeEventListener("luster:listings", markListed)
+      start() // drops any answer still on its way
+    },
   )
   sheet.dialog.classList.add("wide")
   select(serial)
+  return { serial: () => selected, close: () => sheet.close() }
 }

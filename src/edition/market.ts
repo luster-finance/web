@@ -45,10 +45,14 @@ type DrawStore = {
 import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
-import { clusters } from "../catalog.ts"
+import { chain } from "../chain.ts"
 import { percent, poolOdds, yen, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { asset, designs } from "../inventory/v3.ts"
+import { onLive, onLiveStatus, soon } from "../live/feed.ts"
+import { overview } from "../market/api.ts"
+import { solShort } from "../market/fees.ts"
+import type { ListingView } from "../market/types"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
 import { ago, h, loads } from "../ui.ts"
@@ -129,12 +133,23 @@ export default async function market() {
   const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
   const mine = h("div", { id: "mine" })
   let payMounted = false
+  // Open listings, cheapest first (empty without the indexer). The cards show each design's floor.
+  let listings: ListingView[] = []
+  // Live feed state. Declared up here because the first index read runs before the draw code below is reached.
+  let wired = false,
+    feedUp = false
+  const marketLoad = loads()
   const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
   const showCoin = (serial: number) =>
-    openCoin(serial, live(), () => {
-      machine.scrollIntoView({ block: "center" })
-      machine.querySelector("button")?.focus({ preventScroll: true })
-    })
+    openCoin(
+      serial,
+      live(),
+      () => {
+        machine.scrollIntoView({ block: "center" })
+        machine.querySelector("button")?.focus({ preventScroll: true })
+      },
+      () => new Set(listings.map((l) => l.serial)),
+    )
 
   // The prize pool, the coin sheet and the pay sheet work before the Solana libraries have loaded.
   document.querySelector(".prizes")?.addEventListener("click", (event) => {
@@ -143,7 +158,12 @@ export default async function market() {
     if (index < 0) return
     const pool = live()
     const serials = Array.from({ length: 10 }, (_, i) => index * 10 + i + 1)
-    showCoin(serials.find((n) => pool?.has(n)) ?? serials[0])
+    // A design with coins for sale opens on its cheapest listing, otherwise on a coin still in the pool.
+    showCoin(
+      listings.find((l) => serials.includes(l.serial))?.serial ??
+        serials.find((n) => pool?.has(n)) ??
+        serials[0],
+    )
   })
   for (const input of tickets) input.addEventListener("change", render)
   const params = new URLSearchParams(location.search)
@@ -209,7 +229,7 @@ export default async function market() {
     requestInstructions,
     selectSerial,
   } = v3
-  const config = clusters.devnet
+  const config = chain
   const connection = new Connection(config.rpc, {
     commitment: "confirmed",
     disableRetryOnRateLimit: true,
@@ -243,19 +263,92 @@ export default async function market() {
     }
   }
 
+  // One floor chip per design with coins for sale, inside the card: nothing else on the page moves.
+  function paintFloors() {
+    const floor = new Map<string, { price: string; count: number }>()
+    for (const listing of listings) {
+      const id = asset(listing.serial).design
+      const seen = floor.get(id)
+      if (seen) seen.count++
+      else floor.set(id, { price: listing.price, count: 1 })
+    }
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
+      const entry = floor.get(card.dataset.design ?? "")
+      const chip = card.querySelector(".prize-floor")
+      if (!entry) chip?.remove()
+      else {
+        const next = h(
+          "span",
+          {
+            className: "prize-floor",
+            title: `${entry.count} for sale, from ${solShort(entry.price)} SOL`,
+          },
+          h("span", { className: "sr-only" }, `${entry.count} for sale, from `),
+          h("b", {}, solShort(entry.price)),
+          " SOL",
+        )
+        if (chip) chip.replaceWith(next)
+        else card.append(next)
+      }
+    }
+  }
+  async function loadMarket() {
+    const current = marketLoad()
+    try {
+      const data = await overview()
+      if (!current()) return
+      listings = data.listings
+      paintFloors()
+      // An open coin sheet marks the serials that are for sale.
+      document.dispatchEvent(new Event("luster:listings"))
+    } catch {}
+  }
+
+  function showFresh() {
+    if (!snapshot) return
+    const { index } = snapshot
+    const state = freshness(index)
+    const lost = !!index.live && wired && !feedUp
+    fresh.className =
+      "fresh " + (lost ? "pending" : state.tone) + (index.live && !lost ? " live" : "")
+    fresh.title = state.text
+    fresh.textContent = index.live
+      ? lost
+        ? "Reconnecting…"
+        : "Live"
+      : !index.indexedAt
+        ? "Not indexed yet"
+        : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
+  }
+  // With the indexer, the page follows the live feed: stock, odds, expected value and recent pulls update
+  // when a draw lands, floors when a listing or a sale does. A rollback or a feed reset re-reads everything.
+  function follow() {
+    if (wired) return
+    wired = true
+    const index = soon(() => void loadIndex())
+    const market = soon(() => void loadMarket())
+    onLive((change) => {
+      const all = change.action !== "update"
+      if (all || change.kinds.some((k) => ["pool", "prize", "draw", "tier"].includes(k))) index()
+      if (all || change.kinds.some((k) => ["listing", "sale", "market"].includes(k))) market()
+    })
+    onLiveStatus((up) => {
+      feedUp = up
+      showFresh()
+    })
+    void loadMarket()
+  }
+
   async function loadIndex() {
     try {
       snapshot = await inventory({ limit: 1 })
       syncIfStale(snapshot.index, () => void loadIndex())
       const { index } = snapshot
-      const state = freshness(index)
-      fresh.className = "fresh " + state.tone
-      fresh.title = state.text
-      fresh.textContent = !index.indexedAt
-        ? "Not indexed yet"
-        : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
+      if (index.live) follow()
+      showFresh()
       odds = index.pool ? poolOdds(index.pool.availableSerials) : null
-    } catch {
+    } catch (error) {
+      console.error(error)
       fresh.className = "fresh warn"
       fresh.replaceChildren(
         "Pool unavailable ",
@@ -525,7 +618,7 @@ export default async function market() {
       }
     }
     try {
-      if ((await connection.getGenesisHash()) !== config.genesisHash)
+      if (config.genesisHash && (await connection.getGenesisHash()) !== config.genesisHash)
         throw new Error("The RPC is not Solana Devnet.")
       const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
         crypto.getRandomValues(bytes),

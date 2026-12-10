@@ -1,0 +1,466 @@
+// The marketplace and the live feed, end to end, on a local validator with the real programs and the real
+// indexer. It never talks to Devnet. Start the chain and the site first (see README, "Local chain"):
+//
+//   CONTRACTS_DIR=../contracts bun scripts/localnet.ts
+//   CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=… MARKETPLACE_ENABLED=true MARKETPLACE_PROGRAM_ID=… \
+//     VITE_SOLANA_RPC=… bun run dev --port 5180
+//   BASE_URL=http://127.0.0.1:5180 bunx playwright test market.localnet --project=desktop-chromium
+//
+// The suite reads the run's addresses and test keys from .local/localnet.json and skips without it.
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
+
+import { expect, test, type Browser, type Page } from "@playwright/test"
+import {
+  ComputeBudgetProgram,
+  Connection,
+  Keypair,
+  PublicKey,
+  Transaction,
+  sendAndConfirmTransaction,
+} from "@solana/web3.js"
+
+import { marketplace } from "../src/contracts/marketplace.ts"
+import { asset } from "../src/inventory/v3.ts"
+import { split } from "../src/market/fees.ts"
+import { decodeAsset } from "../worker/v3/decode.ts"
+import { loadShifts } from "./shifts.ts"
+import { injectWallet } from "./wallet.ts"
+
+const STATE = ".local/localnet.json"
+test.skip(!existsSync(STATE), "start scripts/localnet.ts first")
+test.describe.configure({ mode: "serial" })
+
+interface Wallet {
+  address: string
+  secretKey: number[]
+  serials: number[]
+  assets: string[]
+}
+const state: {
+  rpc: string
+  marketProgram: string
+  collection: string
+  treasury: string
+  feeBps: number
+  wallets: { seller: Wallet; buyer: Wallet }
+} = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : null
+const out = process.env.MARKET_OUT ?? "shots/lus-49"
+const SOL = 1_000_000_000n
+const pad = (n: number) => String(n).padStart(2, "0")
+
+let connection: Connection
+let seller: Keypair, buyer: Keypair
+let sellerPage: Page, buyerPage: Page
+const owner = async (serial: number) => {
+  const wallet = [...state.wallets.seller.serials, ...state.wallets.buyer.serials].indexOf(serial)
+  const address = [...state.wallets.seller.assets, ...state.wallets.buyer.assets][wallet]
+  const info = await connection.getAccountInfo(new PublicKey(address), "confirmed")
+  return decodeAsset(new Uint8Array(info!.data)).owner
+}
+const balance = (address: string) => connection.getBalance(new PublicKey(address), "confirmed")
+
+async function signedIn(browser: Browser, key: Keypair, path: string) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const page = await context.newPage()
+  await injectWallet(page, key)
+  await page.goto(path + (path.includes("?") ? "&" : "?") + "signer=injected")
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
+  return page
+}
+const coinSheet = (page: Page, serial: number) =>
+  page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("heading", { name: asset(serial).name }) })
+    .first()
+const profileTab = (page: Page, name: string) =>
+  page.locator(".profile .tabs label").filter({ hasText: name })
+const trade = (page: Page, kicker: string) =>
+  page.getByRole("dialog", { name: new RegExp("^" + kicker) })
+// Opens one coin from Market the way a visitor does: its design's card, then its serial.
+async function openCoin(page: Page, serial: number) {
+  await page.goto("/?signer=injected")
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
+  await page.locator(`.prize[data-design=${asset(serial).design}]`).click()
+  await page.getByRole("button", { name: new RegExp(`^Coin ${pad(serial)}`) }).click()
+  const sheet = coinSheet(page, serial)
+  await expect(sheet.locator(".coin-actions .sk")).toHaveCount(0)
+  return sheet
+}
+
+test.beforeAll(async ({ browser }) => {
+  mkdirSync(out, { recursive: true })
+  connection = new Connection(state.rpc, "confirmed")
+  seller = Keypair.fromSecretKey(Uint8Array.from(state.wallets.seller.secretKey))
+  buyer = Keypair.fromSecretKey(Uint8Array.from(state.wallets.buyer.secretKey))
+  sellerPage = await signedIn(browser, seller, "/profile")
+  buyerPage = await signedIn(browser, buyer, "/")
+})
+test.afterAll(async () => {
+  await sellerPage?.context().close()
+  await buyerPage?.context().close()
+})
+
+test("Market and Profile read the indexer and follow the live feed", async () => {
+  await expect(buyerPage.locator("#m-fresh")).toHaveText("Live")
+  await expect(buyerPage.locator("#m-left")).toHaveText("95 of 100 coins left")
+  await expect(buyerPage.locator("#m-recent li")).toHaveCount(5)
+  await expect(sellerPage.locator("#p-coins .prize")).toHaveCount(4)
+  await expect(sellerPage.locator(".profile .tabs label")).toHaveText([
+    "Coins",
+    "Listings",
+    "Offers",
+    "Activity",
+  ])
+})
+
+test("a listing reaches another visitor's Market over SSE, and the detail charts real sales", async () => {
+  const [first] = state.wallets.seller.serials
+  const design = asset(first).design
+  await sellerPage
+    .locator("#p-coins .prize")
+    .filter({ hasText: asset(first).name })
+    .click()
+  const sheet = coinSheet(sellerPage, first)
+  await expect(sheet.getByRole("figure")).toContainText("No sales yet")
+  await expect(sheet.getByRole("figure")).not.toContainText("Demo data")
+  await sellerPage.screenshot({ path: `${out}/detail-owner-desktop.png` })
+  await sheet.getByRole("button", { name: "List for sale" }).click()
+  const dialog = trade(sellerPage, "List for sale")
+  await dialog.getByRole("textbox", { name: "Price" }).fill("0.5")
+  // The breakdown is the program's arithmetic on the fee read from the chain.
+  const s = split(SOL / 2n, state.feeBps, null)
+  await expect(dialog.locator(".trade-lines")).toContainText("Marketplace fee 2.5%− 0.0125 SOL")
+  await expect(dialog.locator(".trade-total")).toHaveText("You receive0.4875 SOL")
+  expect(s.proceeds).toBe(487_500_000n)
+  await sellerPage.screenshot({ path: `${out}/list-dialog-desktop.png` })
+  await dialog.getByRole("button", { name: "List for 0.5 SOL" }).click()
+  await expect(dialog.getByRole("heading", { name: "Listed for 0.5 SOL" })).toBeVisible()
+  // The buyer's Market was loaded before the listing existed and is not reloaded.
+  const floor = buyerPage.locator(`.prize[data-design=${design}] .prize-floor`)
+  await expect(floor).toHaveText(/0\.5 SOL$/)
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await expect(sheet.locator(".chip-status")).toHaveText("Your listing")
+  await expect(sheet.getByRole("button", { name: "Edit price" })).toBeVisible()
+  await sellerPage.keyboard.press("Escape")
+  await profileTab(sellerPage, "Listings").click()
+  await expect(sellerPage.locator("#p-listings li")).toContainText("0.5 SOL")
+})
+
+test("buy now shows the split before signing and settles it exactly", async () => {
+  const [first] = state.wallets.seller.serials
+  const before = {
+    seller: await balance(state.wallets.seller.address),
+    treasury: await balance(state.treasury),
+    listing: await balance(
+      marketplace(connection, new PublicKey(state.marketProgram))
+        .listingAddress(new PublicKey(state.wallets.seller.assets[0]))
+        .toBase58(),
+    ),
+  }
+  await buyerPage.locator(`.prize[data-design=${asset(first).design}]`).click()
+  const sheet = coinSheet(buyerPage, first)
+  await expect(sheet.locator(".chip-status")).toContainText("Listed by")
+  await buyerPage.screenshot({ path: `${out}/detail-buyer-desktop.png` })
+  await sheet.getByRole("button", { name: "Buy now · 0.5 SOL" }).click()
+  const dialog = trade(buyerPage, "Buy now")
+  await expect(dialog.locator(".trade-lines div")).toHaveText([
+    "Price0.5 SOL",
+    "Marketplace fee 2.5%0.0125 SOL",
+    "Seller receives0.4875 SOL",
+  ])
+  await expect(dialog.locator(".trade-total")).toHaveText("You pay0.5 SOL")
+  await buyerPage.screenshot({ path: `${out}/buy-dialog-desktop.png` })
+  await dialog.getByRole("button", { name: "Buy for 0.5 SOL" }).click()
+  await expect(dialog.getByRole("heading", { name: `${asset(first).name} is yours` })).toBeVisible()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  expect(await owner(first)).toBe(state.wallets.buyer.address)
+  // What the page showed is what moved: the fee to the treasury, the rest (and the listing's rent) to the seller.
+  expect((await balance(state.treasury)) - before.treasury).toBe(12_500_000)
+  expect((await balance(state.wallets.seller.address)) - before.seller).toBe(
+    487_500_000 + before.listing,
+  )
+  // The sale is on the chart and in the activity, the floor is gone, and the seller sees it without a reload.
+  await expect(sheet.locator(".chip-status")).toHaveText("Yours")
+  await expect(sheet.getByRole("figure")).toHaveAttribute("aria-label", /latest 0\.5 SOL/)
+  await sheet.getByRole("tab", { name: "Activity" }).click()
+  await expect(sheet.getByRole("tabpanel")).toContainText("Sold for 0.5 SOL")
+  await buyerPage.keyboard.press("Escape")
+  await expect(buyerPage.locator(".prize-floor")).toHaveCount(0)
+  await expect(sellerPage.locator("#p-listings")).toContainText("Nothing listed")
+  await profileTab(sellerPage, "Activity").click()
+  await expect(sellerPage.locator("#p-trades li").first()).toContainText("Sold")
+  await expect(sellerPage.locator("#p-trades li").first()).toContainText("0.5 SOL")
+})
+
+test("an offer is made, reaches the holder live and is accepted", async () => {
+  const second = state.wallets.seller.serials[1]
+  const sheet = await openCoin(buyerPage, second)
+  await sheet.getByRole("button", { name: "Make offer" }).click()
+  const dialog = trade(buyerPage, "Make offer")
+  await dialog.getByRole("textbox", { name: "Your offer" }).fill("0.3")
+  await dialog.getByRole("button", { name: "30 days" }).click()
+  await buyerPage.screenshot({ path: `${out}/offer-dialog-desktop.png` })
+  await dialog.getByRole("button", { name: "Offer 0.3 SOL" }).click()
+  await expect(dialog.getByRole("heading", { name: "Offer of 0.3 SOL placed" })).toBeVisible()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await sheet.getByRole("tab", { name: /Offers/ }).click()
+  await expect(sheet.getByRole("tabpanel")).toContainText("0.3 SOL · yours")
+
+  // The seller's Profile was open the whole time.
+  await profileTab(sellerPage, "Offers").click()
+  const received = sellerPage.locator("#p-offers .row-group").first().locator("li")
+  await expect(received).toContainText("0.3 SOL")
+  await sellerPage.screenshot({ path: `${out}/profile-offers-desktop.png`, fullPage: true })
+  const before = await balance(state.wallets.seller.address)
+  await received.getByRole("button", { name: "Accept" }).click()
+  const accept = trade(sellerPage, "Accept offer")
+  await expect(accept.locator(".trade-total")).toHaveText("You receive0.2925 SOL")
+  await accept.getByRole("button", { name: "Accept 0.3 SOL" }).click()
+  await expect(accept.getByRole("heading", { name: "Sold for 0.3 SOL" })).toBeVisible()
+  await accept.getByRole("button", { name: "Done" }).click()
+  expect(await owner(second)).toBe(state.wallets.buyer.address)
+  // 0.3 SOL less the 2.5% fee, less the network fee of the seller's own transaction.
+  const gained = (await balance(state.wallets.seller.address)) - before
+  expect(gained).toBeGreaterThan(292_400_000)
+  expect(gained).toBeLessThanOrEqual(292_500_000)
+  await expect(sellerPage.locator("#p-offers")).toContainText("No offers on your coins yet.")
+  await buyerPage.keyboard.press("Escape")
+})
+
+test("a listing is repriced and delisted, and an offer is cancelled with a full refund", async () => {
+  const third = state.wallets.seller.serials[2]
+  const sheet = await openCoin(sellerPage, third)
+  await sheet.getByRole("button", { name: "List for sale" }).click()
+  let dialog = trade(sellerPage, "List for sale")
+  await dialog.getByRole("textbox", { name: "Price" }).fill("1")
+  await dialog.getByRole("button", { name: "List for 1 SOL" }).click()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await sheet.getByRole("button", { name: "Edit price" }).click()
+  dialog = trade(sellerPage, "Edit price")
+  await expect(dialog.getByRole("textbox", { name: "Price" })).toHaveValue("1")
+  await dialog.getByRole("textbox", { name: "Price" }).fill("0.8")
+  await dialog.getByRole("button", { name: "Update to 0.8 SOL" }).click()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await expect(sheet.locator(".coin-price")).toContainText("0.8 SOL")
+  await sheet.getByRole("button", { name: "Delist" }).click()
+  dialog = trade(sellerPage, "Delist")
+  await dialog.getByRole("button", { name: "Delist and return the coin" }).click()
+  await expect(dialog.getByRole("heading", { name: /Delisted/ })).toBeVisible()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  expect(await owner(third)).toBe(state.wallets.seller.address)
+  await expect(sheet.locator(".chip-status")).toHaveText("Yours")
+  await expect(sheet.getByRole("button", { name: "List for sale" })).toBeVisible()
+
+  const buyerSheet = await openCoin(buyerPage, third)
+  await buyerSheet.getByRole("button", { name: "Make offer" }).click()
+  dialog = trade(buyerPage, "Make offer")
+  await dialog.getByRole("textbox", { name: "Your offer" }).fill("0.2")
+  await dialog.getByRole("button", { name: "Offer 0.2 SOL" }).click()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  const escrowed = await balance(state.wallets.buyer.address)
+  await buyerSheet.getByRole("tab", { name: /Offers/ }).click()
+  await buyerSheet.getByRole("button", { name: "Cancel" }).click()
+  dialog = trade(buyerPage, "Cancel offer")
+  await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
+  await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
+  // The 0.2 SOL and the offer account's rent come back; only the network fee is spent.
+  expect((await balance(state.wallets.buyer.address)) - escrowed).toBeGreaterThan(200_000_000)
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await expect(buyerSheet.getByRole("tabpanel")).toContainText("No offers yet.")
+})
+
+test("a rejected signature sends nothing and says so", async ({ browser }) => {
+  const fourth = state.wallets.seller.serials[3]
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await injectWallet(page, seller, {
+    beforeSign: () => {
+      throw new Error("User rejected the request")
+    },
+  })
+  const sheet = await openCoin(page, fourth)
+  await sheet.getByRole("button", { name: "List for sale" }).click()
+  const dialog = trade(page, "List for sale")
+  await dialog.getByRole("textbox", { name: "Price" }).fill("2")
+  await dialog.getByRole("button", { name: "List for 2 SOL" }).click()
+  await expect(dialog.getByRole("status")).toContainText("Signature cancelled. Nothing was sent.")
+  await expect(dialog.getByRole("button", { name: "List for 2 SOL" })).toBeEnabled()
+  expect(await owner(fourth)).toBe(state.wallets.seller.address)
+  await context.close()
+})
+
+test("a confirmed change reaches an open page within a second", async () => {
+  // Measured from the moment the sender sees its transaction confirmed to the moment the floor chip is in
+  // another visitor's DOM: indexer poll and commit, SSE through the Worker, refetch, paint.
+  const fourth = state.wallets.seller.serials[3]
+  const market = marketplace(connection, new PublicKey(state.marketProgram))
+  const coin = {
+    asset: new PublicKey(state.wallets.seller.assets[3]),
+    collection: new PublicKey(state.collection),
+  }
+  const send = (ix: Parameters<Transaction["add"]>[0]) =>
+    sendAndConfirmTransaction(
+      connection,
+      new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }), ix),
+      [seller],
+      { commitment: "confirmed" },
+    )
+  await buyerPage.goto("/?signer=injected")
+  await expect(buyerPage.locator("#m-fresh")).toHaveText("Live")
+  const floor = buyerPage.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
+  const samples: number[] = []
+  for (let i = 0; i < 5; i++) {
+    const expiry = Math.floor(Date.now() / 1000) + 3600
+    await send(await market.list(seller.publicKey, coin, SOL, 900_000_000n, expiry))
+    let at = performance.now()
+    await floor.waitFor({ state: "attached", timeout: 10_000 })
+    samples.push(performance.now() - at)
+    await send(await market.delist(seller.publicKey, seller.publicKey, coin))
+    at = performance.now()
+    await floor.waitFor({ state: "detached", timeout: 10_000 })
+    samples.push(performance.now() - at)
+  }
+  samples.sort((a, b) => a - b)
+  const median = samples[Math.floor(samples.length / 2)]
+  const line = `SSE latency over ${samples.length} changes: median ${Math.round(median)} ms, max ${Math.round(samples.at(-1)!)} ms`
+  console.log(line)
+  test.info().annotations.push({ type: "latency", description: line })
+  expect(median).toBeLessThan(1000)
+})
+
+test("the feed resumes after the connection drops and replays what was missed", async ({
+  browser,
+}) => {
+  const fourth = state.wallets.seller.serials[3]
+  const market = marketplace(connection, new PublicKey(state.marketProgram))
+  const coin = {
+    asset: new PublicKey(state.wallets.seller.assets[3]),
+    collection: new PublicKey(state.collection),
+  }
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  // The first stream ends at once, as a dropped connection does. The reconnect is held back until a listing
+  // has landed in the gap, then let through to the real feed.
+  const streams: string[] = []
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  await page.route("**/api/live/stream*", async (route) => {
+    streams.push(route.request().url())
+    if (streams.length === 1)
+      return route.fulfill({ status: 200, contentType: "text/event-stream", body: ": bye\n\n" })
+    await gate
+    await route.continue()
+  })
+  await page.goto("/")
+  const floor = page.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
+  await expect(page.locator("#m-fresh")).toHaveText("Reconnecting…")
+  await expect(floor).toHaveCount(0)
+  await sendAndConfirmTransaction(
+    connection,
+    new Transaction().add(
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+      await market.list(
+        seller.publicKey,
+        coin,
+        2n * SOL,
+        1_900_000_000n,
+        Math.floor(Date.now() / 1000) + 3600,
+      ),
+    ),
+    [seller],
+    { commitment: "confirmed" },
+  )
+  await expect.poll(() => streams.length, { timeout: 30_000 }).toBeGreaterThan(1)
+  await expect(floor).toHaveCount(0)
+  release()
+  await expect(page.locator("#m-fresh")).toHaveText("Live")
+  // The page was never reloaded: the listing arrives because the feed resumed at the snapshot's cursor.
+  await expect(floor).toHaveText(/2 SOL$/)
+  expect(new URL(streams[1]).searchParams.get("cursor")).toBe(
+    new URL(streams[0]).searchParams.get("cursor"),
+  )
+  await context.close()
+})
+
+test("a signed-out visitor who starts a trade signs in and returns to the coin", async ({
+  browser,
+}) => {
+  const fourth = state.wallets.seller.serials[3]
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await injectWallet(page, buyer)
+  await page.goto(`/?coin=${pad(fourth)}&signer=injected`)
+  const sheet = coinSheet(page, fourth)
+  await sheet.getByRole("button", { name: "Buy now · 2 SOL" }).click()
+  await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
+  await sheet.getByRole("button", { name: "Buy now · 2 SOL" }).click()
+  await expect(trade(page, "Buy now").locator(".trade-total")).toHaveText("You pay2 SOL")
+  await context.close()
+})
+
+for (const [name, viewport] of [
+  ["a phone", { width: 390, height: 844 }],
+  ["a desktop", { width: 1440, height: 900 }],
+] as const)
+  test(`with trading on, the pages load without layout shift on ${name}`, async ({ browser }) => {
+    const fourth = state.wallets.seller.serials[3]
+    for (const path of ["/", `/?coin=${pad(fourth)}`, "/profile"]) {
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      const shifts = await loadShifts(page, path, viewport)
+      // The floor chip and the listed coin's price arrived from the indexer during the measured load.
+      if (path === "/") await expect(page.locator(".prize-floor")).toHaveCount(1)
+      else if (path !== "/profile")
+        await expect(page.getByRole("button", { name: /Buy now/ })).toBeVisible()
+      const total = shifts.reduce((sum, shift) => sum + shift.value, 0)
+      console.log(`CLS (trading on) ${path} ${viewport.width}px: ${total.toFixed(4)}`)
+      expect(shifts.filter((shift) => shift.value > 0.01)).toEqual([])
+      expect(total).toBeLessThan(0.01)
+      await context.close()
+    }
+  })
+
+test("phone layouts of the trading views", async ({ browser }) => {
+  const fourth = state.wallets.seller.serials[3]
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await injectWallet(page, buyer)
+  await page.goto("/?signer=injected")
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await expect(page.locator(".prize-floor")).toHaveCount(1)
+  await page.screenshot({ path: `${out}/market-mobile.png`, fullPage: true })
+  await page.locator(`.prize[data-design=${asset(fourth).design}]`).click()
+  const sheet = coinSheet(page, fourth)
+  await expect(sheet.getByRole("button", { name: /Buy now/ })).toBeVisible()
+  await page.screenshot({ path: `${out}/detail-buyer-mobile.png` })
+  await sheet.getByRole("button", { name: /Buy now/ }).click()
+  await expect(trade(page, "Buy now").locator(".trade-total")).toHaveText("You pay2 SOL")
+  await page.screenshot({ path: `${out}/buy-dialog-mobile.png` })
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await page.goto("/profile?signer=injected")
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await expect(page.locator("#p-coins .prize")).toHaveCount(3)
+  await page.screenshot({ path: `${out}/profile-mobile.png`, fullPage: true })
+  // The holder's view of one of their coins.
+  await page.locator("#p-coins .prize").first().click()
+  await expect(page.getByRole("button", { name: "List for sale" })).toBeVisible()
+  await page.screenshot({ path: `${out}/detail-owner-mobile.png` })
+  await page.keyboard.press("Escape")
+  // The four tabs fit a phone without scrolling the page sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await context.close()
+  await buyerPage.screenshot({ path: `${out}/market-desktop.png`, fullPage: true })
+  await sellerPage.goto("/profile?signer=injected")
+  await sellerPage.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await profileTab(sellerPage, "Listings").click()
+  await expect(sellerPage.locator("#p-listings li")).toHaveCount(1)
+  await sellerPage.screenshot({ path: `${out}/profile-listings-desktop.png`, fullPage: true })
+})

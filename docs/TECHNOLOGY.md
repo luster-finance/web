@@ -12,6 +12,19 @@ Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラ�
 
 V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。
 
+## ライブデータとマーケット
+
+`INDEXER_URL`（contracts の `indexer/` の非公開オリジン）を設定すると、`/api/v3/*` は同じ応答形式のままインデクサーから答え、`/api/live/stream` がインデクサーの SSE をそのままブラウザへ中継する。未設定なら D1 の経路だけが動き、cron も従来どおり D1 を更新する（設定時は cron の D1 更新を止める）。インデクサーの前段に認証プロキシがある場合は `INDEXER_TOKEN` を Workers secret に入れる。インデクサーのオリジンとトークンはブラウザに出さない。
+
+取引は `MARKETPLACE_ENABLED=true`、`MARKETPLACE_PROGRAM_ID`（そのクラスタのマーケットプログラム）、`INDEXER_URL` の 3 つがそろったときだけ有効になる。本番の `wrangler.jsonc` は `MARKETPLACE_ENABLED=false` で、LUS-52 のデプロイ後に切り替える。
+
+| クラスタ | マーケットプログラム                                                |
+| -------- | ------------------------------------------------------------------- |
+| localnet | `3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4`（IDL の genesis ID） |
+| Devnet   | 未デプロイ（LUS-52 で決まる ID を `MARKETPLACE_PROGRAM_ID` に設定） |
+
+ブラウザの RPC は Solana Devnet。ビルド時の `VITE_SOLANA_RPC` はローカル validator 向けの上書きで、本番ビルドでは設定しない。ローカル実行では `CLOUDFLARE_INCLUDE_PROCESS_ENV=true` を付けるとシェルの環境変数が Worker に渡る。マーケットの IDL と型は contracts の `client/idl/marketplace.json`・`client/types/marketplace.ts` を `src/contracts/idl/` にコピーしたもの。
+
 V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
 
 ```sh
@@ -21,4 +34,4 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 
 ## 検証
 
-`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。マーケットとライブフィードの Chromium テスト（`market.localnet`）はローカル validator と実インデクサーに対して実行し、Devnet には接続しない。CI では実行しない。起動方法は [README](../README.md#commands) にある。

@@ -25,6 +25,8 @@ export interface IndexStatus {
   running: boolean
   refreshing?: boolean
   pool: { pending: number; availableSerials: number[] } | null
+  /** Present when the Luster indexer answers: the cursor to open the live feed at, and whether trading is on. */
+  live?: { cursor: number; trading: boolean }
 }
 export interface Counts {
   size: number
@@ -51,6 +53,8 @@ export interface Transfer {
   blockTime: number | null
   from: string | null
   to: string | null
+  /** Lamports, on a marketplace sale. */
+  price?: string
 }
 export interface Detail {
   pool: string

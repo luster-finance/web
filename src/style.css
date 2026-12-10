@@ -165,6 +165,8 @@ button.pull:hover { border-color: var(--primary) }
 .machine-foot .link-button { flex: none; color: var(--primary) }
 .fresh { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .fresh.warn { color: var(--negative) }
+.fresh.live { display: inline-flex; align-items: center; gap: 6px }
+.fresh.live::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--positive); flex: none }
 
 /* Prize cards (Market pool and Profile coins) */
 .pool { min-width: 0 }
@@ -180,6 +182,10 @@ button.pull:hover { border-color: var(--primary) }
 .prize-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; line-height: 18px; color: var(--secondary) }
 .prize-row b { font: 500 14px/18px var(--sans); color: var(--primary); font-feature-settings: "tnum" 1 }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
+/* The cheapest listing of a design, in the card's own corner: it arrives without moving anything. */
+.prize { position: relative }
+.prize-floor { position: absolute; top: 11px; right: 10px; padding: 0 8px; border-radius: var(--r-full); background: var(--primary); color: var(--on-primary); font: 400 11px/20px var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
+.prize-floor b { font-weight: 500 }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }
 
 /* Reveal: a sealed disc turns while the draw runs, then flips once to the coin and the Luster sweep passes. */
@@ -222,6 +228,8 @@ dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
 .chip:hover { border-color: var(--primary) }
 .chip.gone { color: var(--secondary); border-style: dashed }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
+.chip.listed { position: relative; border-style: solid; border-color: var(--tertiary) }
+.chip.listed::after { content: ""; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tertiary); box-shadow: 0 0 0 2px var(--surface) }
 .coin-info { display: grid; gap: 4px; align-content: start; min-width: 0 }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
 .coin-info h2 { font-size: 30px; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -251,11 +259,13 @@ dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
 .chart-cross i { position: absolute; left: -5px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: var(--r-full); background: var(--primary); box-shadow: 0 0 0 2px var(--surface) }
 .chart-gutter { position: relative }
 .chart-gutter span { position: absolute; right: 0; margin-top: -8px; font: 400 11px/16px var(--sans); color: var(--secondary); font-feature-settings: "tnum" 1 }
+.chart-empty { display: grid; place-items: center; height: 100%; font-size: 13px; color: var(--secondary) }
 .chart-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-right: 52px; font-size: 11px; line-height: 20px; color: var(--secondary); white-space: nowrap }
 .demo-tag { padding: 0 8px; border: 1px solid var(--outline); border-radius: var(--r-full); line-height: 18px }
 .tabs-row { display: flex; gap: 20px; margin-top: 16px; border-bottom: 1px solid var(--outline) }
 .tab { height: 40px; padding: 0; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; font: 500 14px/1 var(--sans); color: var(--secondary); cursor: pointer }
 .tab[aria-selected=true] { color: var(--primary); border-color: var(--primary) }
+.tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: var(--r-full); background: var(--highlight); color: var(--primary); font: 500 11px/18px var(--sans); text-align: center; font-feature-settings: "tnum" 1 }
 .coin-panel { min-height: 204px; padding-top: 12px }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
 .tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); background: var(--neutral); min-width: 0 }
@@ -284,6 +294,43 @@ dd { overflow-wrap: anywhere }
 .rows time, .rows small { color: var(--secondary); font-size: 13px }
 .rows.compact { border: 0; border-radius: 0 }
 .rows.compact li { min-height: 0; padding: 8px 0; font-size: 13px }
+.rows .btn.small { height: 36px }
+.rows.offers li { min-height: 52px }
+.rows.offers b, .row-price { font: 500 14px/20px var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
+.row-actions { display: flex; gap: 6px }
+.row-group { display: grid; gap: 8px }
+.row-group h2, .group-title { font: 500 13px/20px var(--sans); letter-spacing: 0; color: var(--secondary) }
+
+/* Trade dialogs: one decision each. What moves is listed before the wallet is asked to sign. */
+dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
+.trade { display: grid; gap: 16px; min-width: 0 }
+.trade > * { min-width: 0 }
+.trade-head { display: flex; align-items: center; gap: 12px; padding-right: 40px }
+.trade-head > div { min-width: 0 }
+.trade-head .thumb { width: 48px; height: 48px; flex: none }
+.trade-kicker { font-size: 13px; line-height: 18px; color: var(--secondary) }
+.trade-head h2 { font-size: 24px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.trade-amount { display: grid; gap: 6px; font-size: 13px; line-height: 18px; color: var(--secondary) }
+.amount-box { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 16px; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--surface) }
+.amount-box:focus-within { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
+.amount-box input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font: 400 34px/1 var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
+.amount-box input::placeholder { color: var(--tier-common) }
+.amount-box b { font: 500 14px/1 var(--sans); color: var(--secondary) }
+.trade-days { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--secondary) }
+.trade-days > span { margin-right: auto }
+.trade-days .chip { width: auto; height: 32px; padding: 0 12px }
+.trade-lines { display: grid }
+.trade-lines:empty { display: none }
+.trade-lines div { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 28px }
+.trade-lines dt, .trade-lines dd { font-size: 14px; line-height: 20px }
+.trade-lines dd { color: var(--primary); font-feature-settings: "tnum" 1; white-space: nowrap }
+.trade-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 12px; border-top: 1px solid var(--outline); font-size: 14px; color: var(--secondary) }
+.trade-total b { font: 400 28px/32px var(--serif); letter-spacing: -.01em; color: var(--primary); font-feature-settings: "tnum" 1; white-space: nowrap }
+.trade-total .muted-total { color: var(--tier-common) }
+.trade-status { min-height: 38px }
+.trade-done { justify-items: center; text-align: center; padding-top: 12px }
+.trade-done h2 { font-size: 26px; line-height: 32px }
+.trade-check { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-full); background: #f1f6f3; color: var(--positive); font-size: 26px; line-height: 1 }
 .result-card { display: grid; gap: 10px; justify-items: start }
 .result-img { justify-self: center; width: 184px }
 .result-img img { filter: drop-shadow(0 12px 12px rgba(22, 20, 15, .12)) }
@@ -357,7 +404,15 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
 .tabs label { padding: 8px 18px; border-radius: var(--r-full); font: 500 14px/20px var(--sans); color: var(--secondary); cursor: pointer }
 .tabs label:has(input:checked) { background: var(--primary); color: var(--on-primary) }
 .tabs label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 3px }
+.tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none }
+.tabs label { white-space: nowrap }
+.tabs label[hidden] { display: none }
+.tabs .tab-count { background: var(--highlight) }
 .profile:has(input[value=pulls]:checked) #p-coins, .profile:has(input[value=coins]:checked) #p-pulls { display: none }
+/* Listings, offers and trades exist only while trading is on (src/edition/profile.ts adds them). */
+#p-listings, #p-offers, #p-trades { display: none }
+.profile:has(input[value=listings]:checked) #p-listings, .profile:has(input[value=offers]:checked) #p-offers, .profile:has(input[value=pulls]:checked) #p-trades { display: grid }
+.profile:has(input:is([value=listings], [value=offers]):checked) :is(#p-coins, #p-pulls) { display: none }
 .tab-panel { display: grid; gap: 16px }
 .pager { display: flex; justify-content: center; align-items: center; gap: 16px; font-size: 13px; color: var(--secondary) }
 
@@ -389,6 +444,7 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
   .network { display: none }
   .bar { gap: 12px }
   .ticker-label { display: none }
+  .tabs label { padding: 8px 12px }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }

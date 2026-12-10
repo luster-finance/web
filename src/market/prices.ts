@@ -1,24 +1,43 @@
 // Price history of one coin, as the coin detail charts it.
 //
-// CONTRACT. `priceHistory` is the only thing the UI calls. Today it returns DEMO DATA generated below: the coins
-// are fictional and nothing has been listed or sold. When the index serves marketplace sales (LUS-47), replace
-// the body of `priceHistory` with that request and return `source: "index"`; the chart needs no other change.
+// Two sources. With the indexer configured, `salesHistory` turns the coin's settled marketplace sales (SOL) into
+// the series, with the value its gacha machine declared as the reference line when the machine publishes one.
+// Without it, `demoPriceHistory` returns DEMO DATA in yen: the coins are fictional and nothing has been sold.
+// The chart labels the demo series as such.
 import { prizeOf } from "../gacha/prizes.ts"
+import type { CoinMarket } from "./types"
 
 export interface PricePoint {
   /** Unix seconds. */
   time: number
-  priceJpy: number
+  price: number
 }
 export interface PriceHistory {
   serial: number
-  currency: "JPY"
+  currency: "JPY" | "SOL"
   /** "demo" is the generated series below. The chart labels it as demo data whenever this is not "index". */
   source: "demo" | "index"
-  /** The value the gacha declares for this coin. Drawn as the reference line. */
-  declaredJpy: number
+  /** The value the gacha declares for this coin, drawn as the reference line. Null when it declares none. */
+  declared: number | null
   /** Oldest first. A price holds until the next point. */
   points: PricePoint[]
+}
+
+const LAMPORTS = 1e9
+/** The coin's settled sales from the indexer (newest first in `market.sales`) as a chart series in SOL. */
+export function salesHistory(
+  serial: number,
+  market: Pick<CoinMarket, "sales" | "declared">,
+): PriceHistory {
+  return {
+    serial,
+    currency: "SOL",
+    source: "index",
+    declared: market.declared == null ? null : Number(market.declared) / LAMPORTS,
+    points: market.sales
+      .map((sale) => ({ time: sale.time, price: Number(sale.price) / LAMPORTS }))
+      .sort((a, b) => a.time - b.time),
+  }
 }
 
 export const RANGES = [
@@ -45,25 +64,20 @@ function mulberry32(seed: number) {
 
 /** DEMO DATA: a price that moves on about one day in three and drifts back towards the declared value. */
 export function demoPriceHistory(serial: number, now = Date.now()): PriceHistory {
-  const declaredJpy = prizeOf(serial).valueJpy
+  const declared = prizeOf(serial).valueJpy
   const random = mulberry32(serial * 7919)
   const today = Math.floor(now / 1000 / DAY) * DAY
-  let price = declaredJpy * (0.9 + random() * 0.25)
+  let price = declared * (0.9 + random() * 0.25)
   const points: PricePoint[] = []
   for (let day = DEMO_DAYS; day >= 0; day--) {
     const moved = random() < 0.34
-    const step = (random() - 0.5) * 0.12 + ((declaredJpy - price) / declaredJpy) * 0.08
+    const step = (random() - 0.5) * 0.12 + ((declared - price) / declared) * 0.08
     if (moved || day === DEMO_DAYS) {
-      if (day !== DEMO_DAYS) price = Math.max(declaredJpy * 0.6, price * (1 + step))
-      points.push({ time: today - day * DAY, priceJpy: Math.round(price) })
+      if (day !== DEMO_DAYS) price = Math.max(declared * 0.6, price * (1 + step))
+      points.push({ time: today - day * DAY, price: Math.round(price) })
     }
   }
-  return { serial, currency: "JPY", source: "demo", declaredJpy, points }
-}
-
-/** The one call the coin detail makes. Asynchronous because the real source is a request. */
-export async function priceHistory(serial: number, now = Date.now()): Promise<PriceHistory> {
-  return demoPriceHistory(serial, now)
+  return { serial, currency: "JPY", source: "demo", declared, points }
 }
 
 /** The point in force at `time`: the latest one at or before it, or the first point. */
@@ -86,16 +100,12 @@ export function pointsInRange(history: PriceHistory, range: RangeId, now = Date.
   const before = pointAt(history.points, start)
   const inside = history.points.filter((p) => p.time > start && p.time <= end)
   const last = inside.at(-1) ?? before
-  return [
-    { time: start, priceJpy: before.priceJpy },
-    ...inside,
-    { time: end, priceJpy: last.priceJpy },
-  ]
+  return [{ time: start, price: before.price }, ...inside, { time: end, price: last.price }]
 }
 
 export function summarize(points: PricePoint[]) {
   if (!points.length) return null
-  const prices = points.map((p) => p.priceJpy)
+  const prices = points.map((p) => p.price)
   const first = prices[0],
     last = prices.at(-1)!
   return {
@@ -108,5 +118,8 @@ export function summarize(points: PricePoint[]) {
   }
 }
 
-/** Marketplace actions (buy, offer, list) are wired in LUS-49. Until then the detail shows them disabled. */
-export const MARKETPLACE_ENABLED = false
+/** "¥1,200" or "0.25 SOL": a chart value in its series' currency. SOL shows at most four decimals. */
+export const money = (value: number, currency: PriceHistory["currency"]) =>
+  currency === "JPY"
+    ? "¥" + Math.round(value).toLocaleString("en-US")
+    : `${+value.toFixed(value < 1 ? 4 : 2)} SOL`

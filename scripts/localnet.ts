@@ -1,0 +1,373 @@
+// A local chain for the marketplace and the live feed: a Solana test validator with the Luster programs, a
+// seeded Edition V3 pool, a few settled draws, an initialized market and the indexer following it.
+//
+//   CONTRACTS_DIR=../contracts bun scripts/localnet.ts
+//
+// CONTRACTS_DIR is a checkout of luster-finance/contracts with the programs built (`just build-nft`) and
+// dependencies installed. The programs are sBPF v3, so the validator must be Agave 4.4.2 or newer, as contracts
+// pins it; SOLANA_TEST_VALIDATOR names the binary when the one on PATH is older. Nothing here touches Devnet except one read-only download of the ORAO program when
+// the contracts checkout has not cached it. The script stays up until interrupted and writes the addresses and
+// test keys of this run to .local/localnet.json (ignored by git) for the Playwright suite.
+import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+import { createHash, createPrivateKey, sign } from "node:crypto"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+
+import {
+  ComputeBudgetProgram,
+  Connection,
+  Ed25519Program,
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  SYSVAR_INSTRUCTIONS_PUBKEY,
+  Transaction,
+  TransactionInstruction,
+  sendAndConfirmTransaction,
+} from "@solana/web3.js"
+
+import idl from "../src/contracts/idl/marketplace.json" with { type: "json" }
+import {
+  assetAddress,
+  collectionAddress,
+  digest,
+  initializeInventory,
+  inventoryProgram,
+  inventorySize,
+  nextSettlement,
+  oracleNetwork,
+  oraoProgram,
+  poolAddress,
+  readReceipt,
+  receiptAddress,
+  requestInstructions,
+  seedInstruction,
+} from "../src/contracts/inventory-draw.ts"
+import { coreProgram, marketplace } from "../src/contracts/marketplace.ts"
+import { asset } from "../src/inventory/v3.ts"
+
+const contracts = resolve(process.env.CONTRACTS_DIR ?? "../contracts")
+const port = Number(process.env.LOCALNET_PORT ?? 18999)
+const indexerPort = Number(process.env.LOCALNET_INDEXER_PORT ?? port + 60)
+const rpc = `http://127.0.0.1:${port}`
+const indexer = `http://127.0.0.1:${indexerPort}`
+const stateFile = resolve(".local/localnet.json")
+const marketProgram = new PublicKey(idl.address)
+/** How many coins each test wallet draws before the market opens. */
+const DRAWS = { seller: 4, buyer: 1 }
+
+function program(name: string) {
+  const file = join(contracts, "target/deploy", name + ".so")
+  if (!existsSync(file))
+    throw new Error(`${file} is missing. Build the programs in ${contracts} (just build-nft).`)
+  return file
+}
+// Metaplex Core and ORAO VRF are not Luster programs: the validator loads the same pinned binaries as the
+// contracts test suite, from its cache when it has one.
+async function external(name: string, sha256: string, fetchTo: (file: string) => Promise<void>) {
+  const cached = join(contracts, ".demo/nft", name)
+  const file = existsSync(cached) ? cached : resolve(".local", name)
+  if (!existsSync(file)) {
+    mkdirSync(resolve(".local"), { recursive: true })
+    await fetchTo(file)
+  }
+  const actual = createHash("sha256").update(readFileSync(file)).digest("hex")
+  if (actual !== sha256) throw new Error(`${file} has an unexpected checksum`)
+  return file
+}
+
+const children: ChildProcess[] = []
+const scratch = mkdtempSync(join(tmpdir(), "luster-localnet-"))
+let stopping = false
+function stop(code = 0) {
+  if (stopping) return
+  stopping = true
+  for (const child of children) child.kill("SIGTERM")
+  rmSync(stateFile, { force: true })
+  rmSync(scratch, { recursive: true, force: true })
+  process.exit(code)
+}
+process.once("SIGINT", () => stop())
+process.once("SIGTERM", () => stop())
+
+async function until(what: string, check: () => Promise<boolean>, seconds = 60) {
+  for (let i = 0; i < seconds * 4; i++) {
+    if (await check().catch(() => false)) return
+    await Bun.sleep(250)
+  }
+  throw new Error(`Timed out waiting for ${what}`)
+}
+
+const payer = Keypair.generate()
+const oracle = Keypair.generate()
+const wallets = { seller: Keypair.generate(), buyer: Keypair.generate() }
+const treasury = Keypair.generate().publicKey
+const connection = new Connection(rpc, "confirmed")
+const send = (signer: Keypair, ...instructions: TransactionInstruction[]) =>
+  sendAndConfirmTransaction(
+    connection,
+    new Transaction().add(
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+      ...instructions,
+    ),
+    [signer],
+    { commitment: "confirmed" },
+  )
+
+const meta = (pubkey: PublicKey, isWritable = false, isSigner = false) => ({
+  pubkey,
+  isWritable,
+  isSigner,
+})
+const oracleInstruction = (name: string, keys: ReturnType<typeof meta>[], args = Buffer.alloc(0)) =>
+  new TransactionInstruction({
+    programId: oraoProgram,
+    keys,
+    data: Buffer.concat([digest("global:" + name).subarray(0, 8), args]),
+  })
+// The local ORAO network has one oracle, held here: it answers a request by signing its seed.
+async function fulfill(buyer: PublicKey, seed: Uint8Array, randomness: PublicKey) {
+  const signature = sign(
+    null,
+    seed,
+    createPrivateKey({
+      format: "der",
+      type: "pkcs8",
+      key: Buffer.concat([
+        Buffer.from("302e020100300506032b657004220420", "hex"),
+        oracle.secretKey.subarray(0, 32),
+      ]),
+    }),
+  )
+  await send(
+    payer,
+    Ed25519Program.createInstructionWithPublicKey({
+      publicKey: oracle.publicKey.toBytes(),
+      message: seed,
+      signature,
+    }),
+    oracleInstruction("fulfill_v2", [
+      meta(payer.publicKey, true, true),
+      meta(SYSVAR_INSTRUCTIONS_PUBKEY),
+      meta(oracleNetwork, true),
+      meta(randomness, true),
+      meta(buyer, true),
+      meta(SystemProgram.programId),
+    ]),
+  )
+}
+
+/** One free draw for `buyer`, through request, oracle answer and settlement. Returns the serial drawn. */
+async function draw(buyer: Keypair) {
+  const requestId = crypto.getRandomValues(new Uint8Array(16))
+  await send(buyer, ...(await requestInstructions(connection, buyer.publicKey, requestId)))
+  const address = receiptAddress(buyer.publicKey, requestId)
+  const receipt = await readReceipt(connection, address)
+  if (!receipt) throw new Error("The request left no receipt")
+  await fulfill(buyer.publicKey, Uint8Array.from(receipt.seed), receipt.randomness)
+  const settlement = await nextSettlement(connection, payer.publicKey)
+  if (!settlement?.receipt.equals(address)) throw new Error("Unexpected settlement queue")
+  await send(payer, settlement.instruction)
+  return settlement.serial
+}
+
+try {
+  const core = await external(
+    "core-release.so",
+    "5b4dacdae4af476d3c9d8aa6712883f559ba0e13705f9b244d96d1fd0dd56ce5",
+    async (file) => {
+      const response = await fetch(
+        "https://github.com/metaplex-foundation/mpl-core/releases/download/release/core%400.15.3/mpl_core_program.so",
+      )
+      if (!response.ok) throw new Error(`Core download failed: HTTP ${response.status}`)
+      writeFileSync(file, new Uint8Array(await response.arrayBuffer()))
+    },
+  )
+  const orao = await external(
+    "orao.so",
+    "fe879afa2f899ad0fa2efbc876bccfea0529d89df4c1d46963292f9e05675330",
+    async (file) => {
+      const dump = spawnSync("solana", [
+        "-u",
+        "devnet",
+        "program",
+        "dump",
+        oraoProgram.toBase58(),
+        file,
+      ])
+      if (dump.status !== 0) throw new Error("Could not download the ORAO program: " + dump.stderr)
+    },
+  )
+  const payerFile = join(scratch, "payer.json")
+  writeFileSync(payerFile, JSON.stringify([...payer.secretKey]))
+  const validator = spawn(
+    process.env.SOLANA_TEST_VALIDATOR ?? "solana-test-validator",
+    [
+      "--quiet",
+      ...["--bind-address", "127.0.0.1", "--ledger", join(scratch, "ledger")],
+      ...["--rpc-port", String(port), "--faucet-port", String(port + 2)],
+      ...["--gossip-port", String(port + 3), "--dynamic-port-range", `${port + 4}-${port + 54}`],
+      ...["--mint", payer.publicKey.toBase58()],
+      ...[
+        "--upgradeable-program",
+        inventoryProgram.toBase58(),
+        program("inventory_draw"),
+        payerFile,
+      ],
+      ...["--upgradeable-program", marketProgram.toBase58(), program("marketplace"), payerFile],
+      ...["--bpf-program", oraoProgram.toBase58(), orao],
+      ...["--bpf-program", coreProgram.toBase58(), core],
+    ],
+    { stdio: ["ignore", "ignore", "inherit"] },
+  )
+  children.push(validator)
+  validator.once("exit", (code) => {
+    if (!stopping) {
+      console.error(`solana-test-validator exited (${code})`)
+      stop(1)
+    }
+  })
+  // Programs loaded at genesis become callable a few slots in.
+  await until("the validator", async () => (await connection.getSlot("confirmed")) >= 8)
+  console.log(`Validator ready at ${rpc}`)
+
+  await send(
+    payer,
+    ...[wallets.seller, wallets.buyer].map((k) =>
+      SystemProgram.transfer({
+        fromPubkey: payer.publicKey,
+        toPubkey: k.publicKey,
+        lamports: 20_000_000_000,
+      }),
+    ),
+    // A wallet that receives a few thousand lamports of fees must already be rent exempt.
+    SystemProgram.transfer({
+      fromPubkey: payer.publicKey,
+      toPubkey: treasury,
+      lamports: 2_000_000,
+    }),
+  )
+  const network = Buffer.alloc(77)
+  network.writeBigUInt64LE(300_000n)
+  payer.publicKey.toBuffer().copy(network, 8)
+  network.writeUInt32LE(1, 40)
+  oracle.publicKey.toBuffer().copy(network, 44)
+  await send(
+    payer,
+    oracleInstruction(
+      "init_network",
+      [
+        meta(payer.publicKey, true, true),
+        meta(oracleNetwork, true),
+        meta(treasury),
+        meta(SystemProgram.programId),
+      ],
+      network,
+    ),
+  )
+  await send(payer, await initializeInventory(connection, payer.publicKey))
+  for (let first = 1; first <= inventorySize; first += 5)
+    await send(
+      payer,
+      ...(await Promise.all(
+        Array.from({ length: 5 }, (_, i) =>
+          seedInstruction(
+            connection,
+            payer.publicKey,
+            first + i,
+            asset(first + i).name,
+            digest(String(first + i)),
+          ),
+        ),
+      )),
+    )
+  console.log(`Seeded ${inventorySize} coins into pool ${poolAddress.toBase58()}`)
+
+  const market = marketplace(connection, marketProgram)
+  await send(
+    payer,
+    await market.initialize(payer.publicKey, {
+      admin: payer.publicKey,
+      treasury,
+      feeBps: 250,
+      paused: false,
+      paymentMints: [],
+    }),
+  )
+
+  // The indexer starts before the draws, so the suite and the page see them arrive like any later change.
+  const indexerProcess = spawn("bun", ["indexer/main.ts"], {
+    cwd: contracts,
+    env: {
+      ...process.env,
+      INDEXER_RPC_URL: rpc,
+      INDEXER_GENESIS: await connection.getGenesisHash(),
+      INDEXER_START_SLOT: "1",
+      INDEXER_DB: join(scratch, "index.sqlite"),
+      INDEXER_PORT: String(indexerPort),
+    },
+    stdio: ["ignore", "ignore", "inherit"],
+  })
+  children.push(indexerProcess)
+  indexerProcess.once("exit", (code) => {
+    if (!stopping) {
+      console.error(`The indexer exited (${code})`)
+      stop(1)
+    }
+  })
+  await until("the indexer", async () => (await fetch(indexer + "/v1/health")).ok)
+  console.log(`Indexer ready at ${indexer}`)
+
+  const held: Record<keyof typeof wallets, number[]> = { seller: [], buyer: [] }
+  for (const name of ["seller", "buyer"] as const)
+    for (let i = 0; i < DRAWS[name]; i++) held[name].push(await draw(wallets[name]))
+
+  mkdirSync(resolve(".local"), { recursive: true })
+  writeFileSync(
+    stateFile,
+    JSON.stringify(
+      {
+        rpc,
+        indexer,
+        genesisHash: await connection.getGenesisHash(),
+        inventoryProgram: inventoryProgram.toBase58(),
+        marketProgram: marketProgram.toBase58(),
+        pool: poolAddress.toBase58(),
+        collection: collectionAddress.toBase58(),
+        treasury: treasury.toBase58(),
+        feeBps: 250,
+        wallets: Object.fromEntries(
+          Object.entries(wallets).map(([name, key]) => [
+            name,
+            {
+              address: key.publicKey.toBase58(),
+              secretKey: [...key.secretKey],
+              serials: held[name as keyof typeof wallets],
+              assets: held[name as keyof typeof wallets].map((s) => assetAddress(s).toBase58()),
+            },
+          ]),
+        ),
+      },
+      null,
+      2,
+    ),
+    { mode: 0o600 },
+  )
+  console.log(
+    [
+      `Seller ${wallets.seller.publicKey.toBase58()} holds #${held.seller.join(", #")}`,
+      `Buyer  ${wallets.buyer.publicKey.toBase58()} holds #${held.buyer.join(", #")}`,
+      `State written to ${stateFile}`,
+      "",
+      "Run the site against it:",
+      `  CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=${indexer} MARKETPLACE_ENABLED=true \\`,
+      `  MARKETPLACE_PROGRAM_ID=${marketProgram.toBase58()} VITE_SOLANA_RPC=${rpc} bun run dev`,
+      "",
+      "Ctrl-C stops the validator and the indexer.",
+    ].join("\n"),
+  )
+} catch (error) {
+  console.error(error)
+  stop(1)
+}

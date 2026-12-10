@@ -1,5 +1,6 @@
 // The signed-in user's wallet, coins and pulls. The wallet card and one row of coins are placeholders of the
-// final size until the session and the index answer.
+// final size until the session and the index answer. The Listings and Offers tabs and their panels are in the
+// HTML but hidden: src/edition/profile.ts shows them once the index says trading is on.
 export function ProfilePage() {
   return (
     <div className="profile">
@@ -21,9 +22,17 @@ export function ProfilePage() {
           <input type="radio" name="tab" value="coins" defaultChecked />
           Coins
         </label>
+        <label hidden>
+          <input type="radio" name="tab" value="listings" />
+          Listings
+        </label>
+        <label hidden>
+          <input type="radio" name="tab" value="offers" />
+          Offers
+        </label>
         <label>
           <input type="radio" name="tab" value="pulls" />
-          Pulls
+          <span>Pulls</span>
         </label>
       </fieldset>
       <section id="p-coins" className="tab-panel" aria-label="Your coins">
@@ -33,6 +42,7 @@ export function ProfilePage() {
           ))}
         </ul>
       </section>
+      <section id="p-trades" className="tab-panel" aria-label="Your trades" />
       <section id="p-pulls" className="tab-panel" aria-label="Your pulls">
         <ul className="rows">
           {Array.from({ length: 3 }, (_, i) => (
@@ -40,6 +50,8 @@ export function ProfilePage() {
           ))}
         </ul>
       </section>
+      <section id="p-listings" className="tab-panel" aria-label="Your listings" />
+      <section id="p-offers" className="tab-panel" aria-label="Your offers" />
     </div>
   )
 }

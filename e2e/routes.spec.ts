@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
+
+import { loadShifts } from "./shifts.ts"
 
 const ORIGIN = "https://testnet.luster.finance"
 
@@ -117,6 +119,32 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
 })
 
+test("without an indexer the site reads the D1 index and offers no live feed or trading", async ({
+  page,
+  request,
+}) => {
+  const { index } = await (await request.get("/api/v3/inventory?limit=1")).json()
+  test.skip(!!index.live, "this deployment is configured with an indexer")
+  for (const path of ["/api/live/stream", "/api/market/overview", "/api/market/coins/1"]) {
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(404)
+    expect(await response.json()).toMatchObject({ code: "disabled" })
+  }
+  const requests: string[] = []
+  page.on("request", (r) => requests.push(new URL(r.url()).pathname))
+  await page.goto("/?coin=62")
+  const coin = page.getByRole("dialog", { name: "Dragon Rider" })
+  await expect(coin.locator(".coin-actions .sk")).toHaveCount(0)
+  await expect(coin.getByRole("figure")).toContainText("Demo data, not real sales")
+  await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
+  await expect(page.locator(".prize-floor")).toHaveCount(0)
+  await page.goto("/profile")
+  await expect(page.locator(".profile .tabs label:visible")).toHaveText(["Coins", "Pulls"])
+  expect(requests.filter((p) => p.startsWith("/api/live") || p.startsWith("/api/market"))).toEqual(
+    [],
+  )
+})
+
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/\?coin=12$/)
@@ -163,52 +191,6 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     await context.close()
   }
 })
-
-// Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
-// as in Core Web Vitals.
-async function loadShifts(page: Page, path: string, viewport: { width: number; height: number }) {
-  await page.setViewportSize(viewport)
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send("Network.enable")
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: 150,
-    downloadThroughput: (1.6 * 1024 * 1024) / 8,
-    uploadThroughput: (750 * 1024) / 8,
-  })
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
-  await page.addInitScript(() => {
-    const shifts: { value: number; sources: string[] }[] = []
-    Object.assign(window, { __shifts: shifts })
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        const shift = entry as PerformanceEntry & {
-          value: number
-          hadRecentInput: boolean
-          sources?: { node?: Node | null }[]
-        }
-        if (!shift.hadRecentInput)
-          shifts.push({
-            value: shift.value,
-            sources: (shift.sources ?? []).map((s) =>
-              s.node instanceof Element
-                ? `${s.node.tagName.toLowerCase()}#${s.node.id}.${s.node.className}`
-                : String(s.node?.nodeName),
-            ),
-          })
-      }
-    }).observe({ type: "layout-shift", buffered: true })
-  })
-  await page.goto(path, { waitUntil: "networkidle" })
-  // The session, the index and recent pulls have answered once these placeholders are gone.
-  await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
-  await page.waitForTimeout(1500)
-  const shifts = await page.evaluate(
-    () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,
-  )
-  await cdp.detach()
-  return shifts
-}
 
 for (const [name, viewport] of [
   ["a phone", { width: 390, height: 844 }],

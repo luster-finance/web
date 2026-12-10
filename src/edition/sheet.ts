@@ -26,6 +26,7 @@ export function openSheet(label: string, content: Child, onClose?: () => void): 
     body,
   )
   dialog.addEventListener("close", () => {
+    if (dialog.dataset.suspended) return
     dialog.remove()
     onClose?.()
   })
@@ -36,4 +37,30 @@ export function openSheet(label: string, content: Child, onClose?: () => void): 
   document.body.append(dialog)
   dialog.showModal()
   return { dialog, body, close: () => dialog.close() }
+}
+
+/**
+ * Runs `task` with every open sheet out of the way, then puts them back as they were. A modal dialog makes the
+ * rest of the page inert, including a wallet prompt the sign-in provider renders into the page: while the
+ * wallet asks for a signature, the sheets step aside so that prompt can be seen and answered.
+ */
+export async function withoutSheets<T>(task: () => Promise<T>): Promise<T> {
+  const sheets = [...document.querySelectorAll<HTMLDialogElement>("dialog.sheet[open]")].map(
+    (dialog) => ({ dialog, scroll: dialog.scrollTop }),
+  )
+  for (const { dialog } of sheets) {
+    dialog.dataset.suspended = "1"
+    dialog.close()
+  }
+  try {
+    return await task()
+  } finally {
+    for (const { dialog, scroll } of sheets) {
+      delete dialog.dataset.suspended
+      if (dialog.isConnected) {
+        dialog.showModal()
+        dialog.scrollTop = scroll
+      }
+    }
+  }
 }

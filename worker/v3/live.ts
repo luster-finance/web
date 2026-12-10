@@ -1,0 +1,233 @@
+// The Edition V3 read API (/api/v3/*) answered from the Luster indexer instead of the D1 index. Same paths and
+// the same response shapes as worker/v3/api.ts, so the pages read one contract whichever backend is configured.
+// The answers add `index.live`: the cursor to open the live feed at, and whether trading is enabled.
+import { metadata, metadataUrl } from "../../src/inventory/v3.ts"
+import { IndexerError, readAll, type Indexer } from "../indexer/client.ts"
+import type { Draw, Head, Prize, Sale } from "../indexer/model"
+import { Invalid, NotFound } from "./api.ts"
+import { SIZE } from "./indexer.ts"
+
+export interface V3Addresses {
+  program: string
+  pool: string
+  collection: string
+  assets: string[]
+  serialOf: Map<string, number>
+}
+export interface LiveOptions {
+  trading: boolean
+}
+
+const DEFAULT_LIMIT = 20
+const MAX_LIMIT = 50
+const isAddress = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)
+
+function page(params: URLSearchParams) {
+  const p = Number(params.get("page") ?? 1),
+    l = Number(params.get("limit") ?? DEFAULT_LIMIT)
+  if (!Number.isInteger(p) || p < 1 || !Number.isInteger(l) || l < 1 || l > MAX_LIMIT)
+    throw new Invalid(`page must be 1 or more and limit 1 to ${MAX_LIMIT}`)
+  return { page: p, limit: l, offset: (p - 1) * l }
+}
+
+const assetView = (a: V3Addresses, prize: Prize, head: Head | null) => ({
+  serial: prize.serial,
+  id: prize.id,
+  minted: true,
+  owner: prize.owner,
+  inEscrow: prize.owner === a.pool,
+  name: prize.name,
+  uri: metadataUrl(prize.serial),
+  collection: a.collection,
+  metadata: metadata(prize.serial),
+  metadataError: null,
+  updatedSlot: head?.slot ?? null,
+})
+
+// The indexer commits a block before it notifies, so a snapshot is current at its head: no age, no backlog.
+const status = (
+  head: Head | null,
+  cursor: number,
+  at: number,
+  options: LiveOptions,
+  pool: { pending: number; availableSerials: number[] } | null,
+) => ({
+  indexedSlot: head?.slot ?? null,
+  indexedAt: at,
+  ageMs: 0,
+  running: false,
+  backlog: 0,
+  historyError: null,
+  scanning: false,
+  lastError: null,
+  lastErrorAt: null,
+  pool,
+  live: { cursor, trading: options.trading },
+})
+
+/** The draw that handed out `asset`, as the transfer the pages list. */
+const awarded = (a: V3Addresses, draw: Draw) => ({
+  signature: draw.signature,
+  kind: "transfer",
+  slot: draw.updatedSlot,
+  blockTime: null,
+  from: a.pool,
+  to: draw.buyer,
+})
+const sold = (sale: Sale) => ({
+  signature: sale.signature,
+  kind: "sale",
+  slot: sale.slot,
+  blockTime: Number(sale.timestamp) || null,
+  from: sale.seller,
+  to: sale.buyer,
+  price: sale.price,
+})
+
+export async function handleLiveV3(
+  request: Request,
+  indexer: Indexer,
+  a: V3Addresses,
+  options: LiveOptions,
+  at = Date.now(),
+) {
+  const url = new URL(request.url)
+  const route = url.pathname.replace(/^\/api\/v3/, "")
+  const base = {
+    edition: "V3",
+    network: "devnet",
+    program: a.program,
+    pool: a.pool,
+    collection: a.collection,
+  }
+  try {
+    if (route === "/inventory" && request.method === "GET") {
+      const { page: p, limit, offset } = page(url.searchParams)
+      const filter = url.searchParams.get("status") ?? "all"
+      const owner = url.searchParams.get("owner")
+      if (!["all", "escrow", "claimed"].includes(filter))
+        throw new Invalid("status must be all, escrow or claimed")
+      if (owner && !isAddress(owner)) throw new Invalid("owner must be a Solana address")
+      const [pool, prizes] = await Promise.all([
+        indexer.pool(a.pool),
+        readAll((paging) => indexer.prizes(a.pool, paging), 2),
+      ])
+      const all = prizes.data
+        .filter((prize) => a.serialOf.get(prize.id) === prize.serial)
+        .sort((x, y) => x.serial - y.serial)
+      const inEscrow = all.filter((prize) => prize.owner === a.pool).length
+      const rows = all.filter(
+        (prize) =>
+          (filter === "all" || (filter === "escrow") === (prize.owner === a.pool)) &&
+          (!owner || prize.owner === owner),
+      )
+      return {
+        status: 200,
+        body: {
+          ...base,
+          // The older of the two cursors: the feed then replays anything committed between the two reads.
+          index: status(prizes.head, Math.min(pool.cursor, prizes.cursor), at, options, {
+            pending: pool.data.requested - pool.data.settled,
+            availableSerials: all.filter((prize) => prize.available).map((prize) => prize.serial),
+          }),
+          counts: {
+            size: SIZE,
+            indexed: all.length,
+            minted: all.length,
+            inEscrow,
+            claimed: all.length - inEscrow,
+          },
+          page: p,
+          limit,
+          total: rows.length,
+          pages: Math.max(1, Math.ceil(rows.length / limit)),
+          items: rows
+            .slice(offset, offset + limit)
+            .map((prize) => assetView(a, prize, prizes.head)),
+        },
+      }
+    }
+
+    const assetMatch = /^\/assets\/(\d{1,3})$/.exec(route)
+    if (assetMatch && request.method === "GET") {
+      const serial = Number(assetMatch[1])
+      if (serial < 1 || serial > SIZE) throw new NotFound("No such serial")
+      const id = a.assets[serial - 1]
+      const [prize, draws, sales] = await Promise.all([
+        indexer.prize(id),
+        readAll((paging) => indexer.draws(a.pool, paging), 2),
+        readAll((paging) => indexer.sales({ asset: id }, paging), 2),
+      ])
+      const draw = draws.data.find((d) => d.asset === id && d.status === "settled")
+      const head = prize?.head ?? draws.head
+      return {
+        status: 200,
+        body: {
+          ...base,
+          index: status(
+            head,
+            Math.min(prize?.cursor ?? draws.cursor, draws.cursor, sales.cursor),
+            at,
+            options,
+            null,
+          ),
+          asset: prize
+            ? assetView(a, prize.data, head)
+            : { serial, id, minted: false, indexed: false },
+          // Newest first, like the D1 index: sales, then the draw that took the coin out of the pool.
+          history: [...sales.data.map(sold).reverse(), ...(draw ? [awarded(a, draw)] : [])],
+        },
+      }
+    }
+
+    if (route === "/events" && request.method === "GET") {
+      const { page: p, limit } = page(url.searchParams)
+      const recent = await indexer.recentDraws(100)
+      const items = recent.data
+        .filter((d) => d.pool === a.pool && d.status === "settled" && d.asset)
+        .sort((x, y) => y.updatedSlot - x.updatedSlot)
+        .map((d) => ({
+          signature: d.signature,
+          slot: d.updatedSlot,
+          blockTime: null,
+          ok: true,
+          kind: "settle",
+          serials: [a.serialOf.get(d.asset!)].filter((n) => n != null),
+        }))
+      return {
+        status: 200,
+        body: {
+          ...base,
+          index: status(recent.head, recent.cursor, at, options, null),
+          page: p,
+          limit,
+          total: items.length,
+          pages: Math.max(1, Math.ceil(items.length / limit)),
+          items: items.slice((p - 1) * limit, p * limit),
+        },
+      }
+    }
+
+    // The indexer follows the chain by itself: there is no run to ask for.
+    if (route === "/refresh" && request.method === "POST")
+      return { status: 200, body: { ...base, result: { skipped: "live" } } }
+  } catch (error) {
+    if (error instanceof IndexerError) return unavailable(error)
+    throw error
+  }
+  throw new NotFound("Not found")
+}
+
+export function unavailable(error: IndexerError) {
+  console.error("indexer", error.status, error.message)
+  return {
+    status: error.status === 503 ? 503 : 502,
+    body: {
+      error:
+        error.status === 503
+          ? "The index is catching up with the chain. Try again in a moment."
+          : "The index could not answer. Try again in a moment.",
+      code: "upstream",
+    },
+  }
+}

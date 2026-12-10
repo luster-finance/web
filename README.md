@@ -11,9 +11,41 @@ https://testnet.luster.finance (Solana Devnet). The whole UI is in English and f
 
 Everything else is a sheet on one of those pages: a coin (its ten serials, owner and history), the draw result with its proof, the token payment and how a draw is decided.
 
-**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace slot (Buy now and Make offer, or List for sale for its holder) disabled until `MARKETPLACE_ENABLED` in `src/market/prices.ts` is turned on with LUS-49.
+**Coin detail** (`src/edition/coin-sheet.ts`). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, price, the actions, the price chart, then Details, Offers, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace actions; they stay disabled ("Trading opens soon") until trading is enabled for the deployment.
 
-**Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. It draws whatever `priceHistory(serial)` in `src/market/prices.ts` returns (`PriceHistory`: currency, source, declared value, points oldest first). Today that is a generated demo series, labelled "Demo data, not real sales" in the chart; when the index serves sales history (LUS-47), only the body of `priceHistory` changes.
+**Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. With the indexer configured it draws the coin's settled sales in SOL (`salesHistory` in `src/market/prices.ts`) and the declared value of its machine when the machine publishes one in SOL. Without the indexer it draws the generated demo series, labelled "Demo data, not real sales".
+
+## Live data and marketplace (LUS-44, LUS-49)
+
+Both are off in production until the programs are deployed (LUS-52) and the indexer is hosted. With nothing configured the site behaves as before: it reads the D1 index and shows the disabled marketplace slot.
+
+| Worker setting                                          | Effect                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INDEXER_URL`                                           | The same read API (`/api/v3/*`) is answered from the [Luster indexer](https://github.com/luster-finance/contracts/tree/main/indexer) instead of D1, and `GET /api/live/stream` passes its SSE feed to the page. Optional `INDEXER_TOKEN` (secret) is sent as a bearer token. |
+| `MARKETPLACE_ENABLED=true` and `MARKETPLACE_PROGRAM_ID` | Trading is on. Needs `INDEXER_URL`.                                                                                                                                                                                                                                          |
+
+**Live feed** (`worker/indexer/client.ts`, `worker/v3/live.ts`, `worker/live/stream.ts`, `src/live/feed.ts`). A page reads a snapshot, opens the feed at the snapshot's cursor and refetches what it shows when a change arrives: stock, drop rates, expected value and recent pulls on Market, coins, listings, offers and trades on Profile, and the open coin sheet. A dropped connection resumes with `Last-Event-ID`; a refused one is retried with backoff at the last cursor; `reset` (cursor outside the indexer's replay window, or an indexer restart) reopens at the tail and re-reads. Measured on a local validator, from the sender seeing its transaction confirmed to the change being in another visitor's DOM: median 181 ms, maximum 782 ms over ten changes.
+
+**Trading** (`src/contracts/marketplace.ts`, `src/market/`, `src/edition/trade-sheet.ts`, `worker/market/api.ts`). Escrowed listings, buy now and item offers in SOL, on the marketplace program of [contracts](https://github.com/luster-finance/contracts/blob/main/docs/MARKETPLACE.md).
+
+- Coin sheet: Buy now and Make offer for a visitor; List for sale, Edit price, Delist and Accept offer for the holder. Each opens one dialog that lists what moves (price, marketplace fee, creator royalty, what the seller receives) before the wallet is asked to sign, then follows the transaction to a confirmed result or a plain reason.
+- The split is the program's floor arithmetic (`src/market/fees.ts`) on the fee and royalties read from the chain. Before signing, the order is read again from the chain and compared with what was shown; the program enforces the same price and minimum proceeds.
+- Market: each design's card carries its cheapest listing as a chip and opens on that coin; listed serials are marked in the sheet.
+- Profile: Listings, Offers (received and made) and Activity (trades above pulls) appear as tabs.
+
+**Local chain.** `scripts/localnet.ts` starts a validator with the built programs of a contracts checkout, seeds the 100-coin pool, settles a few draws, initializes the market and starts the indexer. It needs Agave 4.4.2 or newer (`SOLANA_TEST_VALIDATOR` names the binary if the one on `PATH` is older).
+
+```sh
+CONTRACTS_DIR=../contracts bun run localnet        # prints the settings for the next command
+CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=http://127.0.0.1:19059 MARKETPLACE_ENABLED=true \
+  MARKETPLACE_PROGRAM_ID=3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4 \
+  VITE_SOLANA_RPC=http://127.0.0.1:18999 bun run dev --port 5180
+BASE_URL=http://127.0.0.1:5180 bun run test:e2e:market
+```
+
+`e2e/market.localnet.spec.ts` lists, buys, offers, accepts, reprices, delists and cancels through the page with two test wallets, checks the lamports that moved, the live update on a second page, the resume after a dropped feed and layout shift with trading on. It never talks to Devnet. Run it against a build (`VITE_SOLANA_RPC=… bun run build`, then `bun run start` with the same settings) for the layout-shift check: the unbundled dev server is too slow under its throttling.
+
+![Coin detail before and after](docs/screenshots/lus-49/desktop-detail-buyer-before-after.webp)
 
 Retired addresses answer `301` (`redirectTarget` in `src/routes.ts`, applied in `src/proxy.ts`):
 

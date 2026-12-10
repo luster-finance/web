@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { headers } from "next/headers"
 import type { ReactNode } from "react"
 
-import { isolatedOrigin, validId } from "../analytics/events"
+import { productionFrame, validId } from "../analytics/events"
 import { AnalyticsConsent } from "../analytics/screen"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
@@ -20,7 +20,7 @@ export const metadata = {
 }
 export const viewport = { viewportFit: "cover", themeColor: "#f6f4ee" }
 export default async function Layout({ children }: { children: ReactNode }) {
-  const frameOrigin = isolatedOrigin(env.GA4_FRAME_ORIGIN)
+  const frameOrigin = env.GA4_FRAME_ORIGIN === productionFrame ? productionFrame : ""
   const id =
     (await headers()).get("host") === "testnet.luster.finance" &&
     frameOrigin &&

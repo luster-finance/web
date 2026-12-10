@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs"
 
 import { expect, type Page } from "@playwright/test"
 
-const frameOrigin = "https://luster-frame.invalid"
+const previewFrame = process.env.FRAME_PREVIEW_URL
+if (
+  previewFrame &&
+  !/^https:\/\/[a-f0-9]{8}-luster-ga4-frame\.yamadaasuma\.workers\.dev$/.test(previewFrame)
+)
+  throw Error("Expected a fixed dedicated frame preview")
+export const frameOrigin = previewFrame ?? "https://luster-frame.invalid"
 export const fakeId = "G-ABCDEFGHIJ"
 const markers = [
   "private@example.invalid",
@@ -83,6 +89,16 @@ export async function capture(
     if (url.origin === frameOrigin) {
       if (headers.referer || headers.cookie?.includes("luster_"))
         leaks.push("app context reached frame")
+      if (previewFrame) {
+        if (
+          url.pathname !== "/analytics/frame" &&
+          !/^\/assets\/[a-f0-9]{64}\.js$/.test(url.pathname)
+        ) {
+          unexpected.push(url.pathname)
+          return route.abort()
+        }
+        return route.continue()
+      }
       const doc = url.pathname === "/analytics/frame"
       if (!doc && !url.pathname.startsWith("/_next/static/workers/")) {
         unexpected.push(url.pathname)

@@ -16,7 +16,8 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
     analyticsConsent.granted,
     () => false,
   )
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<{ enabled: boolean; text: string } | null>(null)
+  if (notice && notice.enabled !== enabled) setNotice(null)
   const opener = useRef<HTMLButtonElement | null>(null)
   const panel = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null)
@@ -27,7 +28,7 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
     const footer = document.getElementById("analytics-preferences") as HTMLButtonElement | null
     const fromFooter = () => {
       opener.current = footer
-      setNotice("")
+      setNotice(null)
       setOpen(true)
     }
     footer?.addEventListener("click", fromFooter)
@@ -133,7 +134,7 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
         aria-controls="pref-panel"
         onClick={() => {
           opener.current = trigger.current
-          setNotice("")
+          setNotice(null)
           setOpen(!open)
         }}
       >
@@ -207,20 +208,21 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
                     aria-pressed={enabled === on}
                     onClick={() => {
                       const ok = setChoice(on ? "granted" : "denied")
-                      setNotice(
-                        ok
+                      setNotice({
+                        enabled: ok && on,
+                        text: ok
                           ? on
                             ? "Analytics on."
                             : "Analytics off. Nothing more is sent."
                           : "Could not save your choice. Analytics is off.",
-                      )
+                      })
                     }}
                   >
                     {t(on ? "On" : "Off")}
                   </button>
                 ))}
               </div>
-              <small aria-live="polite">{notice && t(notice)}</small>
+              <small aria-live="polite">{notice && t(notice.text)}</small>
             </fieldset>
           </div>
         </>

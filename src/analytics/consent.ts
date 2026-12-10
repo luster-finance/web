@@ -67,7 +67,7 @@ export const analyticsConsent = {
     }
     const storage = (event: StorageEvent) => {
       if (event.key !== revoked && event.key !== null) return
-      blocked = localStorage.getItem(revoked) !== null
+      blocked = event.newValue !== null
       notify()
     }
     channel?.addEventListener("message", receive)

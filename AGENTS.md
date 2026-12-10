@@ -23,3 +23,4 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 - パスやモジュールを移動したら配置表、実行環境や bindings を変えたら技術文書、利用コマンドを変えたら README を同じ変更で更新する。
 - Worker の署名鍵と CoinGecko API キーは Worker の bindings だけで読む。ブラウザと Worker が共有するコードは `src/pay/` に置く。
 - contracts のプログラムと IDL を更新するときはクライアント、アドレス、照合テストを一緒に確認する。署名前のメッセージ照合と request ID の保存・再試行を維持する。
+- 見た目を変えるときは [docs/DESIGN.md](docs/DESIGN.md) に従う。

@@ -5,6 +5,7 @@ const oldClient = process.env.OLD_CLIENT_URL
 const preview = /^https:\/\/[a-f\d]{8}-luster-[\w-]+\.yamadaasuma\.workers\.dev$/
 test("report an uncaught error, a rejection and a React boundary through the same Worker", async ({
   page,
+  request,
   baseURL,
 }, testInfo) => {
   test.skip(
@@ -88,8 +89,25 @@ test("report an uncaught error, a rejection and a React boundary through the sam
     expect(event.event_id).toBe(JSON.parse(header).event_id)
     expect(event.exception.values[0].type).toBe(kind)
     expect(event.breadcrumbs.length).toBeLessThanOrEqual(30)
-    const categories = event.breadcrumbs.map((b: { category: string }) => b.category).join(",")
-    expect(categories).toMatch(/ui\.click,.*navigation,fetch,xhr/)
+    const operations = event.breadcrumbs
+      .map((b: { category: string; data?: { url?: string } }) =>
+        b.category === "fetch" || b.category === "xhr"
+          ? b.category + ":" + b.data?.url
+          : b.category,
+      )
+      .join(",")
+    expect(operations).toMatch(
+      /ui\.click,.*navigation,.*fetch:\/api\/pay\/config,.*xhr:\/api\/pay\/config/,
+    )
+    if (kind === "TypeError" && !oldClient) {
+      const frame = event.exception.values[0].stacktrace.frames.findLast(
+        (f: { filename: string }) => f.filename.startsWith("/_next/static/chunks/"),
+      )
+      const script = await request.get(url.replace("/api/client-errors", frame.filename))
+      expect(script.status()).toBe(200)
+      expect(await script.text()).not.toMatch(/\/\/[#@] sourceMappingURL=/)
+      expect((await request.get(script.url() + ".map")).status()).toBe(404)
+    }
     expect(body).not.toContain("/api/client-errors")
     await testInfo.attach(kind, {
       body: JSON.stringify({ url, event }, null, 2),

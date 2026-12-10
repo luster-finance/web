@@ -77,6 +77,6 @@ bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 
 ### 確認
 
-`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。React 境界の TypeError の ID を Workers Logs で引き、`src/i18n/switcher.tsx` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。
+`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。Cloudflare の Version URL は Workers Logs の対象外。固定 URL でブラウザ送信を確認した後、同じ version ID を配信する専用プレビュー Worker の通常 URL でも実行する。そちらの React 境界の TypeError の ID を Workers Logs で引き、`src/i18n/switcher.tsx` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。[Cloudflare の Version URL の制限](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#limitations)
 
 マージ後は配信担当者が、本番に配信したバージョンと release を記録し、Market と Profile の本文・コンソール・ネットワークを確認する。本番で自然発生した最初のイベントの ID・復元位置・操作順序を Logs と照合する。合成例外による検証は固定プレビューで実行できる。

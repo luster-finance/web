@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 // Replay old client assets on the current preview origin, including its current ingest route.
+const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
 const oldClient = process.env.OLD_CLIENT_URL
 const preview = /^https:\/\/[a-f\d]{8}-luster-[\w-]+\.yamadaasuma\.workers\.dev$/
 test("report an uncaught error, a rejection and a React boundary through the same Worker", async ({
@@ -9,8 +10,13 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   baseURL,
 }, testInfo) => {
   test.skip(
-    !baseURL || !(preview.test(baseURL) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(baseURL)),
-    "Synthetic errors run only on local or immutable Luster previews",
+    !baseURL ||
+      !(
+        baseURL === isolatedPreview ||
+        preview.test(baseURL) ||
+        /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(baseURL)
+      ),
+    "Synthetic errors run only on local or isolated Luster previews",
   )
   if (oldClient) {
     expect(preview.test(oldClient)).toBe(true)

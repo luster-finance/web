@@ -377,6 +377,41 @@ describe("index runs", () => {
     )
     expect("result" in r.body && r.body.result).toEqual({ skipped: "fresh" })
   })
+  test("a failed refresh preserves the last snapshot and repeated visitors cannot retry during the cooldown", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const before = await api(env, "/inventory")
+    chain.settle(7)
+    let calls = 0
+    const upstream = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () => {
+        calls++
+        return new Response("Forbidden", { status: 403 })
+      },
+    })
+    try {
+      const request = new Request("http://x/api/v3/refresh?force=1", { method: "POST" })
+      const limited = { ...env, V3_RPC_URLS: upstream.url.href }
+      expect((await handleV3(request, limited, null)).status).toBe(502)
+      const after = await api(env, "/inventory")
+      expect(after.index.indexedAt).toBe(before.index.indexedAt)
+      expect(after.index.lastError).toContain("403")
+      expect(after.counts.inEscrow).toBe(100)
+      expect((await handleV3(request, limited, null)).status).toBe(502)
+      expect(calls).toBe(1)
+      await run()
+      const recovered = await api(env, "/inventory")
+      expect(recovered.index.lastError).toBeNull()
+      expect(recovered.index.indexedSlot).toBe(chain.slot)
+      expect(recovered.counts.inEscrow).toBe(99)
+      expect((await api(env, "/assets/7")).asset.owner).toBe(buyer)
+    } finally {
+      await upstream.stop(true)
+    }
+  })
   test("a capped signature scan resumes next run and never skips older signatures", async () => {
     const { chain, run, db } = setup()
     chain.seed()
@@ -500,10 +535,25 @@ describe("RPC client", () => {
     expect(await rpc.call("getSlot", [])).toBe(41)
     expect(await rpc.call("getSlot", [])).toBe(42)
     expect(seen).toEqual([
-      { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
-      { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
+      { url: `${quickNode}/`, token: "dummy-token", redirect: "manual" },
+      { url: `${quickNode}/`, token: "dummy-token", redirect: "manual" },
       { url: fallback, token: null, redirect: undefined },
     ])
+  })
+  test("never follows a QuickNode redirect or exposes echoed credentials in its error", async () => {
+    const requests: string[] = []
+    const rpc = rpcClient("https://example.quiknode.pro/dummy-token", async (url, init) => {
+      requests.push(url)
+      expect(init.redirect).toBe("manual")
+      return new Response("Moved /dummy-token", {
+        status: 307,
+        headers: { location: "https://elsewhere.example/dummy-token" },
+      })
+    })
+    const error = await rpc.call("getSlot", []).catch((e: Error) => e.message)
+    expect(error).toContain("307")
+    expect(error).not.toContain("dummy-token")
+    expect(requests).toEqual(["https://example.quiknode.pro/"])
   })
   test("fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply", async () => {
     const seen: string[] = []

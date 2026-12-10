@@ -4,7 +4,7 @@ Before uses the existing guest Profile settings on version 5630a512. All images 
 
 ## Main
 
-[Fixed preview](https://509b2030-luster-lus69-preview.yamadaasuma.workers.dev) · [Application commit](https://github.com/luster-finance/web/commit/1a67d7f8d4deaf4d6a91ff1112e94b0fddba81bb)
+[Fixed preview](https://d4cdc1ae-luster-lus69-preview.yamadaasuma.workers.dev) · [Application commit](https://github.com/luster-finance/web/commit/b0f785957b695319e88506d1cdfb4daee5438d58)
 
 | Width | Language | Before | Settings On | Footer On |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@ Before uses the existing guest Profile settings on version 5630a512. All images 
 
 ## Release
 
-[Fixed preview](https://51a10ef0-luster-lus69-preview.yamadaasuma.workers.dev) · [Application commit](https://github.com/luster-finance/web/commit/c86486fd154f2272c54e526f3dda7485399d45dd)
+[Fixed preview](https://cfc4d0e2-luster-lus69-preview.yamadaasuma.workers.dev) · [Application commit](https://github.com/luster-finance/web/commit/c5214f56e11c819309680b2328fa7b6619d9cbe0)
 
 | Width | Language | Before | Settings On | Footer On |
 |---|---|---|---|---|
@@ -44,3 +44,7 @@ Before uses the existing guest Profile settings on version 5630a512. All images 
 
 [Coin sheet](release/coin.webp) · [Token ticket](release/ticket.webp) · [Demo purchase](release/buy.webp)
 
+
+main: [Previous hover](before/selected-hover.webp) · [Selected Off under pointer](main/off-hover.webp) · [390px footer entry](main/off-entry-390.webp)
+
+release: [Previous hover](before/selected-hover.webp) · [Selected Off under pointer](release/off-hover.webp) · [390px footer entry](release/off-entry-390.webp)

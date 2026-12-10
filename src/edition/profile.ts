@@ -13,7 +13,7 @@ import { sol } from "../market/fees.ts"
 import type { ActivityView, ListingView, OfferView, WalletMarket } from "../market/types"
 import { onSession, signIn, signOut } from "../privy.ts"
 import { h, loads, lock, pad2, short, timeLeft, when, timeElement } from "../ui.ts"
-import { inventory, syncIfStale } from "../v3/api.ts"
+import { inventory, readAfterRun } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
@@ -410,7 +410,7 @@ export default function profile() {
   async function loadMarket() {
     const current = marketLoad()
     const wallet = address
-    if (!wallet) return
+    if (!wallet || !coinsBox!.isConnected) return
     try {
       const data = await walletMarket(wallet)
       if (!current() || wallet !== address) return
@@ -445,13 +445,13 @@ export default function profile() {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
     const wallet = address
-    if (!wallet) return
+    if (!wallet || !coinsBox!.isConnected) return
     try {
       const data = await inventory({ owner: wallet, page, limit: 20 })
       if (!current() || wallet !== address) return
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
-      syncIfStale(data.index, load)
+      readAfterRun(data.index, load)
       showPulls(wallet)
       if (data.index.live) {
         follow()

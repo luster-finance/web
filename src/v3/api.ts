@@ -61,32 +61,17 @@ export const refresh = ({ force = false } = {}) =>
     method: "POST",
   })
 
-// Cron runs can be rate-limited by public Devnet RPCs; a run started from a page request is not. When a page finds
-// the index older than a minute, it asks for one run (the server allows about one a minute) and then reloads.
-let syncing: Promise<void> | null = null
+// While the worker owns a run, reread its snapshot. Browsing never requests an index run.
 const waits = new WeakMap<() => void, number>()
-export function syncIfStale(index: IndexStatus, reload: () => void) {
-  // The indexer pushes changes over the live feed: there is no run to ask for and nothing to poll.
-  if (index?.live) return
-  // A run already holds the lease: read again shortly (a bounded number of times) instead of competing with it.
-  if (index?.running) {
-    const n = waits.get(reload) ?? 0
+export function readAfterRun(index: IndexStatus, reload: () => void) {
+  if (index.live) return
+  const n = waits.get(reload) ?? 0
+  if (index.running || index.refreshing) {
     if (n < 6) {
       waits.set(reload, n + 1)
       setTimeout(reload, 10_000)
     }
-    return
-  }
-  waits.delete(reload)
-  if (syncing || !index || (index.indexedAt && (index.ageMs ?? Infinity) < 60_000)) return
-  syncing = refresh()
-    .then((r) => {
-      if (r?.result && !r.result.skipped) reload()
-    })
-    .catch(() => {})
-    .finally(() => {
-      syncing = null
-    })
+  } else waits.delete(reload)
 }
 
 // Raw RPC errors stay in the API response; pages show a short reason.

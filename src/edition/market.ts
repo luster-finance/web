@@ -65,7 +65,7 @@ import {
   freshness,
   inventory,
   refresh as refreshIndex,
-  syncIfStale,
+  readAfterRun,
 } from "../v3/api.ts"
 import { addressLink, loading, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
@@ -406,11 +406,12 @@ export default async function market() {
   }
 
   async function loadIndex() {
+    if (!fresh.isConnected) return
     let canRequest = false
     try {
       const hadLive = !!snapshot?.index.live
       snapshot = await inventory({ limit: 1 })
-      syncIfStale(snapshot.index, () => void loadIndex())
+      readAfterRun(snapshot.index, loadIndex)
       const { index } = snapshot
       if (index.live && !hadLive) void loadMarket()
       showFresh()

@@ -149,6 +149,38 @@ test("without an indexer the site reads the D1 index and offers no live feed or 
   )
 })
 
+test("a stale D1 snapshot remains browsable without posting a refresh", async ({ page }) => {
+  const writes: string[] = []
+  await page.route("**/api/v3/refresh*", (route) => {
+    writes.push(route.request().method())
+    return route.fulfill({ status: 502, json: { error: "RPC unavailable" } })
+  })
+  await page.route("**/api/v3/inventory?*", async (route) => {
+    const data = await (await route.fetch()).json()
+    await route.fulfill({
+      json: {
+        ...data,
+        index: {
+          ...data.index,
+          live: null,
+          running: false,
+          refreshing: false,
+          indexedAt: Date.now() - 600_000,
+          ageMs: 600_000,
+          indexedSlot: 42,
+          pool: { availableSerials: [1, 2], pending: 0 },
+        },
+      },
+    })
+  })
+  await page.goto("/?lang=en")
+  await expect(page.locator("#m-left")).toHaveText("2 of 100 coins left")
+  await expect(page.locator("#m-fresh")).toContainText("10 min ago")
+  await page.locator(".prize[data-design=owl]").click()
+  await expect(page.getByRole("dialog").getByRole("figure")).toBeVisible()
+  expect(writes).toEqual([])
+})
+
 test("an unread coin has unknown ownership until the index checks it", async ({ page }) => {
   let indexed = false
   await page.route("**/api/v3/assets/51", async (route) => {

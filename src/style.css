@@ -567,7 +567,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .demo-facts > div,.demo-history li div,.demo-controls label,.demo-confirm label { display: grid; gap: 4px }
 .demo-facts strong,.demo-axis,.demo-history li > span,.demo-total strong { font: 500 14px/1.4 var(--mono); overflow-wrap: anywhere }
 .demo-controls label,.demo-confirm label { font-size: 14px; color: var(--secondary) }
-.demo-controls select,.demo-confirm input { font: inherit; color: var(--primary); background: var(--surface); border: 1px solid var(--outline); padding: 10px 14px; border-radius: var(--r-sm); min-height: 44px }
+.demo-controls select,.demo-confirm input { font: inherit; color: var(--primary); background: var(--surface); border: 1px solid var(--outline); padding: 10px 14px; border-radius: var(--r-full); min-height: 44px }
 .demo-controls { justify-content: space-between }
 .demo-controls select { min-width: 120px }
 .demo-chart { margin: 0; padding: 16px; border: 1px solid var(--outline); border-radius: var(--r-lg) }

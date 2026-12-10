@@ -52,8 +52,8 @@ window.addEventListener("message", function connect(event) {
         ad_user_data: "denied",
         ad_personalization: "denied",
       })
-      gtag("js", new Date())
-      gtag("config", id, {
+      // A configured destination can initialize during js, before its config command.
+      gtag("set", {
         ...context,
         send_page_view: false,
         cookie_domain: "none",
@@ -64,6 +64,8 @@ window.addEventListener("message", function connect(event) {
         ignore_referrer: true,
         allow_enhanced_conversions: false,
       })
+      gtag("js", new Date())
+      gtag("config", id)
       const tag = document.createElement("script")
       tag.async = true
       tag.crossOrigin = "anonymous"

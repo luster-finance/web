@@ -1,6 +1,6 @@
 # LUS-60 display settings
 
-Application `f02fecf`, based on PR #11 at `b031a46`. The two headers in each comparison show the same viewport and login state. The new control sits between the network and wallet on desktop. On the phone it shows the language code and opens a bottom sheet.
+The updated application includes PR #11 at `d6384b7`. The two headers in each comparison show the same viewport and login state. The new control sits between the network and wallet on desktop. On the phone it shows the language code and opens a bottom sheet.
 
 | Header            | Before and after                     |
 | ----------------- | ------------------------------------ |
@@ -19,6 +19,10 @@ Each image below shows English, Japanese, Simplified Chinese and Korean in that 
 | Buy now            | [![Desktop Buy now](buy-1440.webp)](buy-1440.webp)                      | [![Phone Buy now](buy-390.webp)](buy-390.webp)                      |
 
 [Full-size captures](captures.zip) · [Focus ring and longest navigation at 360 px](focus-360.webp) · [Synthetic large CNY and KRW amounts on actual cards](edge-cases.webp)
+
+[Japanese header in both login states at 360 and 390 px](japanese-headers.webp) · [Signed-in phone headers in four languages](wallets-390.webp) · [English USD and EUR on desktop](usd-eur-1440.webp) · [English USD and EUR on phone](usd-eur-390.webp)
+
+The revised Japanese navigation uses 市場 and マイページ. Every measured gap is at least 8 px. All four phone wallets show both address ends (3tf…6De). The four translated listings have a single row of actions and the same 331.19 px height at 390 px. All listing images were decoded before capture and all four Profile tabs were visible. [Layout measurements](review.json)
 
 ## Browser checks
 

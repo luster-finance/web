@@ -1,0 +1,69 @@
+{
+  "1440-en-listing": {
+    "height": 425.1875,
+    "buttons": [695.1875, 695.1875]
+  },
+  "1440-ja-listing": {
+    "height": 425.1875,
+    "buttons": [695.1875, 695.1875]
+  },
+  "1440-zh-CN-listing": {
+    "height": 425.1875,
+    "buttons": [695.1875, 695.1875]
+  },
+  "1440-ko-listing": {
+    "height": 425.1875,
+    "buttons": [695.1875, 695.1875]
+  },
+  "390-en-out": {
+    "gaps": [8, 8, 44, 8]
+  },
+  "390-en-in": {
+    "gaps": [8, 8, 44, 8],
+    "address": "3tf…6De"
+  },
+  "390-en-listing": {
+    "height": 331.1875,
+    "buttons": [653.1875, 653.1875]
+  },
+  "390-ja-out": {
+    "gaps": [8, 8, 44, 8]
+  },
+  "390-ja-in": {
+    "gaps": [8, 8, 44, 8],
+    "address": "3tf…6De"
+  },
+  "390-ja-listing": {
+    "height": 331.1875,
+    "buttons": [653.1875, 653.1875]
+  },
+  "390-zh-CN-out": {
+    "gaps": [8, 8, 44, 8]
+  },
+  "390-zh-CN-in": {
+    "gaps": [8, 8, 44, 8],
+    "address": "3tf…6De"
+  },
+  "390-zh-CN-listing": {
+    "height": 331.1875,
+    "buttons": [653.1875, 653.1875]
+  },
+  "390-ko-out": {
+    "gaps": [8, 8, 44, 8]
+  },
+  "390-ko-in": {
+    "gaps": [8, 8, 44, 8],
+    "address": "3tf…6De"
+  },
+  "390-ko-listing": {
+    "height": 331.1875,
+    "buttons": [653.1875, 653.1875]
+  },
+  "360-ja-out": {
+    "gaps": [8, 8, 14, 8]
+  },
+  "360-ja-in": {
+    "gaps": [8, 8, 14, 8],
+    "address": "3tf…6De"
+  }
+}

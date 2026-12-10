@@ -9,7 +9,8 @@ import { addressLink, tierLabel, txLink } from "../v3/view.ts"
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
 export const thumb = (serial: number, size = 40) =>
   h("img", {
-    className: "thumb",
+    className: "thumb pending",
+    onload: (event: Event) => (event.currentTarget as HTMLImageElement).classList.remove("pending"),
     src: `/images/coins/${asset(serial).design}-320.webp`,
     alt: "",
     width: size,

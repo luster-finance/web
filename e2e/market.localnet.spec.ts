@@ -29,6 +29,7 @@ import { coreProgram, marketplace } from "../src/contracts/marketplace.ts"
 import { asset } from "../src/inventory/metadata.ts"
 import type { Inventory } from "../src/inventory/types"
 import { split } from "../src/market/fees.ts"
+import type { ActivityKind, WalletMarket } from "../src/market/types"
 import { tokens } from "../src/pay/tokens.ts"
 import { decodeAsset } from "../worker/inventory/decode.ts"
 import { loadShifts } from "./shifts.ts"
@@ -142,6 +143,133 @@ async function profile(page: Page, tab: "Listings" | "Offers") {
   await profileTab(page, tab).click()
 }
 
+function receiptSignature(url: URL, rpc: string) {
+  expect(url.origin).toBe("https://explorer.solana.com")
+  const signature = url.pathname.split("/").at(-1)!
+  expect(url.pathname).toBe("/tx/" + signature)
+  expect(url.searchParams.get("cluster")).toBe("custom")
+  expect(url.searchParams.get("customUrl")).toBe(rpc)
+  return signature
+}
+
+// Follow the receipt into the validator, then reopen both pages after the indexer has caught up.
+async function checkReceipt(
+  dialog: Locator,
+  signer: Keypair,
+  serial: number,
+  kind: ActivityKind,
+  label: string,
+  holder: string,
+) {
+  const link = dialog.getByRole("link", { name: /View transaction/ })
+  await expect(link).toBeVisible()
+  const url = new URL((await link.getAttribute("href"))!)
+  const signature = receiptSignature(url, state.rpc)
+  const tx = await connection.getParsedTransaction(signature, {
+    commitment: "confirmed",
+    maxSupportedTransactionVersion: 0,
+  })
+  expect(tx?.meta?.err).toBeNull()
+  const { accountKeys, instructions } = tx!.transaction.message
+  expect(tx!.transaction.signatures[0]).toBe(signature)
+  expect(accountKeys.filter((k) => k.signer).map((k) => k.pubkey.toBase58())).toEqual([
+    signer.publicKey.toBase58(),
+  ])
+  expect(instructions.some((ix) => ix.programId.toBase58() === state.marketProgram)).toBe(true)
+  expect(await owner(serial)).toBe(holder)
+  const page = await dialog.page().context().newPage()
+  try {
+    await expect
+      .poll(async () => {
+        const response = await page.request.get("/api/market/users/" + signer.publicKey)
+        const wallet: WalletMarket = await response.json()
+        return wallet.activity.find((entry) => entry.signature === signature)
+      })
+      .toMatchObject({ kind, serial, slot: tx!.slot })
+
+    await page.goto("/?coin=" + serial)
+    await page.reload()
+    const sheet = coinSheet(page, serial)
+    await sheet.getByRole("tab", { name: "Proof" }).click()
+    const tile = sheet.locator(".tile").filter({ has: page.getByText("Holder", { exact: true }) })
+    await expect(tile.getByRole("link")).toHaveAttribute(
+      "href",
+      new RegExp("/address/" + holder + "\\?"),
+    )
+    if (kind === "Sold") {
+      await sheet.getByRole("tab", { name: "Activity" }).click()
+      await expect(
+        sheet
+          .getByRole("tabpanel")
+          .locator("li")
+          .filter({ hasText: "Sold for" })
+          .getByRole("link", { name: "Tx" }),
+      ).toHaveAttribute("href", url.href)
+      await page.screenshot({ path: out + "/sale-history-" + serial + ".png" })
+    }
+    await injectWallet(page, signer)
+    await page.goto("/profile?signer=injected")
+    await page.reload()
+    await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+    await profileTab(page, "Activity").click()
+    const row = page
+      .locator("#p-trades li")
+      .filter({ has: page.locator('a[href="' + url.href + '"]') })
+    await expect(row).toContainText(label)
+    await expect(row).toContainText(asset(serial).name)
+    if (kind === "OfferCancelled") await page.screenshot({ path: out + "/cancel-history.png" })
+  } finally {
+    await page.close()
+  }
+  const changes = Object.fromEntries(
+    accountKeys.map(({ pubkey }, i) => [
+      pubkey.toBase58(),
+      tx!.meta!.postBalances[i] - tx!.meta!.preBalances[i],
+    ]),
+  )
+  await test.info().attach(kind + "-" + serial, {
+    body: JSON.stringify(
+      {
+        serial,
+        kind,
+        signature,
+        slot: tx!.slot,
+        holder,
+        signer: signer.publicKey,
+        fee: tx!.meta!.fee,
+        changes,
+      },
+      null,
+      2,
+    ),
+    contentType: "application/json",
+  })
+  return { fee: tx!.meta!.fee, changes }
+}
+
+async function checkEscrowedOffer(dialog: Locator, serial: number, price: number) {
+  const receipt = await checkReceipt(
+    dialog,
+    buyer,
+    serial,
+    "OfferMade",
+    "Offer made",
+    seller.publicKey.toBase58(),
+  )
+  const wallet: WalletMarket = await (
+    await buyerPage.request.get("/api/market/users/" + buyer.publicKey)
+  ).json()
+  const order = wallet.made.find((offer) => offer.serial === serial)!
+  expect(order.price).toBe(String(price))
+  const account = await connection.getAccountInfo(new PublicKey(order.order))
+  expect(account?.owner.toBase58()).toBe(state.marketProgram)
+  const rent = await connection.getMinimumBalanceForRentExemption(account!.data.length)
+  expect(account!.lamports).toBe(price + rent)
+  expect(receipt.changes[order.order]).toBe(price + rent)
+  expect(receipt.changes[buyer.publicKey.toBase58()]).toBe(-price - rent - receipt.fee)
+  return { address: order.order, rent }
+}
+
 async function cancelAndCheckRefund(dialog: Locator, serial: number, escrowed: number) {
   const offers = await (
     await buyerPage.request.get("/api/market/users/" + state.wallets.buyer.address)
@@ -151,11 +279,10 @@ async function cancelAndCheckRefund(dialog: Locator, serial: number, escrowed: n
   expect(refund).toBeGreaterThan(200_000_000)
   await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
   await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
-  const signature = new URL(
+  const url = new URL(
     (await dialog.getByRole("link", { name: /View transaction/ }).getAttribute("href"))!,
-  ).pathname
-    .split("/")
-    .at(-1)!
+  )
+  const signature = receiptSignature(url, state.rpc)
   const settled = await connection.getTransaction(signature, {
     commitment: "confirmed",
     maxSupportedTransactionVersion: 0,
@@ -343,6 +470,9 @@ test("a listing reaches another visitor's Market over SSE, and the detail charts
   await sellerPage.screenshot({ path: `${out}/list-dialog-desktop.png` })
   await dialog.getByRole("button", { name: "List for 0.5 SOL" }).click()
   await expect(dialog.getByRole("heading", { name: "Listed for 0.5 SOL" })).toBeVisible()
+  const escrow = client().listingAddress(coinAt(0).asset).toBase58()
+  const listed = await checkReceipt(dialog, seller, first, "Listed", "Listed", escrow)
+  expect(listed.changes[seller.publicKey.toBase58()]).toBe(-(await balance(escrow)) - listed.fee)
   // The buyer's Market was loaded before the listing existed and is not reloaded.
   const floor = buyerPage.locator(`.prize[data-design=${design}] .prize-floor`)
   await expect(floor).toHaveText(/0\.5 SOL$/)
@@ -391,6 +521,16 @@ test("buy now shows the split before signing and settles it exactly", async () =
   await expect(dialog.locator(".trade-lines")).toContainText("Fee 2.5% ·0.0125 SOL")
   await dialog.getByRole("button", { name: "Buy for 0.5 SOL" }).click()
   await expect(dialog.getByRole("heading", { name: `${asset(first).name} is yours` })).toBeVisible()
+  const bought = await checkReceipt(
+    dialog,
+    buyer,
+    first,
+    "Sold",
+    "Bought",
+    buyer.publicKey.toBase58(),
+  )
+  expect(bought.changes[buyer.publicKey.toBase58()]).toBe(-500_000_000 - bought.fee)
+  expect(bought.changes[client().listingAddress(coinAt(0).asset).toBase58()]).toBe(-before.listing)
   await dialog.getByRole("button", { name: "Done" }).click()
   expect(await owner(first)).toBe(state.wallets.buyer.address)
   // What the page showed is what moved: the fee to the treasury, the rest (and the listing's rent) to the seller.
@@ -567,6 +707,7 @@ test("an offer is made, reaches the holder live and is accepted", async () => {
   await buyerPage.screenshot({ path: `${out}/offer-dialog-desktop.png` })
   await dialog.getByRole("button", { name: "Offer 0.3 SOL" }).click()
   await expect(dialog.getByRole("heading", { name: "Offer of 0.3 SOL placed" })).toBeVisible()
+  const offer = await checkEscrowedOffer(dialog, second, 300_000_000)
   await dialog.getByRole("button", { name: "Done" }).click()
   await sheet.getByRole("tab", { name: /Offers/ }).click()
   await expect(sheet.getByRole("tabpanel")).toContainText("0.3 SOL · yours")
@@ -582,12 +723,22 @@ test("an offer is made, reaches the holder live and is accepted", async () => {
   await expect(accept.locator(".trade-total")).toHaveText("You receive0.2925 SOL")
   await accept.getByRole("button", { name: "Accept 0.3 SOL" }).click()
   await expect(accept.getByRole("heading", { name: "Sold for 0.3 SOL" })).toBeVisible()
+  const sale = await checkReceipt(
+    accept,
+    seller,
+    second,
+    "Sold",
+    "Sold",
+    buyer.publicKey.toBase58(),
+  )
+  expect(sale.changes[state.treasury]).toBe(7_500_000)
+  expect(sale.changes[buyer.publicKey.toBase58()]).toBe(offer.rent)
+  expect(sale.changes[offer.address]).toBe(-300_000_000 - offer.rent)
   await accept.getByRole("button", { name: "Done" }).click()
   expect(await owner(second)).toBe(state.wallets.buyer.address)
   // 0.3 SOL less the 2.5% fee, less the network fee of the seller's own transaction.
   const gained = (await balance(state.wallets.seller.address)) - before
-  expect(gained).toBeGreaterThan(292_400_000)
-  expect(gained).toBeLessThanOrEqual(292_500_000)
+  expect(gained).toBe(292_500_000 - sale.fee)
   await expect(sellerPage.locator("#p-offers")).toContainText("No offers on your coins yet.")
   await buyerPage.keyboard.press("Escape")
 })
@@ -621,12 +772,25 @@ test("a listing is repriced and delisted, and an offer is cancelled with a full 
   dialog = trade(buyerPage, "Make offer")
   await dialog.getByRole("textbox", { name: "Your offer" }).fill("0.2")
   await dialog.getByRole("button", { name: "Offer 0.2 SOL" }).click()
+  const offer = await checkEscrowedOffer(dialog, third, 200_000_000)
   await dialog.getByRole("button", { name: "Done" }).click()
   const escrowed = await balance(state.wallets.buyer.address)
   await buyerSheet.getByRole("tab", { name: /Offers/ }).click()
   await buyerSheet.getByRole("button", { name: "Cancel" }).click()
   dialog = trade(buyerPage, "Cancel offer")
   await cancelAndCheckRefund(dialog, third, escrowed)
+  const cancelled = await checkReceipt(
+    dialog,
+    buyer,
+    third,
+    "OfferCancelled",
+    "Offer cancelled",
+    seller.publicKey.toBase58(),
+  )
+  expect(cancelled.changes[offer.address]).toBe(-200_000_000 - offer.rent)
+  expect(cancelled.changes[buyer.publicKey.toBase58()]).toBe(
+    200_000_000 + offer.rent - cancelled.fee,
+  )
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(buyerSheet.getByRole("tabpanel")).toContainText("No offers yet.")
 })

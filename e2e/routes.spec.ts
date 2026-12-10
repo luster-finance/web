@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+
 import { expect, test } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
@@ -73,6 +77,48 @@ test("public metadata, images and uncached payment responses share one origin", 
   const wrongMethod = await request.get("/api/pay/quote")
   expect(wrongMethod.status()).toBe(404)
   expect(await wrongMethod.json()).toEqual({ error: "Not found" })
+})
+
+test("issued and current inventory URLs return the committed metadata and images", async ({
+  request,
+}) => {
+  const archive = "assets/published-inventory.tar.gz"
+  const published = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" })
+    .split("\n")
+    .filter((path) => /\.(json|webp)$/.test(path))
+  expect(published).toHaveLength(112)
+  const rows = readFileSync("docs/inventory-metadata.csv", "utf8").trim().split("\n").slice(1)
+  const hashes = new Map(
+    rows.map((row) => {
+      const [serial, , issued, , current] = row.split(",")
+      return [Number(serial), { issued, current }]
+    }),
+  )
+  expect(hashes.size).toBe(100)
+  for (const old of published) {
+    const name = old.split("/").slice(2).join("/")
+    for (const [key, path] of [
+      ["issued", old],
+      ["current", "inventory/" + name],
+    ] as const) {
+      const response = await request.get("/" + path)
+      expect(response.status(), path).toBe(200)
+      expect(response.headers()["content-type"], path).toContain(
+        name.endsWith(".json") ? "application/json" : "image/webp",
+      )
+      const serial = Number(name.replace(/\.json$/, ""))
+      const hash = hashes.get(serial)?.[key]
+      const bytes = await response.body()
+      if (hash) expect(createHash("sha256").update(bytes).digest("hex"), path).toBe(hash)
+      else {
+        const expected =
+          key === "issued"
+            ? execFileSync("tar", ["-xOzf", archive, old])
+            : readFileSync("public/" + path)
+        expect(bytes.equals(expected), path).toBe(true)
+      }
+    }
+  }
 })
 
 test("Market shows the prize pool, the odds, one draw action and the token ticket", async ({
@@ -295,6 +341,39 @@ test("a stale D1 snapshot remains browsable without posting a refresh", async ({
   await page.locator(".prize[data-design=owl]").click()
   await expect(page.getByRole("dialog").getByRole("figure")).toBeVisible()
   expect(writes).toEqual([])
+})
+
+test("the activity tab translates mint and transfer destinations in all languages", async ({
+  page,
+}) => {
+  const wallet = assetAddress(1).toBase58()
+  const short = wallet.slice(0, 4) + "…" + wallet.slice(-4)
+  const events = ["create", "transfer"].flatMap((kind) =>
+    [poolAddress.toBase58(), wallet].map((to) => ({
+      kind,
+      to,
+      from: null,
+      signature: wallet,
+      slot: 42,
+      blockTime: 1700000000,
+    })),
+  )
+  await indexedCoin(page, events)
+  for (const [locale, expected] of Object.entries({
+    en: [
+      "Minted to the pool",
+      `Minted to ${short}`,
+      "Transferred to the pool",
+      `Transferred to ${short}`,
+    ],
+    ja: ["賞品プールに発行", `${short} に発行`, "賞品プールに移転", `${short} に移転`],
+    "zh-CN": ["已铸造到奖池", `已铸造到 ${short}`, "已转入奖池", `已转至 ${short}`],
+    ko: ["경품 풀에 발행", `${short} 지갑에 발행`, "경품 풀로 전송", `${short} 지갑으로 전송`],
+  })) {
+    await page.goto("/?coin=01&lang=" + locale)
+    await page.locator('[data-tab="Activity"]').click()
+    await expect(page.getByRole("tabpanel").locator("li b")).toHaveText(expected)
+  }
 })
 
 test("an unread coin has unknown ownership until the index checks it", async ({ page }) => {

@@ -435,22 +435,19 @@ try {
   } finally {
     rmSync(ready, { force: true })
   }
-  if (lastTicket) {
-    // The final-ticket browser suite releases the local oracle only after reconnecting.
-    process.once("SIGUSR1", () => {
-      void (async () => {
-        const pool = await readPool(connection)
-        const address = pool?.queue[pool.settled]
-        const receipt = address && (await readReceipt(connection, address))
-        if (!receipt || pool?.queue.length !== inventorySize)
-          throw new Error("Expected the last reserved ticket")
-        await fulfill(receipt.buyer, Uint8Array.from(receipt.seed), receipt.randomness)
-      })().catch((error) => {
-        console.error(error)
-        stop(1)
-      })
+  // Browser tests signal the throwaway oracle after observing the request on this validator.
+  process.once("SIGUSR1", () => {
+    void (async () => {
+      const pool = await readPool(connection)
+      const address = pool?.queue[pool.settled]
+      const receipt = address && (await readReceipt(connection, address))
+      if (!receipt) throw new Error("Expected a pending local ticket")
+      await fulfill(receipt.buyer, Uint8Array.from(receipt.seed), receipt.randomness)
+    })().catch((error) => {
+      console.error(error)
+      stop(1)
     })
-  }
+  })
   console.log(
     [
       `Seller ${wallets.seller.publicKey.toBase58()} holds #${held.seller.join(", #")}`,

@@ -6,8 +6,9 @@ import { expect, test } from "@playwright/test"
 // with two or more wallets, so it is added to Market here instead of a route.
 test("selects compute to a pill with the chevron clear of the text", async ({ page }) => {
   await page.goto("/")
+  await page.locator(".account button").waitFor()
   await page
-    .locator("main")
+    .locator("body")
     .evaluate((main) =>
       main.insertAdjacentHTML(
         "afterbegin",

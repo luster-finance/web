@@ -618,7 +618,7 @@ const messages = {
     "이메일 또는 Solana 지갑으로 로그인하세요.",
   ],
   "Not set": ["未設定", "未设置", "미설정"],
-  "Pool not read yet": ["残り枚数はまだ確認できていません", "正在读取奖池", "풀 확인 중"],
+  "Pool not read yet": ["残り枚数は未確認です", "正在读取奖池", "풀 확인 중"],
   "Recent pulls unavailable.": [
     "抽選履歴を取得できません",
     "暂时无法获取抽取记录",

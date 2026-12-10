@@ -735,7 +735,7 @@ export function message(text: string, locale: Locale): string {
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2
   if (Object.hasOwn(messages, key))
     return text.replace(key, () => messages[key as keyof typeof messages][index])
-  if (key.includes(" · "))
+  if (key.startsWith("Owners read at slot ") && key.includes(" · "))
     return text.replace(key, () =>
       key
         .split(" · ")

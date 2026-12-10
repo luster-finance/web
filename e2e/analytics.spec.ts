@@ -413,3 +413,55 @@ test("the demo still saves a listing when the frame cannot load", async ({ page,
   await expect(page.locator(".demo-facts")).toContainText("Asking price")
   expect([...cap.tags, ...cap.names]).toEqual([])
 })
+
+test("a failed grant while revocation storage is unreadable stays off after storage recovers", async ({
+  page,
+  displayURL,
+}) => {
+  const other = await page.context().newPage()
+  const tabs = [page, other]
+  await page.context().addCookies([{ name: "luster_analytics", value: "granted", url: displayURL }])
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("restore-test-storage")) return
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Test storage restriction", "SecurityError")
+      },
+    })
+  })
+  const caps = await Promise.all(tabs.map((p) => capture(p, new URL(displayURL).origin, fakeId)))
+  for (const p of tabs) {
+    await p.goto(displayURL + "/profile?lang=en")
+    await p.locator(".account button").first().waitFor()
+  }
+  const footer = (p: Page) => p.locator("#analytics-preferences")
+  await expect(footer(page)).toHaveText("Analytics: Off")
+  await expect.poll(() => caps[1].names.filter((n) => n === "page_view").length).toBe(1)
+  await footer(page).click()
+  await page.getByRole("button", { name: "On", exact: true }).click()
+  await expect(page.locator(".pref-analytics [aria-live]")).toHaveText(
+    "Could not save your choice. Analytics is off.",
+  )
+  await expect(footer(other)).toHaveText("Analytics: Off")
+  expect(
+    (await page.context().cookies(displayURL)).find((c) => c.name === "luster_analytics")?.value,
+  ).toBe("denied")
+  if (process.env.ANALYTICS_SHOTS)
+    await page.screenshot({ path: join(process.env.ANALYTICS_SHOTS, "grant-failure-notice.png") })
+  const counts = caps.map((c) => [c.tags.length, c.names.length])
+  await page.evaluate(() => sessionStorage.setItem("restore-test-storage", "1"))
+  for (const p of tabs) {
+    await p.reload()
+    await p.locator(".account button").first().waitFor()
+    await expect(footer(p)).toHaveText("Analytics: Off", { timeout: 4000 })
+    await expect(p.locator('iframe[title="Analytics"]')).toHaveCount(0)
+  }
+  expect(caps.map((c) => [c.tags.length, c.names.length])).toEqual(counts)
+  if (process.env.ANALYTICS_SHOTS) {
+    await footer(page).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: join(process.env.ANALYTICS_SHOTS, "grant-failure-reloaded.png") })
+  }
+  await footer(page).click()
+  await page.getByRole("button", { name: "On", exact: true }).click()
+  for (const [i, c] of caps.entries()) await expect.poll(() => c.tags.length).toBe(counts[i][0] + 1)
+})

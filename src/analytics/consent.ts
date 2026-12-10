@@ -20,18 +20,7 @@ export function choice(): Choice | null {
     return null
   }
 }
-export function setChoice(next: Choice) {
-  // The cookie may still contain an old grant if its setter silently stops working.
-  // Store only a denial here. A grant always requires a verified cookie write.
-  blocked = true
-  if (next === "denied") {
-    try {
-      localStorage.setItem(revoked, "1")
-    } catch {
-      /* Cookie and cross-tab notification still apply. */
-    }
-  }
-  let saved = false
+function saveCookie(next: Choice) {
   try {
     document.cookie =
       key +
@@ -39,15 +28,38 @@ export function setChoice(next: Choice) {
       next +
       "; Path=/; Max-Age=31536000; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "")
-    saved = savedChoice() === next
-    if (saved && next === "granted") {
-      localStorage.removeItem(revoked)
-      blocked = localStorage.getItem(revoked) !== null
-      saved = !blocked
-    }
-    if (next === "denied" && !saved) saved = localStorage.getItem(revoked) !== null
+    return savedChoice() === next
   } catch {
-    saved = false
+    return false
+  }
+}
+function saveDenial() {
+  let veto = false
+  try {
+    localStorage.setItem(revoked, "1")
+    veto = localStorage.getItem(revoked) === "1"
+  } catch {
+    /* A verified denial cookie also persists the choice. */
+  }
+  return saveCookie("denied") || veto
+}
+function saveGrant() {
+  // Revoke any old cookie before lifting its veto. Write the grant as the last step.
+  if (!saveCookie("denied")) return false
+  try {
+    localStorage.removeItem(revoked)
+    if (localStorage.getItem(revoked) !== null) return false
+  } catch {
+    return false
+  }
+  return saveCookie("granted")
+}
+export function setChoice(next: Choice) {
+  blocked = true
+  const saved = next === "granted" ? saveGrant() : saveDenial()
+  if (next === "granted") {
+    if (saved) blocked = false
+    else saveDenial()
   }
   window.dispatchEvent(new Event(changed))
   channel?.postMessage(saved && next === "granted" ? "granted" : "denied")

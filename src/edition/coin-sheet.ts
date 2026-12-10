@@ -1,3 +1,4 @@
+import { emit } from "../analytics/browser"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, the actions, the price chart, then everything else behind tabs. It opens as a sheet on
 // Market and Profile; `/?coin=NN` (where the published `/coins/NN` redirects) opens it directly.
@@ -626,6 +627,7 @@ export function openCoin(
       start() // drops any answer still on its way
     },
   )
+  emit("coin_detail_open", {})
   sheet.dialog.classList.add("wide")
   select(serial)
   return { serial: () => selected, close: () => sheet.close() }

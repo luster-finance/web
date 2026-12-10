@@ -1,5 +1,9 @@
+import { env } from "cloudflare:workers"
+import { headers } from "next/headers"
 import type { ReactNode } from "react"
 
+import { validId } from "../analytics/events"
+import { AnalyticsConsent } from "../analytics/screen"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
 
@@ -16,6 +20,10 @@ export const metadata = {
 }
 export const viewport = { viewportFit: "cover", themeColor: "#f6f4ee" }
 export default async function Layout({ children }: { children: ReactNode }) {
+  const id =
+    (await headers()).get("host") === "testnet.luster.finance" && validId(env.GA4_MEASUREMENT_ID)
+      ? env.GA4_MEASUREMENT_ID
+      : ""
   const d = await requestDisplay()
   const { copy } = labels(d)
   return (
@@ -26,6 +34,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
       data-rates={JSON.stringify(d.rates)}
     >
       <head>
+        <meta name="luster-ga4" content={id} />
         <link
           rel="preload"
           href="/fonts/Newsreader-latin.woff2"
@@ -45,6 +54,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <a className="skip" href="#content">
           {copy("Skip to content")}
         </a>
+        <AnalyticsConsent />
         {children}
         <noscript>{copy("This demo needs JavaScript.")}</noscript>
       </body>

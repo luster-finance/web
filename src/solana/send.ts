@@ -10,7 +10,9 @@ import {
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
+import { receipt as analyticsReceipt } from "../analytics/browser"
 import { errorDetails } from "../errors.ts"
+import type { TradeAction } from "../market/trade"
 
 export type SendStage = "sign" | "send" | "confirm"
 export class SignatureCancelled extends Error {}
@@ -100,6 +102,7 @@ export async function signAndSend(
   onStage: (stage: SendStage) => void,
   key: string,
   receipt: string,
+  operation: TradeAction["kind"],
 ) {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed")
   const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
@@ -128,6 +131,7 @@ export async function signAndSend(
   const signature = bs58.encode(signed.signature)
   const record = { signature, lastValidBlockHeight, receipt }
   localStorage.setItem(key, JSON.stringify(record))
+  analyticsReceipt("remember", operation, signature)
   onStage("send")
   try {
     await connection.sendRawTransaction(signedBytes, { preflightCommitment: "confirmed" })

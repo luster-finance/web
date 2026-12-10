@@ -558,7 +558,29 @@ const messages = {
   Profile: ["マイページ", "个人主页", "프로필"],
   Language: ["言語", "语言", "언어"],
   Currency: ["通貨", "货币", "통화"],
-  "Language and currency": ["言語と通貨", "语言和货币", "언어 및 통화"],
+  Settings: ["設定", "设置", "설정"],
+  Analytics: ["計測", "统计", "이용 통계"],
+  "Share usage data (pages viewed and buttons tapped) with Google Analytics to help improve Luster. Nothing is sent until you turn it on. Sign-in, wallets and trading work either way.":
+    [
+      "見たページと押したボタンを Google アナリティクスに送り、Luster の改善に使います。オンにするまでは何も送りません。ログイン・ウォレット・取引は、どちらでも使えます。",
+      "将浏览的页面和点击的按钮发送到 Google Analytics，用于改进 Luster。开启之前不会发送任何数据。登录、钱包和交易不受影响。",
+      "본 페이지와 누른 버튼을 Google 애널리틱스로 보내 Luster 개선에 사용합니다. 켜기 전에는 아무것도 보내지 않습니다. 로그인, 지갑, 거래는 설정과 관계없이 사용할 수 있습니다.",
+    ],
+  Off: ["オフ", "关", "끄기"],
+  On: ["オン", "开", "켜기"],
+  "Analytics on.": ["計測をオンにしました。", "已开启统计。", "이용 통계를 켰습니다."],
+  "Analytics off. Nothing more is sent.": [
+    "計測をオフにしました。これ以降は送りません。",
+    "已关闭统计，之后不再发送。",
+    "이용 통계를 껐습니다. 이후로는 보내지 않습니다.",
+  ],
+  "Analytics: Off": ["計測：オフ", "统计：关", "이용 통계: 꺼짐"],
+  "Analytics: On": ["計測：オン", "统计：开", "이용 통계: 켜짐"],
+  "Could not save your choice. Analytics is off.": [
+    "設定を保存できませんでした。計測はオフです。",
+    "未能保存设置。统计已关闭。",
+    "설정을 저장하지 못했습니다. 이용 통계가 꺼져 있습니다.",
+  ],
   "Exchange rates unavailable. Prices shown in JPY.": [
     "レートを取得できないため円で表示します。",
     "汇率暂不可用，以日元显示。",

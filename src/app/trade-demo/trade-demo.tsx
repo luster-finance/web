@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore, useRef, useState } from "react"
 
+import { startOperation } from "../../analytics/browser"
+import { AnalyticsScreen } from "../../analytics/screen"
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
 import { asset } from "../../inventory/metadata"
@@ -64,6 +66,7 @@ function save(book: Book) {
     unsaved = value
   }
   window.dispatchEvent(new Event("luster:demo"))
+  return unsaved === null
 }
 export function TradeDemo({ locale }: { locale: Locale }) {
   const t = (s: string) => message(s, locale)
@@ -71,6 +74,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   const ready = value !== null
   const book = saved(value)
   const [price, setPrice] = useState("0.375")
+  const complete = useRef<(() => void) | undefined>(undefined)
   const dialog = useRef<HTMLDialogElement>(null)
   const latest = book.sales.at(-1)!
   const owner = latest.buyer
@@ -79,13 +83,15 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   const ask = book.listing
   const unit = (raw: string) => sol(raw) + " " + t("demo SOL")
   function confirm() {
-    if (owns && !ask && amount) save({ ...book, listing: amount.toString() })
+    let persisted = false
+    if (owns && !ask && amount) persisted = save({ ...book, listing: amount.toString() })
     else if (!owns && ask)
-      save({
+      persisted = save({
         ...book,
         listing: null,
         sales: [...book.sales, { buyer: book.person, lamports: ask }],
       })
+    if (persisted) complete.current?.()
     dialog.current?.close()
   }
   const amounts = book.sales.map((s) => BigInt(s.lamports))
@@ -97,6 +103,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   }))
   return (
     <div className="trade-demo">
+      <AnalyticsScreen screen="trade_demo" />
       <header>
         <a href={"/?lang=" + locale} aria-label={t("Market")}>
           <img src="/brand/lockup-ink.svg" alt="Luster" width="116" height="26" />
@@ -172,7 +179,10 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             <button
               className="btn btn-secondary"
               disabled={!ready || (!owns && !ask)}
-              onClick={() => dialog.current?.showModal()}
+              onClick={() => {
+                dialog.current?.showModal()
+                complete.current = startOperation(owns ? "list" : "buy", "demo")
+              }}
             >
               {t(owns ? "List for sale" : "Buy now")}
             </button>

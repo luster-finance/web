@@ -30,3 +30,5 @@
 `src/i18n/` は表示言語・通貨の選択、翻訳、金額書式とヘッダーの切り替えを扱う。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 
 売買デモのページとクライアントは `src/app/trade-demo/` にある。専用プレビューの設定とデータの出所は [TECHNOLOGY.md](TECHNOLOGY.md#pr-11-の売買デモ) を参照。
+
+[src/analytics](../src/analytics) が同意と型付きイベントを管理する。[計測仕様](analytics.md)。

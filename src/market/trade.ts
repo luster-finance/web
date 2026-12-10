@@ -71,13 +71,12 @@ export async function trade(
   wallet: string,
   onStage: (stage: "check" | SendStage) => void,
   shown: Quote,
+  receipt: string,
 ) {
   onStage("check")
   const c = connection()
   if (chain.genesisHash && (await c.getGenesisHash()) !== chain.genesisHash)
     throw new TradeError("The RPC is not the expected Solana cluster. Nothing was sent.")
-  const client = marketplace(c, new PublicKey(policy.program))
-  const me = new PublicKey(wallet)
   const order =
     "offer" in action
       ? action.offer.order
@@ -87,7 +86,27 @@ export async function trade(
           ? action.asset
           : ""
   const key = `luster-market:${c.rpcEndpoint}:${policy.program}:${wallet}:${action.kind}:${order}`
-  await checkPrevious(c, key)
+  return navigator.locks.request(key, { ifAvailable: true }, async (lock) => {
+    if (!lock) throw new TradeError("This order is being submitted in another tab.")
+    const previous = await checkPrevious(c, key)
+    if (previous) return previous
+    const signature = await submitOrder(action, policy, wallet, onStage, shown, key, receipt)
+    return { signature, receipt }
+  })
+}
+
+async function submitOrder(
+  action: TradeAction,
+  policy: MarketPolicy,
+  wallet: string,
+  onStage: (stage: SendStage) => void,
+  shown: Quote,
+  key: string,
+  receipt: string,
+) {
+  const c = connection()
+  const client = marketplace(c, new PublicKey(policy.program))
+  const me = new PublicKey(wallet)
   if (action.kind === "cancel") {
     const buyer = new PublicKey(action.offer.buyer)
     if (!buyer.equals(me)) throw new TradeError("Sign in with the wallet that made this offer.")
@@ -97,6 +116,7 @@ export async function trade(
       [await client.cancelOffer(me, buyer, BigInt(action.offer.nonce))],
       onStage,
       key,
+      receipt,
     )
   }
   const collection = new PublicKey(policy.collection)
@@ -194,7 +214,7 @@ export async function trade(
       break
     }
   }
-  return signAndSend(c, me, instructions, onStage, key)
+  return signAndSend(c, me, instructions, onStage, key, receipt)
 }
 
 const PROGRAM_ERRORS: Record<string, string> = {

@@ -3,7 +3,7 @@
 // is asked to sign, then follows the transaction: confirm in wallet, sending, confirming, done or a plain reason.
 import { asset as coinOf } from "../inventory/v3.ts"
 import { bps, parseSol, sol, split } from "../market/fees.ts"
-import type { Quote, TradeAction } from "../market/trade.ts"
+import type { PendingTrade, Quote, TradeAction } from "../market/trade.ts"
 import type { ListingView, MarketPolicy, OfferView } from "../market/types"
 import { h } from "../ui.ts"
 import { txLink } from "../v3/view.ts"
@@ -34,8 +34,8 @@ interface Spec {
   lines: (price: bigint, terms: Quote) => Line[]
   total: (price: bigint, terms: Quote) => { label: string; value: bigint }
   cta: (price: bigint | null) => string
-  /** `proceeds` is what the dialog shows the seller for `price`; sellers' actions carry it on chain as is. */
-  action: (price: bigint, days: number, proceeds: bigint) => TradeAction
+  /** Seller actions use the same quote as their displayed minimum proceeds. */
+  action: (price: bigint, days: number, shown: Quote) => TradeAction
   done: (price: bigint) => string
 }
 
@@ -72,7 +72,8 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   let days = spec.days?.initial ?? 0
   let busy = false
   let failed = false
-  let notice: { text: string; tone: string; signature?: string; pending?: boolean } | null = null
+  let pending: PendingTrade | null = null
+  let notice: { text: string; tone: string; signature?: string } | null = null
 
   const input = spec.amount
     ? h("input", {
@@ -189,68 +190,116 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     )
   function paint() {
     const p = price()
-    if (terms) {
-      const t = spec.total(p ?? 0n, terms)
-      const text = p ? amount(t.value) : "—"
-      lines.replaceChildren(
-        ...spec
-          .lines(p ?? 0n, terms)
-          .map((line) => (p ? row(line) : h("div", {}, h("dt", {}, line.label)))),
-      )
-      if (feeToggle) lines.hidden = feeToggle.getAttribute("aria-expanded") !== "true"
-      total.replaceChildren(
-        h("span", {}, t.label),
-        h("b", { className: !p ? "muted-total" : text.length > 14 ? "long" : "" }, text),
-      )
-    } else {
-      lines.replaceChildren(row({ label: "Marketplace fee", value: null }))
-      total.replaceChildren(h("span", {}, "Total"), h("b", { className: "sk" }, "0.0000 SOL"))
+    let quoteError: string | null = null
+    try {
+      if (terms) {
+        const t = spec.total(p ?? 0n, terms)
+        const text = p ? amount(t.value) : "—"
+        lines.replaceChildren(
+          ...spec
+            .lines(p ?? 0n, terms)
+            .map((line) => (p ? row(line) : h("div", {}, h("dt", {}, line.label)))),
+        )
+        if (feeToggle) lines.hidden = feeToggle.getAttribute("aria-expanded") !== "true"
+        total.replaceChildren(
+          h("span", {}, t.label),
+          h("b", { className: !p ? "muted-total" : text.length > 14 ? "long" : "" }, text),
+        )
+      } else {
+        lines.replaceChildren(row({ label: "Marketplace fee", value: null }))
+        total.replaceChildren(h("span", {}, "Total"), h("b", { className: "sk" }, "0.0000 SOL"))
+      }
+    } catch (error) {
+      quoteError =
+        error instanceof Error ? error.message : "The trade amounts could not be calculated."
+      lines.replaceChildren()
+      total.replaceChildren(h("b", { className: "muted-total" }, "—"))
     }
+    const message = quoteError ? { text: quoteError, tone: "error", signature: undefined } : notice
     status.replaceChildren(
-      notice
+      message
         ? h(
             "p",
             {
-              className: "notice " + notice.tone,
-              role: notice.tone === "error" ? "alert" : undefined,
+              className: "notice " + message.tone,
+              role: message.tone === "error" ? "alert" : undefined,
             },
-            notice.text,
-            notice.signature ? [" ", txLink(notice.signature, "View transaction")] : "",
+            message.text,
+            message.signature ? [" ", txLink(message.signature, "View transaction")] : "",
           )
         : spec.note
           ? h("p", { className: "fine" }, spec.note)
           : "",
     )
-    status.hidden = !notice && !spec.note
-    if (feeToggle) feeToggle.parentElement!.hidden = !!notice && notice.tone !== "warn"
-    button.disabled = busy || !terms || (!spec.whilePaused && terms.paused) || !p
+    status.hidden = !message && !spec.note
+    if (feeToggle) feeToggle.parentElement!.hidden = !!message && message.tone !== "warn"
+    button.disabled =
+      busy || (!pending && (!!quoteError || !terms || (!spec.whilePaused && terms.paused) || !p))
     button.classList.toggle("loading", busy)
     if (!busy)
-      button.replaceChildren(
-        notice?.pending ? "Check transaction" : failed ? "Try again" : spec.cta(p),
-      )
-    if (input) input.disabled = busy
-    for (const chip of dayChips) chip.disabled = busy
+      button.replaceChildren(pending ? "Check transaction" : failed ? "Try again" : spec.cta(p))
+    if (input) input.disabled = busy || !!pending
+    for (const chip of dayChips) chip.disabled = busy || !!pending
   }
 
   input?.addEventListener("input", () => {
     // Preserve the entered amount; an invalid value cannot be signed.
     paint()
   })
+  function complete(signature: string, title: string) {
+    const height = sheet.body.getBoundingClientRect().height
+    sheet.body.replaceChildren(
+      h(
+        "div",
+        { className: "trade trade-done" },
+        h(
+          "div",
+          { className: "trade-receipt" },
+          h(
+            "div",
+            { className: "trade-success-title" },
+            h("span", { className: "trade-check", ariaHidden: "true" }, "✓"),
+            h("h2", {}, title),
+          ),
+          h(
+            "p",
+            { className: "fine", role: "status" },
+            "Confirmed on Solana. ",
+            txLink(signature, "View transaction"),
+          ),
+        ),
+        h(
+          "button",
+          { type: "button", className: "btn btn-primary btn-draw", onclick: () => sheet.close() },
+          "Done",
+        ),
+      ),
+    )
+    sheet.body.style.minHeight = `${height}px`
+    busy = false
+    view.onDone?.()
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault()
     const p = price()
-    if (busy || !terms || !p || (terms.paused && !spec.whilePaused)) return
-    // What the seller is looking at right now is what goes on chain as their minimum.
-    const proceeds = split(p, terms.feeBps, terms.royalties).proceeds
+    if (busy || !terms || !p || (!pending && terms.paused && !spec.whilePaused)) return
     busy = true
     failed = false
     notice = null
     paint()
     const { trade, explain, TermsChanged, PendingTrade } = await lib
     try {
-      const signature = await trade(
-        spec.action(p, days, proceeds),
+      if (pending) {
+        button.textContent = STAGES.confirm
+        const previous = pending
+        // A second tab may reconcile this receipt or start a new trade while this dialog is open.
+        const signature = await navigator.locks.request(previous.key, previous.check)
+        complete(signature, previous.receipt ?? "Previous transaction confirmed")
+        return
+      }
+      const result = await trade(
+        spec.action(p, days, terms),
         view.policy,
         view.wallet,
         (stage) => {
@@ -260,39 +309,11 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
           )
         },
         terms,
+        spec.done(p),
       )
-      const height = sheet.body.getBoundingClientRect().height
-      sheet.body.replaceChildren(
-        h(
-          "div",
-          { className: "trade trade-done" },
-          h(
-            "div",
-            { className: "trade-receipt" },
-            h(
-              "div",
-              { className: "trade-success-title" },
-              h("span", { className: "trade-check", ariaHidden: "true" }, "✓"),
-              h("h2", {}, spec.done(p)),
-            ),
-            h(
-              "p",
-              { className: "fine", role: "status" },
-              "Confirmed on Solana. ",
-              txLink(signature, "View transaction"),
-            ),
-          ),
-          h(
-            "button",
-            { type: "button", className: "btn btn-primary btn-draw", onclick: () => sheet.close() },
-            "Done",
-          ),
-        ),
-      )
-      sheet.body.style.minHeight = `${height}px`
-      busy = false
-      view.onDone?.()
+      complete(result.signature, result.receipt)
     } catch (error) {
+      pending = error instanceof PendingTrade ? error : null
       console.error(error)
       const reason = explain(error)
       // The fee or royalty moved: show the new breakdown and wait for the seller to confirm it. Nothing was signed.
@@ -319,7 +340,6 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
               text: error.message,
               tone: "warn",
               signature: error.signature,
-              pending: !error.confirmed,
             }
           : { text: reason.text, tone: reason.cancelled ? "" : changed ? "warn" : "error" }
       paint()
@@ -383,10 +403,12 @@ export function openList(view: TradeView, asset: string, existing?: ListingView 
     note: existing ? "The coin stays in escrow." : "Delist to reclaim the coin, even after expiry.",
     cta: (price) =>
       price ? `${existing ? "Update to" : "List for"} ${amount(price)}` : "Enter a price",
-    action: (price, days, minProceeds) =>
-      existing
+    action: (price, days, shown) => {
+      const { proceeds: minProceeds } = split(price, shown.feeBps, shown.royalties)
+      return existing
         ? { kind: "reprice", listing: existing, price, minProceeds, days }
-        : { kind: "list", asset, price, minProceeds, days },
+        : { kind: "list", asset, price, minProceeds, days }
+    },
     done: (price) => `${existing ? "Price updated to" : "Listed for"} ${amount(price)}`,
   })
 }
@@ -448,7 +470,12 @@ export function openAccept(view: TradeView, offer: OfferView, listing: ListingVi
     total: (price, terms) => ({ label: "You receive", value: costs(price, terms).split.proceeds }),
     note: listing ? "Accepting also closes your listing." : "The coin goes to the bidder.",
     cta: () => `Accept ${amount(BigInt(offer.price))}`,
-    action: (_price, _days, minProceeds) => ({ kind: "accept", offer, minProceeds, listing }),
+    action: (price, _days, shown) => ({
+      kind: "accept",
+      offer,
+      listing,
+      minProceeds: split(price, shown.feeBps, shown.royalties).proceeds,
+    }),
     done: (price) => `Sold for ${amount(price)}`,
   })
 }

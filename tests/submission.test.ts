@@ -49,9 +49,9 @@ test("a previously submitted offer found in history after expiry is confirmed wi
     slot: 39,
     err: null,
   }))
-  expect(await checkPrevious(rpc, key).catch((error: unknown) => error)).toMatchObject({
+  expect(await checkPrevious(rpc, key)).toEqual({
     signature: "signed-offer",
-    confirmed: true,
+    receipt: "Previous transaction confirmed",
   })
   expect(saved.has(key)).toBe(false)
 })
@@ -71,4 +71,25 @@ test("an unavailable history preserves the same signature until a definitive his
     ).catch((error: unknown) => error),
   ).toBeInstanceOf(ExpiredSubmission)
   expect(saved.has(key)).toBe(false)
+})
+
+test("an open dialog can recheck its exact signature after another tab has reconciled it", async () => {
+  let reachable = false
+  saved.set(key, JSON.stringify({ ...JSON.parse(record), receipt: "Offer of 0.2 SOL placed" }))
+  const rpc = expired(async () => {
+    if (!reachable) throw new Error("RPC unavailable")
+    return { confirmationStatus: "confirmed", confirmations: 1, slot: 39, err: null }
+  })
+  const pending = await checkPrevious(rpc, key).catch((error: unknown) => error)
+  if (!(pending instanceof PendingTrade)) throw new Error("Expected pending confirmation")
+  reachable = true
+  expect(await checkPrevious(rpc, key)).toEqual({
+    signature: "signed-offer",
+    receipt: "Offer of 0.2 SOL placed",
+  })
+  expect(saved.has(key)).toBe(false)
+  saved.set(key, JSON.stringify({ signature: "later-order", lastValidBlockHeight: 99 }))
+  expect(await pending.check()).toBe("signed-offer")
+  expect(pending.receipt).toBe("Offer of 0.2 SOL placed")
+  expect(JSON.parse(saved.get(key)!)).toMatchObject({ signature: "later-order" })
 })

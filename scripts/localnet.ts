@@ -191,6 +191,10 @@ async function draw(buyer: Keypair) {
 }
 
 try {
+  if (existsSync(stateFile))
+    throw new Error(
+      `Localnet state already exists at ${stateFile}. See “Local chain” in README.md to recover or start an isolated fixture.`,
+    )
   const core = external(
     "core-release.so",
     "5b4dacdae4af476d3c9d8aa6712883f559ba0e13705f9b244d96d1fd0dd56ce5",
@@ -339,6 +343,7 @@ try {
       {
         rpc,
         indexer,
+        pid: process.pid,
         genesisHash: await connection.getGenesisHash(),
         inventoryProgram: inventoryProgram.toBase58(),
         marketProgram: marketProgram.toBase58(),

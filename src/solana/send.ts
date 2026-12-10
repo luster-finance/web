@@ -24,20 +24,19 @@ export class ExpiredSubmission extends Error {
 
 export class PendingTrade extends Error {
   constructor(
+    readonly key: string,
     readonly signature: string,
-    readonly confirmed = false,
+    readonly check: () => Promise<string>,
+    readonly receipt?: string,
   ) {
-    super(
-      confirmed
-        ? "Your previous transaction was confirmed. Check it before starting another."
-        : "Confirmation is pending. Check this transaction again before starting another.",
-    )
+    super("Confirmation is pending. Check this transaction again before starting another.")
   }
 }
 
 interface Submission {
   signature: string
   lastValidBlockHeight: number
+  receipt?: string
 }
 
 type StatusReader = Pick<Connection, "getSignatureStatuses" | "getBlockHeight">
@@ -50,6 +49,13 @@ async function confirmSubmission(connection: StatusReader, key: string, record: 
   const status = async (history: boolean) =>
     (await connection.getSignatureStatuses([signature], { searchTransactionHistory: history }))
       .value[0]
+  const pending = () =>
+    new PendingTrade(
+      key,
+      signature,
+      () => confirmSubmission(connection, key, record),
+      record.receipt,
+    )
   const until = Date.now() + 30_000
   for (let delay = 400; ; delay = Math.min(delay * 1.5, 3000)) {
     let seen = await status(false).catch(() => null)
@@ -57,7 +63,7 @@ async function confirmSubmission(connection: StatusReader, key: string, record: 
       !seen && (await connection.getBlockHeight("finalized").catch(() => 0)) > lastValidBlockHeight
     if (expired || Date.now() >= until) {
       seen = await status(true).catch(() => {
-        throw new PendingTrade(signature)
+        throw pending()
       })
       if (expired && seen === null) {
         forget(key, record)
@@ -73,7 +79,7 @@ async function confirmSubmission(connection: StatusReader, key: string, record: 
         )
       return signature
     }
-    if (expired || Date.now() >= until) throw new PendingTrade(signature)
+    if (expired || Date.now() >= until) throw pending()
     await new Promise((resolve) => setTimeout(resolve, delay))
   }
 }
@@ -82,8 +88,9 @@ async function confirmSubmission(connection: StatusReader, key: string, record: 
 export async function checkPrevious(connection: StatusReader, key: string) {
   const saved = localStorage.getItem(key)
   if (!saved) return
-  const signature = await confirmSubmission(connection, key, JSON.parse(saved) as Submission)
-  throw new PendingTrade(signature, true)
+  const record = JSON.parse(saved) as Submission
+  const signature = await confirmSubmission(connection, key, record)
+  return { signature, receipt: record.receipt ?? "Previous transaction confirmed" }
 }
 
 export async function signAndSend(
@@ -92,6 +99,7 @@ export async function signAndSend(
   instructions: TransactionInstruction[],
   onStage: (stage: SendStage) => void,
   key: string,
+  receipt: string,
 ) {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed")
   const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
@@ -118,7 +126,7 @@ export async function signAndSend(
       "The wallet returned a transaction that differs from the one shown. Nothing was sent.",
     )
   const signature = bs58.encode(signed.signature)
-  const record = { signature, lastValidBlockHeight }
+  const record = { signature, lastValidBlockHeight, receipt }
   localStorage.setItem(key, JSON.stringify(record))
   onStage("send")
   try {

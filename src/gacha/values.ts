@@ -7,6 +7,12 @@ import { prizeOf, yen } from "./prizes.ts"
 
 let declared: Map<number, string | null> | null = null
 
+const changes = new EventTarget()
+export function onPublishedValues(listener: () => void) {
+  changes.addEventListener("change", listener)
+  return () => changes.removeEventListener("change", listener)
+}
+
 export function setMachine(machine: Machine) {
   const currency = currencyOf(machine)
   declared = new Map(
@@ -23,6 +29,7 @@ export function setMachine(machine: Machine) {
           ],
     ),
   )
+  changes.dispatchEvent(new Event("change"))
 }
 /** "¥360" (demo), "0.25 SOL" (declared) or null when the machine declares no value for this coin. */
 export const publishedValue = (serial: number) => declared?.get(serial) ?? null

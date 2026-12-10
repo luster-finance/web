@@ -3,7 +3,7 @@ import { join } from "node:path"
 
 import { expect, test } from "@playwright/test"
 
-import { capture, fakeId } from "./analytics-capture"
+import { capture, offlineTagId } from "./analytics-capture"
 
 // Replay old client assets on the current preview origin, including its current ingest route.
 const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
@@ -65,7 +65,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   })
   const analytics = oldClient
     ? null
-    : await capture(page, baseURL!, fakeId, Boolean(process.env.GA4_TAG_FILE))
+    : await capture(page, baseURL!, offlineTagId, Boolean(process.env.GA4_TAG_FILE))
   await page.goto("/")
   const preferences = page.getByRole("button", {
     name: oldClient ? "Language and currency" : "Settings",
@@ -188,12 +188,14 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       }
     }
     expect(body).not.toContain("/api/client-errors")
-    expect(body).not.toMatch(/google-analytics|googletagmanager|luster-frame|G-ABCDEFGHIJ/)
+    expect(body).not.toMatch(/google-analytics|googletagmanager|luster-frame/)
+    expect(body).not.toContain(offlineTagId)
     await testInfo.attach(kind, {
       body: JSON.stringify({ url, event }, null, 2),
       contentType: "application/json",
     })
     console.log(kind, event.event_id, event.release)
   }
+  if (analytics) expect([...analytics.leaks, ...analytics.unexpected]).toEqual([])
   expect(reports).toEqual([url, url, url])
 })

@@ -33,7 +33,7 @@
 1. PM は Web 専用ストリームの「拡張計測」を全て無効にする。履歴の変更による自動画面表示、スクロール、外部クリック、フォームの計測も確認する。Google シグナル、広告のパーソナライズ、自動ユーザー提供データ収集、追加のタグ配信先・広告連携を無効にする。
 2. 「管理 → カスタム定義」でイベントスコープのディメンション `operation`、`transaction_mode`、`screen_name` を同名のイベントパラメータに登録する。PM は測定 ID を Tech Lead に渡す。Tech Lead は承認したリリースの本番 Worker だけに公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` を設定する。両方とも空欄が既定。隔離先にはアプリと cookie サイトが異なる、承認済みの専用 HTTPS オリジンが必要。専用オリジンは `https://luster-ga4-frame.yamadaasuma.workers.dev` の完全一致を要求する。そこで同版の /analytics/frame とその静的スクリプトを配信し、アプリの認証 cookie、リダイレクト、追加スクリプトがないことを確認する。専用オリジンの承認・配信までは両変数を空欄のままにする。発行先ホスト、ID 形式、隔離先、利用者の同意がすべて揃ってから、タグを独立した sandbox フレームに読み込む。
 3. フレームは元ページの DOM、cookie、referrer を読めない。送信先は Google タグと GA 収集の指定ホストに限定し、設定とイベントに固定のページ URL・タイトル・referrer を渡す。自動 page_view と Google 広告機能を無効化し、明示許可後にだけ analytics_storage を granted とし、広告関連の3項目は denied。Google タグの cookie は隔離先ホスト専用・セッション期限・Secure・SameSite=None・Partitioned。ブラウザ制限で保存や計測ができない場合は欠測となる。元ページの cookie や識別子を代用しない。
-4. 固定 preview の SHA は Cloudflare の version tag と Git で照合する。通常アクセスでは設定を On にしてもタグ取得と収集は0件。Playwright がブラウザ内でのみ空の ID と隔離先を合成 ID とテスト専用オリジンに差し替え、同じ固定版のフレーム応答をブラウザ内で供給する。タグ・収集先をインターセプトし、実データを GA に送らずに同じ UI を操作する。通常の CI はテスト用タグを使う。実タグは合成 ID 向けの gtag.js をローカルに保存し、下記の GA4_TAG_FILE を指定する。
+4. 固定 preview の SHA は Cloudflare の version tag と Git で照合する。通常アクセスでは設定を On にしてもタグ取得と収集は0件。Playwright がブラウザ内でのみ空の ID と隔離先を合成 ID とテスト専用オリジンに差し替え、同じ固定版のフレーム応答をブラウザ内で供給する。タグ・収集先をインターセプトし、実データを GA に送らずに同じ UI を操作する。通常の CI はテスト用タグを使う。実タグは合成 ID 向けの gtag.js をローカルに保存し、下記の GA4_TAG_FILE を指定する。本番候補の確認では、対象ストリーム向けに配信された未変更のタグをローカルに保存し、同じ ID を GA4_OFFLINE_TAG_ID に指定して Chromium・モバイル WebKit で再検証する。ID は Playwright が取得済みの HTML にだけ設定し、公開版の設定や CI に入れない。タグ要求はローカルファイルで応答し、収集要求もブラウザ内で止める。
 5. 本番配信後、Tech Lead は許可済みのブラウザで固定ページ名、同意前後、リロードと中断、成立1件をネットワークと GA4 の Realtime で照合する。DebugView を使う場合は管理下のテスト端末で Analytics を On にし、許可されたイベントのデバッグモードでパラメータを確認する。収集要求では analytics_storage 許可・ad_storage 拒否（現行の実タグでは gcs=G101）を照合する。通常の本番イベントに debug_mode を一律追加しない。集計への反映には24～48時間かかる場合がある。
 6. 「探索 → 自由形式」で行を operation、列を transaction_mode、指標を Event count にする。フィルタを event name = operation_complete とし、成立を集計する。取消は operation_cancel、開始は operation_start の別表で確認する。Events レポートと同じ期間・ストリームで合計を照合する。設定前の期間はカスタムディメンションで遡及集計できない。
 
@@ -46,6 +46,8 @@ BASE_URL=<固定previewのorigin> DEMO_PREVIEW_URL=<同じorigin> \
 ```
 
 Google 公式資料：[手動 pageview](https://developers.google.com/analytics/devguides/collection/ga4/views)、[タグ設定](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)、[拡張計測](https://support.google.com/analytics/answer/9216061)、[同意](https://developers.google.com/tag-platform/security/concepts/consent-mode)。
+
+実ストリームのタグは `js` の処理中に宛先を初期化することがある。専用フレーム内で `js` より先に `gtag("set", …)` を呼び、手動画面表示、固定ページ情報、広告拒否、フレームのホスト限定セッション Cookie（SameSite=None・Secure・Partitioned）を設定する。後続の `config` だけに指定すると、クロスサイトで Cookie が作成されず収集が止まる場合がある。PM はストリームの拡張計測に加え、Google タグの自動イベント検出、ユーザー提供データの自動収集、リンクされた宛先も配信前に確認する。
 
 Google タグはサンプリングされた診断用通信（www.googletagmanager.com の /a と /td）を試行することがある。隔離フレームの CSP は診断通信を拒否するため、許可後にブラウザのコンソールに拒否が出ることがある。固定版の試験はその宛先・画面情報を検査し、GA の収集先に対する CSP 拒否は失敗として扱う。
 

@@ -10,6 +10,13 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 - ページと API の変更はローカルの Workers で確認する。`bun run deploy:dry` で配布物を作り、`bun run start` で開く。Chromium の確認手順は [README](README.md#commands) にある。
 - ウォレットの署名・再試行・受領記録を変えたら単体テストと Devnet 用の Playwright テスト（`v3-draw.devnet`・`pay.devnet`）で確認する。共有 Devnet の抽選や本番へのデプロイは明示依頼がある場合だけ実行する。
 
+### UI 変更時の layout shift 確認
+
+[fix-layout-shift](.agents/skills/fix-layout-shift/SKILL.md) に従う。Phase 2 の計測スクリプトを書くときは、次の手順を優先する。
+
+- 上記の `bun install --frozen-lockfile` の後、`bun run playwright install chromium ffmpeg` でブラウザと録画ツールを用意する。計測スクリプトでは `import { chromium } from "@playwright/test"` と `chromium.launch()` を使い、リポジトリ直下に作ったスクリプトを `bun run ./layout-shift.ts` で実行する。
+- 各 source の操作要素判定は、ボタン自身の移動も数えられるように `const element = s.node instanceof Element ? s.node : s.node?.parentElement` で起点を選び、`interactive: !!element?.closest("a, button, input, select, textarea, [role=button], [role=tab]")` とする。
+
 ## ソースと文書の更新
 
 - アプリ、スクリプト、テストは TypeScript で書く。公開済みの V3 メタデータは [公開仕様](docs/inventory-v3.md) に従う。

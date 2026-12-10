@@ -4,7 +4,8 @@ import { getWallets } from "@wallet-standard/app"
 
 import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
 import { errorDetails } from "./errors"
-import { displayYen } from "./i18n/browser"
+import { display, displayYen } from "./i18n/browser"
+import { receiptAmount } from "./i18n/messages"
 import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./nft.ts"
 import {
   payConfig,
@@ -537,8 +538,7 @@ export function mountLivePaid(
             h(
               "dd",
               {},
-              `${item.amountText} ${item.symbol}` +
-                (item.ticketJpy ? ` (¥${item.ticketJpy.toLocaleString("en-US")} ticket)` : ""),
+              receiptAmount(`${item.amountText} ${item.symbol}`, item.ticketJpy, display()),
             ),
           ),
           h(
@@ -626,7 +626,7 @@ export function mountLivePaid(
                   "span",
                   { className: "what" },
                   h("b", {}, item.design?.name ?? ""),
-                  h("small", {}, `Paid ${item.amountText} ${item.symbol}`),
+                  h("small", {}, "Paid", ` ${item.amountText} ${item.symbol}`),
                 ),
                 ext(explorer(cluster, "address", item.asset), "NFT"),
                 sigOf(item.asset)

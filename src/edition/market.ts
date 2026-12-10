@@ -360,7 +360,7 @@ export default async function market() {
     const lines: (Node | string)[] = []
     let button
     if (paying) {
-      button = cta("Pay ¥500 with a token", { onclick: () => void openPay() })
+      button = cta(`Pay ${ticketAmount()} with a token`, { onclick: () => void openPay() })
       lines.push(h("p", {}, "SOL, USDC and more at the live CoinGecko rate."))
     } else if (!s.ready) button = cta("Loading…", { disabled: true })
     else if (!s.authenticated) {

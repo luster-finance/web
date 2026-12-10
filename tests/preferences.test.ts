@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
+import { receiptAmount } from "../src/i18n/messages"
 import { preferences, fiat, locales } from "../src/i18n/preferences"
 
 describe("display preferences", () => {
@@ -36,4 +37,10 @@ test("CNY and JPY stay distinct across all picker languages and compact card pri
       ).toContain("CN¥")
       expect(fiat(12345678, "JPY", { locale, currency: "JPY" }, null, compact)).not.toContain("CN¥")
     }
+})
+
+test("a paid receipt keeps the settled USDC units when displaying a Japanese euro ticket", () => {
+  const pref = { locale: "ja", currency: "EUR", rates: { JPY: 200, EUR: 1 } } as const
+  expect(receiptAmount("3.333334 USDC", 500, pref)).toBe("3.333334 USDC（チケット €2.50）")
+  expect(receiptAmount("3.333334 USDC", undefined, pref)).toBe("3.333334 USDC")
 })

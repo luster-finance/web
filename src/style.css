@@ -155,8 +155,8 @@ button.pull:hover { border-color: var(--primary) }
 .status { display: grid; gap: 6px; align-content: start; min-height: 40px; font-size: 13px; line-height: 20px; color: var(--secondary); overflow-wrap: anywhere }
 .wallet-line { color: var(--primary) }
 .odds h2 { font: 500 13px/20px var(--sans); letter-spacing: 0; color: var(--secondary) }
-.odds ul { list-style: none; margin: 4px 0 0; padding: 0 }
-.odds li { display: grid; grid-template-columns: 5.2em minmax(0, 6.5em) minmax(24px, 1fr) 3.4em; gap: 10px; align-items: center; height: 36px; border-top: 1px solid var(--outline) }
+.odds ul { display: grid; grid-template-columns: max-content max-content minmax(24px, 1fr) 3.4em; column-gap: 10px; list-style: none; margin: 4px 0 0; padding: 0 }
+.odds li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; align-items: center; height: 36px; border-top: 1px solid var(--outline) }
 .odds .tier-label { color: var(--primary); font-size: 13px }
 .rate-range { font-size: 12px; color: var(--secondary); font-feature-settings: "tnum" 1; white-space: nowrap }
 .rate-bar { display: block; height: 4px; background: var(--outline); border-radius: var(--r-full); overflow: hidden }

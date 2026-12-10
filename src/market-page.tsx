@@ -55,7 +55,7 @@ export async function MarketPage() {
             </div>
             <p className="ev">
               <b id="m-ev" className="sk">
-                ¥500
+                —
               </b>
               <span>{copy("expected per draw")}</span>
             </p>

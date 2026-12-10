@@ -1,5 +1,41 @@
-import type { Locale } from "./preferences"
+import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
+  "{1} ({2} ticket)": ["{1}（チケット {2}）", "{1}（票价 {2}）", "{1} (티켓 {2})"],
+  "Paid ticket · NFT {1}": ["有料チケット · NFT {1}", "付费票 · NFT {1}", "유료 티켓 · NFT {1}"],
+  Paid: ["支払額", "已支付", "결제액"],
+  Receipt: ["受領記録", "收据", "영수증"],
+  "{1}, minted to this wallet. Payment and draw settled in one transaction.": [
+    "{1}をこのウォレットに発行しました。支払いと抽選は同じ取引で確定しました。",
+    "{1} 已铸造到此钱包。付款与抽取在同一笔交易中完成。",
+    "{1}이 이 지갑에 발행되었습니다. 결제와 추첨이 한 거래에서 완료되었습니다.",
+  ],
+  "(transferred)": ["（移転済み）", "（已转移）", "(이전됨)"],
+  "View payment and draw on Explorer": [
+    "支払いと抽選の記録を見る",
+    "在浏览器中查看付款与抽取记录",
+    "탐색기에서 결제 및 추첨 보기",
+  ],
+  "Connect a wallet to see them.": [
+    "ウォレットを接続して確認できます。",
+    "连接钱包后可查看。",
+    "지갑을 연결하면 볼 수 있습니다.",
+  ],
+  "Loading records…": ["記録を読込中…", "正在加载记录…", "기록 불러오는 중…"],
+  "Could not load records.": [
+    "記録を取得できません。",
+    "无法加载记录。",
+    "기록을 불러올 수 없습니다.",
+  ],
+  "No paid draws yet.": [
+    "有料抽選の履歴はまだありません。",
+    "暂无付费抽取记录。",
+    "아직 유료 추첨 기록이 없습니다.",
+  ],
+  "SOL, USDC and more at the live CoinGecko rate.": [
+    "CoinGeckoのレートでSOLやUSDCなどを利用できます。",
+    "可按 CoinGecko 实时价格使用 SOL、USDC 等代币。",
+    "CoinGecko 시세로 SOL, USDC 등을 사용할 수 있습니다.",
+  ],
   "7D": ["7日", "7天", "7일"],
   "30D": ["30日", "30天", "30일"],
   "all time": ["全期間", "全部时间", "전체 기간"],
@@ -636,4 +672,13 @@ export function message(text: string, locale: Locale): string {
       )
   }
   return text
+}
+
+export function receiptAmount(
+  paid: string,
+  ticketJpy: number | undefined,
+  prefs: Preferences & { rates: Rates | null },
+) {
+  if (ticketJpy === undefined) return paid
+  return message(`${paid} (${fiat(ticketJpy, "JPY", prefs, prefs.rates)} ticket)`, prefs.locale)
 }

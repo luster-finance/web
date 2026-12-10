@@ -165,4 +165,6 @@ bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.fina
 
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The two suites that send real Devnet transactions (`inventory-draw.devnet`, `pay.devnet`) run only with a dedicated test key and only when asked; each uses one coin of shared stock.
 
-The [Pullfrog workflow](.github/workflows/review.yml) runs the automatic review on each pull request.
+The [Pullfrog workflow](.github/workflows/pullfrog.yml) runs the automatic review on each pull request.
+
+If no review appears, check the Pullfrog run in the Actions tab, then the [troubleshooting notes](docs/pullfrog-troubleshooting.md).

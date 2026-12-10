@@ -191,6 +191,7 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
     if (m.type() === "error") errors.push(m.text())
   })
   await page.goto(displayURL + "/profile" + dirty)
+  await page.locator(".account button").waitFor()
   const footer = page.locator("#analytics-preferences")
   await footer.click()
   await expect(page.getByRole("button", { name: "Off", exact: true })).toBeFocused()

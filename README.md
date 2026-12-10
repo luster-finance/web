@@ -128,4 +128,4 @@ bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.fina
 
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The two suites that send real Devnet transactions (`v3-draw.devnet`, `pay.devnet`) run only with a dedicated test key and only when asked; each uses one coin of shared stock.
 
-The [Pullfrog workflow](.github/workflows/pullfrog.yml) reviews pull requests with DeepSeek V4.1 Flash through OpenCode Go. It cannot push code.
+The [Pullfrog workflow](.github/workflows/pullfrog.yml) reviews pull requests with DeepSeek V4.1 Flash through OpenCode Go. The workflow does not let it push code.

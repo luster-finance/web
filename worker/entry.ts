@@ -16,7 +16,11 @@ export default {
   async fetch(request: Request & { cf?: { country?: string } }, env: LiveEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
-    if (path === "/" || path.replace(/\/$/, "") === "/profile") {
+    if (
+      path === "/" ||
+      path.replace(/\/$/, "") === "/trade-demo" ||
+      path.replace(/\/$/, "") === "/profile"
+    ) {
       const pageRequest = new Request(request)
       if (request.cf?.country) pageRequest.headers.set("cf-ipcountry", request.cf.country)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")

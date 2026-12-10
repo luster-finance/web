@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:analytics-frame": "bun scripts/build-analytics-frame.ts",
     "start": "vite preview",
     "deploy": "vite build && bun run maps:upload --remote && wrangler deploy",
     "maps:upload": "bun scripts/upload-client-maps.ts",

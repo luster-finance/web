@@ -7,7 +7,7 @@ import { Keypair } from "@solana/web3.js"
 import { message } from "../src/i18n/messages"
 import { locales } from "../src/i18n/preferences"
 import { quote } from "../worker/quote"
-import { capture, fakeId } from "./analytics-capture"
+import { capture, fakeId, frameOrigin } from "./analytics-capture"
 import { displayTest as test } from "./display-worker"
 import { injectWallet } from "./wallet"
 
@@ -68,9 +68,7 @@ for (const real of [false, true]) {
     await expect
       .poll(() => cap.names.filter((n) => n === "operation_complete").length, { timeout: 20000 })
       .toBe(2)
-    const frame = page
-      .frames()
-      .find((f) => f.url() === "https://luster-frame.invalid/analytics/frame")!
+    const frame = page.frames().find((f) => f.url() === frameOrigin + "/analytics/frame")!
     expect(
       await frame.evaluate(() => {
         let canReadParent = false
@@ -235,6 +233,7 @@ test("wallet login emits the explicit start and confirmed connection once", asyn
   await expect.poll(() => cap.names.filter((n) => n === "login").length).toBe(1)
   await page.reload()
   await expect(page.locator(".account button")).toBeVisible()
+  await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(2)
   expect(cap.names.filter((n) => n === "login_start")).toHaveLength(1)
   expect(cap.names.filter((n) => n === "login")).toHaveLength(1)
   expect([...cap.leaks, ...cap.unexpected]).toEqual([])
@@ -403,4 +402,14 @@ test("guest ticket shows a quote, a quote-only token and a retry after an unavai
   await dialog.getByRole("button", { name: "Quote again" }).click()
   await expect(dialog.locator(".pay-amount")).toContainText("USDC")
   expect(errors.filter((e) => !e.includes("503"))).toEqual([])
+})
+
+test("the demo still saves a listing when the frame cannot load", async ({ page, displayURL }) => {
+  const cap = await capture(page, new URL(displayURL).origin, fakeId)
+  await page.context().addCookies([{ name: "luster_analytics", value: "granted", url: displayURL }])
+  await page.route(frameOrigin + "/analytics/frame", (route) => route.abort())
+  await page.goto(displayURL + "/trade-demo?lang=en")
+  await list(page)
+  await expect(page.locator(".demo-facts")).toContainText("Asking price")
+  expect([...cap.tags, ...cap.names]).toEqual([])
 })

@@ -61,23 +61,18 @@ export function finishLogin(success: boolean) {
 }
 function beginLogin() {
   emit("login_start", {})
-  loginResult = onceDuringConsent(() => emit("login", {}))
+  return onceDuringConsent(() => emit("login", {}))
 }
 export const signIn = async () => {
   if (injected) {
-    if (!state.authenticated) beginLogin()
-    try {
-      await connectInjected()
-      finishLogin(true)
-    } catch (error) {
-      finishLogin(false)
-      throw error
-    }
+    const complete = state.authenticated ? undefined : beginLogin()
+    await connectInjected()
+    complete?.()
     return
   }
   const sdk = await provider()
   if (!state.authenticated) {
-    beginLogin()
+    loginResult ??= beginLogin()
     sdk.login()
   }
 }

@@ -1,3 +1,4 @@
+export const productionFrame = "https://luster-ga4-frame.yamadaasuma.workers.dev"
 export const screens = { market: "/", profile: "/profile", trade_demo: "/trade-demo" } as const
 export type Screen = keyof typeof screens
 const operations = ["draw", "paid_draw", "buy", "list", "reprice", "offer", "accept"] as const

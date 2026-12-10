@@ -389,7 +389,6 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 /* Token payment (src/live-paid.ts), inside its sheet */
 .pay { display: grid; gap: 12px; min-height: 420px; align-content: start }
 .stock { font-size: 13px; color: var(--secondary) }
-.stock b { font-weight: 500; color: var(--primary) }
 .tokens { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
 .tokens legend { font-size: 13px; color: var(--secondary); margin-bottom: 6px; padding: 0 }
 .token { display: grid; min-width: 68px; padding: 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }

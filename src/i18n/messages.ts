@@ -1,6 +1,10 @@
 import type { Locale } from "./preferences"
 const messages = {
-  "Paid stock": ["有料抽選の残数", "付费库存", "유료 재고"],
+  "Paid stock {1} of {2}": [
+    "有料抽選の残り {1} / {2} 回",
+    "付费抽奖剩余 {1} / {2} 次",
+    "유료 추첨 잔여 {1} / {2}회",
+  ],
   "market price": ["市場価格", "市场价格", "시장가"],
   "Fetching price and liquidity from CoinGecko…": [
     "CoinGecko の価格と流動性を取得中…",

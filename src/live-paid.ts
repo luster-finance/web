@@ -483,13 +483,7 @@ export function mountLivePaid(
     )
     if (notice?.tone) status.dataset.tone = notice.tone
     const left = inventory
-      ? h(
-          "p",
-          { className: "stock" },
-          "Paid stock ",
-          h("b", {}, String(inventory.remaining)),
-          ` of ${inventory.total}`,
-        )
+      ? h("p", { className: "stock" }, `Paid stock ${inventory.remaining} of ${inventory.total}`)
       : ""
     slots.machine.replaceChildren(
       problems,

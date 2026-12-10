@@ -1,6 +1,6 @@
 # LUS-60 display settings
 
-Final application `0bc5b5a` includes PR #11 at `d6384b7`. The Design Lead approved the four-language comparisons at `42b9fba` and the signed-out phone Profile at `0bc5b5a`. The two headers in each comparison show the same viewport and login state. The new control sits between the network and wallet on desktop. On the phone it shows the language code and opens a bottom sheet.
+Application `0bc5b5a` includes PR #11 at `d6384b7`. The Design Lead approved the four-language comparisons at `42b9fba` and the signed-out phone Profile at `0bc5b5a`. The two headers in each comparison show the same viewport and login state. The new control sits between the network and wallet on desktop. On the phone it shows the language code and opens a bottom sheet.
 
 | Header            | Before and after                     |
 | ----------------- | ------------------------------------ |
@@ -33,6 +33,7 @@ The revised Japanese navigation uses 市場 and マイページ. Every measured 
 - Mobile Lighthouse, three cold navigations per route over a loopback HTTP/2 gzip proxy to the production Worker: Market and Profile each scored **100 / 100 / 100** for performance and SEO, with CLS 0 in every run. The same-machine PR #11 baseline scored 100 in all six performance and SEO runs. Baseline Lighthouse CLS was 0.00026 on Market and 0 on Profile. These measurements used flags off and no CoinGecko credential. Live provider latency was not measured.
 - Local format, lint, typecheck and 122 unit tests passed. The Worker dry-run and 17 Chromium route/preference tests passed, including the legacy `/pay` redirect, token selection and close/reopen flow. The eight sitemap entries point at self-canonical documents with the advertised HTML language, including English in a Japanese browser.
 - The original 390 px signed-out Profile on PR #11 (`d6384b7`) measured CLS 0.0165 under Wrangler, compared with 0.0000 after reserving the wallet rows. Both used the production bundle, mock pricing, a fresh Chromium context, 150 ms latency, 1.6 Mbps and 4× CPU. [Phone Profile comparison](guest-profile-390.webp)
-- After closing the English USD ticket and choosing Japanese and EUR, both the heading and quote changed from $3.33 to €3.00. The selected token remained USDC and the quoted amount stayed 3.333334 USDC. This check used the live local quote endpoint with the mock CoinGecko plan. [Payment comparison](pay-revisit-390.webp) · [Recorded values](payment-revisit.json)
+- After closing the English USD ticket and choosing Japanese and EUR, both the heading and quote changed from $3.33 to €3.00. The selected token remained USDC and the quoted amount stayed 3.333334 USDC. This check used the live local quote endpoint with the mock CoinGecko plan. [Payment comparison before the stock-label correction](pay-revisit-390.webp) · [Updated Japanese / EUR sheet at 390 px](paid-stock-ja-390.webp) · [Recorded values](payment-revisit.json)
+- The updated screenshot reads the paid inventory on Devnet (24 of 32 remaining at capture). The reopen E2E uses an inventory fixture with seven available and checks the full Japanese line, 有料抽選の残り 7 / 32 回.
 
 [Browser measurements](checks.json) · [Before and after Lighthouse JSON reports](lighthouse.zip)

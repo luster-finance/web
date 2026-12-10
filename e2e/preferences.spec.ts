@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test"
+import { Connection } from "@solana/web3.js"
 
+import { clusters } from "../src/catalog"
+import { paidInventoryAddress, program, programId } from "../src/contracts/coin-nft"
 import { quote } from "../worker/quote"
 
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
@@ -91,6 +94,24 @@ test("each alternate leads to a self-canonical document in the advertised langua
 test("reopening the token ticket updates its currency and language without changing its quote", async ({
   page,
 }) => {
+  const rpc = clusters.devnet.rpc
+  const inventory = await program(new Connection(rpc)).coder.accounts.encode("inventory", {
+    available: 0x7f,
+  })
+  await page.route(rpc + "/**", async (route) => {
+    const { id, params } = route.request().postDataJSON()
+    const value =
+      params[0] === paidInventoryAddress.toBase58()
+        ? {
+            data: [inventory.toString("base64"), "base64"],
+            owner: programId.toBase58(),
+            lamports: 1,
+            executable: false,
+            rentEpoch: 0,
+          }
+        : null
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result: { context: { slot: 1 }, value } } })
+  })
   await page.route("**/api/pay/quote", async (route) => {
     await route.fulfill({
       json: await quote({ COINGECKO_PLAN: "mock" }, route.request().postDataJSON()),
@@ -100,6 +121,7 @@ test("reopening the token ticket updates its currency and language without chang
   const dialog = page.locator("dialog[open]")
   await dialog.locator("input[value=usdc]").check({ force: true })
   await expect(dialog.locator(".pay-amount")).toContainText("USDC")
+  await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 32")
   const amount = await dialog.locator(".pay-amount").innerText()
   await page.keyboard.press("Escape")
   await page.locator(".pref-trigger").click()
@@ -110,6 +132,7 @@ test("reopening the token ticket updates its currency and language without chang
   if (converted) await euro.click()
   await page.keyboard.press("Escape")
   await page.locator("#m-action button").click()
+  await expect(dialog.locator(".stock")).toHaveText("有料抽選の残り 7 / 32 回")
   const price = converted ? "€3.00" : "￥500"
   await expect(dialog.locator("h2")).toContainText(price)
   await expect(dialog.locator(".quote-label")).toHaveText(`チケット1枚（${price}）の支払額`)

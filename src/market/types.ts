@@ -95,10 +95,10 @@ export interface WalletMarket {
   activity: ActivityView[]
 }
 
-/** One `update`, `rollback` or `reset` of the live feed (/api/live/stream), reduced to what a page reacts to. */
+/** A live feed change, or a local snapshot refresh while the feed is reconnecting. */
 export interface LiveChange {
   cursor: number | null
-  action: "update" | "rollback" | "reset"
-  /** Entity kinds that changed. Empty on rollback and reset: refetch everything shown. */
+  action: "update" | "rollback" | "reset" | "refetch"
+  /** Entity kinds that changed. Empty when all visible data should be reread. */
   kinds: string[]
 }

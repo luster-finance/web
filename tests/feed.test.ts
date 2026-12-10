@@ -84,6 +84,7 @@ describe("the live feed", () => {
     expect(timers.map((t) => t.ms)).toEqual([1000])
     timers[0].run()
     expect(FakeSource.opened[1].url).toBe("/api/live/stream?cursor=130")
+    expect(changes.at(-1)).toEqual({ cursor: 130, action: "refetch", kinds: [] })
     // Still refused: the next attempt waits twice as long, and a success resets the delay.
     FakeSource.opened[1].refuse()
     expect(timers.map((t) => t.ms)).toEqual([1000, 2000])

@@ -64,7 +64,12 @@ function open(cursor: number | null) {
     if (stream !== source) return
     setConnected(false)
     if (stream.readyState !== EventSource.CLOSED) return
-    retry = setTimeout(() => open(last), delay)
+    retry = setTimeout(() => {
+      open(last)
+      // A confirmed trade may reach the index after the receipt's immediate read.
+      // While the stream refuses connections, its backed-off retries also refresh visible data.
+      emit({ cursor: last, action: "refetch", kinds: [] })
+    }, delay)
     delay = Math.min(delay * 2, 15_000)
   })
 }

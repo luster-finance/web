@@ -1,0 +1,248 @@
+[
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 360,
+    "name": "inventory",
+    "geometry": {
+      "stock": "残り枚数はまだ確認できていません",
+      "stockRight": 241,
+      "columnRight": 241,
+      "page": 369,
+      "viewport": 360,
+      "cardRight": 344,
+      "evRight": 369
+    }
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 360,
+    "name": "unread-79",
+    "geometry": {
+      "stock": "残り枚数はまだ確認できていません",
+      "stockRight": 241,
+      "columnRight": 241,
+      "page": 369,
+      "viewport": 360,
+      "cardRight": 344,
+      "evRight": 369,
+      "action": "<div class=\"coin-actions\"><button type=\"button\" class=\"btn btn-primary\" disabled=\"\">購入</button><button type=\"button\" class=\"btn btn-secondary\" disabled=\"\">オファー</button><small>取引は準備中です</small></div>",
+      "height": 48,
+      "status": "未発行",
+      "gap": 84
+    }
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 360,
+    "name": "history",
+    "event": "発行済み to the pool"
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 360,
+    "name": "inventory",
+    "geometry": {
+      "stock": "残り枚数は未確認です",
+      "stockRight": 163,
+      "columnRight": 199,
+      "page": 360,
+      "viewport": 360,
+      "cardRight": 344,
+      "evRight": 327
+    }
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 360,
+    "name": "unread-79",
+    "geometry": {
+      "stock": "残り枚数は未確認です",
+      "stockRight": 163,
+      "columnRight": 199,
+      "page": 360,
+      "viewport": 360,
+      "cardRight": 344,
+      "evRight": 327,
+      "action": "<div class=\"coin-actions\"></div>",
+      "height": 0,
+      "status": "保有者を確認できません",
+      "gap": 4
+    }
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 360,
+    "name": "history",
+    "event": "賞品プールに発行"
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 390,
+    "name": "inventory",
+    "geometry": {
+      "stock": "残り枚数はまだ確認できていません",
+      "stockRight": 241,
+      "columnRight": 241,
+      "page": 390,
+      "viewport": 390,
+      "cardRight": 374,
+      "evRight": 369
+    }
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 390,
+    "name": "unread-79",
+    "geometry": {
+      "stock": "残り枚数はまだ確認できていません",
+      "stockRight": 241,
+      "columnRight": 241,
+      "page": 390,
+      "viewport": 390,
+      "cardRight": 374,
+      "evRight": 369,
+      "action": "<div class=\"coin-actions\"><button type=\"button\" class=\"btn btn-primary\" disabled=\"\">購入</button><button type=\"button\" class=\"btn btn-secondary\" disabled=\"\">オファー</button><small>取引は準備中です</small></div>",
+      "height": 48,
+      "status": "未発行",
+      "gap": 84
+    }
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 390,
+    "name": "history",
+    "event": "発行済み to the pool"
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 390,
+    "name": "inventory",
+    "geometry": {
+      "stock": "残り枚数は未確認です",
+      "stockRight": 163,
+      "columnRight": 213,
+      "page": 390,
+      "viewport": 390,
+      "cardRight": 374,
+      "evRight": 357
+    }
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 390,
+    "name": "unread-79",
+    "geometry": {
+      "stock": "残り枚数は未確認です",
+      "stockRight": 163,
+      "columnRight": 213,
+      "page": 390,
+      "viewport": 390,
+      "cardRight": 374,
+      "evRight": 357,
+      "action": "<div class=\"coin-actions\"></div>",
+      "height": 0,
+      "status": "保有者を確認できません",
+      "gap": 4
+    }
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 390,
+    "name": "history",
+    "event": "賞品プールに発行"
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 1440,
+    "name": "inventory",
+    "geometry": {
+      "stock": "残り枚数はまだ確認できていません",
+      "stockRight": 1165,
+      "columnRight": 1165,
+      "page": 1440,
+      "viewport": 1440,
+      "cardRight": 1320,
+      "evRight": 1299
+    }
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 1440,
+    "name": "unread-79",
+    "geometry": {
+      "stock": "残り枚数はまだ確認できていません",
+      "stockRight": 1165,
+      "columnRight": 1165,
+      "page": 1440,
+      "viewport": 1440,
+      "cardRight": 1320,
+      "evRight": 1299,
+      "action": "<div class=\"coin-actions\"><button type=\"button\" class=\"btn btn-primary\" disabled=\"\">購入</button><button type=\"button\" class=\"btn btn-secondary\" disabled=\"\">オファー</button><small>取引は準備中です</small></div>",
+      "height": 48,
+      "status": "未発行",
+      "gap": 84
+    }
+  },
+  {
+    "stage": "previous",
+    "site": "https://adc73873-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 1440,
+    "name": "history",
+    "event": "発行済み to the pool"
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 1440,
+    "name": "inventory",
+    "geometry": {
+      "stock": "残り枚数は未確認です",
+      "stockRight": 1087,
+      "columnRight": 1137,
+      "page": 1440,
+      "viewport": 1440,
+      "cardRight": 1320,
+      "evRight": 1299
+    }
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 1440,
+    "name": "unread-79",
+    "geometry": {
+      "stock": "残り枚数は未確認です",
+      "stockRight": 1087,
+      "columnRight": 1137,
+      "page": 1440,
+      "viewport": 1440,
+      "cardRight": 1320,
+      "evRight": 1299,
+      "action": "<div class=\"coin-actions\"></div>",
+      "height": 0,
+      "status": "保有者を確認できません",
+      "gap": 4
+    }
+  },
+  {
+    "stage": "candidate",
+    "site": "https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev",
+    "width": 1440,
+    "name": "history",
+    "event": "賞品プールに発行"
+  }
+]

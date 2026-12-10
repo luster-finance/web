@@ -1,0 +1,66 @@
+{
+  "inventory": {
+    "edition": "V3",
+    "network": "devnet",
+    "program": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+    "pool": "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr",
+    "collection": "hMA9o44FaF1ZGfzDxFtkRXxnF2CqbLnNemVvKxx42Tr",
+    "index": {
+      "indexedSlot": null,
+      "chainSlotAtIndex": null,
+      "indexedAt": null,
+      "ageMs": null,
+      "running": false,
+      "backlog": 0,
+      "historyError": null,
+      "historyAt": null,
+      "scanning": false,
+      "seed": null,
+      "lastError": null,
+      "lastErrorAt": null,
+      "pool": null,
+      "refreshing": false
+    },
+    "counts": {
+      "size": 100,
+      "indexed": 0,
+      "minted": 0,
+      "inEscrow": 0,
+      "claimed": 0
+    },
+    "page": 1,
+    "limit": 1,
+    "total": 0,
+    "pages": 1,
+    "items": []
+  },
+  "detail": {
+    "edition": "V3",
+    "network": "devnet",
+    "program": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+    "pool": "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr",
+    "collection": "hMA9o44FaF1ZGfzDxFtkRXxnF2CqbLnNemVvKxx42Tr",
+    "index": {
+      "indexedSlot": null,
+      "chainSlotAtIndex": null,
+      "indexedAt": null,
+      "ageMs": null,
+      "running": false,
+      "backlog": 0,
+      "historyError": null,
+      "historyAt": null,
+      "scanning": false,
+      "seed": null,
+      "lastError": null,
+      "lastErrorAt": null,
+      "pool": null
+    },
+    "asset": {
+      "serial": 79,
+      "id": "9rn7bFbJE5MXjTNAxTKVypgPw8ERgPLo9feRNLgBHVbs",
+      "minted": false,
+      "indexed": false
+    },
+    "history": []
+  }
+}

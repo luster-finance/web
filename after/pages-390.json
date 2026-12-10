@@ -1,0 +1,815 @@
+[
+  {
+    "name": "market",
+    "url": "http://127.0.0.1:8198/?lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": [
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/?lang=ja"
+    ]
+  },
+  {
+    "name": "draw",
+    "url": "http://127.0.0.1:8198/?lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nまだ抽選されていません\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "coin",
+    "url": "http://127.0.0.1:8198/?coin=79&lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance\n\n×\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\nScarce\n\n抽選対象\n\nRialva Mandorla Ducat #79\n\n金 ドゥカート\n\n￥420\nガチャの参考価格（デモ）\n\nガチャを引く\n\n￥475\n30日間で +28.4%\n\n7日\n30日\n全期間\nガチャの参考価格 ￥420\n￥475\n￥370\n\n11月11日\nデモ用の価格（売買実績は含みません）\n今日\n\n詳細\n発行・保有情報\n履歴\n金属\n金\n額面\nドゥカート\n様式\nヴェネツィア共和国様式\n時代\n15世紀様式\nモチーフ\n星の光背に立つ人物\n鋳造所\nRialva 造幣所（架空）",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [
+        {
+          "text": "7日",
+          "padding": "12px"
+        },
+        {
+          "text": "30日",
+          "padding": "12px"
+        },
+        {
+          "text": "全期間",
+          "padding": "12px"
+        }
+      ],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": [
+      "http://127.0.0.1:8198/?coin=79&lang=ja",
+      "http://127.0.0.1:8198/?coin=79&lang=ja",
+      "http://127.0.0.1:8198/?coin=79&lang=ja",
+      "http://127.0.0.1:8198/?coin=79&lang=ja"
+    ]
+  },
+  {
+    "name": "periods",
+    "url": "http://127.0.0.1:8198/?coin=79&lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nまだ抽選されていません\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance\n\n×\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\nScarce\n\n抽選対象\n\nRialva Mandorla Ducat #79\n\n金 ドゥカート\n\n￥420\nガチャの参考価格（デモ）\n\nガチャを引く\n\n￥475\n全期間 +11.8%\n\n7日\n30日\n全期間\nガチャの参考価格 ￥420\n￥475\n￥370\n\n8月12日\nデモ用の価格（売買実績は含みません）\n今日\n\n詳細\n発行・保有情報\n履歴\n金属\n金\n額面\nドゥカート\n様式\nヴェネツィア共和国様式\n時代\n15世紀様式\nモチーフ\n星の光背に立つ人物\n鋳造所\nRialva 造幣所（架空）",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [
+        {
+          "text": "7日",
+          "padding": "12px"
+        },
+        {
+          "text": "30日",
+          "padding": "12px"
+        },
+        {
+          "text": "全期間",
+          "padding": "12px"
+        }
+      ],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "proof",
+    "url": "http://127.0.0.1:8198/?coin=79&lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nまだ抽選されていません\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance\n\n×\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\nScarce\n\n抽選対象\n\nRialva Mandorla Ducat #79\n\n金 ドゥカート\n\n￥420\nガチャの参考価格（デモ）\n\nガチャを引く\n\n￥475\n全期間 +11.8%\n\n7日\n30日\n全期間\nガチャの参考価格 ￥420\n￥475\n￥370\n\n8月12日\nデモ用の価格（売買実績は含みません）\n今日\n\n詳細\n発行・保有情報\n履歴\n保有者\nEUr2…svsr\n（新しいタブで開く）\n ↗\nアセット\n9rn7…HVbs\n（新しいタブで開く）\n ↗\nコレクション\nhMA9…42Tr\n（新しいタブで開く）\n ↗\n景品一覧\nEUr2…svsr\n（新しいタブで開く）\n ↗\nメタデータ\n79.json\n抽選方法\nORAO VRF で検証可能",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      },
+      {
+        "text": "EUr2…svsr\n（新しいタブで開く）\n ↗",
+        "href": "https://explorer.solana.com/address/EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr?cluster=devnet"
+      },
+      {
+        "text": "9rn7…HVbs\n（新しいタブで開く）\n ↗",
+        "href": "https://explorer.solana.com/address/9rn7bFbJE5MXjTNAxTKVypgPw8ERgPLo9feRNLgBHVbs?cluster=devnet"
+      },
+      {
+        "text": "hMA9…42Tr\n（新しいタブで開く）\n ↗",
+        "href": "https://explorer.solana.com/address/hMA9o44FaF1ZGfzDxFtkRXxnF2CqbLnNemVvKxx42Tr?cluster=devnet"
+      },
+      {
+        "text": "EUr2…svsr\n（新しいタブで開く）\n ↗",
+        "href": "https://explorer.solana.com/address/EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr?cluster=devnet"
+      },
+      {
+        "text": "79.json",
+        "href": "https://testnet.luster.finance/inventory/v3/79.json"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [
+        {
+          "text": "7日",
+          "padding": "12px"
+        },
+        {
+          "text": "30日",
+          "padding": "12px"
+        },
+        {
+          "text": "全期間",
+          "padding": "12px"
+        }
+      ],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "activity",
+    "url": "http://127.0.0.1:8198/?coin=79&lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nまだ抽選されていません\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance\n\n×\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\nScarce\n\n抽選対象\n\nRialva Mandorla Ducat #79\n\n金 ドゥカート\n\n￥420\nガチャの参考価格（デモ）\n\nガチャを引く\n\n￥475\n全期間 +11.8%\n\n7日\n30日\n全期間\nガチャの参考価格 ￥420\n￥475\n￥370\n\n8月12日\nデモ用の価格（売買実績は含みません）\n今日\n\n詳細\n発行・保有情報\n履歴\n\n受け渡しの記録はまだありません。",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [
+        {
+          "text": "7日",
+          "padding": "12px"
+        },
+        {
+          "text": "30日",
+          "padding": "12px"
+        },
+        {
+          "text": "全期間",
+          "padding": "12px"
+        }
+      ],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "empty-actions-fixture",
+    "url": "http://127.0.0.1:8198/?coin=79&lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nコインガチャ\n\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\nログインして引く\n\nメールまたは Solana ウォレットでログイン。Privy が Devnet 用ウォレットを作成します。\n\n排出率\nGrail\n￥2,000\n10.0%\nRare\n￥650–￥800\n10.0%\nScarce\n￥300–￥420\n10.0%\nCommon\n￥120–￥220\n10.0%\n\n抽選のしくみ\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n￥2,000\nRare\nLaureate\n￥800\nRare\nOrb Solidus\n￥650\nScarce\nMandorla Ducat\n￥420\nScarce\nDragon Rider\n￥360\nScarce\nOwl\n￥300\nCommon\nLion Helm\n￥220\nCommon\nTwin Pillars\n￥180\nCommon\nOpen Origin\n￥150\nCommon\nSquare Cash\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance\n\n×\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\nScarce\n\n保有者を確認できません\n\nRialva Mandorla Ducat #79\n\n金 ドゥカート\n\n￥420\nガチャの参考価格（デモ）\n\n￥475\n30日間で +28.4%\n\n7日\n30日\n全期間\nガチャの参考価格 ￥420\n￥475\n￥370\n\n11月11日\nデモ用の価格（売買実績は含みません）\n今日\n\n詳細\n発行・保有情報\n履歴\n金属\n金\n額面\nドゥカート\n様式\nヴェネツィア共和国様式\n時代\n15世紀様式\nモチーフ\n星の光背に立つ人物\n鋳造所\nRialva 造幣所（架空）",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [
+        {
+          "text": "7日",
+          "padding": "12px"
+        },
+        {
+          "text": "30日",
+          "padding": "12px"
+        },
+        {
+          "text": "全期間",
+          "padding": "12px"
+        }
+      ],
+      "emptyActions": [
+        0
+      ]
+    },
+    "console": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+      }
+    ],
+    "exceptions": [],
+    "httpErrors": [
+      {
+        "status": 503,
+        "url": "http://127.0.0.1:8198/api/v3/assets/79"
+      }
+    ],
+    "navigations": [
+      "http://127.0.0.1:8198/?coin=79&lang=ja",
+      "http://127.0.0.1:8198/?coin=79&lang=ja",
+      "http://127.0.0.1:8198/?coin=79&lang=ja",
+      "http://127.0.0.1:8198/?coin=79&lang=ja"
+    ]
+  },
+  {
+    "name": "pay",
+    "url": "http://127.0.0.1:8198/?pay=1&lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nまだ抽選されていません\nコインガチャ\n\n残り97枚（全100枚）\n\n￥521\n1回あたりの期待値\n\nチケット\n無料\nDevnet テスト SOL\n￥500\nSolana トークン\n￥500をトークンで支払う\n\nCoinGeckoのレートでSOLやUSDCなどを利用できます。\n\n排出率\nGrail\n￥2,000\n10.3%\nRare\n￥650–￥800\n19.6%\nScarce\n￥300–￥420\n28.9%\nCommon\n￥120–￥220\n41.2%\n\n抽選のしくみ\n更新が遅れています（10分前の情報）\n\n景品一覧\n\n表示額はデモ用の参考価格です\n\nデモで売買する\nGrail\nDolphin Nymph\n残り 10 / 10\n￥2,000\nRare\nLaureate\n残り 9 / 10\n￥800\nRare\nOrb Solidus\n残り 10 / 10\n￥650\nScarce\nMandorla Ducat\n残り 10 / 10\n￥420\nScarce\nDragon Rider\n残り 9 / 10\n￥360\nScarce\nOwl\n残り 9 / 10\n￥300\nCommon\nLion Helm\n残り 10 / 10\n￥220\nCommon\nTwin Pillars\n残り 10 / 10\n￥180\nCommon\nOpen Origin\n残り 10 / 10\n￥150\nCommon\nSquare Cash\n残り 10 / 10\n￥120\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance\n\n×\n￥500をトークンで支払う\n\nチケット代は円建てです。CoinGeckoのレートで換算した額をSolanaトークンで支払います。このチケットはV2の抽選用で、当たったコインはその場で発行されます。\n\n現在、このチケットは購入できません。\n\n現在、価格を確認できません。\n現在、支払い用の見積もりを発行できません。\n支払うトークン\nSOL\nSolana\nUSDC\nUSD Coin\nJUP\n見積もりのみ\nBONK\n見積もりのみ\nWIF\n見積もりのみ\n\n現在、価格を確認できません。\n\n見積もりを更新\n\n有料抽選の履歴",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      },
+      {
+        "text": "デモで売買する",
+        "href": "/trade-demo?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 503 ()"
+      }
+    ],
+    "exceptions": [],
+    "httpErrors": [
+      {
+        "status": 503,
+        "url": "http://127.0.0.1:8198/api/pay/quote"
+      }
+    ],
+    "navigations": [
+      "http://127.0.0.1:8198/?pay=1&lang=ja",
+      "http://127.0.0.1:8198/?pay=1&lang=ja",
+      "http://127.0.0.1:8198/?pay=1&lang=ja",
+      "http://127.0.0.1:8198/?pay=1&lang=ja"
+    ]
+  },
+  {
+    "name": "demo",
+    "url": "http://127.0.0.1:8198/trade-demo?lang=ja",
+    "body": "本文へ移動\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat #79\n\nこのタブで、架空の売り手と買い手を切り替えてコインを売買できます。\n\n所有者\nMira\n直近の取引価格\n0.25 デモSOL\n誰として売買しますか？\nMira\nNoor\n出品する\n価格推移\nDEMO\n0.2 デモSOL\n0.25 デモSOL\n売買履歴\nNoor → Mira\n取引例\n0.25 デモSOL\nMira → Noor\n取引例\n0.2 デモSOL\nDevnetのプロフィール\nデモをリセット",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "EN",
+        "href": "?lang=en"
+      },
+      {
+        "text": "日本語",
+        "href": "?lang=ja"
+      },
+      {
+        "text": "中文",
+        "href": "?lang=zh-CN"
+      },
+      {
+        "text": "한국어",
+        "href": "?lang=ko"
+      },
+      {
+        "text": "Devnetのプロフィール",
+        "href": "/profile?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": [
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja"
+    ]
+  },
+  {
+    "name": "list",
+    "url": "http://127.0.0.1:8198/trade-demo?lang=ja",
+    "body": "本文へ移動\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat #79\n\nこのタブで、架空の売り手と買い手を切り替えてコインを売買できます。\n\n所有者\nMira\n直近の取引価格\n0.25 デモSOL\n誰として売買しますか？\nMira\nNoor\n出品する\n価格推移\nDEMO\n0.2 デモSOL\n0.25 デモSOL\n売買履歴\nNoor → Mira\n取引例\n0.25 デモSOL\nMira → Noor\n取引例\n0.2 デモSOL\nDevnetのプロフィール\nデモをリセット\n×\n出品する\nDEMO\n\nRialva Mandorla Ducat #79\n\n出品価格 (デモSOL)\nデモのため、実際の資産は動きません。\n出品を確定する",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "EN",
+        "href": "?lang=en"
+      },
+      {
+        "text": "日本語",
+        "href": "?lang=ja"
+      },
+      {
+        "text": "中文",
+        "href": "?lang=zh-CN"
+      },
+      {
+        "text": "한국어",
+        "href": "?lang=ko"
+      },
+      {
+        "text": "Devnetのプロフィール",
+        "href": "/profile?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "listed",
+    "url": "http://127.0.0.1:8198/trade-demo?lang=ja",
+    "body": "本文へ移動\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat #79\n\nこのタブで、架空の売り手と買い手を切り替えてコインを売買できます。\n\n所有者\nMira\n直近の取引価格\n0.25 デモSOL\n出品価格\n0.375 デモSOL\n誰として売買しますか？\nMira\nNoor\n購入者に切り替える\n価格推移\nDEMO\n0.2 デモSOL\n0.25 デモSOL\n売買履歴\nNoor → Mira\n取引例\n0.25 デモSOL\nMira → Noor\n取引例\n0.2 デモSOL\nDevnetのプロフィール\nデモをリセット",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "EN",
+        "href": "?lang=en"
+      },
+      {
+        "text": "日本語",
+        "href": "?lang=ja"
+      },
+      {
+        "text": "中文",
+        "href": "?lang=zh-CN"
+      },
+      {
+        "text": "한국어",
+        "href": "?lang=ko"
+      },
+      {
+        "text": "Devnetのプロフィール",
+        "href": "/profile?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "buy",
+    "url": "http://127.0.0.1:8198/trade-demo?lang=ja",
+    "body": "本文へ移動\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat #79\n\nこのタブで、架空の売り手と買い手を切り替えてコインを売買できます。\n\n所有者\nMira\n直近の取引価格\n0.25 デモSOL\n出品価格\n0.375 デモSOL\n誰として売買しますか？\nMira\nNoor\n購入\n価格推移\nDEMO\n0.2 デモSOL\n0.25 デモSOL\n売買履歴\nNoor → Mira\n取引例\n0.25 デモSOL\nMira → Noor\n取引例\n0.2 デモSOL\nDevnetのプロフィール\nデモをリセット\n×\n購入\nDEMO\n\nRialva Mandorla Ducat #79\n\nMira → Noor\n0.375 デモSOL\n\nデモのため、実際の資産は動きません。\n購入を確定する",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "EN",
+        "href": "?lang=en"
+      },
+      {
+        "text": "日本語",
+        "href": "?lang=ja"
+      },
+      {
+        "text": "中文",
+        "href": "?lang=zh-CN"
+      },
+      {
+        "text": "한국어",
+        "href": "?lang=ko"
+      },
+      {
+        "text": "Devnetのプロフィール",
+        "href": "/profile?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": []
+  },
+  {
+    "name": "sold",
+    "url": "http://127.0.0.1:8198/trade-demo?lang=ja",
+    "body": "本文へ移動\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat #79\n\nこのタブで、架空の売り手と買い手を切り替えてコインを売買できます。\n\n所有者\nNoor\n直近の取引価格\n0.375 デモSOL\n誰として売買しますか？\nMira\nNoor\n出品する\n価格推移\nDEMO\n0.2 デモSOL\n0.375 デモSOL\n売買履歴\nMira → Noor\nこのタブで成立した取引\n0.375 デモSOL\nNoor → Mira\n取引例\n0.25 デモSOL\nMira → Noor\n取引例\n0.2 デモSOL\nDevnetのプロフィール\nデモをリセット",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "EN",
+        "href": "?lang=en"
+      },
+      {
+        "text": "日本語",
+        "href": "?lang=ja"
+      },
+      {
+        "text": "中文",
+        "href": "?lang=zh-CN"
+      },
+      {
+        "text": "한국어",
+        "href": "?lang=ko"
+      },
+      {
+        "text": "Devnetのプロフィール",
+        "href": "/profile?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": [
+      "http://127.0.0.1:8198/trade-demo?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja",
+      "http://127.0.0.1:8198/trade-demo?lang=ja"
+    ]
+  },
+  {
+    "name": "profile",
+    "url": "http://127.0.0.1:8198/profile?lang=ja",
+    "body": "本文へ移動\nマーケット\nマイページ\nJA\nログイン\nマイページ\n\n未ログイン\n\nメールまたは Solana ウォレットでログインしてください。\n\nログイン\n表示\nコイン\n抽選履歴\n\nログインすると、自分のコインが表示されます\n\nログイン\n\n架空のコインを使ったSolana Devnetのデモです。支払いには金銭的価値のないテストトークンを使います。実際のお金や現物のコインは動きません。\n\n© Luster Finance",
+    "links": [
+      {
+        "text": "本文へ移動",
+        "href": "#content"
+      },
+      {
+        "text": "Luster ホーム",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マーケット",
+        "href": "/?lang=ja"
+      },
+      {
+        "text": "マイページ",
+        "href": "/profile?lang=ja"
+      }
+    ],
+    "geometry": {
+      "viewport": 390,
+      "pageWidth": 390,
+      "nav": [
+        {
+          "text": "マーケット",
+          "width": 82,
+          "textWidth": 82
+        },
+        {
+          "text": "マイページ",
+          "width": 80,
+          "textWidth": 80
+        }
+      ],
+      "periods": [],
+      "emptyActions": []
+    },
+    "console": [],
+    "exceptions": [],
+    "httpErrors": [],
+    "navigations": [
+      "http://127.0.0.1:8198/profile?lang=ja",
+      "http://127.0.0.1:8198/profile?lang=ja",
+      "http://127.0.0.1:8198/profile?lang=ja",
+      "http://127.0.0.1:8198/profile?lang=ja"
+    ]
+  }
+]

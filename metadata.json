@@ -1,0 +1,502 @@
+[
+  {
+    "serial": 1,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/01.json",
+    "sha256": "4ea7cf84555fd622cb2c9a9f80041bb56373b5fbdde9984b29d602e8ae2be897"
+  },
+  {
+    "serial": 2,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/02.json",
+    "sha256": "24ac2107ea7becebfe04e1cc5f8b105d433ebc55cc8597177c89952a1a284506"
+  },
+  {
+    "serial": 3,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/03.json",
+    "sha256": "119223d7c276d753b344ef92314a02c66ed04fe3a98406f52ee05fd38f23afdb"
+  },
+  {
+    "serial": 4,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/04.json",
+    "sha256": "e61f06462fe9a39ac7d14e310f9f6ecd5de833631aa7e012471ed274db6df51b"
+  },
+  {
+    "serial": 5,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/05.json",
+    "sha256": "41aea1544a216de74e02420b0a9e53f248dd1974a61da7f6672fc72dbd34a7fb"
+  },
+  {
+    "serial": 6,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/06.json",
+    "sha256": "b490fe288dfcf054e8c9e7b38c836fcaea3e32d4e1d9fe62fe32d208fbd7c63a"
+  },
+  {
+    "serial": 7,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/07.json",
+    "sha256": "2dee7b55817a6bfc3db53494b94e23be59bc304a9f3173f646859a37ef1b9062"
+  },
+  {
+    "serial": 8,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/08.json",
+    "sha256": "a15af2d8d9c6490a65b63616d1d0869599834fd4d55094d7205658c14e9cb7d6"
+  },
+  {
+    "serial": 9,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/09.json",
+    "sha256": "84c8db3bebd84b1eaebf1f7a7d28e71aa7e23109405084c265f21bdeda7c9482"
+  },
+  {
+    "serial": 10,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/10.json",
+    "sha256": "341539a4ac3540e75c07440e9b92fa0f8ea8c33f486b52ce911d4807688c235e"
+  },
+  {
+    "serial": 11,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/11.json",
+    "sha256": "d84cc64bc67a918c8b20f4de899a4ae676cbd695edad1229d5a8605c0d8f9f41"
+  },
+  {
+    "serial": 12,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/12.json",
+    "sha256": "5bbaf65383e3909aaa549b140d4969001ee9145d2cf8c70b04e7987e500486a1"
+  },
+  {
+    "serial": 13,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/13.json",
+    "sha256": "7ee1793d1a7dfd8cc15b76485a432a892b8386c302db96f7f88b9e878c8931c4"
+  },
+  {
+    "serial": 14,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/14.json",
+    "sha256": "502485992e3c16ee149ef06d6d7b61f501ab06423c4ab1899a4e5cb259d2e835"
+  },
+  {
+    "serial": 15,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/15.json",
+    "sha256": "2d63dda705861093a1d72ddc11b223f68cdbc2f0d9e4d42310cb159de9f3d14a"
+  },
+  {
+    "serial": 16,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/16.json",
+    "sha256": "2a840f8c668e8a93a9aa13a14df3efc8fbe9fd463b0642cdeef05ef95f209191"
+  },
+  {
+    "serial": 17,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/17.json",
+    "sha256": "ee7ce96477908f0bd196f1d730f8ea042f35118da152b3fb2469075ba544bd77"
+  },
+  {
+    "serial": 18,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/18.json",
+    "sha256": "2dcc9f524a7bb4138295caf078f01bfa544574259113d341e2a20116d1d595c2"
+  },
+  {
+    "serial": 19,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/19.json",
+    "sha256": "009bc932de66106e423a7962fe3b42953bf5d2d16dc48a12a7261d1a63315988"
+  },
+  {
+    "serial": 20,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/20.json",
+    "sha256": "cc788e6a5f7a85c70da0a54ca54d62ea72bdf35a51446104d3fd682e2aae8a17"
+  },
+  {
+    "serial": 21,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/21.json",
+    "sha256": "3d717b02b2eabed312e3986ce6948ce7942b5c7eb5191efc63a1f60030112f5d"
+  },
+  {
+    "serial": 22,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/22.json",
+    "sha256": "c6ae63c3bb21fabf84512b5c8d91cb8b8ffb374e38f7534ae07e20c9724cc5d7"
+  },
+  {
+    "serial": 23,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/23.json",
+    "sha256": "0ee9aa068c165a8b063b8241765e2908496e79c84221d68c823be8a426032846"
+  },
+  {
+    "serial": 24,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/24.json",
+    "sha256": "3dbc6bc75658a6404c74aa00be26cff2bab513967acfd74db0ef8d4897c68c8b"
+  },
+  {
+    "serial": 25,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/25.json",
+    "sha256": "77026f55f667210ee21972f42769892aa6faf377ecf4c7ee2fe835049e9635a7"
+  },
+  {
+    "serial": 26,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/26.json",
+    "sha256": "e82069b12a32f5129497e324783aa9cda3fe12f38dad207a460a8b80e8eedebd"
+  },
+  {
+    "serial": 27,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/27.json",
+    "sha256": "f9cf5f463ced7cbbcc20c0eb76ff2eae44c5e25fd2236db4cbf2a1d51c8c81c5"
+  },
+  {
+    "serial": 28,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/28.json",
+    "sha256": "21e0530abe5cacec6f6db126931a94b2ca614403cd83b6924c92311e16d0e751"
+  },
+  {
+    "serial": 29,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/29.json",
+    "sha256": "02fdf3410917cc60d117cd359487562afa669b583c48dfdef0c937cc4fde37d5"
+  },
+  {
+    "serial": 30,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/30.json",
+    "sha256": "3ec5b3c1d141a54ac6ebbd53c36ba06f18e3f76bc0d78eb3bb1bc2c0a24cdc54"
+  },
+  {
+    "serial": 31,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/31.json",
+    "sha256": "1e55c18f2188afd1d4c4aebbd2dfcf779f8891d1d1a7d4c657a4b5bf9123e014"
+  },
+  {
+    "serial": 32,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/32.json",
+    "sha256": "c5a56cbf0218705ebe38f17144893bd6c5980d2db45c60b19fdd60f1e501bef4"
+  },
+  {
+    "serial": 33,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/33.json",
+    "sha256": "3f0e9b118ec5f61cca9c8fc3f914bdf825581bbf692e5a7207935d74d4fe056f"
+  },
+  {
+    "serial": 34,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/34.json",
+    "sha256": "96d85f69360ff0c93572a9fe3a1c02abea3632c69c2936e72e8c597a52507429"
+  },
+  {
+    "serial": 35,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/35.json",
+    "sha256": "9dd5b7231b05cc55da751bf2647595215edb3e75107eb59dacfab84791505107"
+  },
+  {
+    "serial": 36,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/36.json",
+    "sha256": "58b3bc73b60f87047547f5218231224e320ecc97cd37f0d20b08a5622d5301c8"
+  },
+  {
+    "serial": 37,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/37.json",
+    "sha256": "6f1de93a1ad1a4e970aac0800ffa5ebee7471d45b85c59843c9c75b8fcda5938"
+  },
+  {
+    "serial": 38,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/38.json",
+    "sha256": "916d019cb79678090505cc8e5101ce8b74880a89804d69477c12f6b86f961c65"
+  },
+  {
+    "serial": 39,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/39.json",
+    "sha256": "9ee47666c15264e6ad036bf63816f1d4d8ca31f8909120084bfdd449ce4a4252"
+  },
+  {
+    "serial": 40,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/40.json",
+    "sha256": "b288b43b45a3b00dcf2bb7b3936c09adcb9b3efd0f9f0fd93b240ca4ce6d13e8"
+  },
+  {
+    "serial": 41,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/41.json",
+    "sha256": "4456d08236efe8df82ba6e93c621a1aafdb3844039124fc34b21fb37148831ca"
+  },
+  {
+    "serial": 42,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/42.json",
+    "sha256": "b178c0c651740b753df3ad0149318ba656b06e8d557e2f53c37ec6452e7f23a5"
+  },
+  {
+    "serial": 43,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/43.json",
+    "sha256": "6451fa4d94e9b02f5e771a659e21448aa6ed0928ceba5695f17ceec6b69466b7"
+  },
+  {
+    "serial": 44,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/44.json",
+    "sha256": "ebda67a154422e14bedad8bb6897c6cc66c9466901bcfd46757fc5d1832866dd"
+  },
+  {
+    "serial": 45,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/45.json",
+    "sha256": "d38bacd27543f72050bc855e5252a5cb653fedcb782898b18a392c3d9ef1b6d1"
+  },
+  {
+    "serial": 46,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/46.json",
+    "sha256": "68ce1c02f4905e75fa13d35ede4269a642e47ff03351cec9c31be7bd914e9507"
+  },
+  {
+    "serial": 47,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/47.json",
+    "sha256": "5b697acd957371efd4f720db74d665cf7998288b97c094efa0e42fb6fcd959c3"
+  },
+  {
+    "serial": 48,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/48.json",
+    "sha256": "acfc36a8eb17476f77c07873020c9fcea53ddd314854bfc97f75a19c94bc1e9c"
+  },
+  {
+    "serial": 49,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/49.json",
+    "sha256": "1b207d5cb9eafbb93fb2d32d4484f43bf61907cb1f2782156fa9c0c72fd3bc70"
+  },
+  {
+    "serial": 50,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/50.json",
+    "sha256": "6436d1c4221542c0f2a56a68abc405f1892db6a1c4376026a50154aba5ea82d0"
+  },
+  {
+    "serial": 51,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/51.json",
+    "sha256": "e68e090fb1c288820a1c2848d65605766ab2259c7ea0c7e074fb456d9eefbe7a"
+  },
+  {
+    "serial": 52,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/52.json",
+    "sha256": "39e9506abd54e1059ce2411ab4fad5e43316523ee56f7a634cb57159a6169bfb"
+  },
+  {
+    "serial": 53,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/53.json",
+    "sha256": "e9d18cd5b7802a22a265fb5a596b0184622fd49ebe809b9be71f7eeeabfc6a42"
+  },
+  {
+    "serial": 54,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/54.json",
+    "sha256": "186c27b7c26014bf12761922537acee3c87ebcef2f9f3b7870d5254ea1a5abac"
+  },
+  {
+    "serial": 55,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/55.json",
+    "sha256": "012796ac5118f6953f81714e494a955a088d570c485d6a8455cf59ddac939be0"
+  },
+  {
+    "serial": 56,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/56.json",
+    "sha256": "95d04d96b8bcc8ee70d67dde8b43bebb092637ebedbbcb2357e4617621ed0dc6"
+  },
+  {
+    "serial": 57,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/57.json",
+    "sha256": "ccfc9bfba66230c1e1a0b6c5ce5f89e8ca9636de1b4f4110d50f7adb841738ec"
+  },
+  {
+    "serial": 58,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/58.json",
+    "sha256": "0058f071994170369db90f61c96db03ca976453d2fbe4332217c58564fb79e61"
+  },
+  {
+    "serial": 59,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/59.json",
+    "sha256": "0fa64f3c0d28479b325abfb077261e40a423abfa9cada7fe8f3511dac0811850"
+  },
+  {
+    "serial": 60,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/60.json",
+    "sha256": "1ada1ecdc6adcbcb004a0d3e0ebb1739fd3394e94f5c7f2e89059fd18ff5fd7c"
+  },
+  {
+    "serial": 61,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/61.json",
+    "sha256": "31f2c04ea7ce3f4d4f3be6b220ed87cb1db74e5ce4348fa6d0fa7819bc1ec330"
+  },
+  {
+    "serial": 62,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/62.json",
+    "sha256": "41f6386fdaae39cb7fc6fec348a0041c5311e5fb9758b9bb05d17f33d2ca288c"
+  },
+  {
+    "serial": 63,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/63.json",
+    "sha256": "ba9866853a57d2dd34c28b646a9f06c1261b3903049469dadd47aad5e3a7bbed"
+  },
+  {
+    "serial": 64,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/64.json",
+    "sha256": "cce2497056b2ba7652e4350b9d8de10025aefe3b47423c8eea7d4c9930d215e0"
+  },
+  {
+    "serial": 65,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/65.json",
+    "sha256": "38c354d49d548ff135bc229943593602f9c3b0698c9337f65edf439b056b0137"
+  },
+  {
+    "serial": 66,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/66.json",
+    "sha256": "a63f44edb283f20c68101b3bdc297cf3001c5fa13c4bb466b2cade18d0e2c1da"
+  },
+  {
+    "serial": 67,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/67.json",
+    "sha256": "34600b951885ae9db3bc0f0652cb78cc5017900097335b6ca986ac65efd8cabf"
+  },
+  {
+    "serial": 68,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/68.json",
+    "sha256": "da2d6210f560920be7a32158f3af754c63439fb0e4349dec330201038adb3188"
+  },
+  {
+    "serial": 69,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/69.json",
+    "sha256": "7fdd43a7cba4634c8f5ddfd13539291235715005fb672391f30ac93d1e5ec152"
+  },
+  {
+    "serial": 70,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/70.json",
+    "sha256": "2f4a4a9bcfb66ac3e2dce625578323fe0b0238e86c659f4a312d37fa5ae04cea"
+  },
+  {
+    "serial": 71,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/71.json",
+    "sha256": "990e5494efa0c897711f3fd2d093dceeeb9423cfdc20e9ecce2b57883992c1c0"
+  },
+  {
+    "serial": 72,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/72.json",
+    "sha256": "240e5b24637023740f35c1510da311bd1db9cbe65d1262fe05b16683c10890d0"
+  },
+  {
+    "serial": 73,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/73.json",
+    "sha256": "c4bec5e27c7869e66e92846abeac964ef5c910c1ea2f414693eb72f3add675dd"
+  },
+  {
+    "serial": 74,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/74.json",
+    "sha256": "06663725b13b00cc04cb262f3fdbb7fec269e0b40baa0ff35216848de6b4d440"
+  },
+  {
+    "serial": 75,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/75.json",
+    "sha256": "15492d04008f738db1a624ec55c4194aece0630e4707e4fc0460e837ff6ba0ef"
+  },
+  {
+    "serial": 76,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/76.json",
+    "sha256": "0a591f8e21c4ac1a00dfa4ca3591af4f9f2c9e0514a1c5befc9481fd01cd63dc"
+  },
+  {
+    "serial": 77,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/77.json",
+    "sha256": "e6e67055da6d0712213b1c7383387c7558002e889dbd55694e1ab0c015304d22"
+  },
+  {
+    "serial": 78,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/78.json",
+    "sha256": "0b7e7f99244dcca58c6bce87c6735df024aeff75b23f180f5f5a7ed205d23310"
+  },
+  {
+    "serial": 79,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/79.json",
+    "sha256": "c19b11630c4ae76af13f61c681796fe9496edc938818a9b175f6e609d46abf19"
+  },
+  {
+    "serial": 80,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/80.json",
+    "sha256": "ede1187f7e23764d7738f744e261dd356694d8ec7542913083e35ca03f4a0b1a"
+  },
+  {
+    "serial": 81,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/81.json",
+    "sha256": "f9958cca799075165f81873431d035a867cc57bd4305c9f7f1334dc78e58305f"
+  },
+  {
+    "serial": 82,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/82.json",
+    "sha256": "adcd99ee418b3eaf541bfb4012af1d4b716e08b9572f6ee55553d2dd17703eca"
+  },
+  {
+    "serial": 83,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/83.json",
+    "sha256": "2f70d4ba4a18646ad2a9addfca7f23af67ccaad5f74719743773dd3ee22b4ba7"
+  },
+  {
+    "serial": 84,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/84.json",
+    "sha256": "63ed20bb580a963005bcb17c06eef0c39241ada33dcf02f547fd31da3fd02d2d"
+  },
+  {
+    "serial": 85,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/85.json",
+    "sha256": "3e6d623b7156b162a6e5783609af5698d7facabe44b41ed15886b5c6204168cb"
+  },
+  {
+    "serial": 86,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/86.json",
+    "sha256": "0c903751c51c68fe29e056c884cd8260e45049e45ea46ccd7fa0c28725dfa251"
+  },
+  {
+    "serial": 87,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/87.json",
+    "sha256": "cc28f92a80e5937ca3534608a3dabd7de35f3ff9d26090c9f9449582826aeda7"
+  },
+  {
+    "serial": 88,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/88.json",
+    "sha256": "fc6dde1352fba3f6ddd886c8236fd34fc90f003c134223f78ec97944a602a291"
+  },
+  {
+    "serial": 89,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/89.json",
+    "sha256": "5e43b2d12061ed17c1159cbd1e668b389941ca19043562e1215061bf97da0e04"
+  },
+  {
+    "serial": 90,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/90.json",
+    "sha256": "6204183fbff679fc6c84ac554c05600d70f44b1fd5197c9044ced0a59c8189e4"
+  },
+  {
+    "serial": 91,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/91.json",
+    "sha256": "f32f394f2bffc27e3e1ca95c7c11bb497672220cb113563a8c9d96e1a16ee40b"
+  },
+  {
+    "serial": 92,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/92.json",
+    "sha256": "c38d817706fe4d4dfdf7037193f2d37a7f2e847b233dd159d8bc3e36be4ab239"
+  },
+  {
+    "serial": 93,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/93.json",
+    "sha256": "3a59cc9d95d48b6b9c1176b8ccb6ed3d5fce80b9ea74f2a80ea1ad7f5f0cfaa4"
+  },
+  {
+    "serial": 94,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/94.json",
+    "sha256": "3519d2bf7c649b0af3c05f7c626140e394ad180b2a7c2acf9743948f1b0acd9a"
+  },
+  {
+    "serial": 95,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/95.json",
+    "sha256": "e9c30a681d9b79363036d7399da15d78a5bd1b2e5bf1ead6d86395b61301800d"
+  },
+  {
+    "serial": 96,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/96.json",
+    "sha256": "d29560fc08248b4ef5bf9e76c5c65fde442ed257146b326b9c2de0abe0e247b4"
+  },
+  {
+    "serial": 97,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/97.json",
+    "sha256": "b4e5e4c056b20721155ec44074545e80931ae8c3d5872aea168362bd998c1e31"
+  },
+  {
+    "serial": 98,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/98.json",
+    "sha256": "2e2ed42d65559e47f60504828269dde9c2621845cd06b4905a19c1c7ee78dc67"
+  },
+  {
+    "serial": 99,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/99.json",
+    "sha256": "5368863a597091bfe1b65fdb17b6644466ee43f4d5a3404395fa6a5e70eb175a"
+  },
+  {
+    "serial": 100,
+    "issuedURI": "https://testnet.luster.finance/inventory/v3/100.json",
+    "sha256": "08b1b168fd4a5373b5aa9d9c52c77450ee05bf46fbb0d9fb67ceba127f95d09f"
+  }
+]

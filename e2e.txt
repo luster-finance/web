@@ -1,0 +1,35 @@
+  ✓   1 [desktop-chromium] › e2e/controls.spec.ts:7:1 › selects compute to a pill with the chevron clear of the text (342ms)
+  ✓   2 [desktop-chromium] › e2e/preferences.spec.ts:10:1 › localized URLs serve a translated document, canonical and alternates without JavaScript (78ms)
+  ✓   3 [desktop-chromium] › e2e/preferences.spec.ts:30:1 › the picker changes the active page and keeps independent preferences on a new visit (1.3s)
+  ✓   4 [desktop-chromium] › e2e/preferences.spec.ts:71:1 › changing the language reformats an existing Profile pull timestamp (648ms)
+  ✓   5 [desktop-chromium] › e2e/preferences.spec.ts:104:1 › each alternate leads to a self-canonical document in the advertised language (788ms)
+  ✓   6 [desktop-chromium] › e2e/preferences.spec.ts:129:1 › reopening the token ticket updates its currency and language without changing its quote (2.1s)
+  ✓   7 [desktop-chromium] › e2e/preferences.spec.ts:182:3 › ECB outage › shows the original yen price and disables unsupported currencies (834ms)
+  ✓   8 [desktop-chromium] › e2e/preferences.spec.ts:198:1 › retired links retain the explicit language and signer when opening their sheets (440ms)
+  ✓   9 [desktop-chromium] › e2e/preferences.spec.ts:212:1 › fiat range text clears the odds bars on narrow screens (3.3s)
+  ✓  10 [desktop-chromium] › e2e/preferences.spec.ts:242:1 › each Japanese chart range keeps space around its full label (790ms)
+  ✓  11 [desktop-chromium] › e2e/preferences.spec.ts:271:1 › the coin sheet keeps both mobile gutters in every language (1.6s)
+  ✓  12 [desktop-chromium] › e2e/preferences.spec.ts:326:3 › inventory before the first successful index run › unread stock fits the card and coin 79 has no action gap (1.5s)
+  ✓  13 [desktop-chromium] › e2e/preferences.spec.ts:375:1 › coin 79's recorded mint to the pool reads as one localized event (952ms)
+  ✓  14 [desktop-chromium] › e2e/routes.spec.ts:5:1 › the site is Market and Profile, and retired addresses redirect to them (306ms)
+  ✓  15 [desktop-chromium] › e2e/routes.spec.ts:41:1 › public metadata, images and uncached payment responses share one origin (45ms)
+  ✓  16 [desktop-chromium] › e2e/routes.spec.ts:72:1 › Market shows the prize pool, the odds, one draw action and the token ticket (711ms)
+  ✓  17 [desktop-chromium] › e2e/routes.spec.ts:124:1 › deep links open the coin sheet and the token ticket on Market (328ms)
+  ✓  18 [desktop-chromium] › e2e/routes.spec.ts:138:1 › Profile asks a signed-out visitor to sign in (252ms)
+  ✓  19 [desktop-chromium] › e2e/routes.spec.ts:146:1 › both pages expose their main heading and canonical URL before JavaScript runs (325ms)
+CLS / 390px: 0.0000
+  ✓  20 [desktop-chromium] › e2e/routes.spec.ts:221:5 › / loads without layout shift on a phone (8.5s)
+CLS /profile 390px: 0.0000
+  ✓  21 [desktop-chromium] › e2e/routes.spec.ts:221:5 › /profile loads without layout shift on a phone (6.2s)
+CLS /?coin=62 390px: 0.0000
+  ✓  22 [desktop-chromium] › e2e/routes.spec.ts:221:5 › /?coin=62 loads without layout shift on a phone (8.5s)
+CLS / 1440px: 0.0000
+  ✓  23 [desktop-chromium] › e2e/routes.spec.ts:221:5 › / loads without layout shift on a desktop (8.5s)
+CLS /profile 1440px: 0.0000
+  ✓  24 [desktop-chromium] › e2e/routes.spec.ts:221:5 › /profile loads without layout shift on a desktop (6.2s)
+CLS /?coin=62 1440px: 0.0000
+  ✓  25 [desktop-chromium] › e2e/routes.spec.ts:221:5 › /?coin=62 loads without layout shift on a desktop (9.1s)
+  ✓  26 [desktop-chromium] › e2e/trade-demo.spec.ts:18:3 › list, switch collectors and buy the same coin at 1440px (2.9s)
+  ✓  27 [desktop-chromium] › e2e/trade-demo.spec.ts:18:3 › list, switch collectors and buy the same coin at 390px (2.6s)
+  ✓  28 [desktop-chromium] › e2e/trade-demo.spec.ts:18:3 › list, switch collectors and buy the same coin at 360px (2.5s)
+  28 passed (1.2m)

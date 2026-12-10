@@ -47,6 +47,8 @@ BASE_URL=<固定previewのorigin> DEMO_PREVIEW_URL=<同じorigin> \
 
 Google 公式資料：[手動 pageview](https://developers.google.com/analytics/devguides/collection/ga4/views)、[タグ設定](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)、[拡張計測](https://support.google.com/analytics/answer/9216061)、[同意](https://developers.google.com/tag-platform/security/concepts/consent-mode)。
 
+Google タグはサンプリングされた診断用通信（www.googletagmanager.com の /a と /td）を試行することがある。隔離フレームの CSP は診断通信を拒否するため、許可後にブラウザのコンソールに拒否が出ることがある。固定版の試験はその宛先・画面情報を検査し、GA の収集先に対する CSP 拒否は失敗として扱う。
+
 ## 現行リリースの切替と復帰
 
 Tech Lead はリリース用 PR が取り込まれたコミットを使う。LUS-74 の配信後、`wrangler deployments status --name luster-testnet --json` で配信中の version ID と比率を控える。`wrangler versions view` でその版の tag、公開変数、secret の名前、D1、静的資産と互換設定を比較用に保存する。secret の値は不要。

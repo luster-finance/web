@@ -27,6 +27,19 @@ const stub = `const receive = args => {
 window.dataLayer.forEach(receive);
 window.dataLayer.push = (...entries) => {entries.forEach(receive); return 0};`
 
+// These optional Google tag health pings are intentionally denied by the frame CSP.
+export function blockedTagDiagnostic(message: string) {
+  if (!/content security policy/i.test(message)) return false
+  const match = message.match(/https:\/\/www\.googletagmanager\.com\/(?:td|a)\?[^\s'"]+/)
+  if (!match) return false
+  const url = new URL(match[0])
+  const location = url.searchParams.get("dl")
+  return (
+    (!location || location === new URL(frameOrigin).host + "/analytics/frame") &&
+    !markers.some((marker) => url.searchParams.toString().includes(encodeURIComponent(marker)))
+  )
+}
+
 export async function capture(
   page: Page,
   origin: string,
@@ -42,6 +55,7 @@ export async function capture(
   page.on("console", (message) => {
     if (
       message.type() === "error" &&
+      !blockedTagDiagnostic(message.text()) &&
       /content security policy/i.test(message.text()) &&
       /googletagmanager|google-analytics|google\.com/i.test(message.text())
     )

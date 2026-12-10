@@ -4,12 +4,14 @@ import { useEffect } from "react"
 import { bindConsent, view } from "./browser"
 import { openChannel } from "./channel"
 import { analyticsConsent } from "./consent"
-import type { Screen } from "./events"
+import { isolatedOrigin, type Screen } from "./events"
 
 export function AnalyticsConsent() {
   useEffect(() => {
-    const id = document.querySelector<HTMLMetaElement>('meta[name="luster-ga4"]')?.content
-    return bindConsent(id, analyticsConsent, openChannel)
+    const config = document.querySelector<HTMLMetaElement>('meta[name="luster-ga4"]')
+    const origin = isolatedOrigin(config?.dataset.frame)
+    if (!origin || origin === location.origin) return
+    return bindConsent(config?.content, analyticsConsent, (id) => openChannel(id, origin))
   }, [])
   return null
 }

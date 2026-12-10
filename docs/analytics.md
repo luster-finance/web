@@ -1,6 +1,6 @@
 # Web の利用計測
 
-対象は `testnet.luster.finance` の Web 専用 GA4 ストリーム。Settings の Analytics は初回 Off。オンにするとその時点の画面から計測する。初回訪問前の操作や、オンにする前に保存された結果は送らない。言語・通貨と同じホストの cookie `luster_analytics` に明示選択を1年間保存する。欠落、不正値、保存失敗は Off。撤回時は計測フレームを破棄し、同一オリジンの別タブにも知らせる。
+対象は `testnet.luster.finance` の Web 専用 GA4 ストリーム。Settings の Analytics は初回 Off。オンにするとその時点の画面から計測する。初回訪問前の操作や、オンにする前に保存された結果は送らない。言語・通貨と同じホストの cookie `luster_analytics` に明示選択を1年間保存する。欠落、不正値、保存失敗は Off。撤回時は計測フレームを破棄し、同一オリジンの別タブにも知らせる。cookie の書き込みだけが失敗して以前の許可が残った場合は、同じホストの localStorage に保存した撤回を優先する。この記録は次の明示許可時にだけ解除する。
 
 ## イベント
 
@@ -29,10 +29,10 @@
 ## 稼働前の設定と照合
 
 1. PM は Web 専用ストリームの「拡張計測」を全て無効にする。履歴の変更による自動画面表示、スクロール、外部クリック、フォームの計測も確認する。Google シグナル、広告のパーソナライズ、自動ユーザー提供データ収集、追加のタグ配信先・広告連携を無効にする。
-2. 「管理 → カスタム定義」でイベントスコープのディメンション `operation`、`transaction_mode`、`screen_name` を同名のイベントパラメータに登録する。PM は測定 ID を Tech Lead に渡す。Tech Lead は承認したリリースの本番 Worker だけに公開変数 `GA4_MEASUREMENT_ID` を設定する。空欄が既定。発行先ホスト、ID 形式、利用者の同意がすべて揃ってから、タグを独立した sandbox フレームに読み込む。
-3. フレームは元ページの DOM、cookie、referrer を読めない。送信先は Google タグと GA 収集の指定ホストに限定し、設定とイベントに固定のページ URL・タイトル・referrer を渡す。自動 page_view と Google 広告機能を無効化し、計測を許可しても Google 用 cookie は保存しない。リロードやタブをまたぐユーザー数・セッション数の分析には使わない。
-4. 固定 preview の SHA は Cloudflare の version tag と Git で照合する。通常アクセスでは設定を On にしてもタグ取得と収集は0件。Playwright がブラウザ内でのみ空の ID を合成 ID に差し替える。タグ・収集先をインターセプトし、実データを GA に送らずに同じ UI を操作する。通常の CI はテスト用タグを使う。実タグは合成 ID 向けの gtag.js をローカルに保存し、下記の GA4_TAG_FILE を指定する。
-5. 本番配信後、Tech Lead は許可済みのブラウザで固定ページ名、同意前後、リロードと中断、成立1件をネットワークと GA4 の Realtime で照合する。DebugView を使う場合は管理下のテスト端末のデバッグモードでパラメータを確認する。通常の本番イベントに debug_mode を一律追加しない。集計への反映には24～48時間かかる場合がある。
+2. 「管理 → カスタム定義」でイベントスコープのディメンション `operation`、`transaction_mode`、`screen_name` を同名のイベントパラメータに登録する。PM は測定 ID を Tech Lead に渡す。Tech Lead は承認したリリースの本番 Worker だけに公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` を設定する。両方とも空欄が既定。隔離先にはアプリと cookie サイトが異なる、承認済みの専用 HTTPS オリジンが必要。専用オリジンで同版の /analytics/frame とその静的スクリプトを配信し、アプリの認証 cookie、リダイレクト、追加スクリプトがないことを確認する。専用オリジンの承認・配信までは両変数を空欄のままにする。発行先ホスト、ID 形式、隔離先、利用者の同意がすべて揃ってから、タグを独立した sandbox フレームに読み込む。
+3. フレームは元ページの DOM、cookie、referrer を読めない。送信先は Google タグと GA 収集の指定ホストに限定し、設定とイベントに固定のページ URL・タイトル・referrer を渡す。自動 page_view と Google 広告機能を無効化し、明示許可後にだけ analytics_storage を granted とし、広告関連の3項目は denied。Google タグの cookie は隔離先ホスト専用・セッション期限・Secure・SameSite=None・Partitioned。ブラウザ制限で保存や計測ができない場合は欠測となる。元ページの cookie や識別子を代用しない。
+4. 固定 preview の SHA は Cloudflare の version tag と Git で照合する。通常アクセスでは設定を On にしてもタグ取得と収集は0件。Playwright がブラウザ内でのみ空の ID と隔離先を合成 ID とテスト専用オリジンに差し替え、同じ固定版のフレーム応答をブラウザ内で供給する。タグ・収集先をインターセプトし、実データを GA に送らずに同じ UI を操作する。通常の CI はテスト用タグを使う。実タグは合成 ID 向けの gtag.js をローカルに保存し、下記の GA4_TAG_FILE を指定する。
+5. 本番配信後、Tech Lead は許可済みのブラウザで固定ページ名、同意前後、リロードと中断、成立1件をネットワークと GA4 の Realtime で照合する。DebugView を使う場合は管理下のテスト端末で Analytics を On にし、許可されたイベントのデバッグモードでパラメータを確認する。収集要求では analytics_storage 許可・ad_storage 拒否（現行の実タグでは gcs=G101）を照合する。通常の本番イベントに debug_mode を一律追加しない。集計への反映には24～48時間かかる場合がある。
 6. 「探索 → 自由形式」で行を operation、列を transaction_mode、指標を Event count にする。フィルタを event name = operation_complete とし、成立を集計する。取消は operation_cancel、開始は operation_start の別表で確認する。Events レポートと同じ期間・ストリームで合計を照合する。設定前の期間はカスタムディメンションで遡及集計できない。
 
 ```sh
@@ -44,3 +44,20 @@ BASE_URL=<固定previewのorigin> DEMO_PREVIEW_URL=<同じorigin> \
 ```
 
 Google 公式資料：[手動 pageview](https://developers.google.com/analytics/devguides/collection/ga4/views)、[タグ設定](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)、[拡張計測](https://support.google.com/analytics/answer/9216061)、[同意](https://developers.google.com/tag-platform/security/concepts/consent-mode)。
+
+## 現行リリースの切替と復帰
+
+Tech Lead はリリース用 PR が取り込まれたコミットを使う。LUS-74 の配信後、`wrangler deployments status --name luster-testnet --json` で配信中の version ID と比率を控える。`wrangler versions view` でその版の tag、公開変数、secret の名前、D1、静的資産と互換設定を比較用に保存する。secret の値は不要。
+
+`bun run deploy:dry` が生成した `dist/server/wrangler.json` を使う。`name=luster-testnet`、既存 INDEX_DB・ASSETS・抽選 program ID・料金設定が配信中の版と一致し、LUS-74 の bindings も含むことを照合する。承認済み隔離先と測定 ID は配信端末だけに設定する。以下は Tech Lead 用の手順。最初は upload に `--dry-run` を付け、公開変数を含むログをテスト成果物に転記しない。
+
+```sh
+bunx wrangler versions upload -c dist/server/wrangler.json --name luster-testnet \
+  --keep-vars --tag "$(git rev-parse HEAD)" \
+  --var "GA4_MEASUREMENT_ID:$GA4_MEASUREMENT_ID" --var "GA4_FRAME_ORIGIN:$GA4_FRAME_ORIGIN"
+bunx wrangler versions view "$candidate_version" --name luster-testnet --json
+bunx wrangler versions deploy "$candidate_version@100" --name luster-testnet
+bunx wrangler deployments status --name luster-testnet --json
+```
+
+アップロードした版の tag・bindings・互換設定を照合してから比率を切り替える。障害時は `wrangler versions deploy "$previous_version@100" --name luster-testnet` で直前の LUS-74 版に戻し、status で比率を確認する。復帰に D1 の巻き戻しや secret の再登録は不要。

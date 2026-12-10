@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -7,111 +6,14 @@ import { Keypair } from "@solana/web3.js"
 
 import { message } from "../src/i18n/messages"
 import { locales } from "../src/i18n/preferences"
+import { quote } from "../worker/quote"
+import { capture, fakeId } from "./analytics-capture"
 import { displayTest as test } from "./display-worker"
 import { injectWallet } from "./wallet"
 
 test.use({ tradeDemo: true })
-const fakeId = "G-ABCDEFGHIJ"
-const markers = [
-  "private@example.invalid",
-  "walletFixtureSecret",
-  "signatureFixtureSecret",
-  "campaignFixtureSecret",
-  "referrerFixtureSecret",
-  "titleFixtureSecret",
-]
 const dirty =
   "?lang=en&email=private%40example.invalid&wallet=walletFixtureSecret&utm_source=campaignFixtureSecret#signatureFixtureSecret"
-
-// Stand-in for the vendor only. All commands come from the built application's frame bootstrap.
-const stub = `const receive = args => {
- if(args[0] === "event") fetch("https://www.google-analytics.com/g/collect?en="+args[1], {
- method:"POST", body:JSON.stringify(args[2]), mode:"no-cors"
- })
-};
-window.dataLayer.forEach(receive);
-window.dataLayer.push = (...entries) => {entries.forEach(receive); return 0};`
-
-async function capture(page: Page, origin: string, id: string | null, real = false) {
-  const names: string[] = [],
-    operations: string[] = [],
-    tags: string[] = [],
-    leaks: string[] = [],
-    unexpected: string[] = []
-  await page.route("**/*", async (route) => {
-    const request = route.request(),
-      url = new URL(request.url())
-    if (url.origin === origin) {
-      if (
-        id !== null &&
-        request.isNavigationRequest() &&
-        ["/", "/profile", "/trade-demo"].includes(url.pathname)
-      ) {
-        const res = await route.fetch()
-        const html = await res.text()
-        const blank = '<meta name="luster-ga4" content=""/>'
-        expect(html).toContain(blank)
-        await route.fulfill({
-          response: res,
-          body: html.replace(blank, blank.replace('content=""', 'content="' + id + '"')),
-        })
-      } else await route.continue()
-      return
-    }
-    const headers = await request.allHeaders()
-    const body = request.postData() ?? ""
-    const wire = [url.href, JSON.stringify(headers), body]
-      .map((v) => {
-        try {
-          return decodeURIComponent(v)
-        } catch {
-          return v
-        }
-      })
-      .join(" ")
-    leaks.push(...markers.filter((m) => wire.includes(m)))
-    if (url.hostname === "www.googletagmanager.com" && url.pathname === "/gtag/js") {
-      tags.push(url.searchParams.get("id") ?? "")
-      if (headers.referer) leaks.push("tag referer")
-      await route.fulfill({
-        headers: { "Access-Control-Allow-Origin": "*" },
-        contentType: "application/javascript",
-        body: real ? readFileSync(process.env.GA4_TAG_FILE!, "utf8") : stub,
-      })
-    } else if (
-      ["www.google-analytics.com", "region1.google-analytics.com"].includes(url.hostname) &&
-      url.pathname === "/g/collect"
-    ) {
-      if (headers.referer) leaks.push("collect referer")
-      if (real) {
-        for (const line of body.split("\n")) {
-          const params = new URLSearchParams(url.search.slice(1) + "&" + line)
-          const name = params.get("en")
-          if (name) names.push(name)
-          if (
-            params.get("dl") &&
-            ![
-              "https://testnet.luster.finance/",
-              "https://testnet.luster.finance/profile",
-              "https://testnet.luster.finance/trade-demo",
-            ].includes(params.get("dl")!)
-          )
-            leaks.push("unexpected page location")
-        }
-      } else {
-        names.push(url.searchParams.get("en")!)
-        const data = JSON.parse(body)
-        if (data.operation)
-          operations.push([names.at(-1), data.operation, data.transaction_mode].join("/"))
-      }
-      await route.fulfill({ status: 204 })
-    } else {
-      unexpected.push(url.origin)
-      await route.abort()
-    }
-  })
-  return { names, operations, tags, leaks, unexpected }
-}
 
 async function list(page: Page) {
   await page.getByRole("button", { name: "List for sale" }).click()
@@ -135,11 +37,16 @@ for (const real of [false, true]) {
   test(`${real ? "real offline tag" : "isolated tag"} captures only consented demo actions and fixed pages`, async ({
     page,
     displayURL,
+    browserName,
   }) => {
     test.skip(
       real && !process.env.GA4_TAG_FILE,
       "Supply a local copy of gtag.js for the synthetic measurement ID",
     )
+    if (real && browserName === "chromium") {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send("Network.setCookieControls", { enableThirdPartyCookieRestriction: true })
+    }
     const cap = await capture(page, new URL(displayURL).origin, fakeId, real)
     await page
       .context()
@@ -161,17 +68,30 @@ for (const real of [false, true]) {
     await expect
       .poll(() => cap.names.filter((n) => n === "operation_complete").length, { timeout: 20000 })
       .toBe(2)
+    const frame = page
+      .frames()
+      .find((f) => f.url() === "https://luster-frame.invalid/analytics/frame")!
+    expect(
+      await frame.evaluate(() => {
+        let canReadParent = false
+        try {
+          canReadParent = Boolean(parent.document)
+        } catch {
+          /* Cross-origin. */
+        }
+        return [canReadParent, document.referrer, document.cookie.includes("luster_analytics")]
+      }),
+    ).toEqual([false, "", false])
     expect(cap.names.filter((n) => n === "operation_start")).toHaveLength(3)
     expect(cap.names.filter((n) => n === "page_view")).toHaveLength(1)
     expect(cap.names).not.toContain("operation_cancel")
-    if (!real)
-      expect(cap.operations).toEqual([
-        "operation_start/list/demo",
-        "operation_start/list/demo",
-        "operation_complete/list/demo",
-        "operation_start/buy/demo",
-        "operation_complete/buy/demo",
-      ])
+    expect(cap.operations).toEqual([
+      "operation_start/list/demo",
+      "operation_start/list/demo",
+      "operation_complete/list/demo",
+      "operation_start/buy/demo",
+      "operation_complete/buy/demo",
+    ])
     await page.reload()
     await expect(page.locator(".demo-history li")).toHaveCount(3)
     await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(2)
@@ -249,6 +169,11 @@ for (const width of [1440, 390, 360]) {
         on = page.getByRole("button", { name: t("On"), exact: true })
       await expect(off).toBeFocused()
       await expect(off).toBeInViewport()
+      await expect(off).toHaveCSS("background-color", "rgb(22, 20, 15)")
+      if (width === 390 && locale === "en" && process.env.ANALYTICS_SHOTS) {
+        await mkdir(process.env.ANALYTICS_SHOTS, { recursive: true })
+        await page.screenshot({ path: join(process.env.ANALYTICS_SHOTS, "off-entry-390.png") })
+      }
       await page.keyboard.press("Tab")
       await expect(on).toBeFocused()
       await page.keyboard.press("Space")
@@ -358,4 +283,124 @@ test("invalid ID, invalid choice and a blocked preference write stay off", async
       await page.close()
     }
   }
+})
+
+test("selected currency and Analytics pills retain ink and white text under the pointer", async ({
+  page,
+  displayURL,
+}) => {
+  await page.goto(displayURL + "/profile?lang=en")
+  await page.locator(".account button").waitFor()
+  await page.getByRole("button", { name: "Settings", exact: true }).click()
+  const settings = page.getByRole("group", { name: "Settings" })
+  const ink = "rgb(22, 20, 15)",
+    white = "rgb(255, 255, 255)"
+  const jpy = settings.getByRole("button", { name: "JPY", exact: true })
+  await jpy.click()
+  await jpy.hover()
+  const off = settings.getByRole("button", { name: "Off", exact: true }),
+    on = settings.getByRole("button", { name: "On", exact: true })
+  await expect.soft(jpy).toHaveCSS("background-color", ink, { timeout: 1000 })
+  await expect.soft(jpy).toHaveCSS("color", white)
+  await on.hover()
+  await expect(on).toHaveCSS("background-color", "rgb(246, 244, 238)")
+  for (const selected of [on, off]) {
+    await selected.click()
+    await selected.hover()
+    await expect.soft(selected).toHaveCSS("color", white)
+    await expect.soft(selected).toHaveCSS("background-color", ink, { timeout: 1000 })
+  }
+  if (process.env.ANALYTICS_SHOTS) {
+    await mkdir(process.env.ANALYTICS_SHOTS, { recursive: true })
+    await page.screenshot({ path: join(process.env.ANALYTICS_SHOTS, "off-hover.png") })
+  }
+})
+
+test("withdrawing despite a blocked cookie write stops both tabs through reload", async ({
+  page,
+  displayURL,
+}) => {
+  const context = page.context()
+  const other = await context.newPage()
+  const pages = [page, other]
+  const caps = await Promise.all(
+    pages.map((p) => capture(p, new URL(displayURL).origin, fakeId, !!process.env.GA4_TAG_FILE)),
+  )
+  const frame = (p: Page) => p.locator('iframe[title="Analytics"]')
+  const footer = (p: Page) => p.locator("#analytics-preferences")
+  await other.goto(displayURL + "/?lang=en")
+  await page.goto(displayURL + "/profile?lang=en")
+  await page.locator(".account button").first().waitFor()
+  await other.locator(".account button").first().waitFor()
+  await footer(page).click()
+  await page.getByRole("button", { name: "On", exact: true }).click()
+  for (const cap of caps) await expect.poll(() => cap.names.includes("page_view")).toBe(true)
+  await page.evaluate(() => {
+    Object.defineProperty(document, "cookie", {
+      get: () => Reflect.get(Document.prototype, "cookie", document),
+      set: () => {},
+    })
+  })
+  await page.getByRole("button", { name: "Off", exact: true }).click()
+  for (const p of pages) await expect(frame(p)).toHaveCount(0, { timeout: 4000 })
+  const previous = caps.map((cap) => ({ names: [...cap.names], tags: [...cap.tags] }))
+  await other.locator(".prize[data-design=owl]").click()
+  await expect(other.locator("dialog.sheet.wide")).toBeVisible()
+  for (const p of pages) {
+    await p.reload()
+    await p.locator(".account button").first().waitFor()
+    await expect(footer(p)).toHaveText("Analytics: Off")
+    await expect(frame(p)).toHaveCount(0)
+  }
+  expect(caps.map((cap) => ({ names: cap.names, tags: cap.tags }))).toEqual(previous)
+  await footer(page).click()
+  await page.getByRole("button", { name: "On", exact: true }).click()
+  for (const [index, cap] of caps.entries())
+    await expect.poll(() => cap.tags.length).toBe(previous[index].tags.length + 1)
+  expect(caps.flatMap((cap) => [...cap.leaks, ...cap.unexpected])).toEqual([])
+})
+
+test("guest ticket shows a quote, a quote-only token and a retry after an unavailable quote", async ({
+  page,
+  displayURL,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text())
+  })
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON()?.id,
+        result: { context: { slot: 1 }, value: null },
+      },
+    }),
+  )
+  let unavailable = false
+  await page.route("**/api/pay/quote", async (route) => {
+    if (unavailable)
+      return route.fulfill({ status: 503, json: { error: "Quote temporarily unavailable." } })
+    return route.fulfill({
+      json: await quote({ COINGECKO_PLAN: "mock" }, route.request().postDataJSON()),
+    })
+  })
+  await page.goto(displayURL + "/?pay=1&lang=en")
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.locator(".pay-amount")).toContainText("SOL")
+  await dialog.locator("input[value=jup]").check({ force: true })
+  await expect(dialog.locator(".pay-amount")).toContainText("JUP")
+  expect(errors).toEqual([])
+  unavailable = true
+  const failure = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/pay/quote" && r.status() === 503,
+  )
+  await dialog.locator("input[value=usdc]").check({ force: true })
+  await failure
+  await expect(dialog.locator(".quote[role=alert]")).toContainText("Quote temporarily unavailable.")
+  unavailable = false
+  await dialog.getByRole("button", { name: "Quote again" }).click()
+  await expect(dialog.locator(".pay-amount")).toContainText("USDC")
+  expect(errors.filter((e) => !e.includes("503"))).toEqual([])
 })

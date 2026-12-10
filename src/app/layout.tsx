@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { headers } from "next/headers"
 import type { ReactNode } from "react"
 
-import { validId } from "../analytics/events"
+import { isolatedOrigin, validId } from "../analytics/events"
 import { AnalyticsConsent } from "../analytics/screen"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
@@ -20,8 +20,11 @@ export const metadata = {
 }
 export const viewport = { viewportFit: "cover", themeColor: "#f6f4ee" }
 export default async function Layout({ children }: { children: ReactNode }) {
+  const frameOrigin = isolatedOrigin(env.GA4_FRAME_ORIGIN)
   const id =
-    (await headers()).get("host") === "testnet.luster.finance" && validId(env.GA4_MEASUREMENT_ID)
+    (await headers()).get("host") === "testnet.luster.finance" &&
+    frameOrigin &&
+    validId(env.GA4_MEASUREMENT_ID)
       ? env.GA4_MEASUREMENT_ID
       : ""
   const d = await requestDisplay()
@@ -34,7 +37,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
       data-rates={JSON.stringify(d.rates)}
     >
       <head>
-        <meta name="luster-ga4" content={id} />
+        <meta name="luster-ga4" content={id} data-frame={id ? frameOrigin : ""} />
         <link
           rel="preload"
           href="/fonts/Newsreader-latin.woff2"

@@ -536,7 +536,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .pref-panel .pref-currencies { margin-top: 16px; display: flex; gap: 4px }
 .pref-currencies button { flex: 1; height: 36px; padding: 0 }
 .pref-currencies button:disabled { color: var(--secondary); opacity: .55; cursor: default }
-.pref-currencies button[aria-pressed=true] { background: var(--primary); color: var(--on-primary) }
+.pref-panel .pref-currencies button[aria-pressed=true] { background: var(--primary); color: var(--on-primary) }
 .pref-panel .pref-analytics { margin-top: 16px; border-top: 1px solid var(--outline); padding-top: 12px }
 .pref-analytics legend { float: left; width: 100% }
 .pref-analytics p { clear: both; font: 400 13px/1.5 var(--sans); color: var(--secondary) }

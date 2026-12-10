@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { payload, validId } from "../src/analytics/events"
+import { isolatedOrigin, payload, validId } from "../src/analytics/events"
 
 describe("GA4 wire contract", () => {
   test("accepts only a web measurement ID", () => {
@@ -131,4 +131,19 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
       else Reflect.deleteProperty(globalThis, key)
     }
   }
+})
+
+test("the isolated tag origin must be an exact HTTPS origin outside the application cookie site", () => {
+  expect(isolatedOrigin("https://tag.example")).toBe("https://tag.example")
+  for (const value of [
+    undefined,
+    "",
+    "http://tag.example",
+    "https://tag.example/?id=x",
+    "https://testnet.luster.finance",
+    "https://luster.finance",
+    "https://sub.luster.finance.",
+    "https://user@tag.example",
+  ])
+    expect(isolatedOrigin(value)).toBeNull()
 })

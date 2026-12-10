@@ -56,4 +56,4 @@ Worker とブラウザは pool の root と公開 JSON 100件から得た root �
 
 [各資産の対応表](inventory-metadata.csv) に Devnet の記録と新しい公開先の SHA-256 を記載する。ビルド時に同梱の固定アーカイブを展開し、既発行 NFT の URI から元の JSON、コレクション、参照画像を同じホストで返す。配信時の外部取得はない。
 
-Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。

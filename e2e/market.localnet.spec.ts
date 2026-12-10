@@ -32,6 +32,7 @@ import { split } from "../src/market/fees.ts"
 import type { ActivityKind, WalletMarket } from "../src/market/types"
 import { tokens } from "../src/pay/tokens.ts"
 import { decodeAsset } from "../worker/inventory/decode.ts"
+import { captureLocalOperation } from "./analytics-capture"
 import { loadShifts } from "./shifts.ts"
 import { injectWallet } from "./wallet.ts"
 
@@ -354,6 +355,7 @@ test("two tabs keep one offer signature and both show its original receipt on re
   const context = await browser.newContext()
   const first = await context.newPage()
   const other = await context.newPage()
+  const captures = await Promise.all([first, other].map((p) => captureLocalOperation(p, state.rpc)))
   const signing = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   let signatures = 0
@@ -414,6 +416,11 @@ test("two tabs keep one offer signature and both show its original receipt on re
     const { offers } = await (await first.request.get("/api/market/coins/" + serial)).json()
     expect(offers).toHaveLength(1)
     expect(signatures).toBe(1)
+    await expect
+      .poll(() =>
+        captures.flatMap((c) => c.operations).filter((op) => op.startsWith("operation_complete")),
+      )
+      .toEqual(["operation_complete/offer/on_chain"])
     await submit(
       buyer,
       await client().cancelOffer(buyer.publicKey, buyer.publicKey, BigInt(offers[0].nonce)),
@@ -745,6 +752,8 @@ test("an offer is made, reaches the holder live and is accepted", async () => {
 
 test("a listing is repriced and delisted, and an offer is cancelled with a full refund", async () => {
   const third = state.wallets.seller.serials[2]
+  const sellerHits = await captureLocalOperation(sellerPage, state.rpc)
+  const buyerHits = await captureLocalOperation(buyerPage, state.rpc)
   const sheet = await openCoin(sellerPage, third)
   await sheet.getByRole("button", { name: "List for sale" }).click()
   let dialog = trade(sellerPage, "List for sale")
@@ -787,6 +796,19 @@ test("a listing is repriced and delisted, and an offer is cancelled with a full 
     "Offer cancelled",
     seller.publicKey.toBase58(),
   )
+  await expect
+    .poll(() =>
+      [...sellerHits.operations, ...buyerHits.operations].filter(
+        (op) => !op.startsWith("operation_start"),
+      ),
+    )
+    .toEqual([
+      "operation_complete/list/on_chain",
+      "operation_complete/reprice/on_chain",
+      "operation_cancel/delist/on_chain",
+      "operation_complete/offer/on_chain",
+      "operation_cancel/cancel/on_chain",
+    ])
   expect(cancelled.changes[offer.address]).toBe(-200_000_000 - offer.rent)
   expect(cancelled.changes[buyer.publicKey.toBase58()]).toBe(
     200_000_000 + offer.rent - cancelled.fee,
@@ -1019,6 +1041,7 @@ test("a rejected signature sends nothing and says so", async ({ browser }) => {
       throw new Error("User rejected the request")
     },
   })
+  const cap = await captureLocalOperation(page, state.rpc)
   const sheet = await openCoin(page, fourth)
   await sheet.getByRole("button", { name: "List for sale" }).click()
   const dialog = trade(page, "List for sale")
@@ -1027,6 +1050,7 @@ test("a rejected signature sends nothing and says so", async ({ browser }) => {
   await expect(dialog.getByRole("status")).toContainText("Signature cancelled. Nothing was sent.")
   await expect(dialog.getByRole("button", { name: "List for 2 SOL" })).toBeEnabled()
   expect(await owner(fourth)).toBe(state.wallets.seller.address)
+  expect(cap.operations).toEqual(["operation_start/list/on_chain"])
   await context.close()
 })
 

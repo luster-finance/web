@@ -38,3 +38,21 @@ export function payload(name: string, raw: Record<string, unknown>): Record<stri
   if (clean.transaction_mode === "demo" && !["buy", "list"].includes(clean.operation)) return null
   return clean
 }
+
+// Only a configured HTTPS origin on a separate cookie site can host the Google tag.
+export function isolatedOrigin(value: unknown): string | null {
+  if (typeof value !== "string" || !value.startsWith("https://")) return null
+  try {
+    const url = new URL(value)
+    if (
+      url.origin !== value ||
+      url.hostname.endsWith(".") ||
+      url.hostname === "luster.finance" ||
+      url.hostname.endsWith(".luster.finance")
+    )
+      return null
+    return url.origin
+  } catch {
+    return null
+  }
+}

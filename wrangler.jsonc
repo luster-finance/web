@@ -38,6 +38,7 @@
     // Without INDEXER_URL the site reads the D1 index and has no live feed. See docs/TECHNOLOGY.md.
     "MARKETPLACE_ENABLED": "false",
   },
+  "r2_buckets": [{ "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" }],
   "d1_databases": [
     {
       "binding": "INDEX_DB",

@@ -55,3 +55,28 @@ IDL と quote・ORAO・抽選のハッシュ形式は [contracts の固定コミ
 Worker とブラウザは pool の root と公開 JSON 100件から得た root を照合する。一致しない場合、インデックスはスナップショットを確定できず、ウォレットは抽選に署名できない。D1 は新しいテーブルにチェーンから再構築する。既存の D1 とブラウザ保存データには削除処理を行わない。保存済み抽選の再開には同じプール・契約の組み合わせが必要。
 
 [各資産の対応表](inventory-metadata.csv) に Devnet の記録と新しい公開先の SHA-256 を記載する。ビルド時に同梱の固定アーカイブを展開し、既発行 NFT の URI から元の JSON、コレクション、参照画像を同じホストで返す。配信時の外部取得はない。
+
+## ブラウザ例外の調査
+
+vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。
+
+例外は型・捕捉経路・位置で識別する。任意のメッセージ、DOM の文字列、フォーム値、ウォレット、HTTP ヘッダー・本文は収集しない。操作履歴はクリック、ページ遷移、同一オリジンの fetch・XHR の直近 30 件。既知のパスだけを残し、収集リクエストは除く。Worker は同じ許可リストを再適用し、1 回の POST を 32 KiB・1 イベント・16 フレームに制限する。R2 の参照は最大 4 オブジェクト、各 2 MiB まで。
+
+### ビルドと保持期間
+
+Vite の client ビルドごとに UUID を生成する。SDK と `.wrangler/client-errors/build.json` が同じ UUID を持つ。ビルドプラグインは各 JS の hidden map からソース本文を省き、公開出力に書く前に map を `.wrangler/client-errors/<release>/` に取り出す。Cloudflare の assetsignore でも map を除外する。
+
+`wrangler.jsonc` の `CLIENT_ERROR_MAPS` は非公開の R2 に接続する。キーは `client-errors/<release>/_next/static/chunks/<hash>.js.map`。保持期間はアップロードから **30 日**。専用バケットの管理者がカスタムドメインと r2.dev 公開を無効にし、初回に次のルールを追加する。ルールは R2 のバケット設定に保存される。[Cloudflare のライフサイクル仕様](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)
+
+```sh
+bunx wrangler r2 bucket lifecycle add luster-client-sourcemaps expire-client-errors client-errors/ --expire-days 30
+bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
+```
+
+本番の `bun run deploy` はビルド、全 map の登録、Worker の配信を順に行う。固定プレビューや手動のバージョン配信でも、同一ビルドで `bun run maps:upload --remote` が成功してから既存のプレビュー用設定で `wrangler versions upload` を実行する。途中でビルドし直すと release が変わる。失敗時は同じ成果物で登録を再実行できる。`bun run deploy:dry` はリモートに書き込まない。
+
+### 確認
+
+`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。Cloudflare の Version URL は Workers Logs の対象外。固定 URL でブラウザ送信を確認した後、同じ version ID を配信する専用プレビュー Worker の通常 URL でも実行する。そちらの React 境界の TypeError の ID を Workers Logs で引き、`src/i18n/switcher.tsx` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。[Cloudflare の Version URL の制限](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#limitations)
+
+マージ後は配信担当者が、本番に配信したバージョンと release を記録し、Market と Profile の本文・コンソール・ネットワークを確認する。本番で自然発生した最初のイベントの ID・復元位置・操作順序を Logs と照合する。合成例外による検証は固定プレビューで実行できる。

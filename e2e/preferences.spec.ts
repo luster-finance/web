@@ -196,6 +196,7 @@ displayTest.describe("ECB outage", () => {
       await page.context().addCookies([{ name: "luster_currency", value: "EUR", url: displayURL }])
       await page.goto(displayURL + "/?lang=en")
       await expect(page.locator("#ticket-price")).toHaveText("¥500")
+      await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeEnabled()
       await page.locator(".pref-trigger").click()
       const picker = page.locator("#pref-panel")
       await expect(picker.getByRole("button", { name: "JPY", exact: true })).toBeEnabled()

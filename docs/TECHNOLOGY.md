@@ -28,3 +28,14 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨は個別の cookie、Cloudflare の国、国が不明ならブラウザの地域、USD の順。JPY・CNY・KRW は日本・中国・韓国、EUR はユーロ圏に対応する。
 
 表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。`/pay` のチケット原価、CoinGecko のトークン価格と流動性チェック、署名・送信額は従来の円建て決済経路で決まる。
+
+## Pull Request の自動レビュー
+
+Pullfrog App は PR の作成時と push 時に [pullfrog.yml](../.github/workflows/pullfrog.yml) を `workflow_dispatch` で起動する。Actions の実行名は、作成時が `Review #<PR 番号>`、push 時が `Review new commits on #<PR 番号>` で始まる。実行のブランチは PR のブランチではなく `main` になるため、実行名の PR 番号で探す。
+
+```sh
+gh run list --workflow pullfrog.yml --limit 10
+gh run view <run ID> --log | grep -E '» (model|push):|select_mode|no_review_needed'
+```
+
+ログの `» model:` と `» push:` が実際に使ったモデルと push 権限、`select_mode` がレビューの種類を示す（push 時は `IncrementalReview`）。push 時の差分が言い換えなど実質のない変更だと判断された場合は、実行が成功してもレビューは投稿されない。

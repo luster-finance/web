@@ -188,8 +188,6 @@ button.pull:hover { border-color: var(--primary) }
 .prize-floor { position: absolute; top: 11px; right: 10px; padding: 0 8px; border-radius: var(--r-full); background: var(--primary); color: var(--on-primary); font: 400 11px/20px var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
 .prize-floor b { font-weight: 500 }
 @media (max-width: 479px) {
-  .wallet-card { flex-direction: column; align-items: flex-start; justify-content: center; flex-wrap: nowrap }
-  .wallet-card > .sk-pill { height: 48px }
   .prize-floor { right: 6px; padding: 2px 4px; font-size: 10px; line-height: 13px; border-radius: var(--r-sm) }
   .prize:has(.prize-floor) > .tier-label { gap: 4px }
 }
@@ -487,6 +485,8 @@ select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(-
   .brand .mark { display: block }
   .network { display: none }
   .bar { gap: 12px }
+  .wallet-card { flex-direction: column; align-items: flex-start; justify-content: center; flex-wrap: nowrap }
+  .wallet-card > .sk-pill { height: 48px }
   .ticker-label { display: none }
   .tabs label { padding: 8px 12px }
 }

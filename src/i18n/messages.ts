@@ -640,6 +640,11 @@ const messages = {
   "All drawn": ["抽選終了", "已抽完", "추첨 종료"],
   "Pay with a token": ["トークンで支払う", "用代币支付", "토큰으로 결제"],
   "Token to pay with": ["支払うトークン", "支付代币", "결제 토큰"],
+  "To pay, open a wallet that supports {1} (Phantom, Solflare, Backpack…) in this browser.": [
+    "支払うには、このブラウザで{1}対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。",
+    "如需支付，请在此浏览器中打开支持 {1} 的钱包，例如 Phantom、Solflare 或 Backpack。",
+    "결제하려면 이 브라우저에서 Phantom, Solflare, Backpack 등 {1}을 지원하는 지갑을 열어 주세요.",
+  ],
   "Try again": ["再試行", "重试", "다시 시도"],
   "Valid for": ["有効期間", "有效期", "유효 기간"],
   "Draw result": ["抽選結果", "抽取结果", "추첨 결과"],

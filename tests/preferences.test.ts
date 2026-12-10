@@ -53,3 +53,11 @@ test("the liquidity verdict and chart change use their own translations", () => 
   )
   expect(message("+5% in 30d", "ja")).toBe(message("30d", "ja") + "間で +5%")
 })
+
+test("the payment sheet translates the complete wallet hint in Japanese", () => {
+  const hint =
+    "To pay, open a wallet that supports Solana Devnet (Phantom, Solflare, Backpack…) in this browser."
+  expect(message(hint, "ja")).toBe(
+    "支払うには、このブラウザでSolana Devnet対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。",
+  )
+})

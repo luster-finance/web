@@ -24,13 +24,16 @@ interface Spec {
   /** Asks for a price. Without it the dialog trades at `price`. */
   amount?: { label: string; initial?: string; hint?: string }
   price?: bigint
-  /** Choices of validity in days; the first is preselected. */
-  days?: number[]
+  /** Choices of validity in days, shortest first, and the one preselected. */
+  days?: { choices: number[]; initial: number }
+  /** Withdrawals stay possible while the market is paused. */
+  whilePaused?: boolean
   note?: string
   lines: (price: bigint, terms: Terms) => Line[]
   total: (price: bigint, terms: Terms) => { label: string; value: bigint }
   cta: (price: bigint | null) => string
-  action: (price: bigint, days: number) => TradeAction
+  /** `proceeds` is what the dialog shows the seller for `price`; sellers' actions carry it on chain as is. */
+  action: (price: bigint, days: number, proceeds: bigint) => TradeAction
   done: (price: bigint) => string
 }
 
@@ -60,11 +63,14 @@ function costs(price: bigint, terms: Terms, minus = true) {
 
 function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   const coin = coinOf(view.serial)
+  // "Greyhaven Dragon Rider #69": the name may be cut on a narrow dialog, the serial never is.
+  const [name, serial] = coin.name.split(/ (?=#\d+$)/)
   const lib = import("../market/trade.ts")
   let terms: Terms | null = null
-  let days = spec.days?.[0] ?? 0
+  let days = spec.days?.initial ?? 0
   let busy = false
-  let failed: string | null = null
+  let failed = false
+  let notice: { text: string; tone: string } | null = null
 
   const input = spec.amount
     ? h("input", {
@@ -76,7 +82,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         ariaLabel: spec.amount.label,
       })
     : null
-  const dayChips = (spec.days ?? []).map((d) =>
+  const dayChips = (spec.days?.choices ?? []).map((d) =>
     h(
       "button",
       {
@@ -91,6 +97,7 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
   const lines = h("dl", { className: "trade-lines" })
   const total = h("p", { className: "trade-total" })
   const button = h("button", { type: "submit", className: "btn btn-primary btn-draw" })
+  // One line of fixed minimum height above the button: the note about this action, or what just went wrong.
   const status = h("div", { className: "trade-status", role: "status" })
   const form = h(
     "form",
@@ -99,7 +106,17 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
       "header",
       { className: "trade-head" },
       thumb(view.serial, 48),
-      h("div", {}, h("p", { className: "trade-kicker" }, spec.kicker), h("h2", {}, coin.name)),
+      h(
+        "div",
+        {},
+        h("p", { className: "trade-kicker" }, spec.kicker),
+        h(
+          "h2",
+          {},
+          h("span", { className: "trade-name" }, name),
+          serial ? h("span", {}, serial) : "",
+        ),
+      ),
     ),
     input
       ? h(
@@ -120,16 +137,17 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
       : "",
     lines,
     total,
-    spec.note ? h("p", { className: "fine" }, spec.note) : "",
-    button,
     status,
+    button,
   )
 
   const price = () => spec.price ?? (input ? parseSol(input.value) : null)
   function pick(next: number) {
     if (busy) return
     days = next
-    dayChips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(spec.days![i] === days)))
+    dayChips.forEach((chip, i) =>
+      chip.setAttribute("aria-pressed", String(spec.days!.choices[i] === days)),
+    )
   }
   const row = (line: Line | { label: string; value: null }) =>
     h(
@@ -150,8 +168,12 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     // valid price is typed, the rows keep their place as placeholders.
     if (terms && p) {
       const t = spec.total(p, terms)
+      const text = amount(t.value)
       lines.replaceChildren(...spec.lines(p, terms).map(row))
-      total.replaceChildren(h("span", {}, t.label), h("b", {}, amount(t.value)))
+      total.replaceChildren(
+        h("span", {}, t.label),
+        h("b", { className: text.length > 14 ? "long" : "" }, text),
+      )
     } else {
       lines.replaceChildren(row({ label: "Marketplace fee", value: null }))
       total.replaceChildren(
@@ -159,22 +181,26 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         h("b", { className: terms ? "muted-total" : "sk" }, terms ? "—" : "0.0000 SOL"),
       )
     }
+    status.replaceChildren(
+      notice
+        ? h(
+            "p",
+            {
+              className: "notice " + notice.tone,
+              role: notice.tone === "error" ? "alert" : undefined,
+            },
+            notice.text,
+          )
+        : spec.note
+          ? h("p", { className: "fine" }, spec.note)
+          : "",
+    )
     button.disabled = busy || !terms || !p
     button.classList.toggle("loading", busy)
     if (!busy) button.replaceChildren(failed ? "Try again" : spec.cta(p))
     if (input) input.disabled = busy
     for (const chip of dayChips) chip.disabled = busy
   }
-  const say = (text: string, tone = "") =>
-    status.replaceChildren(
-      text
-        ? h(
-            "p",
-            { className: "notice " + tone, role: tone === "error" ? "alert" : undefined },
-            text,
-          )
-        : "",
-    )
 
   input?.addEventListener("input", () => {
     // Digits and one decimal point only; the breakdown follows every keystroke.
@@ -186,18 +212,25 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     event.preventDefault()
     const p = price()
     if (busy || !terms || !p) return
+    // What the seller is looking at right now is what goes on chain as their minimum.
+    const proceeds = split(p, terms.feeBps, terms.royalties).proceeds
     busy = true
-    failed = null
-    say("")
+    failed = false
+    notice = null
     paint()
-    const { trade, explain } = await lib
+    const { trade, explain, TermsChanged } = await lib
     try {
-      const signature = await trade(spec.action(p, days), view.policy, view.wallet, (stage) => {
-        button.replaceChildren(
-          h("span", { className: "spinner", ariaHidden: "true" }),
-          STAGES[stage],
-        )
-      })
+      const signature = await trade(
+        spec.action(p, days, proceeds),
+        view.policy,
+        view.wallet,
+        (stage) => {
+          button.replaceChildren(
+            h("span", { className: "spinner", ariaHidden: "true" }),
+            STAGES[stage],
+          )
+        },
+      )
       sheet.body.replaceChildren(
         h(
           "div",
@@ -221,9 +254,12 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     } catch (error) {
       console.error(error)
       const reason = explain(error)
-      failed = reason.cancelled ? null : reason.text
+      // The fee or royalty moved: show the new breakdown and wait for the seller to confirm it. Nothing was signed.
+      const changed = error instanceof TermsChanged
+      if (changed) terms = await (await lib).terms(view.policy, asset).catch(() => terms)
+      failed = !reason.cancelled && !changed
       busy = false
-      say(reason.text, reason.cancelled ? "" : "error")
+      notice = { text: reason.text, tone: reason.cancelled ? "" : changed ? "warn" : "error" }
       paint()
     }
   })
@@ -236,13 +272,17 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     .then((m) => m.terms(view.policy, asset))
     .then((t) => {
       terms = t
-      if (t.paused && !["Delist", "Cancel offer"].includes(spec.kicker))
-        say("Trading is paused. Listings and offers can still be withdrawn.", "warn")
+      if (t.paused && !spec.whilePaused)
+        notice = {
+          text: "Trading is paused. Listings and offers can still be withdrawn.",
+          tone: "warn",
+        }
       paint()
     })
     .catch(async (error: unknown) => {
       console.error(error)
-      say((await lib).explain(error).text, "error")
+      notice = { text: (await lib).explain(error).text, tone: "error" }
+      paint()
     })
 }
 
@@ -271,18 +311,18 @@ export function openList(view: TradeView, asset: string, existing?: ListingView 
   tradeDialog(view, asset, {
     kicker: existing ? "Edit price" : "List for sale",
     amount: { label: "Price", initial: existing ? sol(existing.price).replaceAll(",", "") : "" },
-    days: [30, 7, 90],
+    days: { choices: [7, 30, 90], initial: 30 },
     lines: (price, terms) => costs(price, terms).lines,
     total: (price, terms) => ({ label: "You receive", value: costs(price, terms).split.proceeds }),
     note: existing
       ? "The new price and validity replace the old ones. The coin stays in escrow."
-      : "The coin moves into escrow until it sells, you delist it or the listing expires.",
+      : "The coin stays in escrow until it sells or you delist it, also after the listing expires.",
     cta: (price) =>
       price ? `${existing ? "Update to" : "List for"} ${amount(price)}` : "Enter a price",
-    action: (price, days) =>
+    action: (price, days, minProceeds) =>
       existing
-        ? { kind: "reprice", listing: existing, price, days }
-        : { kind: "list", asset, price, days },
+        ? { kind: "reprice", listing: existing, price, minProceeds, days }
+        : { kind: "list", asset, price, minProceeds, days },
     done: (price) => `${existing ? "Price updated to" : "Listed for"} ${amount(price)}`,
   })
 }
@@ -291,7 +331,10 @@ export function openDelist(view: TradeView, listing: ListingView) {
   tradeDialog(view, listing.asset, {
     kicker: "Delist",
     price: BigInt(listing.price),
-    lines: (price) => [{ label: "Listed at", value: amount(price) }],
+    whilePaused: true,
+    lines: (price) => [
+      { label: listing.expired ? "Expired at" : "Listed at", value: amount(price) },
+    ],
     total: () => ({ label: "You pay", value: 0n }),
     note: "The coin returns to your wallet, together with the listing's rent.",
     cta: () => "Delist and return the coin",
@@ -305,12 +348,12 @@ export function openOffer(view: TradeView, asset: string, listing?: ListingView 
     kicker: "Make offer",
     amount: {
       label: "Your offer",
-      hint: listing ? `Listed at ${amount(BigInt(listing.price))}` : undefined,
+      hint: listing && !listing.expired ? `Listed at ${amount(BigInt(listing.price))}` : undefined,
     },
-    days: [7, 1, 30],
+    days: { choices: [1, 7, 30], initial: 7 },
     lines: () => [],
     total: (price) => ({ label: "Held in escrow", value: price }),
-    note: "Your SOL waits in escrow until the holder accepts. Cancel any time for a full refund; it also returns when the offer expires.",
+    note: "Your SOL stays in escrow until the holder accepts or you cancel. Cancelling refunds it in full, also after the offer expires.",
     cta: (price) => (price ? `Offer ${amount(price)}` : "Enter an amount"),
     action: (price, days) => ({ kind: "offer", asset, price, days }),
     done: (price) => `Offer of ${amount(price)} placed`,
@@ -321,8 +364,10 @@ export function openCancel(view: TradeView, offer: OfferView) {
   tradeDialog(view, offer.asset, {
     kicker: "Cancel offer",
     price: BigInt(offer.price),
+    whilePaused: true,
     lines: () => [],
     total: (price) => ({ label: "Returns to you", value: price }),
+    note: offer.expired ? "This offer expired. Cancelling it returns the SOL." : undefined,
     cta: () => "Cancel offer and refund",
     action: () => ({ kind: "cancel", offer }),
     done: (price) => `Offer cancelled. ${amount(price)} refunded`,
@@ -343,7 +388,7 @@ export function openAccept(view: TradeView, offer: OfferView, listing: ListingVi
       ? "Your listing closes and the coin goes to the bidder in the same transaction."
       : "The coin goes to the bidder and the SOL to your wallet in one transaction.",
     cta: () => `Accept ${amount(BigInt(offer.price))}`,
-    action: () => ({ kind: "accept", offer, listing }),
+    action: (_price, _days, minProceeds) => ({ kind: "accept", offer, minProceeds, listing }),
     done: (price) => `Sold for ${amount(price)}`,
   })
 }

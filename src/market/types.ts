@@ -18,6 +18,8 @@ export interface ListingView {
   minProceeds: string
   /** Unix seconds, exclusive. */
   expiry: number
+  /** Past its expiry. The coin stays in escrow until someone delists it. */
+  expired: boolean
 }
 export interface OfferView {
   order: string
@@ -27,6 +29,8 @@ export interface OfferView {
   price: string
   expiry: number
   nonce: string
+  /** Past its expiry. The SOL stays in escrow until someone cancels the offer. */
+  expired: boolean
 }
 export interface SaleView {
   id: string
@@ -69,6 +73,7 @@ export interface MarketOverview {
 export interface CoinMarket {
   cursor: number
   policy: MarketPolicy | null
+  /** The listing that escrows this coin, including one that is paused or expired and waits to be delisted. */
   listing: ListingView | null
   /** Open offers for this coin, highest first. */
   offers: OfferView[]
@@ -80,8 +85,9 @@ export interface CoinMarket {
 export interface WalletMarket {
   cursor: number
   policy: MarketPolicy | null
+  /** Every listing of this wallet that still escrows a coin: open, paused or expired. */
   listings: ListingView[]
-  /** Offers this wallet made. */
+  /** Every offer of this wallet that still escrows SOL: open, paused or expired. */
   made: OfferView[]
   /** Open offers on coins this wallet holds or has listed. */
   received: OfferView[]

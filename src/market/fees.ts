@@ -69,4 +69,23 @@ export function solShort(lamports: bigint | string): string {
   if (value > 0n && value < 100_000n) return "<0.0001"
   return sol(value - (value % 100_000n))
 }
+/** For a chip on a card: "0.25", "12.5", "123", "12.3K", "4.5M". Rounded down, never more than five characters. */
+export function solCompact(lamports: bigint | string): string {
+  const value = BigInt(lamports)
+  if (value > 0n && value < 100_000n) return "<0.0001"
+  const whole = value / LAMPORTS_PER_SOL
+  // Digits kept after the point shrink as the number grows.
+  const cut = (unit: bigint, places: number) => {
+    const scaled = (value * 10n ** BigInt(places)) / unit
+    const text = scaled.toString().padStart(places + 1, "0")
+    const head = text.slice(0, text.length - places)
+    const tail = text.slice(text.length - places).replace(/0+$/, "")
+    return tail ? `${head}.${tail}` : head
+  }
+  if (whole < 1n) return cut(LAMPORTS_PER_SOL, 4)
+  if (whole < 100n) return cut(LAMPORTS_PER_SOL, 2)
+  if (whole < 1000n) return cut(LAMPORTS_PER_SOL, 0)
+  if (whole < 1_000_000n) return cut(LAMPORTS_PER_SOL * 1000n, whole < 100_000n ? 1 : 0) + "K"
+  return cut(LAMPORTS_PER_SOL * 1_000_000n, whole < 100_000_000n ? 1 : 0) + "M"
+}
 export const bps = (value: number) => `${+(value / 100).toFixed(2)}%`

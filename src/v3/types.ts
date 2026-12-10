@@ -27,6 +27,15 @@ export interface IndexStatus {
   pool: { pending: number; availableSerials: number[] } | null
   /** Present when the Luster indexer answers: the cursor to open the live feed at, and whether trading is on. */
   live?: { cursor: number; trading: boolean }
+  /** With `live`, on inventory answers: what the pool's machine publishes about odds and values. */
+  machine?: Machine
+}
+export interface Machine {
+  /** The ticket price and its currency. Declared values are in the same mint. Null when the pool sets none. */
+  ticket: { mint: string; amount: string } | null
+  decimals: number | null
+  tiers: { id: string; weight: number; remaining: number; numerator: number; denominator: number }[]
+  prizes: { serial: number; tier: string; declared: string | null }[]
 }
 export interface Counts {
   size: number

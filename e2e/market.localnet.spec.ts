@@ -41,6 +41,7 @@ const state: {
   marketProgram: string
   collection: string
   treasury: string
+  admin: number[]
   feeBps: number
   wallets: { seller: Wallet; buyer: Wallet }
 } = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : null
@@ -89,6 +90,50 @@ async function openCoin(page: Page, serial: number) {
   return sheet
 }
 
+// Chain-side helpers: the admin changes the market's policy, and wallets place orders without the page.
+const client = () => marketplace(connection, new PublicKey(state.marketProgram))
+const coinAt = (index: number) => ({
+  asset: new PublicKey(state.wallets.seller.assets[index]),
+  collection: new PublicKey(state.collection),
+})
+const submit = (signer: Keypair, ...instructions: Parameters<Transaction["add"]>) =>
+  sendAndConfirmTransaction(
+    connection,
+    new Transaction().add(
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+      ...instructions,
+    ),
+    [signer],
+    { commitment: "confirmed" },
+  )
+async function policy(change: { feeBps?: number; paused?: boolean }) {
+  const admin = Keypair.fromSecretKey(Uint8Array.from(state.admin))
+  await submit(
+    admin,
+    await client().configure(admin.publicKey, {
+      admin: admin.publicKey,
+      treasury: new PublicKey(state.treasury),
+      feeBps: state.feeBps,
+      paused: false,
+      paymentMints: [],
+      ...change,
+    }),
+  )
+}
+/** The validator's clock, which is what the program compares expiries with. */
+const chainTime = async () =>
+  Number(
+    (await connection.getAccountInfo(
+      new PublicKey("SysvarC1ock11111111111111111111111111111111"),
+    ))!.data.readBigInt64LE(32),
+  )
+async function profile(page: Page, tab: "Listings" | "Offers") {
+  await page.goto("/profile?signer=injected")
+  await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
+  await profileTab(page, tab).click()
+}
+
 test.beforeAll(async ({ browser }) => {
   mkdirSync(out, { recursive: true })
   connection = new Connection(state.rpc, "confirmed")
@@ -103,8 +148,13 @@ test.afterAll(async () => {
 })
 
 test("Market and Profile read the indexer and follow the live feed", async () => {
-  await expect(buyerPage.locator("#m-fresh")).toHaveText("Live")
+  await expect(buyerPage.locator("#m-fresh")).toHaveText("Up to date")
   await expect(buyerPage.locator("#m-left")).toHaveText("95 of 100 coins left")
+  // The uniform V3 pool declares no values: the page says so instead of showing the demo yen figures.
+  await expect(buyerPage.locator("#m-ev")).toHaveText("Not set")
+  await expect(buyerPage.locator(".prize[data-design] .prize-row b").first()).toHaveText("Not set")
+  await expect(buyerPage.locator(".pool-head p")).toHaveText("The machine declares no values")
+  await expect(buyerPage.locator("[data-rate=common] b")).not.toHaveText("—")
   await expect(buyerPage.locator("#m-recent li")).toHaveCount(5)
   await expect(sellerPage.locator("#p-coins .prize")).toHaveCount(4)
   await expect(sellerPage.locator(".profile .tabs label")).toHaveText([
@@ -271,6 +321,153 @@ test("a listing is repriced and delisted, and an offer is cancelled with a full 
   await expect(buyerSheet.getByRole("tabpanel")).toContainText("No offers yet.")
 })
 
+test("a fee change after the dialog opened asks the seller again and never lowers their minimum", async () => {
+  const third = state.wallets.seller.serials[2]
+  const listing = () => client().readListing(coinAt(2).asset)
+  try {
+    // List: 1 SOL shows 0.975 at 2.5%. The fee doubles before the seller confirms.
+    const sheet = await openCoin(sellerPage, third)
+    await sheet.getByRole("button", { name: "List for sale" }).click()
+    let dialog = trade(sellerPage, "List for sale")
+    await dialog.getByRole("textbox", { name: "Price" }).fill("1")
+    await expect(dialog.locator(".trade-total")).toHaveText("You receive0.975 SOL")
+    await policy({ feeBps: 500 })
+    await dialog.getByRole("button", { name: "List for 1 SOL" }).click()
+    await expect(dialog.locator(".trade-status")).toContainText("The fee or royalty changed")
+    // Nothing was signed, and the dialog now shows what 5% leaves.
+    expect(await listing()).toBeNull()
+    await expect(dialog.locator(".trade-lines")).toContainText("Marketplace fee 5%− 0.05 SOL")
+    await expect(dialog.locator(".trade-total")).toHaveText("You receive0.95 SOL")
+    await dialog.getByRole("button", { name: "List for 1 SOL" }).click()
+    await expect(dialog.getByRole("heading", { name: "Listed for 1 SOL" })).toBeVisible()
+    expect((await listing())!.minProceeds.toString()).toBe("950000000")
+    await dialog.getByRole("button", { name: "Done" }).click()
+
+    // Edit price: 2 SOL shows 1.9 at 5%. The fee returns to 2.5% before the seller confirms.
+    await sheet.getByRole("button", { name: "Edit price" }).click()
+    dialog = trade(sellerPage, "Edit price")
+    await dialog.getByRole("textbox", { name: "Price" }).fill("2")
+    await expect(dialog.locator(".trade-total")).toHaveText("You receive1.9 SOL")
+    await policy({ feeBps: 250 })
+    await dialog.getByRole("button", { name: "Update to 2 SOL" }).click()
+    await expect(dialog.locator(".trade-status")).toContainText("The fee or royalty changed")
+    expect((await listing())!.price.toString()).toBe("1000000000")
+    await expect(dialog.locator(".trade-total")).toHaveText("You receive1.95 SOL")
+    await dialog.getByRole("button", { name: "Update to 2 SOL" }).click()
+    await expect(dialog.getByRole("heading", { name: "Price updated to 2 SOL" })).toBeVisible()
+    expect((await listing())!.minProceeds.toString()).toBe("1950000000")
+    await dialog.getByRole("button", { name: "Done" }).click()
+    await sellerPage.keyboard.press("Escape")
+
+    // Accept: a 0.4 SOL offer shows 0.39. The fee doubles before the seller confirms.
+    const expiry = (await chainTime()) + 3600
+    await submit(
+      buyer,
+      await client().makeOffer(buyer.publicKey, coinAt(2).asset, 77n, 400_000_000n, expiry),
+    )
+    await profile(sellerPage, "Offers")
+    const received = sellerPage.locator("#p-offers .row-group").first().locator("li")
+    await received.getByRole("button", { name: "Accept" }).click()
+    dialog = trade(sellerPage, "Accept offer")
+    await expect(dialog.locator(".trade-total")).toHaveText("You receive0.39 SOL")
+    await policy({ feeBps: 500 })
+    const before = await balance(state.wallets.seller.address)
+    await dialog.getByRole("button", { name: "Accept 0.4 SOL" }).click()
+    await expect(dialog.locator(".trade-status")).toContainText("The fee or royalty changed")
+    expect(await owner(third)).not.toBe(state.wallets.buyer.address)
+    expect(await balance(state.wallets.seller.address)).toBe(before)
+    await expect(dialog.locator(".trade-total")).toHaveText("You receive0.38 SOL")
+    await dialog.getByRole("button", { name: "Accept 0.4 SOL" }).click()
+    await expect(dialog.getByRole("heading", { name: "Sold for 0.4 SOL" })).toBeVisible()
+    await dialog.getByRole("button", { name: "Done" }).click()
+    expect(await owner(third)).toBe(state.wallets.buyer.address)
+  } finally {
+    await policy({})
+  }
+})
+
+test("while trading is paused the seller still delists and the bidder still cancels", async () => {
+  const fourth = state.wallets.seller.serials[3]
+  const expiry = (await chainTime()) + 3600
+  await submit(seller, await client().list(seller.publicKey, coinAt(3), SOL, 900_000_000n, expiry))
+  await submit(
+    buyer,
+    await client().makeOffer(buyer.publicKey, coinAt(3).asset, 78n, 200_000_000n, expiry),
+  )
+  try {
+    await policy({ paused: true })
+    // The indexer drops paused orders from its public lists; the wallet's own orders are still on Profile.
+    await profile(sellerPage, "Listings")
+    const row = sellerPage.locator("#p-listings li").filter({ hasText: asset(fourth).name })
+    await expect(sellerPage.locator("#p-listings .notice")).toContainText("Trading is paused")
+    await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Delist"])
+    await row.getByRole("button", { name: "Delist" }).click()
+    let dialog = trade(sellerPage, "Delist")
+    await dialog.getByRole("button", { name: "Delist and return the coin" }).click()
+    await expect(dialog.getByRole("heading", { name: /Delisted/ })).toBeVisible()
+    await dialog.getByRole("button", { name: "Done" }).click()
+    expect(await owner(fourth)).toBe(state.wallets.seller.address)
+    await expect(row).toHaveCount(0)
+
+    await profile(buyerPage, "Offers")
+    const made = buyerPage.locator("#p-offers li").filter({ hasText: asset(fourth).name })
+    const escrowed = await balance(state.wallets.buyer.address)
+    await made.getByRole("button", { name: "Cancel" }).click()
+    dialog = trade(buyerPage, "Cancel offer")
+    await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
+    await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
+    await dialog.getByRole("button", { name: "Done" }).click()
+    expect((await balance(state.wallets.buyer.address)) - escrowed).toBeGreaterThan(200_000_000)
+    await expect(made).toHaveCount(0)
+  } finally {
+    await policy({})
+  }
+})
+
+test("after expiry the coin and the SOL stay in escrow until the page takes them back", async () => {
+  test.setTimeout(180_000)
+  const fourth = state.wallets.seller.serials[3]
+  const expiry = (await chainTime()) + 15
+  await submit(seller, await client().list(seller.publicKey, coinAt(3), SOL, 900_000_000n, expiry))
+  await submit(
+    buyer,
+    await client().makeOffer(buyer.publicKey, coinAt(3).asset, 79n, 200_000_000n, expiry),
+  )
+  await profile(sellerPage, "Listings")
+  const row = sellerPage.locator("#p-listings li").filter({ hasText: asset(fourth).name })
+  await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Edit", "Delist"])
+  // The clock passes the expiry. Nothing moves by itself: the coin is still owned by the listing account.
+  await expect.poll(chainTime, { timeout: 60_000 }).toBeGreaterThan(expiry)
+  await sellerPage.reload()
+  await sellerPage.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
+  await profileTab(sellerPage, "Listings").click()
+  await expect(row).toContainText("Expired · delist to get the coin back")
+  await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Delist"])
+  expect(await owner(fourth)).not.toBe(state.wallets.seller.address)
+  await sellerPage.screenshot({ path: `${out}/profile-expired-listing-desktop.png` })
+  await row.getByRole("button", { name: "Delist" }).click()
+  let dialog = trade(sellerPage, "Delist")
+  await expect(dialog.locator(".trade-lines")).toContainText("Expired at1 SOL")
+  await dialog.getByRole("button", { name: "Delist and return the coin" }).click()
+  await expect(dialog.getByRole("heading", { name: /Delisted/ })).toBeVisible()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  expect(await owner(fourth)).toBe(state.wallets.seller.address)
+
+  await profile(buyerPage, "Offers")
+  const made = buyerPage.locator("#p-offers li").filter({ hasText: asset(fourth).name })
+  await expect(made).toContainText("Expired · cancel to get your SOL back")
+  const escrowed = await balance(state.wallets.buyer.address)
+  await made.getByRole("button", { name: "Cancel" }).click()
+  dialog = trade(buyerPage, "Cancel offer")
+  await expect(dialog.locator(".trade-status")).toContainText("This offer expired")
+  await dialog.getByRole("button", { name: "Cancel offer and refund" }).click()
+  await expect(dialog.getByRole("heading", { name: /Offer cancelled/ })).toBeVisible()
+  await dialog.getByRole("button", { name: "Done" }).click()
+  expect((await balance(state.wallets.buyer.address)) - escrowed).toBeGreaterThan(200_000_000)
+  await expect(made).toHaveCount(0)
+  await buyerPage.goto("/?signer=injected")
+})
+
 test("a rejected signature sends nothing and says so", async ({ browser }) => {
   const fourth = state.wallets.seller.serials[3]
   const context = await browser.newContext()
@@ -308,7 +505,7 @@ test("a confirmed change reaches an open page within a second", async () => {
       { commitment: "confirmed" },
     )
   await buyerPage.goto("/?signer=injected")
-  await expect(buyerPage.locator("#m-fresh")).toHaveText("Live")
+  await expect(buyerPage.locator("#m-fresh")).toHaveText("Up to date")
   const floor = buyerPage.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
   const samples: number[] = []
   for (let i = 0; i < 5; i++) {
@@ -375,7 +572,7 @@ test("the feed resumes after the connection drops and replays what was missed", 
   await expect.poll(() => streams.length, { timeout: 30_000 }).toBeGreaterThan(1)
   await expect(floor).toHaveCount(0)
   release()
-  await expect(page.locator("#m-fresh")).toHaveText("Live")
+  await expect(page.locator("#m-fresh")).toHaveText("Up to date")
   // The page was never reloaded: the listing arrives because the feed resumed at the snapshot's cursor.
   await expect(floor).toHaveText(/2 SOL$/)
   expect(new URL(streams[1]).searchParams.get("cursor")).toBe(
@@ -447,7 +644,7 @@ test("phone layouts of the trading views", async ({ browser }) => {
   await page.keyboard.press("Escape")
   await page.goto("/profile?signer=injected")
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
-  await expect(page.locator("#p-coins .prize")).toHaveCount(3)
+  await expect(page.locator("#p-coins .prize")).toHaveCount(4)
   await page.screenshot({ path: `${out}/profile-mobile.png`, fullPage: true })
   // The holder's view of one of their coins.
   await page.locator("#p-coins .prize").first().click()

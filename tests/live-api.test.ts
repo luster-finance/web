@@ -30,6 +30,7 @@ beforeAll(async () => {
 })
 
 interface World {
+  tiers: { id: string; pool: string; weight: number; remaining: number }[]
   cursor: number
   pool: Pool
   prizes: Prize[]
@@ -45,6 +46,7 @@ function world(): World {
   const owner = (serial: number) =>
     serial === 1 || serial === 2 ? ALICE : serial === 3 ? listed : serial === 4 ? BOB : a.pool
   return {
+    tiers: [{ id: a.pool + ":uniform", pool: a.pool, weight: 1, remaining: 96 }],
     cursor: 500,
     pool: {
       id: a.pool,
@@ -118,8 +120,8 @@ function world(): World {
     sales: [sale("0001", a.assets[0], BOB, ALICE, "400000000", 1_800_000_000)],
     activity: [
       act("0001", "Sold", a.assets[0], ALICE, BOB),
-      act("0002", "Listed", a.assets[2], null, ALICE),
-      act("0003", "OfferMade", a.assets[3], ALICE, null),
+      act("0002", "Listed", a.assets[2], null, ALICE, listed),
+      act("0003", "OfferMade", a.assets[3], ALICE, null, "o3"),
       act("0004", "OfferAccepted", a.assets[1], ALICE, BOB),
     ],
   }
@@ -170,70 +172,105 @@ const act = (
   asset: string,
   buyer: string | null,
   seller: string | null,
+  order = "order",
 ): WalletActivity => ({
   id,
   slot: 77,
   signature: "sig" + id,
   kind,
-  order: "order",
+  order,
   buyer,
   seller,
   asset,
 })
 
+/** Every offers query the code under test made, to show which lists it walked. */
+const offerQueries: Record<string, string | undefined>[] = []
+// Behaves like the indexer: lists are paged by ascending id, and the public order lists leave out orders that
+// are not open and every order while the market is paused. Single orders are always readable by address.
 function fake(w: World, fail?: IndexerError): Indexer {
   const snap = <T>(data: T, cursor = w.cursor) => {
     if (fail) return Promise.reject(fail)
     return Promise.resolve({ head: { slot: 900, hash: "h" }, finalized: null, cursor, data })
   }
-  const page = <T>(items: T[]) => snap({ items, next: null })
-  const by = <T extends object>(items: T[], filter: Record<string, string | undefined>) =>
-    items.filter((item) =>
-      Object.entries(filter).every(([key, value]) =>
-        value === undefined
-          ? true
-          : key === "wallet"
-            ? "buyer" in item &&
-              (item.buyer === value || ("seller" in item && item.seller === value))
-            : (item as Record<string, unknown>)[key] === value,
-      ),
-    )
+  const page = <T extends { id: string }>(
+    items: T[],
+    { limit = 50, after = "" }: { limit?: number; after?: string } = {},
+  ) => {
+    const rest = items.filter((x) => x.id > after).sort((x, y) => (x.id < y.id ? -1 : 1))
+    return snap({
+      items: rest.slice(0, limit),
+      next: rest.length > limit ? rest[limit - 1].id : null,
+    })
+  }
+  const book = <T extends { status: string }>(orders: T[]) =>
+    !w.market || w.market.paused ? [] : orders.filter((o) => o.status === "open")
+  const match = (item: object, filter: Record<string, string | undefined>) =>
+    Object.entries(filter).every(([key, value]) => {
+      const row = item as Record<string, unknown>
+      return value === undefined
+        ? true
+        : key === "wallet"
+          ? row.buyer === value || row.seller === value
+          : row[key] === value
+    })
   return {
     pool: () => snap(w.pool, w.cursor - 1),
-    odds: () => snap([]),
-    prizes: () => page(w.prizes),
+    odds: () =>
+      snap(
+        w.tiers.map((t) => ({
+          ...t,
+          numerator: t.remaining ? t.weight : 0,
+          denominator: w.tiers.reduce((n, x) => n + (x.remaining ? x.weight : 0), 0),
+        })),
+      ),
+    prizes: (_pool, paging) => page(w.prizes, { ...paging, limit: paging?.limit ?? 100 }),
     prize: async (asset) => {
       const prize = w.prizes.find((p) => p.id === asset)
       return prize ? snap(prize) : null
     },
-    draws: () => page(w.draws),
+    draws: (_pool, paging) => page(w.draws, paging),
     recentDraws: () => snap([...w.draws].reverse()),
     market: () => snap(w.market),
-    listings: (filter = {}) =>
+    listing: async (order) => {
+      const listing = w.listings.find((l) => l.id === order)
+      return listing ? snap(listing) : null
+    },
+    offer: async (order) => {
+      const offer = w.offers.find((o) => o.id === order)
+      return offer ? snap(offer) : null
+    },
+    listings: (filter = {}, paging) =>
       page(
-        w.listings.filter(
-          (l) =>
-            (!filter.asset || l.asset === filter.asset) &&
-            (!filter.wallet || l.seller === filter.wallet) &&
-            (!filter.collection || l.collection === filter.collection),
-        ),
+        book(w.listings).filter((l) => match(l, filter)),
+        paging,
       ),
-    offers: (filter = {}) => page(by(w.offers, filter)),
-    sales: (filter = {}) =>
+    offers: (filter = {}, paging) => {
+      offerQueries.push(filter)
+      return page(
+        book(w.offers).filter((o) => match(o, filter)),
+        paging,
+      )
+    },
+    sales: (filter = {}, paging) =>
       page(
-        w.sales.filter(
-          (s) =>
-            (!filter.asset || s.asset === filter.asset) &&
-            (!filter.wallet || s.buyer === filter.wallet || s.seller === filter.wallet),
-        ),
+        w.sales.filter((s) => match(s, filter)),
+        paging,
       ),
-    priceHistory: (asset) =>
+    priceHistory: (asset, mint) =>
       snap({
-        sales: { items: w.sales.filter((s) => s.asset === asset), next: null },
+        sales: {
+          items: w.sales.filter((s) => s.asset === asset && s.mint === mint),
+          next: null,
+        },
         references: [],
         nextReference: null,
       }),
-    activity: (wallet) => page(w.activity.filter((x) => x.buyer === wallet || x.seller === wallet)),
+    activity: (wallet, paging) =>
+      page(
+        w.activity.filter((x) => x.buyer === wallet || x.seller === wallet),
+        paging,
+      ),
     stream: () => Promise.resolve(new Response("id: 1\nevent: update\ndata: {}\n\n")),
   }
 }
@@ -497,6 +534,136 @@ describe("marketplace reads", () => {
         handleMarket(get("/api/market/overview", { method: "POST" }), fake(world()), a, PROGRAM),
       ),
     ).toBe("Not found")
+  })
+})
+
+describe("orders that still hold a coin or SOL", () => {
+  const read = async (w: World, path: string, at = Date.now()) =>
+    (await handleMarket(get(path), fake(w), a, PROGRAM, at)).body
+  const LISTED = "ListingPdaOfSerial3ListingPdaOfSerial3Listin"
+
+  test("a paused market hides the books but not the wallet's own orders", async () => {
+    const w = world()
+    w.market!.paused = true
+    expect(((await read(w, "/api/market/overview")) as MarketOverview).listings).toEqual([])
+    const mine = (await read(w, "/api/market/users/" + ALICE)) as WalletMarket
+    expect(mine.policy).toMatchObject({ paused: true })
+    expect(mine.listings.map((l) => [l.serial, l.expired])).toEqual([[3, false]])
+    expect(mine.made.map((o) => [o.order, o.expired])).toEqual([["o3", false]])
+    // Nothing can be accepted while paused, and the indexer lists no offers.
+    expect(mine.received).toEqual([])
+    // The seller's coin sheet still finds the listing, so it can offer Delist.
+    expect(((await read(w, "/api/market/coins/3")) as CoinMarket).listing).toMatchObject({
+      order: LISTED,
+      seller: ALICE,
+    })
+  })
+
+  test("expiry returns nothing: an expired order stays until it is delisted or cancelled", async () => {
+    const w = world()
+    const now = 2_000_000_100_000
+    // The indexer marks both expired once the clock passes; the coin and the SOL are still in escrow.
+    w.listings[0].status = "expired"
+    w.offers.find((o) => o.id === "o3")!.status = "expired"
+    expect(((await read(w, "/api/market/overview", now)) as MarketOverview).listings).toEqual([])
+    let mine = (await read(w, "/api/market/users/" + ALICE, now)) as WalletMarket
+    expect(mine.listings.map((l) => [l.serial, l.expired])).toEqual([[3, true]])
+    expect(mine.made.map((o) => [o.order, o.expired, o.nonce])).toEqual([["o3", true, "42"]])
+    expect(((await read(w, "/api/market/coins/3", now)) as CoinMarket).listing).toMatchObject({
+      expired: true,
+    })
+
+    // Delisting moves the coin back to the seller; cancelling closes the offer.
+    w.prizes[2].owner = ALICE
+    w.activity.push(
+      act("0005", "Delisted", a.assets[2], null, ALICE, LISTED),
+      act("0006", "OfferCancelled", a.assets[3], ALICE, null, "o3"),
+    )
+    mine = (await read(w, "/api/market/users/" + ALICE, now)) as WalletMarket
+    expect(mine.listings).toEqual([])
+    expect(mine.made).toEqual([])
+    expect(((await read(w, "/api/market/coins/3", now)) as CoinMarket).listing).toBeNull()
+  })
+
+  test("an order account that is reused shows its latest lifecycle only", async () => {
+    const w = world()
+    // o3 was made and cancelled once before the offer that is open now.
+    w.activity.unshift(
+      act("0000a", "OfferMade", a.assets[3], ALICE, null, "o3"),
+      act("0000b", "OfferCancelled", a.assets[3], ALICE, null, "o3"),
+    )
+    const mine = (await read(w, "/api/market/users/" + ALICE)) as WalletMarket
+    expect(mine.made.map((o) => o.order)).toEqual(["o3"])
+    // An accepted offer is settled, not outstanding.
+    w.activity.push(act("0007", "OfferAccepted", a.assets[3], ALICE, BOB, "o3"))
+    expect(((await read(w, "/api/market/users/" + ALICE)) as WalletMarket).made).toEqual([])
+  })
+
+  test("received offers are read per coin, past any number of unrelated orders", async () => {
+    const w = world()
+    // 600 offers on coins this wallet has nothing to do with, all sorting before the one that matters.
+    for (let i = 0; i < 600; i++)
+      w.offers.push(offer("a" + String(i).padStart(4, "0"), BOB, a.assets[50 + (i % 40)], "1000"))
+    // And more offers on her own coin than one page holds.
+    for (let i = 0; i < 130; i++)
+      w.offers.push(offer("z" + String(i).padStart(4, "0"), BOB, a.assets[1], String(2000 + i)))
+    offerQueries.length = 0
+    const mine = (await read(w, "/api/market/users/" + ALICE)) as WalletMarket
+    expect(mine.received).toHaveLength(132)
+    expect(mine.received[0]).toMatchObject({ order: "o2", serial: 3 })
+    expect(mine.received.filter((o) => o.serial === 2)).toHaveLength(130)
+    expect(mine.received.at(-1)).toMatchObject({ order: "z0000", price: "2000" })
+    // Every list walked was one coin's: nothing depends on where an offer sorts in the whole market.
+    expect(offerQueries.length).toBeGreaterThan(0)
+    expect(offerQueries.every((q) => !!q.asset)).toBe(true)
+    expect(new Set(offerQueries.map((q) => q.asset))).toEqual(
+      new Set([a.assets[0], a.assets[1], a.assets[2]]),
+    )
+  })
+})
+
+describe("what the machine publishes", () => {
+  test("inventory carries the pool's tiers, odds, declared values and ticket currency", async () => {
+    const w = world()
+    w.pool.ticket = { mint: NATIVE_MINT, amount: "100000000" }
+    w.tiers = [
+      { id: a.pool + ":0", pool: a.pool, weight: 90, remaining: 95 },
+      { id: a.pool + ":3", pool: a.pool, weight: 10, remaining: 1 },
+    ]
+    w.prizes[99].tier = a.pool + ":3"
+    w.prizes[99].declaredValue = "5000000000"
+    const { body } = await handleLiveV3(get("/api/v3/inventory?limit=1"), fake(w), a, {
+      trading: true,
+    })
+    const machine = (body as Json).index.machine
+    expect(machine.ticket).toEqual({ mint: NATIVE_MINT, amount: "100000000" })
+    expect(machine.tiers).toEqual([
+      { id: a.pool + ":0", weight: 90, remaining: 95, numerator: 90, denominator: 100 },
+      { id: a.pool + ":3", weight: 10, remaining: 1, numerator: 10, denominator: 100 },
+    ])
+    expect(machine.prizes).toHaveLength(100)
+    expect(machine.prizes[99]).toEqual({ serial: 100, tier: a.pool + ":3", declared: "5000000000" })
+    expect(machine.prizes[0]).toEqual({ serial: 1, tier: a.pool + ":uniform", declared: null })
+  })
+
+  test("a coin's history lists SOL sales only", async () => {
+    const w = world()
+    w.sales.push(
+      { ...sale("0002", a.assets[0], ALICE, BOB, "25000000", 1_800_000_100), mint: USDC },
+      sale("0003", a.assets[0], BOB, ALICE, "450000000", 1_800_000_200),
+    )
+    const { body } = await handleLiveV3(get("/api/v3/assets/1"), fake(w), a, { trading: true })
+    // 25 USDC must not read as 0.025 SOL.
+    expect(
+      (body as Json).history.map((e: { kind: string; price?: string }) => [e.kind, e.price]),
+    ).toEqual([
+      ["sale", "450000000"],
+      ["sale", "400000000"],
+      ["transfer", undefined],
+    ])
+    const coin = (await handleMarket(get("/api/market/coins/1"), fake(w), a, PROGRAM))
+      .body as CoinMarket
+    expect(coin.sales.map((s) => s.price)).toEqual(["450000000", "400000000"])
   })
 })
 

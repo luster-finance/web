@@ -44,9 +44,11 @@ export const policyView = (
       }
     : null
 
-export function listingView(a: V3Addresses, listing: Listing): ListingView | null {
+/** `now` is Unix seconds. Callers decide which orders to show; this only shapes one. */
+export function listingView(a: V3Addresses, listing: Listing, now: number): ListingView | null {
   const serial = a.serialOf.get(listing.asset)
-  if (!serial || listing.mint !== NATIVE_MINT || listing.status !== "open") return null
+  if (!serial || listing.mint !== NATIVE_MINT) return null
+  const expiry = Number(listing.expiry)
   return {
     order: listing.id,
     serial,
@@ -54,22 +56,43 @@ export function listingView(a: V3Addresses, listing: Listing): ListingView | nul
     seller: listing.seller,
     price: listing.price,
     minProceeds: listing.minProceeds,
-    expiry: Number(listing.expiry),
+    expiry,
+    expired: expiry <= now,
   }
 }
-export function offerView(a: V3Addresses, offer: Offer): OfferView | null {
+export function offerView(a: V3Addresses, offer: Offer, now: number): OfferView | null {
   const serial = offer.asset ? a.serialOf.get(offer.asset) : undefined
-  if (!serial || offer.collectionBid || offer.mint !== NATIVE_MINT || offer.status !== "open")
-    return null
+  if (!serial || offer.collectionBid || offer.mint !== NATIVE_MINT) return null
+  const expiry = Number(offer.expiry)
   return {
     order: offer.id,
     serial,
     asset: offer.asset!,
     buyer: offer.buyer,
     price: offer.price,
-    expiry: Number(offer.expiry),
+    expiry,
     nonce: offer.nonce,
+    expired: expiry <= now,
   }
+}
+/**
+ * Offers of `wallet` that still hold SOL, from its activity in chain order: made and neither accepted nor
+ * cancelled since. Expiry alone refunds nothing, so an expired offer stays in this set until it is cancelled.
+ */
+export function unsettledOffers(rows: WalletActivity[], wallet: string) {
+  const open = new Set<string>()
+  for (const row of rows) {
+    if (row.kind === "OfferMade" && row.buyer === wallet) open.add(row.order)
+    else if (["OfferCancelled", "OfferAccepted", "Sold"].includes(row.kind)) open.delete(row.order)
+  }
+  return [...open]
+}
+/** Runs `task` over `items`, a few at a time, keeping their order. */
+async function each<T, R>(items: T[], task: (item: T) => Promise<R>, width = 8) {
+  const out: R[] = []
+  for (let i = 0; i < items.length; i += width)
+    out.push(...(await Promise.all(items.slice(i, i + width).map(task))))
+  return out
 }
 export function saleView(a: V3Addresses, sale: Sale): SaleView | null {
   const serial = a.serialOf.get(sale.asset)
@@ -123,7 +146,9 @@ export async function handleMarket(
   indexer: Indexer,
   a: V3Addresses,
   program: string | null,
+  at = Date.now(),
 ): Promise<{ status: number; body: unknown }> {
+  const now = Math.floor(at / 1000)
   const route = new URL(request.url).pathname.replace(/^\/api\/market/, "")
   if (request.method !== "GET") throw new NotFound("Not found")
   try {
@@ -137,7 +162,7 @@ export async function handleMarket(
       const body: MarketOverview = {
         cursor: Math.min(config.cursor, listings.cursor),
         policy: policyView(config.data, program, a),
-        listings: present(listings.data.map((l) => listingView(a, l))).sort(byPrice),
+        listings: present(listings.data.map((l) => listingView(a, l, now))).sort(byPrice),
       }
       return { status: 200, body }
     }
@@ -147,9 +172,8 @@ export async function handleMarket(
       const serial = Number(coin[1])
       if (serial < 1 || serial > SIZE) throw new NotFound("No such serial")
       const asset = a.assets[serial - 1]
-      const [config, listings, offers, history, prize, pool] = await Promise.all([
+      const [config, offers, history, prize, pool] = await Promise.all([
         indexer.market(),
-        indexer.listings({ asset }),
         readAll((paging) => indexer.offers({ asset }, paging), 2),
         readAll(async (paging) => {
           const page = await indexer.priceHistory(asset, NATIVE_MINT, paging)
@@ -158,11 +182,15 @@ export async function handleMarket(
         indexer.prize(asset),
         indexer.pool(a.pool),
       ])
+      // A listed coin is owned by its listing account. Reading that account's order directly also finds a
+      // listing the public list leaves out (paused market, expired), which its seller must still delist.
+      const holder = prize?.data.owner
+      const escrow = holder && holder !== a.pool ? await indexer.listing(holder) : null
       const body: CoinMarket = {
-        cursor: Math.min(config.cursor, listings.cursor, offers.cursor, history.cursor),
+        cursor: Math.min(config.cursor, offers.cursor, history.cursor, escrow?.cursor ?? Infinity),
         policy: policyView(config.data, program, a),
-        listing: present(listings.data.items.map((l) => listingView(a, l)))[0] ?? null,
-        offers: present(offers.data.map((o) => offerView(a, o)))
+        listing: escrow?.data.asset === asset ? listingView(a, escrow.data, now) : null,
+        offers: present(offers.data.map((o) => offerView(a, o, now)))
           .sort(byPrice)
           .reverse(),
         sales: present(history.data.map((s) => saleView(a, s))).reverse(),
@@ -177,36 +205,47 @@ export async function handleMarket(
     if (user) {
       const wallet = user[1]
       if (!isAddress(wallet)) throw new Invalid("wallet must be a Solana address")
-      const [config, listings, made, open, activity, sales, prizes] = await Promise.all([
+      const [config, activity, sales, prizes] = await Promise.all([
         indexer.market(),
-        readAll((paging) => indexer.listings({ wallet }, paging), 2),
-        readAll((paging) => indexer.offers({ wallet }, paging), 2),
-        readAll((paging) => indexer.offers({}, paging)),
-        readAll((paging) => indexer.activity(wallet, paging)),
+        // The whole history: an order from long ago can still hold a coin or SOL.
+        readAll((paging) => indexer.activity(wallet, paging), 30),
         readAll((paging) => indexer.sales({ wallet }, paging)),
         readAll((paging) => indexer.prizes(a.pool, paging), 2),
       ])
-      const mine = present(listings.data.map((l) => listingView(a, l)))
-      // Coins this wallet can sell: the ones it holds and the ones its listings escrow.
-      const sellable = new Set([
+      // The wallet's own orders come from its activity, not from the public lists: those leave out paused
+      // and expired orders, and expiry alone returns nothing. A listing is unsettled while its account still
+      // owns the coin; an offer while it was neither accepted nor cancelled.
+      const listed = new Set(
+        activity.data.filter((x) => x.kind === "Listed" && x.seller === wallet).map((x) => x.order),
+      )
+      const escrowed = prizes.data.filter((p) => p.owner && listed.has(p.owner))
+      const [listings, made] = await Promise.all([
+        each(escrowed, (p) => indexer.listing(p.owner!)),
+        each(unsettledOffers(activity.data, wallet), (order) => indexer.offer(order)),
+      ])
+      const mine = present(listings.map((l) => l && listingView(a, l.data, now)))
+      // Offers are read per coin this wallet can sell (held or listed), each list to its end, so an offer is
+      // found however many orders the rest of the market holds.
+      const sellable = [
         ...prizes.data.filter((p) => p.owner === wallet).map((p) => p.id),
         ...mine.map((l) => l.asset),
-      ])
+      ]
+      const received = await each(sellable, (asset) =>
+        readAll((paging) => indexer.offers({ asset }, paging), 10),
+      )
       const body: WalletMarket = {
         cursor: Math.min(
           config.cursor,
-          listings.cursor,
-          made.cursor,
-          open.cursor,
           activity.cursor,
           sales.cursor,
           prizes.cursor,
+          ...[...listings, ...made, ...received].map((x) => x?.cursor ?? Infinity),
         ),
         policy: policyView(config.data, program, a),
         listings: mine.sort((x, y) => x.serial - y.serial),
-        made: present(made.data.map((o) => offerView(a, o))),
-        received: present(open.data.map((o) => offerView(a, o)))
-          .filter((o) => sellable.has(o.asset) && o.buyer !== wallet)
+        made: present(made.map((o) => o && offerView(a, o.data, now))),
+        received: present(received.flatMap((r) => r.data).map((o) => offerView(a, o, now)))
+          .filter((o) => o.buyer !== wallet)
           .sort(byPrice)
           .reverse(),
         activity: activityView(a, wallet, activity.data, sales.data).slice(0, 50),

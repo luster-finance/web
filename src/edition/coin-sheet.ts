@@ -90,8 +90,10 @@ export function openCoin(
     const price = h(
       "p",
       { className: "coin-price" },
-      h("b", {}, yen(prize.valueJpy)),
-      h("span", {}, "gacha value, demo"),
+      // The demo value is known at once; with the indexer the price waits for the coin's market.
+      ...(liveBackend() === null
+        ? [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]
+        : [h("b", { className: "sk" }, "0.00 SOL")]),
     )
     const actions = h(
       "div",
@@ -285,24 +287,34 @@ export function openCoin(
       if (!detail) return
       const wallet = me()
       const listing = market?.listing ?? null
-      const state = listing
-        ? {
-            tone: listing.seller === wallet ? "mine" : "ok",
-            text: listing.seller === wallet ? "Your listing" : `Listed by ${short(listing.seller)}`,
-          }
-        : holder(detail.asset, wallet)
+      const own = !!listing && listing.seller === wallet
+      // A listing past its expiry cannot be bought; its coin waits in escrow for the seller to delist it.
+      const open = listing && !listing.expired ? listing : null
+      const state = listing?.expired
+        ? { tone: "warn", text: own ? "Your listing expired" : "Listing expired" }
+        : listing
+          ? {
+              tone: own ? "mine" : "ok",
+              text: own ? "Your listing" : `Listed by ${short(listing.seller)}`,
+            }
+          : holder(detail.asset, wallet)
       status.className = "chip-status " + state.tone
       status.textContent = state.text
       const last = market?.sales[0]
       price.replaceChildren(
-        ...(listing
+        ...(open
           ? [
-              h("b", {}, `${solShort(listing.price)} SOL`),
-              h("span", {}, `listed · ${until(listing.expiry)}`),
+              h("b", {}, `${solShort(open.price)} SOL`),
+              h("span", {}, `listed · ${until(open.expiry)}`),
             ]
           : last
             ? [h("b", {}, `${solShort(last.price)} SOL`), h("span", {}, "last sale")]
-            : [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]),
+            : market
+              ? [
+                  h("b", {}, market.declared ? `${solShort(market.declared)} SOL` : "Not set"),
+                  h("span", {}, "gacha value"),
+                ]
+              : [h("b", {}, yen(prize.valueJpy)), h("span", {}, "gacha value, demo")]),
       )
       const button = (label: string, onclick: (() => void) | null, primary = false) =>
         h(
@@ -336,6 +348,17 @@ export function openCoin(
               )
             : h("a", { className: "btn btn-primary", href: "/" }, "Draw for a chance"),
         )
+      // The seller can always take their coin back: while trading is paused and after the listing expired,
+      // delisting is the one thing left to do.
+      else if (listing && own && market?.policy && (listing.expired || market.policy.paused))
+        actions.replaceChildren(
+          button(
+            "Delist",
+            act((v) => openDelist(v, listing)),
+            true,
+          ),
+          h("small", {}, listing.expired ? "Delist to get the coin back" : "Trading is paused"),
+        )
       // Trading is off on this deployment, or paused on chain: the slot shows what will be possible.
       else if (!policy())
         actions.replaceChildren(
@@ -344,7 +367,7 @@ export function openCoin(
             : [button("Buy now", null, true), button("Make offer", null)]),
           h("small", {}, market?.policy?.paused ? "Trading is paused" : "Trading opens soon"),
         )
-      else if (listing && listing.seller === wallet)
+      else if (listing && own)
         actions.replaceChildren(
           button(
             "Edit price",
@@ -356,17 +379,22 @@ export function openCoin(
             act((v) => openDelist(v, listing)),
           ),
         )
-      else if (listing)
+      else if (open)
         actions.replaceChildren(
           button(
-            `Buy now · ${solShort(listing.price)} SOL`,
-            act((v) => openBuy(v, listing)),
+            `Buy now · ${solShort(open.price)} SOL`,
+            act((v) => openBuy(v, open)),
             true,
           ),
           button(
             "Make offer",
-            act((v) => openOffer(v, listing.asset, listing)),
+            act((v) => openOffer(v, open.asset, open)),
           ),
+        )
+      else if (listing)
+        actions.replaceChildren(
+          button("Buy now", null, true),
+          h("small", {}, "This listing expired"),
         )
       else if (wallet && detail.asset.owner === wallet)
         actions.replaceChildren(

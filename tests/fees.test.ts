@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { MAX_U64, bps, parseSol, sol, solShort, split } from "../src/market/fees.ts"
+import { MAX_U64, bps, parseSol, sol, solCompact, solShort, split } from "../src/market/fees.ts"
 
 describe("marketplace settlement arithmetic", () => {
   // luster-finance/contracts docs/MARKETPLACE.md and tests/marketplace.ts: the amounts the program moved.
@@ -123,6 +123,14 @@ describe("SOL amounts", () => {
     expect(solShort(487_599_999n)).toBe("0.4875")
     expect(solShort(99_999n)).toBe("<0.0001")
     expect(solShort(0n)).toBe("0")
+    // The chip on a card: short at any size, rounded down.
+    expect(
+      ["99999", "250000000", "999999999", "12345678901", "123999999999", "12345678901234"].map(
+        solCompact,
+      ),
+    ).toEqual(["<0.0001", "0.25", "0.9999", "12.34", "123", "12.3K"])
+    expect(solCompact(999_999n * 1_000_000_000n)).toBe("999K")
+    expect(solCompact(4_560_000n * 1_000_000_000n)).toBe("4.5M")
     expect(bps(250)).toBe("2.5%")
     expect(bps(1000)).toBe("10%")
     expect(bps(25)).toBe("0.25%")

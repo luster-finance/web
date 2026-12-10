@@ -1,3 +1,4 @@
+import { setMachine } from "../gacha/values.ts"
 import { watch } from "../live/feed.ts"
 import type { Inventory, Detail, Events, IndexStatus } from "./types"
 // Browser client for the Edition V3 index (/api/v3/*, served by worker/v3/api.ts).
@@ -38,6 +39,7 @@ let live: IndexStatus["live"] | null | undefined
 function noteBackend(index: IndexStatus) {
   live = index.live ?? null
   if (index.live) watch(index.live.cursor)
+  if (index.machine) setMachine(index.machine)
 }
 /** `undefined`: not known yet. `null`: the D1 index. Otherwise the live feed's state. */
 export const liveBackend = () => live
@@ -104,7 +106,7 @@ export function freshness(index: IndexStatus) {
   if (index?.live)
     return {
       tone: "ok",
-      text: `Live from the indexer at slot ${index.indexedSlot?.toLocaleString("en-US") ?? "—"}`,
+      text: `Reading the indexer at slot ${index.indexedSlot?.toLocaleString("en-US") ?? "—"}`,
     }
   if (!index?.indexedAt && index?.lastError)
     return {

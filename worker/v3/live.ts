@@ -3,7 +3,7 @@
 // The answers add `index.live`: the cursor to open the live feed at, and whether trading is enabled.
 import { metadata, metadataUrl } from "../../src/inventory/v3.ts"
 import { IndexerError, readAll, type Indexer } from "../indexer/client.ts"
-import type { Draw, Head, Prize, Sale } from "../indexer/model"
+import { NATIVE_MINT, type Draw, type Head, type Prize, type Sale } from "../indexer/model.ts"
 import { Invalid, NotFound } from "./api.ts"
 import { SIZE } from "./indexer.ts"
 
@@ -108,9 +108,10 @@ export async function handleLiveV3(
       if (!["all", "escrow", "claimed"].includes(filter))
         throw new Invalid("status must be all, escrow or claimed")
       if (owner && !isAddress(owner)) throw new Invalid("owner must be a Solana address")
-      const [pool, prizes] = await Promise.all([
+      const [pool, prizes, odds] = await Promise.all([
         indexer.pool(a.pool),
         readAll((paging) => indexer.prizes(a.pool, paging), 2),
+        indexer.odds(a.pool),
       ])
       const all = prizes.data
         .filter((prize) => a.serialOf.get(prize.id) === prize.serial)
@@ -126,10 +127,30 @@ export async function handleLiveV3(
         body: {
           ...base,
           // The older of the two cursors: the feed then replays anything committed between the two reads.
-          index: status(prizes.head, Math.min(pool.cursor, prizes.cursor), at, options, {
-            pending: pool.data.requested - pool.data.settled,
-            availableSerials: all.filter((prize) => prize.available).map((prize) => prize.serial),
-          }),
+          index: {
+            ...status(prizes.head, Math.min(pool.cursor, prizes.cursor, odds.cursor), at, options, {
+              pending: pool.data.requested - pool.data.settled,
+              availableSerials: all.filter((prize) => prize.available).map((prize) => prize.serial),
+            }),
+            // What the pool's own machine publishes: tier weights, each prize's tier and declared value, and
+            // the ticket currency those values are in. Nothing here comes from the site's demo table.
+            machine: {
+              ticket: pool.data.ticket,
+              decimals: pool.data.config?.decimals ?? null,
+              tiers: odds.data.map(({ id, weight, remaining, numerator, denominator }) => ({
+                id,
+                weight,
+                remaining,
+                numerator,
+                denominator,
+              })),
+              prizes: all.map((prize) => ({
+                serial: prize.serial,
+                tier: prize.tier,
+                declared: prize.declaredValue ?? null,
+              })),
+            },
+          },
           counts: {
             size: SIZE,
             indexed: all.length,
@@ -156,7 +177,8 @@ export async function handleLiveV3(
       const [prize, draws, sales] = await Promise.all([
         indexer.prize(id),
         readAll((paging) => indexer.draws(a.pool, paging), 2),
-        readAll((paging) => indexer.sales({ asset: id }, paging), 2),
+        // Prices are shown in SOL, so only SOL sales are listed.
+        readAll((paging) => indexer.sales({ asset: id, mint: NATIVE_MINT }, paging), 2),
       ])
       const draw = draws.data.find((d) => d.asset === id && d.status === "settled")
       const head = prize?.head ?? draws.head
@@ -175,7 +197,13 @@ export async function handleLiveV3(
             ? assetView(a, prize.data, head)
             : { serial, id, minted: false, indexed: false },
           // Newest first, like the D1 index: sales, then the draw that took the coin out of the pool.
-          history: [...sales.data.map(sold).reverse(), ...(draw ? [awarded(a, draw)] : [])],
+          history: [
+            ...sales.data
+              .filter((sale) => sale.mint === NATIVE_MINT)
+              .map(sold)
+              .reverse(),
+            ...(draw ? [awarded(a, draw)] : []),
+          ],
         },
       }
     }

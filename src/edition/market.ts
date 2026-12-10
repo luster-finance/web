@@ -46,12 +46,14 @@ import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
 import { chain } from "../chain.ts"
-import { percent, poolOdds, yen, type PoolOdds } from "../gacha/prizes.ts"
+import { formatRange, formatValue, machineOdds, type MachineOdds } from "../gacha/machine-odds.ts"
+import { percent, poolOdds, yen, type DesignId, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
+import { NOT_SET } from "../gacha/values.ts"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, onLiveStatus, soon } from "../live/feed.ts"
 import { overview } from "../market/api.ts"
-import { solShort } from "../market/fees.ts"
+import { solCompact, solShort } from "../market/fees.ts"
 import type { ListingView } from "../market/types"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
@@ -115,6 +117,7 @@ export default async function market() {
 
   let snapshot: Inventory | null = null,
     odds: PoolOdds | null = null,
+    published: MachineOdds | null = null,
     store: DrawStore | null = null,
     key: string | null = null,
     busy: string | null = null,
@@ -245,22 +248,59 @@ export default async function market() {
 
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
+    if (published) return paintPublished(published)
     fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
     fill(leftBox, odds ? `${odds.left} of ${odds.size} coins left` : "Pool not read yet")
     for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
       const tier = odds?.tiers.find((t) => t.id === row.dataset.rate)
-      fill(row.querySelector("b"), tier ? percent(tier.rate) : "—")
-      const bar = row.querySelector<HTMLElement>(".rate-bar i")
-      if (bar) bar.style.width = tier ? `${Math.max(tier.rate * 100, tier.rate > 0 ? 2 : 0)}%` : "0"
+      paintRate(row, tier?.rate)
     }
     const left = new Map(
       odds?.tiers.flatMap((t) => t.designs.map((d) => [d.id as string, d.left.length])),
     )
-    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
-      const n = left.get(card.dataset.design ?? "")
-      fill(card.querySelector(".prize-left"), n == null ? "—" : n ? `${n} of 10 left` : "All drawn")
-      card.classList.toggle("gone", n === 0)
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]"))
+      paintLeft(card, left.get(card.dataset.design ?? ""))
+  }
+  function paintRate(row: HTMLElement, rate: number | undefined) {
+    fill(row.querySelector("b"), rate == null ? "—" : percent(rate))
+    const bar = row.querySelector<HTMLElement>(".rate-bar i")
+    if (bar) bar.style.width = rate == null ? "0" : `${Math.max(rate * 100, rate > 0 ? 2 : 0)}%`
+  }
+  function paintLeft(card: HTMLElement, n: number | undefined) {
+    fill(card.querySelector(".prize-left"), n == null ? "—" : n ? `${n} of 10 left` : "All drawn")
+    card.classList.toggle("gone", n === 0)
+  }
+  // With the indexer, every number in the panel and on the cards is what the pool's machine publishes: its
+  // tier weights, and the values it declares in its own currency. The demo yen values are replaced, and a value
+  // the machine does not declare reads "Not set".
+  function paintPublished(m: MachineOdds) {
+    const text = (el: Element | null, value: string) => {
+      if (el && el.textContent !== value) el.textContent = value
     }
+    fill(evBox, m.expected == null || !m.currency ? NOT_SET : formatValue(m.expected, m.currency))
+    fill(leftBox, `${m.left} of ${m.size} coins left`)
+    for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
+      const tier = m.tiers.find((t) => t.id === row.dataset.rate)
+      paintRate(row, tier?.rate)
+      text(
+        row.querySelector(".rate-range"),
+        formatRange(tier?.declared ?? null, m.currency) ?? NOT_SET,
+      )
+    }
+    for (const card of document.querySelectorAll<HTMLElement>(".prize[data-design]")) {
+      const design = m.designs.get(card.dataset.design as DesignId)
+      paintLeft(card, design?.left)
+      text(
+        card.querySelector(".prize-row b"),
+        formatRange(design?.declared ?? null, m.currency) ?? NOT_SET,
+      )
+    }
+    text(
+      document.querySelector(".pool-head p"),
+      [...m.designs.values()].some((d) => d.declared)
+        ? `Values declared by the machine, in ${m.currency?.symbol}`
+        : "The machine declares no values",
+    )
   }
 
   // One floor chip per design with coins for sale, inside the card: nothing else on the page moves.
@@ -284,7 +324,7 @@ export default async function market() {
             title: `${entry.count} for sale, from ${solShort(entry.price)} SOL`,
           },
           h("span", { className: "sr-only" }, `${entry.count} for sale, from `),
-          h("b", {}, solShort(entry.price)),
+          h("b", {}, solCompact(entry.price)),
           " SOL",
         )
         if (chip) chip.replaceWith(next)
@@ -315,7 +355,7 @@ export default async function market() {
     fresh.textContent = index.live
       ? lost
         ? "Reconnecting…"
-        : "Live"
+        : "Up to date"
       : !index.indexedAt
         ? "Not indexed yet"
         : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
@@ -346,7 +386,9 @@ export default async function market() {
       const { index } = snapshot
       if (index.live) follow()
       showFresh()
-      odds = index.pool ? poolOdds(index.pool.availableSerials) : null
+      published =
+        index.machine && index.pool ? machineOdds(index.machine, index.pool.availableSerials) : null
+      odds = !published && index.pool ? poolOdds(index.pool.availableSerials) : null
     } catch (error) {
       console.error(error)
       fresh.className = "fresh warn"
@@ -455,7 +497,7 @@ export default async function market() {
     } else if (!s.wallet) button = cta("Creating your wallet…", { disabled: true })
     else if (!started) button = cta("Loading…", { disabled: true })
     else {
-      const left = odds?.left ?? null
+      const left = (published ?? odds)?.left ?? null
       const short = balance != null && balance < MIN_LAMPORTS && !store?.intent
       const label = store?.intent?.verified
         ? "Check the index again"

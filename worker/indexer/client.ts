@@ -39,6 +39,9 @@ export interface Indexer {
   draws(pool: string, paging?: Paging): Promise<Snapshot<Page<Draw>>>
   recentDraws(limit?: number): Promise<Snapshot<Draw[]>>
   market(): Promise<Snapshot<MarketConfig | null>>
+  /** One order by its address, whatever its state. The public lists leave out paused and expired orders. */
+  listing(order: string): Promise<Snapshot<Listing> | null>
+  offer(order: string): Promise<Snapshot<Offer> | null>
   listings(filter?: OrderFilter, paging?: Paging): Promise<Snapshot<Page<Listing>>>
   offers(filter?: OrderFilter, paging?: Paging): Promise<Snapshot<Page<Offer>>>
   sales(filter?: OrderFilter, paging?: Paging): Promise<Snapshot<Page<Sale>>>
@@ -110,19 +113,22 @@ export function httpIndexer(options: IndexerOptions): Indexer {
     return body as Snapshot<T>
   }
   const id = encodeURIComponent
+  async function maybe<T>(path: string) {
+    try {
+      return await read<T>(path)
+    } catch (error) {
+      if (error instanceof IndexerError && error.status === 404) return null
+      throw error
+    }
+  }
 
   return {
     pool: (pool) => read(`/pools/${id(pool)}`),
     odds: (pool) => read(`/pools/${id(pool)}/odds`),
     prizes: (pool, paging = {}) => read(`/pools/${id(pool)}/prizes${query(paging)}`),
-    async prize(asset) {
-      try {
-        return await read<Prize>(`/prizes/${id(asset)}`)
-      } catch (error) {
-        if (error instanceof IndexerError && error.status === 404) return null
-        throw error
-      }
-    },
+    prize: (asset) => maybe(`/prizes/${id(asset)}`),
+    listing: (order) => maybe(`/listings/${id(order)}`),
+    offer: (order) => maybe(`/offers/${id(order)}`),
     draws: (pool, paging = {}) => read(`/pools/${id(pool)}/draws${query(paging)}`),
     recentDraws: (limit = 10) => read(`/recent-draws${query({ limit })}`),
     market: () => read("/market"),

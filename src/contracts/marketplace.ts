@@ -86,6 +86,10 @@ export function marketplace(connection: Connection, programId: PublicKey) {
         })
         .instruction(),
 
+    /** Changes fee, treasury, pause and payment mints. Only the market's admin can sign it. */
+    configure: (admin: PublicKey, policy: Policy) =>
+      program.methods.configure(policy).accountsStrict({ market, admin }).instruction(),
+
     /** Moves the coin into the listing's escrow. `expiry` is an exclusive Unix time in seconds. */
     list: (seller: PublicKey, coin: Coin, price: bigint, minProceeds: bigint, expiry: number) =>
       program.methods

@@ -336,6 +336,8 @@ try {
         pool: poolAddress.toBase58(),
         collection: collectionAddress.toBase58(),
         treasury: treasury.toBase58(),
+        // The market's admin on this throwaway chain, so tests can change the fee and pause trading.
+        admin: [...payer.secretKey],
         feeBps: 250,
         wallets: Object.fromEntries(
           Object.entries(wallets).map(([name, key]) => [

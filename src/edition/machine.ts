@@ -1,6 +1,7 @@
 // Views of the draw on Market: recent pulls, the reveal, the result with its proof and how a draw is decided.
 // Tiers and values are demo data (src/gacha/prizes.ts) and every value on screen says so.
-import { percent, prizeOf, yen } from "../gacha/prizes.ts"
+import { percent, prizeOf } from "../gacha/prizes.ts"
+import { NOT_SET, valueNote, valueText } from "../gacha/values.ts"
 import { asset } from "../inventory/v3.ts"
 import { ago, h, pad2, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
@@ -45,7 +46,7 @@ export function recentPulls(draws: RecentDraw[], open: (serial: number) => void,
             draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
           ),
         ),
-        h("span", { className: "pull-value" }, yen(prize.valueJpy)),
+        h("span", { className: "pull-value" }, valueText(draw.serial) ?? ""),
       ),
     )
   })
@@ -164,8 +165,8 @@ export function resultCard(
     h(
       "p",
       { className: "prize-value" },
-      h("b", {}, yen(prize.valueJpy)),
-      " demo value",
+      h("b", {}, valueText(v.serial) ?? NOT_SET),
+      " " + valueNote(),
       v.poolBefore ? ` · 1 of ${v.poolBefore}, a ${percent(1 / v.poolBefore)} chance` : "",
     ),
     h(

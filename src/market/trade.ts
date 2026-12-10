@@ -13,23 +13,25 @@ import { chain } from "../chain.ts"
 import { marketplace, readCoin } from "../contracts/marketplace.ts"
 import { errorDetails } from "../errors.ts"
 import { signAndSend, type SendStage } from "../solana/send.ts"
-import { split, type Royalties, type Split } from "./fees.ts"
+import type { Royalties } from "./fees.ts"
+import { TradeError, agreedProceeds } from "./terms.ts"
 import type { ListingView, MarketPolicy, OfferView } from "./types"
 
 export type TradeAction =
   | { kind: "buy"; listing: ListingView }
-  | { kind: "list"; asset: string; price: bigint; days: number }
-  | { kind: "reprice"; listing: ListingView; price: bigint; days: number }
+  /** `minProceeds` is what the dialog showed the seller for this price. It goes on chain unchanged. */
+  | { kind: "list"; asset: string; price: bigint; minProceeds: bigint; days: number }
+  | { kind: "reprice"; listing: ListingView; price: bigint; minProceeds: bigint; days: number }
   | { kind: "delist"; listing: ListingView }
   | { kind: "offer"; asset: string; price: bigint; days: number }
   | { kind: "cancel"; offer: OfferView }
   /** `listing` is the seller's own listing of the coin, when it is listed: it is returned in the same transaction. */
-  | { kind: "accept"; offer: OfferView; listing: ListingView | null }
+  | { kind: "accept"; offer: OfferView; minProceeds: bigint; listing: ListingView | null }
 
 // The Solana libraries expect Node's Buffer as a global.
 globalThis.Buffer ??= Buffer
 
-export class TradeError extends Error {}
+export { TermsChanged, TradeError } from "./terms.ts"
 
 const DAY = 86_400
 // Network fee plus the rent of a listing or offer account, which comes back when the order closes.
@@ -55,9 +57,6 @@ export async function terms(policy: MarketPolicy, asset: string) {
   }
 }
 export type Terms = Awaited<ReturnType<typeof terms>>
-const breakdown = (price: bigint, t: Pick<Terms, "feeBps" | "royalties">): Split =>
-  split(price, t.feeBps, t.royalties)
-
 export async function trade(
   action: TradeAction,
   policy: MarketPolicy,
@@ -103,6 +102,8 @@ export async function trade(
     case "buy": {
       const listing = await liveListing(action.listing)
       if (listing.expiry.toNumber() <= now) throw new TradeError("This listing has expired.")
+      if (t.owner.toBase58() !== action.listing.order)
+        throw new TradeError("This listing no longer holds the coin.")
       const price = BigInt(action.listing.price)
       await afford(price)
       instructions = [await client.buy(me, listing.seller, coin, price, t.treasury, royalties)]
@@ -110,13 +111,13 @@ export async function trade(
     }
     case "list": {
       if (!t.owner.equals(me)) throw new TradeError("This wallet does not hold the coin.")
-      const { proceeds } = breakdown(action.price, t)
+      const proceeds = agreedProceeds(action.price, action.minProceeds, t)
       instructions = [await client.list(me, coin, action.price, proceeds, now + action.days * DAY)]
       break
     }
     case "reprice": {
       await liveListing(action.listing)
-      const { proceeds } = breakdown(action.price, t)
+      const proceeds = agreedProceeds(action.price, action.minProceeds, t)
       instructions = [
         await client.updateListing(me, asset, action.price, proceeds, now + action.days * DAY),
       ]
@@ -151,7 +152,7 @@ export async function trade(
         throw new TradeError("This offer is no longer open.")
       if (offer.expiry.toNumber() <= now) throw new TradeError("This offer has expired.")
       const price = BigInt(action.offer.price)
-      const { proceeds } = breakdown(price, t)
+      const proceeds = agreedProceeds(price, action.minProceeds, t)
       instructions = [
         // The coin leaves its listing's escrow and settles against the offer in one transaction.
         ...(action.listing ? [await client.delist(me, me, coin)] : []),

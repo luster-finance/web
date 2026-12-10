@@ -3,7 +3,8 @@
 // indexer configured the page follows the live feed, and with trading on it adds the wallet's listings, the
 // offers it made and received, and its trade history.
 import { chain } from "../chain.ts"
-import { prizeOf, yen } from "../gacha/prizes.ts"
+import { prizeOf } from "../gacha/prizes.ts"
+import { NOT_SET, valueText } from "../gacha/values.ts"
 import { asset } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { walletMarket } from "../market/api.ts"
@@ -103,7 +104,7 @@ function coinCard(item: Asset) {
         "span",
         { className: "prize-row" },
         h("span", { className: "prize-left" }, "#" + pad2(item.serial)),
-        h("b", {}, yen(prize.valueJpy)),
+        h("b", {}, valueText(item.serial) ?? NOT_SET),
       ),
     ),
   )
@@ -199,7 +200,7 @@ export default function profile() {
                   ),
                   h("br"),
                   tierLabel(prize.tier, prize.tierName),
-                  h("small", {}, ` ${yen(prize.valueJpy)}`),
+                  h("small", {}, ` ${valueText(pull.serial) ?? ""}`),
                 ),
                 pull.at ? h("time", {}, when(Math.round(pull.at / 1000))) : "",
                 pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
@@ -223,7 +224,7 @@ export default function profile() {
       ),
       h("br"),
       tierLabel(prize.tier, prize.tierName),
-      note ? h("small", {}, " " + note) : "",
+      note ? h("small", {}, " · " + note) : "",
     )
   }
   const small = (label: string, onclick: () => void) =>
@@ -259,20 +260,27 @@ export default function profile() {
       const v = view(serial)
       if (v) open(v)
     }
+    const paused = !!data.policy?.paused
+    // An expired order returns nothing by itself: the row says what to do and keeps the one button that does it.
     const listingRow = (l: ListingView) =>
       h(
         "li",
-        {},
+        { className: l.expired ? "stale" : "" },
         thumb(l.serial),
-        coinCell(l.serial, timeLeft(l.expiry)),
+        coinCell(
+          l.serial,
+          l.expired ? "Expired · delist to get the coin back" : timeLeft(l.expiry),
+        ),
         price(l.price),
         h(
           "span",
           { className: "row-actions" },
-          small(
-            "Edit",
-            run(l.serial, (v) => openList(v, l.asset, l)),
-          ),
+          l.expired || paused
+            ? ""
+            : small(
+                "Edit",
+                run(l.serial, (v) => openList(v, l.asset, l)),
+              ),
           small(
             "Delist",
             run(l.serial, (v) => openDelist(v, l)),
@@ -282,9 +290,16 @@ export default function profile() {
     const offerRow = (o: OfferView, received: boolean) =>
       h(
         "li",
-        {},
+        { className: o.expired ? "stale" : "" },
         thumb(o.serial),
-        coinCell(o.serial, (received ? `from ${short(o.buyer)} · ` : "") + timeLeft(o.expiry)),
+        coinCell(
+          o.serial,
+          received
+            ? `from ${short(o.buyer)} · ${timeLeft(o.expiry)}`
+            : o.expired
+              ? "Expired · cancel to get your SOL back"
+              : timeLeft(o.expiry),
+        ),
         price(o.price),
         h(
           "span",
@@ -302,12 +317,22 @@ export default function profile() {
               ),
         ),
       )
+    const pausedNote = () =>
+      paused
+        ? h(
+            "p",
+            { className: "notice warn" },
+            "Trading is paused. You can still delist your coins and cancel your offers.",
+          )
+        : ""
     listings.replaceChildren(
+      data.listings.length ? pausedNote() : "",
       data.listings.length
         ? h("ul", { className: "rows" }, data.listings.map(listingRow))
         : empty("Nothing listed. Open one of your coins to list it.", toMarket()),
     )
     offers.replaceChildren(
+      data.made.length ? pausedNote() : "",
       group(
         "Received",
         data.received.map((o) => offerRow(o, true)),

@@ -15,7 +15,8 @@ export function holder(item: Asset, me?: string | null) {
   if (!item.minted) return { text: "Not minted", tone: "warn" }
   if (item.inEscrow) return { text: "In the pool", tone: "ok" }
   if (me && item.owner === me) return { text: "Yours", tone: "mine" }
-  return { text: "Drawn by " + short(item.owner), tone: "" }
+  // The index knows the current holder, not who drew the coin: it may have been transferred since.
+  return { text: "Held by " + short(item.owner), tone: "" }
 }
 
 export const addressLink = (address: string, label?: string) =>

@@ -288,34 +288,31 @@ export default async function market() {
   }
 
   // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
+  // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
+  // payment still confirming never runs beside a second controller writing the same saved request.
+  const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
+  const mine = h("div", { id: "mine" })
+  let payMounted = false
   async function openPay() {
-    const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
-    const mine = h("div", { id: "mine" })
-    let dispose: (() => void) | undefined,
-      closed = false
-    openSheet(
-      "Pay with a token",
-      [
-        h("h2", {}, "Pay ¥500 with any token"),
-        h(
-          "p",
-          { className: "fine" },
-          "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
-        ),
-        paid,
-        h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
-      ],
-      () => {
-        closed = true
-        dispose?.()
-      },
-    )
+    openSheet("Pay with a token", [
+      h("h2", {}, "Pay ¥500 with any token"),
+      h(
+        "p",
+        { className: "fine" },
+        "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
+      ),
+      paid,
+      h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
+    ])
+    if (payMounted) return
+    payMounted = true
     try {
       const m = await import("../live-paid.ts")
-      if (!closed) dispose = m.mountLivePaid("devnet", { machine: paid, mine })
+      m.mountLivePaid("devnet", { machine: paid, mine })
     } catch (error) {
       console.error(error)
-      paid.textContent = "The ticket could not load. Reload the page."
+      payMounted = false
+      paid.textContent = "The ticket could not load. Close this and try again."
     }
   }
 
@@ -417,7 +414,7 @@ export default async function market() {
           },
           notice.text,
           notice.link ?? "",
-          shown && phase === "done"
+          shown
             ? h(
                 "button",
                 { type: "button", className: "link-button", onclick: () => openResult() },

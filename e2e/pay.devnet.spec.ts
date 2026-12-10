@@ -36,6 +36,8 @@ test("pays a yen ticket with a Solana token and receives the NFT", async ({ page
   await expect(result).toContainText(/Luster Demo Coin V2 Paid #\d\d/)
   await expect(page.getByRole("status")).toContainText("Payment and draw confirmed")
   await expect(page.locator(".stock b")).toHaveText(String(before - 1))
+  // The history sits in a collapsed disclosure of the payment sheet.
+  await page.getByText("Your paid draws").click()
   await expect(page.locator("#mine li").first()).toBeVisible()
   // History and stock reload after the draw and re-render the card; wait for them to settle first.
   const serial = (await result.locator("h3").innerText()).match(/#\d\d/)![0]

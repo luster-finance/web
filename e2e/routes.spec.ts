@@ -107,6 +107,10 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(pay.locator("input[value=sol]")).toBeChecked()
   await pay.locator("input[value=bonk]").check({ force: true })
   await expect(pay.locator("input[value=bonk]")).toBeChecked()
+  // Closing and reopening shows the same payment controller, not a second one.
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Pay ¥500 with a token" }).click()
+  await expect(pay.locator("input[value=bonk]")).toBeChecked()
 
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)

@@ -132,9 +132,14 @@ export default function profile() {
           {
             type: "button",
             className: "btn btn-secondary small",
-            onclick: (event: Event) => {
-              void navigator.clipboard?.writeText(wallet.address)
-              ;(event.currentTarget as HTMLElement).textContent = "Copied"
+            onclick: async (event: Event) => {
+              const button = event.currentTarget as HTMLElement
+              try {
+                await navigator.clipboard.writeText(wallet.address)
+                button.textContent = "Copied"
+              } catch {
+                button.textContent = "Copy failed"
+              }
             },
           },
           "Copy",

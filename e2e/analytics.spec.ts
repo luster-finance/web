@@ -7,7 +7,7 @@ import { Keypair } from "@solana/web3.js"
 import { message } from "../src/i18n/messages"
 import { locales } from "../src/i18n/preferences"
 import { quote } from "../worker/quote"
-import { capture, fakeId, frameOrigin } from "./analytics-capture"
+import { blockedTagDiagnostic, capture, fakeId, frameOrigin } from "./analytics-capture"
 import { displayTest as test } from "./display-worker"
 import { injectWallet } from "./wallet"
 
@@ -107,7 +107,7 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
   const errors: string[] = []
   page.on("pageerror", (e) => errors.push(e.message))
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text())
+    if (m.type() === "error" && !blockedTagDiagnostic(m.text())) errors.push(m.text())
   })
   await page.goto(displayURL + "/profile" + dirty)
   await page.locator(".account button").waitFor()

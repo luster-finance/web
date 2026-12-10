@@ -2,6 +2,12 @@
 
 The candidate adds a tab-local trade demo to the deployed draw. The before build is `8857e596da5ccab43a993b133dc9946edf6dfb2e`. The after build and the [isolated preview](https://196bcda7-luster-testnet-pr11.yamadaasuma.workers.dev/?lang=ja) both use `86e6ed220df654676e0d5504cb437d3b49182984`. Captured on 11 December 2026 JST with headless Chromium. Images and logs are on a separate evidence branch.
 
+## Latest candidate cc0aa21
+
+After review, the only runtime change from 86e6ed2 is a complete localized wallet setup sentence. The payment logic and Worker are byte-identical. At 360 px the healthy local quote now names Solana Devnet and Phantom, Solflare and Backpack in Japanese. SOL and USDC returned HTTP 200 with the same amounts as before, and console errors and unhandled exceptions were zero. [Before and after](wallet-hint/compare.webp) · [Local quote and console](wallet-hint/after.json) · [Updated fixed preview](https://26cf81c1-luster-testnet-pr11.yamadaasuma.workers.dev/?lang=ja).
+
+All routes and sale actions were visited again on this exact preview. The new body text, console and navigation records are available at [360 px](release-cc0aa21/pages-360.json), [390 px](release-cc0aa21/pages-390.json) and [1440 px](release-cc0aa21/pages-1440.json), with [all matching screenshots](release-cc0aa21). The tables below document the previously reviewed 86e6ed2 and the published baseline.
+
 ## Compare the builds
 
 Left is before, right is after. Full-size frames are in [before](before), [after](after) and [preview](preview). The Market entry was absent on the deployed build and visiting its future address displayed the missing-page screen.

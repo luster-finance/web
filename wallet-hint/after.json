@@ -1,0 +1,45 @@
+{
+  "commit": "cc0aa2162fb6e2db1f66da46ce2ecd88a3d5aff0",
+  "viewport": [
+    360,
+    844
+  ],
+  "source": "Built local Worker, mock CoinGecko, throwaway server signer and test RPC accounts; quote endpoint was not intercepted",
+  "results": [
+    {
+      "token": "SOL",
+      "method": "POST",
+      "route": "/api/pay/quote",
+      "status": 200,
+      "source": "mock",
+      "ticketJPY": 500,
+      "expectedAmount": "0.020834",
+      "displayedAmount": "0.020834 SOL",
+      "body": "×\n￥500をトークンで支払う\n\nチケット代は円建てです。CoinGeckoのレートで換算した額をSolanaトークンで支払います。このチケットはV2の抽選用で、当たったコインはその場で発行されます。\n\n有料抽選は残り7回（全32回）\n\n支払うトークン\nSOL\nSolana\nUSDC\nUSD Coin\nJUP\n見積もりのみ\nBONK\n見積もりのみ\nWIF\n見積もりのみ\n\nテスト用の価格です。\n\nチケット1枚（￥500）の支払額\n\n0.020834 SOL\n\n1 SOL\n¥24,000 市場価格\nSolana DEX\n¥24,024 差 0.1%\n24h\n+1.2%\n\nこのトークンで支払えます\n\nSolanaで交換に使える資金は約$1.7B、過去24時間の取引額は約$2.2Bです。この支払額が価格に与える影響は小さいと見込まれます。\n主要プール（上位3件）\n\n価格データ提供 CoinGecko\n（新しいタブで開く）\n ↗ · オンチェーンデータ提供 GeckoTerminal\n（新しいタブで開く）\n ↗\n\n支払うには、このブラウザでSolana Devnet対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。\n\n有料抽選の履歴"
+    },
+    {
+      "token": "USDC",
+      "method": "POST",
+      "route": "/api/pay/quote",
+      "status": 200,
+      "source": "mock",
+      "ticketJPY": 500,
+      "expectedAmount": "3.333334",
+      "displayedAmount": "3.333334 USDC",
+      "body": "×\n￥500をトークンで支払う\n\nチケット代は円建てです。CoinGeckoのレートで換算した額をSolanaトークンで支払います。このチケットはV2の抽選用で、当たったコインはその場で発行されます。\n\n有料抽選は残り7回（全32回）\n\n支払うトークン\nSOL\nSolana\nUSDC\nUSD Coin\nJUP\n見積もりのみ\nBONK\n見積もりのみ\nWIF\n見積もりのみ\n\nテスト用の価格です。\n\nチケット1枚（￥500）の支払額\n\n3.333334 USDC\n\n1 USDC\n¥150 市場価格\nSolana DEX\n¥150 差 0.0%\n24h\n+0.0%\n\nこのトークンで支払えます\n\nSolanaで交換に使える資金は約$1.1B、過去24時間の取引額は約$1.6Bです。この支払額が価格に与える影響は小さいと見込まれます。\n主要プール（上位3件）\n\n価格データ提供 CoinGecko\n（新しいタブで開く）\n ↗ · オンチェーンデータ提供 GeckoTerminal\n（新しいタブで開く）\n ↗\n\n支払うには、このブラウザでSolana Devnet対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。\n\n有料抽選の履歴"
+    }
+  ],
+  "signedQuote": {
+    "status": 200,
+    "verifiedLocally": true,
+    "amount": "20833334",
+    "byteLength": 168
+  },
+  "consoleErrors": [],
+  "exceptions": [],
+  "httpErrors": [],
+  "rpcMethods": [
+    "getAccountInfo",
+    "getAccountInfo"
+  ]
+}

@@ -232,6 +232,24 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
         lastChipRight: 16,
         chartFits: true,
       })
+      const dialog = page.locator("dialog[open]")
+      const titleClearsClose = await dialog.evaluate((sheet) => {
+        sheet.scrollTop = 314
+        const close = sheet.querySelector(".sheet-close")!.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(sheet.querySelector("h2")!)
+        return [...range.getClientRects()].every(
+          (line) =>
+            line.right + 4 <= close.left ||
+            line.top >= close.bottom + 4 ||
+            line.bottom + 4 <= close.top,
+        )
+      })
+      expect(titleClearsClose).toBe(true)
+      await dialog.locator(".chips button:last-child").click()
+      await expect(dialog.locator("h2")).toContainText("#70")
+      await dialog.locator(".sheet-close").click()
+      await expect(dialog).toHaveCount(0)
     }
   }
 })

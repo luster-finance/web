@@ -248,6 +248,7 @@ dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }
 .coin-price b { font: 400 40px/44px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .coin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; margin: 12px 0 16px }
+.coin-actions:empty { display: none }
 .coin-actions .sk-button { width: 180px; height: 48px }
 .coin-actions small { font-size: 12px; color: var(--secondary) }
 .chart-slot { height: 236px }
@@ -539,9 +540,9 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .pref-panel small { display: block; font-size: 12px; color: var(--secondary); margin-top: 8px }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
-  .bar, .bar nav { gap: 8px }
-  .bar nav a { width: 64px; padding-inline: 0 }
-  .bar nav a:last-child { width: 80px }
+  .bar { gap: 4px }
+  .bar nav { gap: 2px }
+  .bar nav a { width: auto; min-width: 44px; padding-inline: 4px }
   .account, .account .sk-pill { width: 74px }
   .account .btn { padding-inline: 4px; gap: 3px }
   .account .wallet-full { display: none }

@@ -246,6 +246,38 @@ displayTest(
   },
 )
 
+test("the Japanese market fits at 360px before inventory is known", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.route(/\/inventory\?/, (route) =>
+    route.fulfill({ json: { index: { indexedAt: null, pool: null }, counts: {}, items: [] } }),
+  )
+  for (const path of ["/?lang=ja", "/?coin=79&lang=ja"]) {
+    await page.goto(path)
+    const stock = page.locator("#m-left")
+    await expect(stock).not.toHaveClass(/\bsk\b/)
+    await expect(stock).toContainText("残り")
+    if (path.includes("coin=")) await expect(page.getByRole("dialog")).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const bounds = await stock.evaluate((el) => {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      const column = el.parentElement!.getBoundingClientRect()
+      const price = el.parentElement!.nextElementSibling!.getBoundingClientRect()
+      const card = el.closest(".machine")!.getBoundingClientRect()
+      return {
+        page: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+        stockFits: text.getBoundingClientRect().right <= column.right + 1,
+        columnsFit:
+          column.left >= card.left && column.right <= price.left && price.right <= card.right,
+      }
+    })
+    expect(bounds.page).toBe(bounds.viewport)
+    expect(bounds.stockFits).toBe(true)
+    expect(bounds.columnsFit).toBe(true)
+  }
+})
+
 test("each Japanese chart range keeps space around its full label", async ({ page }) => {
   for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 })

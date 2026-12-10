@@ -1,10 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping"
 import { expect, test } from "@playwright/test"
-
-import { chunkPath, releaseId } from "../src/client-errors/event"
 
 // Replay old client assets on the current preview origin, including its current ingest route.
 const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
@@ -24,6 +21,30 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       ),
     "Synthetic errors run only on local or isolated Luster previews",
   )
+  const local = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(baseURL ?? "")
+  const explorer = baseURL + "/cdn-cgi/local/explorer/api"
+  if (local) {
+    const { release, chunks }: { release: string; chunks: string[] } = JSON.parse(
+      readFileSync(".wrangler/client-errors/build.json", "utf8"),
+    )
+    const staging = join(".wrangler/client-errors", release)
+    const chunk = chunks.find((name) => {
+      const { sources }: { sources: string[] } = JSON.parse(
+        readFileSync(join(staging, name + ".map"), "utf8"),
+      )
+      return sources.some((source) => source.endsWith("/src/i18n/switcher.tsx"))
+    })
+    if (!chunk) throw new Error("No private map for the preferences component")
+    const key = "client-errors/" + release + "/" + chunk + ".map"
+    const uploaded = await request.put(
+      explorer + "/r2/buckets/luster-client-sourcemaps/objects/" + encodeURIComponent(key),
+      {
+        data: readFileSync(join(staging, chunk + ".map")),
+        headers: { "Content-Type": "application/octet-stream" },
+      },
+    )
+    expect(uploaded.ok()).toBe(true)
+  }
   if (oldClient) {
     expect(preview.test(oldClient)).toBe(true)
     await page.route(
@@ -119,19 +140,38 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect(script.status()).toBe(200)
       expect(await script.text()).not.toMatch(/\/\/[#@] sourceMappingURL=/)
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
-      if (new URL(url).hostname === "127.0.0.1" || new URL(url).hostname === "localhost") {
-        expect(releaseId.test(event.release) && chunkPath.test(frame.filename)).toBe(true)
-        const map = new TraceMap(
-          readFileSync(
-            join(".wrangler/client-errors", event.release, frame.filename + ".map"),
-            "utf8",
-          ),
-        )
-        const point = originalPositionFor(map, { line: frame.lineno, column: frame.colno - 1 })
+      if (local) {
         const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
         const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll: true })"))
-        expect(point.source).toMatch(/(?:^|\/)src\/i18n\/switcher\.tsx$/)
-        expect([point.line, point.column]).toEqual([line + 1, lines[line].indexOf("focus")])
+        await expect
+          .poll(async () => {
+            const response = await request.post(explorer + "/local/observability/query", {
+              data: {
+                sql: "SELECT message FROM logs WHERE json_valid(message) AND json_extract(message, '$[0].event_id') = ? LIMIT 1",
+                params: [event.event_id],
+              },
+            })
+            expect(response.ok()).toBe(true)
+            const { result } = await response.json()
+            return JSON.parse(result.rows[0]?.[0] ?? "[]")[0]
+          })
+          .toMatchObject({
+            message: "client-error",
+            event_id: event.event_id,
+            release: event.release,
+            mechanism: "react.error_boundary",
+            breadcrumbs: event.breadcrumbs,
+            frames: expect.arrayContaining([
+              expect.objectContaining({
+                ...frame,
+                original: {
+                  file: "src/i18n/switcher.tsx",
+                  line: line + 1,
+                  column: lines[line].indexOf("focus") + 1,
+                },
+              }),
+            ]),
+          })
       }
     }
     expect(body).not.toContain("/api/client-errors")

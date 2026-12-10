@@ -10,12 +10,18 @@ import { pages, type PagePath } from "./routes"
 // later (account button, prices, counts, lists) is rendered here or in the page at its final size, so nothing moves.
 export async function Site({ path, children }: { path: PagePath | null; children: ReactNode }) {
   const d = await requestDisplay()
+  const hrefFor = (path: string) => (d.linkedLocale ? path + "?lang=" + d.locale : path)
   const { copy, attrs } = labels(d)
   return (
     <div id="app">
       <header className="site-header">
         <div className="bar">
-          <a href="/" className="brand" {...attrs({ "aria-label": "Luster home" })}>
+          <a
+            href={hrefFor("/")}
+            data-locale-path="/"
+            className="brand"
+            {...attrs({ "aria-label": "Luster home" })}
+          >
             <img
               src="/brand/lockup-ink.svg"
               alt="Luster"
@@ -34,7 +40,12 @@ export async function Site({ path, children }: { path: PagePath | null; children
           </a>
           <nav {...attrs({ "aria-label": "Main" })}>
             {Object.entries(pages).map(([href, page]) => (
-              <a key={href} href={href} aria-current={path === href ? "page" : undefined}>
+              <a
+                key={href}
+                href={hrefFor(href)}
+                data-locale-path={href}
+                aria-current={path === href ? "page" : undefined}
+              >
                 {copy(page.name)}
               </a>
             ))}

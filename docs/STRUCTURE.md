@@ -3,6 +3,7 @@
 | パス                                                                                                  | 担当                                                                                                                |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | [src/app](../src/app)                                                                                 | vinext App Router のページ、HTML レイアウト、API ルート                                                             |
+| [src/i18n](../src/i18n)                                                                               | 初回 HTML とブラウザで共有する翻訳・法定通貨の表示、言語・通貨の設定 UI                                             |
 | [src/site.tsx](../src/site.tsx)                                                                       | 全ページ共通のヘッダー・フッター・ナビゲーション                                                                    |
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)        | Market（`/`）と Profile（`/profile`）のサーバー描画。後から届く値の枠（`.sk`）を最終寸法で出す                      |
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                    | 2 ページの定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                              |

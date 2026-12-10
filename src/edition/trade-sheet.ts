@@ -226,7 +226,8 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
     if (feeToggle) feeToggle.parentElement!.hidden = !!notice && notice.tone !== "warn"
     button.disabled = busy || !terms || (!spec.whilePaused && terms.paused) || !p
     button.classList.toggle("loading", busy)
-    if (!busy) setText(button,notice?.pending ? "Check transaction" : failed ? "Try again" : spec.cta(p))
+    if (!busy)
+      setText(button, notice?.pending ? "Check transaction" : failed ? "Try again" : spec.cta(p))
     if (input) input.disabled = busy
     for (const chip of dayChips) chip.disabled = busy
   }

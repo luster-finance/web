@@ -12,7 +12,7 @@ export function display(): Preferences & { rates: Rates | null } {
 
 const originals = new WeakMap<Text, string>()
 export function textNode(source: string) {
-  const node = document.createTextNode(message(source, display().locale))
+  const node = document.createTextNode(message(source, document.documentElement.lang as Locale))
   if (source.trim()) originals.set(node, source)
   return node
 }

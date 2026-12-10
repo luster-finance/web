@@ -4,6 +4,7 @@ import { getWallets } from "@wallet-standard/app"
 
 import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
 import { errorDetails } from "./errors"
+import { displayYen } from "./i18n/browser"
 import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./nft.ts"
 import {
   payConfig,
@@ -297,11 +298,7 @@ export function mountLivePaid(
       d.source === "mock"
         ? h("p", { className: "mock" }, "Mock prices (not real CoinGecko data).")
         : "",
-      h(
-        "p",
-        { className: "quote-label" },
-        `One ¥${d.ticketJpy.toLocaleString("en-US")} ticket costs`,
-      ),
+      h("p", { className: "quote-label" }, `One ${displayYen(d.ticketJpy)} ticket costs`),
       h("p", { className: "pay-amount" }, h("b", {}, d.amountText), " ", d.token.symbol),
       h(
         "dl",

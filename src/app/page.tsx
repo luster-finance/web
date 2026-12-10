@@ -13,7 +13,7 @@ export default async function Page() {
           "@context": "https://schema.org",
           "@type": "WebSite",
           name: "Luster Devnet demo",
-          url: "https://testnet.luster.finance/",
+          url: metadataFor("/", (await requestDisplay()).locale).openGraph.url,
           inLanguage: (await requestDisplay()).locale,
         })}
       </script>

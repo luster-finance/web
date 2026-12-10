@@ -12,9 +12,23 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag)
   for (const [key, value] of Object.entries(props ?? {})) {
     if (value == null) continue
+    if (
+      node instanceof HTMLAnchorElement &&
+      key === "href" &&
+      (value === "/" || value === "/profile")
+    ) {
+      node.dataset.localePath = value
+      node.href = new URLSearchParams(location.search).has("lang")
+        ? value + "?lang=" + document.documentElement.lang
+        : value
+      continue
+    }
     if (typeof value === "string" && ["ariaLabel", "title", "alt", "placeholder"].includes(key)) {
       const attr = key === "ariaLabel" ? "aria-label" : key
-      node.setAttribute(attr, message(value, display().locale))
+      node.setAttribute(
+        attr,
+        message(value, document.documentElement.lang as import("./i18n/preferences").Locale),
+      )
       node.dataset.iAttr = JSON.stringify({
         ...JSON.parse(node.dataset.iAttr ?? "{}"),
         [attr]: value,

@@ -231,7 +231,7 @@ export default function profile() {
                   ),
                   h("br"),
                   tierLabel(prize.tier, prize.tierName),
-                  h("small", {}, ` ${valueText(pull.serial) ?? ""}`),
+                  h("small", {}, valueText(pull.serial) ?? ""),
                 ),
                 pull.at ? h("time", {}, when(Math.round(pull.at / 1000))) : "",
                 pull.settleSig ? txLink(pull.settleSig, "Tx") : "",

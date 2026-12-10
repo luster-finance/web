@@ -53,6 +53,15 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
       url.searchParams.set("lang", next.locale)
       history.replaceState(null, "", url)
       const meta = metadataFor(path, next.locale)
+      for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-locale-path]"))
+        a.href = a.dataset.localePath + "?lang=" + next.locale
+      const ld = document.querySelector<HTMLScriptElement>('script[type="application/ld+json"]')
+      if (ld)
+        ld.textContent = JSON.stringify({
+          ...JSON.parse(ld.textContent ?? "{}"),
+          inLanguage: next.locale,
+          url: meta.openGraph.url,
+        })
       document.title = meta.title
       document.querySelector("link[rel=canonical]")?.setAttribute("href", meta.openGraph.url)
       for (const name of [

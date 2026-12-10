@@ -147,6 +147,8 @@ The screenshots above were taken on the earlier `/pay` page; the same quote, ver
 
 `src/contracts/coin-nft.ts`, `src/contracts/idl/coin_draw.json` and `src/contracts/nft-devnet.json` are the client, IDL and Devnet deployment record of the program behind the paid ticket, copied from [luster-finance/contracts](https://github.com/luster-finance/contracts) `client/`. `src/contracts/gacha.ts` and `src/contracts/clusters.json` come from the same place (the V1 program; its page is gone, its client and tests remain).
 
+Market and Profile support English, Japanese, Simplified Chinese and Korean. The header stores language and display currency in separate cookies. If CoinGecko has no rate, yen amounts retain their original denomination. A `?lang=ja` link opens a specific translation directly.
+
 ## Commands
 
 Use Node 24+ and Bun 1.4.4. Install dependencies with `bun install --frozen-lockfile`. The prepare script installs Lefthook. See [the repository layout](docs/STRUCTURE.md) and [runtime configuration](docs/TECHNOLOGY.md).

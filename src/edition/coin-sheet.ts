@@ -7,7 +7,7 @@
 // indexer configured the sheet follows the live feed: a sale, a listing or an offer shows without a reload.
 import { designOf, prizeOf } from "../gacha/prizes.ts"
 import { publishedValue } from "../gacha/values.ts"
-import { displayYen as yen, setText } from "../i18n/browser"
+import { display, displayYen as yen, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { onLive, soon } from "../live/feed.ts"
 import { coinMarket } from "../market/api.ts"
@@ -447,7 +447,13 @@ export function openCoin(
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
       h("h2", {}, coin.name),
-      h("p", { className: "coin-kind" }, `${coin.metal} ${coin.denomination.toLowerCase()}`),
+      h(
+        "p",
+        { className: "coin-kind" },
+        coin.metal,
+        " ",
+        display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
+      ),
       price,
       actions,
       chart,
@@ -479,7 +485,7 @@ export function openCoin(
           if (!current() || !latest()) return
           failed = error
           status.className = "chip-status warn"
-          setText(status,"Coin data unavailable")
+          setText(status, "Coin data unavailable")
           actions.replaceChildren(errorBox(error, load))
           if (!detail) {
             price.replaceChildren()

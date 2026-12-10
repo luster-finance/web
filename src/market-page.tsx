@@ -1,3 +1,6 @@
+import { env } from "cloudflare:workers"
+
+import { ticketPriceJpy } from "../worker/quote"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
@@ -9,6 +12,12 @@ import { assets } from "./inventory/v3"
 const odds = poolOdds(assets.map((a) => a.serial))
 export async function MarketPage() {
   const { copy, attrs, price } = labels(await requestDisplay())
+  let ticket: number | null = null
+  try {
+    ticket = ticketPriceJpy(env)
+  } catch {
+    /* Pay config explains an invalid ticket. */
+  }
   const designs = odds.tiers.flatMap((tier) => tier.designs.map((design) => ({ design, tier })))
   return (
     <div className="market">
@@ -60,7 +69,7 @@ export async function MarketPage() {
             </label>
             <label>
               <input type="radio" name="ticket" value="token" />
-              <b>{price(500)}</b>
+              <b id="ticket-price">{ticket === null ? "—" : price(ticket)}</b>
               <small>{copy("Any Solana token")}</small>
             </label>
           </fieldset>

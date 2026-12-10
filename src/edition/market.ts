@@ -458,9 +458,12 @@ export default async function market() {
   }
 
   // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
+  function ticketAmount() {
+    return slot("ticket-price").textContent ?? "—"
+  }
   async function openPay() {
     openSheet("Pay with a token", [
-      h("h2", {}, `Pay ${displayYen(500)} with any token`),
+      h("h2", {}, `Pay ${ticketAmount()} with any token`),
       h(
         "p",
         { className: "fine" },
@@ -477,7 +480,7 @@ export default async function market() {
     } catch (error) {
       console.error(error)
       payMounted = false
-      paid.textContent = "The ticket could not load. Close this and try again."
+      setText(paid, "The ticket could not load. Close this and try again.")
     }
   }
 
@@ -487,7 +490,7 @@ export default async function market() {
     if (next !== stageKey) {
       stageKey = next
       stageBox.replaceChildren(...(beat ? [stage(beat, text, serial)] : idle))
-    } else if (beat) stageBox.querySelector(".reveal-text")!.textContent = text
+    } else if (beat) setText(stageBox.querySelector(".reveal-text")!, text)
   }
 
   function renderStage() {
@@ -518,7 +521,7 @@ export default async function market() {
       lines.push(h("p", {}, "Showing the weighted machine’s published odds."))
       for (const input of tickets) input.disabled = true
     } else if (paying) {
-      button = cta(`Pay ${displayYen(500)} with a token`, { onclick: () => void openPay() })
+      button = cta(`Pay ${ticketAmount()} with a token`, { onclick: () => void openPay() })
       lines.push(h("p", {}, "SOL, USDC and more at the live CoinGecko rate."))
     } else if (!s.ready) button = cta("Loading…", { disabled: true })
     else if (!s.authenticated) {

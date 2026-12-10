@@ -357,8 +357,9 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 
 .trade-done { gap: 8px; justify-items: center; align-content: stretch; align-items: center; text-align: center }
 .trade-done button { width: 100%; align-self: end }
+.trade-success-title { display: flex; align-items: center; justify-content: center; gap: 10px }
 .trade-done h2 { font-size: 26px; line-height: 32px }
-.trade-check { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-full); background: var(--neutral); color: var(--positive); font-size: 26px; line-height: 1 }
+.trade-check { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--r-full); background: var(--neutral); color: var(--positive); font-size: 18px; line-height: 1 }
 .result-card { display: grid; gap: 10px; justify-items: start }
 .result-img { justify-self: center; width: 184px }
 .result-img img { filter: drop-shadow(0 12px 12px rgba(22, 20, 15, .12)) }

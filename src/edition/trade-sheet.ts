@@ -270,8 +270,12 @@ function tradeDialog(view: TradeView, asset: string, spec: Spec) {
         h(
           "div",
           { className: "trade trade-done" },
-          h("span", { className: "trade-check", ariaHidden: "true" }, "✓"),
-          h("h2", {}, spec.done(p)),
+          h(
+            "div",
+            { className: "trade-success-title" },
+            h("span", { className: "trade-check", ariaHidden: "true" }, "✓"),
+            h("h2", {}, spec.done(p)),
+          ),
           h(
             "p",
             { className: "fine", role: "status" },

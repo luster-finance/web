@@ -136,8 +136,8 @@ button.pull:hover { border-color: var(--primary) }
 .machine-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px }
 .machine-head p { width: fit-content; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .machine-head h1 { margin-bottom: 4px; white-space: nowrap }
-.machine-head > div { min-width: 0 }
-.machine-head #m-left { white-space: nowrap }
+.machine-head > div { min-width: 0; flex: 1 }
+.machine-head #m-left { width: 100%; white-space: nowrap }
 .pool-head p, .tickets small { white-space: nowrap }
 .ev { flex: none; width: 8.5em; text-align: right }
 .ev b { display: block; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
@@ -160,7 +160,7 @@ button.pull:hover { border-color: var(--primary) }
 .rate-range { font-size: 12px; color: var(--secondary); font-feature-settings: "tnum" 1; white-space: nowrap }
 .rate-bar { display: block; height: 4px; background: var(--outline); border-radius: var(--r-full); overflow: hidden }
 .rate-bar i { display: block; width: 0; height: 100%; background: var(--tier); border-radius: var(--r-full); transition: width 450ms var(--ease) }
-.odds b { justify-self: end; font: 500 13px/20px var(--sans); font-feature-settings: "tnum" 1 }
+.odds b { width: 100%; text-align: right; font: 500 13px/20px var(--sans); font-feature-settings: "tnum" 1 }
 .machine-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 20px; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .machine-foot .link-button { flex: none; color: var(--primary) }
 .fresh { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -178,6 +178,7 @@ button.pull:hover { border-color: var(--primary) }
 .prize-img img { width: 82%; filter: drop-shadow(0 8px 8px rgba(22, 20, 15, .1)) }
 .prize-name { font: 400 18px/24px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .prize-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; line-height: 18px; color: var(--secondary) }
+.prize-left { flex: 1 }
 .prize-row b { font: 500 14px/18px var(--sans); color: var(--primary); font-feature-settings: "tnum" 1 }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }

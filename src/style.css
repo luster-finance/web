@@ -415,7 +415,7 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .setup-problems { border: 1px solid var(--error); background: #fbf3f0; border-radius: var(--r-md); padding: 8px 12px; font-size: 13px; color: var(--error) }
 .setup-problems ul { margin: 4px 0 0; padding-left: 1.1em }
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
-select { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(--outline); background: var(--surface); color: var(--primary); border-radius: var(--r-full); font: inherit }
+select, .text-input { height: 48px; max-width: 100%; padding: 0 16px; border: 1px solid var(--outline); background: var(--surface); color: var(--primary); border-radius: var(--r-full); font: inherit }
 .hint { font-size: 13px; color: var(--secondary) }
 .wallet-status { min-height: 20px; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .wallet-status[data-tone=warn] { color: var(--error) }
@@ -567,9 +567,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .demo-facts > div,.demo-history li div,.demo-controls label,.demo-confirm label { display: grid; gap: 4px }
 .demo-facts strong,.demo-axis,.demo-history li > span,.demo-total strong { font: 500 14px/1.4 var(--mono); overflow-wrap: anywhere }
 .demo-controls label,.demo-confirm label { font-size: 14px; color: var(--secondary) }
-.demo-controls select,.demo-confirm input { font: inherit; color: var(--primary); background: var(--surface); border: 1px solid var(--outline); padding: 10px 14px; border-radius: var(--r-full); min-height: 44px }
 .demo-controls { justify-content: space-between }
-.demo-controls select { min-width: 120px }
 .demo-chart { margin: 0; padding: 16px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .trade-demo h2 { font: 400 26px/1.2 var(--serif); margin: 0 }
 .demo-chart-line { position: relative; height: 112px; margin: 12px 0; border-block: 1px solid var(--outline) }

@@ -256,6 +256,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             <label>
               {t("Asking price")} ({t("demo SOL")})
               <input
+                className="text-input"
                 inputMode="decimal"
                 autoComplete="off"
                 value={price}

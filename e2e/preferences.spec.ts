@@ -213,14 +213,18 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
       await expect(page.locator(".chart-foot")).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
       const geometry = await page.locator(".coin-info").evaluate((info) => {
+        // Classic scrollbars occupy part of the sheet on Linux. Measure its usable content area.
+        const sheet = info.closest("dialog")!
+        const contentLeft = sheet.getBoundingClientRect().left + sheet.clientLeft
+        const contentRight = contentLeft + sheet.clientWidth
         const { left, right } = info.querySelector(".coin-top")!.getBoundingClientRect()
         const actual = info.querySelector("h2")!
         return {
-          left,
-          right: innerWidth - right,
+          left: left - contentLeft,
+          right: contentRight - right,
           fullTitle: actual.scrollWidth <= actual.clientWidth,
           lastChipRight:
-            innerWidth -
+            contentRight -
             document.querySelector(".chips button:last-child")!.getBoundingClientRect().right,
           chartFits: info.scrollWidth <= info.clientWidth,
         }

@@ -5,10 +5,10 @@
 //
 // CONTRACTS_DIR is a checkout of luster-finance/contracts with the programs built (`just build-nft`) and
 // dependencies installed. The programs are sBPF v3, so the validator must be Agave 4.4.2 or newer, as contracts
-// pins it; SOLANA_TEST_VALIDATOR names the binary when the one on PATH is older. Nothing here touches Devnet except one read-only download of the ORAO program when
-// the contracts checkout has not cached it. The script stays up until interrupted and writes the addresses and
+// pins it; SOLANA_TEST_VALIDATOR names the binary when the one on PATH is older. Third-party programs must
+// already be cached locally. The script stays up until interrupted and writes the addresses and
 // test keys of this run to .local/localnet.json (ignored by git) for the Playwright suite.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+import { spawn, type ChildProcess } from "node:child_process"
 import { createHash, createPrivateKey, sign } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -65,13 +65,11 @@ function program(name: string) {
 }
 // Metaplex Core and ORAO VRF are not Luster programs: the validator loads the same pinned binaries as the
 // contracts test suite, from its cache when it has one.
-async function external(name: string, sha256: string, fetchTo: (file: string) => Promise<void>) {
+function external(name: string, sha256: string) {
   const cached = join(contracts, ".demo/nft", name)
   const file = existsSync(cached) ? cached : resolve(".local", name)
-  if (!existsSync(file)) {
-    mkdirSync(resolve(".local"), { recursive: true })
-    await fetchTo(file)
-  }
+  if (!existsSync(file))
+    throw new Error(`Localnet needs the pinned ${name} in ${cached} or ${file}`)
   const actual = createHash("sha256").update(readFileSync(file)).digest("hex")
   if (actual !== sha256) throw new Error(`${file} has an unexpected checksum`)
   return file
@@ -173,31 +171,13 @@ async function draw(buyer: Keypair) {
 }
 
 try {
-  const core = await external(
+  const core = external(
     "core-release.so",
     "5b4dacdae4af476d3c9d8aa6712883f559ba0e13705f9b244d96d1fd0dd56ce5",
-    async (file) => {
-      const response = await fetch(
-        "https://github.com/metaplex-foundation/mpl-core/releases/download/release/core%400.15.3/mpl_core_program.so",
-      )
-      if (!response.ok) throw new Error(`Core download failed: HTTP ${response.status}`)
-      writeFileSync(file, new Uint8Array(await response.arrayBuffer()))
-    },
   )
-  const orao = await external(
+  const orao = external(
     "orao.so",
     "fe879afa2f899ad0fa2efbc876bccfea0529d89df4c1d46963292f9e05675330",
-    async (file) => {
-      const dump = spawnSync("solana", [
-        "-u",
-        "devnet",
-        "program",
-        "dump",
-        oraoProgram.toBase58(),
-        file,
-      ])
-      if (dump.status !== 0) throw new Error("Could not download the ORAO program: " + dump.stderr)
-    },
   )
   const payerFile = join(scratch, "payer.json")
   writeFileSync(payerFile, JSON.stringify([...payer.secretKey]))

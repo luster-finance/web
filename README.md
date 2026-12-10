@@ -35,6 +35,8 @@ Both are off in production until the programs are deployed (LUS-52) and the inde
 
 **Local chain.** `scripts/localnet.ts` starts a validator with the built programs of a contracts checkout, seeds the 100-coin pool, settles a few draws, initializes the market and starts the indexer. It needs Agave 4.4.2 or newer (`SOLANA_TEST_VALIDATOR` names the binary if the one on `PATH` is older).
 
+The fixture checks the pinned SHA-256 hashes of `core-release.so` and `orao.so` before starting. Place these binaries in the contracts checkout's `.demo/nft/` or the web checkout's `.local/`.
+
 ```sh
 CONTRACTS_DIR=../contracts bun run localnet        # prints the settings for the next command
 CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=http://127.0.0.1:19059 MARKETPLACE_ENABLED=true \

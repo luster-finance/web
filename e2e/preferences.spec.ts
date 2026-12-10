@@ -1,0 +1,147 @@
+import { expect, test } from "@playwright/test"
+import { Connection } from "@solana/web3.js"
+
+import { clusters } from "../src/catalog"
+import { paidInventoryAddress, program, programId } from "../src/contracts/coin-nft"
+import { quote } from "../worker/quote"
+
+test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
+  request,
+}) => {
+  for (const [locale, title] of [
+    ["en", "Coin gacha"],
+    ["ja", "コインガチャ"],
+    ["zh-CN", "硬币扭蛋"],
+    ["ko", "코인 뽑기"],
+  ]) {
+    const r = await request.get("/?lang=" + locale, {
+      headers: { "Accept-Language": "fr", Cookie: "luster_locale=ko" },
+    })
+    const html = await r.text()
+    expect(html).toContain('<html lang="' + locale + '"')
+    expect(html).toContain('<h1 id="machine-title"><span data-copy="Coin gacha">' + title)
+    expect(html).toContain('hrefLang="x-default"')
+    expect(r.headers()["cache-control"]).toContain("private")
+  }
+})
+
+test("the picker changes the active page and keeps independent preferences on a new visit", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    locale: "ja-JP",
+    extraHTTPHeaders: { "CF-IPCountry": "JP" },
+    viewport: { width: 390, height: 844 },
+  })
+  const page = await context.newPage()
+  await page.goto("/")
+  const html = page.locator("html"),
+    pill = page.locator(".pref-trigger")
+  await expect(html).toHaveAttribute("lang", "ja")
+  await expect(html).toHaveAttribute("data-currency", "JPY")
+  await pill.click()
+  const options = page.locator("#pref-panel")
+  await expect(options.locator("[lang=ja]")).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(page.locator("h1")).toHaveText("硬币扭蛋")
+  await expect(options).toBeVisible()
+  await options.getByRole("button", { name: "JPY", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await expect(pill).toBeFocused()
+  const cookies = await context.cookies()
+  expect(cookies).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: "luster_locale", value: "zh-CN" }),
+      expect.objectContaining({ name: "luster_currency", value: "JPY" }),
+    ]),
+  )
+  await page.close()
+  const revisit = await context.newPage()
+  await revisit.goto("/profile")
+  await expect(revisit.locator("h1")).toHaveText("个人主页")
+  await expect(revisit.locator("html")).toHaveAttribute("data-currency", "JPY")
+  await context.close()
+})
+
+test("each alternate leads to a self-canonical document in the advertised language", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL, locale: "ja-JP", javaScriptEnabled: false })
+  try {
+    const page = await context.newPage()
+    for (const path of ["/", "/profile"]) {
+      await page.goto(path)
+      for (const locale of ["en", "ja", "zh-CN", "ko"]) {
+        const href = await page
+          .locator(`link[rel=alternate][hreflang="${locale}"]`)
+          .getAttribute("href")
+        expect(href).toBe("https://testnet.luster.finance" + path + "?lang=" + locale)
+        const url = new URL(href!)
+        await page.goto(url.pathname + url.search)
+        await expect(page.locator("html")).toHaveAttribute("lang", locale)
+        await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", url.href)
+      }
+    }
+  } finally {
+    await context.close()
+  }
+})
+
+test("reopening the token ticket updates its currency and language without changing its quote", async ({
+  page,
+}) => {
+  const rpc = clusters.devnet.rpc
+  const inventory = await program(new Connection(rpc)).coder.accounts.encode("inventory", {
+    available: 0x7f,
+  })
+  await page.route(rpc + "/**", async (route) => {
+    const { id, params } = route.request().postDataJSON()
+    const value =
+      params[0] === paidInventoryAddress.toBase58()
+        ? {
+            data: [inventory.toString("base64"), "base64"],
+            owner: programId.toBase58(),
+            lamports: 1,
+            executable: false,
+            rentEpoch: 0,
+          }
+        : null
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result: { context: { slot: 1 }, value } } })
+  })
+  await page.route("**/api/pay/quote", async (route) => {
+    await route.fulfill({
+      json: await quote({ COINGECKO_PLAN: "mock" }, route.request().postDataJSON()),
+    })
+  })
+  await page.goto("/pay?lang=en&signer=injected")
+  const dialog = page.locator("dialog[open]")
+  await dialog.locator("input[value=usdc]").check({ force: true })
+  await expect(dialog.locator(".pay-amount")).toContainText("USDC")
+  await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 32")
+  const amount = await dialog.locator(".pay-amount").innerText()
+  await page.keyboard.press("Escape")
+  await page.locator(".pref-trigger").click()
+  const picker = page.locator("#pref-panel")
+  await picker.locator("[lang=ja]").click()
+  const euro = picker.getByRole("button", { name: "EUR", exact: true })
+  const converted = await euro.isEnabled()
+  if (converted) await euro.click()
+  await page.keyboard.press("Escape")
+  await page.locator("#m-action button").click()
+  await expect(dialog.locator(".stock")).toHaveText("有料抽選の残り 7 / 32 回")
+  const price = await page.evaluate((converted) => {
+    const rates = JSON.parse(document.documentElement.dataset.rates ?? "null")
+    return new Intl.NumberFormat("ja", {
+      style: "currency",
+      currency: converted ? "EUR" : "JPY",
+    }).format(converted ? (500 * rates.EUR) / rates.JPY : 500)
+  }, converted)
+  await expect(dialog.locator("h2")).toContainText(price)
+  await expect(dialog.locator(".quote-label")).toHaveText(`チケット1枚（${price}）の支払額`)
+  await expect(dialog.locator("input[value=usdc]")).toBeChecked()
+  await expect(dialog.locator(".pay-amount")).toHaveText(amount)
+})

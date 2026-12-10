@@ -21,7 +21,7 @@
     "test": "bun test tests/",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "prepare": "lefthook install",
-    "test:e2e": "playwright test routes.spec.ts --project=desktop-chromium",
+    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts --project=desktop-chromium",
     "deploy:dry": "vite build && wrangler deploy --dry-run"
   },
   "dependencies": {

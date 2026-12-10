@@ -1,3 +1,5 @@
+import { textNode, display } from "./i18n/browser"
+import { message } from "./i18n/messages"
 type Child = Node | string | number | null | undefined | false | Child[]
 // Small DOM helpers shared by every page.
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -8,6 +10,29 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   const node = document.createElement(tag)
   for (const [key, value] of Object.entries(props ?? {})) {
     if (value == null) continue
+    if (
+      node instanceof HTMLAnchorElement &&
+      key === "href" &&
+      (value === "/" || value === "/profile")
+    ) {
+      node.dataset.localePath = value
+      node.href = new URLSearchParams(location.search).has("lang")
+        ? value + "?lang=" + document.documentElement.lang
+        : value
+      continue
+    }
+    if (typeof value === "string" && ["ariaLabel", "title", "alt", "placeholder"].includes(key)) {
+      const attr = key === "ariaLabel" ? "aria-label" : key
+      node.setAttribute(
+        attr,
+        message(value, document.documentElement.lang as import("./i18n/preferences").Locale),
+      )
+      node.dataset.iAttr = JSON.stringify({
+        ...JSON.parse(node.dataset.iAttr ?? "{}"),
+        [attr]: value,
+      })
+      continue
+    }
     if (key === "dataset") Object.assign(node.dataset, value)
     else if (
       (typeof value === "string" || typeof value === "number" || typeof value === "boolean") &&
@@ -24,7 +49,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   const append = (child: Child): void => {
     if (Array.isArray(child)) child.forEach(append)
     else if (child != null && child !== false)
-      node.append(child instanceof Node ? child : String(child))
+      node.append(child instanceof Node ? child : textNode(String(child)))
   }
   children.forEach(append)
   return node
@@ -52,7 +77,10 @@ export function ago(ms: number | null) {
 }
 export const when = (seconds: number | null) =>
   seconds
-    ? new Date(seconds * 1000).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
+    ? new Date(seconds * 1000).toLocaleString(display().locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
     : ""
 export const status = (label: string, tone = "") =>
   h("span", { className: "label-status " + tone }, label)

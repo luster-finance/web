@@ -46,8 +46,9 @@ import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
 import { clusters } from "../catalog.ts"
-import { percent, poolOdds, yen, type PoolOdds } from "../gacha/prizes.ts"
+import { percent, poolOdds, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
+import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, designs } from "../inventory/v3.ts"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
@@ -95,7 +96,7 @@ const slot = <T extends HTMLElement = HTMLElement>(id: string) => {
 // Puts a value into a placeholder of the same size.
 const fill = (node: Element | null | undefined, text: string) => {
   if (!node) return
-  node.textContent = text
+  setText(node, text)
   node.classList.remove("sk")
 }
 
@@ -109,6 +110,10 @@ export default async function market() {
   const idle = [...stageBox.children]
   const tickets = [...document.querySelectorAll<HTMLInputElement>("input[name=ticket]")]
 
+  document.addEventListener("luster-display", () => {
+    paint()
+    render()
+  })
   let snapshot: Inventory | null = null,
     odds: PoolOdds | null = null,
     store: DrawStore | null = null,
@@ -251,14 +256,17 @@ export default async function market() {
       const state = freshness(index)
       fresh.className = "fresh " + state.tone
       fresh.title = state.text
-      fresh.textContent = !index.indexedAt
-        ? "Not indexed yet"
-        : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs)
+      setText(
+        fresh,
+        !index.indexedAt
+          ? "Not indexed yet"
+          : (state.tone === "warn" ? "Index delayed, read " : "Updated ") + ago(index.ageMs),
+      )
       odds = index.pool ? poolOdds(index.pool.availableSerials) : null
     } catch {
       fresh.className = "fresh warn"
       fresh.replaceChildren(
-        "Pool unavailable ",
+        h("span", {}, "Pool unavailable "),
         h(
           "button",
           { type: "button", className: "link-button", onclick: () => void loadIndex() },
@@ -293,9 +301,12 @@ export default async function market() {
   }
 
   // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
+  function ticketAmount() {
+    return slot("ticket-price").textContent ?? "—"
+  }
   async function openPay() {
     openSheet("Pay with a token", [
-      h("h2", {}, "Pay ¥500 with any token"),
+      h("h2", {}, `Pay ${ticketAmount()} with any token`),
       h(
         "p",
         { className: "fine" },
@@ -312,7 +323,7 @@ export default async function market() {
     } catch (error) {
       console.error(error)
       payMounted = false
-      paid.textContent = "The ticket could not load. Close this and try again."
+      setText(paid, "The ticket could not load. Close this and try again.")
     }
   }
 
@@ -322,7 +333,7 @@ export default async function market() {
     if (next !== stageKey) {
       stageKey = next
       stageBox.replaceChildren(...(beat ? [stage(beat, text, serial)] : idle))
-    } else if (beat) stageBox.querySelector(".reveal-text")!.textContent = text
+    } else if (beat) setText(stageBox.querySelector(".reveal-text")!, text)
   }
 
   function renderStage() {

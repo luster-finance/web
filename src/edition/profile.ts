@@ -1,7 +1,8 @@
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { clusters } from "../catalog.ts"
-import { prizeOf, yen } from "../gacha/prizes.ts"
+import { prizeOf } from "../gacha/prizes.ts"
+import { displayYen as yen, setText } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { onSession, signIn, signOut } from "../privy.ts"
 import { h, loads, lock, pad2, when } from "../ui.ts"
@@ -87,7 +88,7 @@ function coinCard(item: Asset) {
         "span",
         { className: "prize-row" },
         h("span", { className: "prize-left" }, "#" + pad2(item.serial)),
-        h("b", {}, yen(prize.valueJpy)),
+        h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
       ),
     ),
   )
@@ -136,9 +137,9 @@ export default function profile() {
               const button = event.currentTarget as HTMLElement
               try {
                 await navigator.clipboard.writeText(wallet.address)
-                button.textContent = "Copied"
+                setText(button, "Copied")
               } catch {
-                button.textContent = "Copy failed"
+                setText(button, "Copy failed")
               }
             },
           },
@@ -180,7 +181,7 @@ export default function profile() {
                   ),
                   h("br"),
                   tierLabel(prize.tier, prize.tierName),
-                  h("small", {}, ` ${yen(prize.valueJpy)}`),
+                  h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
                 ),
                 pull.at ? h("time", {}, when(Math.round(pull.at / 1000))) : "",
                 pull.settleSig ? txLink(pull.settleSig, "Tx") : "",

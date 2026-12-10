@@ -28,7 +28,16 @@ export function mountWalletControls(page: PageId | null) {
           "a",
           { className: "btn btn-secondary small", href: "/profile", ariaLabel: "Your profile" },
           h("span", { className: "dot-ok", ariaHidden: "true" }),
-          h("span", { className: "data" }, s.wallet ? short(s.wallet.address) : "Signed in"),
+          s.wallet
+            ? [
+                h("span", { className: "data wallet-full" }, short(s.wallet.address)),
+                h(
+                  "span",
+                  { className: "data wallet-short" },
+                  s.wallet.address.slice(0, 3) + "…" + s.wallet.address.slice(-3),
+                ),
+              ]
+            : h("span", {}, "Signed in"),
         ),
       )
     })

@@ -1,6 +1,7 @@
+import { displayYen as yen, display, setText } from "../i18n/browser"
 // The price chart of the coin detail: one step line (a price holds until the next sale), the gacha's declared
 // value as a dashed reference, range toggles and a crosshair that reads out the price under the pointer.
-import { yen } from "../gacha/prizes.ts"
+import { message } from "../i18n/messages"
 import {
   RANGES,
   pointAt,
@@ -12,7 +13,7 @@ import {
 import { h } from "../ui.ts"
 
 const day = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  new Date(seconds * 1000).toLocaleDateString(display().locale, { month: "short", day: "numeric" })
 const signed = (change: number) =>
   `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change * 100).toFixed(1)}%`
 
@@ -59,7 +60,7 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     const stats = summarize(points)
     if (!stats) {
       price.textContent = "—"
-      note.textContent = "No sales yet"
+      setText(note, "No sales yet")
       plot.replaceChildren()
       gutter.replaceChildren()
       return
@@ -67,7 +68,7 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     const label = RANGES.find((r) => r.id === range)!.label
     const rest = () => {
       price.textContent = yen(stats.last)
-      note.textContent = `${signed(stats.change)} ${range === "all" ? "all time" : "in " + label}`
+      setText(note, `${signed(stats.change)} ${range === "all" ? "all time" : "in " + label}`)
     }
     rest()
     const t0 = points[0].time,
@@ -104,8 +105,13 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     from.textContent = day(t0)
     figure.setAttribute(
       "aria-label",
-      `Price history, ${range === "all" ? "all time" : label}: latest ${yen(stats.last)}, low ${yen(stats.low)}, high ${yen(stats.high)}, gacha value ${yen(history.declaredJpy)}.` +
-        (history.source === "index" ? "" : " Demo data, not real sales."),
+      message(
+        `Price history, ${range === "all" ? "all time" : label}: latest ${yen(stats.last)}, low ${yen(stats.low)}, high ${yen(stats.high)}, gacha value ${yen(history.declaredJpy)}.`,
+        display().locale,
+      ) +
+        (history.source === "index"
+          ? ""
+          : " " + message("Demo data, not real sales", display().locale) + "."),
     )
     plot.onpointermove = (event) => {
       const box = plot.getBoundingClientRect()

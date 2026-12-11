@@ -1,0 +1,38 @@
+[
+  {
+    "key": "ordinary",
+    "route": "/pay",
+    "start": "2026-12-11T03:58:56.525Z",
+    "refresh": [
+      {
+        "status": 200,
+        "ray": "a68192e69831af61-NRT",
+        "keys": [
+          "edition",
+          "network",
+          "program",
+          "pool",
+          "collection",
+          "result",
+          "index"
+        ]
+      }
+    ],
+    "errors": [],
+    "css": [
+      "/_next/static/css/DOPt4qd6.css"
+    ],
+    "dialog": true
+  },
+  {
+    "key": "ordinary",
+    "route": "/coins/07",
+    "start": "2026-12-11T03:59:03.850Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/DOPt4qd6.css"
+    ],
+    "dialog": true
+  }
+]

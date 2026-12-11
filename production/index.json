@@ -1,0 +1,51 @@
+[
+  {
+    "observed": "2026-12-11T08:18:24.064835+00:00",
+    "indexedAt": 1796956177092,
+    "slot": 531753303,
+    "ageSec": 20926,
+    "inEscrow": 97,
+    "claimed": 3,
+    "newReceipt": []
+  },
+  {
+    "observed": "2026-12-11T08:18:44.819199+00:00",
+    "indexedAt": 1796977117079,
+    "slot": 531840588,
+    "ageSec": 7,
+    "inEscrow": 96,
+    "claimed": 4,
+    "newReceipt": [
+      {
+        "signature": "2HwyotA9yM7vwbm936qHVnQeUP3PPETgLxJ8SaHh5R9Sp7sk2yQKoDuVxeMCKJX82DLzt2GUiViqsRDo6dBYmU8N",
+        "slot": 531837672,
+        "blockTime": 1796976417,
+        "ok": true,
+        "kind": "settle",
+        "serials": [
+          39
+        ]
+      }
+    ]
+  },
+  {
+    "observed": "2026-12-11T08:19:47.338941+00:00",
+    "indexedAt": 1796977176996,
+    "slot": 531840836,
+    "ageSec": 10,
+    "inEscrow": 96,
+    "claimed": 4,
+    "newReceipt": [
+      {
+        "signature": "2HwyotA9yM7vwbm936qHVnQeUP3PPETgLxJ8SaHh5R9Sp7sk2yQKoDuVxeMCKJX82DLzt2GUiViqsRDo6dBYmU8N",
+        "slot": 531837672,
+        "blockTime": 1796976417,
+        "ok": true,
+        "kind": "settle",
+        "serials": [
+          39
+        ]
+      }
+    ]
+  }
+]

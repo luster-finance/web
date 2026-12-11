@@ -314,9 +314,10 @@ describe("index runs", () => {
     expect((await run()).skipped).toBe(true)
   })
   test("index status exposes age and errors instead of hiding them", async () => {
-    const { chain, run, env, db } = setup()
+    const { chain, run, env } = setup()
     chain.seed()
     await run()
+    const before = await api(env, "/inventory")
     chain.rpc.batch = async () => {
       throw new Error("RPC HTTP 503")
     }
@@ -326,9 +327,11 @@ describe("index runs", () => {
     })
     const inv = await api(env, "/inventory")
     expect(inv.index.lastError).toBe("RPC HTTP 503")
-    expect(inv.index.ageMs).toBeGreaterThan(0)
+    expect(inv.index.indexedAt).toBe(before.index.indexedAt)
+    expect(inv.index.indexedSlot).toBe(before.index.indexedSlot)
+    expect(inv.index.lastErrorAt).toBeGreaterThan(inv.index.indexedAt!)
+    expect(inv.index.ageMs).toBe(before.index.ageMs)
     expect(inv.counts.inEscrow).toBe(100) // still the last good state, labelled by its slot
-    void db
   })
   test("state first: owners update even when history reads are rate-limited, and history resumes later", async () => {
     const { chain, run, env } = setup()

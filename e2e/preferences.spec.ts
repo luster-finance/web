@@ -399,6 +399,18 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
 displayTest.describe("inventory before the first successful index run", () => {
   displayTest.use({ emptyIndex: true })
   displayTest(
+    "the built Worker reaches the authenticated RPC and preserves its failed read",
+    async ({ request, displayURL }) => {
+      const response = await request.post(displayURL + "/api/v3/refresh")
+      expect(response.status()).toBe(502)
+      expect((await response.json()).index).toMatchObject({
+        lastError: expect.stringContaining("RPC HTTP 503 from offline.quiknode.pro"),
+        indexedAt: null,
+        indexedSlot: null,
+      })
+    },
+  )
+  displayTest(
     "unread stock fits the card and coin 79 has no action gap",
     async ({ page, request, displayURL }) => {
       const detail = await request.get(displayURL + "/api/v3/assets/79")

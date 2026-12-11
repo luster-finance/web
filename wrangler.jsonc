@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "luster-testnet",
   "main": "worker/entry.ts",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "account_id": "7046457855b37423c07b1b0c6014fe33",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,

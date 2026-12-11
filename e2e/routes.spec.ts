@@ -121,6 +121,59 @@ test("issued and current inventory URLs return the committed metadata and images
   }
 })
 
+test("the prize pool opens each Owl as its own coin", async ({ page }) => {
+  await indexedCoin(page)
+  const cases = [
+    { serial: 1, name: "Theron Owl", status: "In the pool" },
+    { serial: 2, name: "Myrsa Owl", status: "Held by" },
+  ]
+  const owner = Keypair.generate().publicKey.toBase58()
+  await page.route("**/api/assets/2", (route) =>
+    route.fulfill({
+      json: {
+        index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0, pool: null },
+        pool: poolAddress.toBase58(),
+        asset: { id: assetAddress(2).toBase58(), serial: 2, minted: true, inEscrow: false, owner },
+        history: [],
+      },
+    }),
+  )
+  const coin = page.getByRole("dialog")
+  const verifyCoin = async ({ serial, name, status }: (typeof cases)[number]) => {
+    await expect(coin.getByRole("heading", { level: 2 })).toHaveText(name, { timeout: 5_000 })
+    await expect(coin).toHaveAccessibleName(name)
+    await expect(coin.getByRole("button", { name: /^(?:Coin )?\d+$/ })).toHaveCount(0)
+    await expect(coin.locator(".chip-status")).toContainText(status)
+    const draw = coin.getByRole("button", { name: "Draw for a chance" })
+    if (serial === 1) await expect(draw).toBeEnabled()
+    else await expect(draw).toHaveCount(0)
+    await coin.getByRole("tab", { name: "Proof" }).click()
+    const proof = coin
+      .getByRole("tabpanel")
+      .locator("dl > div")
+      .filter({ hasText: /^Asset/ })
+    await expect(proof.getByRole("link")).toHaveAttribute(
+      "href",
+      new RegExp(`/address/${assetAddress(serial).toBase58()}(?:\\?|$)`),
+    )
+  }
+
+  for (const item of cases) {
+    await page.goto(`/?coin=0${item.serial}`)
+    await verifyCoin(item)
+  }
+  await page.goto("/")
+  for (const item of cases) {
+    const link = page.getByRole("link", { name: new RegExp(item.name) })
+    await expect(link).toHaveAttribute("href", `/?coin=0${item.serial}`)
+    await link.click()
+    await expect(page).toHaveURL(new RegExp(`[?&]coin=0${item.serial}$`))
+    await verifyCoin(item)
+    await page.goBack()
+    await expect(coin).toBeHidden()
+  }
+})
+
 test("Market shows the prize pool, the odds, one draw action and the token ticket", async ({
   page,
   request,

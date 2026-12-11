@@ -265,9 +265,13 @@ test.describe(() => {
         await page.evaluate(() => document.fonts.ready)
         const controls = page.locator(".bar :is(.brand, nav a, .pref-trigger, .account button)")
         await expect(controls).toHaveCount(5)
-        const clearances = await controls.evaluateAll((els) => {
+        // Japanese labels take whatever room fits (owner decision), so they only have to fit; the others keep 14px.
+        const room = lang === "ja" ? 0 : 14
+        const { clearances, sides, lines } = await controls.evaluateAll((els, room) => {
           let previousRight = 0
-          return els.flatMap((el) => {
+          const sides: number[] = []
+          const lines: number[] = []
+          const clearances = els.flatMap((el) => {
             const { left, right } = el.getBoundingClientRect()
             const space = [left - previousRight, document.documentElement.clientWidth - right]
             previousRight = right
@@ -275,12 +279,26 @@ test.describe(() => {
               const range = document.createRange()
               range.selectNodeContents(el)
               const text = range.getBoundingClientRect()
-              space.push(text.left - left - 4, right - text.right - 4)
+              space.push(text.left - left - room, right - text.right - room)
+              sides.push(Math.abs(text.left - left - (right - text.right)))
+              const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+              const tops = new Set<number>()
+              for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+                if (!node.textContent?.trim()) continue
+                const line = document.createRange()
+                line.selectNodeContents(node)
+                for (const r of line.getClientRects()) tops.add(Math.round(r.top))
+              }
+              lines.push(tops.size)
             }
             return space
           })
-        })
-        expect(Math.min(...clearances), lang + " @ " + width).toBeGreaterThanOrEqual(-0.1)
+          return { clearances, sides, lines }
+        }, room)
+        const at = lang + " @ " + width
+        expect(Math.min(...clearances), at).toBeGreaterThanOrEqual(-0.1)
+        expect(Math.max(...sides), at).toBeLessThanOrEqual(1)
+        expect(lines, at).toEqual([1, 1])
       }
     }
   })

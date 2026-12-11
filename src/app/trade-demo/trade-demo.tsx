@@ -1,9 +1,10 @@
 "use client"
 
-import { useSyncExternalStore, useRef, useState } from "react"
+import { useEffect, useSyncExternalStore, useRef, useState } from "react"
 
 import { startOperation } from "../../analytics/browser"
 import { AnalyticsScreen } from "../../analytics/screen"
+import { bindSheet } from "../../edition/sheet"
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
 import { asset, coinDisplayName } from "../../inventory/v3"
@@ -77,6 +78,15 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   const [price, setPrice] = useState("0.375")
   const complete = useRef<(() => void) | undefined>(undefined)
   const dialog = useRef<HTMLDialogElement>(null)
+  const motion = useRef<ReturnType<typeof bindSheet> | null>(null)
+  useEffect(() => {
+    const controls = bindSheet(dialog.current!)
+    motion.current = controls
+    return () => {
+      controls.dispose()
+      motion.current = null
+    }
+  }, [])
   const latest = book.sales.at(-1)!
   const owner = latest.buyer
   const owns = owner === book.person
@@ -84,6 +94,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   const ask = book.listing
   const unit = (raw: string) => sol(raw) + " " + t("demo SOL")
   function confirm() {
+    if (!motion.current?.isOpen) return
     let persisted = false
     if (owns && !ask && amount) persisted = save({ ...book, listing: amount.toString() })
     else if (!owns && ask)
@@ -93,7 +104,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         sales: [...book.sales, { buyer: book.person, lamports: ask }],
       })
     if (persisted) complete.current?.()
-    dialog.current?.close()
+    motion.current?.close()
   }
   const amounts = book.sales.map((s) => BigInt(s.lamports))
   const low = amounts.reduce((a, b) => (a < b ? a : b))
@@ -180,8 +191,8 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             <button
               className="btn btn-secondary"
               disabled={!ready || (!owns && !ask)}
-              onClick={() => {
-                dialog.current?.showModal()
+              onClick={(event) => {
+                motion.current?.open(true, event.currentTarget)
                 complete.current = startOperation(owns ? "list" : "buy", "demo")
               }}
             >
@@ -247,7 +258,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         <button
           className="sheet-close"
           aria-label={t("Close")}
-          onClick={() => dialog.current?.close()}
+          onClick={() => motion.current?.close()}
         >
           ×
         </button>

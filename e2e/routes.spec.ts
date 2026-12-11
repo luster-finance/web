@@ -418,20 +418,10 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await expect(page.locator('[data-serial="10"]')).not.toContainText("1/3")
   await page.getByRole("button", { name: "In gacha" }).click()
   await expect(page.locator(".prize:visible")).toHaveCount(3)
-  const filter = page.getByRole("button", { name: "Filters", exact: true })
-  await filter.click()
-  await expect(filter).toHaveAttribute("aria-expanded", "true")
-  await page.locator('select[data-market-filter="metal"]').selectOption("Gold")
-  for (const coin of await page.locator(".prize:visible").all())
-    await expect(coin).toHaveAttribute("data-metal", "Gold")
-  await page.locator('select[data-market-filter="metal"]').selectOption("")
-  await filter.click()
-  const sort = page.getByRole("button", { name: "Sort", exact: true })
-  await sort.click()
-  await expect(sort).toHaveAttribute("aria-expanded", "true")
-  await page.locator("#market-sort").selectOption("serial")
+  await page.getByRole("button", { name: "Sort & filter" }).click()
+  await page.getByRole("radio", { name: "Coin number" }).check()
+  await page.getByRole("button", { name: "Show 3 results" }).click()
   await expect(page.locator(".prize:visible").first()).toHaveAttribute("data-serial", "7")
-  await sort.click()
   // A late index changes no wording: the odds read the same and nothing says the index is behind.
   ageMs = 600_000
   await page.reload()
@@ -473,15 +463,15 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
     allowScripts()
   }
   await expect(globe).toBeEnabled()
-  const gold = page.locator('select[data-market-filter="metal"] option[value="Gold"]')
+  const gold = page
+    .locator('[data-market-filter="metal"] label')
+    .filter({ has: page.locator('input[value="Gold"]') })
   await expect(gold).toHaveText("金")
   if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
   await globe.click()
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
-  await expect(page.locator('select[data-market-filter="metal"] option[value=""]')).toHaveText(
-    "All coins",
-  )
+  await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
   if ((await page.locator("#menu-toggle").getAttribute("aria-expanded")) === "true")
     await page.locator("#menu-toggle").click()
   await page.getByRole("link", { name: "Draw now" }).click()

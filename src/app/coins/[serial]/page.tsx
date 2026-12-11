@@ -31,7 +31,13 @@ export default async function Page(props: Props) {
       </a>
       <div id="coin-page" data-serial={coin.serial}>
         <h1>{coinDisplayName(coin)}</h1>
-        <img width="320" height="320" src={`/images/coins/${coin.design}-320.webp`} alt="" />
+        <img
+          width="320"
+          height="320"
+          src={`/images/coins/${coin.design}-320.webp`}
+          alt=""
+          data-transition-coin={coin.serial}
+        />
       </div>
     </Site>
   )

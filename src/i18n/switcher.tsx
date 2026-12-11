@@ -129,11 +129,13 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
       {mobile && <span className="menu-locale">{names[locale]}</span>}
     </button>
   )
-  const list = open && (
+  const list = (
     <div
       ref={menu}
-      id="pref-panel"
+      id={open ? "pref-panel" : undefined}
       className="pref-panel"
+      data-open={open ? "" : undefined}
+      inert={!open}
       role="menu"
       aria-label={message("Language", locale)}
     >

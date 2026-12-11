@@ -1,0 +1,224 @@
+import { h } from "../ui"
+import { bindSheet } from "./sheet"
+
+interface SortFilterOptions {
+  trigger: HTMLButtonElement
+  label: string
+  content: HTMLElement
+  applyLabel?: string | (() => string)
+  clearLabel?: string
+  badgeCount?: () => number
+  onOpen?: () => void
+  onApply?: () => void
+  onClear?: () => void
+  onClose?: () => void
+}
+
+export function bindSortFilter(options: SortFilterOptions) {
+  const { trigger, content, label, clearLabel, applyLabel } = options
+  const phone = matchMedia("(max-width: 639px)")
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  let listeners: AbortController | undefined
+  const badge = trigger.querySelector<HTMLElement>("[data-sort-filter-count]")
+  const apply = h("button", {
+    className: "btn btn-primary",
+    type: "button",
+    hidden: applyLabel === undefined,
+    onclick: () => {
+      if (!motion.isOpen) return
+      options.onApply?.()
+      refresh()
+      close()
+    },
+  })
+  const clear = h(
+    "button",
+    {
+      className: "btn btn-secondary",
+      type: "button",
+      hidden: clearLabel === undefined,
+      onclick: () => {
+        if (!motion.isOpen) return
+        options.onClear?.()
+        refresh()
+      },
+    },
+    clearLabel,
+  )
+  const heading = h(
+    "header",
+    { className: "sort-filter-heading" },
+    h("span", { className: "sort-filter-handle", ariaHidden: "true" }),
+    h("h2", {}, label),
+    h(
+      "button",
+      { type: "button", className: "sheet-close", ariaLabel: "Close", onclick: close },
+      "×",
+    ),
+  )
+  const dialog = h(
+    "dialog",
+    {
+      className: "sheet sort-filter",
+      ariaLabel: label,
+      id:
+        trigger.getAttribute("aria-controls") || `sort-filter-${trigger.id || crypto.randomUUID()}`,
+    },
+    heading,
+    h("div", { className: "sort-filter-content" }, content),
+    h(
+      "footer",
+      { className: "sort-filter-footer", hidden: !clearLabel && !applyLabel },
+      clear,
+      apply,
+    ),
+  )
+  const motion = bindSheet(dialog, () => {
+    listeners?.abort()
+    listeners = undefined
+    drag = undefined
+    dialog.removeAttribute("data-dragging")
+    dialog.removeAttribute("data-settling")
+    dialog.style.removeProperty("--sheet-drag")
+    trigger.setAttribute("aria-expanded", "false")
+    options.onClose?.()
+  })
+  let drag:
+    | { pointer: number; start: number; last: number; time: number; speed: number }
+    | undefined
+
+  function close() {
+    motion.close()
+  }
+  function refresh() {
+    if (typeof applyLabel === "function") apply.textContent = applyLabel()
+    else if (applyLabel) apply.textContent = applyLabel
+    if (badge) {
+      const count = options.badgeCount?.() ?? 0
+      badge.hidden = count === 0
+      badge.textContent = String(count)
+    }
+  }
+  function place() {
+    if (phone.matches) return
+    const rect = trigger.getBoundingClientRect()
+    const width = document.documentElement.clientWidth
+    dialog.style.setProperty("--popover-right", `${Math.max(12, width - rect.right)}px`)
+    const below = window.innerHeight - rect.bottom
+    const above = rect.top
+    const flip = below < 420 && above > below
+    dialog.style.setProperty("--popover-top", flip ? "auto" : `${rect.bottom + 8}px`)
+    dialog.style.setProperty("--popover-bottom", flip ? `${innerHeight - rect.top + 8}px` : "auto")
+    dialog.style.setProperty("--popover-space", `${Math.max(0, (flip ? above : below) - 20)}px`)
+  }
+  function open() {
+    if (!dialog.open) {
+      options.onOpen?.()
+      refresh()
+      const scope = new AbortController()
+      listeners = scope
+      const { signal } = scope
+      window.addEventListener("scroll", place, { passive: true, signal })
+      window.addEventListener("resize", place, { signal })
+      phone.addEventListener(
+        "change",
+        () => {
+          if (!motion.isOpen) return
+          place()
+          motion.open(phone.matches, trigger)
+        },
+        { signal },
+      )
+      document.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (
+            !phone.matches &&
+            event.target instanceof Node &&
+            !dialog.contains(event.target) &&
+            !trigger.contains(event.target)
+          )
+            close()
+        },
+        { signal },
+      )
+      document.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key === "Escape" && !phone.matches && dialog.open) {
+            event.preventDefault()
+            close()
+          }
+        },
+        { signal },
+      )
+    }
+    place()
+    motion.open(phone.matches, trigger)
+    trigger.setAttribute("aria-expanded", "true")
+  }
+  heading.addEventListener("pointerdown", (event) => {
+    if (
+      !phone.matches ||
+      !motion.isOpen ||
+      !event.isPrimary ||
+      event.button ||
+      (event.target instanceof Element && event.target.closest("button"))
+    )
+      return
+    heading.setPointerCapture(event.pointerId)
+    drag = {
+      pointer: event.pointerId,
+      start: event.clientY,
+      last: event.clientY,
+      time: event.timeStamp,
+      speed: 0,
+    }
+    dialog.dataset.dragging = ""
+    delete dialog.dataset.settling
+  })
+  heading.addEventListener("pointermove", (event) => {
+    if (drag?.pointer !== event.pointerId) return
+    drag.speed = (event.clientY - drag.last) / Math.max(1, event.timeStamp - drag.time)
+    drag.last = event.clientY
+    drag.time = event.timeStamp
+    if (!reduced.matches)
+      dialog.style.setProperty("--sheet-drag", `${Math.max(0, event.clientY - drag.start)}px`)
+  })
+  function endDrag(event: PointerEvent) {
+    if (drag?.pointer !== event.pointerId) return
+    const distance = event.clientY - drag.start
+    const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
+    drag = undefined
+    delete dialog.dataset.dragging
+    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close()
+    else {
+      dialog.dataset.settling = ""
+      dialog.style.removeProperty("--sheet-drag")
+    }
+  }
+  heading.addEventListener("pointerup", endDrag)
+  heading.addEventListener("lostpointercapture", endDrag)
+  content.addEventListener("input", refresh)
+  content.addEventListener("change", refresh)
+  trigger.setAttribute("aria-haspopup", "dialog")
+  trigger.setAttribute("aria-controls", dialog.id)
+  trigger.setAttribute("aria-expanded", "false")
+  const toggle = () => {
+    if (motion.isOpen) close()
+    else open()
+  }
+  trigger.addEventListener("click", toggle)
+  document.body.append(dialog)
+  refresh()
+  return {
+    refresh,
+    dispose() {
+      motion.dispose()
+      trigger.removeEventListener("click", toggle)
+      content.removeEventListener("input", refresh)
+      content.removeEventListener("change", refresh)
+      dialog.remove()
+    },
+  }
+}

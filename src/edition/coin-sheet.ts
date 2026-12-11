@@ -243,6 +243,7 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
           alt: `${design.name}, illustrative photo of a fictional coin`,
           width: 600,
           height: 600,
+          dataset: root ? { transitionCoin: serial } : undefined,
         }),
       ),
     ),

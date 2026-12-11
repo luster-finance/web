@@ -118,6 +118,9 @@ export function bindSortFilter(options: SortFilterOptions) {
     options.onOpen?.()
     refresh()
     if (!dialog.open) {
+      // Keep a desktop popover interactive when its trigger is inside a modal sheet.
+      const host = trigger.closest("dialog[open]") ?? document.body
+      if (dialog.parentElement !== host) host.append(dialog)
       const scope = new AbortController()
       listeners = scope
       const { signal } = scope

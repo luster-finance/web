@@ -739,6 +739,14 @@ const activityMessages = {
   "activity.pool": ["Pool", "プール", "奖池", "풀"],
   "activity.you": ["You", "あなた", "您", "나"],
   "activity.more": ["Show more", "もっと見る", "显示更多", "더 보기"],
+  "activity.newest": ["Newest first", "新しい順", "最新优先", "최신순"],
+  "activity.oldest": ["Oldest first", "古い順", "最早优先", "오래된 순"],
+  "activity.noMatches": [
+    "No matching activity",
+    "条件に一致する履歴がありません",
+    "没有符合条件的记录",
+    "조건에 맞는 기록이 없습니다",
+  ],
   "activity.transaction": [
     "Transaction (opens in a new tab)",
     "取引を開く（新しいタブ）",

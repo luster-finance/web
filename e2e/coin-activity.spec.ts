@@ -3,34 +3,24 @@ import { expect, test } from "@playwright/test"
 const signature =
   "3NdRmTsz4cr8WueG7mhc1p7fy32YWsHENMgVwrbe8QE8aqrHVUkXgufW78nUvL8km9ST5SechCLY9VUqsXReeAAW"
 const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+const indexedMint = {
+  pool,
+  asset: {
+    serial: 52,
+    id: "h5XhTFoJ62YLAJXJfB8JguAnwB1Lx7cD1chkwFPCAu7",
+    minted: true,
+    inEscrow: true,
+  },
+  index: { indexedAt: 1797011437046, backlog: 0, historyError: null },
+  history: [
+    { signature, kind: "create", from: null, to: pool, slot: 531159608, blockTime: 1796813599 },
+  ],
+}
 
 test("shows the indexed mint, destination and transaction for the selected coin", async ({
   page,
 }) => {
-  await page.route("**/api/v3/assets/52", (route) =>
-    route.fulfill({
-      json: {
-        pool,
-        asset: {
-          serial: 52,
-          id: "h5XhTFoJ62YLAJXJfB8JguAnwB1Lx7cD1chkwFPCAu7",
-          minted: true,
-          inEscrow: true,
-        },
-        index: { indexedAt: 1797011437046, backlog: 0, historyError: null },
-        history: [
-          {
-            signature,
-            kind: "create",
-            from: null,
-            to: pool,
-            slot: 531159608,
-            blockTime: 1796813599,
-          },
-        ],
-      },
-    }),
-  )
+  await page.route("**/api/v3/assets/52", (route) => route.fulfill({ json: indexedMint }))
   await page.goto("/coins/52?lang=en")
   await page.getByRole("tab", { name: "Activity" }).click()
   const panel = page.getByRole("tabpanel")
@@ -47,6 +37,24 @@ test("shows the indexed mint, destination and transaction for the selected coin"
   await expect(row.locator("time")).toHaveAttribute("datetime", "2026-12-09T10:53:19.000Z")
   await expect(row.locator("time")).toHaveAttribute("title", /2026/)
   await expect(row.locator("time")).toHaveAttribute("aria-label", /2026/)
+})
+
+test("the coin sheet keeps Activity filters operable and clears the overlay when closed", async ({
+  page,
+}) => {
+  await page.route("**/api/v3/assets/52", (route) => route.fulfill({ json: indexedMint }))
+  await page.goto("/?coin=52&lang=en")
+  const coin = page.getByRole("dialog", { name: "Nerissa Dolphin Nymph" })
+  await coin.getByRole("tab", { name: "Activity" }).click()
+  await coin.getByRole("button", { name: "Sort & filter" }).click()
+  const filters = page.getByRole("dialog", { name: "Sort & filter" })
+  await filters.getByRole("checkbox", { name: "Transfer" }).check({ timeout: 5_000 })
+  await filters.getByRole("button", { name: "Show 0 results" }).click()
+  await expect(filters).toBeHidden()
+  await expect(coin.getByText("No matching activity")).toBeVisible()
+  await coin.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(coin).toBeHidden()
+  await expect(filters).toHaveCount(0)
 })
 
 test("distinguishes an index error from an empty history and retries in Activity", async ({
@@ -119,5 +127,44 @@ test.describe("isolated Activity design review", () => {
     await page.goto("/coins/55?activity=1&lang=en")
     const you = rows.getByRole("link", { name: /^You/ })
     await expect(you).toHaveAttribute("title", "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx")
+  })
+
+  test("applies multiple activity kinds and oldest order only on confirmation", async ({
+    page,
+  }) => {
+    await page.goto("/coins/53?activity=1&lang=en")
+    const panel = page.getByRole("tabpanel")
+    const rows = panel.getByRole("rowgroup").getByRole("row")
+    const trigger = panel.getByRole("button", { name: "Sort & filter" })
+    const filters = page.getByRole("dialog", { name: "Sort & filter" })
+    await expect(rows).toHaveCount(5)
+    await trigger.click()
+    await filters.getByRole("radio", { name: "Oldest first" }).check()
+    await filters.getByRole("checkbox", { name: "Mint" }).check()
+    await filters.getByRole("checkbox", { name: "Sale" }).check()
+    await expect(filters.getByRole("button", { name: "Show 2 results" })).toBeVisible()
+    await expect(rows).toHaveCount(5)
+    await filters.getByRole("button", { name: "Close" }).click()
+    await expect(filters).toBeHidden()
+
+    await trigger.click()
+    await expect(filters.getByRole("radio", { name: "Newest first" })).toBeChecked()
+    await expect(filters.getByRole("checkbox", { name: "Mint" })).not.toBeChecked()
+    await filters.getByRole("radio", { name: "Oldest first" }).check()
+    await filters.getByRole("checkbox", { name: "Mint" }).check()
+    await filters.getByRole("checkbox", { name: "Sale" }).check()
+    await filters.getByRole("button", { name: "Show 2 results" }).click()
+    await expect(filters).toBeHidden()
+    await expect(rows.locator("b")).toHaveText(["Mint", "Sale"])
+
+    await page.getByRole("tab", { name: "Proof" }).click()
+    await page.getByRole("tab", { name: "Activity" }).click()
+    await expect(rows.locator("b")).toHaveText(["Mint", "Sale"])
+    await trigger.click()
+    await filters.getByRole("button", { name: "Reset" }).click()
+    await expect(rows.locator("b")).toHaveText(["Mint", "Sale"])
+    await filters.getByRole("button", { name: "Show 5 results" }).click()
+    await expect(filters).toBeHidden()
+    await expect(rows.locator("b")).toHaveText(["Burn", "Sale", "Listing", "Transfer", "Mint"])
   })
 })

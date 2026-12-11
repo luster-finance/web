@@ -297,7 +297,9 @@ dd { overflow-wrap: anywhere }
 .coin-activity-time a { display: grid; width: 24px; height: 24px; place-items: center; color: var(--primary) }
 .coin-activity-dash { color: var(--secondary) }
 .coin-activity-results { display: grid; gap: 10px; min-width: 0 }
-.coin-activity-results > button { justify-self: center }
+.coin-activity-filter { justify-self: end; min-height: 44px }
+.coin-activity-ledger { display: grid; gap: 10px; min-width: 0 }
+.coin-activity-ledger > button { justify-self: center }
 .coin-activity-state { padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--secondary) }
 .coin-activity-skeleton .sk { width: min(100%,44px); height: 12px }
 .coin-activity-skeleton .sk:first-child { width: min(100%,84px); height: 32px }

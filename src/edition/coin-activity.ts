@@ -1,4 +1,5 @@
 import { display, updateActivityTime } from "../i18n/browser"
+import { message } from "../i18n/messages"
 import { explorer, h, short } from "../ui"
 import type { Detail } from "../v3/types"
 import {
@@ -8,6 +9,7 @@ import {
   type ActivityKind,
   type ActivityTrade,
 } from "./coin-activity-data"
+import { bindSortFilter } from "./sort-filter"
 
 // Lucide icon paths, ISC. See /licenses/lucide.txt.
 const icons: Record<ActivityKind, string> = {
@@ -20,6 +22,7 @@ const icons: Record<ActivityKind, string> = {
 }
 
 type ActivityDetail = Detail & { reviewTrades?: ActivityTrade[] }
+export type ActivityFilters = { oldestFirst: boolean; kinds: ActivityKind[] }
 const PAGE_SIZE = 10
 const columns = ["event", "price", "from", "to", "time"]
 const head = (loading = false) =>
@@ -125,36 +128,40 @@ export function coinActivity({
   failed,
   me,
   retry,
+  filters,
 }: {
   serial: number
   detail: ActivityDetail | null
   failed: boolean
   me?: string
   retry: () => void
-}) {
-  if (failed) return stateMessage("activity.error", retry)
+  filters: ActivityFilters
+}): { node: HTMLElement; dispose?: () => void } {
+  if (failed) return { node: stateMessage("activity.error", retry) }
   if (!detail)
-    return h(
-      "div",
-      {
-        className: "coin-activity",
-        role: "status",
-        ariaLabel: "activity.loading",
-        ariaBusy: "true",
-      },
-      h(
+    return {
+      node: h(
         "div",
-        { className: "coin-activity-grid", ariaHidden: "true" },
-        head(true),
-        [0, 1, 2].map(() =>
-          h(
-            "div",
-            { className: "coin-activity-line coin-activity-skeleton" },
-            columns.map(() => h("span", { className: "sk" })),
+        {
+          className: "coin-activity",
+          role: "status",
+          ariaLabel: "activity.loading",
+          ariaBusy: "true",
+        },
+        h(
+          "div",
+          { className: "coin-activity-grid", ariaHidden: "true" },
+          head(true),
+          [0, 1, 2].map(() =>
+            h(
+              "div",
+              { className: "coin-activity-line coin-activity-skeleton" },
+              columns.map(() => h("span", { className: "sk" })),
+            ),
           ),
         ),
       ),
-    )
+    }
 
   const trades = import.meta.env.MODE === "design-review" ? detail.reviewTrades : undefined
   const events = activityEvents({ serial, detail, trades })
@@ -163,9 +170,10 @@ export function coinActivity({
     !events ||
     (!events.length && (!detail.index.indexedAt || detail.asset.indexed === false || incomplete))
   )
-    return stateMessage("activity.error", retry)
-  if (!events.length) return stateMessage("activity.empty")
+    return { node: stateMessage("activity.error", retry) }
+  if (!events.length) return { node: stateMessage("activity.empty") }
 
+  const all = events
   const { pool } = detail
   const rows = h("div", { className: "coin-activity-rowgroup", role: "rowgroup" })
   const table = h(
@@ -179,20 +187,71 @@ export function coinActivity({
     { className: "btn btn-secondary small", type: "button", onclick: showMore },
     "activity.more",
   )
+  const trigger = h(
+    "button",
+    {
+      className: "btn btn-secondary small coin-activity-filter",
+      type: "button",
+      ariaLabel: "Sort & filter",
+    },
+    "Sort & filter",
+    h("span", { dataset: { sortFilterCount: "" }, ariaHidden: "true", hidden: true }),
+  )
+  const newest = h("input", { type: "radio", name: "activity-order", defaultChecked: true })
+  const oldest = h("input", { type: "radio", name: "activity-order" })
+  const kinds = new Set<ActivityKind>(["mint", "transfer", ...all.map((event) => event.kind)])
+  const kindInputs = [...kinds].map((kind) => ({ kind, input: h("input", { type: "checkbox" }) }))
+  const fields = h(
+    "div",
+    {},
+    h(
+      "fieldset",
+      {},
+      h("legend", {}, "Sort"),
+      h("label", {}, newest, "activity.newest"),
+      h("label", {}, oldest, "activity.oldest"),
+    ),
+    h(
+      "fieldset",
+      {},
+      h("legend", {}, "Filters"),
+      kindInputs.map(({ kind, input }) => h("label", {}, input, `activity.${kind}`)),
+    ),
+  )
+  const ledger = h("div", { className: "coin-activity-ledger" })
   const root = h(
     "div",
     { className: "coin-activity-results" },
-    table,
-    more,
+    trigger,
+    ledger,
     incomplete && h("p", { className: "fine" }, "activity.incomplete"),
   )
+  const matches = (selected: ActivityKind[]) =>
+    selected.length ? all.filter((event) => selected.includes(event.kind)) : all
+  const draftKinds = () => kindInputs.filter(({ input }) => input.checked).map(({ kind }) => kind)
+  function restore(oldestFirst: boolean, selected: ActivityKind[]) {
+    oldest.checked = oldestFirst
+    newest.checked = !oldestFirst
+    for (const { kind, input } of kindInputs) input.checked = selected.includes(kind)
+  }
+
+  let visible: ActivityEvent[] = []
   let shown = 0
+  function renderRows() {
+    const filtered = matches(filters.kinds)
+    visible = filters.oldestFirst ? filtered.slice().reverse() : filtered
+    shown = 0
+    rows.replaceChildren()
+    ledger.replaceChildren(visible.length ? table : stateMessage("activity.noMatches"))
+    if (visible.length > PAGE_SIZE) ledger.append(more)
+    showMore()
+  }
   function showMore() {
-    const next = events?.slice(shown, shown + PAGE_SIZE) ?? []
+    const next = visible.slice(shown, shown + PAGE_SIZE)
     const batch = next.map((event) => eventRow(event, pool, me))
     rows.append(...batch)
     shown += next.length
-    if (shown >= (events?.length ?? 0)) {
+    if (shown >= visible.length) {
       if (document.activeElement === more && batch[0]) {
         batch[0].tabIndex = -1
         batch[0].focus()
@@ -200,6 +259,24 @@ export function coinActivity({
       more.remove()
     }
   }
-  showMore()
-  return root
+  const overlay = bindSortFilter({
+    trigger,
+    content: fields,
+    label: "Sort & filter",
+    clearLabel: "Reset",
+    applyLabel: () => {
+      const count = matches(draftKinds()).length
+      return message(count === 1 ? "Show 1 result" : `Show ${count} results`, display().locale)
+    },
+    badgeCount: () => filters.kinds.length + Number(filters.oldestFirst),
+    onOpen: () => restore(filters.oldestFirst, filters.kinds),
+    onClear: () => restore(false, []),
+    onApply: () => {
+      filters.oldestFirst = oldest.checked
+      filters.kinds = draftKinds()
+      renderRows()
+    },
+  })
+  renderRows()
+  return { node: root, dispose: () => overlay.dispose() }
 }

@@ -187,10 +187,8 @@ test("coin detail keeps its first painted geometry through script and image load
   try {
     await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
     await expect(page.getByRole("heading", { name: "Theron Owl", exact: true })).toBeVisible()
-    // Render-blocking CSS has applied by the first painted frame, with both scripts and art held back.
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    )
+    // Check the CSS-backed first layout with both app scripts and art held back.
+    await expect(page.locator("body")).toHaveCSS("font-family", /Geist/)
     const first = await coinGeometry(page, "#coin-page")
     photo.resolve()
     const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })

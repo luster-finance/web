@@ -27,6 +27,7 @@ export default async function Page(props: Props) {
   const prize = prizeOf(coin.serial)
   return (
     <Site path={path}>
+      <link rel="preload" href={photoEntry} as="script" fetchPriority="high" />
       <a
         className="back-link"
         data-locale-path="/market"

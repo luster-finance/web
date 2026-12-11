@@ -372,12 +372,16 @@
           <li>Indexed <code>slot 531,402,118</code></li>
         </ul>
         <div class="actions">
-          <a class="btn btn-primary btn-draw" href="draw.html?frame=sealed"
+          <a class="btn btn-primary btn-draw" id="again" href="draw.html"
             >Draw again <span class="price">¥500</span></a
           >
           <div class="two">
-            <a class="btn btn-secondary" href="coin.html"
-              ><svg class="icon" aria-hidden="true"><use href="#i-tag" /></svg>Sell</a
+            <button
+              class="btn btn-secondary"
+              type="button"
+              aria-label="List Pontia Dolphin Nymph #55 for sale"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-tag" /></svg>Sell</button
             ><a class="btn btn-secondary" href="#profile"
               ><svg class="icon" aria-hidden="true"><use href="#i-user" /></svg>Profile</a
             >
@@ -427,6 +431,12 @@
         }
       }
       document.getElementById("replay").onclick = play
+      // Draw again starts the next draw in place, as the app would.
+      document.getElementById("again").onclick = (event) => {
+        event.preventDefault()
+        history.replaceState(null, "", location.pathname)
+        play()
+      }
       const frame = new URLSearchParams(location.search).get("frame")
       if (frame) show(frame)
       else play()

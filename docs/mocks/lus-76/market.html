@@ -197,13 +197,16 @@
     <main class="wrap">
       <section class="head">
         <h1>Market</h1>
-        <a class="pack-cta" href="gacha.html">
-          <span class="pack-art art"
+        <div class="pack-cta">
+          <a class="pack-art art" href="gacha.html" aria-label="Demo Edition: odds and contents"
             ><img src="media/pack-top-cutout.png" alt="" width="2048" height="2731"
-          /></span>
-          <span><b>Demo Edition</b><small>88 left · EV ¥527</small></span>
-          <span class="btn btn-primary">Draw ¥500</span>
-        </a>
+          /></a>
+          <span
+            ><b><a href="gacha.html">Demo Edition</a></b
+            ><small>88 left · EV ¥527</small></span
+          >
+          <a class="btn btn-primary" href="draw.html">Draw ¥500</a>
+        </div>
       </section>
 
       <section aria-label="Filters">
@@ -306,7 +309,10 @@
             : price
               ? `<b>${price} SOL</b>`
               : `<small>Offer</small>`
-          return `<li class="item ${tier}"><a class="img" href="coin.html"><span class="coin"><img src="../../../public/images/coins/${id}-320.webp" alt="" width="160" height="160"></span></a>${badge}<span class="tier ${tier === "common" ? "" : tier}">${tierName[tier]}</span><h3><a href="coin.html">${mint} ${name} #${String(serial).padStart(2, "0")}</a></h3><div class="p">${p}</div></li>`
+          const page = serial === 10 // the one coin page in the mocks
+          const img = `<span class="coin"><img src="../../../public/images/coins/${id}-320.webp" alt="" width="160" height="160"></span>`
+          const title = `${mint} ${name} #${String(serial).padStart(2, "0")}`
+          return `<li class="item ${tier}">${page ? `<a class="img" href="coin.html">${img}</a>` : `<span class="img">${img}</span>`}${badge}<span class="tier ${tier === "common" ? "" : tier}">${tierName[tier]}</span><h3>${page ? `<a href="coin.html">${title}</a>` : title}</h3><div class="p">${p}</div></li>`
         })
         .join("")
     </script>

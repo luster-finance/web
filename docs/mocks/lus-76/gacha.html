@@ -267,8 +267,10 @@
           <fieldset class="ticket">
             <legend class="sr-only">Ticket</legend>
             <label title="Pay with any Solana token"
-              ><input type="radio" name="t" checked />¥500</label
-            ><label title="Devnet test SOL"><input type="radio" name="t" />Free · Devnet</label>
+              ><input type="radio" name="t" value="¥500" checked />¥500</label
+            ><label title="Devnet test SOL"
+              ><input type="radio" name="t" value="Free" />Free · Devnet</label
+            >
           </fieldset>
           <div class="draw-row">
             <a class="btn btn-primary btn-draw" href="draw.html"
@@ -278,7 +280,7 @@
                 alt=""
                 width="20"
                 height="20"
-              />Draw <span class="price">¥500</span></a
+              />Draw <span class="price" id="draw-price">¥500</span></a
             >
             <button
               class="icon-btn"
@@ -338,6 +340,13 @@
         </li>
       </ol>
     </main>
+    <script>
+      for (const input of document.querySelectorAll(".ticket input"))
+        input.addEventListener(
+          "change",
+          () => (document.getElementById("draw-price").textContent = input.value),
+        )
+    </script>
     <footer class="wrap">
       <p class="fine">Solana Devnet demo with fictional coins. No real payment, no value.</p>
       <p class="label-sm">Concept UI · Illustrative data</p>

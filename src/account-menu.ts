@@ -82,7 +82,7 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     void signOut().catch(() => setText(copyStatus, "Could not sign out. Try again."))
   }
 
-  const open = () => {
+  const open = (event?: MouseEvent) => {
     if (active) return close(true)
     finishClose()
     const address = scope?.address
@@ -162,11 +162,17 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       }
     }
     if (phone.matches) {
+      if (event?.detail) menu.dataset.pointerOpen = ""
       trigger?.focus({ preventScroll: true })
       const sheet = openSheet(accountLabel(), menu, () => {
         if (active?.menu === menu) close(true)
       })
       sheet.dialog.classList.add("account-sheet")
+      if (event?.detail)
+        sheet.dialog.addEventListener("keydown", () => delete menu.dataset.pointerOpen, {
+          capture: true,
+          once: true,
+        })
       active = { menu, sheet }
     } else {
       account.append(menu)

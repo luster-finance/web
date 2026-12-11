@@ -16,6 +16,13 @@ function replaceOnce(code: string, original: string, replacement: string) {
 function navigationController(code: string) {
   code = replaceOnce(
     code,
+    "function restoreHistorySnapshotVisibleState(options) {",
+    `function restoreHistorySnapshotVisibleState(options) {
+		// A shallow language change can retain the previous server-rendered tree.
+		if (!sameRouteLocale(createSnapshotPathAndSearch(options.state.navigationSnapshot), options.targetHref)) return false;`,
+  )
+  code = replaceOnce(
+    code,
     "if (republishPendingRouterState) startTransition",
     `if (visibleCommitMode === "synchronous") flushSync(() => setter(committedState));
 			else if (republishPendingRouterState) startTransition`,
@@ -147,7 +154,10 @@ export function vinextRouteCommit(): Plugin {
       },
       handler(code, id) {
         const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
-        return `import { siteRouteTransition } from ${JSON.stringify(bridge)};\n` + adapt(code)
+        return (
+          `import { sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
+          adapt(code)
+        )
       },
     },
   }

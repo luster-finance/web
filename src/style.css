@@ -94,6 +94,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
   .account > .sk-pill { height: 44px }
   .account-sheet .sheet-body { padding-top: 54px }
   .account-sheet .account-menu [role=menuitem] { min-height: 52px }
+  .account-sheet .account-menu[data-pointer-open] [role=menuitem]:focus { outline: none }
 }
 
 /* Buttons: one primary per view, pills */
@@ -591,7 +592,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .bar nav a::before,.bar nav a::after {display:none}
   #menu-account-slot:not(:empty) {display:block;border-top:1px solid var(--outline)}
   .hamburger-account {padding:8px 16px max(8px, env(safe-area-inset-bottom))}
-  .hamburger-account > .data {display:block;padding:8px 12px;color:var(--secondary)}
+  .hamburger-account > .data {display:block;padding-block:8px;color:var(--secondary)}
+  .hamburger-account button {padding-inline:0}
   .coin-filters {gap:4px}
   .coin-filters .chip {padding:0 12px}
 }

@@ -196,3 +196,87 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
     pendingOwner.resolve()
   }
 })
+
+test("history restores the chosen locale, canonical URL and internal links", async ({ page }) => {
+  await page.goto("/?lang=en")
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  await navigate(page, "/market")
+  await page.locator(".market-catalog a.prize").first().click()
+  await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
+  const coinPath = new URL(page.url()).pathname
+  const mobile = page.locator("#menu-toggle")
+  if (await mobile.isVisible()) await mobile.click()
+  await page.locator(".pref-trigger").click()
+  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+
+  const check = async (path: string, lang: "en" | "ja") => {
+    await expect(page).toHaveURL(path + "?lang=" + lang)
+    await expect(page.locator("html")).toHaveAttribute("lang", lang)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://testnet.luster.finance" + path + "?lang=" + lang,
+    )
+    const profile = page.locator('#main-navigation a[data-locale-path="/profile"]')
+    await expect(profile).toHaveJSProperty(
+      "href",
+      new URL("/profile?lang=" + lang, page.url()).href,
+    )
+    await expect(profile).toHaveText(lang === "en" ? "Profile" : "マイページ")
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  }
+  await check(coinPath, "ja")
+  await page.goBack()
+  await check("/market", "en")
+  await page.goForward()
+  await check(coinPath, "ja")
+  await navigate(page, "/profile")
+  await check("/profile", "ja")
+})
+
+test("the mobile sheet shows an initial focus ring for keyboard users", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile)
+  await page.setViewportSize({ width: 360, height: 780 })
+  await useTestWallet(page)
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({ json: { result: { value: 42000000 } } }),
+  )
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account .sign-in").tap()
+  const trigger = page.locator(".account-trigger")
+  const menuToggle = page.locator("#menu-toggle")
+  const nav = page.locator("#main-navigation")
+  await menuToggle.tap()
+  const left = await nav
+    .locator("a")
+    .first()
+    .evaluate((link) => getComputedStyle(link).paddingLeft)
+  const logout = nav.getByRole("button", { name: "Sign out" })
+  const textLeft = (node: Element) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return range.getBoundingClientRect().left
+  }
+  expect(await nav.locator(".hamburger-account > .data").evaluate(textLeft)).toBe(parseInt(left))
+  expect(await logout.evaluate(textLeft)).toBe(parseInt(left))
+  await menuToggle.tap()
+
+  const sheet = page.getByRole("dialog", { name: /Account menu/ })
+  const copy = sheet.getByRole("menuitem", { name: "Copy address" })
+  await trigger.tap()
+  await expect(copy).toBeFocused()
+  await expect(copy).toHaveCSS("outline-style", "none")
+  await sheet.getByRole("button", { name: "Close" }).tap()
+  await expect(sheet).toBeHidden()
+  await expect(trigger).toBeFocused()
+
+  await trigger.press("Enter")
+  await expect(copy).toBeFocused()
+  await expect(copy).toHaveCSS("outline-style", "solid")
+  await page.keyboard.press("Escape")
+  await expect(sheet).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toHaveCSS("outline-style", "solid")
+})

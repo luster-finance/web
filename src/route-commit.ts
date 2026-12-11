@@ -1,6 +1,11 @@
 import { runRouteTransition } from "./route-motion"
 import { asPagePath } from "./routes"
 
+export function sameRouteLocale(source: string, destination: string) {
+  const language = (href: string) => new URL(href, location.href).searchParams.get("lang")
+  return language(source) === language(destination)
+}
+
 export function siteRouteTransition(source: string, destination: string) {
   const from = new URL(source, location.href)
   const to = new URL(destination, location.href)

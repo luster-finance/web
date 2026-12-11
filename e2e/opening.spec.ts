@@ -89,6 +89,48 @@ test.describe("confirmed pack opening", () => {
     })
   }
 
+  for (const skip of [false, true]) {
+    test(`Enter returns focus to the current draw button after ${skip ? "skipping" : "playback"}`, async ({
+      page,
+    }) => {
+      await visit(page, "funded")
+      const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+      await expect(draw).toBeEnabled()
+      await draw.focus()
+      await page.keyboard.press("Enter")
+      const approve = page.getByRole("button", { name: "Approve", exact: true })
+      await expect(approve).toBeVisible()
+      await page.keyboard.press("Tab")
+      await expect(approve).toBeFocused()
+      await page.keyboard.press("Enter")
+      const show = page.getByRole("button", { name: "Show result", exact: true })
+      await expect(show).toBeFocused({ timeout: 4000 })
+      if (skip) await page.keyboard.press("Enter")
+      const close = page.getByRole("button", { name: "Close", exact: true })
+      await expect(close).toBeFocused({ timeout: 8000 })
+      await expect(page.locator(".opening-video")).toHaveCount(0)
+      await page.keyboard.press("Enter")
+      await expect(page.getByRole("dialog", { name: "Your coin" })).toHaveCount(0)
+      await expect(draw).toBeFocused({ timeout: 2000 })
+    })
+  }
+
+  test("a session wallet switch closes the result without focusing Draw now", async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener("focusin", (event) => {
+        if (event.target instanceof HTMLElement && event.target.matches("#m-action button"))
+          document.body.dataset.drawReceivedFocus = "true"
+      })
+    })
+    await visit(page, "result")
+    await expect(page.getByRole("dialog", { name: "Your coin" })).toBeVisible()
+    await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+    await expect(page.getByRole("dialog", { name: "Your coin" })).toHaveCount(0)
+    await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+    await expect(page.locator("#m-action button")).toBeEnabled()
+    await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
+  })
+
   test("a stalled first load can be skipped with the keyboard or touch", async ({
     page,
     isMobile,
@@ -243,6 +285,7 @@ test.describe("confirmed pack opening", () => {
     await page.goBack()
     await expect(page.locator("#m-stage img")).toBeVisible()
     await expect(page.locator("dialog[open]")).toHaveCount(0)
+    await expect(page.locator("#m-action button")).not.toBeFocused()
     expect(writeMethods).toEqual([])
   })
 

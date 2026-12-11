@@ -795,6 +795,8 @@ export default async function market() {
       return
     }
     const confirmed = { v, indexed }
+    const originPage = location.href
+    const owner = session().wallet?.address
     shown = confirmed
     reveal?.close()
     reveal = presentPackReveal({
@@ -803,6 +805,10 @@ export default async function market() {
       isCurrent: () => machine.isConnected && shown === confirmed,
       onOpeningDone: () => {
         if (started && shown === confirmed) render()
+      },
+      onResultClose: () => {
+        if (location.href !== originPage || session().wallet?.address !== owner) return
+        machine.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
       },
       renderCard: () =>
         resultCard(confirmed.v, confirmed.indexed, snapshot?.counts.inEscrow ?? null, () => {

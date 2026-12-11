@@ -30,21 +30,41 @@ export function presentPackReveal({
   stage,
   isCurrent,
   onOpeningDone,
+  onResultClose,
   renderCard,
 }: {
   opening: boolean
   stage: HTMLElement
   isCurrent: () => boolean
   onOpeningDone: () => void
+  onResultClose: () => void
   renderCard: () => HTMLElement
 }): PackReveal {
+  let sheet: Sheet | undefined
+  let restoreFocus = true
+  function dismissResult() {
+    restoreFocus = false
+    sheet?.close()
+  }
+  function openResult(card: HTMLElement, stopOpening?: () => void) {
+    // Keep this guard until the result closes, even after playback has finished.
+    window.addEventListener("pagehide", dismissResult, { once: true })
+    // The draw button is replaced while drawing. Restore only the current button.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    return openSheet("Your coin", card, () => {
+      window.removeEventListener("pagehide", dismissResult)
+      stopOpening?.()
+      if (restoreFocus && isCurrent()) onResultClose()
+    })
+  }
+
   const motion = matchMedia("(prefers-reduced-motion: reduce)")
   if (!opening || motion.matches) {
-    const sheet = openSheet("Your coin", renderCard())
+    const result = (sheet = openResult(renderCard()))
     return {
       playing: false,
-      close: () => sheet.close(),
-      refresh: () => refreshCard(sheet, renderCard, isCurrent),
+      close: dismissResult,
+      refresh: () => refreshCard(result, renderCard, isCurrent),
     }
   }
 
@@ -77,7 +97,6 @@ export function presentPackReveal({
 
   const playback = new AbortController()
   const { signal } = playback
-  let sheet: Sheet | undefined
   let flash: ReturnType<typeof coverCard>
   let watchdog: number
   let position = 0
@@ -93,13 +112,12 @@ export function presentPackReveal({
     video.removeAttribute("src")
     video.load()
     flash?.cover.remove()
-    if (revealResult && !sheet && isCurrent() && stage.isConnected)
-      sheet = openSheet("Your coin", renderCard())
+    if (revealResult && !sheet && isCurrent() && stage.isConnected) sheet = openResult(renderCard())
     onOpeningDone()
   }
   function close() {
     finish(false)
-    sheet?.close()
+    dismissResult()
   }
 
   function progress(mediaTime: number) {
@@ -110,7 +128,7 @@ export function presentPackReveal({
     if (frameNumber >= lastFrame) return finish()
     if (!sheet) {
       const card = renderCard()
-      sheet = openSheet("Your coin", card, () => finish(false))
+      sheet = openResult(card, () => finish(false))
       flash = coverCard(sheet, card, frame, lightX / width, lightY / height)
     }
     if (!flash) return finish()

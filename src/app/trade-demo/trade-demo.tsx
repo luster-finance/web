@@ -4,6 +4,7 @@ import { useSyncExternalStore, useRef, useState } from "react"
 
 import { startOperation } from "../../analytics/browser"
 import { AnalyticsScreen } from "../../analytics/screen"
+import { coinName } from "../../edition/coin-name"
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
 import { asset } from "../../inventory/metadata"
@@ -133,7 +134,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
           <img src={"/inventory/images/" + coin.image} alt="" width="160" height="160" />
           <div>
             <span className="demo-tagline">DEMO</span>
-            <h1>{coin.name}</h1>
+            <h1>{coinName(coin.serial)}</h1>
             <p>{t("Two fictional collectors share this coin in your tab.")}</p>
           </div>
         </div>

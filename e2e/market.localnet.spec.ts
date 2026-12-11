@@ -94,7 +94,7 @@ async function openCoin(page: Page, serial: number) {
   await page.goto("/?signer=injected")
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
   await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
-  await page.locator(`.prize[data-serial=${serial}]`).click()
+  await page.locator(`.prize[data-serial="${serial}"]`).click()
   const sheet = coinSheet(page, serial)
   await expect(sheet.locator(".coin-actions .sk")).toHaveCount(0)
   return sheet
@@ -480,7 +480,7 @@ test("a listing reaches another visitor's Market over SSE, and the detail charts
   const listed = await checkReceipt(dialog, seller, first, "Listed", "Listed", escrow)
   expect(listed.changes[seller.publicKey.toBase58()]).toBe(-(await balance(escrow)) - listed.fee)
   // The buyer's Market was loaded before the listing existed and is not reloaded.
-  const floor = buyerPage.locator(`.prize[data-serial=${first}] .prize-floor`)
+  const floor = buyerPage.locator(`.prize[data-serial="${first}"] .prize-floor`)
   await expect(floor).toHaveText(/0\.5 SOL$/)
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(sheet.locator(".chip-status")).toHaveText("Your listing")
@@ -501,7 +501,7 @@ test("buy now shows the split before signing and settles it exactly", async () =
         .toBase58(),
     ),
   }
-  await buyerPage.locator(`.prize[data-serial=${first}]`).click()
+  await buyerPage.locator(`.prize[data-serial="${first}"]`).click()
   const sheet = coinSheet(buyerPage, first)
   await expect(sheet.locator(".chip-status")).toContainText("Listed by")
   await buyerPage.screenshot({ path: `${out}/detail-buyer-desktop.png` })
@@ -1071,7 +1071,7 @@ test("a confirmed change reaches an open page within a second", async () => {
     )
   await buyerPage.goto("/?signer=injected")
   await expect(buyerPage.locator("#m-fresh")).toHaveText("Up to date")
-  const floor = buyerPage.locator(`.prize[data-serial=${fourth}] .prize-floor`)
+  const floor = buyerPage.locator(`.prize[data-serial="${fourth}"] .prize-floor`)
   const samples: number[] = []
   for (let i = 0; i < 5; i++) {
     const expiry = Math.floor(Date.now() / 1000) + 3600
@@ -1150,7 +1150,7 @@ test("the feed resumes after the connection drops and replays what was missed", 
     await page.goto(`http://127.0.0.1:${(relay.address() as AddressInfo).port}/`)
     expect(await frame).toBe(new URL(streams[0]).searchParams.get("cursor")!)
     first!.end()
-    const floor = page.locator(`.prize[data-serial=${fourth}] .prize-floor`)
+    const floor = page.locator(`.prize[data-serial="${fourth}"] .prize-floor`)
     await expect(page.locator("#m-fresh")).toHaveText("Reconnecting…")
     await expect(floor).toHaveCount(0)
     await sendAndConfirmTransaction(
@@ -1251,7 +1251,7 @@ test("phone layouts of the trading views", async ({ browser }) => {
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
   await expect(page.locator(".prize-floor")).toHaveCount(1)
   await page.screenshot({ path: `${out}/market-mobile.png`, fullPage: true })
-  await page.locator(`.prize[data-serial=${fourth}]`).click()
+  await page.locator(`.prize[data-serial="${fourth}"]`).click()
   const sheet = coinSheet(page, fourth)
   await expect(sheet.getByRole("button", { name: /Buy now/ })).toBeVisible()
   await page.screenshot({ path: `${out}/detail-buyer-mobile.png` })
@@ -1388,7 +1388,7 @@ test("trade dialog states, worst-case amounts, keyboard focus and phone rows", a
   // Phone: a five-figure floor on a two-column card sits beside the tier label, not over it.
   const visitor = await (await browser.newContext(phone)).newPage()
   await visitor.goto("/")
-  const card = visitor.locator(`.prize[data-serial=${fourth}]`)
+  const card = visitor.locator(`.prize[data-serial="${fourth}"]`)
   await expect(card.locator(".prize-floor")).toHaveText(/12\.3K SOL$/)
   const [chip, label] = await Promise.all([
     card.locator(".prize-floor").boundingBox(),

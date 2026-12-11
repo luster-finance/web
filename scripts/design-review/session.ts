@@ -69,6 +69,6 @@ export function mountPrivy() {
   note.textContent = "Design review · Simulated · 状態一覧"
   note.dataset.fixtureProvider = ""
   note.className = "review-note"
-  document.querySelector("#app > main")?.before(note)
+  document.querySelector("#app > main")?.prepend(note)
   connected(state !== "guest")
 }

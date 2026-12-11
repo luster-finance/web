@@ -170,7 +170,7 @@ export default async function market(signal: AbortSignal) {
   }
 
   const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
-  const paintGrid = bindCoinGrid()
+  const paintGrid = bindCoinGrid(false, signal)
   const drawBar = slot("draw-bar")
   const stickyButton = drawBar.querySelector("button")!
   stickyButton.onclick = () => machine.querySelector("button")?.click()

@@ -20,11 +20,12 @@ test("shares pending reads and expires fulfilled reads from completion", async (
 
 test("retries rejection and keeps an invalidated late read out of the next scope", async () => {
   const cache = new ReadCache<number>(10)
-  await expect(
-    cache.read("same account", async () => {
+  const failure = await cache
+    .read("same account", async () => {
       throw new Error("offline")
-    }),
-  ).rejects.toThrow("offline")
+    })
+    .catch((error: unknown) => error)
+  expect(failure).toEqual(new Error("offline"))
   const pending = Promise.withResolvers<number>()
   const beforeSignOut = cache.read("same account", () => pending.promise)
   cache.clear()

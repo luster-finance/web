@@ -4,7 +4,7 @@ import { AnalyticsScreen } from "./analytics/screen"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { Switcher } from "./i18n/switcher"
-import { LiveControls, ShellControls } from "./live-controls"
+import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
 import { documentMotionScript, routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
 
@@ -58,9 +58,9 @@ export async function Site({ children }: { children: ReactNode }) {
           </button>
           <nav id="main-navigation" {...attrs({ "aria-label": "Main" })}>
             {Object.entries(pages).map(([href, page]) => (
-              <a key={href} href={hrefFor(href)} data-locale-path={href}>
+              <SiteNavLink key={href} href={hrefFor(href)} path={href}>
                 {copy(page.name)}
-              </a>
+              </SiteNavLink>
             ))}
             <div id="menu-pref-slot" />
             <div id="menu-account-slot" />

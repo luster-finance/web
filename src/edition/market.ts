@@ -153,10 +153,12 @@ export default async function market(signal: AbortSignal) {
   const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
   const mine = h("div", { id: "mine" })
   let payMounted = false
+  let coinSheet: Sheet | null = null
+  let paySheet: Sheet | undefined
   let disposePaid: (() => void) | undefined
   const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
-  const showCoin = (serial: number) =>
-    openCoin(
+  const showCoin = (serial: number) => {
+    coinSheet = openCoin(
       serial,
       () => {
         machine.scrollIntoView({ block: "center" })
@@ -165,6 +167,7 @@ export default async function market(signal: AbortSignal) {
       undefined,
       signal,
     )
+  }
 
   const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
   const paintGrid = bindCoinGrid()
@@ -180,6 +183,9 @@ export default async function market(signal: AbortSignal) {
     () => {
       observer.disconnect()
       disposePaid?.()
+      coinSheet?.close()
+      paySheet?.close()
+      resultSheet?.close()
     },
     { once: true },
   )
@@ -337,7 +343,7 @@ export default async function market(signal: AbortSignal) {
     return slot("m-price").querySelector("s")?.textContent ?? "—"
   }
   async function openPay() {
-    openSheet("Pay with a token", [
+    paySheet = openSheet("Pay with a token", [
       h("h2", {}, `Pay ${ticketAmount()} with any token`),
       h(
         "p",

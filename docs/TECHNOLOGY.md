@@ -6,6 +6,8 @@
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `runRouteTransition` に渡す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+
 ## 設定とデータ
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。

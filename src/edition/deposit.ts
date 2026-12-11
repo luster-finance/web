@@ -78,6 +78,7 @@ export function openDeposit() {
   const { address } = scope
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe: (() => void) | undefined
+  const closeOnRoute = () => sheet.close()
   let initial = walletBalance()
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
@@ -127,11 +128,13 @@ export function openDeposit() {
     () => {
       clearTimeout(timer)
       unsubscribe?.()
+      document.removeEventListener("luster-route", closeOnRoute)
     },
   )
   unsubscribe = onSession(() => {
     if (walletScope() !== scope) sheet.close()
   })
+  document.addEventListener("luster-route", closeOnRoute)
   const poll = async () => {
     try {
       const value = await readBalance(address)
@@ -147,7 +150,7 @@ export function openDeposit() {
             : "Waiting for SOL…",
       )
     } catch {
-      setText(status, "Could not read the balance. Retrying…")
+      if (sheet.isOpen) setText(status, "Could not read the balance. Retrying…")
     }
     if (sheet.isOpen) timer = setTimeout(poll, 4500)
   }

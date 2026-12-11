@@ -29,7 +29,6 @@ function restoreResultsPosition(list: HTMLElement) {
   requestAnimationFrame(scroll)
 }
 
-
 export function bindCoinGrid(market = false) {
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]

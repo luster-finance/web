@@ -98,14 +98,18 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       "Copy address",
       () => {
         if (!address) return
+        if (!navigator.clipboard) return setText(copyStatus, "Copy failed")
         void navigator.clipboard.writeText(address).then(
           () => {
             if (walletScope() !== openedFor || signal.aborted) return
             setText(copyStatus, "Copied")
             showCopied(true)
-            close(true)
+            if (active?.menu === menu) close(true)
             clearTimeout(copyTimer)
-            copyTimer = setTimeout(() => showCopied(false), 1500)
+            copyTimer = setTimeout(() => {
+              showCopied(false)
+              setText(copyStatus, "")
+            }, 1500)
           },
           () => setText(copyStatus, "Copy failed"),
         )
@@ -158,6 +162,7 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       }
     }
     if (phone.matches) {
+      trigger?.focus({ preventScroll: true })
       const sheet = openSheet(accountLabel(), menu, () => {
         if (active?.menu === menu) close(true)
       })

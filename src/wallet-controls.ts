@@ -129,7 +129,5 @@ export function mountWalletControls(page: PageId | null) {
     })
   return () => {
     lifetime.abort()
-    for (const sheet of document.querySelectorAll<HTMLDialogElement>("dialog.sheet[open]"))
-      sheet.close()
   }
 }

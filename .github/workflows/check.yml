@@ -37,3 +37,4 @@ jobs:
           BASE_URL=http://127.0.0.1:5179 bun run test:e2e
           BASE_URL=http://127.0.0.1:5179 bunx playwright test page-module.spec.ts --project=mobile-webkit
           BASE_URL=http://127.0.0.1:5179 bunx playwright test sort-filter.spec.ts
+          BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-shell.spec.ts

@@ -1,0 +1,121 @@
+[
+  {
+    "fetchedAt": "2026-12-11T08:16:55.255519+00:00",
+    "slot": 531840129,
+    "indexedAt": 1796977008669,
+    "historyAt": 1796977008669,
+    "backlog": 21,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 4,
+      "backlog": 21,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840129,
+      "metadataLoaded": 15
+    }
+  },
+  {
+    "fetchedAt": "2026-12-11T08:17:01.038333+00:00",
+    "slot": 531840157,
+    "indexedAt": 1796977015265,
+    "historyAt": 1796977015265,
+    "backlog": 17,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 4,
+      "backlog": 17,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840157,
+      "metadataLoaded": 15
+    }
+  },
+  {
+    "fetchedAt": "2026-12-11T08:17:06.790627+00:00",
+    "slot": 531840180,
+    "indexedAt": 1796977021047,
+    "historyAt": 1796977021047,
+    "backlog": 13,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 4,
+      "backlog": 13,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840180,
+      "metadataLoaded": 15
+    }
+  },
+  {
+    "fetchedAt": "2026-12-11T08:17:12.553550+00:00",
+    "slot": 531840203,
+    "indexedAt": 1796977026799,
+    "historyAt": 1796977026799,
+    "backlog": 9,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 4,
+      "backlog": 9,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840203,
+      "metadataLoaded": 15
+    }
+  },
+  {
+    "fetchedAt": "2026-12-11T08:17:18.317099+00:00",
+    "slot": 531840228,
+    "indexedAt": 1796977032562,
+    "historyAt": 1796977032562,
+    "backlog": 5,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 4,
+      "backlog": 5,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840228,
+      "metadataLoaded": 15
+    }
+  },
+  {
+    "fetchedAt": "2026-12-11T08:17:24.085414+00:00",
+    "slot": 531840252,
+    "indexedAt": 1796977038326,
+    "historyAt": 1796977038326,
+    "backlog": 1,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 4,
+      "backlog": 1,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840252,
+      "metadataLoaded": 10
+    }
+  },
+  {
+    "fetchedAt": "2026-12-11T08:17:25.903350+00:00",
+    "slot": 531840276,
+    "indexedAt": 1796977044095,
+    "historyAt": 1796977044095,
+    "backlog": 0,
+    "lastError": null,
+    "historyError": null,
+    "result": {
+      "events": 1,
+      "backlog": 0,
+      "scanning": false,
+      "historyError": null,
+      "indexedSlot": 531840276,
+      "metadataLoaded": 0
+    }
+  }
+]

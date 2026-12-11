@@ -1,0 +1,16 @@
+{
+  "id": "a951d277-bbda-409a-9586-8282764d35e1",
+  "annotations": {
+    "workers/message": "LUS-81 RPC index and cron regression d1eedf4",
+    "workers/tag": "d1eedf4",
+    "workers/triggered_by": "version_upload"
+  },
+  "runtime": [
+    "nodejs_compat",
+    "fetch_redirect_error"
+  ],
+  "db": [
+    "4b126d44-b1b2-4286-87f5-d2681b5293e3"
+  ],
+  "secrets": []
+}

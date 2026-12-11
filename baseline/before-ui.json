@@ -1,0 +1,42 @@
+[
+  {
+    "device": "desktop",
+    "route": "/",
+    "fresh": "Index delayed, read 6 h ago",
+    "left": "97/100",
+    "pulls": [
+      "Dragon Rider #62",
+      "Laureate #15",
+      "Owl #10"
+    ],
+    "at": "2026-12-11T08:07:23.712Z"
+  },
+  {
+    "device": "desktop",
+    "route": "/market",
+    "fresh": "Index delayed, read 6 h ago",
+    "left": "97 of 100 coins left",
+    "pulls": [],
+    "at": "2026-12-11T08:07:24.108Z"
+  },
+  {
+    "device": "mobile",
+    "route": "/",
+    "fresh": "Index delayed, read 6 h ago",
+    "left": "97/100",
+    "pulls": [
+      "Dragon Rider #62",
+      "Laureate #15",
+      "Owl #10"
+    ],
+    "at": "2026-12-11T08:07:25.279Z"
+  },
+  {
+    "device": "mobile",
+    "route": "/market",
+    "fresh": "Index delayed, read 6 h ago",
+    "left": "97 of 100 coins left",
+    "pulls": [],
+    "at": "2026-12-11T08:07:25.737Z"
+  }
+]

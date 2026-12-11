@@ -1,0 +1,26 @@
+{
+  "when": "2026-12-11T08:08:12Z",
+  "draws": [
+    {
+      "signature": "55L5XC7CwN2F7QySM6wWSwvUdM3SdvPVMi7oLrx9rxPPjAmyQAAUn9HLGU4iwEyKAH6BNq917J56EyRkk5dUqJoC",
+      "slot": 531184346,
+      "serials": [
+        62
+      ]
+    },
+    {
+      "signature": "5gyv9TYD5dGwwwC9thBcoe1GwG7JXhfQfLERLZ9SJHh3HLNRSfq5Dvaa4Y27tiiPbG2votnfcriJk26im6oY5789",
+      "slot": 531168421,
+      "serials": [
+        15
+      ]
+    },
+    {
+      "signature": "4B8vkiu3g62368eu8fcqjbUrf2jKQqazM1rqkREdPqP6sewQDfwxvT6WCkHwsexGdrhL4VT5tMmyirWFCUCui1wA",
+      "slot": 531163510,
+      "serials": [
+        10
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-12-11T08:03:53Z",
+  "index": {
+    "indexedSlot": 531753303,
+    "indexedAt": 1796956177092,
+    "ageMs": 20055834,
+    "lastErrorAt": 1796976217007,
+    "lastError": "RPC network error from evocative-wild-sailboat.solana-devnet.quiknode.pro; RPC rate limit (429) from solana-devnet.api.onfinality.io; RPC HTTP 403 from api.devnet.solana.com:  {\"jsonrpc\":\"2.0\",\"error\":{\"code\": 403,\"message\":\"Your IP or provider is blocked from this endpoint\"}, \"id\": 1 } \r\n"
+  },
+  "counts": {
+    "size": 100,
+    "indexed": 100,
+    "minted": 100,
+    "inEscrow": 97,
+    "claimed": 3
+  }
+}

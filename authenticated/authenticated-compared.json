@@ -1,0 +1,60 @@
+{
+  "observedAt": "2026-12-11T08:17:27.223Z",
+  "origin": "http://127.0.0.1:18938",
+  "pool": "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr",
+  "source": "api.devnet.solana.com (confirmed)",
+  "api": {
+    "indexedAt": "2026-12-11T08:17:24.095Z",
+    "indexedSlot": 531840276,
+    "ageMs": 1868,
+    "lastError": null,
+    "historyError": null
+  },
+  "chainSlots": {
+    "assets": 531840285,
+    "pool": 531840285,
+    "receipts": 531840285
+  },
+  "verifiedOwners": 100,
+  "remaining": 96,
+  "settled": 4,
+  "pending": 0,
+  "recent": [
+    {
+      "receipt": "6AB5QpVK87LrdET2Z85bWifdCKo5qfd64VeKYEATT6Hw",
+      "sequence": 3,
+      "serial": 39,
+      "signature": "2HwyotA9yM7vwbm936qHVnQeUP3PPETgLxJ8SaHh5R9Sp7sk2yQKoDuVxeMCKJX82DLzt2GUiViqsRDo6dBYmU8N",
+      "slot": 531837672,
+      "buyer": "6Nu5E334iPYtXNPdWnLeXJxD5fztTKn3gZc5Ps3bcURR",
+      "owner": "6Nu5E334iPYtXNPdWnLeXJxD5fztTKn3gZc5Ps3bcURR"
+    },
+    {
+      "receipt": "DXy2SPU9P5cK5pv7sQcZiGsFYyurdRQguQMxqjLbchk8",
+      "sequence": 2,
+      "serial": 62,
+      "signature": "55L5XC7CwN2F7QySM6wWSwvUdM3SdvPVMi7oLrx9rxPPjAmyQAAUn9HLGU4iwEyKAH6BNq917J56EyRkk5dUqJoC",
+      "slot": 531184346,
+      "buyer": "944UrtppJYkBPr7zbm5hvLiMGWkiGBpTVMUocBJutJdX",
+      "owner": "944UrtppJYkBPr7zbm5hvLiMGWkiGBpTVMUocBJutJdX"
+    },
+    {
+      "receipt": "Gp5s4QvDkQNsMquoYzi8Rx3SiR4N5S6VfjZdAAm9Hhgk",
+      "sequence": 1,
+      "serial": 15,
+      "signature": "5gyv9TYD5dGwwwC9thBcoe1GwG7JXhfQfLERLZ9SJHh3HLNRSfq5Dvaa4Y27tiiPbG2votnfcriJk26im6oY5789",
+      "slot": 531168421,
+      "buyer": "BKLRC4KZa5wMYyKeyrA3XsNEPFEG67msd3zHqDta5wsN",
+      "owner": "BKLRC4KZa5wMYyKeyrA3XsNEPFEG67msd3zHqDta5wsN"
+    },
+    {
+      "receipt": "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4",
+      "sequence": 0,
+      "serial": 10,
+      "signature": "4B8vkiu3g62368eu8fcqjbUrf2jKQqazM1rqkREdPqP6sewQDfwxvT6WCkHwsexGdrhL4VT5tMmyirWFCUCui1wA",
+      "slot": 531163510,
+      "buyer": "944UrtppJYkBPr7zbm5hvLiMGWkiGBpTVMUocBJutJdX",
+      "owner": "944UrtppJYkBPr7zbm5hvLiMGWkiGBpTVMUocBJutJdX"
+    }
+  ]
+}

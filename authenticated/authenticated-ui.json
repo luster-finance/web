@@ -1,0 +1,44 @@
+[
+  {
+    "device": "desktop",
+    "route": "/",
+    "fresh": "Updated 22s ago",
+    "left": "96/100",
+    "pulls": [
+      "Twin Pillars #39",
+      "Dragon Rider #62",
+      "Laureate #15",
+      "Owl #10"
+    ],
+    "at": "2026-12-11T08:17:46.657Z"
+  },
+  {
+    "device": "desktop",
+    "route": "/market",
+    "fresh": "Updated 23s ago",
+    "left": "96 of 100 coins left",
+    "pulls": [],
+    "at": "2026-12-11T08:17:46.857Z"
+  },
+  {
+    "device": "mobile",
+    "route": "/",
+    "fresh": "Updated 23s ago",
+    "left": "96/100",
+    "pulls": [
+      "Twin Pillars #39",
+      "Dragon Rider #62",
+      "Laureate #15",
+      "Owl #10"
+    ],
+    "at": "2026-12-11T08:17:47.142Z"
+  },
+  {
+    "device": "mobile",
+    "route": "/market",
+    "fresh": "Updated 23s ago",
+    "left": "96 of 100 coins left",
+    "pulls": [],
+    "at": "2026-12-11T08:17:47.317Z"
+  }
+]

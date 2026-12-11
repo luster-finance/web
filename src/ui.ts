@@ -66,7 +66,6 @@ export const ext = (href: string, text: string, cls = "ext") =>
   )
 export const explorer = (kind: string, value: string, cluster = "devnet") =>
   `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}?cluster=${cluster}`
-export const pad2 = (n?: number) => String(n).padStart(2, "0")
 export const number = (n: number) => new Intl.NumberFormat("en-US").format(n)
 export function ago(ms: number | null) {
   if (ms == null) return "never"

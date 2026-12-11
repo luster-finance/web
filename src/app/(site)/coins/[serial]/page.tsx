@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation"
 
+import { coinPhotoProps } from "../../../../edition/coin-photo"
+import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
 import { prizeOf } from "../../../../gacha/prizes"
 import { labels } from "../../../../i18n/labels"
+import { fiat } from "../../../../i18n/preferences"
 import { requestDisplay } from "../../../../i18n/server"
-import { asset, coinDisplayName, SIZE } from "../../../../inventory/v3"
+import { asset, coinDisplayName, PACK_NAME, SIZE } from "../../../../inventory/v3"
 import { metadataFor } from "../../../../routes"
 import { Screen } from "../../../../site"
 
@@ -19,9 +22,10 @@ export async function generateMetadata(props: Props) {
 }
 export default async function Page(props: Props) {
   const { coin, path } = await coinRoute(props)
-  const { tier, design } = prizeOf(coin.serial)
   const d = await requestDisplay(),
-    { copy } = labels(d)
+    { copy, attrs } = labels(d)
+  const prize = prizeOf(coin.serial)
+  const photo = coinPhotoProps(coin)
   return (
     <Screen path={path}>
       <a
@@ -32,22 +36,46 @@ export default async function Page(props: Props) {
         ← {copy("Market")}
       </a>
       <div id="coin-page" data-serial={coin.serial}>
-        <div className="coin-view" data-tier={tier}>
+        <div className="coin-view" data-tier={prize.tier}>
           <div className="coin-media">
             <div className="coin-photo">
-              <img
-                width="600"
-                height="600"
-                src={`/inventory/v3/images/${design.image}`}
-                srcSet={`/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`}
-                sizes="(max-width: 767px) 240px, 360px"
-                alt={`${design.name}, illustrative photo of a fictional coin`}
-                data-transition-coin={coin.serial}
-              />
+              <script dangerouslySetInnerHTML={{ __html: photoEntry }} />
+              <img {...photo} {...attrs({ alt: photo.alt })} data-transition-coin={coin.serial} />
             </div>
           </div>
           <div className="coin-info">
+            <div className="coin-top">
+              <span className="tier-label" data-tier={prize.tier}>
+                {copy(prize.tierName)}
+              </span>
+              <p className="chip-status">
+                <span className="sk">{copy("In the pool")}</span>
+              </p>
+            </div>
             <h1>{coinDisplayName(coin)}</h1>
+            <p className="coin-kind">
+              {copy(coin.metal)}{" "}
+              {copy(d.locale === "en" ? coin.denomination.toLowerCase() : coin.denomination)}
+            </p>
+            <p className="coin-price">
+              <b data-jpy={prize.valueJpy}>{fiat(prize.valueJpy, "JPY", d, d.rates)}</b>
+              {copy("gacha value, demo")}
+            </p>
+            <div className="pack-link">
+              <img src="/gacha/pack.webp" width={40} height={54} alt="" />
+              <b>{PACK_NAME}</b>
+              <a
+                className="btn btn-primary"
+                href={d.linkedLocale ? "/?lang=" + d.locale : "/"}
+                data-locale-path="/"
+                data-free-draw=""
+              >
+                {copy("Draw now")}
+              </a>
+            </div>
+            <div className="chart-slot">
+              <div className="chart sk" aria-hidden="true" />
+            </div>
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect } from "react"
 
 import { mountShellControls, mountWalletControls } from "#wallet-controls"
 
+import { revealCoinPhoto } from "./edition/coin-photo"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { asPagePath, type PageId, type PagePath } from "./routes"
@@ -79,6 +80,11 @@ export function LiveControls({
   display: Display
 }) {
   useLayoutEffect(() => {
+    if (page === "coin") {
+      const frame = document.querySelector<HTMLElement>("#coin-page .coin-photo")
+      const photo = frame?.querySelector("img")
+      if (frame && photo && !frame.dataset.photo) revealCoinPhoto(frame, photo)
+    }
     if (currentPath !== undefined && currentPath !== path) {
       const target = document.getElementById("content")
       target?.focus({ preventScroll: true })
@@ -100,7 +106,7 @@ export function LiveControls({
       link.href = next.href
     }
     updateDisplay()
-  }, [display, path])
+  }, [display, page, path])
   useLayoutEffect(() => mountWalletControls(page), [page, path])
   return null
 }

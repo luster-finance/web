@@ -519,6 +519,28 @@ for (const [name, viewport] of [
 
 const designReview = process.env.DESIGN_REVIEW_URL
 if (designReview) {
+  test("an inventory response during a press keeps the free draw clickable", async ({ page }) => {
+    let release!: () => void
+    const inventoryGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(
+      "**/api/v3/inventory?**",
+      async (route) => {
+        await inventoryGate
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    await page.goto(new URL("/?review=funded&lang=en", designReview).href)
+    const draw = page.locator("#m-action").getByRole("button", { name: "Draw Free" })
+    await draw.hover()
+    await page.mouse.down()
+    release()
+    await expect(page.locator("#m-left")).not.toHaveText("—")
+    await page.mouse.up()
+    await expect(page.getByRole("dialog", { name: "Simulated wallet approval" })).toBeVisible()
+  })
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 844 },

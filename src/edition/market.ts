@@ -464,7 +464,16 @@ export default async function market() {
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
     stickyButton.disabled = button.disabled
     stickyButton.replaceChildren(...[...button.childNodes].map((node) => node.cloneNode(true)))
-    machine.replaceChildren(button, h("div", { className: "status" }, lines))
+    // A balance or inventory read can finish between pointer-down and pointer-up.
+    const current = machine.firstElementChild
+    const status = h("div", { className: "status" }, lines)
+    if (
+      current instanceof HTMLButtonElement &&
+      current.onclick === button.onclick &&
+      current.isEqualNode(button)
+    )
+      machine.lastElementChild!.replaceWith(status)
+    else machine.replaceChildren(button, status)
     if (
       (fromCoin || (drawAfterLogin && s.authenticated)) &&
       s.ready &&

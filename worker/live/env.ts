@@ -4,6 +4,8 @@ import type { IndexEnv } from "../inventory/types"
 // Worker configuration of the live data path. Without INDEXER_URL the site reads the D1 index as before and
 // has no live feed and no trading.
 export interface LiveEnv extends IndexEnv {
+  COIN_METADATA_NETWORK?: string
+  COIN_METADATA_ORIGIN?: string
   /** Private origin of the Luster indexer (luster-finance/contracts `indexer/`), e.g. https://indexer.internal. */
   INDEXER_URL?: string
   /** Optional weighted machine whose published odds and prize values appear on Market. */

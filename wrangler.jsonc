@@ -26,7 +26,14 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": [
+      "/api/*",
+      "/metadata/*",
+      "/front/*",
+      "/back/*",
+      "/coin-media/*",
+      "/coin-catalog/*",
+    ],
   },
   "vars": {
     "COINGECKO_PLAN": "demo",

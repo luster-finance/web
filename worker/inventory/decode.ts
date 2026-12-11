@@ -1,7 +1,7 @@
 // Byte-level decoders for the accounts and transactions the Demo Collection index reads. Pure; unit tested.
 import bs58 from "bs58"
 
-import { requireInventoryRoot } from "../../src/inventory/root"
+import { requireInventoryRoot } from "../../src/inventory/root.ts"
 import type { ChainTransaction } from "./types"
 
 export const CORE_PROGRAM = "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"

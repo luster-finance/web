@@ -58,6 +58,8 @@ Worker とブラウザは pool の root と公開 JSON 100件から得た root �
 
 Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
 
+物理コインのメタデータと画像は既存の `ASSETS` binding で配信する。正規オリジンとクラスタは環境ごとに固定する。[公開手順と環境変数](coin-metadata.md)を参照。
+
 ## ブラウザ例外の調査
 
 vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。

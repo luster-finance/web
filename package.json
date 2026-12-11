@@ -23,7 +23,7 @@
     "test": "bun test tests/",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "prepare": "lefthook install",
-    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts --project=desktop-chromium",
+    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts coin-metadata.spec.ts --project=desktop-chromium",
     "localnet": "bun scripts/localnet.ts",
     "test:e2e:market": "playwright test market.localnet --project=desktop-chromium",
     "deploy:dry": "vite build && wrangler deploy --dry-run"
@@ -49,7 +49,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-server-dom-webpack": "19.3.1",
-    "vinext": "1.4.4"
+    "vinext": "1.4.4",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.1",

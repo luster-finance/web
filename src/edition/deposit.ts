@@ -72,7 +72,7 @@ export const solAmount = (lamports: number | null) =>
 export const solBalance = (lamports: number | null) =>
   lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
 
-export function openDeposit() {
+export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
   const scope = walletScope()
   if (!scope) return
   const { address } = scope
@@ -130,7 +130,15 @@ export function openDeposit() {
       unsubscribe?.()
       document.removeEventListener("luster-route", closeOnRoute)
     },
+    opener ?? (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
   )
+  if (event && event.detail > 0) {
+    sheet.dialog.dataset.depositPointer = ""
+    sheet.dialog.addEventListener("keydown", () => delete sheet.dialog.dataset.depositPointer, {
+      capture: true,
+      once: true,
+    })
+  }
   unsubscribe = onSession(() => {
     if (walletScope() !== scope) sheet.close()
   })

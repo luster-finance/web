@@ -283,3 +283,62 @@ test("the mobile sheet shows an initial focus ring for keyboard users", async ({
   await expect(trigger).toBeFocused()
   await expect(trigger).toHaveCSS("outline-style", "solid")
 })
+
+test.describe("Add SOL on a touch viewport", () => {
+  test.use({ hasTouch: true })
+
+  for (const width of [390, 360]) {
+    test(`Add SOL tracks input and restores focus at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await useTestWallet(page)
+      await page.route("https://api.devnet.solana.com/**", (route) =>
+        route.fulfill({ json: { result: { value: 0 } } }),
+      )
+      await page.goto("/?lang=en&signer=injected")
+      await page.locator(".account .sign-in").tap()
+      const trigger = page.getByRole("button", { name: /Account menu/ })
+      const menu = page.getByRole("menu", { name: /Account menu/ })
+      const add = menu.getByRole("menuitem", { name: "Add SOL" })
+      const sheet = page.getByRole("dialog", { name: "Add SOL" })
+      const close = sheet.getByRole("button", { name: "Close" })
+
+      await trigger.tap()
+      await expect(menu.getByRole("menuitem", { name: /Balance/ })).toContainText("0.0000 SOL")
+      await add.tap()
+      await expect(close).toBeFocused()
+      await expect.soft(close).toHaveCSS("outline-style", "none", { timeout: 1_000 })
+      await close.tap()
+      await expect(sheet).toBeHidden()
+      await expect(trigger).toBeFocused({ timeout: 2_000 })
+
+      await trigger.press("Enter")
+      await expect(menu.getByRole("menuitem", { name: "Copy address" })).toBeFocused()
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("ArrowDown")
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Enter")
+      await expect(close).toBeFocused()
+      await expect(close).toHaveCSS("outline-style", "solid")
+      await expect(close).toHaveCSS("outline-width", "2px")
+      await page.keyboard.press("Tab")
+      const copy = sheet.getByRole("button", { name: "Copy address" })
+      await expect(copy).toBeFocused()
+      await expect(copy).toHaveCSS("outline-style", "solid")
+      await page.keyboard.press("Escape")
+      await expect(sheet).toBeHidden()
+      await expect(trigger).toBeFocused()
+
+      const draw = page.locator("#draw-bar").getByRole("button", { name: "Draw now" })
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+      await draw.tap()
+      await expect(close).toBeFocused()
+      await expect(close).toHaveCSS("outline-style", "none")
+      await page.keyboard.press("Tab")
+      await expect(copy).toBeFocused()
+      await expect(copy).toHaveCSS("outline-style", "solid")
+      await page.keyboard.press("Escape")
+      await expect(sheet).toBeHidden()
+      await expect(draw).toBeFocused()
+    })
+  }
+})

@@ -92,7 +92,7 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       { className: "data account-balance", ariaLive: "polite" },
       solBalance(walletBalance()),
     )
-    const item = (text: string, onclick: () => void, icon?: HTMLElement) =>
+    const item = (text: string, onclick: (event: MouseEvent) => void, icon?: HTMLElement) =>
       h("button", { role: "menuitem", type: "button", tabIndex: -1, onclick }, text, icon)
     const copy = item(
       "Copy address",
@@ -129,9 +129,9 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       "Balance",
       balance,
     )
-    const add = item("Add SOL", () => {
+    const add = item("Add SOL", (event) => {
       close(true, false)
-      openDeposit()
+      openDeposit(event, trigger)
     })
     const logout = item("Sign out", requestSignOut)
     const rows = address ? [copy, funds, add, logout] : [logout]

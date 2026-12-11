@@ -551,6 +551,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .opening-video {display:block;width:100%;height:min(65svh,560px);object-fit:contain}
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
 .deposit-balance {font:400 40px/1.3 var(--serif)}
+dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){
   .market-grid {gap:24px}

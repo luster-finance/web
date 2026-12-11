@@ -173,7 +173,11 @@ export default async function market(signal: AbortSignal) {
   const paintGrid = bindCoinGrid(false, signal)
   const drawBar = slot("draw-bar")
   const stickyButton = drawBar.querySelector("button")!
-  stickyButton.onclick = () => machine.querySelector("button")?.click()
+  stickyButton.onclick = (event) => {
+    const button = machine.querySelector("button")
+    if (button?.onclick === openDeposit) openDeposit(event)
+    else button?.click()
+  }
   const observer = new IntersectionObserver(([entry]) => {
     drawBar.hidden = entry.isIntersecting || entry.boundingClientRect.bottom >= 0
   })

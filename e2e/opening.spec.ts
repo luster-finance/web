@@ -61,6 +61,8 @@ test.describe("confirmed pack opening", () => {
             movie.dataset.resultAt = String(movie.currentTime)
             const flight = document.querySelector(".opening-coin")
             if (flight) {
+              const dialog = flight.closest("dialog")!
+              const backdrop: number[] = []
               const center = (image: Element) => {
                 const { x, y, width, height } = image.getBoundingClientRect()
                 return [x + width / 2, y + height / 2]
@@ -74,6 +76,12 @@ test.describe("confirmed pack opening", () => {
               const sample = () => {
                 if (!flight.isConnected) return
                 movie.dataset.lastCoin = JSON.stringify(center(flight))
+                const color = getComputedStyle(dialog, "::backdrop").backgroundColor
+                const alpha = Number(color.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)
+                if (alpha !== backdrop.at(-1)) {
+                  backdrop.push(alpha)
+                  movie.dataset.backdrop = JSON.stringify(backdrop)
+                }
                 requestAnimationFrame(sample)
               }
               requestAnimationFrame(sample)
@@ -103,6 +111,7 @@ test.describe("confirmed pack opening", () => {
         light: node.dataset.light,
         launch: node.dataset.launch,
         lastCoin: node.dataset.lastCoin,
+        backdrop: node.dataset.backdrop,
       }))
       expect(timing.result).toBeGreaterThanOrEqual(3.9)
       expect(timing.result).toBeLessThan(4.25)
@@ -116,6 +125,16 @@ test.describe("confirmed pack opening", () => {
         )
         expect(Math.hypot(launch[0] - light[0], launch[1] - light[1])).toBeLessThan(10)
         expect(Math.hypot(last[0] - target[0], last[1] - target[1])).toBeLessThan(10)
+        const shade = JSON.parse(timing.backdrop!) as number[]
+        expect(shade[0]).toBeLessThan(0.1)
+        expect(shade.some((alpha) => alpha > 0.1 && alpha < 0.35)).toBe(true)
+        expect(shade.at(-1)).toBeGreaterThan(0.36)
+        expect(shade).toEqual([...shade].sort((a, b) => a - b))
+        expect(
+          await page
+            .locator("dialog[open]")
+            .evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backgroundColor),
+        ).toBe("rgba(22, 20, 15, 0.45)")
       }
       await expectResult(page, winner)
     })

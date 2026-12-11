@@ -140,7 +140,7 @@ export function presentPackReveal({
       const y = lightY / height
       handoff =
         media === desktop
-          ? moveCoin(sheet, pendingCard, bounds, x, y)
+          ? moveCoin(sheet, pendingCard, layer, bounds, x, y)
           : coverCard(sheet, pendingCard, video, bounds, x, y)
     }
     if (!handoff) return finish()
@@ -231,6 +231,7 @@ function coverCard(
 function moveCoin(
   { dialog, body }: Sheet,
   card: HTMLElement,
+  layer: HTMLElement,
   frame: DOMRect,
   lightX: number,
   lightY: number,
@@ -261,6 +262,7 @@ function moveCoin(
       coin.style.transform = `translate(${offsetX * remaining}px, ${offsetY * remaining}px)`
       coin.style.opacity = String(1 - 0.35 * remaining)
       dialog.style.setProperty("--opening-progress", String(progress))
+      layer.style.opacity = String(Math.min(1, (1 - progress) * 2))
     },
     remove() {
       coin.remove()

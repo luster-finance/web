@@ -1,6 +1,6 @@
 # LUS-82 と verify-luster-web の確認記録
 
-対象の head は `b1eb6e729726ad3b5dc40aaea24ccd04374eb516`（基点 `39d46cc`、release/testnet-v3-8857e596）。確認は 2026-12-11 UTC に行った。
+対象の head は `a052235452d9c46dedbbb2324978c81f3176bb81`（基点 `39d46cc`、release/testnet-v3-8857e596）。確認は 2026-12-11 UTC に行った。
 
 ## LUS-82 の再現結果
 
@@ -17,7 +17,7 @@
 
 ## 固定プレビュー
 
-https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev （Worker version `37236c4a-768b-445c-9c71-9aacc6b1cc5a`、tag は上記 head、専用 D1、ルート・cron・secret なし）
+https://98096ab5-luster-lus69-preview.yamadaasuma.workers.dev （Worker version `98096ab5-3cca-42fe-a502-dfa44499397d`、tag は上記 head、専用 D1、ルート・cron・secret なし）
 
 `verify.ts drive --base` で4つの経路試験を両エンジンで実行し、すべて成功した。`look` で5画面を PC 1440（Chromium）とスマホ 390（WebKit）で開いた。10件とも最終 URL はプレビューのオリジンのままで、console の warning/error、pageerror、同一オリジンの 4xx/5xx はいずれも0件だった。[preview.log](logs/preview.log)
 

@@ -8,11 +8,13 @@ import type { Manifest } from "vite"
 
 const settingsName = "Sort & filter"
 
-async function recordedRoute(page: Page, name: string) {
+async function recordedRoute(page: Page, name: string, navigation?: "document") {
   const menu = page.getByRole("button", { name: "Menu", exact: true })
   if (await menu.isVisible()) await menu.tap()
   const nav = page.getByRole("navigation", { name: "Main" })
-  await nav.getByRole("link", { name, exact: true }).click()
+  const link = nav.getByRole("link", { name, exact: true })
+  if (navigation === "document") await link.evaluate((node) => node.setAttribute("target", "_self"))
+  await link.click()
 }
 
 async function serveSlowMarket(baseURL: string) {
@@ -97,7 +99,7 @@ test("slow Market entry skips motion but a native history restore reuses the fas
           .responseStart,
       }))
     await routePage.goto(server.origin + "/?lang=en")
-    await recordedRoute(routePage, "Market")
+    await recordedRoute(routePage, "Market", "document")
     await routePage.waitForURL("**/market?lang=en")
     await expect(html).toHaveAttribute("data-history-restored", "false")
     await expect(html).toHaveAttribute("data-route-motion", "skipped")
@@ -105,7 +107,7 @@ test("slow Market entry skips motion but a native history restore reuses the fas
     expect(original.response).toBeGreaterThan(700)
     expect(server.marketRequests()).toBe(1)
 
-    await recordedRoute(routePage, "Profile")
+    await recordedRoute(routePage, "Profile", "document")
     await routePage.waitForURL("**/profile?lang=en")
     await expect(html).toHaveAttribute("data-route-motion", "ready")
     await routePage.evaluate(() => history.back())

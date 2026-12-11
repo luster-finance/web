@@ -8,12 +8,22 @@ export type PackReveal = {
 }
 
 const stalledAfter = 4000
-// The existing review footage flashes just before its own card appears.
-const cutAt = 2.5
-const fadeDuration = 300
-const source = "/gacha/opening-9x16.mp4"
-const desktop = { ratio: 4 / 5, packCenter: "51.9%", lightY: 0.304 }
-const mobile = { ratio: 9 / 16, packCenter: "51.3%", lightY: 0.246 }
+// Frame numbers and positions come from the delivered LUS-98 finish.json.
+const framesPerSecond = 24
+const peakFrame = 95
+const lastFrame = 112
+const desktop = {
+  crop: "4x5",
+  size: [1080, 1350],
+  pack: [224.7, 285.3, 630.5, 1014.2],
+  peak: [543.2, 413],
+} as const
+const mobile = {
+  crop: "9x16",
+  size: [1080, 1920],
+  pack: [335.4, 483.3, 413, 664.4],
+  peak: [544.1, 567],
+} as const
 
 export function presentPackReveal({
   opening,
@@ -39,21 +49,26 @@ export function presentPackReveal({
   }
 
   const media = matchMedia("(max-width: 767px)").matches ? mobile : desktop
+  const [width, height] = media.size
+  const [packX, packY, packWidth, packHeight] = media.pack
+  const [lightX, lightY] = media.peak
   const video = h("video", {
     className: "opening-video",
-    poster: "/gacha/pack.webp",
+    poster: `/gacha/lus-98/poster-${media.crop}.webp`,
     muted: true,
     defaultMuted: true,
     playsInline: true,
     preload: "auto",
-    src: source,
+    src: `/gacha/lus-98/opening-${media.crop}.mp4`,
   })
   video.setAttribute("aria-hidden", "true")
   const skip = h("button", { type: "button", className: "btn btn-secondary" }, "Show result")
   const frame = h("div", { className: "opening-frame" }, video)
-  frame.style.aspectRatio = String(media.ratio)
+  frame.style.aspectRatio = `${width} / ${height}`
+  frame.style.setProperty("--opening-pack-width", String(packWidth / width))
+  frame.style.setProperty("--opening-pack-x", `${((packX + packWidth / 2) * 100) / width}%`)
+  frame.style.setProperty("--opening-pack-y", `${((packY + packHeight / 2) * 100) / height}%`)
   const layer = h("div", { className: "opening-playback" }, frame, skip)
-  layer.style.setProperty("--opening-pack-center", media.packCenter)
   stage.append(layer)
   const stageBounds = stage.getBoundingClientRect()
   if (stageBounds.top < 0 || stageBounds.bottom > window.innerHeight)
@@ -63,72 +78,79 @@ export function presentPackReveal({
   const playback = new AbortController()
   const { signal } = playback
   let sheet: Sheet | undefined
+  let flash: ReturnType<typeof coverCard>
   let watchdog: number
   let position = 0
   let nextFrame: number | undefined
 
-  function releaseMedia() {
-    layer.remove()
-    video.removeAttribute("src")
-    video.load()
-  }
-  function stopPlayback() {
+  function finish(revealResult = true) {
     if (signal.aborted) return
     playback.abort()
     window.clearTimeout(watchdog)
     if (nextFrame !== undefined) video.cancelVideoFrameCallback(nextFrame)
     video.pause()
+    layer.remove()
+    video.removeAttribute("src")
+    video.load()
+    flash?.cover.remove()
+    if (revealResult && !sheet && isCurrent() && stage.isConnected)
+      sheet = openSheet("Your coin", renderCard())
+    onOpeningDone()
   }
   function close() {
-    if (!signal.aborted) {
-      stopPlayback()
-      releaseMedia()
-      onOpeningDone()
-    }
+    finish(false)
     sheet?.close()
   }
 
-  function showResult(fade: boolean) {
-    if (signal.aborted) return
+  function progress(mediaTime: number) {
+    // The MP4 timestamps are rounded to microseconds.
+    const frameNumber = Math.floor(mediaTime * framesPerSecond + 0.0001)
+    if (frameNumber < peakFrame) return
     if (!isCurrent() || !stage.isConnected) return close()
-    stopPlayback()
-    const peak = fade ? capturePeak(video, media.ratio) : null
-    releaseMedia()
-    const card = renderCard()
-    sheet = openSheet("Your coin", card)
-    if (peak) fadeToCard(sheet, card, peak, media.lightY)
-    onOpeningDone()
+    if (frameNumber >= lastFrame) return finish()
+    if (!sheet) {
+      const card = renderCard()
+      sheet = openSheet("Your coin", card, () => finish(false))
+      flash = coverCard(sheet, card, frame, lightX / width, lightY / height)
+    }
+    if (!flash) return finish()
+    try {
+      flash.context.drawImage(video, 0, 0, flash.context.canvas.width, flash.context.canvas.height)
+      flash.cover.style.opacity = String((lastFrame - frameNumber) / (lastFrame - peakFrame))
+    } catch {
+      finish()
+    }
   }
-  const finish = () => showResult(false)
+  const fallback = () => finish()
   function resetWatchdog() {
     window.clearTimeout(watchdog)
-    watchdog = window.setTimeout(finish, stalledAfter)
+    watchdog = window.setTimeout(fallback, stalledAfter)
   }
-  skip.addEventListener("click", finish, { signal })
+  skip.addEventListener("click", fallback, { signal })
   video.addEventListener("loadeddata", () => video.classList.add("is-ready"), { signal })
-  video.addEventListener("ended", finish, { signal })
-  video.addEventListener("error", finish, { signal })
+  video.addEventListener("ended", fallback, { signal })
+  video.addEventListener("error", fallback, { signal })
   const frameCallbacks = typeof video.requestVideoFrameCallback === "function"
   function onFrame(_now: number, info: VideoFrameCallbackMetadata) {
     if (signal.aborted) return
-    if (info.mediaTime >= cutAt) showResult(true)
-    else nextFrame = video.requestVideoFrameCallback(onFrame)
+    progress(info.mediaTime)
+    if (!signal.aborted) nextFrame = video.requestVideoFrameCallback(onFrame)
   }
   video.addEventListener(
     "timeupdate",
     () => {
       if (video.currentTime <= position) return
       position = video.currentTime
-      if (!frameCallbacks && position >= cutAt) return showResult(true)
       resetWatchdog()
+      if (!frameCallbacks) progress(position)
     },
     { signal },
   )
-  motion.addEventListener("change", finish, { signal })
+  motion.addEventListener("change", fallback, { signal })
   window.addEventListener("pagehide", close, { signal })
   if (frameCallbacks) nextFrame = video.requestVideoFrameCallback(onFrame)
   resetWatchdog()
-  void video.play().catch(finish)
+  void video.play().catch(fallback)
 
   return {
     get playing() {
@@ -141,38 +163,32 @@ export function presentPackReveal({
   }
 }
 
-function capturePeak(video: HTMLVideoElement, ratio: number) {
-  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null
-  const width = video.videoWidth
-  const height = Math.min(video.videoHeight, Math.round(width / ratio))
-  const top = (video.videoHeight - height) / 2
-  const peak = h("canvas", { width, height })
-  const context = peak.getContext("2d")
-  if (!context) return null
-  try {
-    context.drawImage(video, 0, top, width, height, 0, 0, width, height)
-  } catch {
-    return null
-  }
-  return peak
-}
-
-function fadeToCard(sheet: Sheet, card: HTMLElement, peak: HTMLCanvasElement, lightY: number) {
+function coverCard(
+  sheet: Sheet,
+  card: HTMLElement,
+  frame: HTMLElement,
+  lightX: number,
+  lightY: number,
+) {
   const coin = card.querySelector(".result-img img")?.getBoundingClientRect()
   if (!coin) return
-  const flash = h("div", { className: "opening-flash" }, peak)
-  flash.setAttribute("aria-hidden", "true")
-  sheet.dialog.append(flash)
-  const frame = peak.getBoundingClientRect()
-  const cover = flash.getBoundingClientRect()
-  peak.style.left = `${coin.x + coin.width / 2 - frame.width / 2 - cover.x}px`
-  peak.style.top = `${coin.y + coin.height / 2 - frame.height * lightY - cover.y}px`
-  const animation = flash.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: fadeDuration,
-    fill: "forwards",
+  const { width, height } = frame.getBoundingClientRect()
+  // Paint the last few decoded frames over the modal without restarting the stage video.
+  const density = Math.min(devicePixelRatio, 2)
+  const canvas = h("canvas", {
+    width: Math.round(width * density),
+    height: Math.round(height * density),
   })
-  const remove = () => flash.remove()
-  void animation.finished.then(remove, remove)
+  const context = canvas.getContext("2d")
+  if (!context) return
+  const cover = h("div", { className: "opening-flash", ariaHidden: "true" }, canvas)
+  sheet.dialog.append(cover)
+  const bounds = cover.getBoundingClientRect()
+  canvas.style.width = `${width}px`
+  canvas.style.height = `${height}px`
+  canvas.style.left = `${coin.x + coin.width / 2 - width * lightX - bounds.x}px`
+  canvas.style.top = `${coin.y + coin.height / 2 - height * lightY - bounds.y}px`
+  return { cover, context }
 }
 
 function refreshCard(sheet: Sheet, renderCard: () => HTMLElement, isCurrent: () => boolean) {

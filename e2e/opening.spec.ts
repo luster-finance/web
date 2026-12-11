@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
 
-const media = /\/gacha\/opening[^/]*\.mp4$/
+const media = /\/gacha\/lus-98\/opening-(?:4x5|9x16)\.mp4$/
 type Winner = { name: string; serial: number; receipt: string }
 const first: Winner = { name: "Korvia Owl", serial: 10, receipt: recordedDraw.receipt }
 const second = {
@@ -48,11 +48,27 @@ test.describe("confirmed pack opening", () => {
   ] as const) {
     test(`plays inline from the poster and opens the confirmed ${winner.name} receipt`, async ({
       page,
+      isMobile,
     }) => {
+      await page.addInitScript(() => {
+        HTMLVideoElement.prototype.pause = function () {
+          this.dataset.stoppedAt = String(this.currentTime)
+          return HTMLMediaElement.prototype.pause.call(this)
+        }
+        const observer = new MutationObserver(() => {
+          const movie = document.querySelector<HTMLVideoElement>(".opening-video")
+          if (movie && document.querySelector("dialog[open] .result-card")) {
+            movie.dataset.resultAt = String(movie.currentTime)
+            observer.disconnect()
+          }
+        })
+        observer.observe(document, { childList: true, subtree: true })
+      })
       await visit(page, state)
       const movie = page.locator("#m-stage .opening-video")
       await expect(movie).toBeVisible({ timeout: 5000 })
       const video = await movie.elementHandle()
+      await expect(movie).toHaveAttribute("src", isMobile ? /opening-9x16/ : /opening-4x5/)
       await expect(movie).toHaveAttribute("poster", /\/gacha\/.+\.webp$/)
       await expect(movie).toHaveJSProperty("muted", true)
       await expect(movie).toHaveJSProperty("playsInline", true)
@@ -61,7 +77,15 @@ test.describe("confirmed pack opening", () => {
         .poll(() => movie.evaluate((node: HTMLVideoElement) => node.currentTime))
         .toBeGreaterThan(0)
       await expectResult(page, winner)
-      expect(await video?.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+      await expect.poll(() => video?.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
+      const timing = await video!.evaluate((node) => ({
+        result: Number(node.dataset.resultAt),
+        stopped: Number(node.dataset.stoppedAt),
+      }))
+      expect(timing.result).toBeGreaterThanOrEqual(3.9)
+      expect(timing.result).toBeLessThan(4.25)
+      expect(timing.stopped).toBeGreaterThanOrEqual(4.6)
+      expect(timing.stopped).toBeLessThan(4.72)
     })
   }
 

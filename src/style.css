@@ -516,12 +516,12 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 .stage:has(.opening-playback) > video {visibility:hidden}
 .opening-playback {position:absolute;inset:0}
-.opening-frame {position:absolute;left:50%;top:50%;width:calc(var(--pack-width) / .41);transform:translate(-50%,calc(-1 * var(--opening-pack-center)));overflow:hidden;pointer-events:none}
-.opening-playback .opening-video {position:absolute;left:50%;top:50%;display:block;width:100%;height:auto;transform:translate(-50%,-50%);opacity:0}
+.opening-frame {position:absolute;left:50%;top:50%;width:calc(var(--pack-width) / var(--opening-pack-width));transform:translate(calc(-1 * var(--opening-pack-x)),calc(-1 * var(--opening-pack-y)));overflow:hidden;pointer-events:none}
+.opening-playback .opening-video {display:block;width:100%;height:auto;opacity:0}
 .opening-playback .opening-video.is-ready {opacity:1}
 .opening-playback button {position:absolute;inset:auto 4px 4px auto}
 .opening-flash {position:absolute;inset:0;overflow:hidden;pointer-events:none;background:var(--neutral)}
-.opening-flash canvas {position:absolute;height:min(65svh,560px);width:auto;max-width:none}
+.opening-flash canvas {position:absolute;max-width:none;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent),linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
 .deposit-balance {font:400 40px/1.3 var(--serif)}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}

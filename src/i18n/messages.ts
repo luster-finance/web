@@ -1,6 +1,10 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
   Filters: ["絞り込み", "筛选", "필터"],
+  "Sort & filter": ["並び替え・絞り込み", "排序与筛选", "정렬 및 필터"],
+  "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
+  "Show 1 result": ["1件を表示", "显示 1 条结果", "결과 1개 보기"],
+  Reset: ["リセット", "重置", "초기화"],
   "0.01 SOL to draw": [
     "抽選に必要な残高は0.01 SOLです",
     "抽取需要 0.01 SOL",

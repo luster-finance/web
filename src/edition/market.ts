@@ -785,7 +785,7 @@ export default async function market() {
       render()
       drawAction()
     })
-    if (resultSheet?.dialog.open && resultSheet.body.querySelector(".result-card")) {
+    if (resultSheet?.isOpen && resultSheet.body.querySelector(".result-card")) {
       const proof = card.querySelector<HTMLDetailsElement>("details.proof")
       if (proof && resultSheet.body.querySelector("details.proof[open]")) proof.open = true
       resultSheet.body.replaceChildren(card)
@@ -798,7 +798,7 @@ export default async function market() {
     const first = shown?.v.receipt !== v.receipt
     shown = { v, indexed }
     if (!first) {
-      if (resultSheet?.dialog.open && !resultSheet.body.querySelector("video")) openResult()
+      if (resultSheet?.isOpen && !resultSheet.body.querySelector("video")) openResult()
       return
     }
     resultSheet?.close()
@@ -827,7 +827,7 @@ export default async function market() {
     ])
     resultSheet = sheet
     const finish = () => {
-      if (sheet.dialog.open && shown?.v.receipt === v.receipt) openResult()
+      if (sheet.isOpen && shown?.v.receipt === v.receipt) openResult()
     }
     video.onended = finish
     video.onerror = finish

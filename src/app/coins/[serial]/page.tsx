@@ -40,7 +40,7 @@ export default async function Page(props: Props) {
           <div className="coin-media">
             <div className="coin-photo">
               <script dangerouslySetInnerHTML={{ __html: photoEntry }} />
-              <img {...photo} {...attrs({ alt: photo.alt })} />
+              <img {...photo} {...attrs({ alt: photo.alt })} data-transition-coin={coin.serial} />
             </div>
           </div>
           <div className="coin-info">

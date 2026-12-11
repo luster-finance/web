@@ -32,6 +32,7 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   const prize = prizeOf(serial)
   const start = loads()
   let tab: Tab = "Details"
+  let drawAfterClose = false
   const info =
     root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
 
@@ -200,8 +201,8 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
                     type: "button",
                     className: "btn btn-primary",
                     onclick: () => {
+                      drawAfterClose = true
                       sheet?.close()
-                      onDraw()
                     },
                   },
                   "Draw now",
@@ -231,7 +232,9 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
       h("div", { className: "coin-media" }, frame),
       info,
     )
-    sheet = openSheet(name, view)
+    sheet = openSheet(name, view, () => {
+      if (drawAfterClose) onDraw?.()
+    })
   }
   emit("coin_detail_open", {})
   render()

@@ -20,13 +20,14 @@
   --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 64px;
   --shadow: 0 12px 32px rgba(22, 20, 15, .08);
   --ease: cubic-bezier(.4, 0, .2, 1); --quick: cubic-bezier(.2, 0, 0, 1);
+  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-drawer: cubic-bezier(.32, .72, 0, 1);
   --tier-grail: var(--tertiary); --tier-rare: var(--primary); --tier-scarce: var(--secondary); --tier-common: #b9b4a6;
   font: 400 16px/1.5 var(--sans); color: var(--primary); background: var(--neutral); font-synthesis: none; -webkit-font-smoothing: antialiased;
   scrollbar-gutter: stable;
 }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--neutral) }
-html:has(dialog[open]) { overflow: hidden }
+html:has(dialog:modal) { overflow: hidden }
 ::selection { background: var(--highlight); color: var(--primary) }
 a { color: inherit; text-decoration: none }
 /* `height: auto` keeps the intrinsic ratio whenever CSS sets only the width (the squashed hero coin). */
@@ -83,6 +84,8 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .btn.small { height: 40px; font-size: 14px; padding: 0 14px }
 .btn-primary.sign-in { transition: background-color 150ms var(--quick), transform 200ms var(--quick) }
 .btn-primary.sign-in:hover { background: #2e2b24 }
+.account[data-route-signed-out] > .sk-pill {display:none}
+.account[data-route-signed-out]:has(> .sk-pill)::before {content:attr(data-sign-in-label) / "";display:grid;place-items:center;height:40px;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);font:500 14px/1 var(--sans);pointer-events:none}
 .btn-draw { width: 100%; height: 56px; font-size: 16px }
 .link-button { background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .link-button:hover, .ext:hover { text-decoration-color: var(--primary) }
@@ -185,8 +188,14 @@ button.pull:hover { border-color: var(--primary) }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
-dialog.sheet { width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain }
-dialog.sheet::backdrop { background: rgba(22, 20, 15, .45) }
+dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
+dialog.sheet::backdrop { background: rgba(22, 20, 15, .45); transition: opacity 300ms var(--ease-out) }
+dialog.sheet[data-closing] { opacity: 0; transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
+dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms }
+@starting-style {
+  dialog.sheet[open] { opacity: 0; transform: var(--sheet-offset) }
+  dialog.sheet[open]::backdrop { opacity: 0 }
+}
 .sheet-close { position: sticky; top: 12px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; margin: 12px 12px -48px auto; border: 0; border-radius: var(--r-full); background: var(--neutral); font-size: 22px; line-height: 1; cursor: pointer }
 .sheet-body { display: grid; gap: 16px; padding: 24px }
 .sheet-body > h2:first-child { padding-right: 40px }
@@ -205,7 +214,7 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
   .coin-photo[data-photo="ready"] img { transition: opacity 160ms var(--ease) }
 }
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
-.chip:hover { border-color: var(--primary) }
+.chip:enabled:hover { border-color: var(--primary) }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
 .coin-info { display: grid; gap: 4px; align-content: start; min-width: 0 }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
@@ -378,7 +387,7 @@ select:disabled { cursor: not-allowed; opacity: .55 }
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
-  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 250ms; width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
   dialog.sheet:has(.coin-view) { inset-block-start: 8svh; margin-block: 0 }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
@@ -408,12 +417,17 @@ html:is(:lang(ja),:lang(zh),:lang(ko)) {
 html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .bar nav a { white-space: nowrap; width: 96px }
 .preferences { position: relative; flex: none }
-.preferences:has(.pref-panel) { z-index: 2 }
+.preferences:has(.pref-panel[data-open]) { z-index: 2 }
 .pref-trigger { font: 500 12px/1 var(--mono); border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 .preferences :focus-visible { outline-offset: 5px }
 /* The language menu: four rows, the current one checked. */
-.pref-panel { position: absolute; z-index: 2; top: calc(100% + 8px); right: 0; width: 200px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; animation: pref-in 150ms var(--quick) }
-@keyframes pref-in { from { opacity: 0; transform: scale(.96) } }
+.pref-panel { position: absolute; z-index: 2; top: calc(100% + 8px); right: 0; width: 200px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right }
+.pref-panel, .bar nav { --menu-offset: scale(.96) }
+.pref-panel { opacity: 1; transform: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), display 150ms allow-discrete }
+.pref-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none; transition-duration: 120ms }
+@starting-style {
+  .pref-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
+}
 .pref-panel [role=menuitemradio] { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 40px; padding: 0 12px; border: 0; background: transparent; border-radius: 6px; font: 400 15px/1 var(--sans); cursor: pointer }
 .pref-panel [role=menuitemradio]:hover { background: var(--neutral) }
 .pref-panel [aria-checked=false] svg { visibility: hidden }
@@ -553,8 +567,12 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .menu-toggle[aria-expanded=true] i:first-child {transform:rotate(45deg)}
   .menu-toggle[aria-expanded=true] i:nth-child(2) {opacity:0}
   .menu-toggle[aria-expanded=true] i:last-child {transform:rotate(-45deg)}
-  .bar nav {display:none}
-  .menu-toggle[aria-expanded=true]+nav {display:flex;position:absolute;inset:100% 0 auto;flex-direction:column;gap:0;background:var(--neutral);border-bottom:1px solid var(--outline);box-shadow:var(--shadow)}
+  .menu-toggle i {transition:transform 150ms var(--ease-out),opacity 150ms var(--ease-out)}
+  .bar nav {--menu-offset:translateY(-8px);display:flex;position:absolute;inset:100% 0 auto;flex-direction:column;gap:0;background:var(--neutral);border-bottom:1px solid var(--outline);box-shadow:var(--shadow);opacity:1;transition:opacity 150ms var(--ease-out),transform 150ms var(--ease-out),display 150ms allow-discrete}
+  .menu-toggle[aria-expanded=false]+nav {display:none;opacity:0;transform:var(--menu-offset);pointer-events:none;interactivity:inert;transition-duration:120ms}
+  @starting-style {
+    .menu-toggle[aria-expanded=true]+nav {opacity:0;transform:var(--menu-offset)}
+  }
   .bar nav a {display:flex;width:100%;align-items:center;border-radius:0;height:56px;padding:0 16px;border-top:1px solid var(--outline)}
   .bar nav a::before,.bar nav a::after {display:none}
   .bar .account:has(.fund-button) .btn {padding-inline:7px}
@@ -580,9 +598,43 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .copy-icon::after {left:7px;top:6px;background:var(--primary)}
 .deposit-copy .copy-check {font-size:20px;line-height:1}
 .deposit-copy span {flex:none;max-width:44%;font-size:12px}
-.market-filters summary {cursor:pointer;min-height:36px}
-.market-filters .controls {display:flex;gap:12px;flex-wrap:wrap}
-.market-filters label {display:grid;gap:4px;max-width:100%;font-size:13px}
+.catalog-title {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#market-sort-filter {display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--outline);border-radius:var(--r-full);background:var(--surface);font-size:13px;cursor:pointer}
+#market-sort-filter[aria-expanded=true] {border-color:var(--primary)}
+#market-sort-filter svg {stroke:currentColor;stroke-width:1.6;fill:none;flex:none}
+[data-sort-filter-count]:not([hidden]) {display:grid;place-items:center;min-width:20px;min-height:20px;padding-inline:4px;border-radius:var(--r-full);background:var(--primary);color:var(--surface);font-size:11px}
+dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline);border-radius:var(--r-xl)}
+dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.sort-filter-heading {position:relative;padding:16px 58px 12px 16px}
+.sort-filter-heading .sheet-close {position:absolute;top:8px;right:8px;margin:0;width:40px;height:40px}
+.sort-filter-handle {display:none}
+.sort-filter-content {min-height:0;padding:0 16px 16px;overflow:auto;overscroll-behavior:contain}
+.sort-filter-footer {display:flex;flex-wrap:nowrap;align-items:center;gap:8px;width:100%;margin:0;padding:12px 16px;border-top:1px solid var(--outline)}
+.sort-filter-footer .btn {min-height:44px;height:auto;padding:8px 14px;white-space:normal}
+.sort-filter-footer .btn-primary {flex:1;min-width:0}
+.sort-filter [hidden] {display:none}
+.sort-filter-content fieldset {min-width:0;margin:0;padding:0;border:0}
+.sort-filter-content legend {font:500 14px/1.5 var(--sans);padding:6px 0}
+.sort-filter-content label {display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px}
+.sort-filter-content :is(input[type=checkbox],input[type=radio]) {accent-color:var(--primary);width:18px;height:18px;flex:none;margin:0}
+.market-facets {border-top:1px solid var(--outline);margin-top:10px;padding-top:6px}
+@media (max-width:639px) {
+  #market-sort-filter {min-width:44px;justify-content:center}
+  .sort-filter-trigger-label {display:none}
+  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:250ms;--sheet-ease:var(--ease-drawer);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom;transform:translateY(var(--sheet-drag,0px))}
+  dialog.sheet.sort-filter[data-closing] {transform:translateY(100%)}
+  dialog.sheet.sort-filter[data-closing]::backdrop {pointer-events:auto}
+  dialog.sheet.sort-filter[data-settling]:not([data-closing]) {transition-duration:200ms}
+  dialog.sheet.sort-filter[data-dragging]:not([data-closing]) {transition:none}
+  @starting-style {
+    dialog.sheet.sort-filter[open]:not([data-closing]) {transform:translateY(100%);opacity:0}
+  }
+  .sort-filter-heading {padding-top:28px;touch-action:none}
+  .sort-filter-heading .sheet-close {top:18px}
+  .sort-filter-handle {display:block;position:absolute;top:8px;left:calc(50% - 18px);width:36px;height:4px;border-radius:var(--r-full);background:var(--outline)}
+  .sort-filter-footer {padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .sort-filter-content label {min-height:44px}
+}
 #coin-page .pack-link {margin-block:12px}
 .pref-trigger {width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center}
 #menu-pref-slot {display:none}
@@ -605,11 +657,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .odds[open] .odds-chevron {transform:rotate(225deg)}
 .market-catalog .prize-row [data-pool-odds],#market-fresh {color:var(--secondary);font:400 12px/1.4 var(--sans)}
 .market-catalog #market-fresh {margin-top:-12px}
-.catalog-tools {display:flex;gap:4px;margin-left:auto}
-.catalog-tools button {display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--outline);border-radius:50%;background:var(--surface);color:var(--primary);cursor:pointer}
-.catalog-tools button[aria-expanded=true] {background:var(--primary);color:var(--surface)}
-.catalog-tools svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.6;fill:none}
 .market-catalog .coin-filters {margin:0}
+.market-catalog .coin-filters .chip:disabled {cursor:default;opacity:.55}
 .market-catalog [hidden] {display:none}
 .coin-filters .chip {font-size:12px}
 @media(max-width:767px){
@@ -617,7 +666,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   #menu-pref-slot {display:block}
   #menu-pref-slot .pref-trigger {width:100%;height:56px;border-radius:0;border:0;border-top:1px solid var(--outline);padding:0 16px;gap:12px;justify-content:start;background:var(--neutral)}
   #menu-pref-slot .menu-locale {display:inline;font:500 15px/1 var(--sans)}
-  #menu-pref-slot .pref-panel {position:static;width:auto;padding:0 0 8px;border:0;border-radius:0;background:var(--neutral);box-shadow:none;animation:none}
+  #menu-pref-slot .pref-panel {position:static;width:auto;padding:0 0 8px;border:0;border-radius:0;background:var(--neutral);box-shadow:none;--menu-offset:none}
   #menu-pref-slot [role=menuitemradio] {height:48px;padding:0 16px 0 48px;border-radius:0}
   .pack-link {gap:6px}
   .pack-link b,.pack-link small,.pack-link>.btn,.draw-bar>.btn {white-space:nowrap}
@@ -625,4 +674,37 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .pack-link small {font-size:11px}
   .pack-link>.btn {max-width:none;padding-inline:12px;font-size:14px}
   .market-catalog .coin-filters .chip {padding:0 10px}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open], dialog.sheet.sort-filter[open], .pref-panel, .bar nav {
+    transform: none !important;
+    --menu-offset: none;
+    transition: opacity 150ms var(--ease-out), display 150ms allow-discrete !important;
+  }
+  dialog.sheet[open]::backdrop { transition: opacity 150ms var(--ease-out) !important }
+  dialog.sheet[open][data-closing], dialog.sheet[open][data-closing]::backdrop,
+  dialog.sheet.sort-filter[open][data-closing], .pref-panel:not([data-open]), .menu-toggle[aria-expanded=false]+nav {
+    transition-duration: 100ms !important;
+  }
+  .spinner { animation: spin .8s linear infinite !important }
+  .btn-primary:hover::after { opacity: 0 }
+}
+
+.site-header { view-transition-name: site-header }
+[data-transition-coin] { view-transition-class: route-coin }
+::view-transition { pointer-events: none }
+::view-transition-group(root), ::view-transition-group(site-header) { animation: none }
+::view-transition-old(site-header), ::view-transition-new(site-header) { animation: none; mix-blend-mode: normal }
+::view-transition-old(site-header) { display: none }
+::view-transition-old(root) { animation: route-out 120ms var(--ease-out) both; mix-blend-mode: normal }
+::view-transition-new(root) { animation: route-in 200ms var(--ease-out) both; mix-blend-mode: normal }
+::view-transition-group(.route-coin) { animation-duration: 300ms; animation-timing-function: var(--ease) }
+::view-transition-old(.route-coin), ::view-transition-new(.route-coin) { object-fit: contain; object-position: center }
+@keyframes route-out { to { opacity: 0 } }
+@keyframes route-in { from { opacity: 0; transform: translateY(8px) } }
+@keyframes route-fade { from { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root) { animation: route-out 100ms var(--ease-out) both }
+  ::view-transition-new(root) { animation: route-fade 100ms var(--ease-out) both }
 }

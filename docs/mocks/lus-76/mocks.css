@@ -1063,22 +1063,13 @@ footer.wrap {
   font: 400 13px/1 var(--mono);
   color: var(--secondary);
 }
-.addr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.copy-addr {
   height: 56px;
-  padding: 0 6px 0 20px;
-  border-radius: var(--r-full);
-  border: 1px solid var(--outline);
-  background: var(--surface);
-  font: 400 15px/1 var(--mono);
+  gap: 12px;
+  font-size: 16px;
 }
-.addr .icon-btn {
-  width: 44px;
-  height: 44px;
-  border: 0;
+.copy-addr .num {
+  font-family: var(--mono);
 }
 .watch {
   display: flex;

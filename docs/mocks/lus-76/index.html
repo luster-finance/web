@@ -188,7 +188,8 @@
             highest value first, tier chips to filter; a drawn coin stays in place, dimmed and
             marked "Drawn". The gacha panel on the right stays put: pack (idle loop), name, price,
             left, expected, Draw, the shield for how a draw is decided, the odds bar with a chevron
-            for value ranges, and a small "Free on Devnet" switch.
+            for value ranges, and a "Free on Devnet" switch, on by default (off shows the ¥500
+            ticket).
           </li>
           <li>
             Mobile: the gacha panel first with Draw in the first screen, then the coins in two
@@ -247,8 +248,9 @@
           <li>
             The Draw button keeps its place and says what is next: <b>Sign in to draw</b> → sign-in
             sheet (email or Solana wallet, via Privy) → <b>Add SOL to draw</b> → Add SOL sheet
-            (balance, address with copy, Get Devnet SOL, "Waiting for SOL…" that turns into a check)
-            → <b>Draw ¥500</b>.
+            (balance, "0.01 SOL to draw", the address as one full-width copy button, "Waiting for
+            SOL…" that turns into a check) → <b>Draw Free</b>. People send their own SOL to that
+            address; nothing hands SOL out.
           </li>
           <li>
             Signed in, the header shows the balance with a + that opens Add SOL from every page.
@@ -271,29 +273,24 @@
             <td class="n">2 + typing</td>
           </tr>
           <tr>
-            <td>Add SOL to draw → copy address → Get Devnet SOL</td>
+            <td>Add SOL to draw → copy address</td>
             <td>Top, Add SOL sheet</td>
-            <td class="n">3</td>
+            <td class="n">2</td>
           </tr>
           <tr>
-            <td>Paste address, amount, captcha, Confirm</td>
-            <td>faucet.solana.com</td>
-            <td class="n">≈3</td>
+            <td>Send SOL to that address from the person's own wallet</td>
+            <td>outside the app</td>
+            <td class="n">—</td>
           </tr>
           <tr>
-            <td>Draw ¥500 → Pay in SOL → approve (Free on Devnet: Draw → approve)</td>
-            <td>Top, pay sheet</td>
-            <td class="n">3 (2)</td>
+            <td>Draw → approve (¥500 ticket: Draw → Pay → approve)</td>
+            <td>Top</td>
+            <td class="n">2 (3)</td>
           </tr>
           <tr>
-            <td><b>Total</b></td>
+            <td><b>Total in the app</b></td>
             <td></td>
-            <td class="n">≈12 + typing</td>
-          </tr>
-          <tr>
-            <td>With an in-app airdrop</td>
-            <td></td>
-            <td class="n">≈7 + typing</td>
+            <td class="n">7 (8) + typing</td>
           </tr>
         </table>
         <table>
@@ -304,23 +301,23 @@
           </tr>
           <tr>
             <td>Landing (top) to result</td>
-            <td>Draw → Pay → approve (free: Draw → approve)</td>
-            <td class="n">3 (2)</td>
+            <td>Draw → approve (¥500: Draw → Pay → approve)</td>
+            <td class="n">2 (3)</td>
           </tr>
           <tr>
             <td>Before: landing → gacha detail → result</td>
-            <td>Pack → Draw → Pay → approve</td>
-            <td class="n">4 (3)</td>
+            <td>Pack → Draw → approve (¥500: + Pay)</td>
+            <td class="n">3 (4)</td>
           </tr>
           <tr>
             <td>Coin page or Market</td>
-            <td>Draw on the pack card → Pay → approve</td>
-            <td class="n">3 (2)</td>
+            <td>Draw on the pack card → approve (¥500: + Pay)</td>
+            <td class="n">2 (3)</td>
           </tr>
           <tr>
             <td>Result</td>
-            <td>Draw again → Pay → approve</td>
-            <td class="n">3 (2)</td>
+            <td>Draw again → approve (¥500: + Pay)</td>
+            <td class="n">2 (3)</td>
           </tr>
           <tr>
             <td>First visit onboarding</td>
@@ -566,20 +563,10 @@
         <ol class="decide">
           <li>
             <span
-              ><b>Free or ¥500 draw.</b> The app's switch (<code>src/market-page.tsx</code> radios
-              <code>free</code> / <code>token</code>, default <code>free</code>) picks between the
-              free Devnet draw, where the wallet pays only fees (about 0.01 SOL), and the ¥500
-              ticket paid in SOL, USDC or another token through the pay sheet
-              (<code>src/live-paid.ts</code>, priced by the Worker from CoinGecko). The mocks
-              default to ¥500 and keep "Free on Devnet" as a small switch under Draw. Which is the
-              default, and does the free draw stay?</span
-            >
-          </li>
-          <li>
-            <span
-              ><b>Funding.</b> Devnet SOL comes from the external faucet today. An in-app airdrop
-              (Worker, rate-limited) would keep people in the app; with real money this step becomes
-              an on-ramp.</span
+              ><b>Decided by the owner (2026-12-11).</b> Draw defaults to free on Devnet: the wallet
+              pays only the fee (the app's <code>free</code> ticket in
+              <code>src/market-page.tsx</code>); the ¥500 ticket stays behind the "Free on Devnet"
+              switch. No SOL is handed out: people send their own.</span
             >
           </li>
           <li>

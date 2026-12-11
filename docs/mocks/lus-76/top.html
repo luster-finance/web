@@ -416,7 +416,7 @@
           <dl class="stats">
             <div class="stat">
               <dt class="label-sm">Per draw</dt>
-              <dd><b id="per-draw">¥500</b></dd>
+              <dd><b id="per-draw">Free</b></dd>
             </div>
             <div class="stat">
               <dt class="label-sm">Left</dt>
@@ -438,7 +438,7 @@
                 alt=""
                 width="20"
                 height="20"
-              />Draw <span class="price" id="draw-price">¥500</span></a
+              />Draw <span class="price" id="draw-price">Free</span></a
             >
             <button
               class="icon-btn"
@@ -451,7 +451,7 @@
             </button>
           </div>
           <label class="free-switch"
-            ><input type="checkbox" role="switch" id="free" /><span
+            ><input type="checkbox" role="switch" id="free" checked /><span
               class="track"
               aria-hidden="true"
             ></span
@@ -511,7 +511,7 @@
         ><img src="media/pack-top-cutout.png" alt="" width="2048" height="2731"
       /></span>
       <span><b>Demo Edition</b><small>88/100 · EV ¥527</small></span>
-      <a class="btn btn-primary" href="draw.html">Draw <span class="price">¥500</span></a>
+      <a class="btn btn-primary" href="draw.html">Draw <span class="price">Free</span></a>
     </div>
     <footer class="wrap">
       <p class="fine">Solana Devnet demo with fictional coins. No real payment, no value.</p>
@@ -645,6 +645,7 @@
       document.getElementById("free").addEventListener("change", (event) => {
         const price = event.target.checked ? "Free" : "¥500"
         document.getElementById("draw-price").textContent = price
+        document.getElementById("per-draw").textContent = price
         document.querySelector("#draw-bar .price").textContent = price
       })
       // The Draw bar appears once the panel's Draw button scrolls away (mobile).
@@ -811,10 +812,15 @@
         )
         const addSol = overlay(
           "add-sol",
-          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><div class="addr"><span>4Hq7…pX2e</span><button class="icon-btn" type="button" aria-label="Copy address">${svg("copy")}</button></div><a class="btn btn-primary btn-block" href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get Devnet SOL ${svg("external")}</a>${funded ? "" : `<p class="watch" role="status"><span class="ring" aria-hidden="true"></span>${svg("check")}<span class="watch-text">Waiting for SOL…</span></p>`}`,
+          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><button class="btn btn-primary btn-block copy-addr" type="button" aria-label="Copy address"><span class="num">4Hq7…pX2e</span>${svg("copy")}</button>${funded ? "" : `<p class="watch" role="status"><span class="ring" aria-hidden="true"></span>${svg("check")}<span class="watch-text">Waiting for SOL…</span></p>`}`,
         )
-        // Mock only: the faucet opens in a new tab; the balance "arrives" a moment later.
-        addSol.querySelector(".btn-primary").addEventListener("click", () => {
+        // People send their own SOL to this address. Mock only: copying marks it copied, and the
+        // balance "arrives" a moment later.
+        addSol.querySelector(".copy-addr").addEventListener("click", (event) => {
+          const button = event.currentTarget
+          button.querySelector("use").setAttribute("href", "#i-check")
+          button.setAttribute("aria-label", "Address copied")
+          if (funded) return
           setTimeout(() => {
             const watch = addSol.querySelector(".watch")
             watch?.classList.add("done")

@@ -202,7 +202,7 @@
             ><b><a href="top.html">Demo Edition</a></b
             ><small>88 left · EV ¥527</small></span
           >
-          <a class="btn btn-primary" href="draw.html">Draw ¥500</a>
+          <a class="btn btn-primary" href="draw.html">Draw <span class="price">Free</span></a>
         </div>
       </section>
 
@@ -474,10 +474,15 @@
         )
         const addSol = overlay(
           "add-sol",
-          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><div class="addr"><span>4Hq7…pX2e</span><button class="icon-btn" type="button" aria-label="Copy address">${svg("copy")}</button></div><a class="btn btn-primary btn-block" href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get Devnet SOL ${svg("external")}</a>${funded ? "" : `<p class="watch" role="status"><span class="ring" aria-hidden="true"></span>${svg("check")}<span class="watch-text">Waiting for SOL…</span></p>`}`,
+          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><button class="btn btn-primary btn-block copy-addr" type="button" aria-label="Copy address"><span class="num">4Hq7…pX2e</span>${svg("copy")}</button>${funded ? "" : `<p class="watch" role="status"><span class="ring" aria-hidden="true"></span>${svg("check")}<span class="watch-text">Waiting for SOL…</span></p>`}`,
         )
-        // Mock only: the faucet opens in a new tab; the balance "arrives" a moment later.
-        addSol.querySelector(".btn-primary").addEventListener("click", () => {
+        // People send their own SOL to this address. Mock only: copying marks it copied, and the
+        // balance "arrives" a moment later.
+        addSol.querySelector(".copy-addr").addEventListener("click", (event) => {
+          const button = event.currentTarget
+          button.querySelector("use").setAttribute("href", "#i-check")
+          button.setAttribute("aria-label", "Address copied")
+          if (funded) return
           setTimeout(() => {
             const watch = addSol.querySelector(".watch")
             watch?.classList.add("done")

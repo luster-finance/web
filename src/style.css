@@ -198,7 +198,14 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-view { display: grid; gap: 20px; min-width: 0 }
 .coin-media { display: grid; gap: 12px; align-content: start; min-width: 0 }
 .coin-photo { display: grid; place-items: center; aspect-ratio: 1.5; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%) }
-.coin-photo img { width: 240px; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
+.coin-photo img { width: 240px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
+@media (scripting: enabled) {
+  .coin-photo:has(img[data-photo="pending"], img[data-photo="failed"]) { background: var(--sk) }
+  .coin-photo img[data-photo="pending"] { opacity: 0 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coin-photo img { transition: opacity 160ms var(--ease) }
+}
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
 .chip:hover { border-color: var(--primary) }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
@@ -209,7 +216,6 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }
 .coin-price b { font: 400 40px/44px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .coin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; margin: 12px 0 16px }
-.coin-actions:empty { display: none }
 .chart-slot { height: 236px }
 .chart { display: grid; grid-template-rows: 32px 1fr 20px; gap: 8px; height: 236px; margin: 0; padding: 12px 12px 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .chart.sk { border: 0 }
@@ -377,7 +383,7 @@ select:disabled { cursor: not-allowed; opacity: .55 }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
   .coin-photo { min-width: 0 }
-  .coin-photo img { width: min(240px, 100%); max-height: 100%; object-fit: contain }
+  .coin-photo img { width: min(240px, 100%) }
   .coin-info h2, .coin-panel .tile dd { white-space: normal; overflow-wrap: anywhere }
   .coin-info h2 { padding-inline-end: 44px }
   .coin-info .chart { grid-template-rows: 32px minmax(0, 1fr) auto }

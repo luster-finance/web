@@ -192,14 +192,12 @@ test("coin detail keeps its first painted geometry through script and image load
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     )
     const first = await coinGeometry(page, "#coin-page")
+    photo.resolve()
+    const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    await expect(image).toHaveCSS("opacity", "1")
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
     scripts.resolve()
     await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
-    const pending = await coinGeometry(page, "#coin-page")
-    photo.resolve()
-    await page
-      .locator("#coin-page .coin-photo img")
-      .evaluate((image: HTMLImageElement) => image.decode())
-    expectStableCoinGeometry(first, pending)
     expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
   } finally {
     scripts.resolve()
@@ -210,6 +208,7 @@ test("coin detail keeps its first painted geometry through script and image load
 test("coin detail sheet keeps its geometry through ownership and a failed image", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   const ownership = Promise.withResolvers<void>()
   const photo = Promise.withResolvers<void>()
   await page.route("**/api/v3/assets/1", async (route) => {
@@ -235,6 +234,8 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
     photo.resolve()
     const image = dialog.getByRole("img", { name: /illustrative photo of a fictional coin/ })
     await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete)).toBe(true)
+    await expect(image).toHaveJSProperty("naturalWidth", 0)
+    await expect(image).toHaveCSS("opacity", "1")
     expectStableCoinGeometry(first, pending)
     expectStableCoinGeometry(first, await coinGeometry(page, scope))
   } finally {
@@ -759,6 +760,12 @@ test("a restored draw records the recipient even after the coin changes hands", 
   const card = page.locator("#p-coins .prize")
   await expect(card.locator(".prize-name")).toHaveText("Rialva Mandorla Ducat")
   await expect(card.locator(".prize-row")).not.toContainText("#79")
+  await card.click()
+  const coin = page.getByRole("dialog", { name: "Rialva Mandorla Ducat" })
+  await expect(
+    coin.getByRole("img", { name: /Rialva Mandorla Ducat, illustrative photo/ }),
+  ).toHaveCSS("opacity", "1")
+  await coin.getByRole("button", { name: "Close" }).click()
   await page.getByText("Pulls", { exact: true }).click()
   await page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl" }).click()
   const result = page.getByRole("dialog", { name: "Draw result" })

@@ -148,7 +148,7 @@
   <body>
     <iframe
       class="behind"
-      src="top-a.html"
+      src="top.html"
       title="Top page"
       aria-hidden="true"
       tabindex="-1"
@@ -224,7 +224,7 @@
         document.querySelector(".nav").style.gridTemplateColumns = last ? "1fr" : ""
       }
       next.onclick = () => show(Math.min(step + 1, slides.length - 1))
-      document.querySelector(".skip").onclick = () => (location.href = "top-a.html")
+      document.querySelector(".skip").onclick = () => (location.href = "top.html")
       document.addEventListener("keydown", (e) => {
         if (e.key === "ArrowRight") show(Math.min(step + 1, 2))
         if (e.key === "ArrowLeft") show(Math.max(step - 1, 0))
@@ -268,7 +268,7 @@
       const header = document.querySelector(".site-header")
       if (header) {
         const current = header.dataset.current
-        const home = header.dataset.home || "top-a.html"
+        const home = header.dataset.home || "top.html"
         const account = header.dataset.account || "Sign in"
         const links = [
           ["Gacha", home],

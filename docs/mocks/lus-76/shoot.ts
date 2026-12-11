@@ -7,19 +7,18 @@ import { chromium } from "@playwright/test"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
 const shots: [name: string, page: string][] = [
-  ["top-a", "top-a.html"],
-  ["top-b", "top-b.html"],
-  ["gacha-demo", "gacha.html"],
+  ["top-gacha", "top.html"],
+  ["top-scrolled", "top.html"],
   ["draw-sealed", "draw.html?frame=sealed"],
   ["draw-reveal", "draw.html?frame=reveal"],
   ["draw-final", "draw.html?frame=final"],
   ["coin-owl10", "coin.html"],
   ["market-all", "market.html"],
-  ["menu-open", "gacha.html?menu=open"],
-  ["flow-1-signed-out", "top-a.html?state=out"],
-  ["flow-2-sign-in", "top-a.html?state=signin"],
-  ["flow-3-no-sol", "top-a.html?state=empty"],
-  ["flow-4-add-sol", "top-a.html?state=add"],
+  ["menu-open", "top.html?menu=open"],
+  ["flow-1-signed-out", "top.html?state=out"],
+  ["flow-2-sign-in", "top.html?state=signin"],
+  ["flow-3-no-sol", "top.html?state=empty"],
+  ["flow-4-add-sol", "top.html?state=add"],
   ["onboarding-step1", "onboarding.html?step=1"],
   ["onboarding-step2", "onboarding.html?step=2"],
   ["onboarding-step3", "onboarding.html?step=3"],
@@ -44,12 +43,13 @@ for (const size of sizes) {
   })
   for (const [name, file] of shots) {
     if (only.length && !only.includes(name)) continue
-    if (name === "menu-open" && !size.mobile) continue
+    if ((name === "menu-open" || name === "top-scrolled") && !size.mobile) continue
     const [path, query] = file.split("?")
     const url = pathToFileURL(here + path).href + (query ? "?" + query : "")
     await page.goto(url)
     await page.evaluate(() => document.fonts.ready)
-    // Let images decode and the menu finish its 200ms fade.
+    // Scroll the coins under the Draw bar, then let images decode and the menu finish its 200ms fade.
+    if (name === "top-scrolled") await page.evaluate(() => window.scrollTo(0, 900))
     await page.waitForTimeout(700)
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

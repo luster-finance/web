@@ -711,7 +711,7 @@ footer.wrap {
 /* Pack art from media/ (generated, illustrative). The idle loop plays over the still where H.264 is available. */
 .pack-art.art {
   border: 0;
-  background: var(--neutral);
+  background: transparent;
 }
 .pack-art.art img,
 .pack-art.art video {

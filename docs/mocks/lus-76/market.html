@@ -189,17 +189,17 @@
     </style>
   </head>
   <body>
-    <header class="site-header" data-current="Market" data-home="top-a.html"></header>
+    <header class="site-header" data-current="Market" data-home="top.html"></header>
 
     <main class="wrap">
       <section class="head">
         <h1>Market</h1>
         <div class="pack-cta">
-          <a class="pack-art art" href="gacha.html" aria-label="Demo Edition: odds and contents"
+          <a class="pack-art art" href="top.html" aria-label="Demo Edition: odds and contents"
             ><img src="media/pack-top-cutout.png" alt="" width="2048" height="2731"
           /></a>
           <span
-            ><b><a href="gacha.html">Demo Edition</a></b
+            ><b><a href="top.html">Demo Edition</a></b
             ><small>88 left · EV ¥527</small></span
           >
           <a class="btn btn-primary" href="draw.html">Draw ¥500</a>
@@ -301,8 +301,8 @@
           const [name, tier, left] = D[id]
           const inPack = price === "pack"
           const badge = inPack
-            ? `<a class="badge inpack" href="gacha.html" title="In the Demo Edition gacha" aria-label="In the Demo Edition gacha">${packImg}In gacha</a>`
-            : `<a class="badge" href="gacha.html" title="${left} more ${name} left in the Demo Edition gacha" aria-label="${left} more ${name} left in the Demo Edition gacha">${packImg}${left} left</a>`
+            ? `<a class="badge inpack" href="top.html" title="In the Demo Edition gacha" aria-label="In the Demo Edition gacha">${packImg}In gacha</a>`
+            : ""
           const p = inPack
             ? `<small>1/88 per draw</small>`
             : price
@@ -352,7 +352,7 @@
       const header = document.querySelector(".site-header")
       if (header) {
         const current = header.dataset.current
-        const home = header.dataset.home || "top-a.html"
+        const home = header.dataset.home || "top.html"
         const account = header.dataset.account || "Sign in"
         const links = [
           ["Gacha", home],

@@ -171,7 +171,7 @@
     </style>
   </head>
   <body>
-    <header class="site-header" data-current="Market" data-home="top-a.html"></header>
+    <header class="site-header" data-current="Market" data-home="top.html"></header>
 
     <main class="wrap">
       <section class="top" aria-labelledby="coin-title">
@@ -190,7 +190,7 @@
             <h1 id="coin-title">Korvia Owl #10</h1>
           </div>
           <div class="panel in-gacha">
-            <a class="pack-art art" href="gacha.html" aria-label="Demo Edition: odds and contents">
+            <a class="pack-art art" href="top.html" aria-label="Demo Edition: odds and contents">
               <img
                 src="media/pack-top-cutout.png"
                 alt="Demo Edition pack"
@@ -200,10 +200,9 @@
             </a>
             <div class="body">
               <div class="row">
-                <h2><a href="gacha.html">Demo Edition</a></h2>
+                <h2><a href="top.html">Demo Edition</a></h2>
                 <span class="facts">88/100</span>
               </div>
-              <p class="facts">8 more Owls · 9.1% per draw</p>
               <a class="btn btn-primary btn-draw" href="draw.html"
                 >Draw <span class="price">¥500</span></a
               >
@@ -325,7 +324,7 @@
       const header = document.querySelector(".site-header")
       if (header) {
         const current = header.dataset.current
-        const home = header.dataset.home || "top-a.html"
+        const home = header.dataset.home || "top.html"
         const account = header.dataset.account || "Sign in"
         const links = [
           ["Gacha", home],

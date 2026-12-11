@@ -139,13 +139,29 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
 })
 
 const owls = [
-  ["01", "Theron Owl", "Bc2btSP2LgwjdHvoUDnPSfcQNj4SAM2qBGQWvKr9v2iE"],
-  ["02", "Myrsa Owl", "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy"],
+  {
+    serial: "01",
+    name: "Theron Owl",
+    address: "Bc2btSP2LgwjdHvoUDnPSfcQNj4SAM2qBGQWvKr9v2iE",
+    metadataUri: ORIGIN + "/inventory/v3/01.json?proof=theron",
+  },
+  {
+    serial: "02",
+    name: "Myrsa Owl",
+    address: "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy",
+    metadataUri: ORIGIN + "/inventory/v3/02.json?proof=myrsa",
+  },
 ] as const
+const metadataLinkLabels = {
+  en: "View metadata",
+  ja: "メタデータを見る",
+  "zh-CN": "查看元数据",
+  ko: "메타데이터 보기",
+}
 
 test("standalone coin tab and share titles use the individual name", async ({ page, request }) => {
   const title = expect.configure({ soft: true, timeout: 1500 })
-  for (const [serial, name] of owls) {
+  for (const { serial, name } of owls) {
     const route = "/coins/" + serial
     await page.goto(route + "?lang=en")
     await expect(page.locator("#coin-page h1")).toHaveText(name)
@@ -170,10 +186,18 @@ test("standalone coin tab and share titles use the individual name", async ({ pa
 test("each Owl keeps its name, language and Proof across Market and both detail URLs", async ({
   page,
 }) => {
+  for (const { serial, metadataUri } of owls) {
+    await page.route(`**/api/v3/assets/${Number(serial)}`, async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      data.asset.uri = metadataUri
+      await route.fulfill({ response, json: data })
+    })
+  }
   const visible = expect.configure({ soft: true, timeout: 2000 })
   for (const path of ["/", "/market"]) {
     await page.goto(path + "?lang=en")
-    for (const [serial, name] of owls) {
+    for (const { serial, name } of owls) {
       const card = page.locator(`.prize[data-serial="${Number(serial)}"]`)
       await expect(card).toHaveAttribute("href", `/coins/${serial}?lang=en`)
       await visible(card.locator(".prize-name")).toHaveText(name)
@@ -189,7 +213,7 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
   for (const locale of locales) {
     const market = "/market?lang=" + locale
     await page.goto(market)
-    for (const [serial, name, address] of owls) {
+    for (const { serial, name, address, metadataUri } of owls) {
       for (const [path, level] of [
         [`/coins/${serial}?lang=${locale}`, 1],
         [`/?coin=${serial}&lang=${locale}`, 2],
@@ -202,7 +226,13 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
         if (level === 2) await visible(detail).toHaveAccessibleName(name)
         await visible(detail.getByRole("button", { name: /^Coin \d+$|^\d+$/ })).toHaveCount(0)
         await detail.getByRole("tab", { name: message("Proof", locale), exact: true }).click()
-        await expect(detail.getByRole("tabpanel").locator(`a[href*="${address}"]`)).toBeVisible()
+        const proof = detail.getByRole("tabpanel")
+        await expect(proof.locator(`a[href*="${address}"]`)).toBeVisible()
+        const metadataLink = proof.getByRole("link", {
+          name: metadataLinkLabels[locale],
+          exact: true,
+        })
+        await expect(metadataLink).toHaveAttribute("href", metadataUri)
         await page.goBack()
         await expect(page).toHaveURL(market)
         await expect(page.getByRole("dialog")).toHaveCount(0)

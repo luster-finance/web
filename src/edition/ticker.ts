@@ -28,7 +28,9 @@ export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLEleme
     for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
       const repeat = seen.has(li.dataset.signature!)
       seen.add(li.dataset.signature!)
-      li.toggleAttribute("aria-hidden", repeat)
+      // aria-hidden="" does not hide in Chromium; only "true" does.
+      if (repeat) li.setAttribute("aria-hidden", "true")
+      else li.removeAttribute("aria-hidden")
       li.querySelector("button")!.tabIndex = repeat ? -1 : 0
     }
   }

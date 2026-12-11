@@ -176,6 +176,31 @@ async function mockPulls(page: Page, serials: number[]) {
     }),
   )
 }
+// The ticker exposes each pull once: three pulls are three buttons and three Tab stops, however often the row
+// repeats them. Repeated cards carry aria-hidden="true" (Chromium ignores an empty aria-hidden).
+async function expectTickerOnce(page: Page, names: string[]) {
+  const ticker = page.locator(".ticker")
+  await expect(ticker.getByRole("button")).toHaveCount(names.length)
+  for (const repeat of await page.locator("#m-recent > li[aria-hidden]").all()) {
+    await expect(repeat).toHaveAttribute("aria-hidden", "true")
+    await expect(repeat.locator("button")).toHaveAttribute("tabindex", "-1")
+  }
+  const originals = page.locator("#m-recent > li:not([aria-hidden]) button")
+  await originals.first().focus()
+  const stops: string[] = []
+  for (let i = 0; i < names.length + 1; i++) {
+    stops.push(
+      await page.evaluate(() =>
+        document.activeElement?.closest("#m-recent")
+          ? (document.activeElement.querySelector(".pull-text b")?.textContent ?? "")
+          : "outside",
+      ),
+    )
+    await page.keyboard.press("Tab")
+  }
+  expect(stops).toEqual([...names, "outside"])
+  await page.locator("body").focus()
+}
 const offset = (page: Page) =>
   page.locator("#m-recent").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41)
 
@@ -189,8 +214,7 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   // Three pulls repeat until the row is full, and each pull reaches assistive technology and Tab once.
   expect(await page.locator("#m-recent > li").count()).toBeGreaterThan(3)
   await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(3)
-  for (const repeat of await page.locator("#m-recent > li[aria-hidden] button").all())
-    await expect(repeat).toHaveAttribute("tabindex", "-1")
+  await expectTickerOnce(page, ["Dragon Rider #62", "Laureate #15", "Owl #10"])
   // Each card shows the whole name and number, and the value never sits on the time.
   const card = page.locator("#m-recent > li:not([aria-hidden]) .pull").first()
   await expect(card.locator(".pull-text b")).toHaveText("Dragon Rider #62")
@@ -656,6 +680,31 @@ for (const [name, viewport] of [
 
 const designReview = process.env.DESIGN_REVIEW_URL
 if (designReview) {
+  test("the design-review ticker exposes its three pulls once and every card opens its coin", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(new URL("/?review=funded&lang=en", designReview).href)
+    await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "run")
+    await expectTickerOnce(page, ["Owl #10", "Dragon Rider #62", "Laureate #15"])
+    const box = (await page.locator(".ticker").boundingBox())!
+    const repeat = page.locator('#m-recent > li[aria-hidden="true"]')
+    const inView = async () => {
+      for (let i = 0; i < (await repeat.count()); i++) {
+        const r = await repeat.nth(i).boundingBox()
+        if (r && r.x >= box.x && r.x + r.width <= box.x + box.width) return i
+      }
+      return -1
+    }
+    await expect.poll(inView, { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(0)
+    const target = repeat.nth(await inView())
+    // Focus pauses the row so the click lands on a still card.
+    await target.locator("button").focus()
+    await page.waitForTimeout(150)
+    const serial = (await target.locator(".pull-text b").innerText()).split("#")[1]
+    await target.locator("button").click({ position: { x: 20, y: 26 } })
+    await expect(page.locator("dialog[open]")).toContainText("#" + serial)
+  })
   test("an inventory response during a press keeps the free draw clickable", async ({ page }) => {
     let release!: () => void
     const inventoryGate = new Promise<void>((resolve) => {

@@ -1,0 +1,134 @@
+
+Running 4 tests using 1 worker
+
+(node:51975) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [mobile-webkit] › e2e/page-module.spec.ts:36:1 › leaving Market and Profile during a module load stays quiet, and Back restores the controls (3.7s)
+(node:52137) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  2 [mobile-webkit] › e2e/page-module.spec.ts:68:1 › a failed module on returning to Profile logs the error and explains how to recover (585ms)
+(node:52155) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 [mobile-webkit] › e2e/page-module.spec.ts:83:1 › a navigation without a replacement document reports the interrupted load on the page that stayed (396ms)
+  ✘  4 [mobile-webkit] › e2e/page-module.spec.ts:97:1 › Recent pulls finishes when its response fails while inventory is still loading (4.4s)
+
+
+  1) [mobile-webkit] › e2e/page-module.spec.ts:36:1 › leaving Market and Profile during a module load stays quiet, and Back restores the controls 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 8
+
+      Object {
+    -   "alerts": Array [],
+    -   "errors": Array [],
+    +   "alerts": Array [
+    +     "page module alert /",
+    +     "page module alert /profile",
+    +   ],
+    +   "errors": Array [
+    +     "TypeError: Importing a module script failed.",
+    +     "TypeError: Importing a module script failed.",
+    +   ],
+      }
+
+      55 |   await page.goto("/?lang=en")
+      56 |   await expect(page.getByRole("heading", { name: "Prize pool", exact: true })).toBeVisible()
+    > 57 |   expect({ errors, alerts }).toEqual({ errors: [], alerts: [] })
+         |                              ^
+      58 |
+      59 |   await page.goBack()
+      60 |   await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()
+        at main-baseline/e2e/page-module.spec.ts:57:30
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/page-module-leaving-Market-d8954--Back-restores-the-controls-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/page-module-leaving-Market-d8954--Back-restores-the-controls-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/page-module-leaving-Market-d8954--Back-restores-the-controls-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/page-module-leaving-Market-d8954--Back-restores-the-controls-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [mobile-webkit] › e2e/page-module.spec.ts:68:1 › a failed module on returning to Profile logs the error and explains how to recover 
+
+    Error: expect(received).toHaveLength(expected)
+
+    Expected length: 1
+    Received length: 2
+    Received array:  ["TypeError: Importing a module script failed.", "TypeError: Importing a module script failed."]
+
+      76 |   await page.goBack()
+      77 |   await expect(page.getByRole("alert").filter({ hasText: guidance })).toBeVisible()
+    > 78 |   expect(errors).toHaveLength(1)
+         |                  ^
+      79 |   await page.reload()
+      80 |   await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()
+      81 | })
+        at main-baseline/e2e/page-module.spec.ts:78:18
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/page-module-a-failed-modul-4e26b-and-explains-how-to-recover-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/page-module-a-failed-modul-4e26b-and-explains-how-to-recover-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/page-module-a-failed-modul-4e26b-and-explains-how-to-recover-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/page-module-a-failed-modul-4e26b-and-explains-how-to-recover-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [mobile-webkit] › e2e/page-module.spec.ts:97:1 › Recent pulls finishes when its response fails while inventory is still loading 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('#m-recent')
+    Expected substring: "Recent pulls unavailable."
+    Received string:    ""
+    Timeout: 4000ms
+
+    Call log:
+      - Expect "toContainText" locator('#m-recent') with timeout 4000ms
+      - waiting for locator('#m-recent')
+        12 × locator resolved to <ul id="m-recent" class="pulls">…</ul>
+           - unexpected value ""
+
+
+      101 |   await page.route("**/api/events?*", (route) => route.fulfill({ status: 503, body: "" }))
+      102 |   await page.goto("/?lang=en", { waitUntil: "domcontentloaded" })
+    > 103 |   await expect(page.locator("#m-recent")).toContainText("Recent pulls unavailable.", {
+          |                                           ^
+      104 |     timeout: 4000,
+      105 |   })
+      106 | })
+        at main-baseline/e2e/page-module.spec.ts:103:43
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/page-module-Recent-pulls-f-c39e5--inventory-is-still-loading-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/page-module-Recent-pulls-f-c39e5--inventory-is-still-loading-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/page-module-Recent-pulls-f-c39e5--inventory-is-still-loading-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/page-module-Recent-pulls-f-c39e5--inventory-is-still-loading-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [mobile-webkit] › e2e/page-module.spec.ts:36:1 › leaving Market and Profile during a module load stays quiet, and Back restores the controls 
+    [mobile-webkit] › e2e/page-module.spec.ts:68:1 › a failed module on returning to Profile logs the error and explains how to recover 
+    [mobile-webkit] › e2e/page-module.spec.ts:97:1 › Recent pulls finishes when its response fails while inventory is still loading 
+  1 passed (10.6s)
+error: "playwright" exited with code 1

@@ -1,0 +1,49 @@
+[
+  {
+    "lane": "head",
+    "origin": "http://127.0.0.1:58969",
+    "chunk": "/_next/static/chunks/BK530huj.js",
+    "exceptions": [],
+    "errors": [],
+    "requestFailures": [
+      {
+        "path": "/_next/static/chunks/BK530huj.js",
+        "error": "cancelled"
+      }
+    ],
+    "navigations": [
+      {
+        "page": "/profile",
+        "status": 200
+      },
+      {
+        "page": "/",
+        "heading": "Coin gacha"
+      }
+    ],
+    "responses": [
+      {
+        "path": "/profile",
+        "status": 200
+      },
+      {
+        "path": "/",
+        "status": 200
+      }
+    ],
+    "proxy": [
+      {
+        "path": "/_next/static/chunks/BK530huj.js",
+        "status": 200,
+        "delay": 1800,
+        "cancelled": true
+      },
+      {
+        "path": "/",
+        "status": 200,
+        "delay": 180,
+        "cancelled": false
+      }
+    ]
+  }
+]

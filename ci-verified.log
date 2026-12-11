@@ -1,0 +1,4 @@
+check	Run bun run check	2026-12-11T15:11:09.6118018Z (pass) text corrections preserve the published back unless explicitly removed [657.98ms]
+check	Run bun run check	2026-12-11T15:11:09.6828061Z (pass) interrupted preparation protects the published row and can repair incomplete media [71.03ms]
+check	Verify built Worker routes	2026-12-11T15:14:14.4677362Z   83 passed (2.3m)
+check	Verify built Worker routes	2026-12-11T15:14:30.8981357Z   4 passed (16.1s)

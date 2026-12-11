@@ -1,0 +1,107 @@
+[
+  {
+    "attempt": 1,
+    "exceptions": [],
+    "consoleErrors": [],
+    "failures": [],
+    "external": [],
+    "blockedWrites": [],
+    "navError": null,
+    "completed": [
+      [
+        "/?lang=en",
+        200
+      ],
+      [
+        "/api/assets/1",
+        200
+      ],
+      [
+        "/api/events?page=1&limit=50",
+        200
+      ],
+      [
+        "/api/inventory?page=1&limit=1&status=all",
+        200
+      ],
+      [
+        "/profile?lang=en",
+        200
+      ],
+      [
+        "/trade-demo?lang=en",
+        200
+      ]
+    ]
+  },
+  {
+    "attempt": 2,
+    "exceptions": [],
+    "consoleErrors": [],
+    "failures": [],
+    "external": [],
+    "blockedWrites": [],
+    "navError": null,
+    "completed": [
+      [
+        "/?lang=en",
+        200
+      ],
+      [
+        "/api/assets/1",
+        200
+      ],
+      [
+        "/api/events?page=1&limit=50",
+        200
+      ],
+      [
+        "/api/inventory?page=1&limit=1&status=all",
+        200
+      ],
+      [
+        "/profile?lang=en",
+        200
+      ],
+      [
+        "/trade-demo?lang=en",
+        200
+      ]
+    ]
+  },
+  {
+    "attempt": 3,
+    "exceptions": [],
+    "consoleErrors": [],
+    "failures": [],
+    "external": [],
+    "blockedWrites": [],
+    "navError": null,
+    "completed": [
+      [
+        "/?lang=en",
+        200
+      ],
+      [
+        "/api/assets/1",
+        200
+      ],
+      [
+        "/api/events?page=1&limit=50",
+        200
+      ],
+      [
+        "/api/inventory?page=1&limit=1&status=all",
+        200
+      ],
+      [
+        "/profile?lang=en",
+        200
+      ],
+      [
+        "/trade-demo?lang=en",
+        200
+      ]
+    ]
+  }
+]

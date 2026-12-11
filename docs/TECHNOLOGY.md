@@ -10,7 +10,7 @@ Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラ�
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。
+V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
 
 V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
 

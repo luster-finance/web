@@ -54,8 +54,6 @@ export default {
   },
   scheduled(_event: unknown, env: IndexEnv, ctx: Context) {
     if (import.meta.env.MODE === "design-review") return
-    ctx.waitUntil(
-      indexRun(env).catch((error) => console.error("scheduled index run failed", error)),
-    )
+    ctx.waitUntil(indexRun(env))
   },
 }

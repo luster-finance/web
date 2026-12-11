@@ -3,20 +3,22 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
 import { test as base } from "@playwright/test"
-import { createTestHarness } from "wrangler"
+import { createTestHarness, type TestHarness } from "wrangler"
 
 // Run the built Worker with a deterministic country and upstream. The production bundle and its
 // payment/config handlers are the same ones served by the route tests.
 export const displayTest = base.extend<{
   fxAvailable: boolean
   emptyIndex: boolean
+  displayTarget: { url: string; harness?: TestHarness }
   displayURL: string
 }>({
   fxAvailable: [true, { option: true }],
   emptyIndex: [false, { option: true }],
-  displayURL: async ({ fxAvailable, emptyIndex }, use) => {
+  displayURL: async ({ displayTarget }, use) => use(displayTarget.url),
+  displayTarget: async ({ fxAvailable, emptyIndex }, use) => {
     if (process.env.DEMO_PREVIEW_URL && !emptyIndex && fxAvailable) {
-      await use(process.env.DEMO_PREVIEW_URL)
+      await use({ url: process.env.DEMO_PREVIEW_URL })
       return
     }
     const dir = await mkdtemp(join(tmpdir(), "luster-display-"))
@@ -29,7 +31,7 @@ export const displayTest = base.extend<{
       })
       const config = JSON.parse(await readFile(join(dir, "wrangler.json"), "utf8"))
       config.main = "test-entry.js"
-      if (emptyIndex) config.vars.V3_RPC_URLS = "https://offline.invalid"
+      if (emptyIndex) config.vars.V3_RPC_URLS = "https://offline.quiknode.pro/test-token"
       config.assets.directory = resolve("dist/client")
       await writeFile(configPath, JSON.stringify(config))
       await writeFile(
@@ -44,9 +46,12 @@ export default { ...app, fetch(req,env,ctx) {
       await writeFile(
         join(dir, "test-rates.js"),
         `const live=globalThis.fetch
-globalThis.fetch=(target,init)=>{
+globalThis.fetch=async(target,init)=>{
  const url=new URL(typeof target==="string" || target instanceof URL ? target : target.url)
- if(url.hostname==="offline.invalid") return Promise.resolve(new Response(null,{status:503}))
+ if(url.hostname==="offline.quiknode.pro"){
+   const req=new Request(target,init)
+   return new Response(null,{status:req.headers.get("x-token")==="test-token"?503:401})
+ }
  if(url.hostname!=="api.frankfurter.dev") return live.call(globalThis,target,init)
  const date=new Date().toISOString().slice(0,10)
  const rows=Object.entries({USD:1.1,JPY:200,CNY:8,KRW:1500}).map(([quote,rate])=>({date,base:"EUR",quote,rate}))
@@ -54,7 +59,7 @@ globalThis.fetch=(target,init)=>{
 }`,
       )
       const { url } = await server.listen()
-      await use(url.origin)
+      await use({ url: url.origin, harness: server })
     } finally {
       await server.close()
       await rm(dir, { recursive: true, force: true })

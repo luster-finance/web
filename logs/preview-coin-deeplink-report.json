@@ -1,0 +1,263 @@
+{
+  "config": {
+    "argv": [
+      "/Users/asumayamada/.local/share/mise/installs/node/26.15.0/bin/node",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/node_modules/.bin/playwright",
+      "test",
+      "routes.spec.ts",
+      "--config",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/.local/verify-luster-web/playwright.config.ts",
+      "--trace",
+      "on",
+      "--output",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results",
+      "--reporter",
+      "list,json",
+      "-g",
+      "deep links open the coin sheet and the token ticket on Market"
+    ],
+    "configFile": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/.local/verify-luster-web/playwright.config.ts",
+    "rootDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop-chromium",
+        "name": "desktop-chromium",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "mobile-webkit",
+        "name": "mobile-webkit",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "desktop-chromium",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "snapshotDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev",
+          "screenshot": "on",
+          "trace": "on",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1440,
+            "height": 1000
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "desktop-chromium"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "mobile-webkit",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "snapshotDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev",
+          "screenshot": "on",
+          "trace": "on",
+          "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "screen": {
+            "width": 390,
+            "height": 844
+          },
+          "deviceScaleFactor": 3,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "webkit"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "mobile-webkit"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "routes.spec.ts",
+      "file": "routes.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "deep links open the coin sheet and the token ticket on Market",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop-chromium",
+              "projectName": "desktop-chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2043,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-11T13:53:45.253Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results/routes-deep-links-open-the-99cc1--the-token-ticket-on-Market-desktop-chromium/test-finished-1.png"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results/routes-deep-links-open-the-99cc1--the-token-ticket-on-Market-desktop-chromium/trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile-webkit",
+              "projectName": "mobile-webkit",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2307,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-11T13:53:47.919Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results/routes-deep-links-open-the-99cc1--the-token-ticket-on-Market-mobile-webkit/test-finished-1.png"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-37236c4a-luster-lus69-preview/drive/preview-coin-deeplink/results/routes-deep-links-open-the-99cc1--the-token-ticket-on-Market-mobile-webkit/trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "598fdabf36083b33787e-49719c2804ed0244c1c4",
+          "file": "routes.spec.ts",
+          "line": 334,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-11T13:53:42.991Z",
+    "duration": 7573.941000000001,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

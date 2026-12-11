@@ -1,0 +1,16 @@
+{
+  "requested": "https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+  "finalUrl": "https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+  "sameOrigin": true,
+  "engine": "chromium",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "title": "Profile · Luster Devnet",
+  "h1": "Profile",
+  "body": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nShow\nCoins\nPulls\n\nSign in to see your coins\n\nSign in",
+  "consoleLines": [],
+  "pageErrors": [],
+  "badResponses": []
+}

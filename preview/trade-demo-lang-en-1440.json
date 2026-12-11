@@ -1,0 +1,16 @@
+{
+  "requested": "https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+  "finalUrl": "https://37236c4a-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+  "sameOrigin": true,
+  "engine": "chromium",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "title": "Trade demo · Luster",
+  "h1": "Rialva Mandorla Ducat #79",
+  "body": "DEMO\nRialva Mandorla Ducat #79\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nMira\nLast sale\n0.25 demo SOL\nDemo participant\nMira\nNoor\nList for sale\nPrice history\nDEMO\n0.2 demo SOL\n0.25 demo SOL\nSale history\nNoor → Mira\nSample sale\n0.25 demo SOL\nMira → Noor\nSample sale\n0.2 demo SOL\nDevnet profile\nReset demo",
+  "consoleLines": [],
+  "pageErrors": [],
+  "badResponses": []
+}

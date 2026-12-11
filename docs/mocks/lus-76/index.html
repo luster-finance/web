@@ -238,19 +238,19 @@
             <td class="n">≈3</td>
           </tr>
           <tr>
-            <td>Draw (free Devnet ticket) → approve</td>
-            <td>Top</td>
-            <td class="n">2</td>
+            <td>Draw ¥500 → Pay in SOL → approve (with Free on Devnet: Draw → approve)</td>
+            <td>Top, pay sheet</td>
+            <td class="n">3</td>
           </tr>
           <tr>
             <td><b>LP to first result</b></td>
             <td></td>
-            <td class="n">≈11 + typing</td>
+            <td class="n">≈12 + typing</td>
           </tr>
           <tr>
             <td>With an in-app airdrop</td>
             <td></td>
-            <td class="n">≈6 + typing</td>
+            <td class="n">≈7 + typing</td>
           </tr>
         </table>
         <table>
@@ -446,10 +446,10 @@
         </div>
         <ul class="notes">
           <li>
-            Price, left, expected, ticket toggle (¥500 / Free · Devnet), Draw, and a shield icon
-            that opens how a draw is decided. Odds by tier. Contents by tier; each design's ten
-            serials open with its chevron (drawn ones dashed). No quantity: one pending draw per
-            machine.
+            Price, left, expected, Draw (¥500 by default) with a small "Free on Devnet" switch under
+            it, and a shield icon that opens how a draw is decided. Odds by tier. Contents by tier;
+            each design's ten serials open with its chevron (drawn ones dashed). No quantity: one
+            pending draw per machine.
           </li>
           <li>
             <b>Removed:</b> breadcrumb, eyebrow, lede, ticket subtitles, the "one coin per draw /
@@ -569,8 +569,9 @@
           <li>
             Pack card with Draw on top. Status chips (All / For sale / In gacha); era, metal and
             region behind the sliders icon; sort is an icon. Each card: coin, tier, name, SOL price.
-            The pack badge links to the gacha: black for coins still inside (1/88 per draw instead
-            of a price), white with the count left for drawn coins.
+            The badge is the pack itself and links to the gacha: "In gacha" for coins still inside
+            (1/88 per draw instead of a price), "9 left" for drawn coins (9 more of that design in
+            the pack); its tooltip and label say it in full.
           </li>
           <li>
             <b>Removed:</b> sub paragraph, the sentence on the pack card, "Held" chip, filter row
@@ -688,7 +689,13 @@
           </li>
           <li>
             <span
-              ><b>Free Devnet ticket.</b> Shown as a toggle on the gacha detail only. Keep it?</span
+              ><b>Free or ¥500 draw.</b> The app's switch (<code>src/market-page.tsx</code> radios
+              <code>free</code> / <code>token</code>, default <code>free</code>) picks between the
+              free Devnet draw, where the wallet pays only fees (about 0.01 SOL), and the ¥500
+              ticket paid in SOL, USDC or another token through the pay sheet
+              (<code>src/live-paid.ts</code>, priced by the Worker from CoinGecko). The mocks
+              default to ¥500 and keep "Free on Devnet" as a small switch under Draw. Which is the
+              default, and does the free draw stay?</span
             >
           </li>
           <li>
@@ -743,12 +750,6 @@
               ><b>Funding.</b> Devnet SOL comes from the external faucet today. An in-app airdrop
               (Worker, rate-limited) would keep people in the app; with real money this step becomes
               an on-ramp.</span
-            >
-          </li>
-          <li>
-            <span
-              ><b>Ticket on the Top.</b> The story uses the free Devnet ticket, but the Top shows
-              ¥500. Which is the default?</span
             >
           </li>
         </ol>

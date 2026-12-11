@@ -1088,6 +1088,24 @@ footer.wrap {
   min-height: 24px;
   color: var(--secondary);
 }
+.watch .icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  color: var(--positive);
+}
+.watch.done .ring {
+  display: none;
+}
+.watch.done .icon {
+  display: block;
+}
+.watch.done {
+  color: var(--positive);
+}
+.watch-text {
+  font: 400 14px/1 var(--sans);
+}
 .watch .ring {
   width: 14px;
   height: 14px;

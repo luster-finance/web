@@ -595,12 +595,17 @@
         )
         const addSol = overlay(
           "add-sol",
-          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><div class="addr"><span>4Hq7…pX2e</span><button class="icon-btn" type="button" aria-label="Copy address">${svg("copy")}</button></div><a class="btn btn-primary btn-block" href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get Devnet SOL ${svg("external")}</a><p class="watch" role="status"><span class="ring" aria-hidden="true"></span><span class="sr-only">Waiting for SOL</span>${svg("wallet")}</p>`,
+          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><div class="addr"><span>4Hq7…pX2e</span><button class="icon-btn" type="button" aria-label="Copy address">${svg("copy")}</button></div><a class="btn btn-primary btn-block" href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get Devnet SOL ${svg("external")}</a>${funded ? "" : `<p class="watch" role="status"><span class="ring" aria-hidden="true"></span>${svg("check")}<span class="watch-text">Waiting for SOL…</span></p>`}`,
         )
         // Mock only: the faucet opens in a new tab; the balance "arrives" a moment later.
-        addSol
-          .querySelector(".btn-primary")
-          .addEventListener("click", () => setTimeout(() => (location.search = ""), 2500))
+        addSol.querySelector(".btn-primary").addEventListener("click", () => {
+          setTimeout(() => {
+            const watch = addSol.querySelector(".watch")
+            watch?.classList.add("done")
+            if (watch) watch.querySelector(".watch-text").textContent = "0.42 SOL arrived"
+          }, 1800)
+          setTimeout(() => (location.search = ""), 3000)
+        })
         const account = document.querySelector(".bar .account")
         if (account) {
           if (signedIn) {

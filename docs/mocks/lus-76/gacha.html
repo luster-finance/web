@@ -23,33 +23,48 @@
         line-height: 1.04;
         letter-spacing: -0.02em;
       }
-      .ticket {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 4px;
-        padding: 4px;
-        border-radius: var(--r-full);
-        background: var(--surface);
-        border: 1px solid var(--outline);
-        margin: 0;
-      }
-      .ticket label {
-        display: grid;
-        place-items: center;
-        height: 40px;
-        border-radius: var(--r-full);
-        font: 500 14px/1 var(--mono);
+      .free-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        justify-self: start;
+        font-size: 14px;
         color: var(--secondary);
         cursor: pointer;
       }
-      .ticket label:has(input:checked) {
-        background: var(--primary);
-        color: var(--on-primary);
-      }
-      .ticket input {
+      .free-switch input {
         position: absolute;
         opacity: 0;
-        pointer-events: none;
+      }
+      .free-switch .track {
+        position: relative;
+        width: 36px;
+        height: 20px;
+        border-radius: var(--r-full);
+        background: var(--outline);
+        transition: background 200ms var(--quick);
+      }
+      .free-switch .track::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--r-full);
+        background: var(--surface);
+        transition: transform 200ms var(--quick);
+      }
+      .free-switch input:checked + .track {
+        background: var(--primary);
+      }
+      .free-switch input:checked + .track::after {
+        transform: translateX(16px);
+      }
+      .free-switch input:focus-visible + .track {
+        outline: 2px solid var(--tertiary);
+        outline-offset: 3px;
       }
       .draw-row {
         display: grid;
@@ -214,7 +229,7 @@
           align-self: center;
         }
         .panel-draw .stats,
-        .panel-draw .ticket,
+        .panel-draw .free-switch,
         .panel-draw .draw-row {
           grid-column: 1 / -1;
         }
@@ -264,14 +279,6 @@
               <dd><b>¥527</b></dd>
             </div>
           </dl>
-          <fieldset class="ticket">
-            <legend class="sr-only">Ticket</legend>
-            <label title="Pay with any Solana token"
-              ><input type="radio" name="t" value="¥500" checked />¥500</label
-            ><label title="Devnet test SOL"
-              ><input type="radio" name="t" value="Free" />Free · Devnet</label
-            >
-          </fieldset>
           <div class="draw-row">
             <a class="btn btn-primary btn-draw" href="draw.html"
               ><img
@@ -292,6 +299,13 @@
               <svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg>
             </button>
           </div>
+          <label class="free-switch"
+            ><input type="checkbox" role="switch" id="free" /><span
+              class="track"
+              aria-hidden="true"
+            ></span
+            >Free on Devnet</label
+          >
         </div>
       </section>
 
@@ -341,11 +355,9 @@
       </ol>
     </main>
     <script>
-      for (const input of document.querySelectorAll(".ticket input"))
-        input.addEventListener(
-          "change",
-          () => (document.getElementById("draw-price").textContent = input.value),
-        )
+      document.getElementById("free").addEventListener("change", (event) => {
+        document.getElementById("draw-price").textContent = event.target.checked ? "Free" : "¥500"
+      })
     </script>
     <footer class="wrap">
       <p class="fine">Solana Devnet demo with fictional coins. No real payment, no value.</p>
@@ -563,12 +575,17 @@
         )
         const addSol = overlay(
           "add-sol",
-          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><div class="addr"><span>4Hq7…pX2e</span><button class="icon-btn" type="button" aria-label="Copy address">${svg("copy")}</button></div><a class="btn btn-primary btn-block" href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get Devnet SOL ${svg("external")}</a><p class="watch" role="status"><span class="ring" aria-hidden="true"></span><span class="sr-only">Waiting for SOL</span>${svg("wallet")}</p>`,
+          `<h2 id="add-sol-title" class="sr-only">Add SOL</h2><div class="big-balance"><b>${funded ? "0.42" : "0"} SOL</b><small>${funded ? "Devnet" : "0.01 SOL to draw"}</small></div><div class="addr"><span>4Hq7…pX2e</span><button class="icon-btn" type="button" aria-label="Copy address">${svg("copy")}</button></div><a class="btn btn-primary btn-block" href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get Devnet SOL ${svg("external")}</a>${funded ? "" : `<p class="watch" role="status"><span class="ring" aria-hidden="true"></span>${svg("check")}<span class="watch-text">Waiting for SOL…</span></p>`}`,
         )
         // Mock only: the faucet opens in a new tab; the balance "arrives" a moment later.
-        addSol
-          .querySelector(".btn-primary")
-          .addEventListener("click", () => setTimeout(() => (location.search = ""), 2500))
+        addSol.querySelector(".btn-primary").addEventListener("click", () => {
+          setTimeout(() => {
+            const watch = addSol.querySelector(".watch")
+            watch?.classList.add("done")
+            if (watch) watch.querySelector(".watch-text").textContent = "0.42 SOL arrived"
+          }, 1800)
+          setTimeout(() => (location.search = ""), 3000)
+        })
         const account = document.querySelector(".bar .account")
         if (account) {
           if (signedIn) {

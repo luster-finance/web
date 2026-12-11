@@ -120,16 +120,17 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .ticker::-webkit-scrollbar { display: none }
 .pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
-.pull { display: flex; align-items: center; gap: 10px; width: 216px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left }
-.pull.sk { border: 0; background: var(--sk) }
+.pull { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left }
+.pull.sk { width: 216px; border: 0; background: var(--sk) }
 button.pull:hover { border-color: var(--primary) }
 .pull .thumb { width: 36px; height: 36px; flex: none }
 .thumb.pending { border-radius: var(--r-full); background: var(--sk) }
-.pull-text { display: grid; flex: 1; min-width: 0 }
-.pull-text b { font: 500 13px/18px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+/* A card is as wide as its text: the full name and number, the tier and time, then the value. */
+.pull-text { display: grid; flex: none }
+.pull-text b { font: 500 13px/18px var(--sans); white-space: nowrap }
 .pull-text small { font-size: 12px; line-height: 18px; color: var(--secondary); white-space: nowrap }
 .pull-text .tier-label { margin-right: 4px }
-.pull-value { font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1 }
+.pull-value { margin-left: 4px; font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
 .pull-note { display: flex; align-items: center; height: 52px; font-size: 13px; color: var(--secondary) }
 
 /* Market: the machine */
@@ -165,7 +166,6 @@ button.pull:hover { border-color: var(--primary) }
 .rate-bar i { display: block; width: 0; height: 100%; background: var(--tier); border-radius: var(--r-full); transition: width 450ms var(--ease) }
 .odds b { width: 100%; text-align: right; font: 500 13px/20px var(--sans); font-feature-settings: "tnum" 1 }
 .machine-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 20px; font-size: 13px; line-height: 20px; color: var(--secondary) }
-.machine-foot .link-button { flex: none; color: var(--primary) }
 
 /* Prize cards (Market pool and Profile coins) */
 .pool { min-width: 0 }
@@ -488,7 +488,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .gacha-stats dd {margin:4px 0 0;font:500 20px/1.15 var(--mono)}
 .machine .action {gap:4px}
 .machine-foot {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.machine-foot button {min-height:32px}
 .machine .odds {border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
 .coin-filters {display:flex;align-items:center;gap:6px;margin-bottom:16px;overflow:auto;scrollbar-width:none}
@@ -519,16 +518,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 #coin-page .coin-view {gap:32px}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 .opening-video {display:block;width:100%;height:min(65svh,560px);object-fit:contain}
-dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral)}
-.guide-sheet .sheet-body {display:grid;grid-template-rows:32px minmax(0,1fr) auto 56px;gap:16px;justify-items:center;align-items:center;text-align:center;height:min(650px,82svh)}
-.guide-steps {display:flex;gap:6px;justify-self:start;list-style:none;margin:0;padding:0}
-.guide-steps li {width:24px;height:4px;background:var(--outline);border-radius:var(--r-full)}
-.guide-steps [aria-current=step] {background:var(--primary)}
-.guide-art {display:block;width:100%;height:100%;min-height:0}
-.guide-art img {width:100%;height:100%;object-fit:contain}
-.guide-sheet h2 {font-size:clamp(24px,4vw,28px);text-wrap:balance}
-.guide-sheet .btn {justify-self:stretch;height:56px}
-.guide-sheet .guide-next {justify-self:end;width:56px;font-size:22px}
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
 .deposit-balance {font:400 40px/1.3 var(--serif)}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
@@ -536,7 +525,9 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
   .market-grid {gap:24px}
   .machine {padding:8px 14px;gap:7px}
   .machine .stage {--pack-width:118px}
-  .draw-bar:not([hidden]) {display:flex;position:fixed;inset:auto 0 0;z-index:30;align-items:center;gap:12px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);border-top:1px solid var(--outline)}
+  .draw-bar:not([hidden]) {display:flex;position:fixed;inset:auto 0 0;z-index:30;align-items:center;gap:12px;min-height:calc(72px + env(safe-area-inset-bottom));padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);border-top:1px solid var(--outline)}
+  /* Room for the fixed Draw bar after the footer, so the whole footer scrolls clear of it. */
+  #app:has(#draw-bar) {padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   .draw-bar b {flex:1}
   .draw-bar .btn {white-space:normal}
   .market-catalog .prizes {grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -547,8 +538,7 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
   .pack-link {gap:8px}
   .pack-link > div {flex:1;min-width:0}
   .pack-link > .btn {flex:none;max-width:50%;height:auto;min-height:48px;padding:8px 12px;white-space:normal;text-align:center}
-  dialog.guide-sheet .sheet-body {height:100%}
-  dialog.sheet.guide-sheet,dialog.sheet:has(.result-card, .opening-video) {width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+  dialog.sheet:has(.result-card, .opening-video) {width:100%;height:100dvh;max-height:100dvh;border-radius:0}
   .bar {gap:8px}
   .bar .brand {margin-right:auto}
   .bar .network {display:none}
@@ -572,12 +562,9 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
 .prize-name {font:500 14px/18px var(--sans)}
 .prize-row {flex-direction:row-reverse}
 .machine-foot {height:auto;min-height:24px}
+.machine-foot:empty {display:none}
+.machine .status {min-height:0}
 .machine .action {position:relative}
-.action-row {display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:start}
-.action-row .status:empty {min-height:0}
-.action-row .status {min-height:0}
-.fair-button {width:52px;height:56px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-full);cursor:pointer}
-.fair-button svg {width:20px;height:20px}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}

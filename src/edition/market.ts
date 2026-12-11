@@ -66,8 +66,7 @@ import { loading, txLink } from "../v3/view.ts"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, openDeposit, walletBalance, readBalance } from "./deposit"
-import { fairness, pullItem, resultCard } from "./machine.ts"
-import { guide } from "./onboarding"
+import { pullItem, resultCard } from "./machine.ts"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -160,7 +159,6 @@ export default async function market() {
   })
   observer.observe(machine)
   const drawAction = () => machine.querySelector("button")?.click()
-  slot("m-guide").onclick = () => guide(drawAction)
   document.addEventListener("luster-balance", render)
   const params = new URLSearchParams(location.search)
   const linked = Number(params.get("coin"))
@@ -188,17 +186,6 @@ export default async function market() {
       import("../contracts/inventory-draw.ts"),
       import("bs58").then((m) => m.default),
     ]))
-  slot("m-how").addEventListener("click", async () => {
-    const [, program] = await libraries()
-    openSheet(
-      "How a draw is decided",
-      fairness({
-        program: program.inventoryProgram.toBase58(),
-        pool: program.poolAddress.toBase58(),
-        collection: program.collectionAddress.toBase58(),
-      }),
-    )
-  })
   // Development only: `/?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
   // stage and the result can be reviewed without a wallet. It never sends anything.
   const beat = import.meta.env.DEV ? params.get("preview") : null

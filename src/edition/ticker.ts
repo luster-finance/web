@@ -2,55 +2,59 @@ import { h } from "../ui"
 import type { RecentDraw } from "./machine"
 
 const speed = 40 // px per second
-const distance = 1_000_000 // px; the track is pulled back by one item each time one leaves, so this is never reached
+const distance = 1_000_000 // px; the track is pulled back each time an item leaves, so this is never reached
 
 /**
  * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
- * endless stream that cycles through the pulls. When an item has left on the left, it is removed and the next
- * pull is appended on the right, and the animation is moved back by the same width in the same task, so nothing
- * jumps. Only the track's transform is animated (on the compositor). A new pull becomes the next item to enter.
- * Hover or keyboard focus pauses it. With reduced motion the pulls are a still row that scrolls by hand.
+ * endless stream that cycles through the pulls. Cards are as wide as their text. When cards have left on the
+ * left, they are removed and the animation is moved back by their width in the same task, so nothing jumps; more
+ * pulls are appended on the right. Only the track's transform is animated (on the compositor). A new pull becomes
+ * the next card to enter. Hover or keyboard focus pauses it. With reduced motion the pulls are a still row that
+ * scrolls by hand.
  */
 export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLElement) {
   const view = track.parentElement!
   const still = matchMedia("(prefers-reduced-motion: reduce)")
   let pulls: RecentDraw[] = []
   let next = 0
-  let pitch = 0
   let animation: Animation | null = null
   let hovered = false,
     focused = false
 
-  // A pull repeated in the stream is shown once to assistive technology and the keyboard.
+  // A pull repeated in the stream still opens its coin on a click or tap, but assistive technology and the Tab
+  // key meet each pull once.
   const mark = () => {
     const seen = new Set<string>()
     for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
-      li.inert = seen.has(li.dataset.signature!)
+      const repeat = seen.has(li.dataset.signature!)
       seen.add(li.dataset.signature!)
+      li.toggleAttribute("aria-hidden", repeat)
+      li.querySelector("button")!.tabIndex = repeat ? -1 : 0
     }
   }
   const append = () => track.append(item(pulls[next++ % pulls.length]))
+  // Keeps more than one view of cards queued past the right edge.
   const fill = () => {
-    if (!pitch) {
-      const [first] = track.children
-      pitch = first.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap)
-    }
-    const slots = Math.ceil(view.clientWidth / pitch) + 2
-    while (track.children.length < slots) append()
+    while (track.offsetWidth < view.clientWidth * 2 + 400 && track.children.length < 64) append()
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
   const recycle = () => {
     if (!animation) return
     const time = Number(animation.currentTime ?? 0)
-    const gone = Math.floor(((time / 1000) * speed) / pitch)
-    if (!gone) return
-    for (let i = 0; i < gone; i++) {
-      track.firstElementChild?.remove()
-      append()
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0
+    let shift = 0
+    const gone: Element[] = []
+    for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
+      const width = li.offsetWidth + gap
+      if ((time / 1000) * speed - shift < width) break
+      shift += width
+      gone.push(li)
     }
-    animation.currentTime = time - ((gone * pitch) / speed) * 1000
-    mark()
+    if (!gone.length) return
+    for (const li of gone) li.remove()
+    animation.currentTime = time - (shift / speed) * 1000
+    fill()
   }
   const stop = () => {
     animation?.cancel()
@@ -58,9 +62,8 @@ export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLEleme
     delete view.dataset.mode
   }
   const start = () => {
-    track.replaceChildren(item(pulls[0]))
-    next = 1
-    pitch = 0
+    track.replaceChildren()
+    next = 0
     fill()
     animation = track.animate(
       [{ transform: "translateX(0)" }, { transform: `translateX(${-distance}px)` }],
@@ -70,15 +73,17 @@ export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLEleme
     sync()
   }
 
-  const timer = setInterval(() => {
-    if (!track.isConnected) {
-      clearInterval(timer)
-      stop()
-    } else recycle()
-  }, 1000)
-  new ResizeObserver(() => {
-    if (animation) fill()
-  }).observe(view)
+  // A row taken out of the page (a new page, or the error page replacing this one) stops for good.
+  const live = () => {
+    if (track.isConnected) return true
+    clearInterval(timer)
+    resize.disconnect()
+    stop()
+    return false
+  }
+  const timer = setInterval(() => live() && recycle(), 1000)
+  const resize = new ResizeObserver(() => live() && animation && fill())
+  resize.observe(view)
   view.addEventListener("pointerenter", (event) => {
     hovered = event.pointerType === "mouse"
     sync()

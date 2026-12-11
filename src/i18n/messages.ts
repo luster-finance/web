@@ -6,11 +6,6 @@ const messages = {
     "抽取需要 0.01 SOL",
     "뽑기에 0.01 SOL이 필요합니다",
   ],
-  "Add your own SOL, then draw. Randomness picks your coin.": [
-    "自分のSOLを入金して引きましょう。当たるコインは乱数で決まります。",
-    "存入自己的 SOL，然后抽取。随机数决定你获得哪枚硬币。",
-    "자신의 SOL을 입금한 후 뽑으세요. 받을 코인은 무작위로 정해집니다.",
-  ],
   "You received {1} in this draw.": [
     "この抽選で{1}を受け取りました。",
     "你在这次抽取中收到了{1}。",
@@ -32,13 +27,11 @@ const messages = {
     "이전 기록 슬롯 {1}",
   ],
   "Draw odds: {1}": ["当選確率 {1}", "抽取概率 {1}", "당첨 확률 {1}"],
-  "Pick a pack.": ["パックを選びましょう。", "选择一个卡包。", "팩을 고르세요."],
-  Step: ["ステップ", "步骤", "단계"],
   "{1} of 100 coins left": ["残り{1}/100枚", "剩余 {1}/100 枚", "남은 코인 {1}/100개"],
   "{1} arrived": ["{1}の着金を確認しました", "已到账 {1}", "{1} 입금 확인"],
 
   Draw: ["引く", "抽取", "뽑기"],
-  Expected: ["期待値", "期望值", "기댓값"],
+  "Expected value": ["期待値", "期望值", "기댓값"],
   Sort: ["並び替え", "排序", "정렬"],
   "Highest demo value": ["参考額が高い順", "参考价值从高到低", "참고 가치 높은 순"],
   "Lowest demo value": ["参考額が低い順", "参考价值从低到高", "참고 가치 낮은 순"],
@@ -70,7 +63,6 @@ const messages = {
     "잔액을 다시 확인하는 중…",
   ],
   "Ready to draw": ["抽選できます", "可以抽取了", "뽑을 수 있습니다"],
-  "How Luster works": ["はじめての方へ", "新手指南", "이용 안내"],
   "Explore the coins in Demo Edition.": [
     "デモエディションのコインを見てみましょう。",
     "浏览演示版的硬币。",
@@ -80,11 +72,6 @@ const messages = {
     "どのコインが当たるかはオンチェーンの乱数で決まります。",
     "链上随机数决定你抽到的硬币。",
     "온체인 난수로 코인이 결정됩니다.",
-  ],
-  "Your coin arrives in your wallet.": [
-    "当たったコインは自分のウォレットに届きます。",
-    "抽到的硬币会转入你的钱包。",
-    "뽑은 코인은 내 지갑으로 전송됩니다.",
   ],
   "Show result": ["結果を見る", "查看结果", "결과 보기"],
   "Open your pack": ["パック開封", "打开卡包", "팩 개봉"],
@@ -412,48 +399,6 @@ const messages = {
   Today: ["今日", "今天", "오늘"],
   Selection: ["抽選方法", "抽取方式", "추첨 방식"],
   "ORAO VRF, replayable": ["ORAO VRF で検証可能", "可重放验证 ORAO VRF", "ORAO VRF 재검증 가능"],
-  "Nobody picks the coin": [
-    "当たるコインはどう決まる？",
-    "抽取结果由程序决定",
-    "코인은 자동으로 결정됩니다",
-  ],
-  "The prizes exist first.": [
-    "景品は発行済みです。",
-    "奖品已提前铸造。",
-    "경품은 미리 발행됩니다.",
-  ],
-  "All 100 coins were minted before any draw. A draw moves one.": [
-    "100枚のコインはすべて抽選前に発行され、当たった1枚がウォレットに届きます。",
-    "100 枚硬币均已预铸，每次抽取转移一枚。",
-    "코인 100개가 미리 발행되며 추첨마다 한 개가 전송됩니다.",
-  ],
-  "Your place is fixed first.": ["順番を記録します。", "先确定顺序。", "순서를 먼저 기록합니다."],
-  "Your request records a receipt and asks ORAO VRF for a random value in one transaction.": [
-    "1回の取引で受付を記録し、ORAO VRF に乱数を要求します。",
-    "一笔交易同时记录凭证并向 ORAO VRF 请求随机数。",
-    "한 거래에서 접수증을 기록하고 ORAO VRF에 난수를 요청합니다.",
-  ],
-  "Oracles sign the value.": [
-    "オラクルが乱数に署名します。",
-    "预言机签署随机值。",
-    "오라클이 난수에 서명합니다.",
-  ],
-  "Neither you nor Luster can choose it or retry it.": [
-    "利用者も Luster も乱数の選択や引き直しはできません。",
-    "你和 Luster 均无法选择或重抽该随机数。",
-    "사용자와 Luster 모두 난수를 선택하거나 다시 뽑을 수 없습니다.",
-  ],
-  "A public rule picks the coin.": [
-    "公開ルールに従って抽選します。",
-    "按公开规则抽取硬币。",
-    "공개 규칙으로 추첨합니다.",
-  ],
-  "Every coin left is equally likely. This page repeats the calculation and shows whether it matches.":
-    [
-      "残りの各コインは同じ確率で選ばれます。画面で再計算し、結果の一致を確認します。",
-      "奖池中每枚硬币概率相同。此页面重新计算并验证结果。",
-      "남은 코인의 확률은 같습니다. 이 페이지에서 다시 계산해 결과가 일치하는지 확인합니다.",
-    ],
   "Your paid draws": ["有料抽選の履歴", "付费抽取记录", "유료 추첨 기록"],
   "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.":
     [
@@ -570,7 +515,6 @@ const messages = {
   "Devnet test SOL": ["Devnet テスト SOL", "Devnet 测试 SOL", "Devnet 테스트 SOL"],
   "Any Solana token": ["Solana トークン", "任意 Solana 代币", "Solana 토큰"],
   "Drop rates": ["排出率", "抽取概率", "획득 확률"],
-  "How a draw is decided": ["抽選のしくみ", "抽取规则", "추첨 방식"],
   "Prize pool": ["景品一覧", "奖池", "경품 목록"],
   "Prize values are for demo purposes": [
     "表示額はデモ用の参考価格です",

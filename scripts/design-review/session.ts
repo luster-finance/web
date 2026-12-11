@@ -53,7 +53,6 @@ export function mountPrivy() {
         ? 91502295
         : 420000000,
   )
-  localStorage.setItem("luster-gacha-guide-v1", "seen")
   if (state === "history") {
     const key = ["luster-v3", pool, fixtureWallet].join(":")
     if (!localStorage.getItem(key))

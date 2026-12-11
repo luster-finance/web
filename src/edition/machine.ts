@@ -54,40 +54,6 @@ export function pullItem(draw: RecentDraw, open: (serial: number) => void, now =
   )
 }
 
-export function fairness(addresses: { program: string; pool: string; collection: string }) {
-  const step = (title: string, text: string) => h("li", {}, h("b", {}, title + " "), text)
-  return [
-    h("h2", {}, "Nobody picks the coin"),
-    h(
-      "ol",
-      { className: "how" },
-      step(
-        "The prizes exist first.",
-        "All 100 coins were minted before any draw. A draw moves one.",
-      ),
-      step(
-        "Your place is fixed first.",
-        "Your request records a receipt and asks ORAO VRF for a random value in one transaction.",
-      ),
-      step("Oracles sign the value.", "Neither you nor Luster can choose it or retry it."),
-      step(
-        "A public rule picks the coin.",
-        "Every coin left is equally likely. This page repeats the calculation and shows whether it matches.",
-      ),
-    ),
-    h(
-      "p",
-      { className: "fine" },
-      "Program ",
-      addressLink(addresses.program),
-      " · Pool ",
-      addressLink(addresses.pool),
-      " · Collection ",
-      addressLink(addresses.collection),
-    ),
-  ]
-}
-
 export interface ResultView {
   serial: number
   name?: string

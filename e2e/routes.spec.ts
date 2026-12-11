@@ -87,7 +87,10 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
   await expect(draw).toHaveText("Draw now")
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator(".odds summary")).toBeVisible()
-  await expect(page.getByText("Expected", { exact: true })).toBeVisible()
+  const ev = page.locator(".gacha-stats dt").nth(2)
+  await expect(ev.locator("[aria-hidden]")).toHaveText("EV")
+  await expect(ev.locator(".sr-only")).toHaveText("Expected value")
+  await expect(page.locator("#m-ev")).toHaveText(/^[$¥][\d.,]+$|^—$/)
   await expect(page.locator(".prize[data-design]")).toHaveCount(100)
   const price = page.locator("#m-price")
   await expect(price.locator("s")).toHaveText(/^[$¥]\d/)
@@ -146,14 +149,14 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
 
-test("How Luster works still opens the guide, which ends in Draw now", async ({ page }) => {
+test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
   await page.goto("/?lang=en")
-  await page.getByRole("button", { name: "How Luster works" }).click()
-  const guide = page.getByRole("dialog", { name: "How Luster works" })
-  await guide.getByRole("button", { name: "Next" }).click()
-  await guide.getByRole("button", { name: "Next" }).click()
-  await guide.getByRole("button", { name: "Draw now" }).click()
-  await expect(page.locator("#privy-modal-content")).toBeVisible()
+  const machine = page.locator(".machine")
+  await expect(machine.getByRole("button")).toHaveText(["Draw now"])
+  for (const gone of ["How Luster works", "How a draw is decided"]) {
+    await expect(page.getByRole("button", { name: gone })).toHaveCount(0)
+    await expect(page.locator("body")).not.toContainText(gone)
+  }
 })
 
 async function mockPulls(page: Page, serials: number[]) {
@@ -183,9 +186,22 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   await page.goto("/?lang=en")
   const ticker = page.locator(".ticker")
   await expect(ticker).toHaveAttribute("data-mode", "run")
-  // Three pulls repeat until the row is full, and each pull reaches assistive technology once.
+  // Three pulls repeat until the row is full, and each pull reaches assistive technology and Tab once.
   expect(await page.locator("#m-recent > li").count()).toBeGreaterThan(3)
-  await expect(page.locator("#m-recent > li:not([inert])")).toHaveCount(3)
+  await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(3)
+  for (const repeat of await page.locator("#m-recent > li[aria-hidden] button").all())
+    await expect(repeat).toHaveAttribute("tabindex", "-1")
+  // Each card shows the whole name and number, and the value never sits on the time.
+  const card = page.locator("#m-recent > li:not([aria-hidden]) .pull").first()
+  await expect(card.locator(".pull-text b")).toHaveText("Dragon Rider #62")
+  expect(
+    await card.evaluate((el) => {
+      const name = el.querySelector<HTMLElement>(".pull-text b")!
+      const text = el.querySelector(".pull-text")!.getBoundingClientRect()
+      const value = el.querySelector(".pull-value")!.getBoundingClientRect()
+      return name.scrollWidth <= name.clientWidth && text.right <= value.left
+    }),
+  ).toBe(true)
   const first = await offset(page)
   await page.waitForTimeout(1500)
   const second = await offset(page)
@@ -200,13 +216,47 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
     expect(await offset(page)).toBe(held)
     await page.mouse.move(0, 0)
   }
-  await page.locator("#m-recent > li:not([inert]) button").first().focus()
+  await page.locator("#m-recent > li:not([aria-hidden]) button").first().focus()
   await page.waitForTimeout(150)
   const focused = await offset(page)
   await page.waitForTimeout(600)
   expect(await offset(page)).toBe(focused)
-  await page.locator("#m-recent > li:not([inert]) button").first().click()
-  await expect(page.getByRole("dialog")).toContainText("#62")
+  await page.locator("#m-recent > li:not([aria-hidden]) button").first().blur()
+  // A repeated card, once fully in view, opens the same coin on a click or tap. A phone shows fewer cards than
+  // there are pulls, so every card it shows is a first one.
+  const box = (await page.locator(".ticker").boundingBox())!
+  const repeat = page.locator(
+    box.width > 700 ? "#m-recent > li[aria-hidden]" : "#m-recent > li:not([aria-hidden])",
+  )
+  const inView = async () => {
+    for (let i = 0; i < (await repeat.count()); i++) {
+      const r = await repeat.nth(i).boundingBox()
+      if (r && r.x >= box.x && r.x + r.width <= box.x + box.width) return i
+    }
+    return -1
+  }
+  await expect.poll(inView, { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(0)
+  const target = repeat.nth(await inView())
+  await target.locator("button").focus()
+  await page.waitForTimeout(150)
+  const serial = (await target.locator(".pull-text b").innerText()).split("#")[1]
+  await target.locator("button").click({ position: { x: 20, y: 26 } })
+  await expect(page.getByRole("dialog")).toContainText("#" + serial)
+})
+
+test("on a phone the whole footer scrolls clear of the fixed Draw bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/?lang=en")
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const bar = page.locator("#draw-bar")
+  await expect(bar).toBeVisible()
+  await expect
+    .poll(async () => {
+      const footer = (await page.locator("footer").boundingBox())!
+      const top = (await bar.boundingBox())!.y
+      return footer.y + footer.height - top
+    })
+    .toBeLessThanOrEqual(0.5)
 })
 
 test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
@@ -301,7 +351,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await expect(page.locator(".prizes")).not.toContainText("1/3")
 })
 
-test("changing Market to English keeps the draw and its guide in English", async ({ page }) => {
+test("changing Market to English keeps the draw in English", async ({ page }) => {
   let allowScripts!: () => void
   const paused = new Promise<void>((resolve) => {
     allowScripts = resolve
@@ -333,16 +383,6 @@ test("changing Market to English keeps the draw and its guide in English", async
   await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(page.locator("#privy-modal-content")).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(page.locator("#privy-modal-content")).toBeHidden()
-  await page.getByRole("button", { name: "How Luster works" }).click()
-  const guide = page.getByRole("dialog", { name: "How Luster works" })
-  await guide.getByRole("button", { name: "Next" }).click()
-  await expect(guide.getByRole("heading")).toHaveText(
-    "Add your own SOL, then draw. Randomness picks your coin.",
-  )
-  await guide.getByRole("button", { name: "Next" }).click()
-  await expect(guide.getByRole("button", { name: "Draw now" })).toBeVisible()
 })
 
 for (const reason of ["sold out", "insufficient funds"]) {

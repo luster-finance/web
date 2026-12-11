@@ -58,31 +58,17 @@ export async function MarketPage() {
               <dd className="stock-meter" aria-hidden="true" />
             </div>
             <div>
-              <dt>{copy("Expected")}</dt>
+              {/* The owner's word: "EV" in every language; screen readers hear the full term. */}
+              <dt>
+                <span aria-hidden="true">EV</span>
+                <span className="sr-only">{copy("Expected value")}</span>
+              </dt>
               <dd id="m-ev">—</dd>
             </div>
           </dl>
-          <div className="action-row">
-            <div id="m-action" className="action">
-              <span className="sk sk-button" />
-              <div className="status" />
-            </div>
-            <button
-              id="m-how"
-              className="fair-button"
-              {...attrs({ "aria-label": "How a draw is decided" })}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                aria-hidden="true"
-              >
-                <path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z" />
-                <path d="m8.5 11.5 2.5 2.5 4.5-5" />
-              </svg>
-            </button>
+          <div id="m-action" className="action">
+            <span className="sk sk-button" />
+            <div className="status" />
           </div>
           <details className="odds">
             <summary {...attrs({ "aria-label": "Drop rates" })}>
@@ -119,13 +105,7 @@ export async function MarketPage() {
               ))}
             </ul>
           </details>
-          <p className="machine-foot">
-            <button type="button" className="link-button" id="m-guide">
-              {copy("How Luster works")}
-            </button>
-
-            <span id="m-fresh" role="status" />
-          </p>
+          <p id="m-fresh" className="machine-foot" role="status" />
         </section>
         <section className="pool" aria-labelledby="pool-title">
           <h2 className="sr-only" id="pool-title">

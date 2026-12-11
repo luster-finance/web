@@ -70,7 +70,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .account { position: relative; flex: none; width: 134px; height: 40px }
 .account > :is(.btn, .sk-pill) { width: 100% }
 .account > .sign-in { display: flex; width: 104px; margin-inline-start: auto }
-.account-trigger { height: 40px; gap: 6px; padding: 0 10px }
+.account > .account-trigger { height: 40px; gap: 6px; padding: 0 10px }
 .account-trigger svg, .account-trigger .copy-check { flex: none; width: 16px; height: 16px }
 .account-trigger .data { white-space: nowrap }
 .account-menu { padding: 4px; background: var(--surface); color: var(--primary) }
@@ -89,7 +89,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 #menu-account-slot { display: none }
 @media (max-width: 639px) {
   .account { height: 44px }
-  .account-trigger { height: 44px }
+  .account > .account-trigger { height: 44px }
   .account > .sign-in { margin-block: 2px }
   .account > .sk-pill { height: 44px }
   .account-sheet .sheet-body { padding-top: 54px }

@@ -17,14 +17,13 @@ async function useTestWallet(page: Page) {
       features: {
         "standard:connect": {
           version: "1.0.0",
-          connect: async () => ({
-            accounts: [
-              {
-                address: sessionStorage.getItem("shell-test-wallet"),
-                chains: [sessionStorage.getItem("shell-test-chain") ?? "solana:devnet"],
-              },
-            ],
-          }),
+          connect: async () => {
+            const chain = sessionStorage.getItem("shell-test-chain") ?? "solana:devnet"
+            sessionStorage.setItem("shell-test-connected", chain)
+            return {
+              accounts: [{ address: sessionStorage.getItem("shell-test-wallet"), chains: [chain] }],
+            }
+          },
         },
         "solana:signTransaction": {
           version: "1.0.0",
@@ -181,6 +180,9 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
       sessionStorage.setItem("shell-test-chain", "solana:mainnet")
     }, secondWallet)
     await signIn.click()
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem("shell-test-connected")))
+      .toBe("solana:mainnet")
     await expect(signIn).toBeVisible()
     await page.evaluate(() => sessionStorage.removeItem("shell-test-chain"))
     const secondOwner = page.waitForRequest(

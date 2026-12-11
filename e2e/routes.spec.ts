@@ -192,6 +192,7 @@ test("coin detail keeps its first painted geometry through script and image load
     const first = await coinGeometry(page, "#coin-page")
     photo.resolve()
     const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    await image.evaluate((node: HTMLImageElement) => node.decode())
     await expect(image).toHaveCSS("opacity", "1")
     expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
     scripts.resolve()
@@ -244,6 +245,34 @@ test("coin detail displays its decoded image when the optional reveal script fai
   }
 })
 
+test("coin detail keeps the skeleton and accessible name when its photo fails", async ({
+  page,
+}) => {
+  const photo = Promise.withResolvers<void>()
+  await page.route(
+    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
+    async (route) => {
+      await photo.promise
+      await route.abort()
+    },
+  )
+  try {
+    await page.goto("/coins/01?lang=ja", { waitUntil: "commit" })
+    const detail = page.locator("#coin-page")
+    const image = detail.getByRole("img", { name: "Theron Owl（架空のコインのイメージ写真）" })
+    await expect(image).toHaveCSS("opacity", "0")
+    const first = await coinGeometry(page, "#coin-page")
+    photo.resolve()
+    await expect(image).toHaveJSProperty("complete", true)
+    await expect(image).toHaveJSProperty("naturalWidth", 0)
+    await expect(image).toHaveCSS("opacity", "0")
+    await expect(detail.locator(".coin-photo")).toHaveCSS("background-color", "rgb(233, 229, 218)")
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    photo.resolve()
+  }
+})
+
 test("coin detail sheet keeps its geometry through ownership and a failed image", async ({
   page,
 }) => {
@@ -271,10 +300,13 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
     await expect(dialog.getByRole("button", { name: "Draw now" })).toBeVisible()
     const pending = await coinGeometry(page, scope)
     photo.resolve()
-    const image = dialog.getByRole("img", { name: /illustrative photo of a fictional coin/ })
-    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete)).toBe(true)
+    const image = dialog.getByRole("img", {
+      name: "Theron Owl, illustrative photo of a fictional coin",
+    })
+    await expect(image).toHaveJSProperty("complete", true)
     await expect(image).toHaveJSProperty("naturalWidth", 0)
-    await expect(image).toHaveCSS("opacity", "1")
+    await expect(image).toHaveCSS("opacity", "0")
+    await expect(dialog.locator(".coin-photo")).toHaveCSS("background-color", "rgb(233, 229, 218)")
     expectStableCoinGeometry(first, pending)
     expectStableCoinGeometry(first, await coinGeometry(page, scope))
   } finally {
@@ -339,6 +371,13 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
         await expect(page.locator("html")).toHaveAttribute("lang", locale)
         const detail = page.locator(level === 1 ? "#coin-page" : "dialog[open]")
         await visible(detail.getByRole("heading", { level })).toHaveText(name)
+        const photoName = {
+          en: `${name}, illustrative photo of a fictional coin`,
+          ja: `${name}（架空のコインのイメージ写真）`,
+          "zh-CN": `${name}（虚构硬币示意照片）`,
+          ko: `${name}(가상 코인 예시 이미지)`,
+        }[locale]
+        await visible(detail.getByRole("img", { name: photoName, exact: true })).toHaveCount(1)
         if (level === 2) await visible(detail).toHaveAccessibleName(name)
         await visible(detail.getByRole("button", { name: /^Coin \d+$|^\d+$/ })).toHaveCount(0)
         await detail.getByRole("tab", { name: message("Proof", locale), exact: true }).click()

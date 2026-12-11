@@ -11,13 +11,14 @@ export function coinPhotoProps(coin: Coin) {
     srcSet: `/images/coins/${coin.design}-320.webp 320w, ${src} 600w`,
     src,
     alt: `${coinDisplayName(coin)}, illustrative photo of a fictional coin`,
-    "data-photo": "pending",
   }
 }
 
 export function revealCoinPhoto(image: HTMLImageElement) {
-  // decode() covers both a pending download and an image that arrived before the listener.
-  void image.decode().then(
+  const decoded = image.decode()
+  // Only animate images that have yet to arrive. A late helper must leave a visible photo alone.
+  if (!image.complete && !image.naturalWidth) image.dataset.photo = "pending"
+  void decoded.then(
     () => {
       image.dataset.photo = "ready"
     },

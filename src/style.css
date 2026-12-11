@@ -200,11 +200,11 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-photo { display: grid; place-items: center; aspect-ratio: 1.5; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%) }
 .coin-photo img { width: 240px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
 @media (scripting: enabled) {
-  .coin-photo:has(img[data-photo="pending"], img[data-photo="failed"]) { background: var(--sk) }
-  .coin-photo img[data-photo="pending"] { opacity: 0 }
+  .coin-photo:has(img:not([data-photo="ready"])) { background: var(--sk) }
+  .coin-photo img:is([data-photo="pending"], [data-photo="failed"]) { opacity: 0 }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .coin-photo img { transition: opacity 160ms var(--ease) }
+  .coin-photo img[data-photo="ready"] { transition: opacity 160ms var(--ease) }
 }
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
 .chip:hover { border-color: var(--primary) }

@@ -23,8 +23,9 @@ export async function generateMetadata(props: Props) {
 export default async function Page(props: Props) {
   const { coin, path } = await coinRoute(props)
   const d = await requestDisplay(),
-    { copy } = labels(d)
+    { copy, attrs } = labels(d)
   const prize = prizeOf(coin.serial)
+  const photo = coinPhotoProps(coin)
   return (
     <Site path={path}>
       <link rel="preload" href={photoEntry} as="script" fetchPriority="high" />
@@ -39,7 +40,7 @@ export default async function Page(props: Props) {
         <div className="coin-view" data-tier={prize.tier}>
           <div className="coin-media">
             <div className="coin-photo">
-              <img {...coinPhotoProps(coin)} />
+              <img {...photo} {...attrs({ alt: photo.alt })} />
             </div>
           </div>
           <div className="coin-info">

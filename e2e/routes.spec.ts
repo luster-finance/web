@@ -149,6 +149,42 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
 
+// LUS-82: an inventory response that lands between pointer-down and pointer-up must not swallow the first press.
+test("signed out, an inventory response during a press keeps Draw now opening Privy", async ({
+  page,
+}) => {
+  let release!: () => void
+  const inventoryGate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    "**/api/v3/inventory?**",
+    async (route) => {
+      await inventoryGate
+      await route.fulfill({
+        json: {
+          index: {
+            indexedAt: Date.now(),
+            ageMs: 0,
+            running: true,
+            pool: { pending: 0, availableSerials: [7, 29, 41] },
+          },
+        },
+      })
+    },
+    { times: 1 },
+  )
+  await page.goto("/?lang=en")
+  const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+  await expect(draw).toBeEnabled()
+  await draw.hover()
+  await page.mouse.down()
+  release()
+  await expect(page.locator("#m-left")).toHaveText("3/100")
+  await page.mouse.up()
+  await expect(page.locator("#privy-modal-content")).toBeVisible()
+})
+
 test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
   await page.goto("/?lang=en")
   const machine = page.locator(".machine")

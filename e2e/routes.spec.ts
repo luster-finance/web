@@ -141,6 +141,14 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
 test("Market shows the actual pool odds on available coins", async ({ page }) => {
   let ageMs = 0
   let missing = false
+  let running = false
+  let availableSerials = [7, 29, 41]
+  const refreshPosts: string[] = []
+  await page.clock.install()
+  await page.route("**/api/v3/refresh*", (route) => {
+    refreshPosts.push(route.request().method())
+    return route.fulfill({ status: 502, json: { code: "upstream", error: "RPC HTTP 429" } })
+  })
   await page.route("**/api/v3/inventory?**", (route) =>
     missing
       ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
@@ -149,8 +157,8 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
             index: {
               indexedAt: Date.now() - ageMs,
               ageMs,
-              running: true,
-              pool: { pending: 0, availableSerials: [7, 29, 41] },
+              running,
+              pool: { pending: 0, availableSerials },
             },
           },
         }),
@@ -179,6 +187,18 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await page.reload()
   await expect(page.locator("#market-fresh")).toContainText("Index delayed, read 10 min ago")
   await expect(page.locator('[data-serial="7"]')).toContainText("Last indexed odds: 1/3")
+  expect(refreshPosts).toEqual([])
+  running = true
+  await page.reload()
+  await expect(page.locator('[data-serial="7"]')).toContainText("Last indexed odds: 1/3")
+  availableSerials = [29, 41]
+  running = false
+  ageMs = 0
+  await page.clock.fastForward(10_000)
+  await expect(page.locator('[data-serial="7"]')).toContainText("Drawn")
+  await expect(page.locator('[data-serial="29"]')).toContainText("Draw odds: 1/2")
+  await expect(page.locator("#market-fresh")).toContainText("Updated")
+  expect(refreshPosts).toEqual([])
   missing = true
   await page.reload()
   await expect(page.locator("#market-fresh")).toContainText("Pool unavailable")

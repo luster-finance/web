@@ -62,7 +62,7 @@ import {
   freshness,
   inventory,
   refresh as refreshIndex,
-  syncIfStale,
+  readAfterRun,
 } from "../v3/api.ts"
 import { loading, txLink } from "../v3/view.ts"
 import { bindCoinGrid } from "./coin-grid"
@@ -273,9 +273,10 @@ export default async function market() {
   }
 
   async function loadIndex() {
+    if (!fresh.isConnected) return
     try {
       snapshot = await inventory({ limit: 1 })
-      syncIfStale(snapshot.index, () => void loadIndex())
+      readAfterRun(snapshot.index, loadIndex)
       const { index } = snapshot
       const state = freshness(index)
       fresh.className = "fresh " + state.tone

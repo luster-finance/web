@@ -1,6 +1,6 @@
 import { setText } from "../i18n/browser"
 import { ago, h } from "../ui"
-import { freshness, inventory, syncIfStale } from "../v3/api"
+import { freshness, inventory, readAfterRun } from "../v3/api"
 
 export function bindCoinGrid(market = false) {
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
@@ -82,6 +82,7 @@ export default function marketGrid() {
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!
   const read = async () => {
+    if (!status.isConnected) return
     try {
       const { index } = await inventory({ limit: 1 })
       const available = index.indexedAt ? index.pool?.availableSerials : null
@@ -94,7 +95,7 @@ export default function marketGrid() {
         setText(left, "—")
         setText(status, "Pool not read yet")
       }
-      syncIfStale(index, () => void read())
+      readAfterRun(index, read)
     } catch {
       paint(null)
       setText(left, "—")

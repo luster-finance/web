@@ -2,7 +2,7 @@ import { notFound } from "next/navigation"
 
 import { labels } from "../../../i18n/labels"
 import { requestDisplay } from "../../../i18n/server"
-import { asset, SIZE } from "../../../inventory/v3"
+import { asset, coinDisplayName, SIZE } from "../../../inventory/v3"
 import { metadataFor } from "../../../routes"
 import { Site } from "../../../site"
 
@@ -30,7 +30,7 @@ export default async function Page(props: Props) {
         ← {copy("Market")}
       </a>
       <div id="coin-page" data-serial={coin.serial}>
-        <h1>{coin.name}</h1>
+        <h1>{coinDisplayName(coin)}</h1>
         <img width="320" height="320" src={`/images/coins/${coin.design}-320.webp`} alt="" />
       </div>
     </Site>

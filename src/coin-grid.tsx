@@ -2,7 +2,7 @@ import { prizeOf, tiers } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import { message } from "./i18n/messages"
 import type { Display } from "./i18n/server"
-import { assets, coinPath } from "./inventory/v3"
+import { assets, coinDisplayName, coinPath } from "./inventory/v3"
 
 const coins = assets
   .map((coin) => ({ coin, prize: prizeOf(coin.serial) }))
@@ -126,11 +126,9 @@ export function CoinGrid({ display, market = false }: { display: Display; market
                 />
               </span>
               <span className="tier-label">{copy(prize.tierName)}</span>
-              <span className="prize-name">{coin.name}</span>
+              <span className="prize-name">{coinDisplayName(coin)}</span>
               <span className="prize-row">
-                <span className="prize-left">
-                  {market ? "—" : "#" + String(coin.serial).padStart(2, "0")}
-                </span>
+                <span className="prize-left">{market ? "—" : ""}</span>
                 {market ? <b data-pool-odds="" /> : <b>{price(prize.valueJpy, true)}</b>}
               </span>
             </a>

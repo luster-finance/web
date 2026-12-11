@@ -6,10 +6,11 @@ import { startOperation } from "../../analytics/browser"
 import { AnalyticsScreen } from "../../analytics/screen"
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
-import { asset } from "../../inventory/v3"
+import { asset, coinDisplayName } from "../../inventory/v3"
 import { parseSol, sol } from "./amount"
 
 const coin = asset(79)
+const name = coinDisplayName(coin)
 const storageKey = "luster:trade-demo:79:v1"
 const people = ["Mira", "Noor"] as const
 type Person = (typeof people)[number]
@@ -133,7 +134,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
           <img src={"/inventory/v3/images/" + coin.image} alt="" width="160" height="160" />
           <div>
             <span className="demo-tagline">DEMO</span>
-            <h1>{coin.name}</h1>
+            <h1>{name}</h1>
             <p>{t("Two fictional collectors share this coin in your tab.")}</p>
           </div>
         </div>
@@ -261,7 +262,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             <h2 id="demo-title">{t(owns ? "List for sale" : "Buy now")}</h2>
             <span className="demo-tagline">DEMO</span>
           </div>
-          <p>{coin.name}</p>
+          <p>{name}</p>
           {owns ? (
             <label>
               {t("Asking price")} ({t("demo SOL")})

@@ -10,6 +10,27 @@ async function openPreferences(page: Page) {
     await menu.click()
   await page.locator(".pref-trigger").click()
 }
+
+test("a modified Market card click uses the selected language in a new tab", async ({ page }) => {
+  await page.goto("/market?lang=en")
+  const owl = page.locator('.prize[data-serial="1"]')
+  await expect(owl).toHaveAttribute("href", "/coins/01?lang=en")
+  await openPreferences(page)
+  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await expect(page).toHaveURL("/market?lang=ja")
+  await expect(owl).toHaveAttribute("href", "/coins/01?lang=ja")
+  const [detail] = await Promise.all([
+    page.context().waitForEvent("page"),
+    owl.click({ modifiers: ["ControlOrMeta"] }),
+  ])
+  await expect(detail).toHaveURL("/coins/01?lang=ja")
+  await expect(detail.locator("html")).toHaveAttribute("lang", "ja")
+  await expect(detail.getByRole("tab", { name: "発行・保有情報" })).toBeVisible()
+  await expect(detail.locator("#coin-page h1")).toHaveText("Theron Owl")
+  await expect(page).toHaveURL("/market?lang=ja")
+  await detail.close()
+})
+
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
   request,
 }) => {
@@ -318,7 +339,7 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 })
     for (const locale of ["en", "ja", "zh-CN", "ko"]) {
-      await page.goto("/?coin=62&lang=" + locale)
+      await page.goto("/?coin=77&lang=" + locale)
       await expect(page.locator(".chart-foot")).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
       const geometry = await page.locator(".coin-info").evaluate((info) => {
@@ -328,39 +349,46 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
         const contentRight = contentLeft + sheet.clientWidth
         const { left, right } = info.querySelector(".coin-top")!.getBoundingClientRect()
         const actual = info.querySelector("h2")!
+        const imageBottom = Math.max(
+          sheet.querySelector(".coin-photo")!.getBoundingClientRect().bottom,
+          sheet.querySelector(".coin-photo img")!.getBoundingClientRect().bottom,
+        )
         return {
           left: left - contentLeft,
           right: contentRight - right,
           fullTitle: actual.scrollWidth <= actual.clientWidth,
-          lastChipRight:
-            contentRight -
-            document.querySelector(".chips button:last-child")!.getBoundingClientRect().right,
           chartFits: info.scrollWidth <= info.clientWidth,
+          imageToRarity: info.querySelector(".coin-top")!.getBoundingClientRect().top - imageBottom,
         }
       })
-      expect(geometry).toEqual({
+      expect(geometry).toMatchObject({
         left: 16,
         right: 16,
         fullTitle: true,
-        lastChipRight: 16,
         chartFits: true,
       })
+      expect(geometry.imageToRarity).toBeLessThanOrEqual(24)
       const dialog = page.locator("dialog[open]")
       const titleClearsClose = await dialog.evaluate((sheet) => {
         sheet.scrollTop = 314
         const close = sheet.querySelector(".sheet-close")!.getBoundingClientRect()
         const range = document.createRange()
         range.selectNodeContents(sheet.querySelector("h2")!)
-        return [...range.getClientRects()].every(
-          (line) =>
-            line.right + 4 <= close.left ||
-            line.top >= close.bottom + 4 ||
-            line.bottom + 4 <= close.top,
+        const lines = [...range.getClientRects()]
+        return (
+          lines.length <= 2 &&
+          lines.every(
+            (line) =>
+              line.right + 4 <= close.left ||
+              line.top >= close.bottom + 4 ||
+              line.bottom + 4 <= close.top,
+          )
         )
       })
       expect(titleClearsClose).toBe(true)
-      await dialog.locator(".chips button:last-child").click()
-      await expect(dialog.locator("h2")).toContainText("#70")
+      await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(
+        "Canareggia Mandorla Ducat",
+      )
       await dialog.locator(".sheet-close").click()
       await expect(dialog).toHaveCount(0)
     }

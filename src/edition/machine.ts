@@ -2,8 +2,8 @@ import { percent, prizeOf } from "../gacha/prizes.ts"
 // Views of the draw on Market: recent pulls, the reveal, the result with its proof and how a draw is decided.
 // Tiers and values are demo data (src/gacha/prizes.ts) and every value on screen says so.
 import { displayYen as yen } from "../i18n/browser"
-import { asset } from "../inventory/v3.ts"
-import { ago, h, pad2, short } from "../ui.ts"
+import { asset, coinDisplayName } from "../inventory/v3.ts"
+import { ago, h, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
 
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
@@ -37,7 +37,7 @@ export function pullItem(draw: RecentDraw, open: (serial: number) => void, now =
       h(
         "span",
         { className: "pull-text" },
-        h("b", {}, `${coin.designName} #${pad2(draw.serial)}`),
+        h("b", {}, coinDisplayName(coin)),
         h(
           "small",
           {},
@@ -80,6 +80,7 @@ export function resultCard(
 ) {
   const coin = asset(v.serial),
     prize = prizeOf(v.serial)
+  const name = coinDisplayName(coin)
   const check = (ok: boolean | null, text: string) =>
     h(
       "li",
@@ -97,7 +98,7 @@ export function resultCard(
       { className: "result-img" },
       h("img", {
         src: imagePath(coin.image),
-        alt: `${v.name ?? coin.name}, illustrative photo of a fictional coin`,
+        alt: `${name}, illustrative photo of a fictional coin`,
         width: 320,
         height: 320,
       }),
@@ -109,7 +110,7 @@ export function resultCard(
       v.poolBefore ? h("span", { className: "result-odds" }, "1/" + v.poolBefore) : "",
     ),
 
-    h("h2", {}, v.name ?? coin.name),
+    h("h2", {}, name),
     h(
       "p",
       { className: "prize-value" },

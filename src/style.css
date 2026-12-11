@@ -199,10 +199,8 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-media { display: grid; gap: 12px; align-content: start; min-width: 0 }
 .coin-photo { display: grid; place-items: center; aspect-ratio: 1.5; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%) }
 .coin-photo img { width: 240px; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
-.chips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px }
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
 .chip:hover { border-color: var(--primary) }
-.chip.gone { color: var(--secondary); border-style: dashed }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
 .coin-info { display: grid; gap: 4px; align-content: start; min-width: 0 }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
@@ -368,7 +366,6 @@ select:disabled { cursor: not-allowed; opacity: .55 }
   .coin-media { position: sticky; top: 24px }
   .coin-photo { aspect-ratio: 1 }
   .coin-photo img { width: 82% }
-  .chips { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px }
 }
 @media (min-width: 1024px) {
   .market-grid { grid-template-columns: minmax(0, 1fr) 384px }

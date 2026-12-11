@@ -1182,7 +1182,8 @@ if (designReview) {
         /Waiting for the index|before →.*… now/,
       )
       await sheet.getByRole("button", { name: "Draw again", exact: true }).click()
-      await expect(sheet).toContainText("Simulated wallet approval")
+      await expect(page.getByRole("dialog", { name: "Simulated wallet approval" })).toBeVisible()
+      await expect(sheet).toHaveCount(1)
       await visit("long")
       await expect(page.locator(".account .fund-button")).toHaveText("0.0915 SOL +")
       expect(foreignRequests).toEqual([])

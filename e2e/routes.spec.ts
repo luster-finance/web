@@ -159,6 +159,185 @@ const metadataLinkLabels = {
   ko: "메타데이터 보기",
 }
 
+async function coinGeometry(page: Page, scope: string) {
+  return page.locator(scope).evaluate((root) => {
+    const image = root.querySelector(".coin-photo img, :scope > img")!
+    return [root.querySelector(".coin-photo") ?? image, image, root.querySelector("h1, h2")!].map(
+      (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { box: [x, y, width, height], transform: getComputedStyle(element).transform }
+      },
+    )
+  })
+}
+
+function expectStableCoinGeometry(
+  before: Awaited<ReturnType<typeof coinGeometry>>,
+  after: Awaited<ReturnType<typeof coinGeometry>>,
+) {
+  const movement = before.flatMap(({ box }, i) =>
+    box.map((value, j) => Math.abs(value - after[i].box[j])),
+  )
+  expect(Math.max(...movement), "largest frame, image or heading movement in CSS px").toBeLessThan(
+    1,
+  )
+  expect(after.map(({ transform }) => transform)).toEqual(["none", "none", "none"])
+}
+
+test("coin detail keeps its first painted geometry through script and image loading", async ({
+  page,
+}) => {
+  const scripts = Promise.withResolvers<void>()
+  const photo = Promise.withResolvers<void>()
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.route(
+    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
+    async (route) => {
+      await photo.promise
+      await route.continue()
+    },
+  )
+  try {
+    await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
+    await expect(page.getByRole("heading", { name: "Theron Owl", exact: true })).toBeVisible()
+    // Check the CSS-backed first layout with both app scripts and art held back.
+    await expect(page.locator("body")).toHaveCSS("font-family", /Geist/)
+    const first = await coinGeometry(page, "#coin-page")
+    const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    await expect(image).toHaveCSS("opacity", "0", { timeout: 2000 })
+    photo.resolve()
+    await image.evaluate((node: HTMLImageElement) => node.decode())
+    await expect(image).toHaveCSS("opacity", "1")
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+    scripts.resolve()
+    await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    scripts.resolve()
+    photo.resolve()
+  }
+})
+
+test("standalone coin reveals its photo without requesting an external helper", async ({
+  page,
+  baseURL,
+}) => {
+  const photo = Promise.withResolvers<void>()
+  const helperRequests: string[] = []
+  const origin = new URL(baseURL!).origin
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.origin === origin && /^\/_next\/static\/workers\/[^/]+\.js$/.test(url.pathname)) {
+      helperRequests.push(url.pathname)
+    }
+  })
+  await page.route(
+    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
+    async (route) => {
+      await photo.promise
+      await route.continue()
+    },
+  )
+  try {
+    await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
+    await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
+    const first = await coinGeometry(page, "#coin-page")
+    const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    await expect(image).toHaveCSS("opacity", "0", { timeout: 2000 })
+    photo.resolve()
+    const decodedWidth = await image.evaluate(async (node: HTMLImageElement) => {
+      await node.decode()
+      return node.naturalWidth
+    })
+    expect(decodedWidth).toBeGreaterThan(0)
+    await expect(image).toHaveCSS("opacity", "1", { timeout: 2000 })
+    await page.waitForLoadState("load")
+    expect(helperRequests).toEqual([])
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    photo.resolve()
+  }
+})
+
+test("coin detail keeps the skeleton and accessible name when its photo fails", async ({
+  page,
+}) => {
+  const photo = Promise.withResolvers<void>()
+  await page.route(
+    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
+    async (route) => {
+      await photo.promise
+      await route.abort()
+    },
+  )
+  try {
+    await page.goto("/coins/01?lang=ja", { waitUntil: "commit" })
+    const detail = page.locator("#coin-page")
+    const image = detail.getByRole("img", { name: "Theron Owl（架空のコインのイメージ写真）" })
+    await expect(image).toHaveCSS("opacity", "0")
+    const first = await coinGeometry(page, "#coin-page")
+    photo.resolve()
+    await expect(image).toHaveJSProperty("complete", true)
+    await expect(image).toHaveJSProperty("naturalWidth", 0)
+    await expect(image).toHaveCSS("opacity", "0")
+    await expect(detail.locator(".coin-photo")).toHaveCSS("background-color", "rgb(233, 229, 218)")
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    photo.resolve()
+  }
+})
+
+test("coin detail sheet keeps its geometry through ownership and a failed image", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const ownership = Promise.withResolvers<void>()
+  const photo = Promise.withResolvers<void>()
+  await page.route("**/api/v3/assets/1", async (route) => {
+    await ownership.promise
+    await route.fulfill({
+      json: { index: { indexedAt: Date.now() }, asset: { serial: 1, inEscrow: true }, history: [] },
+    })
+  })
+  // The pool uses the small thumbnail too. Let that request complete and fail only the large photo.
+  await page.route("**/inventory/v3/images/owl.webp", async (route) => {
+    await photo.promise
+    await route.abort()
+  })
+  try {
+    await page.goto("/?coin=01&lang=en", { waitUntil: "domcontentloaded" })
+    const dialog = page.getByRole("dialog", { name: "Theron Owl" })
+    await expect(dialog).toBeVisible()
+    const scope = "dialog[open]:has(.coin-photo)"
+    const first = await coinGeometry(page, scope)
+    await expect(dialog.getByRole("button", { name: "Draw now" })).toHaveCount(0)
+    const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
+      const price = chart.parentElement!.querySelector(".coin-price")!
+      return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
+    })
+    expect(gap).toBeLessThanOrEqual(16)
+    ownership.resolve()
+    await expect(dialog.getByRole("button", { name: "Draw now" })).toBeVisible()
+    const pending = await coinGeometry(page, scope)
+    photo.resolve()
+    const image = dialog.getByRole("img", {
+      name: "Theron Owl, illustrative photo of a fictional coin",
+    })
+    await expect(image).toHaveJSProperty("complete", true)
+    await expect(image).toHaveJSProperty("naturalWidth", 0)
+    await expect(image).toHaveCSS("opacity", "0")
+    await expect(dialog.locator(".coin-photo")).toHaveCSS("background-color", "rgb(233, 229, 218)")
+    expectStableCoinGeometry(first, pending)
+    expectStableCoinGeometry(first, await coinGeometry(page, scope))
+  } finally {
+    ownership.resolve()
+    photo.resolve()
+  }
+})
+
 test("standalone coin tab and share titles use the individual name", async ({ page, request }) => {
   const title = expect.configure({ soft: true, timeout: 1500 })
   for (const { serial, name } of owls) {
@@ -223,6 +402,13 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
         await expect(page.locator("html")).toHaveAttribute("lang", locale)
         const detail = page.locator(level === 1 ? "#coin-page" : "dialog[open]")
         await visible(detail.getByRole("heading", { level })).toHaveText(name)
+        const photoName = {
+          en: `${name}, illustrative photo of a fictional coin`,
+          ja: `${name}（架空のコインのイメージ写真）`,
+          "zh-CN": `${name}（虚构硬币示意照片）`,
+          ko: `${name}(가상 코인 예시 이미지)`,
+        }[locale]
+        await visible(detail.getByRole("img", { name: photoName, exact: true })).toHaveCount(1)
         if (level === 2) await visible(detail).toHaveAccessibleName(name)
         await visible(detail.getByRole("button", { name: /^Coin \d+$|^\d+$/ })).toHaveCount(0)
         await detail.getByRole("tab", { name: message("Proof", locale), exact: true }).click()
@@ -728,6 +914,12 @@ test("a restored draw records the recipient even after the coin changes hands", 
   const card = page.locator("#p-coins .prize")
   await expect(card.locator(".prize-name")).toHaveText("Rialva Mandorla Ducat")
   await expect(card.locator(".prize-row")).not.toContainText("#79")
+  await card.click()
+  const coin = page.getByRole("dialog", { name: "Rialva Mandorla Ducat" })
+  await expect(
+    coin.getByRole("img", { name: /Rialva Mandorla Ducat, illustrative photo/ }),
+  ).toHaveCSS("opacity", "1")
+  await coin.getByRole("button", { name: "Close" }).click()
   await page.getByText("Pulls", { exact: true }).click()
   await page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl" }).click()
   const result = page.getByRole("dialog", { name: "Draw result" })

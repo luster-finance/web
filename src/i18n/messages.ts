@@ -485,6 +485,16 @@ const messages = {
     "수수료로 약 0.01 Devnet SOL을 추가하세요.",
   ],
   "Already requested": ["受付済み", "已请求", "접수됨"],
+  "Waiting for reservation confirmation…": [
+    "抽選予約の確定を待っています…",
+    "正在等待抽取预约确认…",
+    "뽑기 예약 확인 대기 중…",
+  ],
+  "The reservation is still unconfirmed. Continue this draw later.": [
+    "抽選予約は確定待ちです。後で同じ抽選を再開してください。",
+    "抽取预约尚未确认。请稍后继续此次抽取。",
+    "예약 확인을 기다리고 있습니다. 나중에 같은 뽑기를 계속하세요.",
+  ],
   "Waiting for ORAO randomness…": [
     "ORAO の乱数を待機中…",
     "等待 ORAO 随机数…",

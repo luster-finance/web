@@ -55,26 +55,32 @@ export function publish(next: Partial<Session>) {
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
 let loginResult: (() => void) | undefined
-export function finishLogin(success: boolean) {
+let loginAction: (() => void) | undefined
+export function finishLogin(success: boolean, authenticated = success) {
   if (success) loginResult?.()
   loginResult = undefined
+  const action = loginAction
+  loginAction = undefined
+  if (authenticated) action?.()
 }
 function beginLogin() {
   emit("login_start", {})
   return onceDuringConsent(() => emit("login", {}))
 }
-export const signIn = async () => {
+export const signIn = async (afterLogin?: () => void) => {
   if (injected) {
     const complete = state.authenticated ? undefined : beginLogin()
     await connectInjected()
     complete?.()
+    afterLogin?.()
     return
   }
   const sdk = await provider()
   if (!state.authenticated) {
     loginResult ??= beginLogin()
+    loginAction = afterLogin
     sdk.login()
-  }
+  } else afterLogin?.()
 }
 export const signOut = async () => {
   if (!injected) return (await provider()).logout()

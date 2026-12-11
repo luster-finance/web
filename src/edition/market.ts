@@ -27,6 +27,7 @@ type DrawIntent = Intent & {
   receipt?: string
   before?: Before | null
   requestSig?: string
+  requestFailed?: boolean
   requestExpiry?: number
   serial?: number
   settleSigs?: { sig: string; receipt: string; serial: number; ours: boolean }[]
@@ -76,7 +77,7 @@ export function classify(value: unknown) {
   const error = errorDetails(value)
   const text = [error?.message, ...error.logs].join("\n")
   if (/reject|denied|cancel|User rejected/i.test(text) || error?.code === 4001) return "rejected"
-  if (/insufficient (funds|lamports)|prior credit|Attempt to debit/i.test(text)) return "noFunds"
+  if (/insufficient\s*(funds|lamports)|prior credit|Attempt to debit/i.test(text)) return "noFunds"
   if (/already in use/i.test(text)) return "alreadyRequested"
   if (/No available inventory|SoldOut|sold out/i.test(text)) return "soldOut"
   if (/blockhash not found|block height exceeded|expired/i.test(text)) return "expired"
@@ -110,6 +111,7 @@ export default async function market() {
     recentBox = slot("m-recent"),
     fresh = slot("m-fresh")
   let fromCoin = false
+  let drawAfterLogin = false
   try {
     const stamp = Number(sessionStorage.getItem("luster-open-free"))
     sessionStorage.removeItem("luster-open-free")
@@ -385,7 +387,11 @@ export default async function market() {
     } else if (!s.ready) button = cta("Loading…", { disabled: true })
     else if (!s.authenticated) {
       const login = () =>
-        signIn().catch((error: unknown) => {
+        signIn(() => {
+          drawAfterLogin = true
+          free.checked = true
+          render()
+        }).catch((error: unknown) => {
           notice = {
             tone: "error",
             text: error instanceof Error ? error.message : "Sign-in failed",
@@ -404,10 +410,11 @@ export default async function market() {
     else if (!started) button = cta("Loading…", { disabled: true })
     else {
       const left = odds?.left ?? null
-      const short = balance != null && balance < feeReserve && !store?.intent
+      const short =
+        balance != null && balance < feeReserve && (!store?.intent || store.intent.requestFailed)
       const label = store?.intent?.verified
         ? "Check the index again"
-        : store?.intent?.requestSig
+        : store?.intent?.requestSig && !store.intent.requestFailed
           ? "Continue this draw"
           : store?.intent
             ? "Retry the same draw"
@@ -472,15 +479,16 @@ export default async function market() {
       stickyButton.append(" · ", h("span", {}, "Free"))
     machine.replaceChildren(button, h("div", { className: "status" }, lines))
     if (
-      fromCoin &&
+      (fromCoin || (drawAfterLogin && s.authenticated)) &&
       s.ready &&
       !button.disabled &&
       (!s.authenticated || (key && balance !== null))
     ) {
       fromCoin = false
+      drawAfterLogin = false
       if (!store?.intent)
         queueMicrotask(() => {
-          if (button.isConnected) button.click()
+          if (session().wallet?.address === s.wallet?.address && free.checked && !busy) drawAction()
         })
     }
   }
@@ -519,7 +527,7 @@ export default async function market() {
       }
     }
     render()
-    if (store.intent?.requestSig && !busy) void run() // a reload in the middle of a draw continues it
+    if (store.intent?.requestSig && !store.intent.requestFailed && !busy) void run() // a reload in the middle of a draw continues it
   }
 
   async function send(
@@ -556,9 +564,13 @@ export default async function market() {
     } catch (error) {
       if (error instanceof SendTransactionError) {
         const logs = await error.getLogs(connection).catch(() => error.logs)
-        throw Object.assign(new Error(error.message), { logs })
+        throw Object.assign(new Error(error.message), {
+          logs,
+          preflightFailed: /simulation failed/i.test(error.message),
+        })
       }
     }
+    if (beforeBroadcast) return { sig, lastValidBlockHeight }
     for (let delay = 1000; ; delay = Math.min(delay * 1.5, 4000)) {
       const {
         value: [seen],
@@ -618,55 +630,84 @@ export default async function market() {
 
       // 1. Request (skipped when the receipt already exists: a retry never requests twice).
       let existing = await readReceipt(connection, receipt)
-      if (!existing && intent.requestSig) {
-        const {
-          value: [status],
-        } = await connection.getSignatureStatuses([intent.requestSig], {
-          searchTransactionHistory: true,
-        })
-        if (
-          status?.err ||
-          (!status &&
-            intent.requestExpiry &&
-            (await connection.getBlockHeight("confirmed")) > intent.requestExpiry)
-        ) {
-          // Recheck the PDA after expiry: the signature may have landed between the reads.
-          existing = await readReceipt(connection, receipt)
-          if (!existing) {
-            delete intent.requestSig
-            delete intent.requestExpiry
+      const clearAttempt = () => {
+        delete intent.requestSig
+        delete intent.requestExpiry
+        delete intent.requestFailed
+        keep()
+      }
+      // Only an explicit retry may replace a definitively failed transaction.
+      if (!existing && intent.requestFailed) clearAttempt()
+      for (let poll = 0; !existing; poll++) {
+        if (poll >= 120)
+          throw new Error("The reservation is still unconfirmed. Continue this draw later.")
+        if (!intent.requestSig) {
+          phase = "requesting"
+          await loadIndex()
+          intent.before = snapshot
+            ? {
+                inEscrow: snapshot.counts.inEscrow,
+                claimed: snapshot.counts.claimed,
+                slot: snapshot.index.indexedSlot,
+                available: snapshot.index.pool?.availableSerials ?? null,
+              }
+            : null
+          keep()
+          await send(
+            await requestInstructions(connection, buyer, requestId),
+            buyer,
+            "Sealing your draw in the queue…",
+            (sig, expiry) => {
+              intent.requestSig = sig
+              intent.requestExpiry = expiry
+              if (!keep()) {
+                delete intent.requestSig
+                delete intent.requestExpiry
+                throw new Error("Could not save the signed request. Nothing was sent.")
+              }
+            },
+          )
+        } else {
+          const sig = intent.requestSig
+          const {
+            value: [status],
+          } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
+          if (
+            status?.err &&
+            (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")
+          ) {
+            existing = await readReceipt(connection, receipt)
+            if (existing) break
+            intent.requestFailed = true
             keep()
-            throw new Error("blockhash expired")
+            const transaction = await connection
+              .getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 })
+              .catch(() => null)
+            throw Object.assign(
+              new Error("The reservation failed on chain: " + JSON.stringify(status.err)),
+              { logs: transaction?.meta?.logMessages ?? [], sig },
+            )
+          }
+          if (
+            !status &&
+            intent.requestExpiry &&
+            (await connection.getBlockHeight("finalized")) > intent.requestExpiry
+          ) {
+            // Read the PDA again after finalized expiry, before reusing this exact request ID.
+            existing = await readReceipt(connection, receipt)
+            if (existing) break
+            clearAttempt()
+            continue
           }
         }
-      }
-      if (!existing && !intent.requestSig) {
-        phase = "requesting"
-        await loadIndex()
-        intent.before = snapshot
-          ? {
-              inEscrow: snapshot.counts.inEscrow,
-              claimed: snapshot.counts.claimed,
-              slot: snapshot.index.indexedSlot,
-              available: snapshot.index.pool?.availableSerials ?? null,
-            }
-          : null
-        keep()
-        await send(
-          await requestInstructions(connection, buyer, requestId),
-          buyer,
-          "Sealing your draw in the queue…",
-          (sig, expiry) => {
-            intent.requestSig = sig
-            intent.requestExpiry = expiry
-            if (!keep()) {
-              delete intent.requestSig
-              delete intent.requestExpiry
-              throw new Error("Could not save the signed request. Nothing was sent.")
-            }
-          },
-        )
+        phase = "waiting"
+        busy = "Waiting for reservation confirmation…"
+        render()
         existing = await readReceipt(connection, receipt)
+        if (!existing) {
+          await new Promise((resolve) => setTimeout(resolve, 2500))
+          existing = await readReceipt(connection, receipt)
+        }
       }
 
       // 2–3. Wait for ORAO, then settle the queue head until this receipt has a serial.
@@ -779,6 +820,17 @@ export default async function market() {
           "The draw could not finish: " +
             (error instanceof Error ? error.message : String(error)) +
             ". Press the button to resume the same draw.",
+      }
+      if (
+        record.store.intent?.requestSig &&
+        phase === "requesting" &&
+        error &&
+        typeof error === "object" &&
+        "preflightFailed" in error &&
+        error.preflightFailed
+      ) {
+        record.store.intent.requestFailed = true
+        keep()
       }
       if (kind === "noFunds")
         notice.link = h(

@@ -188,8 +188,14 @@ test("changing Market to English keeps the free draw and its guide in English", 
     allowScripts()
   }
   await expect(settings).toBeEnabled()
+  const gold = page.locator('select[data-market-filter="metal"] option[value="Gold"]')
+  await expect(gold).toHaveText("金")
   await settings.click()
   await page.getByRole("button", { name: "English" }).click()
+  await expect(gold).toHaveText("Gold")
+  await expect(page.locator('select[data-market-filter="metal"] option[value=""]')).toHaveText(
+    "All coins",
+  )
   await page.keyboard.press("Escape")
   await page.getByRole("link", { name: "Draw one coin · Free" }).click()
   await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
@@ -202,6 +208,92 @@ test("changing Market to English keeps the free draw and its guide in English", 
   await guide.getByRole("button", { name: "Next" }).click()
   await expect(guide.getByRole("button", { name: "Draw one coin · Free" })).toBeVisible()
 })
+
+for (const reason of ["sold out", "insufficient funds"]) {
+  test(`a failed reservation reports ${reason} without submitting again`, async ({ page }) => {
+    const wallet = Keypair.generate()
+    await injectWallet(page, wallet)
+    const key = ["luster-v3", poolAddress.toBase58(), wallet.publicKey.toBase58()].join(":")
+    await page.addInitScript(
+      ({ key, sig }) => {
+        if (!localStorage.getItem(key))
+          localStorage.setItem(
+            key,
+            JSON.stringify({
+              intent: {
+                requestId: "71".repeat(16),
+                at: Date.now(),
+                requestSig: sig,
+                requestExpiry: 1,
+              },
+              draws: [],
+            }),
+          )
+      },
+      { key, sig: recordedDraw.requestSig },
+    )
+    const err =
+      reason === "sold out"
+        ? { InstructionError: [0, { Custom: 6000 }] }
+        : "InsufficientFundsForFee"
+    const methods: string[] = []
+    await page.route("https://api.devnet.solana.com/**", async (route) => {
+      const { id, method } = route.request().postDataJSON()
+      methods.push(method)
+      const context = { slot: 8 }
+      const results: Record<string, unknown> = {
+        getGenesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+        getBalance: { context, value: 1_000_000 },
+        getAccountInfo: { context, value: null },
+        getSignatureStatuses: {
+          context,
+          value: [{ slot: 8, confirmations: null, err, confirmationStatus: "finalized" }],
+        },
+        getTransaction: {
+          slot: 8,
+          transaction: {
+            signatures: [recordedDraw.requestSig],
+            message: {
+              header: {
+                numRequiredSignatures: 1,
+                numReadonlySignedAccounts: 0,
+                numReadonlyUnsignedAccounts: 0,
+              },
+              accountKeys: [wallet.publicKey.toBase58()],
+              recentBlockhash: poolAddress.toBase58(),
+              instructions: [],
+            },
+          },
+          meta: {
+            err,
+            fee: 5000,
+            preBalances: [1000000],
+            postBalances: [995000],
+            logMessages: reason === "sold out" ? ["Program log: Error Code: SoldOut."] : [],
+          },
+        },
+      }
+      await route.fulfill({ json: { jsonrpc: "2.0", id, result: results[method] } })
+    })
+    await page.goto("/?signer=injected&lang=en")
+    await page.locator(".account button").click()
+    const notice = page.locator("#m-action .notice")
+    await expect(notice).toContainText(
+      reason === "sold out"
+        ? "All 100 coins have been drawn."
+        : "Add about 0.01 Devnet SOL for fees.",
+    )
+    expect(methods).toContain("getTransaction")
+    expect(methods).not.toContain("sendTransaction")
+    const record = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
+    if (reason === "sold out") expect(record.intent).toBeUndefined()
+    else {
+      expect(record.intent.requestSig).toBe(recordedDraw.requestSig)
+      await notice.getByRole("button", { name: "Add SOL" }).click()
+      await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible()
+    }
+  })
+}
 
 test("a restored draw records the recipient even after the coin changes hands", async ({
   page,

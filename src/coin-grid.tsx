@@ -1,5 +1,6 @@
 import { prizeOf, tiers } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
+import { message } from "./i18n/messages"
 import type { Display } from "./i18n/server"
 import { assets, coinPath } from "./inventory/v3"
 
@@ -38,10 +39,12 @@ export function CoinGrid({ display, market = false }: { display: Display; market
                     "aria-label": { metal: "Metal", culture: "Style", period: "Period" }[key],
                   })}
                 >
-                  <option value="">{copy("All coins")}</option>
+                  <option value="" data-copy="All coins">
+                    {message("All coins", display.locale)}
+                  </option>
                   {[...new Set(assets.map((coin) => coin[key]))].map((value) => (
-                    <option key={value} value={value}>
-                      {copy(value)}
+                    <option key={value} value={value} data-copy={value}>
+                      {message(value, display.locale)}
                     </option>
                   ))}
                 </select>

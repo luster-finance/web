@@ -25,6 +25,8 @@
 | [worker/inventory](../worker/inventory)                                                               | D1 インデックス、読み取り API（D1 版とインデクサー版 `live.ts`）、Solana アカウントのデコード                       |
 | [tests](../tests)・[e2e](../e2e)                                                                      | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト・操作要素の見た目の検査、Devnet 実取引テスト    |
 
+[docs/mocks](mocks) はアプリが読み込まない静的な画面モック（HTML・スクリーンショット・素材）を置く。LUS-76 の一覧は [docs/mocks/lus-76/index.html](mocks/lus-76/index.html)、撮り直しは `bun run docs/mocks/lus-76/shoot.ts`。
+
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、在庫メタデータの項目と公開条件は [inventory](inventory.md) に記録する。
 
 `src/i18n/` は表示言語・通貨の選択、翻訳、金額書式とヘッダーの切り替えを扱う。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。

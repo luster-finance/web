@@ -1,0 +1,60 @@
+import { fileURLToPath, pathToFileURL } from "node:url"
+
+// Screenshots of the LUS-76 mocks at 1440 and 390. Run from the repository root:
+//   bun run docs/mocks/lus-76/shoot.ts [name…]
+// Writes shots/<screen>-<variant>-<width>.png (first screen) and …-<width>-full.png (whole page).
+import { chromium } from "@playwright/test"
+
+const here = fileURLToPath(new URL(".", import.meta.url))
+const shots: [name: string, page: string][] = [
+  ["top-a", "top-a.html"],
+  ["top-b", "top-b.html"],
+  ["gacha-demo", "gacha.html"],
+  ["draw-sealed", "draw.html?frame=sealed"],
+  ["draw-reveal", "draw.html?frame=reveal"],
+  ["draw-final", "draw.html?frame=final"],
+  ["coin-owl10", "coin.html"],
+  ["market-all", "market.html"],
+  ["menu-open", "gacha.html?menu=open"],
+  ["onboarding-step1", "onboarding.html?step=1"],
+  ["onboarding-step2", "onboarding.html?step=2"],
+  ["onboarding-step3", "onboarding.html?step=3"],
+]
+const only = process.argv.slice(2)
+const sizes = [
+  { width: 1440, height: 900, mobile: false },
+  { width: 390, height: 844, mobile: true },
+]
+const browser = await chromium.launch()
+for (const size of sizes) {
+  const context = await browser.newContext({
+    viewport: { width: size.width, height: size.height },
+    deviceScaleFactor: size.mobile ? 2 : 1,
+    isMobile: size.mobile,
+    hasTouch: size.mobile,
+    reducedMotion: "reduce",
+  })
+  const page = await context.newPage()
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error(`console ${message.text()}`)
+  })
+  for (const [name, file] of shots) {
+    if (only.length && !only.includes(name)) continue
+    if (name === "menu-open" && !size.mobile) continue
+    const [path, query] = file.split("?")
+    const url = pathToFileURL(here + path).href + (query ? "?" + query : "")
+    await page.goto(url)
+    await page.evaluate(() => document.fonts.ready)
+    // Let images decode and the menu finish its 200ms fade.
+    await page.waitForTimeout(700)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    if (overflow > 0) console.error(`${name} ${size.width}: ${overflow}px horizontal overflow`)
+    await page.screenshot({ path: `${here}shots/${name}-${size.width}.png` })
+    await page.screenshot({ path: `${here}shots/${name}-${size.width}-full.png`, fullPage: true })
+    console.log(`${name}-${size.width}`)
+  }
+  await context.close()
+}
+await browser.close()

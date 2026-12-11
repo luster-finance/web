@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coin detail · /coins/10 — LUS-76 mock</title>
+    <link rel="stylesheet" href="mocks.css" />
+    <style>
+      .top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 48px;
+        align-items: start;
+        padding: 32px 0 48px;
+      }
+      .photo {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        background: var(--surface);
+        border: 1px solid var(--outline);
+        border-radius: var(--r-lg);
+      }
+      .photo .coin {
+        width: 72%;
+        aspect-ratio: 1;
+        box-shadow: 0 14px 28px rgba(22, 20, 15, 0.14);
+      }
+      .info {
+        display: grid;
+        gap: 20px;
+      }
+      .info h1 {
+        font-size: 40px;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+        margin-top: 10px;
+      }
+      .in-gacha {
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 20px;
+        align-items: center;
+        padding: 20px;
+        border: 1px solid var(--primary);
+      }
+      .in-gacha .pack-art {
+        border-radius: var(--r-md);
+      }
+      .in-gacha .body {
+        display: grid;
+        gap: 12px;
+      }
+      .in-gacha .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .in-gacha h2 {
+        font-size: 24px;
+        line-height: 1.15;
+      }
+      .in-gacha .facts {
+        font: 400 13px/1.4 var(--mono);
+        color: var(--secondary);
+      }
+      .buy {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 12px;
+        align-items: center;
+        padding: 16px 16px 16px 24px;
+      }
+      .buy b {
+        font: 400 26px/1 var(--mono);
+        font-feature-settings: "tnum" 1;
+      }
+      .buy small {
+        display: block;
+        font: 400 12px/1 var(--mono);
+        color: var(--secondary);
+        margin-top: 6px;
+      }
+      .chart {
+        padding: 16px 24px 20px;
+      }
+      .chart-head {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 8px;
+      }
+      .chart svg {
+        width: 100%;
+        height: 200px;
+        display: block;
+      }
+      .more {
+        border-top: 1px solid var(--outline);
+        margin-top: 8px;
+      }
+      .more .disclose {
+        min-height: 56px;
+        font: 400 14px/1.3 var(--mono);
+        color: var(--secondary);
+      }
+      dl.spec {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        font-size: 14px;
+      }
+      dl.spec[hidden] {
+        display: none;
+      }
+      dl.spec dt,
+      dl.spec dd {
+        padding: 12px 0;
+        border-top: 1px solid var(--outline);
+      }
+      dl.spec dt {
+        color: var(--secondary);
+        padding-right: 16px;
+      }
+      dl.spec dd {
+        text-align: right;
+      }
+      dl.spec code {
+        font: 400 13px/1 var(--mono);
+      }
+      @media (max-width: 767px) {
+        .top {
+          grid-template-columns: 1fr;
+          gap: 16px;
+          padding-top: 8px;
+        }
+        .photo {
+          aspect-ratio: 16 / 10;
+        }
+        .photo .coin {
+          width: auto;
+          height: 84%;
+        }
+        .info {
+          gap: 16px;
+        }
+        .info h1 {
+          font-size: 30px;
+        }
+        .in-gacha {
+          grid-template-columns: 88px minmax(0, 1fr);
+          gap: 14px;
+          padding: 14px;
+        }
+        .in-gacha h2 {
+          font-size: 20px;
+        }
+        .buy {
+          padding: 12px 12px 12px 16px;
+          gap: 8px;
+        }
+        .buy b {
+          font-size: 20px;
+        }
+        .chart {
+          padding: 12px 16px 16px;
+        }
+        .chart svg {
+          height: 160px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header" data-current="Market" data-home="top-a.html"></header>
+
+    <main class="wrap">
+      <section class="top" aria-labelledby="coin-title">
+        <div class="photo">
+          <span class="coin"
+            ><img
+              src="../../../public/inventory/images/owl.webp"
+              alt="Illustrative photo of the fictional Owl coin"
+              width="600"
+              height="600"
+          /></span>
+        </div>
+        <div class="info">
+          <div>
+            <p class="tier scarce">Scarce</p>
+            <h1 id="coin-title">Korvia Owl #10</h1>
+          </div>
+          <a class="panel in-gacha" href="gacha.html">
+            <div class="pack-art art">
+              <img
+                src="media/pack-top-cutout.png"
+                alt="Demo Edition pack"
+                width="2048"
+                height="2731"
+              />
+            </div>
+            <div class="body">
+              <div class="row">
+                <h2>Demo Edition</h2>
+                <span class="facts">88/100</span>
+              </div>
+              <p class="facts">8 more Owls · 9.1% per draw</p>
+              <span class="btn btn-primary btn-draw">Draw <span class="price">¥500</span></span>
+            </div>
+          </a>
+          <div class="panel buy">
+            <span><b>0.015 SOL</b><small>value ¥300</small></span>
+            <a class="btn btn-secondary" href="#buy">Buy</a>
+            <a class="btn btn-secondary" href="#offer">Offer</a>
+          </div>
+          <div class="panel chart">
+            <div class="chart-head">
+              <span class="chips"
+                ><button class="chip" type="button">7D</button
+                ><button class="chip" type="button" aria-pressed="true">30D</button
+                ><button class="chip" type="button">All</button></span
+              >
+            </div>
+            <svg
+              viewBox="0 0 600 200"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Sales from 0.011 to 0.016 SOL over 30 days; dashed line is the gacha value"
+            >
+              <g stroke="var(--outline)" stroke-width="1">
+                <line x1="0" y1="30" x2="548" y2="30" />
+                <line x1="0" y1="100" x2="548" y2="100" />
+                <line x1="0" y1="170" x2="548" y2="170" />
+              </g>
+              <line
+                x1="0"
+                y1="114"
+                x2="548"
+                y2="114"
+                stroke="var(--tertiary)"
+                stroke-width="1.5"
+                stroke-dasharray="5 5"
+              />
+              <polyline
+                fill="none"
+                stroke="var(--primary)"
+                stroke-width="1.5"
+                points="0,150 80,150 80,140 190,140 190,122 300,122 300,108 380,108 380,86 460,86 460,62 548,62"
+              />
+              <circle cx="548" cy="62" r="3.5" fill="var(--primary)" />
+              <g font-family="Geist Mono, monospace" font-size="11" fill="var(--secondary)">
+                <text x="556" y="34">0.016</text>
+                <text x="556" y="104">0.013</text>
+                <text x="556" y="174">0.010</text>
+              </g>
+            </svg>
+          </div>
+          <div class="more">
+            <button
+              class="disclose"
+              type="button"
+              aria-expanded="false"
+              aria-controls="spec"
+              aria-label="Coin data"
+            >
+              Silver · Tetradrachm · 10/100<svg class="icon" aria-hidden="true">
+                <use href="#i-chevron" />
+              </svg>
+            </button>
+            <dl class="spec" id="spec" hidden>
+              <dt>Issuer</dt>
+              <dd>Korvia Mint (fictional)</dd>
+              <dt>Style</dt>
+              <dd>Classical Greek, 5th century BC</dd>
+              <dt>Grade</dt>
+              <dd>—</dd>
+              <dt>Asset</dt>
+              <dd><code>29mf…4hxP ↗</code></dd>
+              <dt>Drawn</dt>
+              <dd><code>BkX7…oHea4 ↗</code></dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <p class="fine">Solana Devnet demo with fictional coins. No real payment, no value.</p>
+      <p class="label-sm">Concept UI · Illustrative data</p>
+    </footer>
+    <script>
+      // Shared chrome for the LUS-76 mocks: icon sprite, header and the mobile menu copied from the LP header
+      // (luster-finance/lp src/components/lp/header.tsx). `?menu=open` opens the menu.
+      const icons = {
+        globe:
+          '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+        chevron: '<path d="m6 9 6 6 6-6"/>',
+        shield:
+          '<path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+        tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
+        user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+        sliders:
+          '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+        pack: '<rect x="6" y="2.5" width="12" height="19" rx="1.5"/><path d="M6 6h12M6 18h12"/>',
+        close: '<path d="M6 6l12 12M18 6 6 18"/>',
+        arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+        check: '<path d="m5 12 5 5 9-10"/>',
+        external: '<path d="M7 17 17 7M9 7h8v8"/>',
+      }
+      const sprite = document.createElement("div")
+      sprite.hidden = true
+      sprite.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${Object.entries(icons)
+        .map(
+          ([id, d]) =>
+            `<symbol id="i-${id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</symbol>`,
+        )
+        .join("")}</svg>`
+      document.body.prepend(sprite)
+      const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`
+
+      const header = document.querySelector(".site-header")
+      if (header) {
+        const current = header.dataset.current
+        const home = header.dataset.home || "top-a.html"
+        const account = header.dataset.account || "Sign in"
+        const links = [
+          ["Gacha", home],
+          ["Market", "market.html"],
+          ["Profile", "#profile"],
+        ]
+        const nav = (cls) =>
+          links
+            .map(
+              ([name, href]) =>
+                `<a${cls ? ` class="${cls}"` : ""} href="${href}"${name === current ? ' aria-current="page"' : ""}>${name}</a>`,
+            )
+            .join("")
+        const langs = [
+          ["en", "English"],
+          ["ja", "日本語"],
+          ["zh-CN", "简体中文"],
+          ["ko", "한국어"],
+        ]
+          .map(
+            ([l, n], i) =>
+              `<button class="chip" type="button" lang="${l}" aria-pressed="${i === 0}">${n}</button>`,
+          )
+          .join("")
+        const curs = ["USD", "JPY", "EUR", "CNY", "KRW"]
+          .map(
+            (c) => `<button class="chip" type="button" aria-pressed="${c === "JPY"}">${c}</button>`,
+          )
+          .join("")
+        header.dataset.menuOpen = "false"
+        header.innerHTML = `<div class="wrap bar">
+  <a class="brand" href="${home}" aria-label="Luster home"><img class="lockup" src="../../../public/brand/lockup-ink.svg" alt="Luster" width="116" height="26"><img class="mark" src="../../../public/brand/mark-ink.svg" alt="" width="28" height="28"></a>
+  <nav class="desk" aria-label="Main">${nav("")}</nav>
+  <button class="icon-btn globe" type="button" aria-label="Language and currency">${icon("globe")}</button>
+  <a class="btn btn-secondary btn-small account" href="#account">${account}</a>
+  <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
+</div>
+<nav id="mobile-menu" class="mobile-menu" aria-label="Main" aria-hidden="true" data-open="false" inert>
+  ${nav("mobile-menu-link")}
+  <button class="mobile-menu-link prefs-toggle" type="button" aria-expanded="false" aria-controls="menu-prefs" aria-label="Language and currency">${icon("globe")}<span class="sr-only">Language and currency</span>${icon("chevron")}</button>
+  <div class="menu-prefs" id="menu-prefs" hidden><div class="chips">${langs}</div><div class="chips">${curs}</div></div>
+</nav>`
+      }
+
+      // Disclosures: any button with aria-controls and aria-expanded toggles its target.
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("[aria-controls][aria-expanded]:not(.menu-toggle)")
+        if (!button) return
+        const target = document.getElementById(button.getAttribute("aria-controls"))
+        const open = button.getAttribute("aria-expanded") !== "true"
+        button.setAttribute("aria-expanded", String(open))
+        if (target) target.hidden = !open
+      })
+      document.addEventListener("click", (event) => {
+        const chip = event.target.closest(".chips .chip")
+        if (!chip || chip.closest("[data-multi]")) return
+        for (const other of chip.parentElement.querySelectorAll(".chip"))
+          other.setAttribute("aria-pressed", String(other === chip))
+      })
+
+      const toggle = header?.querySelector(".menu-toggle")
+      const menu = header?.querySelector(".mobile-menu")
+      function setMenu(open) {
+        header.dataset.menuOpen = String(open)
+        toggle.setAttribute("aria-expanded", String(open))
+        menu.dataset.open = String(open)
+        menu.inert = !open
+        menu.setAttribute("aria-hidden", String(!open))
+        document.body.style.overflow = open ? "hidden" : ""
+      }
+      if (toggle && menu) {
+        toggle.addEventListener("click", () =>
+          setMenu(toggle.getAttribute("aria-expanded") !== "true"),
+        )
+        document.addEventListener("pointerdown", (event) => {
+          if (
+            toggle.getAttribute("aria-expanded") === "true" &&
+            !menu.contains(event.target) &&
+            !toggle.contains(event.target)
+          )
+            setMenu(false)
+        })
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+            setMenu(false)
+            toggle.focus()
+          }
+        })
+        matchMedia("(min-width: 768px)").addEventListener(
+          "change",
+          (event) => event.matches && setMenu(false),
+        )
+        if (new URLSearchParams(location.search).get("menu") === "open") setMenu(true)
+      }
+      for (const video of document.querySelectorAll("video[autoplay]"))
+        video.addEventListener("playing", () => video.setAttribute("data-playing", ""), {
+          once: true,
+        })
+    </script>
+  </body>
+</html>

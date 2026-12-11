@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>First visit · onboarding — LUS-76 mock</title>
+    <link rel="stylesheet" href="mocks.css" />
+    <style>
+      body {
+        overflow: hidden;
+      }
+      .behind {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .scrim {
+        position: fixed;
+        inset: 0;
+        background: var(--scrim);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 50;
+      }
+      .sheet {
+        position: fixed;
+        z-index: 60;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(600px, calc(100% - 32px));
+        background: var(--neutral);
+        border: 1px solid var(--outline);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow);
+        padding: 16px 24px 24px;
+        display: grid;
+        gap: 20px;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .dots {
+        display: flex;
+        gap: 6px;
+      }
+      .dots li {
+        width: 24px;
+        height: 4px;
+        border-radius: var(--r-full);
+        background: var(--outline);
+        transition: background 200ms var(--quick);
+      }
+      .dots li[aria-current] {
+        background: var(--primary);
+      }
+      .skip {
+        border: 0;
+        background: none;
+      }
+      .slides {
+        position: relative;
+        height: 440px;
+      }
+      .slide {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        gap: 20px;
+        justify-items: center;
+        opacity: 0;
+        transform: translateX(16px);
+        transition:
+          opacity 450ms var(--ease),
+          transform 450ms var(--ease);
+        pointer-events: none;
+      }
+      .slide[data-on] {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+      .slide .visual {
+        height: 100%;
+        aspect-ratio: 4 / 5;
+        border-radius: var(--r-lg);
+        overflow: hidden;
+        position: relative;
+        background: var(--neutral);
+      }
+      .slide .visual img,
+      .slide .visual video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .slide p {
+        font: 400 28px/1.2 var(--serif);
+        letter-spacing: -0.01em;
+        text-align: center;
+        text-wrap: balance;
+      }
+      .nav {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 56px;
+        gap: 8px;
+      }
+      .nav .icon-btn {
+        width: 56px;
+        height: 56px;
+      }
+      .nav .ghost {
+        visibility: hidden;
+      }
+      @media (max-width: 767px) {
+        .sheet {
+          inset: 0;
+          left: 0;
+          top: 0;
+          transform: none;
+          width: 100%;
+          height: 100dvh;
+          border: 0;
+          border-radius: 0;
+          padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+          grid-template-rows: auto minmax(0, 1fr) auto;
+        }
+        .slides {
+          height: auto;
+        }
+        .slide .visual {
+          aspect-ratio: 9 / 16;
+          max-width: 100%;
+        }
+        .slide p {
+          font-size: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <iframe
+      class="behind"
+      src="top-a.html"
+      title="Top page"
+      aria-hidden="true"
+      tabindex="-1"
+    ></iframe>
+    <div class="scrim"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="How Luster works">
+      <div class="top">
+        <ol class="dots" aria-label="Step">
+          <li aria-current="step"></li>
+          <li></li>
+          <li></li>
+        </ol>
+        <button class="icon-btn skip" type="button" aria-label="Skip">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="slides">
+        <div class="slide" data-on>
+          <div class="visual">
+            <picture
+              ><source media="(max-width: 767px)" srcset="media/still-opening-9x16-0.6s.jpg" />
+              <img src="media/pack-top-cream.png" alt="" width="2048" height="2731" /></picture
+            ><video class="loop" autoplay loop muted playsinline aria-hidden="true"></video>
+          </div>
+          <p>Pick a pack.</p>
+        </div>
+        <div class="slide">
+          <div class="visual">
+            <picture
+              ><source media="(max-width: 767px)" srcset="media/still-opening-9x16-3.6s.jpg" />
+              <img src="media/still-opening-4x5-3.6s.jpg" alt="" width="810" height="1013"
+            /></picture>
+          </div>
+          <p>Draw. Onchain randomness picks your coin.</p>
+        </div>
+        <div class="slide">
+          <div class="visual">
+            <img src="media/reveal-top.png" alt="" width="1620" height="2025" />
+          </div>
+          <p>It lands in your wallet. Keep it or sell it.</p>
+        </div>
+      </div>
+      <div class="nav">
+        <a class="btn btn-primary btn-draw ghost" href="draw.html" tabindex="-1"
+          >Draw <span class="price">¥500</span></a
+        >
+        <button class="icon-btn next" type="button" aria-label="Next">
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+        </button>
+      </div>
+    </section>
+    <script>
+      const slides = [...document.querySelectorAll(".slide")]
+      const dots = [...document.querySelectorAll(".dots li")]
+      const draw = document.querySelector(".nav .btn-draw")
+      const next = document.querySelector(".nav .next")
+      const loop = document.querySelector("video.loop")
+      loop.src = matchMedia("(max-width: 767px)").matches
+        ? "media/idle-loop-9x16.mp4"
+        : "media/idle-loop-4x5.mp4"
+      let step =
+        Math.min(3, Math.max(1, Number(new URLSearchParams(location.search).get("step")) || 1)) - 1
+      function show(i) {
+        step = i
+        slides.forEach((s, j) => s.toggleAttribute("data-on", j === i))
+        dots.forEach((d, j) =>
+          j === i ? d.setAttribute("aria-current", "step") : d.removeAttribute("aria-current"),
+        )
+        const last = i === slides.length - 1
+        draw.classList.toggle("ghost", !last)
+        draw.tabIndex = last ? 0 : -1
+        next.hidden = last
+        document.querySelector(".nav").style.gridTemplateColumns = last ? "1fr" : ""
+      }
+      next.onclick = () => show(Math.min(step + 1, slides.length - 1))
+      document.querySelector(".skip").onclick = () => (location.href = "top-a.html")
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") show(Math.min(step + 1, 2))
+        if (e.key === "ArrowLeft") show(Math.max(step - 1, 0))
+      })
+      show(step)
+    </script>
+    <script>
+      // Shared chrome for the LUS-76 mocks: icon sprite, header and the mobile menu copied from the LP header
+      // (luster-finance/lp src/components/lp/header.tsx). `?menu=open` opens the menu.
+      const icons = {
+        globe:
+          '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+        chevron: '<path d="m6 9 6 6 6-6"/>',
+        shield:
+          '<path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+        tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
+        user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+        sliders:
+          '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+        pack: '<rect x="6" y="2.5" width="12" height="19" rx="1.5"/><path d="M6 6h12M6 18h12"/>',
+        close: '<path d="M6 6l12 12M18 6 6 18"/>',
+        arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+        check: '<path d="m5 12 5 5 9-10"/>',
+        external: '<path d="M7 17 17 7M9 7h8v8"/>',
+      }
+      const sprite = document.createElement("div")
+      sprite.hidden = true
+      sprite.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${Object.entries(icons)
+        .map(
+          ([id, d]) =>
+            `<symbol id="i-${id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</symbol>`,
+        )
+        .join("")}</svg>`
+      document.body.prepend(sprite)
+      const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`
+
+      const header = document.querySelector(".site-header")
+      if (header) {
+        const current = header.dataset.current
+        const home = header.dataset.home || "top-a.html"
+        const account = header.dataset.account || "Sign in"
+        const links = [
+          ["Gacha", home],
+          ["Market", "market.html"],
+          ["Profile", "#profile"],
+        ]
+        const nav = (cls) =>
+          links
+            .map(
+              ([name, href]) =>
+                `<a${cls ? ` class="${cls}"` : ""} href="${href}"${name === current ? ' aria-current="page"' : ""}>${name}</a>`,
+            )
+            .join("")
+        const langs = [
+          ["en", "English"],
+          ["ja", "日本語"],
+          ["zh-CN", "简体中文"],
+          ["ko", "한국어"],
+        ]
+          .map(
+            ([l, n], i) =>
+              `<button class="chip" type="button" lang="${l}" aria-pressed="${i === 0}">${n}</button>`,
+          )
+          .join("")
+        const curs = ["USD", "JPY", "EUR", "CNY", "KRW"]
+          .map(
+            (c) => `<button class="chip" type="button" aria-pressed="${c === "JPY"}">${c}</button>`,
+          )
+          .join("")
+        header.dataset.menuOpen = "false"
+        header.innerHTML = `<div class="wrap bar">
+  <a class="brand" href="${home}" aria-label="Luster home"><img class="lockup" src="../../../public/brand/lockup-ink.svg" alt="Luster" width="116" height="26"><img class="mark" src="../../../public/brand/mark-ink.svg" alt="" width="28" height="28"></a>
+  <nav class="desk" aria-label="Main">${nav("")}</nav>
+  <button class="icon-btn globe" type="button" aria-label="Language and currency">${icon("globe")}</button>
+  <a class="btn btn-secondary btn-small account" href="#account">${account}</a>
+  <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
+</div>
+<nav id="mobile-menu" class="mobile-menu" aria-label="Main" aria-hidden="true" data-open="false" inert>
+  ${nav("mobile-menu-link")}
+  <button class="mobile-menu-link prefs-toggle" type="button" aria-expanded="false" aria-controls="menu-prefs" aria-label="Language and currency">${icon("globe")}<span class="sr-only">Language and currency</span>${icon("chevron")}</button>
+  <div class="menu-prefs" id="menu-prefs" hidden><div class="chips">${langs}</div><div class="chips">${curs}</div></div>
+</nav>`
+      }
+
+      // Disclosures: any button with aria-controls and aria-expanded toggles its target.
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("[aria-controls][aria-expanded]:not(.menu-toggle)")
+        if (!button) return
+        const target = document.getElementById(button.getAttribute("aria-controls"))
+        const open = button.getAttribute("aria-expanded") !== "true"
+        button.setAttribute("aria-expanded", String(open))
+        if (target) target.hidden = !open
+      })
+      document.addEventListener("click", (event) => {
+        const chip = event.target.closest(".chips .chip")
+        if (!chip || chip.closest("[data-multi]")) return
+        for (const other of chip.parentElement.querySelectorAll(".chip"))
+          other.setAttribute("aria-pressed", String(other === chip))
+      })
+
+      const toggle = header?.querySelector(".menu-toggle")
+      const menu = header?.querySelector(".mobile-menu")
+      function setMenu(open) {
+        header.dataset.menuOpen = String(open)
+        toggle.setAttribute("aria-expanded", String(open))
+        menu.dataset.open = String(open)
+        menu.inert = !open
+        menu.setAttribute("aria-hidden", String(!open))
+        document.body.style.overflow = open ? "hidden" : ""
+      }
+      if (toggle && menu) {
+        toggle.addEventListener("click", () =>
+          setMenu(toggle.getAttribute("aria-expanded") !== "true"),
+        )
+        document.addEventListener("pointerdown", (event) => {
+          if (
+            toggle.getAttribute("aria-expanded") === "true" &&
+            !menu.contains(event.target) &&
+            !toggle.contains(event.target)
+          )
+            setMenu(false)
+        })
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+            setMenu(false)
+            toggle.focus()
+          }
+        })
+        matchMedia("(min-width: 768px)").addEventListener(
+          "change",
+          (event) => event.matches && setMenu(false),
+        )
+        if (new URLSearchParams(location.search).get("menu") === "open") setMenu(true)
+      }
+      for (const video of document.querySelectorAll("video[autoplay]"))
+        video.addEventListener("playing", () => video.setAttribute("data-playing", ""), {
+          once: true,
+        })
+    </script>
+  </body>
+</html>

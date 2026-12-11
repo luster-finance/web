@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Draw result · reveal — LUS-76 mock</title>
+    <link rel="stylesheet" href="mocks.css" />
+    <style>
+      /* The page behind the sheet: a quiet stand-in for /gacha/demo. */
+      .behind {
+        display: grid;
+        grid-template-columns: 400px 1fr;
+        gap: 48px;
+        padding: 48px 0;
+      }
+      .behind i {
+        display: block;
+        background: var(--sk);
+        border-radius: var(--r-lg);
+      }
+      .behind .a {
+        aspect-ratio: 3 / 4;
+      }
+      .behind .b {
+        height: 320px;
+      }
+      .scrim {
+        position: fixed;
+        inset: 0;
+        background: var(--scrim);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 50;
+      }
+      .sheet {
+        position: fixed;
+        z-index: 60;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(600px, calc(100% - 32px));
+        max-height: calc(100dvh - 48px);
+        overflow: auto;
+        background: var(--neutral);
+        border: 1px solid var(--outline);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow);
+        padding: 24px;
+        display: grid;
+        gap: 20px;
+      }
+      .sheet-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+      .close {
+        width: 44px;
+        height: 44px;
+        border-radius: var(--r-full);
+        border: 1px solid var(--outline);
+        background: var(--surface);
+        display: grid;
+        place-items: center;
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .stage {
+        --h: 400px;
+        position: relative;
+        height: var(--h);
+        display: grid;
+        place-items: center;
+      }
+      .stage > * {
+        grid-area: 1 / 1;
+        height: var(--h);
+        width: auto;
+        max-width: none;
+        aspect-ratio: 4 / 5;
+        object-fit: cover;
+        border-radius: var(--r-lg);
+        display: none;
+      }
+      .stage picture img {
+        height: var(--h);
+        width: auto;
+        aspect-ratio: inherit;
+        object-fit: cover;
+        border-radius: var(--r-lg);
+      }
+      .stage .won {
+        aspect-ratio: 840 / 1176;
+        object-fit: contain;
+        border-radius: 0;
+        filter: drop-shadow(0 12px 32px rgba(22, 20, 15, 0.16));
+      }
+      .stage .tag {
+        position: absolute;
+        left: 12px;
+        top: 12px;
+        height: auto;
+        width: auto;
+        aspect-ratio: auto;
+        display: block;
+      }
+      .status {
+        text-align: center;
+        display: grid;
+        gap: 6px;
+        min-height: 52px;
+      }
+      .status b {
+        font: 500 16px/1.3 var(--sans);
+      }
+      .dots {
+        display: flex;
+        gap: 6px;
+      }
+      .dots li {
+        width: 24px;
+        height: 4px;
+        border-radius: var(--r-full);
+        background: var(--outline);
+      }
+      .dots li.done {
+        background: var(--primary);
+      }
+      .dots li.now {
+        background: var(--tertiary);
+      }
+      .odds-chip {
+        font: 500 12px/1 var(--mono);
+        color: var(--secondary);
+        padding: 6px 10px;
+        border: 1px solid var(--outline);
+        border-radius: var(--r-full);
+      }
+      .value .icon-btn.verified {
+        color: var(--positive);
+      }
+      .proof[hidden] {
+        display: none !important;
+      }
+      .btn[disabled] {
+        background: var(--secondary);
+        border-color: var(--secondary);
+        cursor: default;
+      }
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border-radius: var(--r-full);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-top-color: var(--on-primary);
+      }
+      /* Final card */
+      .result {
+        display: none;
+        gap: 16px;
+        justify-items: center;
+        text-align: center;
+      }
+      .result .you {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .result h2 {
+        font-size: 30px;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+      }
+      .result .value {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .result .value b {
+        font: 400 28px/1 var(--mono);
+        font-feature-settings: "tnum" 1;
+      }
+      .proof {
+        width: 100%;
+        display: grid;
+        gap: 0;
+        background: var(--surface);
+        border: 1px solid var(--outline);
+        border-radius: var(--r-md);
+        text-align: left;
+      }
+      .proof li {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 14px;
+        font-size: 13px;
+        border-top: 1px solid var(--outline);
+      }
+      .proof li:first-child {
+        border-top: 0;
+      }
+      .proof li::before {
+        content: "✓";
+        color: var(--positive);
+        font-weight: 600;
+      }
+      .proof code {
+        font: 400 12px/1 var(--mono);
+        color: var(--secondary);
+        margin-left: auto;
+      }
+      .actions {
+        width: 100%;
+        display: grid;
+        gap: 8px;
+      }
+      .actions .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      /* Frames: stills from media/ in the still views, the opening video while playing. */
+      [data-frame="sealed"] .s-sealed,
+      [data-frame="reveal"] .s-reveal,
+      [data-frame="final"] .won {
+        display: block;
+      }
+      [data-video] .s-sealed,
+      [data-video] .s-reveal {
+        display: none !important;
+      }
+      [data-video]:not([data-frame="final"]) .opening {
+        display: block;
+      }
+      [data-frame="final"] .wait {
+        display: none;
+      }
+      [data-frame="final"] .stage {
+        --h: 300px;
+      }
+      [data-frame="final"] .result {
+        display: grid;
+      }
+      [data-play][data-frame="final"] .won {
+        animation: rise 450ms var(--ease) both;
+      }
+      [data-play][data-frame="final"] .result {
+        animation: rise 450ms var(--ease) 150ms both;
+      }
+      @keyframes rise {
+        from {
+          transform: translateY(16px);
+          opacity: 0;
+        }
+        to {
+          transform: none;
+          opacity: 1;
+        }
+      }
+      .replay {
+        position: fixed;
+        z-index: 70;
+        right: 16px;
+        bottom: 16px;
+      }
+      @media (max-width: 767px) {
+        .behind {
+          grid-template-columns: 1fr;
+        }
+        .sheet {
+          inset: 0;
+          left: 0;
+          top: 0;
+          transform: none;
+          width: 100%;
+          max-height: none;
+          height: 100dvh;
+          border-radius: 0;
+          border: 0;
+          padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+          align-content: start;
+        }
+        .stage {
+          --h: 500px;
+        }
+        .stage > * {
+          aspect-ratio: 9 / 16;
+        }
+        [data-frame="final"] .stage {
+          --h: 250px;
+        }
+        .result h2 {
+          font-size: 26px;
+        }
+        .replay {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header
+      class="site-header"
+      data-current="Gacha"
+      data-home="top-a.html"
+      data-account="4Hq7…pX2e"
+    ></header>
+    <main class="wrap" aria-hidden="true">
+      <div class="behind"><i class="a"></i><i class="b"></i></div>
+    </main>
+    <div class="scrim"></div>
+
+    <section
+      class="sheet"
+      id="sheet"
+      data-frame="sealed"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sheet-title"
+    >
+      <div class="sheet-top">
+        <h2 class="sr-only" id="sheet-title">Demo Edition draw</h2>
+        <ol class="dots" aria-label="Progress">
+          <li class="done" id="s1" aria-label="Request sent"></li>
+          <li class="now" id="s2" aria-label="Randomness"></li>
+          <li id="s3" aria-label="Hand-over"></li>
+        </ol>
+        <button class="close" type="button" aria-label="Close. The draw keeps going.">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="stage" aria-hidden="true">
+        <picture class="s-sealed"
+          ><source media="(max-width: 767px)" srcset="media/still-opening-9x16-0.6s.jpg" />
+          <img src="media/still-opening-4x5-0.6s.jpg" alt="" width="810" height="1013"
+        /></picture>
+        <picture class="s-reveal"
+          ><source media="(max-width: 767px)" srcset="media/still-opening-9x16-3.6s.jpg" />
+          <img src="media/still-opening-4x5-3.6s.jpg" alt="" width="810" height="1013"
+        /></picture>
+        <video class="opening" muted playsinline preload="auto"></video>
+        <img class="won" src="media/card-top-cutout.png" alt="" width="840" height="1176" />
+      </div>
+      <p class="sr-only" role="status" id="status-text">Waiting for randomness</p>
+      <button class="btn btn-primary btn-draw wait" type="button" disabled>
+        <span class="spinner" aria-hidden="true"></span>Drawing…
+      </button>
+
+      <div class="result">
+        <p class="you"><span class="tier grail">Grail</span><span class="odds-chip">1/88</span></p>
+        <h2>Pontia Dolphin Nymph #55</h2>
+        <p class="value">
+          <b>¥2,000</b
+          ><button
+            class="icon-btn verified"
+            type="button"
+            aria-label="Verified draw. Show checks"
+            aria-expanded="false"
+            aria-controls="proof"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg>
+          </button>
+        </p>
+        <ul class="proof" id="proof" hidden>
+          <li>Replayed from ORAO: serial 55 <code>7nQe…V3kd ↗</code></li>
+          <li>Owner is your wallet <code>4Hq7…pX2e</code></li>
+          <li>Indexed <code>slot 531,402,118</code></li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-primary btn-draw" href="draw.html?frame=sealed"
+            >Draw again <span class="price">¥500</span></a
+          >
+          <div class="two">
+            <a class="btn btn-secondary" href="coin.html"
+              ><svg class="icon" aria-hidden="true"><use href="#i-tag" /></svg>Sell</a
+            ><a class="btn btn-secondary" href="#profile"
+              ><svg class="icon" aria-hidden="true"><use href="#i-user" /></svg>Profile</a
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+    <button class="icon-btn replay" type="button" id="replay" aria-label="Replay">↻</button>
+    <script>
+      const sheet = document.getElementById("sheet")
+      const video = sheet.querySelector(".opening")
+      const text = {
+        sealed: ["Waiting for ORAO randomness…", "Your draw is in the queue. Position 1."],
+        reveal: ["Moving your coin from the pack…", "Randomness signed. Checking the result."],
+      }
+      function show(frame) {
+        sheet.dataset.frame = frame
+        const t = text[frame]
+        if (t) document.getElementById("status-text").textContent = t[0]
+        document.getElementById("s2").className = frame === "sealed" ? "now" : "done"
+        document.getElementById("s3").className =
+          frame === "reveal" ? "now" : frame === "final" ? "done" : ""
+      }
+      // Plays the 7 s opening (9:16 on phones, 4:5 above). The real app would hold on the sealed loop until the
+      // receipt settles, then play the opening. Without H.264 or with reduced motion, the stills step through instead.
+      const timers = []
+      function play() {
+        timers.splice(0).forEach(clearTimeout)
+        sheet.dataset.play = ""
+        delete sheet.dataset.video
+        show("sealed")
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+        video.src = matchMedia("(max-width: 767px)").matches
+          ? "media/opening-9x16.mp4"
+          : "media/opening-4x5.mp4"
+        if (!reduce && video.canPlayType("video/mp4; codecs=avc1.42E01E")) {
+          sheet.dataset.video = ""
+          video.currentTime = 0
+          video.play().catch(() => {})
+          timers.push(setTimeout(() => show("reveal"), 2600))
+          video.onended = () => show("final")
+        } else {
+          timers.push(
+            setTimeout(() => show("reveal"), 1800),
+            setTimeout(() => show("final"), 3200),
+          )
+        }
+      }
+      document.getElementById("replay").onclick = play
+      const frame = new URLSearchParams(location.search).get("frame")
+      if (frame) show(frame)
+      else play()
+    </script>
+    <script>
+      // Shared chrome for the LUS-76 mocks: icon sprite, header and the mobile menu copied from the LP header
+      // (luster-finance/lp src/components/lp/header.tsx). `?menu=open` opens the menu.
+      const icons = {
+        globe:
+          '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+        chevron: '<path d="m6 9 6 6 6-6"/>',
+        shield:
+          '<path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+        tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
+        user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+        sliders:
+          '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+        pack: '<rect x="6" y="2.5" width="12" height="19" rx="1.5"/><path d="M6 6h12M6 18h12"/>',
+        close: '<path d="M6 6l12 12M18 6 6 18"/>',
+        arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+        check: '<path d="m5 12 5 5 9-10"/>',
+        external: '<path d="M7 17 17 7M9 7h8v8"/>',
+      }
+      const sprite = document.createElement("div")
+      sprite.hidden = true
+      sprite.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${Object.entries(icons)
+        .map(
+          ([id, d]) =>
+            `<symbol id="i-${id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${d}</symbol>`,
+        )
+        .join("")}</svg>`
+      document.body.prepend(sprite)
+      const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`
+
+      const header = document.querySelector(".site-header")
+      if (header) {
+        const current = header.dataset.current
+        const home = header.dataset.home || "top-a.html"
+        const account = header.dataset.account || "Sign in"
+        const links = [
+          ["Gacha", home],
+          ["Market", "market.html"],
+          ["Profile", "#profile"],
+        ]
+        const nav = (cls) =>
+          links
+            .map(
+              ([name, href]) =>
+                `<a${cls ? ` class="${cls}"` : ""} href="${href}"${name === current ? ' aria-current="page"' : ""}>${name}</a>`,
+            )
+            .join("")
+        const langs = [
+          ["en", "English"],
+          ["ja", "日本語"],
+          ["zh-CN", "简体中文"],
+          ["ko", "한국어"],
+        ]
+          .map(
+            ([l, n], i) =>
+              `<button class="chip" type="button" lang="${l}" aria-pressed="${i === 0}">${n}</button>`,
+          )
+          .join("")
+        const curs = ["USD", "JPY", "EUR", "CNY", "KRW"]
+          .map(
+            (c) => `<button class="chip" type="button" aria-pressed="${c === "JPY"}">${c}</button>`,
+          )
+          .join("")
+        header.dataset.menuOpen = "false"
+        header.innerHTML = `<div class="wrap bar">
+  <a class="brand" href="${home}" aria-label="Luster home"><img class="lockup" src="../../../public/brand/lockup-ink.svg" alt="Luster" width="116" height="26"><img class="mark" src="../../../public/brand/mark-ink.svg" alt="" width="28" height="28"></a>
+  <nav class="desk" aria-label="Main">${nav("")}</nav>
+  <button class="icon-btn globe" type="button" aria-label="Language and currency">${icon("globe")}</button>
+  <a class="btn btn-secondary btn-small account" href="#account">${account}</a>
+  <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
+</div>
+<nav id="mobile-menu" class="mobile-menu" aria-label="Main" aria-hidden="true" data-open="false" inert>
+  ${nav("mobile-menu-link")}
+  <button class="mobile-menu-link prefs-toggle" type="button" aria-expanded="false" aria-controls="menu-prefs" aria-label="Language and currency">${icon("globe")}<span class="sr-only">Language and currency</span>${icon("chevron")}</button>
+  <div class="menu-prefs" id="menu-prefs" hidden><div class="chips">${langs}</div><div class="chips">${curs}</div></div>
+</nav>`
+      }
+
+      // Disclosures: any button with aria-controls and aria-expanded toggles its target.
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("[aria-controls][aria-expanded]:not(.menu-toggle)")
+        if (!button) return
+        const target = document.getElementById(button.getAttribute("aria-controls"))
+        const open = button.getAttribute("aria-expanded") !== "true"
+        button.setAttribute("aria-expanded", String(open))
+        if (target) target.hidden = !open
+      })
+      document.addEventListener("click", (event) => {
+        const chip = event.target.closest(".chips .chip")
+        if (!chip || chip.closest("[data-multi]")) return
+        for (const other of chip.parentElement.querySelectorAll(".chip"))
+          other.setAttribute("aria-pressed", String(other === chip))
+      })
+
+      const toggle = header?.querySelector(".menu-toggle")
+      const menu = header?.querySelector(".mobile-menu")
+      function setMenu(open) {
+        header.dataset.menuOpen = String(open)
+        toggle.setAttribute("aria-expanded", String(open))
+        menu.dataset.open = String(open)
+        menu.inert = !open
+        menu.setAttribute("aria-hidden", String(!open))
+        document.body.style.overflow = open ? "hidden" : ""
+      }
+      if (toggle && menu) {
+        toggle.addEventListener("click", () =>
+          setMenu(toggle.getAttribute("aria-expanded") !== "true"),
+        )
+        document.addEventListener("pointerdown", (event) => {
+          if (
+            toggle.getAttribute("aria-expanded") === "true" &&
+            !menu.contains(event.target) &&
+            !toggle.contains(event.target)
+          )
+            setMenu(false)
+        })
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+            setMenu(false)
+            toggle.focus()
+          }
+        })
+        matchMedia("(min-width: 768px)").addEventListener(
+          "change",
+          (event) => event.matches && setMenu(false),
+        )
+        if (new URLSearchParams(location.search).get("menu") === "open") setMenu(true)
+      }
+      for (const video of document.querySelectorAll("video[autoplay]"))
+        video.addEventListener("playing", () => video.setAttribute("data-playing", ""), {
+          once: true,
+        })
+    </script>
+  </body>
+</html>

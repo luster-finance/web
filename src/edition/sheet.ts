@@ -50,7 +50,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   dialog.addEventListener(
     "keydown",
     (event) => {
-      if (!modal || event.defaultPrevented || event.key !== "Escape") return
+      if (!dialog.open || event.defaultPrevented || event.key !== "Escape") return
       event.preventDefault()
       close()
     },

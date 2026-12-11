@@ -151,12 +151,16 @@ export function bindSortFilter(options: SortFilterOptions) {
       document.addEventListener(
         "keydown",
         (event) => {
-          if (event.key === "Escape" && !phone.matches && dialog.open) {
-            event.preventDefault()
-            close()
-          }
+          if (event.key !== "Escape" || event.defaultPrevented || phone.matches || !dialog.open)
+            return
+          // A desktop popover can lose focus without closing. Keep Escape in its own sheet.
+          const focusedSheet =
+            event.target instanceof Element ? event.target.closest("dialog[open]") : null
+          if (focusedSheet && focusedSheet !== host) return
+          event.preventDefault()
+          close()
         },
-        { signal },
+        { capture: true, signal },
       )
     }
     place()

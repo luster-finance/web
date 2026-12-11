@@ -766,12 +766,6 @@ const activityMessages = {
     "无法获取记录",
     "기록을 불러올 수 없습니다",
   ],
-  "activity.incomplete": [
-    "Some activity may be missing",
-    "一部の履歴を取得できていません",
-    "部分记录可能缺失",
-    "일부 기록이 누락되었을 수 있습니다",
-  ],
 } satisfies Record<string, [string, string, string, string]>
 
 // Dynamic messages originate in the existing DOM views. Preserve the amount/address parameters verbatim.

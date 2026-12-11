@@ -57,6 +57,48 @@ test("the coin sheet keeps Activity filters operable and clears the overlay when
   await expect(filters).toHaveCount(0)
 })
 
+for (const width of [1440, 390]) {
+  test(`Escape closes the Activity filter before the coin sheet at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
+    await page.route("**/api/v3/assets/52", (route) => route.fulfill({ json: indexedMint }))
+    await page.goto("/?coin=52&lang=en")
+    const coin = page.getByRole("dialog", { name: "Nerissa Dolphin Nymph" })
+    await coin.getByRole("tab", { name: "Activity" }).click()
+    const trigger = coin.getByRole("button", { name: "Sort & filter" })
+    await trigger.click()
+    const filters = page.getByRole("dialog", { name: "Sort & filter" })
+    const transfer = filters.getByRole("checkbox", { name: "Transfer" })
+    await transfer.focus()
+    await expect(transfer).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(filters).toBeHidden()
+    await expect(coin).toBeVisible({ timeout: 5_000 })
+    await expect(trigger).toBeFocused()
+    await trigger.click({ trial: true, timeout: 3_000 })
+    await page.keyboard.press("Escape")
+    await expect(coin).toBeHidden()
+  })
+}
+
+test("shows the available activity rows when the index has a partial history", async ({ page }) => {
+  await page.route("**/api/v3/assets/52", (route) =>
+    route.fulfill({
+      json: {
+        ...indexedMint,
+        index: { ...indexedMint.index, backlog: 7, historyError: "RPC rate limit (429)" },
+      },
+    }),
+  )
+  await page.goto("/coins/52?lang=en")
+  await page.getByRole("tab", { name: "Activity" }).click()
+  const panel = page.getByRole("tabpanel")
+  await expect(panel.getByRole("row").filter({ hasText: "Mint" })).toBeVisible()
+  await expect(panel.getByText("Some activity may be missing")).toHaveCount(0, { timeout: 3_000 })
+  await expect(panel.getByRole("button", { name: "Retry" })).toHaveCount(0)
+})
+
 test("distinguishes an index error from an empty history and retries in Activity", async ({
   page,
 }) => {
@@ -127,6 +169,46 @@ test.describe("isolated Activity design review", () => {
     await page.goto("/coins/55?activity=1&lang=en")
     const you = rows.getByRole("link", { name: /^You/ })
     await expect(you).toHaveAttribute("title", "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx")
+  })
+
+  test("emphasizes mobile prices, identifies one-way parties and centers empty history", async ({
+    page,
+  }) => {
+    for (const width of [360, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const lang of ["en", "ja"]) {
+        const ja = lang === "ja"
+        await page.goto(`/coins/53?activity=1&lang=${lang}`)
+        const rows = page.getByRole("rowgroup").getByRole("row")
+        const price = rows.getByText("9.875 SOL")
+        await expect(price).toBeVisible()
+        const weight = await price.evaluate((node) => Number(getComputedStyle(node).fontWeight))
+        if (width < 640) {
+          expect(weight).toBeGreaterThanOrEqual(500)
+          const from = ja ? "送り元" : "From"
+          await expect(rows.filter({ hasText: ja ? "焼却" : "Burn" }).getByText(from)).toBeVisible()
+          await expect(
+            rows.filter({ hasText: ja ? "出品" : "Listing" }).getByText(from),
+          ).toBeVisible()
+          const mint = rows.filter({ hasText: ja ? "発行" : "Mint" })
+          await expect(mint.getByText(ja ? "宛先" : "To", { exact: true })).toBeVisible()
+        } else {
+          expect(weight).toBe(400)
+        }
+
+        await page.goto(`/coins/57?activity=1&lang=${lang}`)
+        const empty = page.getByText(ja ? "まだ履歴はありません" : "No activity yet")
+        await expect(empty).toBeVisible()
+        const deviation = await empty.evaluate((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const text = range.getBoundingClientRect()
+          const card = node.closest('[role="status"]')?.getBoundingClientRect()
+          return card && Math.abs(text.left + text.width / 2 - (card.left + card.width / 2))
+        })
+        expect(deviation).toBeLessThan(2)
+      }
+    }
   })
 
   test("applies multiple activity kinds and oldest order only on confirmation", async ({

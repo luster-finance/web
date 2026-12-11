@@ -76,7 +76,14 @@ function eventRow(event: ActivityEvent, pool: string, me?: string) {
     h(
       "div",
       { className: "coin-activity-parties", role: "presentation" },
-      h("span", { role: "cell" }, event.from ? party(event.from) : empty()),
+      h(
+        "span",
+        { role: "cell" },
+        event.from &&
+          !event.to &&
+          h("span", { className: "coin-activity-mobile-label" }, "activity.from"),
+        event.from ? party(event.from) : empty(),
+      ),
       h(
         "span",
         { role: "cell" },
@@ -111,7 +118,12 @@ function eventRow(event: ActivityEvent, pool: string, me?: string) {
 function stateMessage(text: string, retry?: () => void) {
   return h(
     "div",
-    { className: "coin-activity coin-activity-state", role: retry ? "alert" : "status" },
+    {
+      className:
+        "coin-activity coin-activity-state" +
+        (text === "activity.empty" ? " coin-activity-empty" : ""),
+      role: retry ? "alert" : "status",
+    },
     h("p", {}, text),
     retry &&
       h(
@@ -219,13 +231,7 @@ export function coinActivity({
     ),
   )
   const ledger = h("div", { className: "coin-activity-ledger" })
-  const root = h(
-    "div",
-    { className: "coin-activity-results" },
-    trigger,
-    ledger,
-    incomplete && h("p", { className: "fine" }, "activity.incomplete"),
-  )
+  const root = h("div", { className: "coin-activity-results" }, trigger, ledger)
   const matches = (selected: ActivityKind[]) =>
     selected.length ? all.filter((event) => selected.includes(event.kind)) : all
   const draftKinds = () => kindInputs.filter(({ input }) => input.checked).map(({ kind }) => kind)

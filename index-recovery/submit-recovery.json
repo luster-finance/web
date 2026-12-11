@@ -1,0 +1,36 @@
+[
+  {
+    "name": "first successful scheduled run",
+    "utc": "2026-12-11T07:36:21.883Z",
+    "slot": 1000,
+    "indexedAt": 1796974581054,
+    "stock": 100,
+    "failed": false,
+    "running": false
+  },
+  {
+    "name": "scheduled run rejected",
+    "utc": "2026-12-11T07:36:21.919Z",
+    "slot": 1000,
+    "indexedAt": 1796974581054,
+    "stock": 100,
+    "failed": true,
+    "running": false
+  },
+  {
+    "name": "recovered scheduled run and same open page",
+    "utc": "2026-12-11T07:36:33.311Z",
+    "slot": 1010,
+    "indexedAt": 1796974581922,
+    "stock": 99,
+    "failed": false,
+    "running": false
+  },
+  {
+    "browser": "WebKit",
+    "refreshPosts": 0,
+    "initialOdds": "1/100",
+    "recoveredOdds": "1/99",
+    "movedSerial": 7
+  }
+]

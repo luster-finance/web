@@ -1,0 +1,67 @@
+[
+  {
+    "path": "/",
+    "engine": "chromium",
+    "utc": "2026-12-11T07:37:04.351Z",
+    "errors": [],
+    "reads": [
+      {
+        "status": 200,
+        "ray": "a682d26e8901ec18-NRT",
+        "slot": 531816819,
+        "indexedAt": 1796971410792,
+        "ageMs": 3214262,
+        "stock": 97,
+        "run": false,
+        "lastErrorAt": 1796974298020,
+        "errors": [
+          "429",
+          "403"
+        ]
+      }
+    ],
+    "posts": [],
+    "label": "Index delayed, read 54 min ago"
+  },
+  {
+    "path": "/market",
+    "engine": "chromium",
+    "utc": "2026-12-11T07:37:06.147Z",
+    "errors": [],
+    "reads": [
+      {
+        "status": 200,
+        "ray": "a682d27a29dca0e3-NRT",
+        "slot": 531816819,
+        "indexedAt": 1796971410792,
+        "ageMs": 3216120,
+        "stock": 97,
+        "run": false,
+        "lastErrorAt": 1796974298020,
+        "errors": [
+          "429",
+          "403"
+        ]
+      }
+    ],
+    "posts": [],
+    "label": "Index delayed, read 54 min ago",
+    "odds": "Last indexed odds: 1/97"
+  },
+  {
+    "path": "/coins/10",
+    "engine": "chromium",
+    "utc": "2026-12-11T07:37:07.796Z",
+    "errors": [],
+    "reads": [],
+    "posts": []
+  },
+  {
+    "path": "/profile",
+    "engine": "chromium",
+    "utc": "2026-12-11T07:37:09.326Z",
+    "errors": [],
+    "reads": [],
+    "posts": []
+  }
+]

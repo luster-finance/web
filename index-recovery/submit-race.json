@@ -1,0 +1,9 @@
+{
+  "id": "submit",
+  "engine": "webkit",
+  "viewport": "390x700",
+  "twoBalanceReads": 2,
+  "sameButtonAfterDuplicateBalance": true,
+  "approvalAfterFirstClick": true,
+  "approvalAfterRetry": true
+}

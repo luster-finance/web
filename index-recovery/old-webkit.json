@@ -1,0 +1,93 @@
+[
+  {
+    "path": "/",
+    "engine": "webkit",
+    "utc": "2026-12-11T07:23:14.978Z",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 502 ()"
+    ],
+    "reads": [
+      {
+        "status": 200,
+        "ray": "a682be319bb22639-NRT",
+        "slot": 531816819,
+        "indexedAt": 1796971410792,
+        "ageMs": 2385320,
+        "stock": 97,
+        "run": false,
+        "lastErrorAt": 1796973781645,
+        "errors": [
+          "429",
+          "403"
+        ]
+      }
+    ],
+    "posts": [
+      {
+        "status": 502,
+        "code": "upstream",
+        "skipped": false,
+        "ray": "a682be341c022639-NRT",
+        "errors": [
+          "429",
+          "403"
+        ]
+      }
+    ],
+    "label": "Index delayed, read 40 min ago"
+  },
+  {
+    "path": "/market",
+    "engine": "webkit",
+    "utc": "2026-12-11T07:23:25.006Z",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 502 ()"
+    ],
+    "reads": [
+      {
+        "status": 200,
+        "ray": "a682be6ddd84e366-NRT",
+        "slot": 531816819,
+        "indexedAt": 1796971410792,
+        "ageMs": 2394950,
+        "stock": 97,
+        "run": false,
+        "lastErrorAt": 1796973796798,
+        "errors": [
+          "429",
+          "403"
+        ]
+      }
+    ],
+    "posts": [
+      {
+        "status": 502,
+        "code": "upstream",
+        "skipped": false,
+        "ray": "a682be6f1e07e366-NRT",
+        "errors": [
+          "429",
+          "403"
+        ]
+      }
+    ],
+    "label": "Index delayed, read 40 min ago",
+    "odds": "Last indexed odds: 1/97"
+  },
+  {
+    "path": "/coins/10",
+    "engine": "webkit",
+    "utc": "2026-12-11T07:23:34.293Z",
+    "errors": [],
+    "reads": [],
+    "posts": []
+  },
+  {
+    "path": "/profile",
+    "engine": "webkit",
+    "utc": "2026-12-11T07:23:36.150Z",
+    "errors": [],
+    "reads": [],
+    "posts": []
+  }
+]

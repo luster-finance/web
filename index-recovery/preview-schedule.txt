@@ -1,0 +1,8 @@
+Trigger changes (remote → local):
+ {
+   crons: [
++    "* * * * *"
+   ]
+ }
+
+--dry-run: exiting now.

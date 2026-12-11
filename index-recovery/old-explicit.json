@@ -1,0 +1,53 @@
+[
+  {
+    "utc": "2026-12-11T07:25:30.498594+00:00",
+    "path": "/api/v3/inventory?limit=1",
+    "method": "GET",
+    "status": 200,
+    "slot": 531816819,
+    "indexedAt": 1796971410792,
+    "running": false,
+    "lastErrorAt": 1796973907378,
+    "stock": 97,
+    "code": null,
+    "result": {},
+    "errors": [
+      "429",
+      "403"
+    ]
+  },
+  {
+    "utc": "2026-12-11T07:25:39.061800+00:00",
+    "path": "/api/v3/refresh",
+    "method": "POST",
+    "status": 502,
+    "slot": 531816819,
+    "indexedAt": 1796971410792,
+    "running": false,
+    "lastErrorAt": 1796973930715,
+    "stock": null,
+    "code": "upstream",
+    "result": {},
+    "errors": [
+      "429",
+      "403"
+    ]
+  },
+  {
+    "utc": "2026-12-11T07:25:39.934881+00:00",
+    "path": "/api/v3/inventory?limit=1",
+    "method": "GET",
+    "status": 200,
+    "slot": 531816819,
+    "indexedAt": 1796971410792,
+    "running": false,
+    "lastErrorAt": 1796973930715,
+    "stock": 97,
+    "code": null,
+    "result": {},
+    "errors": [
+      "429",
+      "403"
+    ]
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "id": "base",
+  "engine": "webkit",
+  "viewport": "390x700",
+  "twoBalanceReads": 2,
+  "sameButtonAfterDuplicateBalance": false,
+  "approvalAfterFirstClick": false,
+  "approvalAfterRetry": true
+}

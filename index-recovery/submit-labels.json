@@ -1,0 +1,18 @@
+[
+  {
+    "size": [
+      1440,
+      900
+    ],
+    "label": "Index delayed, read 54 min ago",
+    "title": "Owners read at slot 531,816,819, 54 min ago · history 7 transactions behind · history paused (public RPC rate limit) · last run failed (public RPC rate limit)"
+  },
+  {
+    "size": [
+      390,
+      844
+    ],
+    "label": "Index delayed, read 54 min ago",
+    "title": "Owners read at slot 531,816,819, 54 min ago · history 7 transactions behind · history paused (public RPC rate limit) · last run failed (public RPC rate limit)"
+  }
+]

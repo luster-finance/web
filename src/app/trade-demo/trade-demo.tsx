@@ -70,6 +70,9 @@ function save(book: Book) {
   return unsaved === null
 }
 export function TradeDemo({ locale }: { locale: Locale }) {
+  // Oxc 0.156 replaces the chart's BigInt literal with undefined when compiled.
+  "use no memo"
+
   const t = (s: string) => message(s, locale)
   const value = useSyncExternalStore(subscribe, snapshot, () => null)
   const ready = value !== null

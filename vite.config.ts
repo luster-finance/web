@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     clientErrorMaps(release),
-    vinext(),
+    vinext({ react: { compiler: true } }),
     cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } }),
   ],
 }))

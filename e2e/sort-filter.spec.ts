@@ -161,17 +161,21 @@ for (const { reducedMotion, exit, frame } of [
       mobile && reducedMotion === "no-preference" ? "matrix(1, 0, 0, 1, 0, 0)" : "none",
     )
     const scroll = await page.evaluate(() => scrollY)
-    await settings.evaluate((dialog, frame) => {
-      // Hold a particular frame so the real tap can land during the short exit even on busy CI.
-      const observer = new MutationObserver(() => {
-        if (!dialog.hasAttribute("data-closing")) return
-        for (const animation of dialog.getAnimations({ subtree: true })) {
-          animation.pause()
-          animation.currentTime = frame
-        }
-        observer.disconnect()
-      })
-      observer.observe(dialog, { attributeFilter: ["data-closing"] })
+    const holdExit = (at: number) =>
+      settings.evaluate((dialog, frame) => {
+        // Hold a particular frame so the real tap can land during the short exit even on busy CI.
+        const observer = new MutationObserver(() => {
+          if (!dialog.hasAttribute("data-closing")) return
+          for (const animation of dialog.getAnimations({ subtree: true })) {
+            animation.pause()
+            animation.currentTime = frame
+          }
+          observer.disconnect()
+        })
+        observer.observe(dialog, { attributeFilter: ["data-closing"] })
+      }, at)
+    await holdExit(frame)
+    await settings.evaluate((dialog) => {
       function sample(event: MouseEvent, stage: string) {
         if (event.detail === 0) return
         dialog.setAttribute(
@@ -185,7 +189,7 @@ for (const { reducedMotion, exit, frame } of [
       }
       window.addEventListener("click", (event) => sample(event, "before"), { capture: true })
       window.addEventListener("click", (event) => sample(event, "after"))
-    }, frame)
+    })
     if (exit === "Escape") await page.keyboard.press("Escape")
     else if (mobile) await close.tap()
     else await close.click()
@@ -219,7 +223,17 @@ for (const { reducedMotion, exit, frame } of [
       )
       await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
     }
-    if (mobile) await close.tap()
+    if (exit === "Escape") {
+      await holdExit(frame)
+      await page.keyboard.press("Escape")
+      await expect(settings).toHaveAttribute("data-closing", "")
+      await page.keyboard.press("Escape")
+      await expect(settings).toBeVisible()
+      await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
+      await settings.evaluate((dialog) => {
+        for (const animation of dialog.getAnimations({ subtree: true })) animation.play()
+      })
+    } else if (mobile) await close.tap()
     else await close.click()
     await expect(settings).toBeHidden()
     await expect(trigger).toBeFocused()

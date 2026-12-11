@@ -190,6 +190,39 @@ test("physical JSON and image routes resolve against an isolated built Worker", 
   }
 })
 
+test("If-None-Match treats quoted tags as whole values", async ({ request }) => {
+  const worker = await startCatalogFixture("healthy")
+  try {
+    for (const path of [
+      `/metadata/${syntheticAsset}`,
+      imagePath("mainnet", sha256(syntheticMedia["1024"])),
+    ]) {
+      const url = worker.origin + path
+      const current = await request.get(url)
+      expect(current.status()).toBe(200)
+      const etag = current.headers().etag
+      const bytes = await current.body()
+      const cases = [
+        { value: '"a,*,b"', status: 200 },
+        { value: '"other", *', status: 200 },
+        { value: "W/*", status: 200 },
+        { value: '"other,tag", "different"', status: 200 },
+        { value: "*", status: 304 },
+        { value: `"other,tag",\t${etag}`, status: 304 },
+        { value: `"other,tag", , W/${etag},`, status: 304 },
+      ]
+      for (const { value, status } of cases) {
+        const result = await request.get(url, { headers: { "If-None-Match": value } })
+        expect(result.status(), `${path} with ${value}`).toBe(status)
+        expect(result.headers().etag).toBe(etag)
+        expect(await result.body()).toEqual(status === 304 ? Buffer.alloc(0) : bytes)
+      }
+    }
+  } finally {
+    await worker.close()
+  }
+})
+
 test("a photo-only correction revalidates Core JSON and preserves old image URLs", async ({
   request,
 }) => {

@@ -82,6 +82,21 @@ function physicalJson(coin: PhysicalRecord, origin: string, network: CatalogNetw
   }
 }
 
+function matchesIfNoneMatch(value: string | null, etag: string) {
+  if (!value) return false
+  if (value === "*") return true
+
+  // RFC 9110 permits commas inside opaque tags and empty elements between tags.
+  const element = /[ \t]*(?:(?:W\/)?("[\x21\x23-\x7E\x80-\xFF]*")[ \t]*)?(?:,|$)/y
+  let matches = false
+  while (element.lastIndex < value.length) {
+    const next = element.exec(value)
+    if (!next) return false
+    if (next[1] === etag) matches = true
+  }
+  return matches
+}
+
 function validatedResponse(
   request: Request,
   body: BodyInit | null,
@@ -89,13 +104,7 @@ function validatedResponse(
   cacheControl: string,
   contentType: string,
 ) {
-  const matches = request.headers
-    .get("If-None-Match")
-    ?.split(",")
-    .some((value) => {
-      const tag = value.trim().replace(/^W\//, "")
-      return tag === "*" || tag === etag
-    })
+  const matches = matchesIfNoneMatch(request.headers.get("If-None-Match"), etag)
   return respond(request, matches ? null : body, {
     status: matches ? 304 : 200,
     headers: { "Cache-Control": cacheControl, ETag: etag, "Content-Type": contentType },

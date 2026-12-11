@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers"
 
 import { ticketPriceJpy } from "../worker/quote"
+import { CoinGrid } from "./coin-grid"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
@@ -19,69 +20,92 @@ export async function MarketPage() {
   } catch {
     /* Pay config explains an invalid ticket. */
   }
-  const designs = odds.tiers.flatMap((tier) => tier.designs.map((design) => ({ design, tier })))
   return (
     <div className="market">
-      <section className="ticker" {...attrs({ "aria-label": "Recent pulls" })}>
-        <p className="ticker-label">
-          <i aria-hidden="true" />
-          {copy("Recent pulls")}
-        </p>
-        <ul id="m-recent" className="pulls">
-          {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} className="pull sk" />
-          ))}
-        </ul>
-      </section>
       <div className="market-grid">
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">
-            <img
-              className="stage-coin"
-              src="/inventory/v3/images/owl.webp"
-              srcSet="/images/coins/owl-376.webp 376w, /images/coins/owl-480.webp 480w, /inventory/v3/images/owl.webp 600w"
-              sizes="188px"
-              {...attrs({ alt: "Illustrative photo of the fictional Owl coin" })}
-              width="600"
-              height="600"
-              fetchPriority="high"
-            />
+            <img src="/gacha/pack.webp" alt="" width="800" height="1067" fetchPriority="high" />
+            <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
+              <source
+                media="(prefers-reduced-motion: no-preference)"
+                src="/gacha/idle-loop-4x5.mp4"
+                type="video/mp4"
+              />
+            </video>
           </div>
-          <div className="machine-head">
+          <h1 id="machine-title">{copy("Demo Edition")}</h1>
+          <dl className="gacha-stats">
             <div>
-              <h1 id="machine-title">{copy("Coin gacha")}</h1>
-              <p id="m-left" className="sk">
-                {copy("100 of 100 coins left")}
-              </p>
+              <dt>{copy("Per draw")}</dt>
+              <dd id="m-price">{copy("Free")}</dd>
             </div>
-            <p className="ev">
-              <b id="m-ev" className="sk" />
-              <span>{copy("expected per draw")}</span>
-            </p>
+            <div>
+              <dt>{copy("Left")}</dt>
+              <dd id="m-left">—</dd>
+              <dd className="stock-meter" aria-hidden="true" />
+            </div>
+            <div>
+              <dt>{copy("Expected")}</dt>
+              <dd id="m-ev">—</dd>
+            </div>
+          </dl>
+          <div className="action-row">
+            {" "}
+            <div id="m-action" className="action">
+              <span className="sk sk-button" />
+              <div className="status" />
+            </div>
+            <button
+              id="m-how"
+              className="fair-button"
+              {...attrs({ "aria-label": "How a draw is decided" })}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z" />
+                <path d="m8.5 11.5 2.5 2.5 4.5-5" />
+              </svg>
+            </button>
           </div>
-          <fieldset className="tickets">
-            <legend className="sr-only">{copy("Ticket")}</legend>
+          <div className="ticket-choice">
             <label>
-              <input type="radio" name="ticket" value="free" defaultChecked />
-              <b>{copy("Free")}</b>
-              <small>{copy("Devnet test SOL")}</small>
+              <input id="free" type="checkbox" role="switch" defaultChecked />
+              <span className="switch-track" />
+              {copy("Free on Devnet")}
             </label>
-            <label>
-              <input type="radio" name="ticket" value="token" />
-              <b id="ticket-price">{ticket === null ? "—" : price(ticket)}</b>
-              <small>{copy("Any Solana token")}</small>
-            </label>
-          </fieldset>
-          <div id="m-action" className="action">
-            <span className="sk sk-button" />
-            <div className="status" />
+            <span className="fine">
+              {copy("Ticket")} <b id="ticket-price">{ticket === null ? "—" : price(ticket)}</b>
+            </span>
           </div>
-          <section className="odds" aria-labelledby="odds-title">
-            <h2 id="odds-title">{copy("Drop rates")}</h2>
+          <details className="odds">
+            <summary {...attrs({ "aria-label": "Drop rates" })}>
+              {odds.tiers.map((tier) => (
+                <span
+                  className="tier-label"
+                  key={tier.id}
+                  data-tier={tier.id}
+                  data-legend={tier.id}
+                >
+                  —
+                </span>
+              ))}
+              <span className="odds-chevron" aria-hidden="true" />
+              <span className="odd-meter" aria-hidden="true">
+                {odds.tiers.map((t) => (
+                  <i data-share={t.id} data-tier={t.id} key={t.id} />
+                ))}
+              </span>
+            </summary>
             <ul>
               {odds.tiers.map((tier) => (
                 <li key={tier.id} data-rate={tier.id} data-tier={tier.id}>
-                  <span className="tier-label">{tier.name}</span>
+                  <span className="tier-label">{copy(tier.name)}</span>
                   <span className="rate-range">
                     {price(tier.minJpy)}
                     {tier.minJpy !== tier.maxJpy && <>–{price(tier.maxJpy)}</>}
@@ -89,64 +113,44 @@ export async function MarketPage() {
                   <span className="rate-bar" aria-hidden="true">
                     <i />
                   </span>
-                  <b className="sk">10.0%</b>
+                  <b>—</b>
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
           <p className="machine-foot">
-            <button type="button" className="link-button" id="m-how">
-              {copy("How a draw is decided")}
+            <button type="button" className="link-button" id="m-guide">
+              {copy("How Luster works")}
             </button>
+
             <span id="m-fresh" className="fresh" role="status" />
           </p>
         </section>
         <section className="pool" aria-labelledby="pool-title">
-          <div className="pool-head">
-            <div>
-              <h2 id="pool-title">{copy("Prize pool")}</h2>
-              <p>{copy("Prize values are for demo purposes")}</p>
-            </div>
-            <a
-              className="btn btn-secondary small"
-              data-locale-path="/trade-demo"
-              href={"/trade-demo?lang=" + display.locale}
-            >
-              {copy("Try a demo trade")}
-            </a>
-          </div>
-          <ul className="prizes">
-            {designs.map(({ design, tier }) => (
-              <li key={design.id}>
-                <button
-                  type="button"
-                  className="prize"
-                  data-design={design.id}
-                  data-tier={design.tier}
-                >
-                  <span className="tier-label">{tier.name}</span>
-                  <span className="prize-img">
-                    <img
-                      src={`/inventory/v3/images/${design.image}`}
-                      srcSet={`/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`}
-                      sizes="(max-width: 767px) 34vw, 140px"
-                      alt=""
-                      width="320"
-                      height="320"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </span>
-                  <span className="prize-name">{design.name}</span>
-                  <span className="prize-row">
-                    <span className="prize-left sk">{copy("10 of 10 left")}</span>
-                    <b>{price(design.valueJpy, true)}</b>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <h2 className="sr-only" id="pool-title">
+            {copy("Prize pool")}
+          </h2>
+          <section className="ticker" {...attrs({ "aria-label": "Recent pulls" })}>
+            <p className="ticker-label">
+              <i aria-hidden="true" />
+              {copy("Recent pulls")}
+            </p>
+            <ul id="m-recent" className="pulls">
+              {Array.from({ length: 6 }, (_, i) => (
+                <li key={i} className="pull sk" />
+              ))}
+            </ul>
+          </section>
+          <CoinGrid display={display} />
+          <p className="fine">{copy("Prize values are for demo purposes")}</p>
         </section>
+      </div>
+      <div className="draw-bar" id="draw-bar" hidden>
+        <img src="/gacha/pack.webp" width="40" height="54" alt="" />
+        <b>{copy("Demo Edition")}</b>
+        <button type="button" className="btn btn-primary" disabled>
+          {copy("Loading…")}
+        </button>
       </div>
     </div>
   )

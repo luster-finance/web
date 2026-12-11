@@ -5,7 +5,7 @@ import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { Switcher } from "./i18n/switcher"
 import { LiveControls } from "./live-controls"
-import { pages, type PagePath } from "./routes"
+import { pages, pageFor, type PagePath } from "./routes"
 
 // Header, footer and the client entry shared by Market, Profile and the 404 page. Every slot the browser fills
 // later (account button, prices, counts, lists) is rendered here or in the page at its final size, so nothing moves.
@@ -39,7 +39,19 @@ export async function Site({ path, children }: { path: PagePath | null; children
               aria-hidden="true"
             />
           </a>
-          <nav {...attrs({ "aria-label": "Main" })}>
+          <button
+            id="menu-toggle"
+            className="menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="main-navigation"
+            {...attrs({ "aria-label": "Menu" })}
+          >
+            <i />
+            <i />
+            <i />
+          </button>
+          <nav id="main-navigation" {...attrs({ "aria-label": "Main" })}>
             {Object.entries(pages).map(([href, page]) => (
               <a
                 key={href}
@@ -50,6 +62,7 @@ export async function Site({ path, children }: { path: PagePath | null; children
                 {copy(page.name)}
               </a>
             ))}
+            <div id="menu-pref-slot" />
           </nav>
           <span
             className="network"
@@ -85,8 +98,16 @@ export async function Site({ path, children }: { path: PagePath | null; children
         </div>
         <p>© Luster Finance</p>
       </footer>
-      <AnalyticsScreen screen={path === "/" ? "market" : path === "/profile" ? "profile" : null} />
-      <LiveControls page={path ? pages[path].id : null} />
+      <AnalyticsScreen
+        screen={
+          path === "/" || path === "/market" || path?.startsWith("/coins/")
+            ? "market"
+            : path === "/profile"
+              ? "profile"
+              : null
+        }
+      />
+      <LiveControls page={path ? pageFor(path).id : null} />
     </div>
   )
 }

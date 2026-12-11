@@ -99,10 +99,10 @@ for (const width of [1440, 390, 360]) {
     await expect(page).toHaveURL(/\/profile\?lang=ko/)
     await expect(page.locator("#p-coins")).toContainText(message("Sign in to see your coins", "ko"))
     await expect(page.locator("body")).not.toContainText("Noor")
-    await page.goto(displayURL + "/?lang=ja")
+    await page.goto(displayURL + "/market?lang=ja")
     const entry = page.getByRole("link", { name: message("Try a demo trade", "ja") })
     await page.evaluate(() => document.fonts.ready)
-    for (const label of [page.locator("#pool-title"), entry]) {
+    for (const label of [page.locator("main h1"), entry]) {
       expect(
         await label.evaluate((el) => {
           const text = document.createRange()

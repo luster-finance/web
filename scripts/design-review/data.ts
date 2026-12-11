@@ -1,0 +1,23 @@
+// Isolated UI fixtures. Vite includes this module only in design-review builds.
+import { recordedDraw } from "../../src/gacha/recorded-draw"
+import { assets } from "../../src/inventory/v3"
+
+export const fixtureWallet = "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx"
+export const sample = { ...recordedDraw, owner: fixtureWallet, poolBefore: 100 }
+export const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+export const available = assets.map((c) => c.serial).filter((n) => n !== sample.serial)
+export const states = [
+  ["残高あり / Funded", "/?review=funded"],
+  ["残高なし / Empty", "/?review=empty"],
+  ["入金・コピー / Deposit", "/?review=deposit"],
+  ["着金を試す / Simulate arrival", "/?review=arrival"],
+  ["抽選承認 / Approval", "/?review=approval"],
+  ["開封前 / Sealed", "/?review=sealed"],
+  ["開封動画 / Opening", "/?review=opening"],
+  ["受領・Draw again / Result", "/?review=result"],
+  ["Profileの履歴 / History", "/profile?review=history"],
+  ["有料シート / Ticket", "/?review=ticket"],
+  ["Market", "/market?review=funded"],
+  ["単品 / Coin", "/coins/10?review=funded"],
+  ["ログイン前 / Signed out", "/?review=guest"],
+] as const

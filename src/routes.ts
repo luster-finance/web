@@ -1,16 +1,21 @@
 import { message } from "./i18n/messages"
 import { locales, type Locale } from "./i18n/preferences"
-import { ORIGIN, SIZE } from "./inventory/v3"
+import { asset, coinPath, ORIGIN, SIZE } from "./inventory/v3"
 
-// The site has two pages. Every earlier address answers with a permanent redirect to one of them.
-export type PageId = "market" | "profile"
+export type PageId = "gacha" | "market" | "profile" | "coin"
 export const pages = {
   "/": {
-    id: "market",
-    name: "Market",
+    id: "gacha",
+    name: "Gacha",
     title: "Coin gacha on Solana Devnet · Luster",
     description:
       "Draw one of 100 pre-minted fictional coins on Solana Devnet. Free with test SOL, or pay a ¥500 ticket with any Solana token at the live CoinGecko rate.",
+  },
+  "/market": {
+    id: "market",
+    name: "Market",
+    title: "Market · Luster Devnet",
+    description: "Browse individual Demo Edition coins and their pool status.",
   },
   "/profile": {
     id: "profile",
@@ -22,13 +27,23 @@ export const pages = {
   string,
   { id: PageId; name: string; title: string; description: string }
 >
-export type PagePath = keyof typeof pages
+export type PagePath = keyof typeof pages | `/coins/${number}`
+export function pageFor(path: PagePath) {
+  if (path === "/" || path === "/market" || path === "/profile") return pages[path]
+  const coin = asset(Number(path.slice(7)))
+  return {
+    id: "coin" as const,
+    name: coin.name,
+    title: coin.name + " · Luster",
+    description: "Demo Edition",
+  }
+}
 
 const toMarket = new Set(["/draw", "/coins", "/activity", "/shop", "/demo"])
 
 /**
  * Where a retired address now lives, or null for a current page or an unknown path. Trailing slashes are ignored.
- * `/coins/NN` is the `external_url` of the published coin metadata, so it opens that coin's sheet on Market.
+ * `/coins/NN` is the `external_url` of the published coin metadata, so it stays on the individual coin's canonical page.
  */
 export function redirectTarget(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, "") || "/"
@@ -38,14 +53,15 @@ export function redirectTarget(pathname: string): string | null {
   const serial = /^\/coins\/(\d{1,3})$/.exec(path)?.[1]
   if (serial) {
     const n = Number(serial)
-    return n >= 1 && n <= SIZE ? `/?coin=${String(n).padStart(2, "0")}` : "/"
+    if (n < 1 || n > SIZE) return "/"
+    return path === coinPath(n) ? null : coinPath(n)
   }
   return null
 }
 
 const image = ORIGIN + "/images/devnet-social.jpg"
 export function metadataFor(path: PagePath | null, locale: Locale = "en") {
-  const page = path ? pages[path] : null
+  const page = path ? pageFor(path) : null
   const title = message(page?.title ?? "Page not found · Luster Devnet", locale)
   const description = message(
     page?.description ?? "This page does not exist on the Luster Devnet demo.",

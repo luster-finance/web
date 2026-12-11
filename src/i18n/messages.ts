@@ -1,5 +1,109 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
+  Filters: ["絞り込み", "筛选", "필터"],
+  "Free on Devnet": ["Devnetで無料", "Devnet 免费", "Devnet 무료"],
+  "0.01 SOL to draw": [
+    "抽選に必要な残高は0.01 SOLです",
+    "抽取需要 0.01 SOL",
+    "뽑기에 0.01 SOL이 필요합니다",
+  ],
+  "Add your own SOL, then draw. Randomness picks your coin.": [
+    "自分のSOLを入金して引きましょう。当たるコインは乱数で決まります。",
+    "存入自己的 SOL，然后抽取。随机数决定你获得哪枚硬币。",
+    "자신의 SOL을 입금한 후 뽑으세요. 받을 코인은 무작위로 정해집니다.",
+  ],
+  "You received {1} in this draw.": [
+    "この抽選で{1}を受け取りました。",
+    "你在这次抽取中收到了{1}。",
+    "이번 뽑기에서 {1}을(를) 받았습니다.",
+  ],
+  "Received by your wallet {1}": [
+    "受領時のウォレット {1}",
+    "收取时的钱包 {1}",
+    "수령 당시 지갑 {1}",
+  ],
+  "Selection replayed from ORAO: #{1}": [
+    "ORAOの乱数で再計算した結果：#{1}",
+    "ORAO 随机数复算结果：#{1}",
+    "ORAO 난수로 다시 계산한 결과: #{1}",
+  ],
+  "Transfer indexed at slot {1}": [
+    "移転を確認したスロット {1}",
+    "已记录转移的时隙 {1}",
+    "이전 기록 슬롯 {1}",
+  ],
+  "Last indexed odds: {1}": ["前回取得時の確率 {1}", "上次索引概率 {1}", "마지막 집계 확률 {1}"],
+  "Draw odds: {1}": ["当選確率 {1}", "抽取概率 {1}", "당첨 확률 {1}"],
+  "Pick a pack.": ["パックを選びましょう。", "选择一个卡包。", "팩을 고르세요."],
+  Step: ["ステップ", "步骤", "단계"],
+  "{1} of 100 coins left": ["残り{1}/100枚", "剩余 {1}/100 枚", "남은 코인 {1}/100개"],
+  "Draw again · Free": ["もう一度引く · 無料", "再抽一次 · 免费", "다시 뽑기 · 무료"],
+  "Draw one coin · Free": ["1枚引く · 無料", "抽取一枚 · 免费", "코인 뽑기 · 무료"],
+  "{1} arrived": ["{1}の着金を確認しました", "已到账 {1}", "{1} 입금 확인"],
+
+  Draw: ["引く", "抽取", "뽑기"],
+  Expected: ["期待値", "期望值", "기댓값"],
+  Sort: ["並び替え", "排序", "정렬"],
+  "Highest demo value": ["参考額が高い順", "参考价值从高到低", "참고 가치 높은 순"],
+  "Lowest demo value": ["参考額が低い順", "参考价值从低到高", "참고 가치 낮은 순"],
+  "Coin number": ["個体番号順", "硬币编号", "코인 번호순"],
+  "Per draw": ["1回あたり", "每次抽取", "1회당"],
+  Left: ["残り", "剩余", "남은 수량"],
+  "Demo Edition": ["デモエディション", "演示版", "데모 에디션"],
+  "All coins": ["すべて", "全部", "전체"],
+  "In gacha": ["ガチャ内", "奖池中", "뽑기 풀"],
+  "Devnet fees only": ["Devnet手数料のみ", "仅需 Devnet 手续费", "Devnet 수수료만"],
+  "No matching coins": [
+    "該当するコインはありません",
+    "没有符合条件的硬币",
+    "조건에 맞는 코인이 없습니다",
+  ],
+  Gacha: ["ガチャ", "扭蛋", "뽑기"],
+  Menu: ["メニュー", "菜单", "메뉴"],
+  "Add SOL": ["SOLを入金", "存入 SOL", "SOL 입금"],
+  "Add SOL to draw": ["SOLを入金して引く", "存入 SOL 后抽取", "SOL 입금 후 뽑기"],
+  "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
+  "Select and copy the address": [
+    "アドレスを選択してコピー",
+    "请选择并复制地址",
+    "주소를 선택해 복사하세요",
+  ],
+  "Waiting for SOL…": ["SOLの着金待ち…", "等待 SOL 到账…", "SOL 입금 대기 중…"],
+  "Could not read the balance. Retrying…": [
+    "残高を再確認しています…",
+    "正在重新查询余额…",
+    "잔액을 다시 확인하는 중…",
+  ],
+  "Ready to draw": ["抽選できます", "可以抽取了", "뽑을 수 있습니다"],
+  "How Luster works": ["はじめての方へ", "新手指南", "이용 안내"],
+  "Explore the coins in Demo Edition.": [
+    "デモエディションのコインを見てみましょう。",
+    "浏览演示版的硬币。",
+    "데모 에디션 코인을 살펴보세요.",
+  ],
+  "Onchain randomness picks your coin.": [
+    "どのコインが当たるかはオンチェーンの乱数で決まります。",
+    "链上随机数决定你抽到的硬币。",
+    "온체인 난수로 코인이 결정됩니다.",
+  ],
+  "Your coin arrives in your wallet.": [
+    "当たったコインは自分のウォレットに届きます。",
+    "抽到的硬币会转入你的钱包。",
+    "뽑은 코인은 내 지갑으로 전송됩니다.",
+  ],
+  "Show result": ["結果を見る", "查看结果", "결과 보기"],
+  "Open your pack": ["パック開封", "打开卡包", "팩 개봉"],
+  "Market · Luster Devnet": [
+    "マーケット · Luster Devnet",
+    "市场 · Luster Devnet",
+    "마켓 · Luster Devnet",
+  ],
+  "Browse individual Demo Edition coins and their pool status.": [
+    "デモエディションのコインと抽選状況を1枚ずつ確認できます。",
+    "逐枚查看演示版硬币及其奖池状态。",
+    "데모 에디션 코인과 뽑기 풀 상태를 확인하세요.",
+  ],
+
   "Try a demo trade": ["デモで売買する", "体验模拟交易", "모의 거래 체험"],
   "Two fictional collectors share this coin in your tab.": [
     "このタブで、架空の売り手と買い手を切り替えてコインを売買できます。",
@@ -301,7 +405,6 @@ const messages = {
     "一张 {1} 抽奖券需支付",
     "티켓 1장({1}) 결제 금액",
   ],
-  "Get Devnet {1}": ["Devnet {1} を入手", "获取 Devnet {1}", "Devnet {1} 받기"],
   "This quote is valid until {1}.": [
     "見積もりは {1} まで有効です。",
     "此报价有效至 {1}。",
@@ -377,7 +480,6 @@ const messages = {
   "Quote again": ["見積もりを更新", "重新报价", "다시 견적"],
   "Quote only": ["見積もりのみ", "仅供报价", "견적만 보기"],
   "Your place is fixed": ["受付済み", "已登记", "접수 완료"],
-  "Get Devnet SOL ↗": ["Devnet SOL を入手 ↗", "获取 Devnet SOL ↗", "Devnet SOL 받기 ↗"],
   "Signature cancelled. Nothing was sent.": [
     "署名をキャンセルしました。送信はありません。",
     "签名已取消，未发送交易。",
@@ -389,6 +491,16 @@ const messages = {
     "수수료로 약 0.01 Devnet SOL을 추가하세요.",
   ],
   "Already requested": ["受付済み", "已请求", "접수됨"],
+  "Waiting for reservation confirmation…": [
+    "抽選予約の確定を待っています…",
+    "正在等待抽取预约确认…",
+    "뽑기 예약 확인 대기 중…",
+  ],
+  "The reservation is still unconfirmed. Continue this draw later.": [
+    "抽選予約は確定待ちです。後で同じ抽選を再開してください。",
+    "抽取预约尚未确认。请稍后继续此次抽取。",
+    "예약 확인을 기다리고 있습니다. 나중에 같은 뽑기를 계속하세요.",
+  ],
   "Waiting for ORAO randomness…": [
     "ORAO の乱数を待機中…",
     "等待 ORAO 随机数…",

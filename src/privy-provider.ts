@@ -37,7 +37,7 @@ function Bridge() {
   // Privy reports a cancelled or failed sign-in here (for example an origin not allowed for this app ID).
   const { login } = useLogin({
     onComplete: ({ wasAlreadyAuthenticated }) => {
-      finishLogin(!wasAlreadyAuthenticated)
+      finishLogin(!wasAlreadyAuthenticated, true)
       publish({ error: null })
     },
     onError: (error) => {

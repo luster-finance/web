@@ -5,6 +5,7 @@ import { displayYen as yen } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { ago, h, pad2, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
+import { freeDrawLabel } from "./draw-label"
 
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
 export const thumb = (serial: number, size = 40) =>
@@ -91,28 +92,19 @@ export function fairness(addresses: { program: string; pool: string; collection:
   ]
 }
 
-export type Beat = "sealed" | "randomness" | "handover" | "reveal"
-/** The reveal stage: a sealed disc that turns while the draw runs and flips to the coin once it is known. */
-export function stage(beat: Beat, text: string, serial?: number | null) {
-  const coin = beat === "reveal" && serial ? asset(serial) : null
+export type Beat = "sealed" | "randomness" | "handover"
+/** Keep the pack sealed until the receipt identifies the winning coin. */
+export function stage(beat: Beat, text: string) {
   return h(
     "div",
     { className: "reveal", dataset: { beat } },
-    h(
-      "div",
-      { className: "disc", ariaHidden: "true" },
-      h("span", { className: "ring" }),
-      h(
-        "span",
-        { className: "faces" },
-        h("span", { className: "face sealed" }, h("i", {})),
-        h(
-          "span",
-          { className: "face coin" },
-          coin ? h("img", { src: imagePath(coin.image), alt: "", width: 320, height: 320 }) : "",
-        ),
-      ),
-    ),
+    h("img", {
+      className: "draw-stage-art",
+      src: "/gacha/pack.webp",
+      alt: "",
+      width: 180,
+      height: 180,
+    }),
     h("p", { className: "reveal-text", role: "status" }, text),
   )
 }
@@ -139,7 +131,7 @@ export function resultCard(
   v: ResultView,
   indexed: Indexed,
   poolNow: number | null,
-  again: () => void,
+  again?: () => void,
 ) {
   const coin = asset(v.serial),
     prize = prizeOf(v.serial)
@@ -165,7 +157,13 @@ export function resultCard(
         height: 320,
       }),
     ),
-    h("p", { className: "result-tier" }, tierLabel(prize.tier, prize.tierName)),
+    h(
+      "p",
+      { className: "result-tier" },
+      tierLabel(prize.tier, prize.tierName),
+      v.poolBefore ? h("span", { className: "result-odds" }, "1/" + v.poolBefore) : "",
+    ),
+
     h("h2", {}, v.name ?? coin.name),
     h(
       "p",
@@ -175,21 +173,22 @@ export function resultCard(
       v.poolBefore ? ` · 1 of ${v.poolBefore}, a ${percent(1 / v.poolBefore)} chance` : "",
     ),
     h(
-      "ul",
-      { className: "checks" },
-      check(v.replayOk, `Selection replayed from ORAO: #${v.replayed ?? "—"}`),
-      check(v.ownerOk, `Owner is your wallet ${short(v.owner)}`),
-      check(
-        indexed?.slot ? true : null,
-        indexed?.slot
-          ? `Transfer indexed at slot ${indexed.slot.toLocaleString("en-US")}`
-          : "Waiting for the index",
-      ),
-    ),
-    h(
       "details",
       { className: "proof" },
       h("summary", {}, "Proof"),
+      h(
+        "ul",
+        { className: "checks" },
+        check(v.replayOk, `Selection replayed from ORAO: #${v.replayed ?? "—"}`),
+        check(v.ownerOk, `Received by your wallet ${short(v.owner)}`),
+        check(
+          indexed?.slot ? true : null,
+          indexed?.slot
+            ? `Transfer indexed at slot ${indexed.slot.toLocaleString("en-US")}`
+            : "Waiting for the index",
+        ),
+      ),
+
       h(
         "dl",
         { className: "facts" },
@@ -204,11 +203,16 @@ export function resultCard(
         ),
       ),
     ),
-    h(
-      "p",
-      { className: "actions" },
-      h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Done"),
-      h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
-    ),
+    again &&
+      h(
+        "p",
+        { className: "actions" },
+        h(
+          "button",
+          { type: "button", className: "btn btn-primary", onclick: again },
+          freeDrawLabel(true),
+        ),
+        h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
+      ),
   )
 }

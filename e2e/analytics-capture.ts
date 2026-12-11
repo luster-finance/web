@@ -88,7 +88,8 @@ export async function capture(
       if (
         id !== null &&
         request.isNavigationRequest() &&
-        ["/", "/profile", "/trade-demo"].includes(url.pathname)
+        (["/", "/market", "/profile", "/trade-demo"].includes(url.pathname) ||
+          /^\/coins\/\d+$/.test(url.pathname))
       ) {
         const cleanURL = new URL(url.pathname, origin)
         for (const key of ["lang", "signer", "pay", "coin"]) {

@@ -305,7 +305,7 @@ export async function handleV3(
   if (route === "/refresh" && request.method === "POST") {
     const st = await status(db, at)
     // Runs now when no run holds the lease and the index is older than MIN_RUN_GAP_MS; otherwise reports status.
-    // Pages call this when they find the index stale, so the guard keeps RPC use to about one run a minute.
+    // Explicit refreshes reuse a recent snapshot. A confirmed draw can request an immediate read.
     if (
       st.indexedAt &&
       at - st.indexedAt < MIN_RUN_GAP_MS &&

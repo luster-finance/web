@@ -12,9 +12,21 @@ export default {
   async fetch(request: Request, env: IndexEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
+    if (import.meta.env.MODE === "design-review") {
+      const response = await (
+        await import("../scripts/design-review/worker")
+      ).designRequest(request)
+      if (response) return response
+    } else if (path === "/design-review" || path === "/api/design-rpc") {
+      return new Response(null, { status: 404 })
+    }
     if (path.startsWith("/_next/static/") && path.endsWith(".map"))
       return new Response(null, { status: 404 })
-    if (path === "/" || ["/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))) {
+    if (
+      path === "/" ||
+      /^\/coins\/\d{1,3}\/?$/.test(path) ||
+      ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
+    ) {
       const pageRequest = new Request(request)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")
       const page = await renderer.fetch(pageRequest, env, ctx)
@@ -41,6 +53,7 @@ export default {
     }
   },
   scheduled(_event: unknown, env: IndexEnv, ctx: Context) {
+    if (import.meta.env.MODE === "design-review") return
     ctx.waitUntil(
       indexRun(env).catch((error) => console.error("scheduled index run failed", error)),
     )

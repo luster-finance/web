@@ -105,21 +105,47 @@ export function mountWalletControls(page: PageId | null) {
           : page === "profile"
             ? import("./edition/profile")
             : null
+  const lifetime = new AbortController()
+  let departure: BeforeUnloadEvent | undefined
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    departure = event
+  }
+  const settled = () => window.removeEventListener("beforeunload", beforeUnload)
+  if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
   load
-    ?.then((m) => m.default())
+    ?.then((m) => {
+      settled()
+      if (!lifetime.signal.aborted) return m.default()
+    })
     .catch((error) => {
-      console.error(error)
-      document
-        .getElementById("content")
-        ?.prepend(
-          h(
-            "p",
-            { className: "notice error", role: "alert" },
-            "This page could not load. Reload it; the site may be updating.",
-          ),
-        )
+      if (lifetime.signal.aborted) return
+      // A cached document may retain the rejected module. Back needs a fresh module map.
+      const restore = (event: PageTransitionEvent) => {
+        if (event.persisted) location.reload()
+      }
+      window.addEventListener("pageshow", restore, { signal: lifetime.signal })
+      // History traversal can cancel an import before beforeunload. Allow a full paint cycle
+      // for the browser to deliver its navigation events before reporting a load failure.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          settled()
+          if (lifetime.signal.aborted || (departure && !departure.defaultPrevented)) return
+          window.removeEventListener("pageshow", restore)
+          console.error(error)
+          document
+            .getElementById("content")
+            ?.prepend(
+              h(
+                "p",
+                { className: "notice error", role: "alert" },
+                "This page could not load. Reload it; the site may be updating.",
+              ),
+            )
+        }),
+      )
     })
   return () => {
+    lifetime.abort()
     document.removeEventListener("luster-balance", paintBalance)
     document.removeEventListener("click", requestDraw)
     document.removeEventListener("keydown", dismiss)

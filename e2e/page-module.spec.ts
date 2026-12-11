@@ -35,27 +35,24 @@ test("leaving coin and Profile during a module load stays quiet, and Back restor
   page,
 }) => {
   const errors = moduleErrors(page)
-  const departing: string[] = []
+  const alerts: string[] = []
   page.on("console", (message) => {
-    if (message.text().startsWith("departing ")) departing.push(message.text())
+    if (message.text().startsWith("page module alert ")) alerts.push(message.text())
   })
   await page.addInitScript((guidance) => {
     if (window !== top) return
-    addEventListener("pagehide", () => {
+    new MutationObserver(() => {
       const alert = [...document.querySelectorAll('[role="alert"]')].some((el) =>
         el.textContent?.includes(guidance),
       )
-      console.debug("departing", location.pathname, alert)
-    })
+      if (alert) console.debug("page module alert " + location.pathname)
+    }).observe(document, { childList: true, subtree: true })
   }, guidance)
   await openWhileLoading(page, "/coins/10", chunk("coin-page"))
   await openWhileLoading(page, "/profile", chunk("profile"))
   await page.goto("/?lang=en")
   await expect(page.locator("#m-action button")).toBeEnabled()
-  expect({ errors, departing }).toEqual({
-    errors: [],
-    departing: ["departing /coins/10 false", "departing /profile false"],
-  })
+  expect({ errors, alerts }).toEqual({ errors: [], alerts: [] })
 
   await page.goBack()
   await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()

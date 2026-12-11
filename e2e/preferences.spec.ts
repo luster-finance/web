@@ -240,6 +240,59 @@ displayTest(
   },
 )
 
+test.describe(() => {
+  // Phones use overlay scrollbars; desktop Chromium on Linux would reserve a 15px scrollbar gutter (see header.spec.ts).
+  test.use({ isMobile: true, hasTouch: true })
+  test("mobile header labels fit their links without crowding the other controls", async ({
+    page,
+  }) => {
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const lang of ["ja", "zh-CN", "ko", "en"]) {
+        await page.goto("/?lang=" + lang)
+        await page.locator(".account button").waitFor()
+        await page.evaluate(() => document.fonts.ready)
+        const controls = page.locator(".bar :is(.brand, nav a, .pref-trigger, .account button)")
+        await expect(controls).toHaveCount(5)
+        // Japanese labels take whatever room fits (owner decision), so they only have to fit; the others keep 14px.
+        const room = lang === "ja" ? 0 : 14
+        const { clearances, sides, lines } = await controls.evaluateAll((els, room) => {
+          let previousRight = 0
+          const sides: number[] = []
+          const lines: number[] = []
+          const clearances = els.flatMap((el) => {
+            const { left, right } = el.getBoundingClientRect()
+            const space = [left - previousRight, document.documentElement.clientWidth - right]
+            previousRight = right
+            if (el.closest("nav")) {
+              const range = document.createRange()
+              range.selectNodeContents(el)
+              const text = range.getBoundingClientRect()
+              space.push(text.left - left - room, right - text.right - room)
+              sides.push(Math.abs(text.left - left - (right - text.right)))
+              const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+              const tops = new Set<number>()
+              for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+                if (!node.textContent?.trim()) continue
+                const line = document.createRange()
+                line.selectNodeContents(node)
+                for (const r of line.getClientRects()) tops.add(Math.round(r.top))
+              }
+              lines.push(tops.size)
+            }
+            return space
+          })
+          return { clearances, sides, lines }
+        }, room)
+        const at = lang + " @ " + width
+        expect(Math.min(...clearances), at).toBeGreaterThanOrEqual(-0.1)
+        expect(Math.max(...sides), at).toBeLessThanOrEqual(1)
+        expect(lines, at).toEqual([1, 1])
+      }
+    }
+  })
+})
+
 test("each Japanese chart range keeps space around its full label", async ({ page }) => {
   for (const width of [360, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 })

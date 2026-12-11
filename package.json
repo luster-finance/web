@@ -22,7 +22,7 @@
     "test": "bun test tests/",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "prepare": "lefthook install",
-    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts --project=desktop-chromium",
+    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts --project=desktop-chromium",
     "deploy:dry": "vite build && wrangler deploy --dry-run",
     "maps:upload": "bun scripts/upload-client-maps.ts"
   },

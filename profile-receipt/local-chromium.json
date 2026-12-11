@@ -1,0 +1,36 @@
+{
+  "engine": "chromium",
+  "opening": {
+    "playing": 1,
+    "ended": 1,
+    "taps": 0,
+    "advance": 7
+  },
+  "packAfterClose": true,
+  "packAfterReload": true,
+  "packAfterMarket": true,
+  "sameProofFromProfile": true,
+  "rejectedBeforeBroadcast": true,
+  "resumedSameRequest": true,
+  "droppedSignature": "5ciAFfFMCN9a9xRMtJkrxvZnhkRVroBY3PQR4vMFJkotk9ZGb9nwJNFLYpA8DzrkEYbb6kZ4HtDGgZcUSha4KvVN",
+  "originalExpiry": 179,
+  "replacementHeight": 182,
+  "requestId": "97942521857124236b95b8f005192c6c",
+  "onchainReservations": 1,
+  "confirmedTransactions": 2,
+  "txs": 3,
+  "methods": {
+    "getBalance": 9,
+    "getGenesisHash": 4,
+    "getAccountInfo": 95,
+    "getLatestBlockhash": 4,
+    "sendTransaction": 3,
+    "getSignatureStatuses": 39,
+    "getBlockHeight": 38
+  },
+  "serial": 71,
+  "receipt": "DVAZCSPn5yVw3288rCSjYpxeZPsHpd2dm9zpXQSFVnPW",
+  "ownerVerified": true,
+  "replayed": true,
+  "indexedSlot": null
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "size": "1440x900",
+    "state": "closed",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "1440x900",
+    "state": "reload",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "1440x900",
+    "state": "market-return",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "1440x900",
+    "state": "profile-proof",
+    "receiptAtDraw": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+    "receiptInHistory": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet"
+  },
+  {
+    "size": "390x844",
+    "state": "closed",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "390x844",
+    "state": "reload",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "390x844",
+    "state": "market-return",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "390x844",
+    "state": "profile-proof",
+    "receiptAtDraw": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+    "receiptInHistory": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet"
+  },
+  {
+    "size": "390x700",
+    "state": "closed",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "390x700",
+    "state": "reload",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "390x700",
+    "state": "market-return",
+    "details": 0,
+    "playing": true
+  },
+  {
+    "size": "390x700",
+    "state": "profile-proof",
+    "receiptAtDraw": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+    "receiptInHistory": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet"
+  }
+]

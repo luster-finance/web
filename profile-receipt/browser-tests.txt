@@ -1,0 +1,38 @@
+Before c00123a
+[1/4] [mobile-webkit] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 1440×900
+[2/4] [desktop-chromium] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 1440×900
+Expected: 0
+Received: 1
+[3/4] [desktop-chromium] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 390×844
+Expected: 0
+Received: 1
+[4/4] [mobile-webkit] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 390×844
+Expected: 0
+Received: 1
+Expected: 0
+Received: 1
+4 failed
+[desktop-chromium] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 1440×900
+[desktop-chromium] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 390×844
+[mobile-webkit] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 1440×900
+[mobile-webkit] › e2e/routes.spec.ts:505:5 › isolated design review covers deposit, approval and replay at 390×844
+After e04cb6c
+[1/18] [desktop-chromium] › e2e/routes.spec.ts:10:1 › the site is Gacha, Market and Profile, and retired addresses redirect to them
+[2/18] [mobile-webkit] › e2e/routes.spec.ts:10:1 › the site is Gacha, Market and Profile, and retired addresses redirect to them
+[3/18] [mobile-webkit] › e2e/routes.spec.ts:141:1 › Market shows the actual pool odds on available coins
+[4/18] [desktop-chromium] › e2e/routes.spec.ts:141:1 › Market shows the actual pool odds on available coins
+[5/18] [mobile-webkit] › e2e/routes.spec.ts:188:1 › changing Market to English keeps the free draw and its guide in English
+[6/18] [desktop-chromium] › e2e/routes.spec.ts:188:1 › changing Market to English keeps the free draw and its guide in English
+[7/18] [mobile-webkit] › e2e/routes.spec.ts:232:3 › a failed reservation reports sold out without submitting again
+[8/18] [desktop-chromium] › e2e/routes.spec.ts:232:3 › a failed reservation reports sold out without submitting again
+[9/18] [mobile-webkit] › e2e/routes.spec.ts:232:3 › a failed reservation reports insufficient funds without submitting again
+[10/18] [desktop-chromium] › e2e/routes.spec.ts:232:3 › a failed reservation reports insufficient funds without submitting again
+[11/18] [desktop-chromium] › e2e/routes.spec.ts:338:1 › a restored draw records the recipient even after the coin changes hands
+[12/18] [mobile-webkit] › e2e/routes.spec.ts:338:1 › a restored draw records the recipient even after the coin changes hands
+[13/18] [mobile-webkit] › e2e/routes.spec.ts:507:5 › isolated design review covers deposit, approval and replay at 1440×900
+[14/18] [desktop-chromium] › e2e/routes.spec.ts:507:5 › isolated design review covers deposit, approval and replay at 1440×900
+[15/18] [desktop-chromium] › e2e/routes.spec.ts:507:5 › isolated design review covers deposit, approval and replay at 390×844
+[16/18] [mobile-webkit] › e2e/routes.spec.ts:507:5 › isolated design review covers deposit, approval and replay at 390×844
+[17/18] [desktop-chromium] › e2e/routes.spec.ts:507:5 › isolated design review covers deposit, approval and replay at 390×700
+[18/18] [mobile-webkit] › e2e/routes.spec.ts:507:5 › isolated design review covers deposit, approval and replay at 390×700
+18 passed (1.2m)

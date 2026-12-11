@@ -82,6 +82,18 @@ components:
     textColor: "{colors.on-surface}"
   luster-sweep:
     backgroundColor: "{colors.luster-highlight}"
+  tier-dot-grail:
+    backgroundColor: "{colors.tier-grail}"
+    rounded: "{rounded.full}"
+  tier-dot-rare:
+    backgroundColor: "{colors.tier-rare}"
+    rounded: "{rounded.full}"
+  tier-dot-scarce:
+    backgroundColor: "{colors.tier-scarce}"
+    rounded: "{rounded.full}"
+  tier-dot-common:
+    backgroundColor: "{colors.tier-common}"
+    rounded: "{rounded.full}"
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
@@ -154,6 +166,20 @@ components:
 
 Solana Devnet のコインガチャと円建てチケットのアプリで、画面は Market と Profile の 2 つ。見た目は lp と同じ **"Private bank meets trading terminal"** を軸にし、white theme だけを使う。アプリの画面では、一番大事な情報と操作がすぐわかることと、読み込みや状態の切り替えで画面が動かないことを優先する。
 
+## 情報の量と表し方
+
+原則は、**一番スムーズな流れ（LP → サインイン → Web アプリで SOL を入れる → ガチャを回す）を、滞らせずに誘導する**。画面を足すときも直すときも、次の 3 つに従う。理由はオーナーの指摘（2026-12-11）の「AI slop過ぎる」。
+
+1. **伝わる操作は、文字のボタンにしない**：見慣れたアイコンやトグルで伝わる操作は、それを使う。全部をアイコンにするわけではないが、次のようなものは目につく。
+   - 例：「詳細」の文字のボタンは開閉のトグル（シェブロン）に、言語の切り替えの「EN/JA」は地球のアイコンにする。アイコンだけのボタンには `aria-label` を付ける。グラフの期間やコインの通し番号を選ぶ Chips は、文字のままにする。
+   - 理由：「何でも文字で表そうとしない」「全てをそうするわけじゃないけど」例に挙げたようなものは目につく。
+2. **流れの次の一歩へ、迷わず進めるようにする**：画面ごとに次の一歩を決め、それを滞らせる情報や迷わせる情報は削るか畳む。判断に要る情報（価格・残数・確率など）は残す。
+   - 例：LP は Try testnet からサインインへ、Web アプリは SOL を入れてガチャを回す（Market の抽選）へ進める。Profile のように確認が目的の画面では、保有コインや抽選の履歴は残す。
+   - 理由：「一番スムーズなuser storyだからそれを滞ることなく誘導できるUIであるべき」「画面に表示する情報量は取捨選択する」。
+3. **案内は丁寧に、文字で圧倒しない**：初めての人への案内（オンボーディング）は、流れの中で短く見せる。
+   - 例：1 手順 1 メッセージにし、絵や動きで見せ、飛ばせるようにする。
+   - 理由：「onboardも丁寧に(ただ文字で圧倒しない)」。
+
 ## Colors
 
 色の役割と値は lp の [Colors](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#colors) と同じにする。本文の文字は `on-surface`、Luster sweep の光の帯とテキスト選択の背景は `luster-highlight` にする。アプリでは次の使い方が加わる。
@@ -215,3 +241,9 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 - 情報や文字を羅列するだけの画面にしない。
 - 主要な操作の位置と画面の高さを、読み込み中・データ到着時・状態の切り替えで動かさない。
 - 日本語・中国語（簡体字）・韓国語の表示のために web フォントを追加で読み込まない。
+- 開閉は「詳細」ではなくトグルで、言語の切り替えは地球のアイコンで示す。
+- 見慣れたアイコンで伝わる操作を、文字のボタンにしない。
+- 画面ごとに次の一歩を決め、迷わず進めるようにする。
+- 次の一歩を滞らせる情報を並べない。
+- 案内は流れの中で短く見せ、飛ばせるようにする。
+- 長い説明文で圧倒しない。

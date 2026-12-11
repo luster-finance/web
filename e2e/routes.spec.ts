@@ -504,6 +504,11 @@ if (designReview) {
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
+      const balance = page.locator(".account .fund-button")
+      await expect(balance).toHaveText("0.42 SOL +")
+      expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
+        true,
+      )
       await page.locator("#m-action").getByRole("button", { name: "Draw Free" }).click()
       await sheet.getByRole("button", { name: "Approve", exact: true }).click()
       await sheet.getByRole("button", { name: "Open your pack" }).click()

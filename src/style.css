@@ -532,7 +532,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
 .draw-bar,.menu-toggle {display:none}
 .account:has(.fund-button) {display:flex;width:auto;gap:6px}
-.account .fund-button {width:auto;white-space:nowrap}
+.account:has(.fund-button)>* {width:auto;flex:none}
+.account .fund-button {white-space:nowrap}
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-info h1 {font-size:clamp(30px,4vw,48px)}
 #coin-page .coin-view {gap:32px}

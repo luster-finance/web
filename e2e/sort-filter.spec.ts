@@ -413,14 +413,23 @@ test("the coin moves between its Market card and the stable detail image in both
       const state = { initial: 0, midpoint: 0, final: 0, ms: 0, duration: "", sameImage: false }
       void event.viewTransition.ready.then(
         () => {
+          const motion = document
+            .getAnimations()
+            .find(
+              (animation) =>
+                animation.effect instanceof KeyframeEffect &&
+                animation.effect.pseudoElement === pseudo,
+            )
+          if (!motion) return
           const group = () => getComputedStyle(document.documentElement, pseudo)
+          const time = motion.currentTime
+          // Sample the snapshot's timeline even when a busy runner skips rendering frames.
+          motion.currentTime = 0
           state.initial = parseFloat(group().width)
           state.duration = group().animationDuration
-          function sample(frame: number) {
-            if (frame - started >= 100) state.midpoint = parseFloat(group().width)
-            else requestAnimationFrame(sample)
-          }
-          requestAnimationFrame(sample)
+          motion.currentTime = 100
+          state.midpoint = parseFloat(group().width)
+          motion.currentTime = time
         },
         () => {},
       )

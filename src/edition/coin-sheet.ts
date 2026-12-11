@@ -25,7 +25,12 @@ const sk = (text: string) => h("span", { className: "sk" }, text)
 /**
  * `onDraw` takes the visitor to the draw button on the Gacha page. Elsewhere the action links there.
  */
-export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement) {
+export function openCoin(
+  serial: number,
+  onDraw?: () => void,
+  root?: HTMLElement,
+  signal?: AbortSignal,
+) {
   const coin = asset(serial)
   const name = coinDisplayName(coin)
   const prize = prizeOf(serial)
@@ -36,7 +41,9 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   const info = root?.querySelector(".coin-info") ?? h("div", { className: "coin-info" })
 
   function render() {
-    const current = start()
+    const latest = start()
+    const current = () =>
+      latest() && !signal?.aborted && !!(root?.isConnected || sheet?.dialog.open)
     const status = h("p", { className: "chip-status" }, sk("In the pool"))
     const actions = h("div", { className: "coin-actions" })
     const chart = h("div", { className: "chart-slot" }, chartSkeleton())
@@ -261,4 +268,5 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   emit("coin_detail_open", {})
   sheet?.dialog.classList.add("wide")
   render()
+  return sheet
 }

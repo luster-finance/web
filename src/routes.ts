@@ -27,6 +27,12 @@ export const pages = {
   { id: PageId; name: string; title: string; description: string }
 >
 export type PagePath = keyof typeof pages | `/coins/${number}`
+export function asPagePath(pathname: string): PagePath | null {
+  const path = pathname.replace(/\/+$/, "") || "/"
+  if (path === "/" || path === "/market" || path === "/profile") return path
+  const match = /^\/coins\/(\d{1,3})$/.exec(path)
+  return match && +match[1]! >= 1 && +match[1]! <= SIZE ? (path as PagePath) : null
+}
 export function pageFor(path: PagePath) {
   if (path === "/" || path === "/market" || path === "/profile") return pages[path]
   const name = coinDisplayName(asset(Number(path.slice(7))))

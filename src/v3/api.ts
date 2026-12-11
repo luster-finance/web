@@ -1,3 +1,5 @@
+import { ReadCache } from "../read-cache"
+import { walletScope } from "../wallet-scope"
 import type { Inventory, Detail, Events, IndexStatus } from "./types"
 // Browser client for the Edition V3 index (/api/v3/*, served by worker/v3/api.ts).
 export class IndexError extends Error {
@@ -30,31 +32,65 @@ async function get<T>(path: string, init?: RequestInit): Promise<T> {
   return body
 }
 
+const maxAge = 9000
+const poolReads = new ReadCache<Inventory>(maxAge)
+const detailReads = new ReadCache<Detail>(maxAge)
+const eventReads = new ReadCache<Events>(maxAge)
+const ownerReads = new WeakMap<NonNullable<ReturnType<typeof walletScope>>, ReadCache<Inventory>>()
+
 export const inventory = ({
   page = 1,
   limit = 20,
   status = "all",
   owner,
-}: { page?: number; limit?: number; status?: string; owner?: string } = {}) =>
-  get<Inventory>(
-    `/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`,
-  )
-export const assetBySerial = (serial: number) => get<Detail>(`/assets/${serial}`)
-export const events = ({ page = 1, limit = 20 } = {}) =>
-  get<Events>(`/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`)
-export const refresh = ({ force = false } = {}) =>
-  get<{ result?: { skipped?: boolean | string } }>("/refresh" + (force ? "?force=1" : ""), {
-    method: "POST",
-  })
+}: { page?: number; limit?: number; status?: string; owner?: string } = {}) => {
+  const path = `/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`
+  if (!owner) return poolReads.read(path, () => get(path))
+  const scope = walletScope()
+  if (scope?.address !== owner) return Promise.reject(new Error("Wallet changed"))
+  let cache = ownerReads.get(scope)
+  if (!cache) ownerReads.set(scope, (cache = new ReadCache<Inventory>(maxAge)))
+  return cache.read(path, () => get(path))
+}
+export const assetBySerial = (serial: number, reuse = true) => {
+  const path = `/assets/${serial}`
+  return detailReads.read(path, () => get(path), reuse)
+}
+export const events = ({ page = 1, limit = 20 } = {}) => {
+  const path = `/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`
+  return eventReads.read(path, () => get(path))
+}
+export function invalidateIndex() {
+  poolReads.clear()
+  detailReads.clear()
+  eventReads.clear()
+  const scope = walletScope()
+  if (scope) ownerReads.delete(scope)
+}
+export async function refresh({ force = false } = {}) {
+  try {
+    return await get<{ result?: { skipped?: boolean | string } }>(
+      "/refresh" + (force ? "?force=1" : ""),
+      {
+        method: "POST",
+      },
+    )
+  } finally {
+    invalidateIndex()
+  }
+}
 
 // The Worker owns updates. While it is running, reread the snapshot without starting another run.
-const waits = new WeakMap<() => void, number>()
-export function readAfterRun(index: IndexStatus, reload: () => void) {
-  if (index.running || index.refreshing) {
-    const attempts = waits.get(reload) ?? 0
-    if (attempts < 6) {
-      waits.set(reload, attempts + 1)
-      setTimeout(reload, 10_000)
+export function indexPoll(reload: () => void, signal: AbortSignal) {
+  let attempts = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
+  return ({ running, refreshing }: IndexStatus) => {
+    clearTimeout(timer)
+    if (!running && !refreshing) attempts = 0
+    else if (!signal.aborted && attempts < 6) {
+      attempts++
+      timer = setTimeout(reload, 10_000)
     }
-  } else waits.delete(reload)
+  }
 }

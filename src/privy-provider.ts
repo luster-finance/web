@@ -1,4 +1,4 @@
-import { CHAIN, finishLogin, publish } from "./privy"
+import { CHAIN, finishLogin, publish, publishProviderSession, session } from "./privy"
 type Actions = {
   login: ReturnType<typeof useLogin>["login"]
   logout: ReturnType<typeof usePrivy>["logout"]
@@ -50,12 +50,17 @@ function Bridge() {
   useEffect(() => {
     actions = { login, logout, wallets, signing }
     if (ready) resolveReady?.()
-    const list = authenticated
-      ? wallets.map((w) => ({ address: w.address, label: walletLabel(w, user) }))
-      : []
+    const previous = session()
+    const restoringWallets = authenticated && !walletsReady && previous.user?.id === user?.id
+    const list =
+      restoringWallets && previous.wallet
+        ? previous.wallets
+        : authenticated
+          ? wallets.map((w) => ({ address: w.address, label: walletLabel(w, user) }))
+          : []
     // Prefer the embedded wallet: it exists for every signed-in user and always supports Devnet.
     const wallet = list.find((w) => w.label === "Privy embedded wallet") ?? list[0] ?? null
-    publish({
+    publishProviderSession({
       ready: ready && (!authenticated || walletsReady),
       authenticated,
       wallets: list,

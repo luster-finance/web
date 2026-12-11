@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation"
 
-import { prizeOf } from "../../../gacha/prizes"
-import { labels } from "../../../i18n/labels"
-import { requestDisplay } from "../../../i18n/server"
-import { asset, coinDisplayName, SIZE } from "../../../inventory/v3"
-import { metadataFor } from "../../../routes"
-import { Site } from "../../../site"
+import { prizeOf } from "../../../../gacha/prizes"
+import { labels } from "../../../../i18n/labels"
+import { requestDisplay } from "../../../../i18n/server"
+import { asset, coinDisplayName, SIZE } from "../../../../inventory/v3"
+import { metadataFor } from "../../../../routes"
+import { Screen } from "../../../../site"
 
 type Props = { params: Promise<{ serial: string }> }
 async function coinRoute({ params }: Props) {
@@ -23,7 +23,7 @@ export default async function Page(props: Props) {
   const d = await requestDisplay(),
     { copy } = labels(d)
   return (
-    <Site path={path}>
+    <Screen path={path}>
       <a
         className="back-link"
         data-locale-path="/market"
@@ -51,6 +51,6 @@ export default async function Page(props: Props) {
           </div>
         </div>
       </div>
-    </Site>
+    </Screen>
   )
 }

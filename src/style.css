@@ -548,8 +548,11 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
   .bar { gap: 4px }
-  .bar nav { gap: 2px }
-  .bar nav a { width: auto; min-width: 44px; padding-inline: 4px }
+  .bar nav { gap: 2px; min-width: 0 }
+  /* Wide nav pills: up to 18px each side of the label and at least twice the 35px height. The side room is two
+     shrinkable spacers, so on a narrow phone or with long labels (ja) it gives way evenly instead of overflowing. */
+  .bar nav a { display: flex; justify-content: center; width: auto; min-width: 70px; padding: 10px 0 }
+  .bar nav a::before, .bar nav a::after { content: ""; width: 18px }
   .account, .account .sk-pill { width: 74px }
   .account .btn { padding-inline: 4px; gap: 3px }
   .account .wallet-full { display: none }

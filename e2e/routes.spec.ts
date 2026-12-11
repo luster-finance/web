@@ -137,17 +137,36 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
 })
 
 test("Market shows the actual pool odds on available coins", async ({ page }) => {
+  let ageMs = 0
+  let missing = false
   await page.route("**/api/v3/inventory?**", (route) =>
-    route.fulfill({
-      json: { index: { indexedAt: Date.now(), ageMs: 0, pool: { availableSerials: [7, 29, 41] } } },
-    }),
+    missing
+      ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
+      : route.fulfill({
+          json: {
+            index: {
+              indexedAt: Date.now() - ageMs,
+              ageMs,
+              running: true,
+              pool: { pending: 0, availableSerials: [7, 29, 41] },
+            },
+          },
+        }),
   )
   await page.goto("/market?lang=en")
-  await expect(page.locator('[data-serial="7"]')).toContainText("1/3")
+  await expect(page.locator('[data-serial="7"]')).toContainText("Draw odds: 1/3")
   await expect(page.locator('[data-serial="10"]')).toContainText("Drawn")
   await expect(page.locator('[data-serial="10"]')).not.toContainText("1/3")
   await page.getByRole("button", { name: "In gacha" }).click()
   await expect(page.locator(".prize:visible")).toHaveCount(3)
+  ageMs = 600_000
+  await page.reload()
+  await expect(page.locator("#market-fresh")).toContainText("Index delayed, read 10 min ago")
+  await expect(page.locator('[data-serial="7"]')).toContainText("Last indexed odds: 1/3")
+  missing = true
+  await page.reload()
+  await expect(page.locator("#market-fresh")).toContainText("Pool unavailable")
+  await expect(page.locator(".prizes")).not.toContainText("1/3")
 })
 
 test("changing Market to English keeps the free draw and its guide in English", async ({

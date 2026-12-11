@@ -1,6 +1,6 @@
 import { setText } from "../i18n/browser"
-import { h } from "../ui"
-import { inventory, syncIfStale } from "../v3/api"
+import { ago, h } from "../ui"
+import { freshness, inventory, syncIfStale } from "../v3/api"
 
 export function bindCoinGrid(market = false) {
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
@@ -28,13 +28,18 @@ export function bindCoinGrid(market = false) {
       for (const item of buttons) item.setAttribute("aria-pressed", String(item === button))
       apply()
     }
-  return (available: ReadonlySet<number> | null) => {
+  return (available: ReadonlySet<number> | null, historical = false) => {
     for (const card of cards) {
       const serial = Number(card.dataset.serial)
       const state = available ? (available.has(serial) ? "pool" : "drawn") : "unknown"
       if (market) {
         const odds = card.querySelector<HTMLElement>("[data-pool-odds]")!
-        odds.textContent = state === "pool" && available ? "1/" + available.size : ""
+        setText(
+          odds,
+          state === "pool" && available
+            ? (historical ? "Last indexed odds: " : "Draw odds: ") + "1/" + available.size
+            : "",
+        )
       }
       card.dataset.state = state
       card.classList.toggle("gone", !market && state === "drawn")
@@ -59,9 +64,16 @@ export default function marketGrid() {
   const read = async () => {
     try {
       const { index } = await inventory({ limit: 1 })
-      const available = index.pool?.availableSerials
-      paint(available ? new Set(available) : null)
-      setText(status, available ? `${available.length} of 100 coins left` : "Pool not read yet")
+      const available = index.indexedAt ? index.pool?.availableSerials : null
+      const delayed = freshness(index).tone === "warn"
+      paint(available ? new Set(available) : null, delayed || Boolean(index.pool?.pending))
+      if (available) {
+        status.replaceChildren(
+          h("span", {}, `${available.length} of 100 coins left`),
+          " · ",
+          h("span", {}, (delayed ? "Index delayed, read " : "Updated ") + ago(index.ageMs)),
+        )
+      } else setText(status, "Pool not read yet")
       syncIfStale(index, () => void read())
     } catch {
       paint(null)

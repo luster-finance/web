@@ -8,9 +8,15 @@ import { message } from "./messages"
 import { locales, currencies, currencyFor, type Locale, type Currency } from "./preferences"
 import type { Display } from "./server"
 const names = { en: "English", ja: "日本語", "zh-CN": "简体中文", ko: "한국어" }
+const subscribeToHydration = () => () => {}
 export function Switcher({ initial, path }: { initial: Display; path: PagePath | null }) {
   const [prefs, setPrefs] = useState(initial)
   const [open, setOpen] = useState(false)
+  const interactive = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false,
+  )
   const enabled = useSyncExternalStore(
     analyticsConsent.subscribe,
     analyticsConsent.granted,
@@ -130,6 +136,7 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
         ref={trigger}
         type="button"
         className="pref-trigger"
+        disabled={!interactive}
         aria-label={t("Settings")}
         aria-expanded={open}
         aria-controls="pref-panel"

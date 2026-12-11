@@ -521,6 +521,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prize.gone {opacity:.57;border-style:dashed}
 .prizes li[hidden],.draw-bar[hidden] {display:none}
 .market-catalog {display:grid;gap:16px}
+.market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
+.market-catalog .prize-row b {white-space:normal;font-size:12px}
 .market-catalog>.btn {justify-self:start}
 .catalog-head,.pack-link {display:flex;align-items:center;justify-content:space-between;gap:16px}
 .catalog-head {padding:12px 0 20px;border-bottom:1px solid var(--outline)}

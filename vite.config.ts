@@ -33,7 +33,13 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     clientErrorMaps(release),
-    vinext(),
+    vinext({
+      react: {
+        compiler: true,
+        // Oxc 0.156 turns the trade chart's BigInt literal into undefined during compilation.
+        exclude: [/\/node_modules\//, /\/src\/app\/trade-demo\/trade-demo\.tsx$/],
+      },
+    }),
     cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } }),
   ],
 }))

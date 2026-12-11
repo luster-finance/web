@@ -11,7 +11,7 @@
         grid-template-columns: minmax(0, 1fr) 380px;
         gap: 40px;
         align-items: start;
-        padding: 24px 0 64px;
+        padding: 8px 0 64px;
       }
       .layout > * {
         min-width: 0;
@@ -19,31 +19,60 @@
       /* The one gacha */
       .gacha {
         position: sticky;
-        top: 96px;
+        top: 84px;
         display: grid;
-        gap: 16px;
-        padding: 20px;
+        gap: 8px;
+        padding: 12px 20px 8px;
         /* Neutral, like the idle loop's own background, so the pack plays without a box. */
         background: var(--neutral);
         border: 1px solid var(--outline);
         border-radius: var(--r-lg);
       }
-      .gacha .pack-art {
-        width: 220px;
-        justify-self: center;
+      /* The pack is the star: the stage scales the cutout and the loop so the pack itself is --p wide.
+         In the cutout the pack spans 54.5% of the width (centre at 49.3% of the height); in the loop 44.7% (50.4%). */
+      .gacha .pack-stage {
+        --p: 280px;
+        width: 100%;
+        height: calc(var(--p) * 1.61 + 8px);
+        aspect-ratio: auto;
+        overflow: hidden;
+      }
+      .gacha .pack-stage img,
+      .gacha .pack-stage video {
+        inset: auto;
+        left: 50%;
+        top: 50%;
+        height: auto;
+        object-fit: fill;
+        max-width: none;
+      }
+      .gacha .pack-stage img {
+        width: calc(var(--p) / 0.545);
+        transform: translate(-50%, -49.3%);
+      }
+      .gacha .pack-stage video {
+        width: calc(var(--p) / 0.447);
+        transform: translate(-50%, -50.4%);
       }
       .gacha .pack-art.art,
       .draw-bar .pack-art.art {
         background: transparent;
       }
       .gacha h1 {
-        font-size: 36px;
+        font-size: 30px;
         line-height: 1.05;
         letter-spacing: -0.01em;
         text-align: center;
       }
       .gacha .stat b {
         font-size: 20px;
+      }
+      .gacha .stat {
+        padding: 10px 0;
+        gap: 6px;
+      }
+      .gacha .stat + .stat {
+        padding-left: 12px;
       }
       .draw-row {
         display: grid;
@@ -101,7 +130,7 @@
         display: grid;
         gap: 8px;
         border-top: 1px solid var(--outline);
-        padding-top: 12px;
+        padding-top: 6px;
       }
       .odds-head .disclose {
         min-height: 44px;
@@ -249,21 +278,14 @@
         .gacha {
           position: static;
           order: -1;
-          grid-template-columns: 104px minmax(0, 1fr);
-          gap: 12px 16px;
-          padding: 14px;
+          gap: 10px;
+          padding: 8px 14px 6px;
         }
-        .gacha .pack-art {
-          width: 104px;
-          grid-row: span 1;
+        .gacha .pack-stage {
+          --p: 118px;
         }
         .gacha h1 {
           font-size: 28px;
-          text-align: left;
-          align-self: center;
-        }
-        .gacha > :not(.pack-art):not(h1) {
-          grid-column: 1 / -1;
         }
         .coins {
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -380,7 +402,7 @@
         </section>
 
         <aside class="gacha" aria-labelledby="pack-title">
-          <div class="pack-art art">
+          <div class="pack-art art pack-stage">
             <img
               src="media/pack-top-cutout.png"
               alt="Demo Edition pack"

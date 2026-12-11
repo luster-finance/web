@@ -1,0 +1,7 @@
+1) [desktop-chromium] › e2e/routes.spec.ts:494:5 › isolated design review covers deposit, approval and replay at 1440×900
+Expected: "/gacha/pack.webp"
+Received: "/inventory/v3/images/owl.webp"
+2) [desktop-chromium] › e2e/routes.spec.ts:494:5 › isolated design review covers deposit, approval and replay at 390×844
+Expected: "/gacha/pack.webp"
+Received: "/inventory/v3/images/owl.webp"
+2 failed

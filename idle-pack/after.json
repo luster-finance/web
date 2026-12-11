@@ -1,0 +1,56 @@
+[
+  {
+    "size": "1440x900",
+    "state": "closed",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "1440x900",
+    "state": "reload",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "1440x900",
+    "state": "market-return",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "390x844",
+    "state": "closed",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "390x844",
+    "state": "reload",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "390x844",
+    "state": "market-return",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "390x700",
+    "state": "closed",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "390x700",
+    "state": "reload",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  },
+  {
+    "size": "390x700",
+    "state": "market-return",
+    "image": "/gacha/pack.webp",
+    "looping": 1
+  }
+]

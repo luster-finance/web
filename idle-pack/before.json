@@ -1,0 +1,56 @@
+[
+  {
+    "size": "1440x900",
+    "state": "closed",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "1440x900",
+    "state": "reload",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "1440x900",
+    "state": "market-return",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "390x844",
+    "state": "closed",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "390x844",
+    "state": "reload",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "390x844",
+    "state": "market-return",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "390x700",
+    "state": "closed",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "390x700",
+    "state": "reload",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  },
+  {
+    "size": "390x700",
+    "state": "market-return",
+    "image": "/inventory/v3/images/owl.webp",
+    "looping": 0
+  }
+]

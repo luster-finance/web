@@ -4,23 +4,23 @@ import { openSheet } from "../../src/edition/sheet"
 import { h } from "../../src/ui"
 import { setReviewBalance } from "./session"
 
-type Actions = { open: () => void; result: () => void; ticket: () => void }
-export function reviewDraw(open: () => void, sealed = false) {
+type Actions = { open: () => Promise<void>; result: () => void; ticket: () => void }
+// Only this isolated build simulates the time between approval and a confirmed receipt.
+const pendingKey = "luster-design-pending"
+let waitingForReceipt = false
+export function reviewDraw(open: () => Promise<void>, sealed = false) {
+  if (waitingForReceipt) return
   const pack = () => {
-    const before = openSheet("Open your pack", [
-      stage("sealed", "Your draw is in the queue."),
-      h(
-        "button",
-        {
-          className: "btn btn-primary",
-          onclick: () => {
-            before.close()
-            open()
-          },
-        },
-        "Open your pack",
-      ),
-    ])
+    waitingForReceipt = true
+    sessionStorage.setItem(pendingKey, location.href)
+    const waiting = openSheet("Open your pack", stage("sealed", "Your draw is in the queue."))
+    setTimeout(async () => {
+      waiting.close()
+      await open()
+      history.replaceState({ ...history.state, designReceiptConfirmed: true }, "")
+      waitingForReceipt = false
+      sessionStorage.removeItem(pendingKey)
+    }, 1200)
   }
   if (sealed) return pack()
   const approval = openSheet("Simulated wallet approval", [
@@ -42,8 +42,16 @@ export function reviewDraw(open: () => void, sealed = false) {
 }
 export function startReview(actions: Actions) {
   const state = new URLSearchParams(location.search).get("review")
+  const navigation = performance.getEntriesByType("navigation")[0] as
+    | PerformanceNavigationTiming
+    | undefined
+  if (navigation?.type === "reload") {
+    if (sessionStorage.getItem(pendingKey) === location.href) return reviewDraw(actions.open, true)
+    if ((state === "approval" || state === "sealed") && history.state?.designReceiptConfirmed)
+      return
+  }
   if (state === "approval" || state === "sealed") reviewDraw(actions.open, state === "sealed")
-  if (state === "opening") actions.open()
+  if (state === "opening") void actions.open()
   if (state === "result") actions.result()
   if (state === "ticket") actions.ticket()
   if (state === "deposit" || state === "arrival") {

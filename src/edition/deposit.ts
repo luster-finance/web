@@ -33,7 +33,8 @@ export function openDeposit() {
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
   const addressText = h("code", {}, address)
-  const copyLabel = h("span", {}, "Copy address")
+  const copyLabel = h("span", { className: "sr-only", role: "status" }, "Copy address")
+  const icon = h("span", { className: "copy-icon", ariaHidden: "true" })
   const copy = h(
     "button",
     {
@@ -43,8 +44,15 @@ export function openDeposit() {
       onclick: async () => {
         try {
           await navigator.clipboard.writeText(address)
-          copyLabel.replaceChildren(h("span", { ariaLabel: "Copied" }, "✓"))
+          window.getSelection()?.removeAllRanges()
+          icon.className = "copy-check"
+          icon.textContent = "✓"
+          copyLabel.className = "sr-only"
+          setText(copyLabel, "Copied")
         } catch {
+          icon.className = "copy-icon"
+          icon.textContent = ""
+          copyLabel.className = "copy-help"
           setText(copyLabel, "Select and copy the address")
           const range = document.createRange()
           range.selectNodeContents(addressText)
@@ -55,6 +63,7 @@ export function openDeposit() {
       },
     },
     addressText,
+    icon,
     copyLabel,
   )
   const sheet: Sheet = openSheet(

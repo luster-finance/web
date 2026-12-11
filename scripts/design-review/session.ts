@@ -49,10 +49,14 @@ export function mountPrivy() {
   setReviewBalance(["empty", "deposit", "arrival"].includes(state ?? "") ? 0 : 420000000)
   localStorage.setItem("luster-gacha-guide-v1", "seen")
   if (state === "history") {
-    localStorage.setItem(
-      ["luster-v3", pool, fixtureWallet].join(":"),
-      JSON.stringify({ draws: [{ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot }] }),
-    )
+    const key = ["luster-v3", pool, fixtureWallet].join(":")
+    if (!localStorage.getItem(key))
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          draws: [{ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot }],
+        }),
+      )
     document.querySelector<HTMLInputElement>('input[value="pulls"]')?.click()
   }
   const note = document.createElement("a")

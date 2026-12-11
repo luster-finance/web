@@ -65,7 +65,7 @@ import {
   refresh as refreshIndex,
   syncIfStale,
 } from "../v3/api.ts"
-import { addressLink, loading, txLink } from "../v3/view.ts"
+import { loading, txLink } from "../v3/view.ts"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, openDeposit, walletBalance, readBalance } from "./deposit"
@@ -447,16 +447,7 @@ export default async function market() {
                   onclick: run,
                 },
               )
-      lines.push(
-        short
-          ? h("p", { className: "fine" }, MESSAGES.noFunds)
-          : h(
-              "p",
-              { className: "wallet-line" },
-              addressLink(s.wallet.address),
-              balance != null ? ` · ${(balance / 1e9).toFixed(4)} SOL` : "",
-            ),
-      )
+      if (short) lines.push(h("p", { className: "fine" }, MESSAGES.noFunds))
     }
     if (notice && !paying)
       lines.push(
@@ -596,7 +587,7 @@ export default async function market() {
     if (busy) return
     if (import.meta.env.MODE === "design-review") {
       const { reviewDraw } = await import("../../scripts/design-review/machine")
-      reviewDraw(() => void reviewResult(true))
+      reviewDraw(() => reviewResult(true))
       return
     }
     notice = null
@@ -910,6 +901,7 @@ export default async function market() {
       className: "opening-video",
       muted: true,
       playsInline: true,
+      defaultMuted: true,
       preload: "auto",
       src: matchMedia("(max-width: 767px)").matches
         ? "/gacha/opening-9x16.mp4"
@@ -929,7 +921,10 @@ export default async function market() {
     }
     video.onended = finish
     video.onerror = finish
-    void video.play().catch(finish)
+    void video.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "NotAllowedError") video.controls = true
+      else finish()
+    })
   }
 
   if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
@@ -963,6 +958,14 @@ export default async function market() {
   async function reviewResult(opening: boolean) {
     if (import.meta.env.MODE !== "design-review") return
     const { sample } = await import("../../scripts/design-review/data")
+    if (store && key && !store.draws.some((entry) => entry.receipt === sample.receipt)) {
+      store.draws.unshift({ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot })
+      localStorage.setItem(key, JSON.stringify(store))
+    }
+    drawn = sample.serial
+    phase = "done"
+    notice = { tone: "ok", text: `You received ${sample.name} in this draw.` }
+    render()
     shown = null
     if (opening) renderResult(sample, sample.indexed)
     else {
@@ -978,7 +981,7 @@ export default async function market() {
     const { startReview } = await import("../../scripts/design-review/machine")
     if (wallet) await readBalance(wallet)
     startReview({
-      open: () => void reviewResult(true),
+      open: () => reviewResult(true),
       result: () => void reviewResult(false),
       ticket: () => {
         free.checked = false

@@ -481,11 +481,14 @@ if (designReview) {
     test(`isolated design review covers deposit, approval and replay at ${viewport.width}×${viewport.height}`, async ({
       page,
       context,
+      browserName,
     }) => {
       await page.setViewportSize(viewport)
-      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-        origin: designReview,
-      })
+      if (browserName === "chromium") {
+        await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+          origin: designReview,
+        })
+      }
       const foreignRequests: string[] = []
       page.on("request", (req) => {
         const url = new URL(req.url())
@@ -498,9 +501,23 @@ if (designReview) {
       await visit("empty")
       await expect(page.locator("#m-action button")).toHaveText("Add SOL to draw")
       await visit("arrival")
-      await sheet.getByRole("button", { name: "Copy address" }).click()
+      const copy = sheet.getByRole("button", { name: "Copy address" })
+      const address = await copy.locator("code").innerText()
+      await copy.click()
       await expect(sheet).toContainText("Waiting for SOL")
       await expect(sheet).toContainText("✓")
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("")
+      if (browserName === "chromium")
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address)
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "writeText", {
+          configurable: true,
+          value: () => Promise.reject(new DOMException("Denied", "NotAllowedError")),
+        })
+      })
+      await copy.click()
+      await expect(copy).toContainText("Select and copy the address")
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(address)
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
@@ -509,13 +526,30 @@ if (designReview) {
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
+      await expect(page.locator("#m-action")).not.toContainText("SOL")
       await page.locator("#m-action").getByRole("button", { name: "Draw Free" }).click()
       await sheet.getByRole("button", { name: "Approve", exact: true }).click()
-      await sheet.getByRole("button", { name: "Open your pack" }).click()
-      await expect(sheet.locator("video")).toBeVisible()
+      await expect(sheet.locator('[data-beat="sealed"]')).toBeVisible()
+      if (viewport.height === 700) await page.reload()
+      const movie = sheet.locator(".opening-video")
+      await expect(movie).toBeVisible()
+      await expect(movie).toHaveJSProperty("controls", false)
+      await expect
+        .poll(() => movie.evaluate((node: HTMLVideoElement) => node.currentTime))
+        .toBeGreaterThan(0)
+      const proof = sheet.locator(".proof summary")
+      await proof.focus()
+      await page.keyboard.press("Enter")
+      await expect(sheet.locator("details.proof")).toHaveAttribute("open", "")
+      await page.keyboard.press("Space")
+      await expect(sheet.locator("details.proof")).not.toHaveAttribute("open", "")
+      await page.reload()
+      await expect(page.locator("#m-action")).toContainText("You received")
+      await page.locator("#m-action").getByRole("button", { name: "Details" }).click()
       await sheet.getByRole("button", { name: "Draw again Free" }).click()
       await expect(sheet).toContainText("Simulated wallet approval")
       await visit("history", "/profile")
+      await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
       await expect(page.locator("#p-pulls")).toContainText("#10")
       await visit("ticket")
       await expect(sheet.locator(".pay-amount")).toBeVisible()

@@ -48,6 +48,8 @@ All routes accept unauthenticated `GET` and `HEAD`. Metadata accepts no query. T
 
 ## Local checks
 
+To run the preparation regressions locally, install ImageMagick 7 with WebP support and run `bun test tests/coin-catalog.test.ts`. These two tests skip on a local checkout without `magick` on `PATH`. GitHub Actions installs the checksum-pinned [ImageMagick 7.1.2-34 release](https://github.com/ImageMagick/ImageMagick/releases/tag/7.1.2-34) and requires the preparation tests to run.
+
 Build with `bun run build`, then run `bun run start --host 127.0.0.1 --port 4173`. The checked-in Devnet demo map works on this local Worker.
 
 ```sh

@@ -176,7 +176,7 @@ async function withPreparation(
   }
 }
 
-const prepareTest = test.skipIf(!Bun.which("magick"))
+const prepareTest = test.skipIf(!Bun.env.CI && !Bun.which("magick"))
 
 prepareTest("text corrections preserve the published back unless explicitly removed", async () => {
   await withPreparation(async ({ prepare, release, pathInPublic }) => {

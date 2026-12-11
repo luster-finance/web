@@ -679,6 +679,7 @@ const messages = {
   "Draw result": ["抽選結果", "抽取结果", "추첨 결과"],
   Asset: ["アセット", "资产", "자산"],
   Metadata: ["メタデータ", "元数据", "메타데이터"],
+  "View metadata": ["メタデータを見る", "查看元数据", "메타데이터 보기"],
   Collection: ["コレクション", "合集", "컬렉션"],
   Total: ["合計", "合计", "합계"],
   "Sign in with your wallet.": [

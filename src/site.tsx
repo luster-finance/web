@@ -101,7 +101,10 @@ export async function Screen({ path, children }: { path: PagePath | null; childr
   return (
     <>
       {children}
-      <AnalyticsScreen screen={path === "/profile" ? "profile" : path ? "market" : null} />
+      <AnalyticsScreen
+        screen={path === "/profile" ? "profile" : path ? "market" : null}
+        path={path}
+      />
       <LiveControls path={path} display={display} page={path ? pageFor(path).id : null} />
     </>
   )

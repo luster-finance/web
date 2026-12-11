@@ -97,7 +97,7 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
           },
         })
       : undefined
-  if (settings) signal?.addEventListener("abort", settings.dispose, { once: true })
+  if (settings) signal?.addEventListener("abort", () => settings.dispose(), { once: true })
   if (content && trigger) {
     content.hidden = false
     trigger.disabled = false

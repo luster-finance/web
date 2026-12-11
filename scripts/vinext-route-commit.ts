@@ -117,6 +117,10 @@ function browserEntry(code: string) {
 			if (!browserNavigationController.isCurrentNavigation(snapshotNavigationId)) return;
 			void transition(() => {
 				if (!browserNavigationController.isCurrentNavigation(snapshotNavigationId)) return;
+				if (location.href !== href) {
+					browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
+					return;
+				}
 				commit();
 				finish();
 			});

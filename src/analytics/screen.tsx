@@ -14,7 +14,7 @@ export function Analytics() {
   }, [])
   return null
 }
-export function AnalyticsScreen({ screen }: { screen: Screen | null }) {
-  useEffect(() => view(screen), [screen])
-  return screen ? <span hidden data-analytics-screen={screen} /> : null
+export function AnalyticsScreen({ screen, path }: { screen: Screen | null; path?: string | null }) {
+  useEffect(() => view(screen, path), [screen, path])
+  return screen ? <span hidden data-analytics-screen={screen} data-analytics-path={path} /> : null
 }

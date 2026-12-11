@@ -864,11 +864,14 @@ if (designReview) {
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
-      const balance = page.locator(".account .fund-button")
-      await expect(balance).toHaveText("0.4200 SOL +")
+      const accountTrigger = page.locator(".account-trigger")
+      const balance = page.getByRole("menuitem", { name: /^Balance/ })
+      await accountTrigger.click()
+      await expect(balance).toHaveText("Balance0.4200 SOL")
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
+      await page.keyboard.press("Escape")
       await expect(page.locator("#m-action")).not.toContainText("SOL")
       const pack = await page.locator("#m-stage").boundingBox()
       await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
@@ -923,7 +926,9 @@ if (designReview) {
       await sheet.getByRole("button", { name: "Draw again", exact: true }).click()
       await expect(sheet).toContainText("Simulated wallet approval")
       await visit("long")
-      await expect(page.locator(".account .fund-button")).toHaveText("0.0915 SOL +")
+      await accountTrigger.click()
+      await expect(balance).toHaveText("Balance0.0915 SOL")
+      await page.keyboard.press("Escape")
       expect(foreignRequests).toEqual([])
     })
   }

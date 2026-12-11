@@ -375,18 +375,21 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   page,
 }) => {
   await page.addInitScript(() => {
-    window.addEventListener("pagereveal", (event) => {
-      if (event.viewTransition)
-        void event.viewTransition.ready.then(
-          () => document.documentElement.setAttribute("data-route-transition", "ready"),
-          () => {},
-        )
-    })
+    const start = document.startViewTransition?.bind(document)
+    if (!start) return
+    document.startViewTransition = (update) => {
+      const transition = start(update)
+      void transition.ready.then(
+        () => document.documentElement.setAttribute("data-route-transition", "ready"),
+        () => {},
+      )
+      return transition
+    }
   })
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  const supported = await page.evaluate(() => "onpagereveal" in window && "onpageswap" in window)
+  const supported = await page.evaluate(() => typeof document.startViewTransition === "function")
   if (supported)
     await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
   const coin = page.locator(".market-catalog .prize").first()

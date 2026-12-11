@@ -2,7 +2,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 
 // Screenshots of the LUS-76 mocks at 1440 and 390. Run from the repository root:
 //   bun run docs/mocks/lus-76/shoot.ts [name…]
-// Writes shots/<screen>-<variant>-<width>.png (first screen) and …-<width>-full.png (whole page).
+// Writes shots/<screen>-<variant>-<width>.png (first screen), plus …-<width>-full.png (whole page) for the main screens.
 import { chromium } from "@playwright/test"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
@@ -56,7 +56,9 @@ for (const size of sizes) {
     )
     if (overflow > 0) console.error(`${name} ${size.width}: ${overflow}px horizontal overflow`)
     await page.screenshot({ path: `${here}shots/${name}-${size.width}.png` })
-    await page.screenshot({ path: `${here}shots/${name}-${size.width}-full.png`, fullPage: true })
+    // Whole pages only for the screens the contact sheet links; states and sheets need the first screen only.
+    if (["top-gacha", "coin-owl10", "market-all"].includes(name))
+      await page.screenshot({ path: `${here}shots/${name}-${size.width}-full.png`, fullPage: true })
     console.log(`${name}-${size.width}`)
   }
   await context.close()

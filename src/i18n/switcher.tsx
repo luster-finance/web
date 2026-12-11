@@ -89,7 +89,7 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
       history.replaceState(null, "", url)
       const meta = metadataFor(path, next.locale)
       for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-locale-path]"))
-        a.href = a.dataset.localePath + "?lang=" + next.locale
+        a.href = a.dataset.localePath + "?lang=" + next.locale + a.hash
       const ld = document.querySelector<HTMLScriptElement>('script[type="application/ld+json"]')
       if (ld)
         ld.textContent = JSON.stringify({

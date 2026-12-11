@@ -25,6 +25,7 @@ export default async function Page() {
             <a
               className="btn btn-primary"
               data-free-draw=""
+              data-locale-path="/"
               href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
             >
               {copy("Draw one coin · Free")}

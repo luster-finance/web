@@ -184,25 +184,8 @@ button.pull:hover { border-color: var(--primary) }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }
 
-/* Reveal: a sealed disc turns while the draw runs, then flips once to the coin and the Luster sweep passes. */
-.reveal { display: grid; justify-items: center; gap: 12px; padding: 0 12px }
-.disc { position: relative; width: 136px; height: 136px; perspective: 900px }
-.ring { position: absolute; inset: -8px; border-radius: var(--r-full); border: 1px solid var(--outline) }
-.ring::after { content: ""; position: absolute; inset: -1px; border-radius: var(--r-full); border: 2px solid transparent; border-top-color: var(--tertiary); animation: spin 2.4s linear infinite }
-.reveal[data-beat=sealed] .ring::after { animation-duration: 7s; opacity: .6 }
-.reveal[data-beat=reveal] .ring::after { animation: none; border-color: var(--tertiary); opacity: .45 }
-.faces { position: absolute; inset: 0; transform-style: preserve-3d }
-.reveal[data-beat=randomness] .faces, .reveal[data-beat=handover] .faces { animation: turn 3.2s var(--ease) infinite alternate }
-.reveal[data-beat=reveal] .faces { transform: rotateY(180deg); animation: flip 800ms var(--ease) both }
-@keyframes turn { from { transform: rotateY(-22deg) } to { transform: rotateY(22deg) } }
-@keyframes flip { from { transform: rotateY(0) } to { transform: rotateY(180deg) } }
-.face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r-full); backface-visibility: hidden; -webkit-backface-visibility: hidden }
-.face.sealed { background: radial-gradient(circle at 35% 30%, #fff, #ece8dc 70%, #ded8c8); border: 1px solid var(--outline); box-shadow: 0 8px 12px rgba(22, 20, 15, .08) }
-.face.sealed i { width: 40px; height: 40px; background: var(--secondary); opacity: .45; -webkit-mask: url("/brand/mark-ink.svg") center / contain no-repeat; mask: url("/brand/mark-ink.svg") center / contain no-repeat }
-.face.coin { transform: rotateY(180deg); overflow: hidden }
-.face.coin img { width: 100%; height: 100%; object-fit: contain }
-.face.coin::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(243, 227, 181, .75) 50%, transparent 70%); transform: translateX(-110%); animation: sweep 900ms var(--ease) 800ms both; pointer-events: none }
-@keyframes sweep { from { transform: translateX(-110%) } to { transform: translateX(110%) } }
+.reveal { display: grid; justify-items: center; gap: 6px; padding: 0 12px }
+.draw-stage-art { width: auto; height: var(--pack-width, 150px); object-fit: contain }
 .reveal-text { height: 36px; font-size: 13px; line-height: 18px; text-align: center; color: var(--primary); overflow: hidden }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
@@ -286,9 +269,15 @@ dd { overflow-wrap: anywhere }
 .rows time, .rows small { color: var(--secondary); font-size: 13px }
 .rows.compact { border: 0; border-radius: 0 }
 .rows.compact li { min-height: 0; padding: 8px 0; font-size: 13px }
-.result-card { display: grid; gap: 10px; justify-items: start }
-.result-img { justify-self: center; width: 184px }
-.result-img img { filter: drop-shadow(0 12px 12px rgba(22, 20, 15, .12)) }
+dialog.sheet:has(.result-card, .opening-video) { background: var(--neutral) }
+.result-card { display: grid; gap: 14px; justify-items: center; text-align: center }
+.result-card .proof { text-align: start }
+.result-card .proof summary { margin-inline: auto }
+.result-card .actions { display: grid; gap: 8px; width: 100% }
+.result-img { display: grid; place-items: center; height: clamp(200px, 32svh, 320px); aspect-ratio: 840 / 1176; border: 4px double #b49c61; border-radius: 10px; color: #d5bd78; background: radial-gradient(ellipse at center, #474337, #1e1c18 72%); box-shadow: 0 8px 22px #16140f29 }
+.result-img img { width: 83%; height: auto; filter: drop-shadow(0 4px 8px #0006) }
+.result-tier { display: flex; align-items: center; gap: 8px }
+.result-odds { padding: 3px 8px; border: 1px solid var(--outline); border-radius: var(--r-full); font: 500 12px/16px var(--mono) }
 .result-card h2 { font-size: 28px }
 .checks { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; font-size: 14px }
 .checks .ok { color: var(--positive) }
@@ -566,6 +555,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .market .prizes,.market-catalog .prizes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
   .pack-link {gap:8px}
+  dialog.sheet:has(.result-card, .opening-video) {height:100dvh;max-height:100dvh;border-radius:0}
   .bar {gap:8px}
   .bar .brand {margin-right:auto}
   .bar .network {display:none}

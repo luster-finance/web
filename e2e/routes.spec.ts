@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
+import { Keypair } from "@solana/web3.js"
+
+import { poolAddress } from "../src/contracts/inventory-draw"
+import { recordedDraw } from "../src/gacha/recorded-draw"
+import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
 
@@ -99,6 +104,9 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   await coin.getByRole("link", { name: "Draw one coin · Free" }).click()
+  const guide = page.getByRole("dialog", { name: "How Luster works" })
+  await expect(guide).toBeVisible()
+  await guide.getByRole("button", { name: "Close" }).click()
   await expect(page.getByRole("switch")).toBeChecked()
 
   // The yen ticket paid with any Solana token stays inside the draw flow.
@@ -126,6 +134,84 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   await expect(coin.getByRole("link", { name: "Draw one coin · Free" })).toBeVisible()
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
+})
+
+test("changing Market to English keeps the free draw and its guide in English", async ({
+  page,
+}) => {
+  await page.goto("/market?lang=ja")
+  await page.locator(".pref-trigger").click()
+  await page.getByRole("button", { name: "English" }).click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("link", { name: "Draw one coin · Free" }).click()
+  await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  const guide = page.getByRole("dialog", { name: "How Luster works" })
+  await guide.getByRole("button", { name: "Next" }).click()
+  await expect(guide.getByRole("heading")).toHaveText(
+    "Add your own SOL, then draw. Randomness picks your coin.",
+  )
+  await guide.getByRole("button", { name: "Next" }).click()
+  await expect(guide.getByRole("button", { name: "Draw one coin · Free" })).toBeVisible()
+})
+
+test("a restored draw records the recipient even after the coin changes hands", async ({
+  page,
+}) => {
+  const wallet = Keypair.generate()
+  const recipient = wallet.publicKey.toBase58()
+  const holder = Keypair.generate().publicKey.toBase58()
+  const pool = poolAddress.toBase58()
+  await injectWallet(page, wallet)
+  await page.addInitScript(
+    ({ key, history }) => {
+      localStorage.setItem(key, JSON.stringify({ draws: [history] }))
+    },
+    {
+      key: ["luster-v3", pool, recipient].join(":"),
+      history: { ...recordedDraw, owner: recipient, indexedSlot: recordedDraw.indexed.slot },
+    },
+  )
+  await page.route("**/api/v3/assets/10", (route) =>
+    route.fulfill({
+      json: {
+        pool,
+        index: { indexedAt: Date.now() },
+        asset: {
+          serial: 10,
+          id: recordedDraw.asset,
+          indexed: true,
+          minted: true,
+          inEscrow: false,
+          owner: holder,
+        },
+        history: [],
+      },
+    }),
+  )
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON().id,
+        result: { context: { slot: 1 }, value: 100000000 },
+      },
+    }),
+  )
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator("#m-action .notice")).toContainText(
+    "You received Korvia Owl #10 in this draw.",
+  )
+  await page.getByRole("button", { name: "Details", exact: true }).click()
+  await page.locator(".result-card .proof summary").click()
+  await expect(page.locator(".result-card .checks")).toContainText("Received by your wallet")
+  await page.goto("/coins/10?lang=en")
+  await page.getByRole("tab", { name: "Proof" }).click()
+  await expect(page.getByRole("tabpanel").locator("a").first()).toHaveAttribute(
+    "href",
+    new RegExp(holder),
+  )
 })
 
 test("Profile asks a signed-out visitor to sign in", async ({ page }) => {

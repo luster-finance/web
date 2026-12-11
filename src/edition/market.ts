@@ -513,7 +513,10 @@ export default async function market() {
       }
       drawn = last.serial
       phase = "done"
-      notice = { tone: "ok", text: `${last.name ?? asset(last.serial).name} is yours. Verified.` }
+      notice = {
+        tone: "ok",
+        text: `You received ${last.name ?? asset(last.serial).name} in this draw.`,
+      }
     }
     render()
     if (store.intent?.requestSig && !busy) void run() // a reload in the middle of a draw continues it
@@ -745,7 +748,10 @@ export default async function market() {
         drawn = serial
         phase = "done"
         renderResult(verified, { pending: true })
-        notice = { tone: "ok", text: `${verified.name ?? asset.toBase58()} is yours. Verified.` }
+        notice = {
+          tone: "ok",
+          text: `You received ${verified.name ?? asset.toBase58()} in this draw.`,
+        }
       }
       // Ownership and ORAO prove the result now. The index only enriches its proof.
       void indexedTransfer(serial, buyer.toBase58()).then((indexed) => {
@@ -817,8 +823,12 @@ export default async function market() {
       render()
       drawAction()
     })
-    if (resultSheet?.dialog.isConnected) resultSheet.body.replaceChildren(card)
-    else resultSheet = openSheet("Your coin", card)
+    if (resultSheet?.body.querySelector(".result-card")) {
+      resultSheet.body.replaceChildren(card)
+    } else {
+      resultSheet?.close()
+      resultSheet = openSheet("Your coin", card)
+    }
   }
   function renderResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]) {
     const first = shown?.v.receipt !== v.receipt

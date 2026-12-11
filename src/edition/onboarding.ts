@@ -12,7 +12,10 @@ export function seenGuide() {
 export function guide(draw: () => void) {
   const steps = [
     ["/gacha/pack.webp", "Explore the coins in Demo Edition."],
-    ["/gacha/still-opening-4x5-3.6s.jpg", "Add your own SOL, then draw."],
+    [
+      "/gacha/still-opening-4x5-3.6s.jpg",
+      "Add your own SOL, then draw. Randomness picks your coin.",
+    ],
     ["/inventory/v3/images/owl.webp", "Your coin arrives in your wallet."],
   ] as const
   let step = 0

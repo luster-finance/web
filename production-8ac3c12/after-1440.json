@@ -1,0 +1,28 @@
+[
+  {
+    "name": "top",
+    "title": "Demo Edition",
+    "errors": [],
+    "posts": [],
+    "inventory": "Index delayed, read 5 h ago"
+  },
+  {
+    "name": "market",
+    "title": "Market",
+    "errors": [],
+    "posts": [],
+    "inventory": "Index delayed, read 5 h ago"
+  },
+  {
+    "name": "coin",
+    "title": "Korvia Owl #10",
+    "errors": [],
+    "posts": []
+  },
+  {
+    "name": "profile",
+    "title": "Profile",
+    "errors": [],
+    "posts": []
+  }
+]

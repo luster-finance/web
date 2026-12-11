@@ -1,9 +1,9 @@
 # LUS-84 抽選画面の簡素化（オーナー指摘 9 件と追加 4 件）の証跡
 
-対象 SHA は `63d4a2dba633f3422bbba5117f680309a7a94eb9`（PR head）。Cloudflare の version tag が同じ SHA であることを `wrangler versions view` で照合した。
+画像は `63d4a2dba633f3422bbba5117f680309a7a94eb9` で撮影した。PR head の `c227f1024d7e5f47b76c9edcad94caaa1f5c53df` との差分は docs/DESIGN.md のリンク 1 行だけで、下の 2 つのプレビューは c227f10 の版。Cloudflare の version tag が同じ SHA であることを `wrangler versions view` で照合した。
 
-- 通常版のプレビュー：https://183c6b84-luster-lus69-preview.yamadaasuma.workers.dev/
-- Design review のプレビュー（13 状態と「ログイン前 → Draw now」「長い残高」）：https://bfc66c2d-luster-lus69-preview.yamadaasuma.workers.dev/design-review
+- 通常版のプレビュー：https://20dd326d-luster-lus69-preview.yamadaasuma.workers.dev/
+- Design review のプレビュー（13 状態と「ログイン前 → Draw now」「長い残高」）：https://e7a9a3d6-luster-lus69-preview.yamadaasuma.workers.dev/design-review
 - 変更前：本番 https://testnet.luster.finance/ と、PR #38 の Design review https://174044d7-luster-lus69-preview.yamadaasuma.workers.dev/design-review
 
 撮影は Playwright の Chromium（ヘッドレス）。PC は 1440×900、スマホは 390×844（iPhone 14 のエミュレーション）と 390×700。各画面で URL がプレビューのドメインのままであること、console のエラーが 0 件であることを確認した。B の撮影だけは画像の取得を意図的に失敗させたため、その 1 件の失敗が console に出る。

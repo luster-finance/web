@@ -231,6 +231,9 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await check(coinPath, "ja")
   await navigate(page, "/profile")
   await check("/profile", "ja")
+  await navigate(page, "/")
+  await check("/", "ja")
+  await expect(page.locator("#m-price s")).toHaveText("￥500")
 })
 
 test("the mobile sheet shows an initial focus ring for keyboard users", async ({

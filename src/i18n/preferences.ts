@@ -69,7 +69,13 @@ export function fiat(
     })
     return formatter
       .formatToParts(value)
-      .map((part) => (currency === "CNY" && part.type === "currency" ? "CN¥" : part.value))
+      .map((part) => {
+        if (part.type === "currency") {
+          if (currency === "CNY") return "CN¥"
+          if (currency === "JPY" && prefs.locale === "ja") return "￥"
+        }
+        return part.value
+      })
       .join("")
   }
   const label = format(false)

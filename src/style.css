@@ -610,6 +610,8 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .sort-filter-content :is(input[type=checkbox],input[type=radio]) {accent-color:var(--primary);width:18px;height:18px;flex:none;margin:0}
 .market-facets {border-top:1px solid var(--outline);margin-top:10px;padding-top:6px}
 @media (max-width:639px) {
+  #market-sort-filter {min-width:44px;justify-content:center}
+  .sort-filter-trigger-label {display:none}
   dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:250ms;--sheet-ease:var(--ease-drawer);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom;transform:translateY(var(--sheet-drag,0px))}
   dialog.sheet.sort-filter[data-closing] {transform:translateY(100%)}
   dialog.sheet.sort-filter[data-settling]:not([data-closing]) {transition-duration:200ms}

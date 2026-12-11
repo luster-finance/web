@@ -8,15 +8,21 @@ const coins = assets
   .sort((a, b) => b.prize.valueJpy - a.prize.valueJpy || a.coin.serial - b.coin.serial)
 
 export function MarketSortFilterTrigger({ display }: { display: Display }) {
-  const { copy } = labels(display)
+  const { copy, attrs } = labels(display)
   return (
-    <button type="button" id="market-sort-filter" aria-controls="market-settings" disabled>
+    <button
+      type="button"
+      id="market-sort-filter"
+      aria-controls="market-settings"
+      {...attrs({ "aria-label": "Sort & filter" })}
+      disabled
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16">
         <path d="M3 7h7m4 0h7M3 17h3m4 0h11" />
         <circle cx="12" cy="7" r="2" />
         <circle cx="8" cy="17" r="2" />
       </svg>
-      {copy("Sort & filter")}
+      <span className="sort-filter-trigger-label">{copy("Sort & filter")}</span>
       <span data-sort-filter-count="" aria-hidden="true" hidden />
     </button>
   )

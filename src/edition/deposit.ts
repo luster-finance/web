@@ -22,7 +22,7 @@ export async function readBalance(address: string) {
 export const solAmount = (lamports: number | null) =>
   lamports === null
     ? "— SOL"
-    : (lamports / 1e9).toLocaleString("en-US", { maximumFractionDigits: 6 }) + " SOL"
+    : (lamports / 1e9).toLocaleString("en-US", { maximumFractionDigits: 9 }) + " SOL"
 
 export function openDeposit() {
   const address = session().wallet?.address
@@ -32,6 +32,8 @@ export function openDeposit() {
   let initial = walletBalance()
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
+  const addressText = h("code", {}, address)
+  const copyLabel = h("span", {}, "Copy address")
   const copy = h(
     "button",
     {
@@ -41,14 +43,19 @@ export function openDeposit() {
       onclick: async () => {
         try {
           await navigator.clipboard.writeText(address)
-          copy.replaceChildren(h("code", {}, address), h("span", { ariaLabel: "Copied" }, "✓"))
+          copyLabel.replaceChildren(h("span", { ariaLabel: "Copied" }, "✓"))
         } catch {
-          setText(copy, "Select and copy the address")
+          setText(copyLabel, "Select and copy the address")
+          const range = document.createRange()
+          range.selectNodeContents(addressText)
+          const selection = window.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
         }
       },
     },
-    h("code", {}, address),
-    h("span", {}, "Copy address"),
+    addressText,
+    copyLabel,
   )
   const sheet: Sheet = openSheet(
     "Add SOL",
@@ -76,7 +83,7 @@ export function openDeposit() {
       setText(
         status,
         value > initial
-          ? `Received ${solAmount(value - initial)}`
+          ? `${solAmount(value - initial)} arrived`
           : value >= feeReserve
             ? "Ready to draw"
             : "Waiting for SOL…",

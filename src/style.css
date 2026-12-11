@@ -595,10 +595,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .action-row .status {min-height:0}
 .fair-button {width:52px;height:56px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-full);cursor:pointer}
 .fair-button svg {width:20px;height:20px}
-.machine .tickets {grid-template-columns:auto auto;justify-content:start}
-.machine .tickets label {display:inline-flex;gap:6px;align-items:center;padding:5px 9px;min-height:36px;border:0;border-radius:var(--r-full)}
-.machine .tickets label:has(input:checked) {box-shadow:none;background:var(--surface)}
-.machine .tickets b {font-size:13px}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
@@ -612,7 +608,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .ticket-choice input:checked+.switch-track::before {transform:translateX(16px)}
 .ticket-choice input:focus-visible+.switch-track {outline:2px solid var(--tertiary);outline-offset:3px}
 .deposit-copy {width:100%;height:56px;margin-block:12px;white-space:normal}
-.deposit-copy code {color:inherit;word-break:break-all}
+.deposit-copy code {color:inherit;word-break:break-all;user-select:all}
+.deposit-copy span {flex:none;max-width:44%;font-size:12px}
 .market-filters summary {cursor:pointer;min-height:36px}
 .market-filters .controls {display:flex;gap:12px;flex-wrap:wrap}
 .market-filters label {display:grid;gap:4px;max-width:100%;font-size:13px}

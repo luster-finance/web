@@ -147,10 +147,13 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
   await expect.poll(() => cap.names.includes("page_view")).toBe(true)
   await page.getByRole("navigation").getByRole("link", { name: "Market", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Market" })).toBeVisible()
+  await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(2)
   await page.locator('.prize[data-serial="10"]').click()
   await expect(page.locator("#coin-page .coin-info")).toBeVisible()
   await expect.poll(() => cap.names.includes("coin_detail_open")).toBe(true)
+  await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(3)
   await page.locator(".back-link").click()
+  await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(4)
   await page.getByRole("link", { name: "Try a demo trade" }).click()
   await list(page)
   const listing = ["operation_start/list/demo", "operation_complete/list/demo"]

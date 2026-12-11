@@ -23,10 +23,24 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Install ImageMagick 7 for catalog preparation tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libfontconfig1 libfreetype6 libfribidi0 libharfbuzz0b libx11-6
+          cd "$(mktemp -d "$RUNNER_TEMP/imagemagick.XXXXXX")"
+          curl --fail --location --silent --show-error --retry 3 --output imagemagick.AppImage \
+            https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-34/ImageMagick-7.1.2-34-gcc-x86_64.AppImage
+          echo '6e9edfd35d5f30b57c27533afe003d6085faaf8607b207426f398d11751acf93  imagemagick.AppImage' | sha256sum --check
+          chmod +x imagemagick.AppImage
+          ./imagemagick.AppImage --appimage-extract > /dev/null
+          mkdir bin
+          ln -s "$PWD/squashfs-root/AppRun" bin/magick
+          bin/magick -version
+          echo "$PWD/bin" >> "$GITHUB_PATH"
       - run: bun run check
       - run: bun run build:analytics-frame && bunx wrangler deploy -c analytics-frame/wrangler.jsonc --dry-run
       - run: bun run deploy:dry
-      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright install --with-deps chromium webkit
       - name: Verify built Worker routes
         run: |
           bun run start --host 127.0.0.1 --port 5179 &
@@ -35,3 +49,4 @@ jobs:
             sleep 1
           done
           BASE_URL=http://127.0.0.1:5179 bun run test:e2e
+          BASE_URL=http://127.0.0.1:5179 bun run playwright test page-module.spec.ts --project=mobile-webkit

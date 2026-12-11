@@ -22,6 +22,7 @@
 | [scripts/localnet.ts](../scripts/localnet.ts)                                                         | ローカル検証環境（validator・プログラム・プール・マーケット・インデクサー）の起動                                   |
 | [src/gacha](../src/gacha)                                                                             | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                                     |
 | [docs/specs](specs)                                                                                   | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                               |
+| [worker/coin-metadata](../worker/coin-metadata)                                                       | Core アセットアドレス別の公開メタデータと表裏画像                                                                   |
 | [worker/inventory](../worker/inventory)                                                               | D1 インデックス、読み取り API（D1 版とインデクサー版 `live.ts`）、Solana アカウントのデコード                       |
 | [tests](../tests)・[e2e](../e2e)                                                                      | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト・操作要素の見た目の検査、Devnet 実取引テスト    |
 

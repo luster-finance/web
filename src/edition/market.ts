@@ -404,6 +404,7 @@ export default async function market() {
 
   async function loadIndex() {
     if (!fresh.isConnected) return
+    void loadRecent()
     let canRequest = false
     try {
       const hadLive = !!snapshot?.index.live
@@ -432,7 +433,6 @@ export default async function market() {
       )
     }
     paint()
-    void loadRecent()
     // Coins may have left the pool since the controls were drawn (sold out, queue length).
     if (started || published?.weighted) render()
     return canRequest

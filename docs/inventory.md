@@ -1,5 +1,7 @@
 # Demo Collection metadata (schema `luster.demo-coin`)
 
+For newly issued physical coins, see the [physical coin metadata guide](coin-metadata.md).
+
 Descriptions state only static facts (entry N of 100, fictional, Devnet). Whether a coin is minted, in escrow or
 owned is never written here: the gallery reads that from the live index.
 

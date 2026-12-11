@@ -8,6 +8,7 @@ test-results/
 shots/
 playwright-report/
 .cache/
+/.coin-catalog-prepare/
 !.env.example
 .next/
 .vinext/

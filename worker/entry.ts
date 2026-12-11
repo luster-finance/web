@@ -1,5 +1,6 @@
 import renderer from "vinext/server/fetch-handler"
 export * from "vinext/server/fetch-handler"
+import { handleCoinMetadata, isCoinMetadataRoute } from "./coin-metadata/api"
 import { json } from "./index"
 import { handleInventory, Invalid, NotFound, indexRun, inventoryConfig } from "./inventory/api"
 import { addresses, verifyIndexerPool } from "./inventory/indexer"
@@ -16,6 +17,7 @@ export default {
   async fetch(request: Request, env: LiveEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
+    if (isCoinMetadataRoute(path)) return handleCoinMetadata(request, url, env)
     if (path.startsWith("/_next/static/") && path.endsWith(".map"))
       return new Response(null, { status: 404 })
     if (

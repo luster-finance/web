@@ -7,6 +7,7 @@ import vinext from "vinext"
 import { defineConfig } from "vite"
 
 import { clientErrorMaps } from "./scripts/client-error-build.ts"
+import { checkCoinCatalog } from "./scripts/coin-catalog.ts"
 
 // Issued NFTs carry immutable URIs. Serve their original bytes alongside the active catalogue.
 execFileSync("tar", [
@@ -28,6 +29,13 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: "validate-coin-catalog",
+      apply: "build",
+      config: () => {
+        checkCoinCatalog()
+      },
+    },
     clientErrorMaps(release),
     vinext(),
     cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } }),

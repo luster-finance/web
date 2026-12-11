@@ -48,21 +48,64 @@ export function mountWalletControls(page: PageId | null) {
       : page === "profile"
         ? import("./edition/profile")
         : null
+  const lifetime = new AbortController()
+  let leaving = false
+  const beforeUnload = () => {
+    leaving = true
+  }
+  const settled = () => window.removeEventListener("beforeunload", beforeUnload)
+  if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
   load
-    ?.then((m) => m.default())
+    ?.then((m) => {
+      settled()
+      if (!lifetime.signal.aborted) return m.default()
+    })
     .catch((error) => {
-      console.error(error)
-      document
-        .getElementById("content")
-        ?.prepend(
-          h(
-            "p",
-            { className: "notice error", role: "alert" },
-            "This page could not load. Reload it; the site may be updating.",
-          ),
-        )
+      if (lifetime.signal.aborted) return
+      const pending = new AbortController()
+      const hide = (event: PageTransitionEvent) => {
+        pending.abort()
+        if (event.persisted)
+          window.addEventListener("pageshow", () => location.reload(), {
+            once: true,
+            signal: lifetime.signal,
+          })
+      }
+      const report = () => {
+        if (lifetime.signal.aborted || pending.signal.aborted) return
+        window.removeEventListener("pagehide", hide)
+        console.error(error)
+        document
+          .getElementById("content")
+          ?.prepend(
+            h(
+              "p",
+              { className: "notice error", role: "alert" },
+              "This page could not load. Reload it; the site may be updating.",
+            ),
+          )
+      }
+      // A 204 leaves this document in place. WebKit resumes resource loading in that case;
+      // while it is replacing the document even an in-memory image cannot load.
+      const whenResumed = () => {
+        if (lifetime.signal.aborted || pending.signal.aborted) return
+        const image = new Image()
+        image.onload = report
+        image.onerror = () => window.setTimeout(whenResumed, 250)
+        image.src =
+          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
+      }
+      window.addEventListener("pagehide", hide, { once: true, signal: lifetime.signal })
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          settled()
+          if (leaving) whenResumed()
+          else report()
+        }),
+      )
     })
   return () => {
+    lifetime.abort()
     unsubscribe?.()
   }
 }

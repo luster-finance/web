@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 
 import { sha256 } from "../../../scripts/coin-media"
-import { imagePath, parseRelease } from "../../../src/inventory/physical"
+import { imagePath, mediaHashes, parseRelease } from "../../../src/inventory/physical"
 
 export const syntheticAsset = "k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn"
 export const syntheticCollection = "p2Yicb86aZig616Eav2VWG9vuXR5mEqhtzshZYBxzsV"
@@ -14,6 +14,11 @@ export const syntheticMedia = {
   "512": readFileSync(new URL("./front-512.webp", import.meta.url)),
   "1024": readFileSync(new URL("./front-1024.webp", import.meta.url)),
   back: readFileSync(new URL("./back.webp", import.meta.url)),
+}
+
+export const correctedMedia = {
+  front: readFileSync(new URL("./front-corrected.webp", import.meta.url)),
+  back: readFileSync(new URL("./back-corrected.webp", import.meta.url)),
 }
 
 export function syntheticRelease(origin: string) {
@@ -52,4 +57,33 @@ export function syntheticRelease(origin: string) {
     ]),
   )
   return { catalog, images }
+}
+
+export function photoRevision(origin: string, mode: "photo-original" | "photo-corrected") {
+  const { catalog, images } = syntheticRelease(origin)
+  const original = catalog.records.find(({ asset }) => asset === syntheticAsset)
+  if (!original) throw new Error("Missing synthetic record")
+  const variants = (bytes: typeof correctedMedia.front) => {
+    const hash = sha256(bytes)
+    images.set(imagePath(catalog.network, hash), bytes)
+    return { full: hash, "512": hash, "1024": hash }
+  }
+  return {
+    catalog: parseRelease(
+      mode === "photo-corrected"
+        ? {
+            ...catalog,
+            records: [
+              {
+                ...original,
+                front: variants(correctedMedia.front),
+                back: variants(correctedMedia.back),
+              },
+            ],
+            retainedMedia: [...new Set(mediaHashes(original))],
+          }
+        : { ...catalog, records: [original] },
+    ),
+    images,
+  }
 }

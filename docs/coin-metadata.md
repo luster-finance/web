@@ -1,6 +1,8 @@
 # Physical coin metadata
 
-The public Worker looks up Metaplex Core assets by their 32-byte Solana address. The address-based JSON and side routes follow [Collector Crypt's public metadata pattern](https://docs.collectorcrypt.com/metadata). Physical coins use the [Metaplex Core JSON schema](https://www.metaplex.com/docs/smart-contracts/core/json-schema) with `schema: "luster.physical-coin"` and `schema_version: 1`. The first `properties.files` entry is the WebP front and matches `image`. A back entry appears only when a back has been approved.
+The public Worker looks up Metaplex Core assets by their 32-byte Solana address. The address-based JSON and side routes follow [Collector Crypt's public metadata pattern](https://docs.collectorcrypt.com/metadata). Physical coins use the [Metaplex Core JSON schema](https://www.metaplex.com/docs/smart-contracts/core/json-schema) with `schema: "luster.physical-coin"` and `schema_version: 1`. The first `properties.files` entry is the WebP front and matches `image`. A back entry appears only when a back has been approved. Each URL includes the SHA-256 of its 1024 px variant (or full-size bytes for a smaller source) in the current catalog release.
+
+Metaplex lists PNG, GIF and JPG/JPEG under the required primary image field. Luster's issued Devnet demo [Theron Owl #01](https://testnet.luster.finance/inventory/v3/01.json) uses WebP successfully over HTTP, and local Chromium renders the physical fixture. Phantom, Solflare and Backpack are listed as Core integrations. Their in-wallet WebP rendering and display of the secondary image remain unverified. [Metaplex Core ecosystem support](https://www.metaplex.com/docs/smart-contracts/core/ecosystem-support)
 
 ## Publication and rollback
 
@@ -21,7 +23,9 @@ bun run check
 bun run deploy:dry
 ```
 
-Correct public text or grading by preparing the same item again. Corrections retain the item ID, asset, collection and stable URI. Correct a photo with new approved bytes and a new digest URL. Keep already released media and their `retainedMedia` references. To undo a correction, restore the prior catalog row in a new reviewed release and retain both revisions' media. For an immediate release-wide rollback, use the previous Worker version with its assets. Its catalog and redirects take effect when the existing 60-second cache entries revalidate.
+Correct public text, grading or photos by preparing the same item again. Corrections retain the item ID, asset, collection and stable metadata URI. A changed default photo variant changes its digest URL and the JSON ETag. Keep already released media and their `retainedMedia` references so previously fetched JSON can still retrieve the exact images it linked to. The `/front` and `/back` aliases follow the current catalog row.
+
+To undo a correction, restore the prior catalog row in a new reviewed release and keep both revisions' media and digests. An immediate release-wide rollback restores the previous Worker and its assets. Its catalog and redirects take effect when the 60-second cache entries revalidate. Hashes that first shipped in the newer Worker will return 404 from the older Worker on a cache miss. The catalog-row rollback keeps those URLs available.
 
 ## HTTP reference
 

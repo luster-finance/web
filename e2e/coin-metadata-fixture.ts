@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path"
 import { unstable_startWorker } from "wrangler"
 
 import { catalogPath, type CatalogNetwork } from "../src/inventory/physical"
-import { syntheticRelease } from "../tests/fixtures/coin-metadata/fixture"
+import { photoRevision, syntheticRelease } from "../tests/fixtures/coin-metadata/fixture"
 
 async function freePort() {
   const server = createServer()
@@ -23,14 +23,24 @@ async function freePort() {
 }
 
 export async function startCatalogFixture(
-  mode: "healthy" | "wrong-network" | "missing-source" | "missing-media",
+  mode:
+    | "healthy"
+    | "wrong-network"
+    | "missing-source"
+    | "missing-media"
+    | "photo-original"
+    | "photo-corrected",
+  port?: number,
 ) {
-  const port = await freePort()
+  port ??= await freePort()
   const origin = `http://127.0.0.1:${port}`
   const directory = mkdtempSync(join(tmpdir(), "luster-coin-metadata-"))
   const client = join(directory, "client")
   const config = join(directory, "wrangler.json")
-  const { catalog, images } = syntheticRelease(origin)
+  const { catalog, images } =
+    mode === "photo-original" || mode === "photo-corrected"
+      ? photoRevision(origin, mode)
+      : syntheticRelease(origin)
 
   try {
     const write = (path: string, bytes: string | Buffer) => {

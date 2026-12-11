@@ -10,6 +10,7 @@ import {
   mediaHashes,
   networkSchema,
   parseRelease,
+  type CatalogNetwork,
   type ImageWidth,
   type PhysicalRecord,
 } from "../../src/inventory/physical"
@@ -19,6 +20,7 @@ import { demoByAddress } from "./demo"
 const revalidate = "public, max-age=60, must-revalidate"
 const noStore = "no-store"
 const webp = "image/webp"
+const defaultWidth = "1024"
 const routes = /^\/(metadata|front|back|coin-media|coin-catalog)(?:\/|$)/
 
 export const isCoinMetadataRoute = (path: string) => routes.test(path)
@@ -42,13 +44,14 @@ function error(request: Request, status: number, code: string) {
 }
 
 function imageWidth(query: URLSearchParams): ImageWidth | undefined {
-  if (query.size === 0) return "1024"
+  if (query.size === 0) return defaultWidth
   const width = query.get("width")
-  if (query.size === 1 && (width === "512" || width === "1024" || width === "full")) return width
+  if (query.size === 1 && (width === "512" || width === defaultWidth || width === "full"))
+    return width
 }
 
-function physicalJson(coin: PhysicalRecord, origin: string) {
-  const file = (side: "front" | "back") => ({ uri: `${origin}/${side}/${coin.asset}`, type: webp })
+function physicalJson(coin: PhysicalRecord, origin: string, network: CatalogNetwork) {
+  const file = (hash: string) => ({ uri: origin + imagePath(network, hash), type: webp })
   const attributes = [
     ["Luster Item ID", coin.itemId],
     ["Denomination", coin.attributes.denomination],
@@ -61,14 +64,15 @@ function physicalJson(coin: PhysicalRecord, origin: string) {
     ["Grading Number", coin.grading?.number],
     ["Grade", coin.grading?.grade],
   ].flatMap(([trait_type, value]) => (value === undefined ? [] : [{ trait_type, value }]))
-  const front = file("front")
+  const front = file(coin.front[defaultWidth])
+  const back = coin.back && file(coin.back[defaultWidth])
   return {
     name: coin.name,
     description: coin.description,
     image: front.uri,
     external_url: coin.externalUrl,
     attributes,
-    properties: { category: "image", files: coin.back ? [front, file("back")] : [front] },
+    properties: { category: "image", files: back ? [front, back] : [front] },
     schema: "luster.physical-coin",
     schema_version: 1,
     provenance:
@@ -193,7 +197,7 @@ export async function handleCoinMetadata(request: Request, url: URL, env: LiveEn
       if (!variants) return error(request, 404, "side_not_available")
       return await redirect(imagePath(network, variants[width]), webp)
     }
-    const body = JSON.stringify(physicalJson(coin, origin))
+    const body = JSON.stringify(physicalJson(coin, origin, network))
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body))
     return validatedResponse(
       request,

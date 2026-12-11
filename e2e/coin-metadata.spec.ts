@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test"
 import { sha256 } from "../scripts/coin-media"
 import { imagePath } from "../src/inventory/physical"
 import {
+  correctedMedia,
   frontOnly,
   legacyAsset,
   syntheticAsset,
@@ -115,13 +116,15 @@ test("physical JSON and image routes resolve against an isolated built Worker", 
     const metadata = await response.json()
     const front = `${origin}/front/${syntheticAsset}`
     const back = `${origin}/back/${syntheticAsset}`
+    const frontImage = origin + imagePath("mainnet", sha256(syntheticMedia["1024"]))
+    const backImage = origin + imagePath("mainnet", sha256(syntheticMedia.back))
     expect(metadata.schema).toBe("luster.physical-coin")
     expect(metadata.schema_version).toBe(1)
     expect(metadata.name).toBe("Synthetic fixture coin")
-    expect(metadata.image).toBe(front)
+    expect(metadata.image).toBe(frontImage)
     expect(metadata.properties.files).toEqual([
-      { uri: front, type: "image/webp" },
-      { uri: back, type: "image/webp" },
+      { uri: frontImage, type: "image/webp" },
+      { uri: backImage, type: "image/webp" },
     ])
     for (const [width, bytes] of Object.entries(syntheticMedia)) {
       const target = width === "back" ? `${back}?width=512` : `${front}?width=${width}`
@@ -175,8 +178,8 @@ test("physical JSON and image routes resolve against an isolated built Worker", 
       path: jsonCapture,
       contentType: "image/png",
     })
-    await page.goto(front)
-    await expect(page).toHaveURL(origin + imagePath("mainnet", sha256(syntheticMedia["1024"])))
+    await page.goto(metadata.image)
+    await expect(page).toHaveURL(frontImage)
     await expect(page.locator("img")).toBeVisible()
     const frontCapture = testInfo.outputPath("physical-front.png")
     await page.screenshot({ path: frontCapture })
@@ -184,6 +187,58 @@ test("physical JSON and image routes resolve against an isolated built Worker", 
     expect(errors).toEqual([])
   } finally {
     await worker.close()
+  }
+})
+
+test("a photo-only correction revalidates Core JSON and preserves old image URLs", async ({
+  request,
+}) => {
+  const originalWorker = await startCatalogFixture("photo-original")
+  const { origin } = originalWorker
+  const url = `${origin}/metadata/${syntheticAsset}`
+  const original = await (async () => {
+    try {
+      const response = await request.get(url)
+      expect(response.status()).toBe(200)
+      return { metadata: await response.json(), etag: response.headers().etag }
+    } finally {
+      await originalWorker.close()
+    }
+  })()
+  const correctedWorker = await startCatalogFixture("photo-corrected", Number(new URL(origin).port))
+  try {
+    const response = await request.get(url, { headers: { "If-None-Match": original.etag } })
+    expect(response.status()).toBe(200)
+    expect(response.headers().etag).not.toBe(original.etag)
+    const metadata = await response.json()
+    const revisedFront = origin + imagePath("mainnet", sha256(correctedMedia.front))
+    const revisedBack = origin + imagePath("mainnet", sha256(correctedMedia.back))
+    expect(metadata).toEqual({
+      ...original.metadata,
+      image: revisedFront,
+      properties: {
+        ...original.metadata.properties,
+        files: [
+          { uri: revisedFront, type: "image/webp" },
+          { uri: revisedBack, type: "image/webp" },
+        ],
+      },
+    })
+    expect(original.metadata.image).toBe(original.metadata.properties.files[0].uri)
+    for (const [uri, bytes] of [
+      [original.metadata.image, syntheticMedia["1024"]],
+      [original.metadata.properties.files[1].uri, syntheticMedia.back],
+      [revisedFront, correctedMedia.front],
+      [revisedBack, correctedMedia.back],
+    ] as const) {
+      expect(uri).toBe(origin + imagePath("mainnet", sha256(bytes)))
+      const image = await request.get(uri)
+      expect(image.status()).toBe(200)
+      expect(image.headers().etag).toBe(`"${sha256(bytes)}"`)
+      expect(await image.body()).toEqual(bytes)
+    }
+  } finally {
+    await correctedWorker.close()
   }
 })
 

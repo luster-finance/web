@@ -5,7 +5,7 @@ import { analyticsConsent, setChoice } from "../analytics/consent"
 import { metadataFor, type PagePath } from "../routes"
 import { updateDisplay } from "./browser"
 import { message } from "./messages"
-import { locales, currencies, type Locale, type Currency } from "./preferences"
+import { locales, currencies, currencyFor, type Locale, type Currency } from "./preferences"
 import type { Display } from "./server"
 const names = { en: "English", ja: "日本語", "zh-CN": "简体中文", ko: "한국어" }
 export function Switcher({ initial, path }: { initial: Display; path: PagePath | null }) {
@@ -83,6 +83,7 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
       "; Path=/; Max-Age=31536000; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "")
     if ("locale" in change) {
+      next.currency = currencyFor(change.locale, document.cookie)
       const url = new URL(location.href)
       url.searchParams.set("lang", next.locale)
       history.replaceState(null, "", url)

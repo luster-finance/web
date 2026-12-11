@@ -3,6 +3,10 @@ import { Keypair } from "@solana/web3.js"
 
 import { injectWallet } from "./wallet"
 
+// Phones use overlay scrollbars. Without mobile emulation, desktop Chromium on Linux keeps a 15px classic scrollbar
+// gutter (html has scrollbar-gutter: stable), so the header would be measured 15px narrower than any phone renders it.
+test.use({ isMobile: true, hasTouch: true })
+
 // Mobile nav pills are wide (at least twice their height) with even room around the label, and the header row
 // stays inside its gutters. Japanese labels are too long for the 14px minimum on a phone, so only evenness is checked.
 async function expectHeader(page: Page, minimum: number) {

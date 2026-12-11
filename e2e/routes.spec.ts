@@ -205,17 +205,19 @@ test("coin detail keeps its first painted geometry through script and image load
   }
 })
 
-test("coin detail reveals its decoded image with external photo reveal scripts blocked", async ({
+test("standalone coin reveals its photo without requesting an external helper", async ({
   page,
   baseURL,
 }) => {
   const photo = Promise.withResolvers<void>()
-  await page.route(
-    (url) =>
-      url.origin === new URL(baseURL!).origin &&
-      /^\/_next\/static\/workers\/[^/]+\.js$/.test(url.pathname),
-    (route) => route.abort(),
-  )
+  const helperRequests: string[] = []
+  const origin = new URL(baseURL!).origin
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.origin === origin && /^\/_next\/static\/workers\/[^/]+\.js$/.test(url.pathname)) {
+      helperRequests.push(url.pathname)
+    }
+  })
   await page.route(
     /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
     async (route) => {
@@ -236,6 +238,8 @@ test("coin detail reveals its decoded image with external photo reveal scripts b
     })
     expect(decodedWidth).toBeGreaterThan(0)
     await expect(image).toHaveCSS("opacity", "1", { timeout: 2000 })
+    await page.waitForLoadState("load")
+    expect(helperRequests).toEqual([])
     expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
   } finally {
     photo.resolve()

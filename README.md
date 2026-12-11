@@ -17,3 +17,11 @@ Cloudflare-Workers-Version-Overrides: luster-testnet="5aaf4d8c-d364-4b3a-b992-d2
 ```
 
 ローカルと固定候補でそれぞれ Linux Chromium・WebKit のヘッダー42件が合格。Market・Profile往復、設定の言語切替、trade-demo、pay、coins/07、portfolioを390・1440pxで確認した。console error・page error・HTTP 4xx/5xx は0件だった。
+
+### refresh の追加確認
+
+上の「エラー0件」は最初の画面操作の観測値。別の Chromium 検証では、候補固定の /pay と /coins/07 で /api/v3/refresh が502を返した。旧版100%の通常配信でも、同じ Playwright のリクエストルーティングを有効にすると両経路で502が再現した（レビュアーの観測）。
+
+3:55 UTC に新しい Chromium コンテキストで、旧版固定・候補固定・通常配信の3条件からそれぞれ2経路を直接開いた。6回ともダイアログが開き、観測中の自動 refresh は0回だった。[操作記録](direct-refresh.json)
+
+同じ時間帯に3条件で取得した index の最終成功は02:29:37 UTCで、候補を登録する約82分前。3条件とも同じ index slot と同じ lastError を返した。エラーには上流RPCの429と403が含まれ、エラー文のSHA-256先頭12桁は3条件とも 9e9a39ebd28f。Worker は indexRun が例外を送出すると refresh に502を返す。共有リースで更新中は再確認を待つため、毎回refreshが発生するわけではない。今回のCSS変更でこのコードやbindingに差分はない。[値を伏せた照合記録](index-health.jsonl)

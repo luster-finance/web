@@ -1,0 +1,68 @@
+[
+  {
+    "key": "old",
+    "route": "/pay",
+    "start": "2026-12-11T03:55:00.446Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/NzhPa9NX.css"
+    ],
+    "dialog": true
+  },
+  {
+    "key": "candidate",
+    "route": "/pay",
+    "start": "2026-12-11T03:55:07.872Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/DOPt4qd6.css"
+    ],
+    "dialog": true
+  },
+  {
+    "key": "ordinary",
+    "route": "/pay",
+    "start": "2026-12-11T03:55:15.141Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/NzhPa9NX.css"
+    ],
+    "dialog": true
+  },
+  {
+    "key": "ordinary",
+    "route": "/coins/07",
+    "start": "2026-12-11T03:55:22.235Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/NzhPa9NX.css"
+    ],
+    "dialog": true
+  },
+  {
+    "key": "candidate",
+    "route": "/coins/07",
+    "start": "2026-12-11T03:55:29.517Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/DOPt4qd6.css"
+    ],
+    "dialog": true
+  },
+  {
+    "key": "old",
+    "route": "/coins/07",
+    "start": "2026-12-11T03:55:36.696Z",
+    "refresh": [],
+    "errors": [],
+    "css": [
+      "/_next/static/css/NzhPa9NX.css"
+    ],
+    "dialog": true
+  }
+]

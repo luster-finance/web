@@ -172,8 +172,23 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
 test("changing Market to English keeps the free draw and its guide in English", async ({
   page,
 }) => {
-  await page.goto("/market?lang=ja")
-  await page.locator(".pref-trigger").click()
+  let allowScripts!: () => void
+  const paused = new Promise<void>((resolve) => {
+    allowScripts = resolve
+  })
+  await page.route("**/*.js*", async (route) => {
+    await paused
+    await route.continue()
+  })
+  const settings = page.locator(".pref-trigger")
+  try {
+    await page.goto("/market?lang=ja", { waitUntil: "commit" })
+    await expect(settings).toBeDisabled()
+  } finally {
+    allowScripts()
+  }
+  await expect(settings).toBeEnabled()
+  await settings.click()
   await page.getByRole("button", { name: "English" }).click()
   await page.keyboard.press("Escape")
   await page.getByRole("link", { name: "Draw one coin · Free" }).click()

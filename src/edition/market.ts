@@ -459,10 +459,6 @@ export default async function market() {
           notice.link ?? "",
         ),
       )
-    if (shown && !paying && phase === "done")
-      lines.push(
-        h("button", { type: "button", className: "link-button", onclick: openResult }, "Details"),
-      )
     if (store?.intent?.requestSig && !paying)
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
     stickyButton.disabled = button.disabled
@@ -503,13 +499,7 @@ export default async function market() {
     store = recall(key) ?? { draws: [] }
     store.draws ??= []
     const last = store.draws[0]
-    if (!store.intent && last?.ownerOk && last.replayOk) {
-      shown = {
-        v: last,
-        indexed: last.indexedSlot ? { slot: last.indexedSlot } : { pending: true },
-      }
-      phase = "done"
-    }
+    if (!store.intent && last?.ownerOk && last.replayOk) phase = "done"
     render()
     if (store.intent?.requestSig && !store.intent.requestFailed && !busy) void run() // a reload in the middle of a draw continues it
   }

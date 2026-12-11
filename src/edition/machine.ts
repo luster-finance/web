@@ -131,7 +131,7 @@ export function resultCard(
   v: ResultView,
   indexed: Indexed,
   poolNow: number | null,
-  again: () => void,
+  again?: () => void,
 ) {
   const coin = asset(v.serial),
     prize = prizeOf(v.serial)
@@ -203,15 +203,16 @@ export function resultCard(
         ),
       ),
     ),
-    h(
-      "p",
-      { className: "actions" },
+    again &&
       h(
-        "button",
-        { type: "button", className: "btn btn-primary", onclick: again },
-        freeDrawLabel(true),
+        "p",
+        { className: "actions" },
+        h(
+          "button",
+          { type: "button", className: "btn btn-primary", onclick: again },
+          freeDrawLabel(true),
+        ),
+        h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
       ),
-      h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
-    ),
   )
 }

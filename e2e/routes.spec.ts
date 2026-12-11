@@ -332,6 +332,7 @@ async function expectIdlePack(page: Page) {
     )
     .toBe(true)
   await expect(page.locator(".machine")).not.toContainText(/You drew|You received/)
+  await expect(page.locator("#m-action").getByText("Details", { exact: true })).toHaveCount(0)
 }
 
 test("a restored draw records the recipient even after the coin changes hands", async ({
@@ -381,17 +382,21 @@ test("a restored draw records the recipient even after the coin changes hands", 
   await page.locator(".account button").click()
   await expect(page.locator("#m-action button").first()).toHaveText("Draw again Free")
   await expectIdlePack(page)
-  await page.getByRole("button", { name: "Details", exact: true }).click()
-  await page.locator(".result-card .proof summary").click()
-  await expect(page.locator(".result-card .checks")).toContainText("Received by your wallet")
-  await page
-    .getByRole("dialog", { name: "Your coin" })
-    .getByRole("button", { name: "Close" })
-    .click()
-  await page.getByRole("button", { name: "Details", exact: true }).click()
-  await expect(page.getByRole("dialog", { name: "Your coin" }).getByRole("heading")).toHaveText(
-    recordedDraw.name,
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  await page.locator("#p-pulls").getByRole("button", { name: recordedDraw.name }).click()
+  const result = page.getByRole("dialog", { name: "Draw result" })
+  await result.locator(".proof summary").click()
+  await expect(result.locator(".checks")).toContainText(
+    `Received by your wallet ${recipient.slice(0, 4)}…${recipient.slice(-4)}`,
   )
+  await expect(
+    result
+      .locator(".facts dt")
+      .filter({ hasText: /^Receipt$/ })
+      .locator("+ dd a"),
+  ).toHaveAttribute("href", new RegExp(recordedDraw.receipt))
   await page.goto("/coins/10?lang=en")
   await page.getByRole("tab", { name: "Proof" }).click()
   await expect(page.getByRole("tabpanel").locator("a").first()).toHaveAttribute(
@@ -580,14 +585,18 @@ if (designReview) {
       await expect(page).toHaveURL(/\/market(?:\?|$)/)
       await page.locator("header .brand").click()
       await expectIdlePack(page)
-      await page.locator("#m-action").getByRole("button", { name: "Details" }).click()
+      if (await menu.isVisible()) await menu.click()
+      await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+      await page.getByText("Pulls", { exact: true }).click()
+      const pulls = page.locator("#p-pulls .rows li")
+      await expect(pulls).toHaveCount(1)
+      await pulls.getByRole("button", { name: recordedDraw.name }).click()
+      await sheet.locator(".proof summary").click()
+      await expect(receipt).toBeVisible()
       await expect(receipt).toHaveAttribute("href", receiptURL!)
+      await visit("result")
       await sheet.getByRole("button", { name: "Draw again Free" }).click()
       await expect(sheet).toContainText("Simulated wallet approval")
-      await visit("funded", "/profile")
-      await page.getByText("Pulls", { exact: true }).click()
-      await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
-      await expect(page.locator("#p-pulls")).toContainText("#10")
       await visit("ticket")
       await expect(sheet.locator(".pay-amount")).toBeVisible()
       expect(foreignRequests).toEqual([])

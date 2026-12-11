@@ -10,9 +10,10 @@ import { inventory, syncIfStale } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { openCoin } from "./coin-sheet.ts"
-import { thumb } from "./machine.ts"
+import { resultCard, thumb, type ResultView } from "./machine.ts"
+import { openSheet, type Sheet } from "./sheet.ts"
 
-type Pull = { serial: number; name?: string; requestSig?: string; settleSig?: string; at?: number }
+type Pull = ResultView & { indexedSlot?: number | null; at?: number }
 
 async function solBalance(address: string) {
   try {
@@ -99,7 +100,8 @@ export default function profile() {
     coinsBox = document.getElementById("p-coins"),
     pullsBox = document.getElementById("p-pulls")
   if (!walletBox || !coinsBox || !pullsBox) return
-  let address: string | null = null,
+  let historySheet: Sheet | null = null,
+    address: string | null = null,
     page = 1
   const start = loads()
   const go = (to: number): void => {
@@ -154,6 +156,13 @@ export default function profile() {
     )
   }
 
+  function openPull(pull: Pull) {
+    if (!pull.receipt || !pull.asset || !pull.randomness || (pull.owner && pull.owner !== address))
+      return openCoin(pull.serial)
+    const card = resultCard(pull, { slot: pull.indexedSlot ?? undefined }, null)
+    historySheet = openSheet("Draw result", card)
+  }
+
   function showPulls(wallet: string) {
     const pulls = pullsOf(wallet)
     pullsBox!.replaceChildren(
@@ -175,7 +184,7 @@ export default function profile() {
                     {
                       type: "button",
                       className: "link-button",
-                      onclick: () => openCoin(pull.serial),
+                      onclick: () => openPull(pull),
                     },
                     pull.name ?? asset(pull.serial).name,
                   ),
@@ -242,6 +251,10 @@ export default function profile() {
 
   onSession((s) => {
     if (!s.ready) return
+    if (!s.authenticated || s.wallet?.address !== address) {
+      historySheet?.close()
+      historySheet = null
+    }
     if (!s.authenticated || !s.wallet) {
       address = null
       start()

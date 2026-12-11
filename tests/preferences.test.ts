@@ -6,24 +6,32 @@ import { preferences, fiat, locales } from "../src/i18n/preferences"
 import { freshness } from "../src/inventory/api"
 
 describe("display preferences", () => {
-  test("visitor country determines currency independently from browser language", () => {
-    expect(preferences("de;q=1,ja;q=0.9,ko;q=0.2", "DE", "")).toEqual({
+  test("the resolved language determines the default, and an explicit currency wins", () => {
+    expect(preferences("de;q=1,ja-US;q=0.9,ko;q=0.2", null, "")).toEqual({
       locale: "ja",
-      currency: "EUR",
+      currency: "JPY",
     })
-    expect(preferences("ko-KR", "US", "luster_currency=CNY")).toEqual({
+    expect(preferences("en-JP", null, "")).toEqual({ locale: "en", currency: "USD" })
+    expect(preferences("ko-KR", null, "luster_currency=CNY")).toEqual({
       locale: "ko",
       currency: "CNY",
     })
-    expect(preferences("zh-CN", "KR", "luster_locale=en")).toEqual({
+    expect(preferences("zh-CN", null, "luster_locale=ja;luster_currency=invalid")).toEqual({
+      locale: "ja",
+      currency: "JPY",
+    })
+    expect(preferences("ja-JP", "ko", "luster_locale=ja")).toEqual({
+      locale: "ko",
+      currency: "USD",
+    })
+    expect(preferences("ja-JP", "en", "luster_currency=JPY")).toEqual({
       locale: "en",
-      currency: "KRW",
+      currency: "JPY",
     })
     expect(preferences("de;q=0,fr", null, "luster_locale=bad")).toEqual({
       locale: "en",
       currency: "USD",
     })
-    expect(preferences("ja-JP", null, "")).toEqual({ locale: "ja", currency: "JPY" })
   })
   test("a missing rate never relabels the original amount", () => {
     expect(fiat(500, "JPY", { locale: "en", currency: "USD" }, null)).toBe("¥500")

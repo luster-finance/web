@@ -11,13 +11,8 @@ export type Display = Preferences & {
 }
 export const requestDisplay = cache(async (): Promise<Display> => {
   const h = await headers()
-  const prefs = preferences(
-    h.get("accept-language") ?? "",
-    h.get("cf-ipcountry"),
-    h.get("cookie") ?? "",
-  )
   const linked = locales.find((l) => l === h.get("x-luster-url-language"))
-  prefs.locale = linked ?? prefs.locale
+  const prefs = preferences(h.get("accept-language") ?? "", linked ?? null, h.get("cookie") ?? "")
   const snapshot = await displayRates()
   return {
     ...prefs,

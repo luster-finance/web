@@ -143,6 +143,106 @@ const owls = [
   ["02", "Myrsa Owl", "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy"],
 ] as const
 
+async function coinGeometry(page: Page, scope: string) {
+  return page.locator(scope).evaluate((root) => {
+    const image = root.querySelector(".coin-photo img, :scope > img")!
+    return [root.querySelector(".coin-photo") ?? image, image, root.querySelector("h1, h2")!].map(
+      (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { box: [x, y, width, height], transform: getComputedStyle(element).transform }
+      },
+    )
+  })
+}
+
+function expectStableCoinGeometry(
+  before: Awaited<ReturnType<typeof coinGeometry>>,
+  after: Awaited<ReturnType<typeof coinGeometry>>,
+) {
+  const movement = before.flatMap(({ box }, i) =>
+    box.map((value, j) => Math.abs(value - after[i].box[j])),
+  )
+  expect(Math.max(...movement), "largest frame, image or heading movement in CSS px").toBeLessThan(
+    1,
+  )
+  expect(after.map(({ transform }) => transform)).toEqual(["none", "none", "none"])
+}
+
+test("coin detail keeps its first painted geometry through script and image loading", async ({
+  page,
+}) => {
+  const scripts = Promise.withResolvers<void>()
+  const photo = Promise.withResolvers<void>()
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  await page.route(
+    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
+    async (route) => {
+      await photo.promise
+      await route.continue()
+    },
+  )
+  try {
+    await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
+    await expect(page.getByRole("heading", { name: "Theron Owl", exact: true })).toBeVisible()
+    // Render-blocking CSS has applied by the first painted frame, with both scripts and art held back.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    const first = await coinGeometry(page, "#coin-page")
+    scripts.resolve()
+    await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
+    const pending = await coinGeometry(page, "#coin-page")
+    photo.resolve()
+    await page
+      .locator("#coin-page .coin-photo img")
+      .evaluate((image: HTMLImageElement) => image.decode())
+    expectStableCoinGeometry(first, pending)
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    scripts.resolve()
+    photo.resolve()
+  }
+})
+
+test("coin detail sheet keeps its geometry through ownership and a failed image", async ({
+  page,
+}) => {
+  const ownership = Promise.withResolvers<void>()
+  const photo = Promise.withResolvers<void>()
+  await page.route("**/api/v3/assets/1", async (route) => {
+    await ownership.promise
+    await route.fulfill({
+      json: { index: { indexedAt: Date.now() }, asset: { serial: 1, inEscrow: true }, history: [] },
+    })
+  })
+  // The pool uses the small thumbnail too. Let that request complete and fail only the large photo.
+  await page.route("**/inventory/v3/images/owl.webp", async (route) => {
+    await photo.promise
+    await route.abort()
+  })
+  try {
+    await page.goto("/?coin=01&lang=en", { waitUntil: "domcontentloaded" })
+    const dialog = page.getByRole("dialog", { name: "Theron Owl" })
+    await expect(dialog).toBeVisible()
+    const scope = "dialog[open]:has(.coin-photo)"
+    const first = await coinGeometry(page, scope)
+    ownership.resolve()
+    await expect(dialog.getByRole("button", { name: "Draw now" })).toBeVisible()
+    const pending = await coinGeometry(page, scope)
+    photo.resolve()
+    const image = dialog.getByRole("img", { name: /illustrative photo of a fictional coin/ })
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete)).toBe(true)
+    expectStableCoinGeometry(first, pending)
+    expectStableCoinGeometry(first, await coinGeometry(page, scope))
+  } finally {
+    ownership.resolve()
+    photo.resolve()
+  }
+})
+
 test("standalone coin tab and share titles use the individual name", async ({ page, request }) => {
   const title = expect.configure({ soft: true, timeout: 1500 })
   for (const [serial, name] of owls) {

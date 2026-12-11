@@ -1,5 +1,78 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
+  Filters: ["絞り込み", "筛选", "필터"],
+  "Free on Devnet": ["Devnetで無料", "Devnet 免费", "Devnet 무료"],
+  "0.01 SOL to draw": [
+    "抽選に必要な残高は0.01 SOLです",
+    "抽取需要 0.01 SOL",
+    "뽑기에 0.01 SOL이 필요합니다",
+  ],
+  "Add your own SOL, then draw.": [
+    "自分のSOLを入金して、引いてみましょう。",
+    "存入自己的 SOL，然后抽取。",
+    "자신의 SOL을 입금한 후 뽑으세요.",
+  ],
+  "Draw again · Free": ["もう一度引く · 無料", "再抽一次 · 免费", "다시 뽑기 · 무료"],
+  "Draw one coin · Free": ["1枚引く · 無料", "抽取一枚 · 免费", "코인 뽑기 · 무료"],
+  "Received {1}": ["{1}の着金を確認しました", "已到账 {1}", "{1} 입금 확인"],
+
+  "Per draw": ["1回あたり", "每次抽取", "1회당"],
+  Left: ["残り", "剩余", "남은 수량"],
+  "Demo Edition": ["デモエディション", "演示版", "데모 에디션"],
+  "All coins": ["すべて", "全部", "전체"],
+  "In gacha": ["ガチャ内", "奖池中", "뽑기 풀"],
+  "Devnet fees only": ["Devnet手数料のみ", "仅需 Devnet 手续费", "Devnet 수수료만"],
+  "No matching coins": [
+    "該当するコインはありません",
+    "没有符合条件的硬币",
+    "조건에 맞는 코인이 없습니다",
+  ],
+  Gacha: ["ガチャ", "扭蛋", "뽑기"],
+  Menu: ["メニュー", "菜单", "메뉴"],
+  "Add SOL": ["SOLを入金", "存入 SOL", "SOL 입금"],
+  "Add SOL to draw": ["SOLを入金して引く", "存入 SOL 后抽取", "SOL 입금 후 뽑기"],
+  "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
+  "Select and copy the address": [
+    "アドレスを選択してコピー",
+    "请选择并复制地址",
+    "주소를 선택해 복사하세요",
+  ],
+  "Waiting for SOL…": ["SOLの着金待ち…", "等待 SOL 到账…", "SOL 입금 대기 중…"],
+  "Could not read the balance. Retrying…": [
+    "残高を再確認しています…",
+    "正在重新查询余额…",
+    "잔액을 다시 확인하는 중…",
+  ],
+  "Ready to draw": ["抽選できます", "可以抽取了", "뽑을 수 있습니다"],
+  "How Luster works": ["はじめての方へ", "新手指南", "이용 안내"],
+  "Explore the coins in Demo Edition.": [
+    "デモエディションのコインを見てみましょう。",
+    "浏览演示版的硬币。",
+    "데모 에디션 코인을 살펴보세요.",
+  ],
+  "Onchain randomness picks your coin.": [
+    "どのコインが当たるかはオンチェーンの乱数で決まります。",
+    "链上随机数决定你抽到的硬币。",
+    "온체인 난수로 코인이 결정됩니다.",
+  ],
+  "Your coin arrives in your wallet.": [
+    "当たったコインは自分のウォレットに届きます。",
+    "抽到的硬币会转入你的钱包。",
+    "뽑은 코인은 내 지갑으로 전송됩니다.",
+  ],
+  "Show result": ["結果を見る", "查看结果", "결과 보기"],
+  "Open your pack": ["パック開封", "打开卡包", "팩 개봉"],
+  "Market · Luster Devnet": [
+    "マーケット · Luster Devnet",
+    "市场 · Luster Devnet",
+    "마켓 · Luster Devnet",
+  ],
+  "Browse individual Demo Edition coins and their pool status.": [
+    "デモエディションのコインと抽選状況を1枚ずつ確認できます。",
+    "逐枚查看演示版硬币及其奖池状态。",
+    "데모 에디션 코인과 뽑기 풀 상태를 확인하세요.",
+  ],
+
   "Try a demo trade": ["デモで売買する", "体验模拟交易", "모의 거래 체험"],
   "Two fictional collectors share this coin in your tab.": [
     "このタブで、架空の売り手と買い手を切り替えてコインを売買できます。",
@@ -301,7 +374,6 @@ const messages = {
     "一张 {1} 抽奖券需支付",
     "티켓 1장({1}) 결제 금액",
   ],
-  "Get Devnet {1}": ["Devnet {1} を入手", "获取 Devnet {1}", "Devnet {1} 받기"],
   "This quote is valid until {1}.": [
     "見積もりは {1} まで有効です。",
     "此报价有效至 {1}。",
@@ -377,7 +449,6 @@ const messages = {
   "Quote again": ["見積もりを更新", "重新报价", "다시 견적"],
   "Quote only": ["見積もりのみ", "仅供报价", "견적만 보기"],
   "Your place is fixed": ["受付済み", "已登记", "접수 완료"],
-  "Get Devnet SOL ↗": ["Devnet SOL を入手 ↗", "获取 Devnet SOL ↗", "Devnet SOL 받기 ↗"],
   "Signature cancelled. Nothing was sent.": [
     "署名をキャンセルしました。送信はありません。",
     "签名已取消，未发送交易。",

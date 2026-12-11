@@ -3,9 +3,17 @@ import { describe, expect, test } from "bun:test"
 import { metadataFor, pages, redirectTarget } from "../src/routes.ts"
 
 describe("routes", () => {
-  test("the site has exactly Market and Profile", () => {
-    expect(Object.keys(pages)).toEqual(["/", "/profile"])
-    for (const path of ["/", "/profile", "/profile/", "/api/pay/config", "/missing"])
+  test("Gacha, Market and Profile have stable routes", () => {
+    expect(Object.keys(pages)).toEqual(["/", "/market", "/profile"])
+    for (const path of [
+      "/",
+      "/profile",
+      "/profile/",
+      "/coins/07",
+      "/coins/100",
+      "/api/pay/config",
+      "/missing",
+    ])
       expect(redirectTarget(path)).toBeNull()
   })
 
@@ -20,9 +28,7 @@ describe("routes", () => {
       "/pay": "/?pay=1",
       "/pay/": "/?pay=1",
       "/portfolio": "/profile",
-      "/coins/7": "/?coin=07",
-      "/coins/07": "/?coin=07",
-      "/coins/100": "/?coin=100",
+      "/coins/7": "/coins/07",
       "/coins/0": "/",
       "/coins/101": "/",
     }

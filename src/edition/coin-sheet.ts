@@ -26,7 +26,12 @@ const sk = (text: string) => h("span", { className: "sk" }, text)
  * `serial` selects one coin; `live` is the set of serials still in the pool, when the page knows it. `onDraw`
  * takes the visitor to the draw button (Market passes it; elsewhere the action is a link to Market).
  */
-export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDraw?: () => void) {
+export function openCoin(
+  serial: number,
+  live?: ReadonlySet<number> | null,
+  onDraw?: () => void,
+  root?: HTMLElement,
+) {
   const design = designOf(serial)
   const first = designs.indexOf(design) * 10 + 1
   const start = loads()
@@ -164,7 +169,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
 
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
-      h("h2", {}, coin.name),
+      h(root ? "h1" : "h2", {}, coin.name),
       h(
         "p",
         { className: "coin-kind" },
@@ -175,9 +180,24 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       h(
         "p",
         { className: "coin-price" },
-        h("b", {}, yen(prize.valueJpy)),
+        h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
         h("span", {}, "gacha value, demo"),
       ),
+      ...(root
+        ? [
+            h(
+              "div",
+              { className: "pack-link" },
+              h("img", { src: "/gacha/pack.webp", width: 40, height: 54, alt: "" }),
+              h("b", {}, "Demo Edition"),
+              h(
+                "a",
+                { className: "btn btn-primary", href: "/", dataset: { freeDraw: "" } },
+                "Draw one coin · Free",
+              ),
+            ),
+          ]
+        : []),
       actions,
       chart,
       h("div", { className: "tabs-row", role: "tablist" }, tabs),
@@ -199,7 +219,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
           : { text: "Ownership unavailable", tone: "warn" }
         status.className = "chip-status " + state.tone
         setText(status, state.text)
-        if (known && data.asset.inEscrow)
+        if (!root && known && data.asset.inEscrow)
           actions.replaceChildren(
             onDraw
               ? h(
@@ -208,7 +228,7 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
                     type: "button",
                     className: "btn btn-primary",
                     onclick: () => {
-                      sheet.close()
+                      sheet?.close()
                       onDraw()
                     },
                   },
@@ -228,32 +248,33 @@ export function openCoin(serial: number, live?: ReadonlySet<number> | null, onDr
       })
   }
 
-  const sheet = openSheet(
-    design.name,
+  const view = h(
+    "div",
+    { className: "coin-view", dataset: { tier: prizeOf(serial).tier } },
     h(
       "div",
-      { className: "coin-view", dataset: { tier: prizeOf(serial).tier } },
+      { className: "coin-media" },
       h(
         "div",
-        { className: "coin-media" },
-        h(
-          "div",
-          { className: "coin-photo" },
-          h("img", {
-            src: `/inventory/v3/images/${design.image}`,
-            srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`,
-            sizes: "(max-width: 767px) 240px, 360px",
-            alt: `${design.name}, illustrative photo of a fictional coin`,
-            width: 600,
-            height: 600,
-          }),
-        ),
-        h("div", { className: "chips", role: "group", ariaLabel: "Coins of this design" }, chips),
+        { className: "coin-photo" },
+        h("img", {
+          src: `/inventory/v3/images/${design.image}`,
+          srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`,
+          sizes: "(max-width: 767px) 240px, 360px",
+          alt: `${design.name}, illustrative photo of a fictional coin`,
+          width: 600,
+          height: 600,
+        }),
       ),
-      info,
+      root
+        ? ""
+        : h("div", { className: "chips", role: "group", ariaLabel: "Coins of this design" }, chips),
     ),
+    info,
   )
+  const sheet = root ? null : openSheet(design.name, view)
+  root?.replaceChildren(view)
   emit("coin_detail_open", {})
-  sheet.dialog.classList.add("wide")
+  sheet?.dialog.classList.add("wide")
   select(serial)
 }

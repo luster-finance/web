@@ -207,7 +207,11 @@ export function resultCard(
     h(
       "p",
       { className: "actions" },
-      h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Done"),
+      h(
+        "button",
+        { type: "button", className: "btn btn-primary", onclick: again },
+        "Draw again · Free",
+      ),
       h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
     ),
   )

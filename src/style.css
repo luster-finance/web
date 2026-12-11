@@ -502,3 +502,118 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .demo-product p { font-size: 13px }
   .demo-controls { align-items: stretch }
 }
+
+/* The Demo Edition panel and individual inventory cards share the approved pack art. */
+.market-grid {gap:40px}
+.machine {padding:12px 20px;gap:8px;background:var(--neutral);border-radius:var(--r-lg)}
+.machine h1 {text-align:center}
+.machine .stage {--pack-width:clamp(170px, min(19vw, 29svh), 280px);position:relative;height:calc(var(--pack-width) * 1.61 + 8px);background:var(--neutral)}
+.stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
+.stage > img {width:calc(var(--pack-width) / .545);transform:translate(-50%,-49.3%)}
+.stage > video {width:calc(var(--pack-width) / .447);transform:translate(-50%,-50.4%)}
+.gacha-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--outline);margin:0}
+.gacha-stats div {min-width:0;padding:8px 5px}
+.gacha-stats div+div {border-left:1px solid var(--outline);padding-left:12px}
+.gacha-stats dt {font:400 11px/1.3 var(--mono);color:var(--secondary)}
+.gacha-stats dd {margin:4px 0 0;font:500 20px/1.15 var(--mono)}
+.machine .action {gap:4px}
+.machine-foot {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.machine-foot button {min-height:32px}
+.machine .odds {border-block:1px solid var(--outline);padding:0}
+.odds summary {cursor:pointer;padding:10px 0;font-size:14px}
+.ticker-label {display:none}
+.coin-filters {display:flex;align-items:center;gap:6px;margin-bottom:16px;overflow:auto;scrollbar-width:none}
+.coin-filters .chip {flex:none;height:44px;width:auto;padding:0 15px;border-radius:var(--r-full)}
+.prize {height:100%;padding:10px;gap:6px}
+.prize-img {background:var(--neutral);border-radius:var(--r-md)}
+.prize-img img {width:76%}
+.prize[data-tier=grail] {border-color:var(--tier-grail)}
+.prize-name {height:auto;min-height:36px;white-space:normal}
+.prize.gone {opacity:.57;border-style:dashed}
+.prizes li[hidden],.draw-bar[hidden] {display:none}
+.market-catalog {display:grid;gap:16px}
+.market-catalog>.btn {justify-self:start}
+.catalog-head,.pack-link {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.catalog-head {padding:12px 0 20px;border-bottom:1px solid var(--outline)}
+.catalog-head h1 {font-size:40px}
+.pack-link {padding:6px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg)}
+.pack-link small {display:block;color:var(--secondary)}
+.market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
+.draw-bar,.menu-toggle {display:none}
+.account:has(.fund-button) {display:flex;width:auto;gap:6px}
+.account .fund-button {width:auto;white-space:nowrap}
+.back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
+#coin-page .coin-info h1 {font-size:clamp(30px,4vw,48px)}
+#coin-page .coin-view {gap:32px}
+#coin-page .coin-media {top:calc(var(--header) + 20px)}
+.opening-video {display:block;width:100%;height:min(65svh,560px);object-fit:contain}
+.guide-sheet .sheet-body {display:grid;gap:16px;justify-items:center;text-align:center}
+.guide-steps {font:400 13px/1 var(--mono)}
+.guide-art {width:100%;height:clamp(150px,34svh,300px);object-fit:contain}
+.deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
+.deposit-balance {font:400 40px/1.3 var(--serif)}
+@media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
+@media(max-width:1023px){
+  .market-grid {gap:24px}
+  .machine {padding:8px 14px;gap:7px}
+  .machine .stage {--pack-width:118px}
+  .draw-bar:not([hidden]) {display:flex;position:fixed;inset:auto 0 0;z-index:30;align-items:center;gap:12px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);border-top:1px solid var(--outline)}
+  .draw-bar b {flex:1}
+  .draw-bar .btn {white-space:normal}
+  .market-catalog .prizes {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:767px){
+  .market .prizes,.market-catalog .prizes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
+  .pack-link {gap:8px}
+  .bar {gap:8px}
+  .bar .brand {margin-right:auto}
+  .bar .network {display:none}
+  .bar .account {order:2}
+  .bar .menu-toggle {order:3;display:block;position:relative;width:40px;height:40px;flex:none;border:0;background:transparent;cursor:pointer}
+  .menu-toggle i {position:absolute;left:10px;top:50%;width:20px;height:1.75px;border-radius:1px;background:currentColor}
+  .menu-toggle i:first-child {transform:translateY(-6px)}
+  .menu-toggle i:last-child {transform:translateY(6px)}
+  .menu-toggle[aria-expanded=true] i:first-child {transform:rotate(45deg)}
+  .menu-toggle[aria-expanded=true] i:nth-child(2) {opacity:0}
+  .menu-toggle[aria-expanded=true] i:last-child {transform:rotate(-45deg)}
+  .bar nav {display:none}
+  .menu-toggle[aria-expanded=true]+nav {display:flex;position:absolute;inset:100% 0 auto;flex-direction:column;gap:0;background:var(--neutral);border-bottom:1px solid var(--outline);box-shadow:var(--shadow)}
+  .bar nav a {display:flex;width:100%;align-items:center;border-radius:0;height:56px;padding:0 16px;border-top:1px solid var(--outline)}
+  .bar nav a::before,.bar nav a::after {display:none}
+  .bar .account:has(.fund-button) .btn {padding-inline:7px}
+  .coin-filters {gap:4px}
+  .coin-filters .chip {padding:0 12px}
+}
+@media(prefers-reduced-motion:reduce){.stage > video {display:none}}
+.prize-name {font:500 14px/18px var(--sans)}
+.prize-row {flex-direction:row-reverse}
+.machine-foot {height:auto;min-height:24px}
+.machine .action {position:relative}
+.action-row {display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:start}
+.action-row .status:empty {min-height:0}
+.action-row .status {min-height:0}
+.fair-button {width:52px;height:56px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-full);cursor:pointer}
+.fair-button svg {width:20px;height:20px}
+.machine .tickets {grid-template-columns:auto auto;justify-content:start}
+.machine .tickets label {display:inline-flex;gap:6px;align-items:center;padding:5px 9px;min-height:36px;border:0;border-radius:var(--r-full)}
+.machine .tickets label:has(input:checked) {box-shadow:none;background:var(--surface)}
+.machine .tickets b {font-size:13px}
+.odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px}
+.odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
+.odd-meter i {height:100%;background:var(--tier)}
+.ticket-choice,.ticket-choice label {display:flex;align-items:center;gap:8px}
+.ticket-choice {justify-content:space-between;min-height:44px;font-size:14px}
+.ticket-choice label {cursor:pointer;position:relative}
+.ticket-choice input {position:absolute;opacity:0}
+.switch-track {display:inline-block;width:36px;height:20px;padding:2px;border-radius:99px;background:var(--outline)}
+.switch-track::before {content:"";display:block;width:16px;height:16px;background:var(--surface);border-radius:50%}
+.ticket-choice input:checked+.switch-track {background:var(--primary)}
+.ticket-choice input:checked+.switch-track::before {transform:translateX(16px)}
+.ticket-choice input:focus-visible+.switch-track {outline:2px solid var(--tertiary);outline-offset:3px}
+.deposit-copy {width:100%;height:56px;margin-block:12px;white-space:normal}
+.deposit-copy code {color:inherit;word-break:break-all}
+.market-filters summary {cursor:pointer;min-height:36px}
+.market-filters .controls {display:flex;gap:12px;flex-wrap:wrap}
+.market-filters label {display:grid;gap:4px;max-width:100%;font-size:13px}
+#coin-page .pack-link {margin-block:12px}

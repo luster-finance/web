@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 const ORIGIN = "https://testnet.luster.finance"
 
-test("the site is Market and Profile, and retired addresses redirect to them", async ({
+test("the site is Gacha, Market and Profile, and retired addresses redirect to them", async ({
   page,
   request,
 }) => {
@@ -15,7 +15,7 @@ test("the site is Market and Profile, and retired addresses redirect to them", a
     "/demo": "/",
     "/pay": "/?pay=1",
     "/portfolio": "/profile",
-    "/coins/07": "/?coin=07",
+    "/coins/7": "/coins/07",
     "/draw?signer=injected": "/?signer=injected",
   }
   for (const [from, to] of Object.entries(moved)) {
@@ -25,12 +25,13 @@ test("the site is Market and Profile, and retired addresses redirect to them", a
   }
   const sitemap = await (await request.get("/sitemap.xml")).text()
   expect(sitemap.match(/<loc>[^<]+<\/loc>/g)).toEqual([
-    ...["/", "/profile"].flatMap((path) =>
+    ...["/", "/market", "/profile"].flatMap((path) =>
       ["en", "ja", "zh-CN", "ko"].map((lang) => `<loc>${ORIGIN}${path}?lang=${lang}</loc>`),
     ),
   ])
   await page.goto("/")
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
+    "Gacha",
     "Market",
     "Profile",
   ])
@@ -77,21 +78,17 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
     .context()
     .addCookies([{ name: "luster_currency", value: "JPY", url: (await request.get("/")).url() }])
   await page.goto("/?signer=injected")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coin gacha")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo Edition")
   await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Drop rates" })).toBeVisible()
+  await expect(page.locator(".odds summary")).toBeVisible()
   await expect(page.getByText("expected per draw")).toBeVisible()
-  await expect(page.locator(".prize[data-design]")).toHaveCount(10)
+  await expect(page.locator(".prize[data-design]")).toHaveCount(100)
 
-  // A coin opens as a sheet, not a page.
-  await page.locator(".prize[data-design=owl]").click()
-  const coin = page.getByRole("dialog", { name: "Owl" })
-  await expect(
-    coin.getByRole("group", { name: "Coins of this design" }).getByRole("button"),
-  ).toHaveCount(10)
-  // The detail: value, one action, a price chart with ranges, and the rest behind tabs.
-  await expect(coin.getByRole("heading", { level: 2 })).toHaveText(/Owl #\d\d$/)
+  await page.locator('.prize[data-serial="10"]').click()
+  const coin = page.locator("#coin-page")
+  await expect(page).toHaveURL(/\/coins\/10/)
+  await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Owl #10$/)
   const chart = coin.getByRole("figure")
   await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest ¥[\d,]+/)
   await expect(chart).toContainText("Demo data, not real sales")
@@ -101,11 +98,11 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
-  await page.keyboard.press("Escape")
-  await expect(coin).toBeHidden()
+  await coin.getByRole("link", { name: "Draw one coin · Free" }).click()
+  await expect(page.getByRole("switch")).toBeChecked()
 
   // The yen ticket paid with any Solana token stays inside the draw flow.
-  await page.getByText("Any Solana token").click()
+  await page.getByRole("switch").uncheck()
   await page.getByRole("button", { name: "Pay ¥500 with a token" }).click()
   const pay = page.getByRole("dialog", { name: "Pay with a token" })
   await expect(pay.locator("input[value=sol]")).toBeChecked()
@@ -123,14 +120,10 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
 
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
   await page.goto("/coins/12")
-  await expect(page).toHaveURL(/\/\?coin=12$/)
-  const coin = page.getByRole("dialog", { name: "Laureate" })
-  await expect(coin).toBeVisible()
-  await expect(coin.locator(".chip-status .sk")).toHaveCount(0)
-  const actions = coin.locator(".coin-actions")
-  if (await coin.locator(".chip-status.ok").count())
-    await expect(actions.getByRole("button", { name: "Draw for a chance" })).toBeEnabled()
-  else await expect(actions).toBeHidden()
+  await expect(page).toHaveURL(/\/coins\/12$/)
+  const coin = page.locator("#coin-page")
+  await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Laureate #12/)
+  await expect(coin.getByRole("link", { name: "Draw one coin · Free" })).toBeVisible()
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })
@@ -150,7 +143,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL })
   try {
     const page = await context.newPage()
-    for (const path of ["/", "/profile"]) {
+    for (const path of ["/", "/market", "/profile"]) {
       await page.goto(path)
       expect(await page.locator("main h1").count()).toBe(1)
       await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S/)
@@ -161,7 +154,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     }
     // The prize pool is in the first HTML, with its images' dimensions.
     await page.goto("/")
-    await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(10)
+    await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(100)
   } finally {
     await context.close()
   }

@@ -14,7 +14,11 @@ export default {
     const path = url.pathname
     if (path.startsWith("/_next/static/") && path.endsWith(".map"))
       return new Response(null, { status: 404 })
-    if (path === "/" || ["/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))) {
+    if (
+      path === "/" ||
+      /^\/coins\/\d{1,3}\/?$/.test(path) ||
+      ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
+    ) {
       const pageRequest = new Request(request)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")
       const page = await renderer.fetch(pageRequest, env, ctx)

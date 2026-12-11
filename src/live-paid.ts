@@ -52,10 +52,6 @@ export function paidErrorText(error: unknown) {
 }
 
 const FEE_RESERVE = 0.01e9 // lamports kept aside for fees and the receipt/NFT accounts
-const faucets: Record<string, string> = {
-  sol: "https://faucet.solana.com/",
-  usdc: "https://faucet.circle.com/",
-}
 const yen = (value: number) =>
   "¥" +
   (value >= 100
@@ -443,7 +439,6 @@ export function mountLivePaid(
           "p",
           { className: "hint" },
           `Not enough ${t.symbol} (you hold ${formatUnits(balance, t.decimals)} ${t.symbol}). `,
-          ext(faucets[t.id], `Get Devnet ${t.symbol}`),
         ),
       )
     const label = store.intent?.sig

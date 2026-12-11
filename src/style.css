@@ -273,6 +273,10 @@ dialog.sheet:has(.result-card, .opening-video) { background: var(--neutral) }
 .result-card .proof summary::after {content:"";width:7px;height:7px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-2px) rotate(45deg)}
 .result-card .proof[open] summary::after {transform:translateY(2px) rotate(225deg)}
 #p-pulls .tier-label + small {margin-inline-start:8px}
+/* The coin name stays the one keyboard target; its hit area covers the whole row, under the Tx link. */
+#p-pulls .rows li { position: relative }
+#p-pulls .rows .link-button::after { content: ""; position: absolute; inset: 0 }
+#p-pulls .rows .ext { position: relative }
 .result-card .actions { display: grid; gap: 8px; width: 100% }
 .result-img { display: grid; place-items: center; height: clamp(200px, 32svh, 320px); aspect-ratio: 840 / 1176; border: 4px double #b49c61; border-radius: 10px; color: #d5bd78; background: radial-gradient(ellipse at center, #474337, #1e1c18 72%); box-shadow: 0 8px 22px #16140f29 }
 .result-img img { width: 83%; height: auto; filter: drop-shadow(0 4px 8px #0006) }

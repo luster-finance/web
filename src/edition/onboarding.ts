@@ -1,5 +1,4 @@
 import { h } from "../ui"
-import { freeDrawLabel } from "./draw-label"
 import { openSheet } from "./sheet"
 
 const key = "luster-gacha-guide-v1"
@@ -65,7 +64,7 @@ export function guide(draw: () => void) {
             }
           },
         },
-        step === steps.length - 1 ? freeDrawLabel() : "→",
+        step === steps.length - 1 ? "Draw now" : "→",
       ),
     )
   }

@@ -36,18 +36,9 @@ describe("GA4 wire contract", () => {
   })
 })
 
-import { bindConsent, emit, onceDuringConsent, receipt, view } from "../src/analytics/browser"
+import { bindAnalytics, emit, onceThisSession, receipt, view } from "../src/analytics/browser"
 
-test("consent, SPA commits and receipt recovery never replay completed UI work", async () => {
-  let granted = false
-  let update: (() => void) | undefined
-  const source = {
-    granted: () => granted,
-    subscribe: (callback: () => void) => {
-      update = callback
-      return () => {}
-    },
-  }
+test("every page view opens the tag, and receipt recovery never replays completed UI work", async () => {
   const hits: string[] = []
   let opens = 0,
     closes = 0
@@ -81,15 +72,12 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
   for (const [key, value] of Object.entries(mocks))
     Object.defineProperty(globalThis, key, { configurable: true, value })
   try {
-    bindConsent("", source, open)
-    bindConsent("not-a-stream", source, open)
-    bindConsent("G-ABCDEFGHIJ", null, open)
-    const off = bindConsent("G-ABCDEFGHIJ", source, open)
-    view("market")
-    emit("login_start", {})
+    bindAnalytics("", open)
+    bindAnalytics("not-a-stream", open)
     expect(opens).toBe(0)
-    granted = true
-    update?.()
+    const off = bindAnalytics("G-ABCDEFGHIJ", open)
+    expect(opens).toBe(1)
+    emit("login_start", {})
     view("market")
     view("market")
     view("profile")
@@ -97,15 +85,21 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
     receipt("remember", "draw", "private-request")
     await tasks
     expect(JSON.stringify([...store])).not.toContain("private-request")
+    const login = onceThisSession(() => emit("login", {}))
     off?.()
-    const restored = bindConsent("G-ABCDEFGHIJ", source, open)
+    // A callback from a closed tag session never sends, even after the next page opens the tag again.
+    const restored = bindAnalytics("G-ABCDEFGHIJ", open)
     view("market")
+    login()
     receipt("confirm", "draw", "private-request")
     receipt("confirm", "draw", "private-request")
     receipt("confirm", "cancel", "unknown")
     receipt("remember", "delist", "local-signature")
     receipt("confirm", "delist", "local-signature")
     await tasks
+    const again = onceThisSession(() => emit("login", {}))
+    again()
+    again()
     expect(hits).toEqual([
       "page_view",
       "page_view",
@@ -113,17 +107,10 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
       "page_view",
       "operation_complete",
       "operation_cancel",
+      "login",
     ])
-    const login = onceDuringConsent(() => emit("login", {}))
-    granted = false
-    update?.()
-    emit("login", {})
-    granted = true
-    update?.()
-    login()
-    expect(hits).toHaveLength(6)
-    expect(closes).toBe(2)
     restored?.()
+    expect(closes).toBe(2)
   } finally {
     for (const key of Object.keys(mocks)) {
       const descriptor = descriptors[key as keyof typeof globalThis]

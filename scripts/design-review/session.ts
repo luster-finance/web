@@ -46,7 +46,13 @@ export function setReviewBalance(value: number) {
 }
 export function mountPrivy() {
   const state = new URLSearchParams(location.search).get("review")
-  setReviewBalance(["empty", "deposit", "arrival"].includes(state ?? "") ? 0 : 420000000)
+  setReviewBalance(
+    ["empty", "deposit", "arrival"].includes(state ?? "")
+      ? 0
+      : state === "long"
+        ? 91502295
+        : 420000000,
+  )
   localStorage.setItem("luster-gacha-guide-v1", "seen")
   if (state === "history") {
     const key = ["luster-v3", pool, fixtureWallet].join(":")

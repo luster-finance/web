@@ -38,7 +38,19 @@ export async function MarketPage() {
           <dl className="gacha-stats">
             <div>
               <dt>{copy("Per draw")}</dt>
-              <dd id="m-price">{copy("Free")}</dd>
+              <dd id="m-price" className="price-cut">
+                {ticket === null ? (
+                  copy("Free")
+                ) : (
+                  <>
+                    <span className="sr-only">
+                      {copy("Regular price")} {price(ticket)}, {copy("now")} {price(0)}
+                    </span>
+                    <s aria-hidden="true">{price(ticket)}</s>
+                    <b aria-hidden="true">{price(0)}</b>
+                  </>
+                )}
+              </dd>
             </div>
             <div>
               <dt>{copy("Left")}</dt>
@@ -51,7 +63,6 @@ export async function MarketPage() {
             </div>
           </dl>
           <div className="action-row">
-            {" "}
             <div id="m-action" className="action">
               <span className="sk sk-button" />
               <div className="status" />
@@ -72,16 +83,6 @@ export async function MarketPage() {
                 <path d="m8.5 11.5 2.5 2.5 4.5-5" />
               </svg>
             </button>
-          </div>
-          <div className="ticket-choice">
-            <label>
-              <input id="free" type="checkbox" role="switch" defaultChecked />
-              <span className="switch-track" />
-              {copy("Free on Devnet")}
-            </label>
-            <span className="fine">
-              {copy("Ticket")} <b id="ticket-price">{ticket === null ? "—" : price(ticket)}</b>
-            </span>
           </div>
           <details className="odds">
             <summary {...attrs({ "aria-label": "Drop rates" })}>
@@ -123,7 +124,7 @@ export async function MarketPage() {
               {copy("How Luster works")}
             </button>
 
-            <span id="m-fresh" className="fresh" role="status" />
+            <span id="m-fresh" role="status" />
           </p>
         </section>
         <section className="pool" aria-labelledby="pool-title">
@@ -131,10 +132,6 @@ export async function MarketPage() {
             {copy("Prize pool")}
           </h2>
           <section className="ticker" {...attrs({ "aria-label": "Recent pulls" })}>
-            <p className="ticker-label">
-              <i aria-hidden="true" />
-              {copy("Recent pulls")}
-            </p>
             <ul id="m-recent" className="pulls">
               {Array.from({ length: 6 }, (_, i) => (
                 <li key={i} className="pull sk" />
@@ -149,7 +146,7 @@ export async function MarketPage() {
         <img src="/gacha/pack.webp" width="40" height="54" alt="" />
         <b>{copy("Demo Edition")}</b>
         <button type="button" className="btn btn-primary" disabled>
-          {copy("Loading…")}
+          {copy("Draw now")}
         </button>
       </div>
     </div>

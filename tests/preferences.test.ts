@@ -4,7 +4,7 @@ import { message, receiptAmount } from "../src/i18n/messages"
 import { preferences, fiat, locales } from "../src/i18n/preferences"
 
 describe("display preferences", () => {
-  test("the resolved language determines the default, and an explicit currency wins", () => {
+  test("the language decides the currency, and a saved currency no longer overrides it", () => {
     expect(preferences("de;q=1,ja-US;q=0.9,ko;q=0.2", null, "")).toEqual({
       locale: "ja",
       currency: "JPY",
@@ -12,19 +12,19 @@ describe("display preferences", () => {
     expect(preferences("en-JP", null, "")).toEqual({ locale: "en", currency: "USD" })
     expect(preferences("ko-KR", null, "luster_currency=CNY")).toEqual({
       locale: "ko",
+      currency: "KRW",
+    })
+    expect(preferences("zh-CN", null, "luster_currency=USD")).toEqual({
+      locale: "zh-CN",
       currency: "CNY",
     })
     expect(preferences("zh-CN", null, "luster_locale=ja;luster_currency=invalid")).toEqual({
       locale: "ja",
       currency: "JPY",
     })
-    expect(preferences("ja-JP", "ko", "luster_locale=ja")).toEqual({
-      locale: "ko",
-      currency: "USD",
-    })
     expect(preferences("ja-JP", "en", "luster_currency=JPY")).toEqual({
       locale: "en",
-      currency: "JPY",
+      currency: "USD",
     })
     expect(preferences("de;q=0,fr", null, "luster_locale=bad")).toEqual({
       locale: "en",

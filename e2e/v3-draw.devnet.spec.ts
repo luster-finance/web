@@ -32,11 +32,10 @@ test("draws one pre-minted coin and sees the transfer in the index", async ({ pa
     JSON.stringify({ ...before, items: [...before.items, ...before2.items] }, null, 2),
   )
 
-  await page.addInitScript(() => localStorage.setItem("luster-gacha-guide-v1", "seen"))
   await page.goto(`/?signer=${process.env.V3_SIGNER ?? "injected"}`)
   await expect(page.locator(".prize[data-serial]")).toHaveCount(100)
   await page.screenshot({ path: `${out}/01-market-before.png`, fullPage: true })
-  await page.getByRole("button", { name: "Sign in to draw" }).click()
+  await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
   // A funded wallet continues from sign-in directly to the existing signature approval.
   const result = page.getByRole("region", { name: "Draw result" })
   await expect(result).toBeVisible({ timeout: 360_000 })

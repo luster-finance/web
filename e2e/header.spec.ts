@@ -55,6 +55,10 @@ for (const width of [360, 390])
       await page.evaluate(() => document.fonts.ready)
       const signIn = page.locator(".account button")
       await expect(signIn).toBeVisible()
+      // Sign in is the filled primary pill at the same 40px height.
+      await expect(signIn).toHaveCSS("background-color", "rgb(22, 20, 15)")
+      await expect(signIn).toHaveCSS("color", "rgb(255, 255, 255)")
+      expect((await signIn.boundingBox())!.height).toBe(40)
       await expectHeader(page)
 
       await signIn.click()

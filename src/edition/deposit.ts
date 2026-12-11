@@ -23,6 +23,9 @@ export const solAmount = (lamports: number | null) =>
   lamports === null
     ? "— SOL"
     : (lamports / 1e9).toLocaleString("en-US", { maximumFractionDigits: 9 }) + " SOL"
+/** Four decimals, as Profile shows a balance: 0.0915 SOL. */
+export const solBalance = (lamports: number | null) =>
+  lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
 
 export function openDeposit() {
   const address = session().wallet?.address

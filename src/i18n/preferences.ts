@@ -13,10 +13,9 @@ function cookieValue(cookies: string, key: string) {
     ?.slice(prefix.length)
 }
 
-export function currencyFor(locale: Locale, cookies: string): Currency {
-  const saved = cookieValue(cookies, "luster_currency")
-  return currencies.find((currency) => currency === saved) ?? (locale === "ja" ? "JPY" : "USD")
-}
+// The only place that decides the display currency: it follows the language, with no picker.
+const currencyOf: Record<Locale, Currency> = { en: "USD", ja: "JPY", "zh-CN": "CNY", ko: "KRW" }
+export const currencyFor = (locale: Locale): Currency => currencyOf[locale]
 
 export function preferences(header: string, linked: Locale | null, cookies: string): Preferences {
   const languages = header
@@ -38,7 +37,7 @@ export function preferences(header: string, linked: Locale | null, cookies: stri
     .find(Boolean)
   const saved = cookieValue(cookies, "luster_locale")
   const locale = linked ?? locales.find((l) => l === saved) ?? browser ?? "en"
-  return { locale, currency: currencyFor(locale, cookies) }
+  return { locale, currency: currencyFor(locale) }
 }
 
 // All rates come from one ECB publication and use the same numeraire.
@@ -65,6 +64,8 @@ export function fiat(
       style: "currency",
       currency,
       ...(short ? { notation: "compact" as const, maximumFractionDigits: 1 } : {}),
+      // A free draw reads $0, not $0.00.
+      ...(value === 0 ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
     })
     return formatter
       .formatToParts(value)

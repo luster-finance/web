@@ -26,7 +26,7 @@ export default async function Page() {
               data-locale-path="/"
               href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
             >
-              {copy("Sign in to draw")}
+              {copy("Draw now")}
             </a>
           </div>
         </header>

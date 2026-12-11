@@ -1,4 +1,4 @@
-import { emit, onceDuringConsent } from "./analytics/browser"
+import { emit, onceThisSession } from "./analytics/browser"
 import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type SessionWallet = { address: string; label: string }
 export type Session = {
@@ -65,7 +65,7 @@ export function finishLogin(success: boolean, authenticated = success) {
 }
 function beginLogin() {
   emit("login_start", {})
-  return onceDuringConsent(() => emit("login", {}))
+  return onceThisSession(() => emit("login", {}))
 }
 export const signIn = async (afterLogin?: () => void) => {
   if (injected) {

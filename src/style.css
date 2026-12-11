@@ -81,6 +81,8 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .btn:disabled { cursor: not-allowed; transform: none; opacity: .55 }
 .btn:disabled::after { display: none }
 .btn.small { height: 40px; font-size: 14px; padding: 0 14px }
+.btn-primary.sign-in { transition: background-color 150ms var(--quick), transform 200ms var(--quick) }
+.btn-primary.sign-in:hover { background: #2e2b24 }
 .btn-draw { width: 100%; height: 56px; font-size: 16px }
 .link-button { background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .link-button:hover, .ext:hover { text-decoration-color: var(--primary) }
@@ -111,17 +113,18 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .tier-label { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/18px var(--sans); color: var(--secondary); white-space: nowrap }
 .tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
 
-/* Market: recent pulls */
-.ticker { display: flex; align-items: center; gap: 12px; height: 52px; margin-bottom: 16px }
-.ticker-label { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; color: var(--secondary) }
-.ticker-label i { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--negative) }
-.pulls { display: flex; gap: 8px; flex: 1; min-width: 0; height: 52px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none }
-.pulls::-webkit-scrollbar { display: none }
+/* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). Only the track's transform moves. */
+.ticker { height: 52px; margin-bottom: 16px; overflow: hidden }
+.ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent) }
+.ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
+.ticker::-webkit-scrollbar { display: none }
+.pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
 .pull { display: flex; align-items: center; gap: 10px; width: 216px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left }
 .pull.sk { border: 0; background: var(--sk) }
 button.pull:hover { border-color: var(--primary) }
 .pull .thumb { width: 36px; height: 36px; flex: none }
+.thumb.pending { border-radius: var(--r-full); background: var(--sk) }
 .pull-text { display: grid; flex: 1; min-width: 0 }
 .pull-text b { font: 500 13px/18px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .pull-text small { font-size: 12px; line-height: 18px; color: var(--secondary); white-space: nowrap }
@@ -163,8 +166,6 @@ button.pull:hover { border-color: var(--primary) }
 .odds b { width: 100%; text-align: right; font: 500 13px/20px var(--sans); font-feature-settings: "tnum" 1 }
 .machine-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 20px; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .machine-foot .link-button { flex: none; color: var(--primary) }
-.fresh { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.fresh.warn { color: var(--negative) }
 
 /* Prize cards (Market pool and Profile coins) */
 .pool { min-width: 0 }
@@ -182,10 +183,6 @@ button.pull:hover { border-color: var(--primary) }
 .prize-row b { font: 500 14px/18px var(--sans); color: var(--primary); font-feature-settings: "tnum" 1 }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
 li.prize.sk { aspect-ratio: .74; border: 0; background: var(--sk); cursor: default }
-
-.reveal { display: grid; justify-items: center; gap: 6px; padding: 0 12px }
-.draw-stage-art { width: auto; height: var(--pack-width, 150px); object-fit: contain }
-.reveal-text { height: 36px; font-size: 13px; line-height: 18px; text-align: center; color: var(--primary); overflow: hidden }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
 dialog.sheet { width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain }
@@ -398,7 +395,6 @@ select:disabled { cursor: not-allowed; opacity: .55 }
   .brand .mark { display: block }
   .network { display: none }
   .bar { gap: 12px }
-  .ticker-label { display: none }
 }
 html:lang(ja) { --cjk: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif }
 html:lang(zh) { --cjk: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif }
@@ -410,27 +406,14 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .bar nav a { white-space: nowrap; width: 96px }
 .preferences { position: relative; flex: none }
 .preferences:has(.pref-panel) { z-index: 2 }
-.pref-trigger,.pref-currencies button { font: 500 12px/1 var(--mono); border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); cursor: pointer }
-.pref-trigger { width: 96px; height: 40px }
+.pref-trigger { font: 500 12px/1 var(--mono); border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 .preferences :focus-visible { outline-offset: 5px }
-.pref-panel { position: absolute; z-index: 2; top: calc(100% + 8px); right: 0; width: 288px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; animation: pref-in 150ms var(--quick) }
+/* The language menu: four rows, the current one checked. */
+.pref-panel { position: absolute; z-index: 2; top: calc(100% + 8px); right: 0; width: 200px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; animation: pref-in 150ms var(--quick) }
 @keyframes pref-in { from { opacity: 0; transform: scale(.96) } }
-.pref-panel fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
-.pref-panel legend { font: 500 11px/16px var(--mono); text-transform: uppercase; color: var(--secondary); padding: 0; margin-bottom: 6px }
-.pref-panel [lang] { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0 10px; height: 40px; border: 0; background: transparent; border-radius: 8px; cursor: pointer }
-.pref-panel button:hover:enabled { background: var(--neutral) }
-.pref-panel .pref-currencies { margin-top: 16px; display: flex; gap: 4px }
-.pref-currencies button { flex: 1; height: 36px; padding: 0 }
-.pref-currencies button:disabled { color: var(--secondary); opacity: .55; cursor: default }
-.pref-panel .pref-currencies button[aria-pressed=true] { background: var(--primary); color: var(--on-primary) }
-.pref-panel .pref-analytics { margin-top: 16px; border-top: 1px solid var(--outline); padding-top: 12px }
-.pref-analytics legend { float: left; width: 100% }
-.pref-analytics p { clear: both; font: 400 13px/1.5 var(--sans); color: var(--secondary) }
-.pref-panel .analytics-pills { margin-top: 8px }
-.analytics-pills button { min-width: 72px; flex: none }
-.pref-analytics small { min-height: 1.5em }
-#analytics-preferences { padding: 0; background: none; border: 0; font: inherit; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--tertiary); text-underline-offset: 3px; cursor: pointer }
-.pref-panel small { display: block; font-size: 12px; color: var(--secondary); margin-top: 8px }
+.pref-panel [role=menuitemradio] { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 40px; padding: 0 12px; border: 0; background: transparent; border-radius: 6px; font: 400 15px/1 var(--sans); cursor: pointer }
+.pref-panel [role=menuitemradio]:hover { background: var(--neutral) }
+.pref-panel [aria-checked=false] svg { visibility: hidden }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
   .bar { gap: 4px }
@@ -444,11 +427,6 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .account .btn { padding-inline: 4px; gap: 3px }
   .account .wallet-full { display: none }
   .account .wallet-short { display: inline; white-space: nowrap }
-  .pref-trigger { width: 44px; height: 44px }
-  .pref-trigger span { display: none }
-  .pref-shade { position: fixed; inset: 0; background: rgb(22 20 15 / .3) }
-  .pref-panel { position: fixed; inset: auto 0 0; width: auto; max-height: 85dvh; overflow-y: auto; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; transform-origin: center bottom }
-  .pref-panel [lang], .pref-currencies button { height: 48px }
   .prize-row { gap: 3px }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -513,7 +491,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine-foot button {min-height:32px}
 .machine .odds {border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
-.ticker-label {display:none}
 .coin-filters {display:flex;align-items:center;gap:6px;margin-bottom:16px;overflow:auto;scrollbar-width:none}
 .coin-filters .chip {flex:none;height:44px;width:auto;padding:0 15px;border-radius:var(--r-full)}
 .prize {height:100%;padding:10px;gap:6px}
@@ -604,15 +581,6 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
-.ticket-choice,.ticket-choice label {display:flex;align-items:center;gap:8px}
-.ticket-choice {justify-content:space-between;min-height:44px;font-size:14px}
-.ticket-choice label {cursor:pointer;position:relative}
-.ticket-choice input {position:absolute;opacity:0}
-.switch-track {display:inline-block;width:36px;height:20px;padding:2px;border-radius:99px;background:var(--outline)}
-.switch-track::before {content:"";display:block;width:16px;height:16px;background:var(--surface);border-radius:50%}
-.ticket-choice input:checked+.switch-track {background:var(--primary)}
-.ticket-choice input:checked+.switch-track::before {transform:translateX(16px)}
-.ticket-choice input:focus-visible+.switch-track {outline:2px solid var(--tertiary);outline-offset:3px}
 .deposit-copy {width:100%;height:56px;margin-block:12px;white-space:normal}
 .deposit-copy code {color:inherit;word-break:break-all;user-select:none}
 .deposit-copy:has(.copy-help) code {user-select:text}
@@ -628,7 +596,6 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
 #coin-page .pack-link {margin-block:12px}
 .pref-trigger {width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center}
 #menu-pref-slot {display:none}
-.draw-price {font:400 .9em/1 var(--mono);color:#d7d4c9}
 .btn-draw:not(.loading)::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
 .gacha-stats dt,.prize>.tier-label,.coin-filters .chip {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}
@@ -637,7 +604,11 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
 #m-left small {font:400 12px/1 var(--mono);color:var(--secondary)}
 .stock-meter {height:3px;border-radius:2px;overflow:hidden;background:var(--outline)}
 .stock-meter::before {content:"";display:block;height:100%;width:var(--remaining,0);background:var(--primary)}
-.ticket-choice:has(input:checked)>.fine {visibility:hidden}
+/* Per draw: the production price struck through, then 0. A long currency (CN¥) wraps the struck price above the 0. */
+.price-cut {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;white-space:nowrap}
+.price-cut s {font-size:14px;color:var(--secondary);text-decoration:line-through}
+.gacha-stats div:has(.price-cut) {grid-template-rows:16px minmax(25px,auto) 4px}
+.price-cut b {font-weight:inherit;color:var(--primary)}
 .odds summary {position:relative;list-style:none;padding-right:24px}
 .odds summary::-webkit-details-marker {display:none}
 .odds-chevron {position:absolute;right:4px;top:15px;width:8px;height:8px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg)}
@@ -656,6 +627,8 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
   #menu-pref-slot {display:block}
   #menu-pref-slot .pref-trigger {width:100%;height:56px;border-radius:0;border:0;border-top:1px solid var(--outline);padding:0 16px;gap:12px;justify-content:start;background:var(--neutral)}
   #menu-pref-slot .menu-locale {display:inline;font:500 15px/1 var(--sans)}
+  #menu-pref-slot .pref-panel {position:static;width:auto;padding:0 0 8px;border:0;border-radius:0;background:var(--neutral);box-shadow:none;animation:none}
+  #menu-pref-slot [role=menuitemradio] {height:48px;padding:0 16px 0 48px;border-radius:0}
   .pack-link {gap:6px}
   .pack-link b,.pack-link small,.pack-link>.btn,.draw-bar>.btn {white-space:nowrap}
   .pack-link b {font-size:14px}

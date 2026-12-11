@@ -17,7 +17,7 @@
 | [src/inventory](../src/inventory)・[scripts](../scripts)                                                          | V3 メタデータ定義、公開 JSON 生成、ソース検査                                                   |
 | [public](../public)                                                                                               | 元の URL で配信する画像と V3 の公開 JSON                                                        |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                                                | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント |
-| [src/live-paid.ts](../src/live-paid.ts)                                                                           | 円建てチケットのトークン払い（Market の支払いシートに表示）                                     |
+| [src/live-paid.ts](../src/live-paid.ts)                                                                           | 円建てチケットのトークン払い。画面からの入口はなく、旧 `/pay` と `/?pay=1` だけが開く           |
 | [src/market](../src/market)                                                                                       | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                            |
 | [src/gacha](../src/gacha)                                                                                         | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                 |
 | [docs/specs](specs)                                                                                               | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                           |
@@ -26,9 +26,9 @@
 
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、V3 メタデータの項目と公開条件は [inventory-v3](inventory-v3.md) に記録する。
 
-`src/i18n/` は表示言語・通貨の選択、翻訳、金額書式とヘッダーの切り替えを扱う。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
+`src/i18n/` は表示言語の選択、翻訳、金額書式とヘッダーの言語メニューを扱う。表示通貨は言語で決まり、`currencyFor`（`src/i18n/preferences.ts`）の1か所で決める。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 
-[src/analytics](../src/analytics) が同意と型付きイベントを管理する。[計測仕様](analytics.md)。
+[src/analytics](../src/analytics) が GA4 の計測フレームと型付きイベントを管理する。[計測仕様](analytics.md)。最近の抽選のティッカーは `src/edition/ticker.ts`。
 
 `analytics-frame/` は専用オリジンで計測フレームとその JS を返す。ビルドは `scripts/build-analytics-frame.ts`、タグの共通実装は `src/analytics/frame.ts`。
 

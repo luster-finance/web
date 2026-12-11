@@ -25,7 +25,7 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 
 ### 表示言語と参考為替レート
 
-Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨を選ぶまでは、表示言語が日本語なら JPY、それ以外なら USD を使う。通貨を手動で選んだときだけ cookie に保存し、その後は言語を変えても選んだ通貨を使う。
+Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨の選択肢はなく、表示言語で決める（英語 USD、日本語 JPY、簡体字中国語 CNY、韓国語 KRW）。以前の版が保存した通貨の cookie は読まない。
 
 表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。`/pay` のチケット原価、CoinGecko のトークン価格と流動性チェック、署名・送信額は従来の円建て決済経路で決まる。
 

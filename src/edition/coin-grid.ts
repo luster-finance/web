@@ -1,6 +1,6 @@
 import { setText } from "../i18n/browser"
-import { ago, h } from "../ui"
-import { freshness, inventory, readAfterRun } from "../v3/api"
+import { h } from "../ui"
+import { inventory, readAfterRun } from "../v3/api"
 
 export function bindCoinGrid(market = false) {
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
@@ -47,18 +47,13 @@ export function bindCoinGrid(market = false) {
       for (const item of buttons) item.setAttribute("aria-pressed", String(item === button))
       apply()
     }
-  return (available: ReadonlySet<number> | null, historical = false) => {
+  return (available: ReadonlySet<number> | null) => {
     for (const card of cards) {
       const serial = Number(card.dataset.serial)
       const state = available ? (available.has(serial) ? "pool" : "drawn") : "unknown"
       if (market) {
         const odds = card.querySelector<HTMLElement>("[data-pool-odds]")!
-        setText(
-          odds,
-          state === "pool" && available
-            ? (historical ? "Last indexed odds: " : "Draw odds: ") + "1/" + available.size
-            : "",
-        )
+        setText(odds, state === "pool" && available ? "Draw odds: 1/" + available.size : "")
       }
       card.dataset.state = state
       card.classList.toggle("gone", !market && state === "drawn")
@@ -86,15 +81,9 @@ export default function marketGrid() {
     try {
       const { index } = await inventory({ limit: 1 })
       const available = index.indexedAt ? index.pool?.availableSerials : null
-      const delayed = freshness(index).tone === "warn"
-      paint(available ? new Set(available) : null, delayed || Boolean(index.pool?.pending))
-      if (available) {
-        setText(left, `${available.length} of 100 coins left`)
-        setText(status, (delayed ? "Index delayed, read " : "Updated ") + ago(index.ageMs))
-      } else {
-        setText(left, "—")
-        setText(status, "Pool not read yet")
-      }
+      paint(available ? new Set(available) : null)
+      status.replaceChildren()
+      setText(left, available ? `${available.length} of 100 coins left` : "—")
       readAfterRun(index, read)
     } catch {
       paint(null)

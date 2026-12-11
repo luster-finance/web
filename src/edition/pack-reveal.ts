@@ -7,6 +7,11 @@ export type PackReveal = {
   refresh(): void
 }
 
+type Handoff = {
+  paint(progress: number): void
+  remove(): void
+}
+
 const stalledAfter = 4000
 // Frame numbers and positions come from the delivered LUS-98 finish.json.
 const framesPerSecond = 24
@@ -69,6 +74,8 @@ export function presentPackReveal({
   }
 
   const media = matchMedia("(max-width: 767px)").matches ? mobile : desktop
+  // Start loading the confirmed coin before the light reaches its peak.
+  let pendingCard = renderCard()
   const [width, height] = media.size
   const [packX, packY, packWidth, packHeight] = media.pack
   const [lightX, lightY] = media.peak
@@ -97,7 +104,7 @@ export function presentPackReveal({
 
   const playback = new AbortController()
   const { signal } = playback
-  let flash: ReturnType<typeof coverCard>
+  let handoff: Handoff | undefined
   let watchdog: number
   let position = 0
   let nextFrame: number | undefined
@@ -111,8 +118,8 @@ export function presentPackReveal({
     layer.remove()
     video.removeAttribute("src")
     video.load()
-    flash?.cover.remove()
-    if (revealResult && !sheet && isCurrent() && stage.isConnected) sheet = openResult(renderCard())
+    handoff?.remove()
+    if (revealResult && !sheet && isCurrent() && stage.isConnected) sheet = openResult(pendingCard)
     onOpeningDone()
   }
   function close() {
@@ -127,14 +134,18 @@ export function presentPackReveal({
     if (!isCurrent() || !stage.isConnected) return close()
     if (frameNumber >= lastFrame) return finish()
     if (!sheet) {
-      const card = renderCard()
-      sheet = openResult(card, () => finish(false))
-      flash = coverCard(sheet, card, frame, lightX / width, lightY / height)
+      sheet = openResult(pendingCard, () => finish(false))
+      const bounds = frame.getBoundingClientRect()
+      const x = lightX / width
+      const y = lightY / height
+      handoff =
+        media === desktop
+          ? moveCoin(sheet, pendingCard, bounds, x, y)
+          : coverCard(sheet, pendingCard, video, bounds, x, y)
     }
-    if (!flash) return finish()
+    if (!handoff) return finish()
     try {
-      flash.context.drawImage(video, 0, 0, flash.context.canvas.width, flash.context.canvas.height)
-      flash.cover.style.opacity = String((lastFrame - frameNumber) / (lastFrame - peakFrame))
+      handoff.paint((frameNumber - peakFrame) / (lastFrame - peakFrame))
     } catch {
       finish()
     }
@@ -165,6 +176,7 @@ export function presentPackReveal({
     { signal },
   )
   motion.addEventListener("change", fallback, { signal })
+  window.addEventListener("resize", fallback, { signal })
   window.addEventListener("pagehide", close, { signal })
   if (frameCallbacks) nextFrame = video.requestVideoFrameCallback(onFrame)
   resetWatchdog()
@@ -177,6 +189,7 @@ export function presentPackReveal({
     close,
     refresh: () => {
       if (sheet) refreshCard(sheet, renderCard, isCurrent)
+      else pendingCard = renderCard()
     },
   }
 }
@@ -184,13 +197,13 @@ export function presentPackReveal({
 function coverCard(
   sheet: Sheet,
   card: HTMLElement,
-  frame: HTMLElement,
+  video: HTMLVideoElement,
+  { width, height }: DOMRect,
   lightX: number,
   lightY: number,
-) {
+): Handoff | undefined {
   const coin = card.querySelector(".result-img img")?.getBoundingClientRect()
   if (!coin) return
-  const { width, height } = frame.getBoundingClientRect()
   // Paint the last few decoded frames over the modal without restarting the stage video.
   const density = Math.min(devicePixelRatio, 2)
   const canvas = h("canvas", {
@@ -206,7 +219,56 @@ function coverCard(
   canvas.style.height = `${height}px`
   canvas.style.left = `${coin.x + coin.width / 2 - width * lightX - bounds.x}px`
   canvas.style.top = `${coin.y + coin.height / 2 - height * lightY - bounds.y}px`
-  return { cover, context }
+  return {
+    paint(progress) {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      cover.style.opacity = String(1 - progress)
+    },
+    remove: () => cover.remove(),
+  }
+}
+
+function moveCoin(
+  { dialog, body }: Sheet,
+  card: HTMLElement,
+  frame: DOMRect,
+  lightX: number,
+  lightY: number,
+): Handoff | undefined {
+  const image = card.querySelector<HTMLImageElement>(".result-img img")
+  if (!image) return
+  const { x, y, width, height } = image.getBoundingClientRect()
+  const offsetX = frame.x + frame.width * lightX - (x + width / 2)
+  const offsetY = frame.y + frame.height * lightY - (y + height / 2)
+  const coin = h("img", {
+    className: "opening-coin",
+    src: image.src,
+    alt: "",
+    ariaHidden: "true",
+  })
+  Object.assign(coin.style, {
+    left: `${x}px`,
+    top: `${y}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+  })
+  dialog.classList.add("opening-desktop")
+  dialog.append(coin)
+  body.inert = true
+  return {
+    paint(progress) {
+      const remaining = (1 - progress) ** 3
+      coin.style.transform = `translate(${offsetX * remaining}px, ${offsetY * remaining}px)`
+      coin.style.opacity = String(1 - 0.35 * remaining)
+      dialog.style.setProperty("--opening-progress", String(progress))
+    },
+    remove() {
+      coin.remove()
+      body.inert = false
+      dialog.classList.remove("opening-desktop")
+      dialog.style.removeProperty("--opening-progress")
+    },
+  }
 }
 
 function refreshCard(sheet: Sheet, renderCard: () => HTMLElement, isCurrent: () => boolean) {

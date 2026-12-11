@@ -59,6 +59,25 @@ test.describe("confirmed pack opening", () => {
           const movie = document.querySelector<HTMLVideoElement>(".opening-video")
           if (movie && document.querySelector("dialog[open] .result-card")) {
             movie.dataset.resultAt = String(movie.currentTime)
+            const flight = document.querySelector(".opening-coin")
+            if (flight) {
+              const center = (image: Element) => {
+                const { x, y, width, height } = image.getBoundingClientRect()
+                return [x + width / 2, y + height / 2]
+              }
+              const box = movie.getBoundingClientRect()
+              movie.dataset.light = JSON.stringify([
+                box.x + box.width * (543.2 / 1080),
+                box.y + box.height * (413 / 1350),
+              ])
+              movie.dataset.launch = JSON.stringify(center(flight))
+              const sample = () => {
+                if (!flight.isConnected) return
+                movie.dataset.lastCoin = JSON.stringify(center(flight))
+                requestAnimationFrame(sample)
+              }
+              requestAnimationFrame(sample)
+            }
             observer.disconnect()
           }
         })
@@ -76,16 +95,29 @@ test.describe("confirmed pack opening", () => {
       await expect
         .poll(() => movie.evaluate((node: HTMLVideoElement) => node.currentTime))
         .toBeGreaterThan(0)
-      await expectResult(page, winner)
+      await expect(movie).toHaveCount(0, { timeout: 10000 })
       await expect.poll(() => video?.evaluate((node: HTMLVideoElement) => node.paused)).toBe(true)
       const timing = await video!.evaluate((node) => ({
         result: Number(node.dataset.resultAt),
         stopped: Number(node.dataset.stoppedAt),
+        light: node.dataset.light,
+        launch: node.dataset.launch,
+        lastCoin: node.dataset.lastCoin,
       }))
       expect(timing.result).toBeGreaterThanOrEqual(3.9)
       expect(timing.result).toBeLessThan(4.25)
       expect(timing.stopped).toBeGreaterThanOrEqual(4.6)
       expect(timing.stopped).toBeLessThan(4.72)
+      if (!isMobile) {
+        const box = (await page.locator(".result-img img").boundingBox())!
+        const target = [box.x + box.width / 2, box.y + box.height / 2]
+        const [light, launch, last] = [timing.light, timing.launch, timing.lastCoin].map(
+          (point) => JSON.parse(point!) as [number, number],
+        )
+        expect(Math.hypot(launch[0] - light[0], launch[1] - light[1])).toBeLessThan(10)
+        expect(Math.hypot(last[0] - target[0], last[1] - target[1])).toBeLessThan(10)
+      }
+      await expectResult(page, winner)
     })
   }
 
@@ -224,6 +256,14 @@ test.describe("confirmed pack opening", () => {
     await page.route(media, (route) => route.abort())
     await visit(page)
     await expectResult(page, first, 4000)
+  })
+
+  test("resizing during playback settles on the confirmed result", async ({ page }) => {
+    await visit(page)
+    await expect(page.getByRole("button", { name: "Show result" })).toBeVisible()
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({ width: viewport.width - 24, height: viewport.height - 32 })
+    await expectResult(page, first, 2000)
   })
 
   test("an undecodable response reaches Proof", async ({ page }) => {

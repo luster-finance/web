@@ -1,0 +1,147 @@
+{
+  "previous": [
+    {
+      "host": "https://cfd00c45-luster-lus69-preview.yamadaasuma.workers.dev",
+      "utc": "2026-12-11T06:08:13.456624+00:00",
+      "method": "POST",
+      "path": "/api/v3/refresh",
+      "status": 502,
+      "ray": "a682500dee51af46-NRT",
+      "result": "upstream",
+      "inEscrow": null,
+      "ageMs": 64366649,
+      "lastErrorAt": 1796969285375
+    },
+    {
+      "host": "https://cfd00c45-luster-lus69-preview.yamadaasuma.workers.dev",
+      "utc": "2026-12-11T06:08:05.590267+00:00",
+      "method": "GET",
+      "path": "/api/v3/inventory?limit=1",
+      "status": 200,
+      "ray": "a682500de9ee9b22-NRT",
+      "result": null,
+      "inEscrow": 97,
+      "ageMs": 64358571,
+      "lastErrorAt": 1796969153974
+    },
+    {
+      "host": "https://testnet.luster.finance",
+      "utc": "2026-12-11T06:08:05.071269+00:00",
+      "method": "GET",
+      "path": "/api/v3/inventory?limit=1",
+      "status": 200,
+      "ray": "a682500dee9f7c41-NRT",
+      "result": null,
+      "inEscrow": 97,
+      "ageMs": 13107833,
+      "lastErrorAt": 1796969257112
+    },
+    {
+      "host": "https://testnet.luster.finance",
+      "utc": "2026-12-11T06:08:05.085677+00:00",
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "ray": "a682500def3fd503-NRT",
+      "result": null,
+      "inEscrow": null,
+      "ageMs": null,
+      "lastErrorAt": null
+    },
+    {
+      "host": "https://cfd00c45-luster-lus69-preview.yamadaasuma.workers.dev",
+      "utc": "2026-12-11T06:08:05.363550+00:00",
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "ray": "a682500de96ce1a3-NRT",
+      "result": null,
+      "inEscrow": null,
+      "ageMs": null,
+      "lastErrorAt": null
+    }
+  ],
+  "candidate": [
+    {
+      "host": "https://d8c311eb-luster-lus69-preview.yamadaasuma.workers.dev",
+      "utc": "2026-12-11T06:20:14.882784+00:00",
+      "method": "POST",
+      "path": "/api/v3/refresh",
+      "status": 200,
+      "ray": "a68261d7aaeb685a-NRT",
+      "result": {
+        "skipped": true
+      },
+      "inEscrow": null,
+      "ageMs": 65087927,
+      "lastErrorAt": 1796969999562
+    },
+    {
+      "host": "https://d8c311eb-luster-lus69-preview.yamadaasuma.workers.dev",
+      "utc": "2026-12-11T06:20:14.915925+00:00",
+      "method": "GET",
+      "path": "/api/v3/inventory?limit=1",
+      "status": 200,
+      "ray": "a68261ddfc2ddeb9-NRT",
+      "result": null,
+      "inEscrow": 97,
+      "ageMs": 65087857,
+      "lastErrorAt": 1796969999562
+    },
+    {
+      "host": "https://testnet.luster.finance",
+      "utc": "2026-12-11T06:20:14.563085+00:00",
+      "method": "GET",
+      "path": "/api/v3/inventory?limit=1",
+      "status": 200,
+      "ray": "a68261ddfcc8e39c-NRT",
+      "result": null,
+      "inEscrow": 97,
+      "ageMs": 13837389,
+      "lastErrorAt": 1796969977146
+    },
+    {
+      "host": "https://testnet.luster.finance",
+      "utc": "2026-12-11T06:20:14.676326+00:00",
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "ray": "a68261de0c5152a5-NRT",
+      "result": null,
+      "inEscrow": null,
+      "ageMs": null,
+      "lastErrorAt": null
+    },
+    {
+      "host": "https://d8c311eb-luster-lus69-preview.yamadaasuma.workers.dev",
+      "utc": "2026-12-11T06:20:14.641611+00:00",
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "ray": "a68261ddfbb7e35a-NRT",
+      "result": null,
+      "inEscrow": null,
+      "ageMs": null,
+      "lastErrorAt": null
+    }
+  ],
+  "previousIndexerD1": {
+    "lastErrorAt": 1796969285375,
+    "matches502Response": true,
+    "rpcResponses": [
+      429,
+      403
+    ]
+  },
+  "previewIndexerD1": {
+    "rpcResponses": [
+      429,
+      403
+    ],
+    "lastErrorAt": 1796969999562,
+    "backlog": 7,
+    "indexedAt": 1796904926682,
+    "matchesCandidateStatus": true
+  },
+  "edgeInvocationLog": "The query for the previous 502 Ray ID returned no events. The Worker persisted the matching timestamp and upstream error in D1."
+}

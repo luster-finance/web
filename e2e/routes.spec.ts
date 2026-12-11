@@ -242,6 +242,7 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
 })
 
 test("Proof hides the metadata loading text from assistive technology", async ({ page }) => {
+  const metadataUri = ORIGIN + "/inventory/v3/52.json"
   for (const [path, scope] of [
     ["/coins/52?lang=en", "#coin-page"],
     ["/?coin=52&lang=en", "dialog[open]"],
@@ -252,7 +253,10 @@ test("Proof hides the metadata loading text from assistive technology", async ({
       assetUrl,
       async (route) => {
         await release.promise
-        await route.continue()
+        const response = await route.fetch()
+        const data = await response.json()
+        data.asset.uri = metadataUri
+        await route.fulfill({ response, json: data })
       },
       { times: 1 },
     )
@@ -271,7 +275,7 @@ test("Proof hides the metadata loading text from assistive technology", async ({
     expect(loading).not.toContain("00.json")
     await expect(proof.getByRole("link", { name: "View metadata", exact: true })).toHaveAttribute(
       "href",
-      ORIGIN + "/inventory/v3/52.json",
+      metadataUri,
     )
   }
 })

@@ -143,6 +143,30 @@ const owls = [
   ["02", "Myrsa Owl", "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy"],
 ] as const
 
+test("standalone coin tab and share titles use the individual name", async ({ page, request }) => {
+  const title = expect.configure({ soft: true, timeout: 1500 })
+  for (const [serial, name] of owls) {
+    const route = "/coins/" + serial
+    await page.goto(route + "?lang=en")
+    await expect(page.locator("#coin-page h1")).toHaveText(name)
+    await title(page).toHaveTitle(name + " · Luster")
+    await title(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      "content",
+      name + " · Luster",
+    )
+    await title(page.locator('meta[name="twitter:title"]')).toHaveAttribute(
+      "content",
+      name + " · Luster",
+    )
+    const metadata = await request.get(`/inventory/v3/${serial}.json`)
+    await expect(metadata).toBeOK()
+    expect(await metadata.json()).toMatchObject({
+      name: `${name} #${serial}`,
+      external_url: ORIGIN + route,
+    })
+  }
+})
+
 test("each Owl keeps its name, language and Proof across Market and both detail URLs", async ({
   page,
 }) => {

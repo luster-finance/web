@@ -32,6 +32,10 @@ export function bindCoinGrid(market = false) {
     for (const card of cards) {
       const serial = Number(card.dataset.serial)
       const state = available ? (available.has(serial) ? "pool" : "drawn") : "unknown"
+      if (market) {
+        const odds = card.querySelector<HTMLElement>("[data-pool-odds]")!
+        odds.textContent = state === "pool" && available ? "1/" + available.size : ""
+      }
       card.dataset.state = state
       card.classList.toggle("gone", !market && state === "drawn")
       setText(

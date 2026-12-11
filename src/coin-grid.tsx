@@ -80,7 +80,7 @@ export function CoinGrid({ display, market = false }: { display: Display; market
                 <span className="prize-left">
                   {market ? "—" : "#" + String(coin.serial).padStart(2, "0")}
                 </span>
-                {!market && <b>{price(prize.valueJpy, true)}</b>}
+                {market ? <b data-pool-odds="" /> : <b>{price(prize.valueJpy, true)}</b>}
               </span>
             </a>
           </li>

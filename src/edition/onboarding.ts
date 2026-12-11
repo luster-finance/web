@@ -11,12 +11,13 @@ export function seenGuide() {
 }
 export function guide(draw: () => void) {
   const steps = [
-    ["/gacha/pack.webp", "Explore the coins in Demo Edition."],
+    ["/gacha/pack.webp", "/gacha/still-opening-9x16-0.6s.jpg", "Pick a pack."],
     [
       "/gacha/still-opening-4x5-3.6s.jpg",
+      "/gacha/still-opening-9x16-3.6s.jpg",
       "Add your own SOL, then draw. Randomness picks your coin.",
     ],
-    ["/inventory/v3/images/owl.webp", "Your coin arrives in your wallet."],
+    ["/gacha/guide-reveal.webp", null, "Your coin arrives in your wallet."],
   ] as const
   let step = 0
   const remember = () => {
@@ -26,16 +27,32 @@ export function guide(draw: () => void) {
   }
   const sheet = openSheet("How Luster works", [], remember)
   const render = () => {
-    const [src, caption] = steps[step]
+    const [src, mobile, caption] = steps[step]
     sheet.body.replaceChildren(
-      h("p", { className: "guide-steps" }, String(step + 1) + " / " + steps.length),
-      h("img", { className: "guide-art", src, alt: "", width: 360, height: 300 }),
+      h(
+        "ol",
+        { className: "guide-steps", ariaLabel: "Step" },
+        steps.map((_, i) =>
+          h(
+            "li",
+            { ariaCurrent: i === step ? "step" : undefined },
+            h("span", { className: "sr-only" }, String(i + 1)),
+          ),
+        ),
+      ),
+      h(
+        "picture",
+        { className: "guide-art" },
+        mobile ? h("source", { media: "(max-width: 767px)", srcset: mobile }) : null,
+        h("img", { src, alt: "", width: 360, height: 450 }),
+      ),
       h("h2", {}, caption),
       h(
         "button",
         {
           type: "button",
-          className: "btn btn-primary",
+          className: step === steps.length - 1 ? "btn btn-primary" : "btn btn-secondary guide-next",
+          ariaLabel: step === steps.length - 1 ? "Draw one coin · Free" : "Next",
           onclick: () => {
             if (step < steps.length - 1) {
               step++
@@ -47,7 +64,7 @@ export function guide(draw: () => void) {
             }
           },
         },
-        step === steps.length - 1 ? "Draw one coin · Free" : "Next",
+        step === steps.length - 1 ? "Draw one coin · Free" : "→",
       ),
     )
   }

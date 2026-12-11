@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page, type Route } from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
 
@@ -31,6 +31,17 @@ async function expectResult(page: Page, winner = first, timeout = 10_000) {
   await expect(receipt).toBeVisible()
   await expect(receipt).toHaveAttribute("href", new RegExp(`/${winner.receipt}(?:\\?|$)`))
   return result
+}
+
+async function expectMediaFailure(page: Page, fail: (route: Route) => Promise<void>) {
+  const failed = Promise.withResolvers<void>()
+  await page.route(media, async (route) => {
+    await fail(route)
+    failed.resolve()
+  })
+  // The navigation can finish before the design-review draw has hydrated and requested video.
+  await Promise.all([visit(page), failed.promise])
+  await expectResult(page, first, 2500)
 }
 
 test.describe("confirmed pack opening", () => {
@@ -197,7 +208,8 @@ test.describe("confirmed pack opening", () => {
     try {
       await visit(page)
       const skip = page.getByRole("button", { name: "Show result", exact: true })
-      await expect(skip).toBeVisible({ timeout: 2500 })
+      await expect(skip).toBeVisible()
+      await expect(page.locator(".opening-video")).toHaveJSProperty("readyState", 0)
       if (isMobile) await skip.tap()
       else await skip.press("Enter")
       await expectResult(page, first, 2000)
@@ -220,7 +232,8 @@ test.describe("confirmed pack opening", () => {
     const movie = page.locator(".opening-video")
     try {
       await visit(page)
-      await expect(movie).toBeVisible({ timeout: 2500 })
+      await expect(movie).toBeVisible()
+      await expect(movie).toHaveJSProperty("readyState", 0)
       await expect(movie).toHaveJSProperty("currentTime", 0)
       await expect(page.getByRole("region", { name: "Draw result" })).toHaveCount(0)
     } finally {
@@ -272,9 +285,7 @@ test.describe("confirmed pack opening", () => {
   })
 
   test("unavailable video reaches Proof", async ({ page }) => {
-    await page.route(media, (route) => route.abort())
-    await visit(page)
-    await expectResult(page, first, 4000)
+    await expectMediaFailure(page, (route) => route.abort())
   })
 
   test("resizing during playback settles on the confirmed result", async ({ page }) => {
@@ -286,23 +297,24 @@ test.describe("confirmed pack opening", () => {
   })
 
   test("an undecodable response reaches Proof", async ({ page }) => {
-    await page.route(media, (route) =>
+    await expectMediaFailure(page, (route) =>
       route.fulfill({ contentType: "video/mp4", body: "unplayable video bytes" }),
     )
-    await visit(page)
-    await expectResult(page, first, 4000)
   })
 
   test("browser denial of play() reaches Proof", async ({ page }) => {
     await page.addInitScript(() => {
       HTMLVideoElement.prototype.play = function () {
-        if (this.classList.contains("opening-video"))
+        if (this.classList.contains("opening-video")) {
+          performance.mark("opening-play-denied")
           return Promise.reject(new DOMException("Playback denied", "NotAllowedError"))
+        }
         return HTMLMediaElement.prototype.play.call(this)
       }
     })
     await visit(page)
-    await expectResult(page, first, 4000)
+    await page.waitForFunction(() => performance.getEntriesByName("opening-play-denied").length > 0)
+    await expectResult(page, first, 2500)
   })
 
   test("reduced motion opens the result without requesting opening media", async ({ page }) => {

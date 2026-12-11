@@ -112,11 +112,6 @@ const messages = {
     "실제 자산은 이동하지 않습니다.",
   ],
   "Ownership unavailable": ["保有者を確認できません", "无法确认持有人", "소유자 확인 불가"],
-  "Transfer history unavailable.": [
-    "移転履歴を確認できません。",
-    "无法查看转移记录。",
-    "이전 기록을 확인할 수 없습니다.",
-  ],
   "Confirm listing": ["出品を確定する", "确认挂单", "판매 등록 확정"],
   "Confirm purchase": ["購入を確定する", "确认购买", "구매 확정"],
   "{1} ({2} ticket)": ["{1}（チケット {2}）", "{1}（票价 {2}）", "{1} (티켓 {2})"],
@@ -393,11 +388,6 @@ const messages = {
   "You drew {1}.": ["{1} が当たりました。", "你抽到了 {1}。", "{1} 당첨!"],
   "In the pool": ["抽選対象", "奖池中", "풀 보관"],
   Yours: ["保有中", "你持有", "보유 중"],
-  "No transfers indexed yet.": [
-    "受け渡しの記録はまだありません。",
-    "暂无转移记录。",
-    "아직 전송 기록이 없습니다.",
-  ],
   All: ["全期間", "全部", "전체"],
   Today: ["今日", "今天", "오늘"],
   Selection: ["抽選方法", "抽取方式", "추첨 방식"],
@@ -497,10 +487,6 @@ const messages = {
   Program: ["プログラム", "程序", "프로그램"],
   Burned: ["焼却済み", "已销毁", "소각됨"],
   Minted: ["発行済み", "已铸造", "발행됨"],
-  "Minted to the pool": ["賞品プールに発行", "已铸造到奖池", "경품 풀에 발행"],
-  "Minted to {1}": ["{1} に発行", "已铸造到 {1}", "{1} 지갑에 발행"],
-  "Transferred to the pool": ["賞品プールに移転", "已转入奖池", "경품 풀로 전송"],
-  "Transferred to {1}": ["{1} に移転", "已转至 {1}", "{1} 지갑으로 전송"],
   Drawn: ["抽選済み", "已抽取", "추첨됨"],
   Transferred: ["移転済み", "已转移", "전송됨"],
   "Proof unavailable": ["証明を取得できません", "证明暂不可用", "증명 확인 불가"],
@@ -725,6 +711,49 @@ const messages = {
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
+const activityMessages = {
+  "activity.event": ["Event", "種別", "事件", "이벤트"],
+  "activity.price": ["Price", "価格", "价格", "가격"],
+  "activity.from": ["From", "送り元", "转出方", "보낸 이"],
+  "activity.to": ["To", "宛先", "接收方", "받는 이"],
+  "activity.time": ["Time", "日時", "时间", "일시"],
+  "activity.mint": ["Mint", "発行", "铸造", "발행"],
+  "activity.transfer": ["Transfer", "移転", "转移", "이전"],
+  "activity.sale": ["Sale", "売却", "成交", "판매"],
+  "activity.listing": ["Listing", "出品", "挂单", "판매 등록"],
+  "activity.burn": ["Burn", "焼却", "销毁", "소각"],
+  "activity.pool": ["Pool", "プール", "奖池", "풀"],
+  "activity.you": ["You", "あなた", "您", "나"],
+  "activity.more": ["Show more", "もっと見る", "显示更多", "더 보기"],
+  "activity.newest": ["Newest first", "新しい順", "最新优先", "최신순"],
+  "activity.oldest": ["Oldest first", "古い順", "最早优先", "오래된 순"],
+  "activity.noMatches": [
+    "No matching activity",
+    "条件に一致する履歴がありません",
+    "没有符合条件的记录",
+    "조건에 맞는 기록이 없습니다",
+  ],
+  "activity.transaction": [
+    "Transaction (opens in a new tab)",
+    "取引を開く（新しいタブ）",
+    "查看交易（在新标签页中打开）",
+    "거래 열기 (새 탭)",
+  ],
+  "activity.empty": ["No activity yet", "まだ履歴はありません", "暂无记录", "아직 기록이 없습니다"],
+  "activity.loading": [
+    "Loading activity",
+    "履歴を読み込み中",
+    "正在加载记录",
+    "기록을 불러오는 중",
+  ],
+  "activity.error": [
+    "Activity unavailable",
+    "履歴を取得できません",
+    "无法获取记录",
+    "기록을 불러올 수 없습니다",
+  ],
+} satisfies Record<string, [string, string, string, string]>
+
 // Dynamic messages originate in the existing DOM views. Preserve the amount/address parameters verbatim.
 const templates = Object.entries(messages)
   .filter(([key]) => key.includes("{1}"))
@@ -743,9 +772,12 @@ const templates = Object.entries(messages)
   }))
 
 export function message(text: string, locale: Locale): string {
-  if (locale === "en") return text
   const key = text.trim()
-
+  if (Object.hasOwn(activityMessages, key)) {
+    const position = locale === "en" ? 0 : locale === "ja" ? 1 : locale === "zh-CN" ? 2 : 3
+    return text.replace(key, () => activityMessages[key as keyof typeof activityMessages][position])
+  }
+  if (locale === "en") return text
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2
   if (Object.hasOwn(messages, key))
     return text.replace(key, () => messages[key as keyof typeof messages][index])

@@ -105,6 +105,8 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 main { padding: 16px 0 64px; min-height: calc(100svh - var(--header)) }
 main:focus { outline: none }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding: 20px 0 28px; border-top: 1px solid var(--outline); font-size: 13px; color: var(--secondary) }
+.footer-privacy { white-space: nowrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px }
+.footer-privacy:hover { color: var(--primary) }
 .empty h1 { color: var(--primary) }
 .empty { display: grid; justify-items: center; gap: 16px; text-align: center; font-size: 14px; color: var(--secondary); padding: 56px 16px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg) }
 

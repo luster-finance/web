@@ -11,6 +11,38 @@ async function openPreferences(page: Page) {
   await page.locator(".pref-trigger").click()
 }
 
+test("the shared footer opens the privacy policy for the current language in a new tab", async ({
+  page,
+}) => {
+  const privacy = "https://luster.finance/privacy"
+  const japanesePrivacy = "https://luster.finance/ja/privacy"
+  const footer = page.getByRole("contentinfo")
+  for (const path of ["/", "/profile", "/coins/01", "/market"]) {
+    await page.goto(path + "?lang=en")
+    await expect(
+      footer.getByRole("link", { name: "Privacy Policy (opens in a new tab)" }),
+    ).toHaveAttribute("href", privacy)
+  }
+  for (const [language, name, href] of [
+    ["简体中文", "隐私政策", privacy],
+    ["한국어", "개인정보 처리방침", privacy],
+    ["日本語", "プライバシーポリシー", japanesePrivacy],
+  ]) {
+    await openPreferences(page)
+    await page.getByRole("menuitemradio", { name: language }).click()
+    await expect(footer.getByRole("link", { name })).toHaveAttribute("href", href)
+  }
+  const link = footer.getByRole("link", { name: "プライバシーポリシー （新しいタブで開く）" })
+  await page.context().route(japanesePrivacy, (route) => route.fulfill({ body: "Privacy" }))
+  await link.focus()
+  await expect(link).toBeFocused()
+  const [policy] = await Promise.all([page.waitForEvent("popup"), link.press("Enter")])
+  await expect(policy).toHaveURL(japanesePrivacy)
+  expect(await policy.evaluate(() => window.opener)).toBeNull()
+  await expect(page).toHaveURL("/market?lang=ja")
+  await policy.close()
+})
+
 test("a modified Market card click uses the selected language in a new tab", async ({ page }) => {
   await page.goto("/market?lang=en")
   const owl = page.locator('.prize[data-serial="1"]')

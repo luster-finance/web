@@ -97,7 +97,19 @@ export async function Site({ path, children }: { path: PagePath | null; children
             )}
           </p>
         </div>
-        <p>© Luster Finance</p>
+        <p>
+          © Luster Finance <span aria-hidden="true">·</span>{" "}
+          <a
+            className="footer-privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+            {...attrs({ href: "https://luster.finance/privacy" })}
+          >
+            {copy("Privacy Policy")}
+            <span className="sr-only"> {copy("(opens in a new tab)")}</span>
+            <span aria-hidden="true"> ↗</span>
+          </a>
+        </p>
       </footer>
       <AnalyticsScreen
         screen={

@@ -64,49 +64,47 @@
   "candidate": [
     {
       "host": "https://d8c311eb-luster-lus69-preview.yamadaasuma.workers.dev",
-      "utc": "2026-12-11T06:20:14.882784+00:00",
+      "utc": "2026-12-11T06:22:29.664927+00:00",
       "method": "POST",
       "path": "/api/v3/refresh",
-      "status": 200,
-      "ray": "a68261d7aaeb685a-NRT",
-      "result": {
-        "skipped": true
-      },
+      "status": 502,
+      "ray": "a68264f28e8ef597-NRT",
+      "result": "upstream",
       "inEscrow": null,
-      "ageMs": 65087927,
-      "lastErrorAt": 1796969999562
+      "ageMs": 65222889,
+      "lastErrorAt": 1796970141108
     },
     {
       "host": "https://d8c311eb-luster-lus69-preview.yamadaasuma.workers.dev",
-      "utc": "2026-12-11T06:20:14.915925+00:00",
+      "utc": "2026-12-11T06:22:22.069476+00:00",
       "method": "GET",
       "path": "/api/v3/inventory?limit=1",
       "status": 200,
-      "ray": "a68261ddfc2ddeb9-NRT",
+      "ray": "a68264f8af084d87-NRT",
       "result": null,
       "inEscrow": 97,
-      "ageMs": 65087857,
-      "lastErrorAt": 1796969999562
+      "ageMs": 65214886,
+      "lastErrorAt": 1796970009567
     },
     {
       "host": "https://testnet.luster.finance",
-      "utc": "2026-12-11T06:20:14.563085+00:00",
+      "utc": "2026-12-11T06:22:22.069387+00:00",
       "method": "GET",
       "path": "/api/v3/inventory?limit=1",
       "status": 200,
-      "ray": "a68261ddfcc8e39c-NRT",
+      "ray": "a68264f92ad626ff-NRT",
       "result": null,
       "inEscrow": 97,
-      "ageMs": 13837389,
-      "lastErrorAt": 1796969977146
+      "ageMs": 13964561,
+      "lastErrorAt": 1796970097056
     },
     {
       "host": "https://testnet.luster.finance",
-      "utc": "2026-12-11T06:20:14.676326+00:00",
+      "utc": "2026-12-11T06:22:22.100807+00:00",
       "method": "GET",
       "path": "/",
       "status": 200,
-      "ray": "a68261de0c5152a5-NRT",
+      "ray": "a68264f93ea37959-NRT",
       "result": null,
       "inEscrow": null,
       "ageMs": null,
@@ -114,11 +112,11 @@
     },
     {
       "host": "https://d8c311eb-luster-lus69-preview.yamadaasuma.workers.dev",
-      "utc": "2026-12-11T06:20:14.641611+00:00",
+      "utc": "2026-12-11T06:22:21.816866+00:00",
       "method": "GET",
       "path": "/",
       "status": 200,
-      "ray": "a68261ddfbb7e35a-NRT",
+      "ray": "a68264f8a93bd755-NRT",
       "result": null,
       "inEscrow": null,
       "ageMs": null,
@@ -138,7 +136,7 @@
       429,
       403
     ],
-    "lastErrorAt": 1796969999562,
+    "lastErrorAt": 1796970141108,
     "backlog": 7,
     "indexedAt": 1796904926682,
     "matchesCandidateStatus": true

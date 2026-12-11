@@ -7,6 +7,21 @@ import { injectWallet } from "./wallet"
 // gutter (html has scrollbar-gutter: stable), so the header would be measured 15px narrower than any phone renders it.
 test.use({ isMobile: true, hasTouch: true })
 
+// Header parts sit side by side without one covering another (a covered pill would hand its taps to its neighbour).
+async function expectNoOverlap(page: Page) {
+  const overlaps = await page
+    .locator(".bar :is(.brand, nav a, .network, .pref-trigger, .account > *)")
+    .evaluateAll((els) =>
+      els
+        .map((el) => ({ label: el.className || el.textContent, box: el.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0)
+        .flatMap(({ label, box }, i, all) =>
+          i && box.left < all[i - 1]!.box.right - 0.5 ? [`${all[i - 1]!.label} | ${label}`] : [],
+        ),
+    )
+  expect(overlaps).toEqual([])
+}
+
 // Mobile nav pills are wide (at least twice their height) with even room around the label, and the header row
 // stays inside its gutters. Japanese labels are too long for the 14px minimum on a phone, so only evenness is checked.
 async function expectHeader(page: Page, minimum: number) {
@@ -63,6 +78,7 @@ async function expectHeader(page: Page, minimum: number) {
     expect(link.lines, at).toBe(1)
   }
   for (const control of controls) expect(control.inside, JSON.stringify(control)).toBe(true)
+  await expectNoOverlap(page)
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
@@ -86,4 +102,16 @@ for (const width of [360, 390])
       await signIn.click()
       await expect(page.locator(".account a")).toBeVisible()
       await expectHeader(page, locale === "ja" ? 0 : 14)
+    })
+
+// Narrower than the target phones, and just above the 480px step where the lockup and Devnet badge come back: the
+// pills may lose their side room but must never slide under the next control.
+for (const width of [320, 480, 497])
+  for (const locale of ["en", "ja", "zh-CN", "ko"])
+    test(`mobile header parts do not overlap at ${width}px in ${locale}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(`/?lang=${locale}`)
+      await page.evaluate(() => document.fonts.ready)
+      await expect(page.locator(".account button")).toBeVisible()
+      await expectNoOverlap(page)
     })

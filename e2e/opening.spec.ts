@@ -331,7 +331,7 @@ test.describe("confirmed pack opening", () => {
       )
         writeMethods.push(String(body.method))
     })
-    await visit(page, "funded")
+    await visit(page, "pending-reload")
     await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
     await page.getByRole("button", { name: "Approve", exact: true }).click()
     await expect(page.locator("#m-action button")).toHaveText("Sealing your draw in the queue…")

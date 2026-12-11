@@ -56,11 +56,16 @@ export function presentPackReveal({
     window.addEventListener("pagehide", dismissResult, { once: true })
     // The draw button is replaced while drawing. Restore only the current button.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    return openSheet("Your coin", card, () => {
-      window.removeEventListener("pagehide", dismissResult)
-      stopOpening?.()
-      if (restoreFocus && isCurrent()) onResultClose()
-    })
+    return openSheet(
+      "Your coin",
+      card,
+      () => {
+        window.removeEventListener("pagehide", dismissResult)
+        stopOpening?.()
+        if (restoreFocus && isCurrent()) onResultClose()
+      },
+      stopOpening ? "media" : "sheet",
+    )
   }
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)")
@@ -274,7 +279,7 @@ function moveCoin(
 }
 
 function refreshCard(sheet: Sheet, renderCard: () => HTMLElement, isCurrent: () => boolean) {
-  if (!sheet.dialog.open || !isCurrent()) return
+  if (!sheet.isOpen || !isCurrent()) return
   const current = sheet.body.querySelector(".result-card")
   if (!current) return
   const card = renderCard()

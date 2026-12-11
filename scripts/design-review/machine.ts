@@ -18,6 +18,8 @@ export function reviewDraw(
     waitingForReceipt = true
     sessionStorage.setItem(pendingKey, location.href)
     status("Sealing your draw in the queue…")
+    // Hold the approved receipt until the reload test reaches the resumed document.
+    if (!sealed && new URLSearchParams(location.search).get("review") === "pending-reload") return
     setTimeout(async () => {
       status(null)
       await open()

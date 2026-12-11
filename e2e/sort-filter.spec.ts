@@ -14,10 +14,11 @@ test("Market settings close with Escape and preserve the list position", async (
   const trigger = page.getByRole("button", { name: settingsName })
   await expect(trigger).toBeEnabled()
   await trigger.evaluate((button) => {
-    window.scrollBy(0, button.getBoundingClientRect().top - 120)
+    window.scrollBy(0, Math.max(20, button.getBoundingClientRect().top - 120))
     button.focus({ preventScroll: true })
   })
   const scroll = await page.evaluate(() => window.scrollY)
+  expect(scroll).toBeGreaterThan(0)
   await page.keyboard.press("Enter")
   const settings = page.getByRole("dialog", { name: settingsName })
   await expect(settings).toBeVisible()
@@ -122,6 +123,7 @@ test("Market popover can reverse before closing and mobile locks until the exit"
   const settings = page.getByRole("dialog", { name: "並び替え・絞り込み" })
   await trigger.click()
   await expect(settings).toBeVisible()
+  await settings.getByRole("radio", { name: "個体番号順", exact: true }).check()
   const mobile = (page.viewportSize()?.width ?? 1440) <= 639
   const sample = await settings.evaluate((dialog, mobile) => {
     const trigger = document.querySelector<HTMLButtonElement>("#market-sort-filter")!
@@ -137,6 +139,7 @@ test("Market popover can reverse before closing and mobile locks until the exit"
   else {
     await expect(settings).toHaveCSS("opacity", "1")
     await expect(settings).toBeVisible()
+    await expect(settings.getByRole("radio", { name: "参考額が高い順", exact: true })).toBeChecked()
   }
 })
 

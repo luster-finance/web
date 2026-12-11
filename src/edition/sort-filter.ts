@@ -112,9 +112,9 @@ export function bindSortFilter(options: SortFilterOptions) {
     dialog.style.setProperty("--popover-space", `${Math.max(0, (flip ? above : below) - 20)}px`)
   }
   function open() {
+    options.onOpen?.()
+    refresh()
     if (!dialog.open) {
-      options.onOpen?.()
-      refresh()
       const scope = new AbortController()
       listeners = scope
       const { signal } = scope
@@ -212,6 +212,9 @@ export function bindSortFilter(options: SortFilterOptions) {
   document.body.append(dialog)
   refresh()
   return {
+    open() {
+      if (!motion.isOpen) open()
+    },
     refresh,
     dispose() {
       motion.dispose()

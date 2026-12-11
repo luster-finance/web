@@ -564,6 +564,8 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
   .market .prizes,.market-catalog .prizes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
   .pack-link {gap:8px}
+  .pack-link > div {flex:1;min-width:0}
+  .pack-link > .btn {flex:none;max-width:50%;height:auto;min-height:48px;padding:8px 12px;white-space:normal;text-align:center}
   dialog.guide-sheet .sheet-body {height:100%}
   dialog.sheet.guide-sheet,dialog.sheet:has(.result-card, .opening-video) {width:100%;height:100dvh;max-height:100dvh;border-radius:0}
   .bar {gap:8px}

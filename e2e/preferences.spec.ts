@@ -111,6 +111,38 @@ displayTest(
   },
 )
 
+test("a coin opened in a new tab uses the language selected on Market", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/?lang=en")
+  const coin = page.getByRole("link", { name: /Theron Owl/ })
+  await expect(coin).toHaveAttribute("href", "/?coin=01&lang=en")
+
+  await page.locator(".pref-trigger").click()
+  await page.locator("#pref-panel [lang=ja]").click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL("/?lang=ja")
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+  await expect(page.locator('nav a[data-locale-path="/profile"]')).toHaveAttribute(
+    "href",
+    "/profile?lang=ja",
+  )
+  expect.soft(await coin.getAttribute("href")).toBe("/?coin=01&lang=ja")
+
+  const [detail] = await Promise.all([
+    context.waitForEvent("page", { timeout: 8_000 }),
+    coin.click({ modifiers: ["ControlOrMeta"] }),
+  ])
+  const dialog = detail.getByRole("dialog", { name: "Theron Owl" })
+  await expect(dialog).toBeVisible()
+  expect.soft(detail.url()).toBe(new URL("/?coin=01&lang=ja", page.url()).href)
+  expect.soft(await detail.locator("html").getAttribute("lang")).toBe("ja")
+  await expect(dialog.getByRole("tab", { name: "詳細" })).toBeVisible()
+  await expect(page).toHaveURL("/?lang=ja")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
 test("changing the language reformats an existing Profile pull timestamp", async ({ page }) => {
   await indexedCoin(page)
   const wallet = Keypair.generate()

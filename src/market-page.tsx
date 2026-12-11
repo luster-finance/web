@@ -21,7 +21,14 @@ export async function MarketPage() {
     /* Pay config explains an invalid ticket. */
   }
   const coins = odds.tiers.flatMap((tier) =>
-    tier.designs.flatMap((design) => design.serials.map((serial) => ({ serial, design, tier }))),
+    tier.designs.flatMap((design) =>
+      design.serials.map((serial) => ({
+        serial,
+        design,
+        tier,
+        path: `/?coin=${String(serial).padStart(2, "0")}`,
+      })),
+    ),
   )
   return (
     <div className="market">
@@ -119,10 +126,11 @@ export async function MarketPage() {
             )}
           </div>
           <ul className="prizes">
-            {coins.map(({ serial, design, tier }) => (
+            {coins.map(({ serial, design, tier, path }) => (
               <li key={serial}>
                 <a
-                  href={`/?coin=${String(serial).padStart(2, "0")}${display.linkedLocale ? `&lang=${display.locale}` : ""}`}
+                  href={path + (display.linkedLocale ? `&lang=${display.locale}` : "")}
+                  data-locale-path={path}
                   className="prize"
                   data-serial={serial}
                   data-tier={design.tier}

@@ -277,6 +277,46 @@ dd { overflow-wrap: anywhere }
 .rows time, .rows small { color: var(--secondary); font-size: 13px }
 .rows.compact { border: 0; border-radius: 0 }
 .rows.compact li { min-height: 0; padding: 8px 0; font-size: 13px }
+
+.coin-activity { min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg) }
+.coin-activity-grid { display: grid; grid-template-columns: minmax(0,1.4fr) repeat(3,minmax(0,1fr)) auto }
+.coin-activity-rowgroup, .coin-activity-line { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1 }
+.coin-activity-line { min-height: 56px; padding: 8px 12px; align-items: center; column-gap: 6px; border-top: 1px solid var(--outline); font-size: 13px }
+.coin-activity-head { min-height: 40px; border-top: 0; color: var(--secondary); font-weight: 500 }
+.coin-activity-head > :last-child { text-align: right }
+.coin-activity-event, .coin-activity-time { display: flex; align-items: center; gap: 6px; white-space: nowrap }
+.coin-activity-event b { overflow: hidden; text-overflow: ellipsis; font-weight: 600 }
+.coin-activity-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; background: var(--neutral); border-radius: var(--r-full) }
+.coin-activity-parties { display: contents }
+.coin-activity-parties > span { display: flex; align-items: center; gap: 4px; min-width: 0 }
+.coin-activity-mobile-label { display: none }
+.coin-activity-address { font: 400 13px/1.4 var(--mono) }
+.coin-activity-address, .coin-activity-alias, .coin-activity-price { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.coin-activity-address:hover, .coin-activity-alias:hover, .coin-activity-time a:hover { text-decoration: underline }
+.coin-activity-time { justify-content: flex-end; color: var(--secondary); font-variant-numeric: tabular-nums }
+.coin-activity-time a { display: grid; width: 24px; height: 24px; place-items: center; color: var(--primary) }
+.coin-activity-dash { color: var(--secondary) }
+.coin-activity-results { display: grid; gap: 10px; min-width: 0 }
+.coin-activity-results > button { justify-self: center }
+.coin-activity-state { padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--secondary) }
+.coin-activity-skeleton .sk { width: min(100%,44px); height: 12px }
+.coin-activity-skeleton .sk:first-child { width: min(100%,84px); height: 32px }
+.coin-activity-skeleton .sk:last-child { width: 72px; justify-self: end }
+@media (max-width: 639px) {
+  .coin-activity-head { display: none }
+  .coin-activity-grid { display: block }
+  .coin-activity-rowgroup { display: block }
+  .coin-activity-line:not(.coin-activity-head) { grid-template-columns: minmax(0,1fr) auto; column-gap: 8px; row-gap: 2px; min-height: 64px; padding: 6px 10px }
+  .coin-activity-line:first-child, .coin-activity-head + .coin-activity-skeleton { border-top: 0 }
+  .coin-activity-price { text-align: right }
+  .coin-activity-parties { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0 }
+  .coin-activity-parties > span:has(> .coin-activity-dash) { display: none }
+  .coin-activity-mobile-label { display: inline; color: var(--secondary); font-size: 12px }
+  .coin-activity-dash { display: none }
+  .coin-activity-time { gap: 3px }
+  .coin-activity-skeleton .sk:nth-child(2) { justify-self: end }
+  .coin-activity-skeleton .sk:nth-child(4) { display: none }
+}
 dialog.sheet:has(.result-card, .opening-video) { background: var(--neutral) }
 .result-card { display: grid; gap: 14px; justify-items: center; text-align: center }
 .result-card .proof { text-align: start }

@@ -29,6 +29,23 @@ export function timeLabel(dateTime: string) {
     timeStyle: "short",
   })
 }
+export function updateActivityTime(el: HTMLTimeElement) {
+  const elapsed = Math.round((new Date(el.dateTime).getTime() - Date.now()) / 1000)
+  const units = [
+    [86400, "day"],
+    [3600, "hour"],
+    [60, "minute"],
+    [1, "second"],
+  ] as const
+  const [seconds, unit] = units.find(([size]) => Math.abs(elapsed) >= size) ?? units[3]
+  const absolute = timeLabel(el.dateTime)
+  el.title = absolute
+  el.setAttribute("aria-label", absolute)
+  el.textContent = new Intl.RelativeTimeFormat(document.documentElement.lang, {
+    numeric: "auto",
+    style: "short",
+  }).format(Math.trunc(elapsed / seconds), unit)
+}
 export function updateDisplay() {
   const d = display()
   for (const el of document.querySelectorAll<HTMLElement>("[data-copy]"))
@@ -40,8 +57,10 @@ export function updateDisplay() {
     for (const [attr, source] of Object.entries(pairs))
       el.setAttribute(attr, message(source, d.locale))
   }
-  for (const el of document.querySelectorAll<HTMLTimeElement>("time[datetime]"))
-    el.textContent = timeLabel(el.dateTime)
+  for (const el of document.querySelectorAll<HTMLTimeElement>("time[datetime]")) {
+    if (el.hasAttribute("data-activity-time")) updateActivityTime(el)
+    else el.textContent = timeLabel(el.dateTime)
+  }
   const iter = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let node = iter.nextNode(); node; node = iter.nextNode()) {
     if (node instanceof Text) {

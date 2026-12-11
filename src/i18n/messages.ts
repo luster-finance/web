@@ -725,6 +725,47 @@ const messages = {
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
+const activityMessages = {
+  "activity.event": ["Event", "種別", "事件", "이벤트"],
+  "activity.price": ["Price", "価格", "价格", "가격"],
+  "activity.from": ["From", "送り元", "转出方", "보낸 이"],
+  "activity.to": ["To", "宛先", "接收方", "받는 이"],
+  "activity.time": ["Time", "日時", "时间", "일시"],
+  "activity.mint": ["Mint", "発行", "铸造", "발행"],
+  "activity.transfer": ["Transfer", "移転", "转移", "이전"],
+  "activity.sale": ["Sale", "売却", "成交", "판매"],
+  "activity.listing": ["Listing", "出品", "挂单", "판매 등록"],
+  "activity.burn": ["Burn", "焼却", "销毁", "소각"],
+  "activity.pool": ["Pool", "プール", "奖池", "풀"],
+  "activity.you": ["You", "あなた", "您", "나"],
+  "activity.more": ["Show more", "もっと見る", "显示更多", "더 보기"],
+  "activity.transaction": [
+    "Transaction (opens in a new tab)",
+    "取引を開く（新しいタブ）",
+    "查看交易（在新标签页中打开）",
+    "거래 열기 (새 탭)",
+  ],
+  "activity.empty": ["No activity yet", "まだ履歴はありません", "暂无记录", "아직 기록이 없습니다"],
+  "activity.loading": [
+    "Loading activity",
+    "履歴を読み込み中",
+    "正在加载记录",
+    "기록을 불러오는 중",
+  ],
+  "activity.error": [
+    "Activity unavailable",
+    "履歴を取得できません",
+    "无法获取记录",
+    "기록을 불러올 수 없습니다",
+  ],
+  "activity.incomplete": [
+    "Some activity may be missing",
+    "一部の履歴を取得できていません",
+    "部分记录可能缺失",
+    "일부 기록이 누락되었을 수 있습니다",
+  ],
+} satisfies Record<string, [string, string, string, string]>
+
 // Dynamic messages originate in the existing DOM views. Preserve the amount/address parameters verbatim.
 const templates = Object.entries(messages)
   .filter(([key]) => key.includes("{1}"))
@@ -743,9 +784,12 @@ const templates = Object.entries(messages)
   }))
 
 export function message(text: string, locale: Locale): string {
-  if (locale === "en") return text
   const key = text.trim()
-
+  if (Object.hasOwn(activityMessages, key)) {
+    const position = locale === "en" ? 0 : locale === "ja" ? 1 : locale === "zh-CN" ? 2 : 3
+    return text.replace(key, () => activityMessages[key as keyof typeof activityMessages][position])
+  }
+  if (locale === "en") return text
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2
   if (Object.hasOwn(messages, key))
     return text.replace(key, () => messages[key as keyof typeof messages][index])

@@ -193,18 +193,16 @@ dialog.sheet::backdrop { background: rgba(22, 20, 15, .45) }
 .how { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; font-size: 14px; color: var(--secondary) }
 .how b { color: var(--primary); font-weight: 500 }
 /* Coin detail: image and its ten serials on one side; identity, value, action, chart and tabs on the other. */
-dialog.sheet.wide { width: min(960px, calc(100vw - 32px)) }
+dialog.sheet:has(.coin-view) { width: min(960px, calc(100vw - 32px)); inset-block: max(6svh, calc((100svh - 780px) / 2)) auto; margin: 0 auto }
 dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-view { display: grid; gap: 20px; min-width: 0 }
 .coin-media { display: grid; gap: 12px; align-content: start; min-width: 0 }
 .coin-photo { display: grid; place-items: center; aspect-ratio: 1.5; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%) }
 .coin-photo img { width: 240px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
-@media (scripting: enabled) {
-  .coin-photo:has(img:not([data-photo="ready"])) { background: var(--sk) }
-  .coin-photo img:is([data-photo="pending"], [data-photo="failed"]) { opacity: 0 }
-}
+.coin-photo:is([data-photo="pending"], [data-photo="failed"]) { background: var(--sk) }
+.coin-photo:is([data-photo="pending"], [data-photo="failed"]) img { opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
-  .coin-photo img[data-photo="ready"] { transition: opacity 160ms var(--ease) }
+  .coin-photo[data-photo="ready"] img { transition: opacity 160ms var(--ease) }
 }
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
 .chip:hover { border-color: var(--primary) }
@@ -216,6 +214,7 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }
 .coin-price b { font: 400 40px/44px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .coin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 48px; margin: 12px 0 16px }
+.coin-actions:empty { display: none }
 .chart-slot { height: 236px }
 .chart { display: grid; grid-template-rows: 32px 1fr 20px; gap: 8px; height: 236px; margin: 0; padding: 12px 12px 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .chart.sk { border: 0 }
@@ -379,7 +378,8 @@ select:disabled { cursor: not-allowed; opacity: .55 }
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
-  dialog.sheet, dialog.sheet.wide, dialog.sheet.narrow { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet:has(.coin-view) { inset-block-start: 8svh; margin-block: 0 }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
   .coin-photo { min-width: 0 }

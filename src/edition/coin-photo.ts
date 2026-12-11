@@ -14,16 +14,14 @@ export function coinPhotoProps(coin: Coin) {
   }
 }
 
-export function revealCoinPhoto(image: HTMLImageElement) {
-  const decoded = image.decode()
-  // Only animate images that have yet to arrive. A late helper must leave a visible photo alone.
-  if (!image.complete && !image.naturalWidth) image.dataset.photo = "pending"
-  void decoded.then(
+export function revealCoinPhoto(frame: HTMLElement, image: HTMLImageElement) {
+  frame.dataset.photo = "pending"
+  void image.decode().then(
     () => {
-      image.dataset.photo = "ready"
+      frame.dataset.photo = "ready"
     },
     () => {
-      image.dataset.photo = "failed"
+      frame.dataset.photo = "failed"
     },
   )
 }

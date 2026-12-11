@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 
 import { coinPhotoProps } from "../../../edition/coin-photo"
-import photoEntry from "../../../edition/coin-photo-entry.ts?worker&url"
+import photoEntry from "../../../edition/coin-photo-entry.ts?raw"
 import { prizeOf } from "../../../gacha/prizes"
 import { labels } from "../../../i18n/labels"
 import { fiat } from "../../../i18n/preferences"
@@ -28,7 +28,6 @@ export default async function Page(props: Props) {
   const photo = coinPhotoProps(coin)
   return (
     <Site path={path}>
-      <link rel="preload" href={photoEntry} as="script" fetchPriority="high" />
       <a
         className="back-link"
         data-locale-path="/market"
@@ -40,6 +39,7 @@ export default async function Page(props: Props) {
         <div className="coin-view" data-tier={prize.tier}>
           <div className="coin-media">
             <div className="coin-photo">
+              <script dangerouslySetInnerHTML={{ __html: photoEntry }} />
               <img {...photo} {...attrs({ alt: photo.alt })} />
             </div>
           </div>
@@ -79,7 +79,6 @@ export default async function Page(props: Props) {
           </div>
         </div>
       </div>
-      <script src={photoEntry} defer />
     </Site>
   )
 }

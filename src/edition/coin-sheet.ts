@@ -223,15 +223,15 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   let sheet: ReturnType<typeof openSheet> | undefined
   if (!root) {
     const image = h("img", coinPhotoProps(coin))
+    const frame = h("div", { className: "coin-photo" }, image)
+    revealCoinPhoto(frame, image)
     const view = h(
       "div",
       { className: "coin-view", dataset: { tier: prize.tier } },
-      h("div", { className: "coin-media" }, h("div", { className: "coin-photo" }, image)),
+      h("div", { className: "coin-media" }, frame),
       info,
     )
     sheet = openSheet(name, view)
-    sheet.dialog.classList.add("wide")
-    revealCoinPhoto(image)
   }
   emit("coin_detail_open", {})
   render()

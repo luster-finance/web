@@ -190,8 +190,9 @@ test("coin detail keeps its first painted geometry through script and image load
     // Check the CSS-backed first layout with both app scripts and art held back.
     await expect(page.locator("body")).toHaveCSS("font-family", /Geist/)
     const first = await coinGeometry(page, "#coin-page")
-    photo.resolve()
     const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    await expect(image).toHaveCSS("opacity", "0", { timeout: 2000 })
+    photo.resolve()
     await image.evaluate((node: HTMLImageElement) => node.decode())
     await expect(image).toHaveCSS("opacity", "1")
     expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
@@ -204,20 +205,16 @@ test("coin detail keeps its first painted geometry through script and image load
   }
 })
 
-test("coin detail displays its decoded image when the optional reveal script fails", async ({
+test("coin detail reveals its decoded image with external photo reveal scripts blocked", async ({
   page,
   baseURL,
 }) => {
-  const revealFailed = Promise.withResolvers<void>()
   const photo = Promise.withResolvers<void>()
   await page.route(
     (url) =>
       url.origin === new URL(baseURL!).origin &&
       /^\/_next\/static\/workers\/[^/]+\.js$/.test(url.pathname),
-    async (route) => {
-      await route.abort()
-      revealFailed.resolve()
-    },
+    (route) => route.abort(),
   )
   await page.route(
     /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
@@ -229,10 +226,10 @@ test("coin detail displays its decoded image when the optional reveal script fai
   try {
     await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
     await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
-    await revealFailed.promise
     const first = await coinGeometry(page, "#coin-page")
-    photo.resolve()
     const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    await expect(image).toHaveCSS("opacity", "0", { timeout: 2000 })
+    photo.resolve()
     const decodedWidth = await image.evaluate(async (node: HTMLImageElement) => {
       await node.decode()
       return node.naturalWidth
@@ -296,6 +293,12 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
     await expect(dialog).toBeVisible()
     const scope = "dialog[open]:has(.coin-photo)"
     const first = await coinGeometry(page, scope)
+    await expect(dialog.getByRole("button", { name: "Draw now" })).toHaveCount(0)
+    const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
+      const price = chart.parentElement!.querySelector(".coin-price")!
+      return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
+    })
+    expect(gap).toBeLessThanOrEqual(16)
     ownership.resolve()
     await expect(dialog.getByRole("button", { name: "Draw now" })).toBeVisible()
     const pending = await coinGeometry(page, scope)

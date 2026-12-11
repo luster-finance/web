@@ -35,6 +35,8 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
     ),
   ])
   await page.goto("/")
+  const menu = page.getByRole("button", { name: "Menu", exact: true })
+  if (await menu.isVisible()) await menu.click()
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
     "Gacha",
     "Market",

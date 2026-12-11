@@ -1,12 +1,13 @@
 import { env } from "cloudflare:workers"
 
 import { ticketPriceJpy } from "../worker/quote"
+import { coinName } from "./edition/coin-name"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { assets } from "./inventory/metadata"
 
-// Designs, tiers and demo values are fixed, so the whole prize pool is in the first HTML. Only what the chain
+// Coins, tiers and demo values are fixed, so the whole prize pool is in the first HTML. Only what the chain
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
@@ -19,7 +20,16 @@ export async function MarketPage() {
   } catch {
     /* Pay config explains an invalid ticket. */
   }
-  const designs = odds.tiers.flatMap((tier) => tier.designs.map((design) => ({ design, tier })))
+  const coins = odds.tiers.flatMap((tier) =>
+    tier.designs.flatMap((design) =>
+      design.serials.map((serial) => ({
+        serial,
+        design,
+        tier,
+        path: `/?coin=${String(serial).padStart(2, "0")}`,
+      })),
+    ),
+  )
   return (
     <div className="market">
       <section className="ticker" {...attrs({ "aria-label": "Recent pulls" })}>
@@ -116,12 +126,13 @@ export async function MarketPage() {
             )}
           </div>
           <ul className="prizes">
-            {designs.map(({ design, tier }) => (
-              <li key={design.id}>
-                <button
-                  type="button"
+            {coins.map(({ serial, design, tier, path }) => (
+              <li key={serial}>
+                <a
+                  href={path + (display.linkedLocale ? `&lang=${display.locale}` : "")}
+                  data-locale-path={path}
                   className="prize"
-                  data-design={design.id}
+                  data-serial={serial}
                   data-tier={design.tier}
                 >
                   <span className="tier-label">{tier.name}</span>
@@ -137,12 +148,12 @@ export async function MarketPage() {
                       decoding="async"
                     />
                   </span>
-                  <span className="prize-name">{design.name}</span>
+                  <span className="prize-name">{coinName(serial)}</span>
                   <span className="prize-row">
                     <span className="prize-left sk">{copy("Checking…")}</span>
                     <b>{price(design.valueJpy, true)}</b>
                   </span>
-                </button>
+                </a>
               </li>
             ))}
           </ul>

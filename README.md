@@ -9,9 +9,9 @@ https://testnet.luster.finance (Solana Devnet). The whole UI is in English and f
 | `/`        | **Market**: the machine (expected value, drop rates, one draw button, the reveal), the ticket choice (free on Devnet, or ¥500 paid with any Solana token), the prize pool and recent pulls. |
 | `/profile` | **Profile**: the signed-in wallet, the Demo Collection coins it holds and the pulls made in this browser.                                                                                   |
 
-Everything else is a sheet on one of those pages: a coin (its ten serials, owner and history), the draw result with its proof, the token payment and how a draw is decided.
+Everything else is a sheet on one of those pages: an individual coin with its owner and history, the draw result with its proof, the token payment and how a draw is decided.
 
-**Coin detail** (`src/edition/coin-sheet.ts`). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, price, the actions, the price chart, then Details, Offers, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace actions; they stay disabled ("Trading opens soon") until trading is enabled for the deployment.
+**Coin detail** (`src/edition/coin-sheet.ts`). Each Market card opens one NFT at `/?coin=NN`. Order of reading: the coin image, tier and holder, name, price, actions, the price chart, then Details, Offers, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace actions; they stay disabled ("Trading opens soon") until trading is enabled for the deployment.
 
 **Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. With the indexer configured it draws the coin's settled sales in SOL (`salesHistory` in `src/market/prices.ts`) and the declared value of its machine when the machine publishes one in SOL. Without the indexer it draws the generated demo series, labelled "Demo data, not real sales".
 

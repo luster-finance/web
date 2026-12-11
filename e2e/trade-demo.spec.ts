@@ -9,12 +9,23 @@ import { displayTest as test } from "./display-worker"
 
 test.use({ tradeDemo: true })
 
-const title = "Rialva Mandorla Ducat #79"
+const title = "Rialva Mandorla Ducat"
 async function capture(page: Page, name: string) {
   if (!process.env.DEMO_SHOTS) return
   await mkdir(process.env.DEMO_SHOTS, { recursive: true })
   await page.screenshot({ path: join(process.env.DEMO_SHOTS, name + ".png"), fullPage: true })
 }
+
+test("the trade demo opened from Market uses the coin card name", async ({ page, displayURL }) => {
+  await page.goto(displayURL + "/?lang=en")
+  const cardName = await page.locator('.prize[href="/?coin=79&lang=en"] .prize-name').innerText()
+  expect(cardName).toBe(title)
+
+  await page.getByRole("link", { name: "Try a demo trade" }).click()
+  await expect(page).toHaveURL(displayURL + "/trade-demo?lang=en")
+  await capture(page, "market-entry-" + test.info().project.name)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(cardName, { timeout: 3_000 })
+})
 
 for (const width of [1440, 390, 360]) {
   test(`list, switch collectors and buy the same coin at ${width}px`, async ({

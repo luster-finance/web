@@ -47,7 +47,7 @@ displayTest(
         await expect(page.locator("html")).toHaveAttribute("lang", locale)
         await expect(page.locator(".pref-trigger")).toContainText(currency)
         await expect(page.locator("#ticket-price")).toHaveText(ticket)
-        await expect(page.locator('[data-design="owl"] .prize-row b')).toHaveText(owl)
+        await expect(page.locator('[data-serial="1"] .prize-row b')).toHaveText(owl)
         expect((await context.cookies()).some((cookie) => cookie.name === "luster_currency")).toBe(
           false,
         )
@@ -111,7 +111,40 @@ displayTest(
   },
 )
 
+test("a coin opened in a new tab uses the language selected on Market", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/?lang=en")
+  const coin = page.getByRole("link", { name: /Theron Owl/ })
+  await expect(coin).toHaveAttribute("href", "/?coin=01&lang=en")
+
+  await page.locator(".pref-trigger").click()
+  await page.locator("#pref-panel [lang=ja]").click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL("/?lang=ja")
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+  await expect(page.locator('nav a[data-locale-path="/profile"]')).toHaveAttribute(
+    "href",
+    "/profile?lang=ja",
+  )
+  expect.soft(await coin.getAttribute("href")).toBe("/?coin=01&lang=ja")
+
+  const [detail] = await Promise.all([
+    context.waitForEvent("page", { timeout: 8_000 }),
+    coin.click({ modifiers: ["ControlOrMeta"] }),
+  ])
+  const dialog = detail.getByRole("dialog", { name: "Theron Owl" })
+  await expect(dialog).toBeVisible()
+  expect.soft(detail.url()).toBe(new URL("/?coin=01&lang=ja", page.url()).href)
+  expect.soft(await detail.locator("html").getAttribute("lang")).toBe("ja")
+  await expect(dialog.getByRole("tab", { name: "詳細" })).toBeVisible()
+  await expect(page).toHaveURL("/?lang=ja")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
 test("changing the language reformats an existing Profile pull timestamp", async ({ page }) => {
+  await indexedCoin(page)
   const wallet = Keypair.generate()
   await injectWallet(page, wallet, {
     beforeSign: () => {
@@ -142,6 +175,12 @@ test("changing the language reformats an existing Profile pull timestamp", async
   await page.locator(".pref-trigger").click()
   await page.locator('#pref-panel [lang="en"]').click()
   await expect(timestamp).toHaveText(await label("en"))
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "Wrenford Dragon Rider", exact: true }).click()
+  await expect(page.getByRole("dialog", { name: "Wrenford Dragon Rider" })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page).toHaveURL(/\/profile\?lang=en&signer=injected$/)
 })
 
 test("each alternate leads to a self-canonical document in the advertised language", async ({
@@ -411,7 +450,7 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 })
     for (const locale of ["en", "ja", "zh-CN", "ko"]) {
-      await page.goto("/?coin=62&lang=" + locale)
+      await page.goto("/?coin=77&lang=" + locale)
       await expect(page.locator(".chart-foot")).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
       const geometry = await page.locator(".coin-info").evaluate((info) => {
@@ -419,15 +458,17 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
         const sheet = info.closest("dialog")!
         const contentLeft = sheet.getBoundingClientRect().left + sheet.clientLeft
         const contentRight = contentLeft + sheet.clientWidth
-        const { left, right } = info.querySelector(".coin-top")!.getBoundingClientRect()
+        const rarity = info.querySelector(".coin-top")!.getBoundingClientRect()
+        const photo = sheet.querySelector(".coin-photo")!.getBoundingClientRect()
         const actual = info.querySelector("h2")!
         return {
-          left: left - contentLeft,
-          right: contentRight - right,
+          left: rarity.left - contentLeft,
+          right: contentRight - rarity.right,
           fullTitle: actual.scrollWidth <= actual.clientWidth,
-          lastChipRight:
-            contentRight -
-            document.querySelector(".chips button:last-child")!.getBoundingClientRect().right,
+          photoRight: contentRight - photo.right,
+          rarityFollowsPhoto: rarity.top - photo.bottom <= 24,
+          titleFitsTwoLines:
+            actual.clientHeight <= 2 * parseFloat(getComputedStyle(actual).lineHeight),
           chartFits: info.scrollWidth <= info.clientWidth,
         }
       })
@@ -435,15 +476,18 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
         left: 16,
         right: 16,
         fullTitle: true,
-        lastChipRight: 16,
+        photoRight: 16,
+        rarityFollowsPhoto: true,
+        titleFitsTwoLines: true,
         chartFits: true,
       })
       const dialog = page.locator("dialog[open]")
       const titleClearsClose = await dialog.evaluate((sheet) => {
-        sheet.scrollTop = 314
         const close = sheet.querySelector(".sheet-close")!.getBoundingClientRect()
+        const heading = sheet.querySelector("h2")!
+        sheet.scrollTop = heading.getBoundingClientRect().top - close.top
         const range = document.createRange()
-        range.selectNodeContents(sheet.querySelector("h2")!)
+        range.selectNodeContents(heading)
         return [...range.getClientRects()].every(
           (line) =>
             line.right + 4 <= close.left ||
@@ -452,8 +496,8 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
         )
       })
       expect(titleClearsClose).toBe(true)
-      await dialog.locator(".chips button:last-child").click()
-      await expect(dialog.locator("h2")).toContainText("#70")
+      await expect(dialog.locator("h2")).toHaveText("Canareggia Mandorla Ducat")
+      await expect(dialog.getByRole("button", { name: /^\d+$/ })).toHaveCount(0)
       await dialog.locator(".sheet-close").click()
       await expect(dialog).toHaveCount(0)
     }

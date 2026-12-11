@@ -26,6 +26,7 @@ import {
 } from "@solana/web3.js"
 
 import { coreProgram, marketplace } from "../src/contracts/marketplace.ts"
+import { coinName } from "../src/edition/coin-name.ts"
 import { asset } from "../src/inventory/metadata.ts"
 import type { Inventory } from "../src/inventory/types"
 import { split } from "../src/market/fees.ts"
@@ -82,19 +83,18 @@ async function signedIn(browser: Browser, key: Keypair, path: string) {
 const coinSheet = (page: Page, serial: number) =>
   page
     .getByRole("dialog")
-    .filter({ has: page.getByRole("heading", { name: asset(serial).name }) })
+    .filter({ has: page.getByRole("heading", { name: coinName(serial) }) })
     .first()
 const profileTab = (page: Page, name: string) =>
   page.locator(".profile .tabs label").filter({ hasText: name })
 const trade = (page: Page, kicker: string) =>
   page.getByRole("dialog", { name: new RegExp("^" + kicker) })
-// Opens one coin from Market the way a visitor does: its design's card, then its serial.
+// Opens one coin from Market the way a visitor does: its card.
 async function openCoin(page: Page, serial: number) {
   await page.goto("/?signer=injected")
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
   await expect(page.getByRole("link", { name: "Your profile" })).toBeVisible()
-  await page.locator(`.prize[data-design=${asset(serial).design}]`).click()
-  await page.getByRole("button", { name: new RegExp(`^Coin ${pad(serial)}`) }).click()
+  await page.locator(`.prize[data-serial="${serial}"]`).click()
   const sheet = coinSheet(page, serial)
   await expect(sheet.locator(".coin-actions .sk")).toHaveCount(0)
   return sheet
@@ -217,7 +217,7 @@ async function checkReceipt(
       .locator("#p-trades li")
       .filter({ has: page.locator('a[href="' + url.href + '"]') })
     await expect(row).toContainText(label)
-    await expect(row).toContainText(asset(serial).name)
+    await expect(row).toContainText(coinName(serial))
     if (kind === "OfferCancelled") await page.screenshot({ path: out + "/cancel-history.png" })
   } finally {
     await page.close()
@@ -311,7 +311,7 @@ test("Market and Profile read the indexer and follow the live feed", async () =>
   await expect(buyerPage.locator("#m-left")).toHaveText("95 of 100 coins left")
   // The uniform inventory pool declares no values: the page says so instead of showing the demo yen figures.
   await expect(buyerPage.locator("#m-ev")).toHaveText("Not set")
-  await expect(buyerPage.locator(".prize[data-design] .prize-row b").first()).toHaveText("Not set")
+  await expect(buyerPage.locator(".prize[data-serial] .prize-row b").first()).toHaveText("Not set")
   await expect(buyerPage.locator(".pool-head p")).toHaveText("The machine declares no values")
   await expect(buyerPage.locator("[data-rate=common] b")).not.toHaveText("—")
   await expect(buyerPage.locator("#m-recent li")).toHaveCount(5)
@@ -457,10 +457,9 @@ test("a new draw requires a fresh inventory read before asking for a signature",
 
 test("a listing reaches another visitor's Market over SSE, and the detail charts real sales", async () => {
   const [first] = state.wallets.seller.serials
-  const design = asset(first).design
   await sellerPage
     .locator("#p-coins .prize")
-    .filter({ hasText: asset(first).name })
+    .filter({ hasText: coinName(first) })
     .click()
   const sheet = coinSheet(sellerPage, first)
   await expect(sheet.getByRole("figure")).toContainText("No sales yet")
@@ -481,7 +480,7 @@ test("a listing reaches another visitor's Market over SSE, and the detail charts
   const listed = await checkReceipt(dialog, seller, first, "Listed", "Listed", escrow)
   expect(listed.changes[seller.publicKey.toBase58()]).toBe(-(await balance(escrow)) - listed.fee)
   // The buyer's Market was loaded before the listing existed and is not reloaded.
-  const floor = buyerPage.locator(`.prize[data-design=${design}] .prize-floor`)
+  const floor = buyerPage.locator(`.prize[data-serial="${first}"] .prize-floor`)
   await expect(floor).toHaveText(/0\.5 SOL$/)
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(sheet.locator(".chip-status")).toHaveText("Your listing")
@@ -502,7 +501,7 @@ test("buy now shows the split before signing and settles it exactly", async () =
         .toBase58(),
     ),
   }
-  await buyerPage.locator(`.prize[data-design=${asset(first).design}]`).click()
+  await buyerPage.locator(`.prize[data-serial="${first}"]`).click()
   const sheet = coinSheet(buyerPage, first)
   await expect(sheet.locator(".chip-status")).toContainText("Listed by")
   await buyerPage.screenshot({ path: `${out}/detail-buyer-desktop.png` })
@@ -953,7 +952,7 @@ test("while trading is paused the seller still delists and the bidder still canc
     await policy({ paused: true })
     // The indexer drops paused orders from its public lists; the wallet's own orders are still on Profile.
     await profile(sellerPage, "Listings")
-    const row = sellerPage.locator("#p-listings li").filter({ hasText: asset(fourth).name })
+    const row = sellerPage.locator("#p-listings li").filter({ hasText: coinName(fourth) })
     await expect(sellerPage.locator("#p-listings .notice")).toContainText("Trading is paused")
     await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Delist"])
     await row.getByRole("button", { name: "Delist" }).click()
@@ -965,7 +964,7 @@ test("while trading is paused the seller still delists and the bidder still canc
     await expect(row).toHaveCount(0)
 
     await profile(buyerPage, "Offers")
-    const made = buyerPage.locator("#p-offers li").filter({ hasText: asset(fourth).name })
+    const made = buyerPage.locator("#p-offers li").filter({ hasText: coinName(fourth) })
     const escrowed = await balance(state.wallets.buyer.address)
     let reads = 0
     const blockCoin = (route: Route) => {
@@ -1000,7 +999,7 @@ test("after expiry the coin and the SOL stay in escrow until the page takes them
     await client().makeOffer(buyer.publicKey, coinAt(3).asset, 79n, 200_000_000n, expiry),
   )
   await profile(sellerPage, "Listings")
-  const row = sellerPage.locator("#p-listings li").filter({ hasText: asset(fourth).name })
+  const row = sellerPage.locator("#p-listings li").filter({ hasText: coinName(fourth) })
   await expect(row.locator(".row-actions").getByRole("button")).toHaveText(["Edit price", "Delist"])
   // The clock passes the expiry. Nothing moves by itself: the coin is still owned by the listing account.
   await expect.poll(chainTime, { timeout: 60_000 }).toBeGreaterThan(expiry)
@@ -1020,7 +1019,7 @@ test("after expiry the coin and the SOL stay in escrow until the page takes them
   expect(await owner(fourth)).toBe(state.wallets.seller.address)
 
   await profile(buyerPage, "Offers")
-  const made = buyerPage.locator("#p-offers li").filter({ hasText: asset(fourth).name })
+  const made = buyerPage.locator("#p-offers li").filter({ hasText: coinName(fourth) })
   await expect(made).toContainText("Expired · cancel to get your SOL back")
   const escrowed = await balance(state.wallets.buyer.address)
   await made.getByRole("button", { name: "Cancel" }).click()
@@ -1072,7 +1071,7 @@ test("a confirmed change reaches an open page within a second", async () => {
     )
   await buyerPage.goto("/?signer=injected")
   await expect(buyerPage.locator("#m-fresh")).toHaveText("Up to date")
-  const floor = buyerPage.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
+  const floor = buyerPage.locator(`.prize[data-serial="${fourth}"] .prize-floor`)
   const samples: number[] = []
   for (let i = 0; i < 5; i++) {
     const expiry = Math.floor(Date.now() / 1000) + 3600
@@ -1151,7 +1150,7 @@ test("the feed resumes after the connection drops and replays what was missed", 
     await page.goto(`http://127.0.0.1:${(relay.address() as AddressInfo).port}/`)
     expect(await frame).toBe(new URL(streams[0]).searchParams.get("cursor")!)
     first!.end()
-    const floor = page.locator(`.prize[data-design=${asset(fourth).design}] .prize-floor`)
+    const floor = page.locator(`.prize[data-serial="${fourth}"] .prize-floor`)
     await expect(page.locator("#m-fresh")).toHaveText("Reconnecting…")
     await expect(floor).toHaveCount(0)
     await sendAndConfirmTransaction(
@@ -1252,7 +1251,7 @@ test("phone layouts of the trading views", async ({ browser }) => {
   await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click()
   await expect(page.locator(".prize-floor")).toHaveCount(1)
   await page.screenshot({ path: `${out}/market-mobile.png`, fullPage: true })
-  await page.locator(`.prize[data-design=${asset(fourth).design}]`).click()
+  await page.locator(`.prize[data-serial="${fourth}"]`).click()
   const sheet = coinSheet(page, fourth)
   await expect(sheet.getByRole("button", { name: /Buy now/ })).toBeVisible()
   await page.screenshot({ path: `${out}/detail-buyer-mobile.png` })
@@ -1389,7 +1388,7 @@ test("trade dialog states, worst-case amounts, keyboard focus and phone rows", a
   // Phone: a five-figure floor on a two-column card sits beside the tier label, not over it.
   const visitor = await (await browser.newContext(phone)).newPage()
   await visitor.goto("/")
-  const card = visitor.locator(`.prize[data-design=${asset(fourth).design}]`)
+  const card = visitor.locator(`.prize[data-serial="${fourth}"]`)
   await expect(card.locator(".prize-floor")).toHaveText(/12\.3K SOL$/)
   const [chip, label] = await Promise.all([
     card.locator(".prize-floor").boundingBox(),
@@ -1535,7 +1534,7 @@ for (const width of [1440, 390]) {
       await profile(page, tab)
       const row = page
         .locator(tab === "Listings" ? "#p-listings li" : "#p-offers li")
-        .filter({ hasText: asset(serial).name })
+        .filter({ hasText: coinName(serial) })
         .first()
       await expect(row).toBeVisible()
       expect(
@@ -1646,7 +1645,7 @@ for (const width of [1440, 390]) {
       await note.innerText(),
       await note.evaluate((el) => [el.scrollWidth, el.clientWidth]),
     )
-    await expect(holder.locator("#p-pulls .orders li")).toContainText(asset(serial).name)
+    await expect(holder.locator("#p-pulls .orders li")).toContainText(coinName(serial))
     const lookup = await (await holder.request.get("/api/tx/" + settleSig)).json()
     expect(lookup.indexed).toBe(true)
     expect(lookup.event).toMatchObject({ signature: settleSig, kind: "settle", ok: true })

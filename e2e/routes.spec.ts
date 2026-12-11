@@ -121,6 +121,73 @@ test("issued and current inventory URLs return the committed metadata and images
   }
 })
 
+test("the prize pool opens each Owl as its own coin", async ({ page }) => {
+  await indexedCoin(page)
+  await page.route("**/api/inventory?*", (route) =>
+    route.fulfill({
+      json: {
+        index: {
+          indexedAt: Date.now(),
+          indexedSlot: 123,
+          ageMs: 0,
+          pool: { availableSerials: [1], pending: 0 },
+        },
+      },
+    }),
+  )
+  const cases = [
+    { serial: 1, name: "Theron Owl", status: "In the pool" },
+    { serial: 2, name: "Myrsa Owl", status: "Held by" },
+  ]
+  const owner = Keypair.generate().publicKey.toBase58()
+  await page.route("**/api/assets/2", (route) =>
+    route.fulfill({
+      json: {
+        index: { indexedAt: Date.now(), indexedSlot: 123, ageMs: 0, pool: null },
+        pool: poolAddress.toBase58(),
+        asset: { id: assetAddress(2).toBase58(), serial: 2, minted: true, inEscrow: false, owner },
+        history: [],
+      },
+    }),
+  )
+  const coin = page.getByRole("dialog")
+  const verifyCoin = async ({ serial, name, status }: (typeof cases)[number]) => {
+    await expect(coin.getByRole("heading", { level: 2 })).toHaveText(name, { timeout: 5_000 })
+    await expect(coin).toHaveAccessibleName(name)
+    await expect(coin.getByRole("button", { name: /^(?:Coin )?\d+$/ })).toHaveCount(0)
+    await expect(coin.locator(".chip-status")).toContainText(status)
+    const draw = coin.getByRole("button", { name: "Draw for a chance" })
+    if (serial === 1) await expect(draw).toBeEnabled()
+    else await expect(draw).toHaveCount(0)
+    await coin.getByRole("tab", { name: "Proof" }).click()
+    const proof = coin
+      .getByRole("tabpanel")
+      .locator("dl > div")
+      .filter({ hasText: /^Asset/ })
+    await expect(proof.getByRole("link")).toHaveAttribute(
+      "href",
+      new RegExp(`/address/${assetAddress(serial).toBase58()}(?:\\?|$)`),
+    )
+  }
+
+  for (const item of cases) {
+    await page.goto(`/?coin=0${item.serial}`)
+    await verifyCoin(item)
+  }
+  await page.goto("/")
+  for (const item of cases) {
+    const link = page.getByRole("link", { name: new RegExp(item.name) })
+    await expect(link).toHaveAttribute("href", `/?coin=0${item.serial}`)
+    await expect(link).toContainText(item.serial === 1 ? "In the pool" : "Drawn")
+    await link.click()
+    await expect(page).toHaveURL(new RegExp(`[?&]coin=0${item.serial}$`))
+    await verifyCoin(item)
+    await page.goBack()
+    await expect(coin).toBeHidden()
+    await expect(page).toHaveURL("/")
+  }
+})
+
 test("Market shows the prize pool, the odds, one draw action and the token ticket", async ({
   page,
   request,
@@ -134,20 +201,17 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Drop rates" })).toBeVisible()
   await expect(page.getByText("expected per draw")).toBeVisible()
-  await expect(page.locator(".prize[data-design]")).toHaveCount(10)
+  await expect(page.locator(".prize[data-serial]")).toHaveCount(100)
 
   // A coin opens as a sheet, not a page.
   await indexedCoin(page)
   const assetRequest = page.waitForResponse((r) =>
     new URL(r.url()).pathname.startsWith("/api/assets/"),
   )
-  await page.locator(".prize[data-design=owl]").click()
-  const coin = page.getByRole("dialog", { name: "Owl" })
-  await expect(
-    coin.getByRole("group", { name: "Coins of this design" }).getByRole("button"),
-  ).toHaveCount(10)
+  await page.getByRole("link", { name: /Theron Owl/ }).click()
+  const coin = page.getByRole("dialog", { name: "Theron Owl" })
   // The detail: value, one action, a price chart with ranges, and the rest behind tabs.
-  await expect(coin.getByRole("heading", { level: 2 })).toHaveText(/Owl #\d\d$/)
+  await expect(coin.getByRole("heading", { level: 2 })).toHaveText("Theron Owl")
   const chart = coin.getByRole("figure")
   await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest ¥[\d,]+/)
   await expect(chart).toContainText("Demo data, not real sales")
@@ -269,7 +333,7 @@ test("coin Proof retries a cold 503 with a read and displays the recovered holde
         })
   })
   await page.goto("/?coin=12")
-  const dialog = page.getByRole("dialog", { name: "Laureate" })
+  const dialog = page.getByRole("dialog", { name: "Castorin Laureate" })
   await dialog.getByRole("tab", { name: "Proof" }).click()
   await expect(dialog.getByRole("tabpanel")).toContainText(
     "The index has no successful snapshot yet.",
@@ -338,7 +402,7 @@ test("a stale D1 snapshot remains browsable without posting a refresh", async ({
   await page.goto("/?lang=en")
   await expect(page.locator("#m-left")).toHaveText("2 of 100 coins left")
   await expect(page.locator("#m-fresh")).toContainText("10 min ago")
-  await page.locator(".prize[data-design=owl]").click()
+  await page.getByRole("link", { name: /Theron Owl/ }).click()
   await expect(page.getByRole("dialog").getByRole("figure")).toBeVisible()
   expect(writes).toEqual([])
 })
@@ -371,6 +435,9 @@ test("the activity tab translates mint and transfer destinations in all language
     ko: ["경품 풀에 발행", `${short} 지갑에 발행`, "경품 풀로 전송", `${short} 지갑으로 전송`],
   })) {
     await page.goto("/?coin=01&lang=" + locale)
+    const dialog = page.getByRole("dialog", { name: "Theron Owl", exact: true })
+    await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("Theron Owl")
+    await expect(dialog.getByRole("button", { name: /^\d+$/ })).toHaveCount(0)
     await page.locator('[data-tab="Activity"]').click()
     await expect(page.getByRole("tabpanel").locator("li b")).toHaveText(expected)
   }
@@ -414,7 +481,7 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   const response = await detailRequest
   const detail = await response.json()
   await expect(page).toHaveURL(/\/\?coin=12$/)
-  const coin = page.getByRole("dialog", { name: "Laureate" })
+  const coin = page.getByRole("dialog", { name: "Castorin Laureate" })
   await expect(coin).toBeVisible()
   // One real action for a coin still in the pool; the marketplace actions exist only as a disabled slot.
   const actions = coin.locator(".coin-actions")
@@ -508,7 +575,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     }
     // The prize pool is in the first HTML, with its images' dimensions.
     await page.goto("/")
-    await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(10)
+    await expect(page.locator(".prize[data-serial] img[width][height]")).toHaveCount(100)
   } finally {
     await context.close()
   }

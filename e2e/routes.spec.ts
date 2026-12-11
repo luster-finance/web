@@ -3,6 +3,9 @@ import { Keypair } from "@solana/web3.js"
 
 import { poolAddress } from "../src/contracts/inventory-draw"
 import { recordedDraw } from "../src/gacha/recorded-draw"
+import { message } from "../src/i18n/messages"
+import { locales } from "../src/i18n/preferences"
+import { metadata } from "../src/inventory/v3"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
@@ -51,7 +54,10 @@ test("public metadata, images and uncached payment responses share one origin", 
 }) => {
   const metadata = await request.get("/inventory/v3/01.json")
   expect(metadata.ok()).toBe(true)
-  expect(await metadata.json()).toMatchObject({ name: "Theron Owl #01" })
+  expect(await metadata.json()).toMatchObject({
+    name: "Theron Owl #01",
+    external_url: ORIGIN + "/coins/01",
+  })
   const image = await request.get("/inventory/v3/images/owl.webp")
   expect(image.headers()["content-type"]).toContain("image/webp")
   const config = await request.get("/api/pay/config")
@@ -111,7 +117,7 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
   await page.locator('.prize[data-serial="10"]').click()
   const coin = page.locator("#coin-page")
   await expect(page).toHaveURL(/\/coins\/10/)
-  await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Owl #10$/)
+  await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Korvia Owl")
   const chart = coin.getByRole("figure")
   await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest [$¥][\d,.]+/)
   await expect(chart).toContainText("Demo data, not real sales")
@@ -130,6 +136,79 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)
   expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
+})
+
+const owls = [
+  ["01", "Theron Owl", "Bc2btSP2LgwjdHvoUDnPSfcQNj4SAM2qBGQWvKr9v2iE"],
+  ["02", "Myrsa Owl", "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy"],
+] as const
+
+test("standalone coin tab and share titles use the individual name", async ({ page, request }) => {
+  const title = expect.configure({ soft: true, timeout: 1500 })
+  for (const [serial, name] of owls) {
+    const route = "/coins/" + serial
+    await page.goto(route + "?lang=en")
+    await expect(page.locator("#coin-page h1")).toHaveText(name)
+    await title(page).toHaveTitle(name + " · Luster")
+    await title(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      "content",
+      name + " · Luster",
+    )
+    await title(page.locator('meta[name="twitter:title"]')).toHaveAttribute(
+      "content",
+      name + " · Luster",
+    )
+    const metadata = await request.get(`/inventory/v3/${serial}.json`)
+    await expect(metadata).toBeOK()
+    expect(await metadata.json()).toMatchObject({
+      name: `${name} #${serial}`,
+      external_url: ORIGIN + route,
+    })
+  }
+})
+
+test("each Owl keeps its name, language and Proof across Market and both detail URLs", async ({
+  page,
+}) => {
+  const visible = expect.configure({ soft: true, timeout: 2000 })
+  for (const path of ["/", "/market"]) {
+    await page.goto(path + "?lang=en")
+    for (const [serial, name] of owls) {
+      const card = page.locator(`.prize[data-serial="${Number(serial)}"]`)
+      await expect(card).toHaveAttribute("href", `/coins/${serial}?lang=en`)
+      await visible(card.locator(".prize-name")).toHaveText(name)
+      await visible(card.locator(".prize-row")).not.toContainText(/#\d+/)
+      await card.click()
+      await expect(page).toHaveURL(`/coins/${serial}?lang=en`)
+      await visible(page.locator("#coin-page h1")).toHaveText(name)
+      await page.goBack()
+      await expect(page).toHaveURL(path + "?lang=en")
+    }
+  }
+
+  for (const locale of locales) {
+    const market = "/market?lang=" + locale
+    await page.goto(market)
+    for (const [serial, name, address] of owls) {
+      for (const [path, level] of [
+        [`/coins/${serial}?lang=${locale}`, 1],
+        [`/?coin=${serial}&lang=${locale}`, 2],
+      ] as const) {
+        await page.goto(path)
+        await expect(page).toHaveURL(path)
+        await expect(page.locator("html")).toHaveAttribute("lang", locale)
+        const detail = page.locator(level === 1 ? "#coin-page" : "dialog[open]")
+        await visible(detail.getByRole("heading", { level })).toHaveText(name)
+        if (level === 2) await visible(detail).toHaveAccessibleName(name)
+        await visible(detail.getByRole("button", { name: /^Coin \d+$|^\d+$/ })).toHaveCount(0)
+        await detail.getByRole("tab", { name: message("Proof", locale), exact: true }).click()
+        await expect(detail.getByRole("tabpanel").locator(`a[href*="${address}"]`)).toBeVisible()
+        await page.goBack()
+        await expect(page).toHaveURL(market)
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+      }
+    }
+  }
 })
 
 test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
@@ -214,10 +293,10 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   // Three pulls repeat until the row is full, and each pull reaches assistive technology and Tab once.
   expect(await page.locator("#m-recent > li").count()).toBeGreaterThan(3)
   await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(3)
-  await expectTickerOnce(page, ["Dragon Rider #62", "Laureate #15", "Owl #10"])
-  // Each card shows the whole name and number, and the value never sits on the time.
+  await expectTickerOnce(page, ["Wrenford Dragon Rider", "Tiberra Laureate", "Korvia Owl"])
+  // Each card shows the whole name, and the value never sits on the time.
   const card = page.locator("#m-recent > li:not([aria-hidden]) .pull").first()
-  await expect(card.locator(".pull-text b")).toHaveText("Dragon Rider #62")
+  await expect(card.locator(".pull-text b")).toHaveText("Wrenford Dragon Rider")
   expect(
     await card.evaluate((el) => {
       const name = el.querySelector<HTMLElement>(".pull-text b")!
@@ -263,9 +342,11 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   const target = repeat.nth(await inView())
   await target.locator("button").focus()
   await page.waitForTimeout(150)
-  const serial = (await target.locator(".pull-text b").innerText()).split("#")[1]
+  const name = await target.locator(".pull-text b").innerText()
   await target.locator("button").click({ position: { x: 20, y: 26 } })
-  await expect(page.getByRole("dialog")).toContainText("#" + serial)
+  await expect(page.getByRole("dialog", { name }).getByRole("heading", { level: 2 })).toHaveText(
+    name,
+  )
 })
 
 test("on a phone the whole footer scrolls clear of the fixed Draw bar", async ({ page }) => {
@@ -299,7 +380,7 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
-  await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Laureate #12/)
+  await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Castorin Laureate")
   await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
   // No control opens the ticket any more; the retired address still does.
   await page.goto("/pay")
@@ -550,6 +631,16 @@ test("a restored draw records the recipient even after the coin changes hands", 
       },
     }),
   )
+  await page.route(/\/api\/v3\/inventory\?.*\bowner=/, (route) =>
+    route.fulfill({
+      json: {
+        index: { indexedAt: Date.now(), running: false },
+        items: [{ serial: 79, metadata: metadata(79), minted: true, owner: recipient }],
+        pages: 1,
+        total: 1,
+      },
+    }),
+  )
   await page.route("https://api.devnet.solana.com/**", (route) =>
     route.fulfill({
       json: {
@@ -565,9 +656,13 @@ test("a restored draw records the recipient even after the coin changes hands", 
   await expectIdlePack(page)
   await page.goto("/profile?lang=en&signer=injected")
   await page.locator(".account button").click()
+  const card = page.locator("#p-coins .prize")
+  await expect(card.locator(".prize-name")).toHaveText("Rialva Mandorla Ducat")
+  await expect(card.locator(".prize-row")).not.toContainText("#79")
   await page.getByText("Pulls", { exact: true }).click()
-  await page.locator("#p-pulls").getByRole("button", { name: recordedDraw.name }).click()
+  await page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl" }).click()
   const result = page.getByRole("dialog", { name: "Draw result" })
+  await expect(result.getByRole("heading", { level: 2 })).toHaveText("Korvia Owl")
   await result.locator(".proof summary").click()
   await expect(result.locator(".checks")).toContainText(
     `Received by your wallet ${recipient.slice(0, 4)}…${recipient.slice(-4)}`,
@@ -613,6 +708,8 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     // The prize pool is in the first HTML, with its images' dimensions.
     await page.goto("/")
     await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(100)
+    await page.goto("/coins/01?lang=en")
+    await expect(page.locator("#coin-page h1")).toHaveText("Theron Owl")
   } finally {
     await context.close()
   }
@@ -686,7 +783,7 @@ if (designReview) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(new URL("/?review=funded&lang=en", designReview).href)
     await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "run")
-    await expectTickerOnce(page, ["Owl #10", "Dragon Rider #62", "Laureate #15"])
+    await expectTickerOnce(page, ["Korvia Owl", "Wrenford Dragon Rider", "Tiberra Laureate"])
     const box = (await page.locator(".ticker").boundingBox())!
     const repeat = page.locator('#m-recent > li[aria-hidden="true"]')
     const inView = async () => {
@@ -701,9 +798,9 @@ if (designReview) {
     // Focus pauses the row so the click lands on a still card.
     await target.locator("button").focus()
     await page.waitForTimeout(150)
-    const serial = (await target.locator(".pull-text b").innerText()).split("#")[1]
+    const name = await target.locator(".pull-text b").innerText()
     await target.locator("button").click({ position: { x: 20, y: 26 } })
-    await expect(page.locator("dialog[open]")).toContainText("#" + serial)
+    await expect(page.getByRole("dialog", { name })).toBeVisible()
   })
   test("an inventory response during a press keeps the free draw clickable", async ({ page }) => {
     let release!: () => void
@@ -825,7 +922,7 @@ if (designReview) {
       await page.getByText("Pulls", { exact: true }).click()
       const pulls = page.locator("#p-pulls .rows li")
       await expect(pulls).toHaveCount(1)
-      await pulls.getByRole("button", { name: recordedDraw.name }).click()
+      await pulls.getByRole("button", { name: "Korvia Owl" }).click()
       await sheet.locator(".proof summary").click()
       await expect(receipt).toBeVisible()
       await expect(receipt).toHaveAttribute("href", receiptURL!)

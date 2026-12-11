@@ -1,6 +1,6 @@
 import { message } from "./i18n/messages"
 import { locales, type Locale } from "./i18n/preferences"
-import { asset, coinPath, ORIGIN, PACK_NAME, SIZE } from "./inventory/v3"
+import { asset, coinDisplayName, coinPath, ORIGIN, PACK_NAME, SIZE } from "./inventory/v3"
 
 export type PageId = "gacha" | "market" | "profile" | "coin"
 export const pages = {
@@ -29,11 +29,11 @@ export const pages = {
 export type PagePath = keyof typeof pages | `/coins/${number}`
 export function pageFor(path: PagePath) {
   if (path === "/" || path === "/market" || path === "/profile") return pages[path]
-  const coin = asset(Number(path.slice(7)))
+  const name = coinDisplayName(asset(Number(path.slice(7))))
   return {
     id: "coin" as const,
-    name: coin.name,
-    title: coin.name + " · Luster",
+    name,
+    title: name + " · Luster",
     description: PACK_NAME,
   }
 }

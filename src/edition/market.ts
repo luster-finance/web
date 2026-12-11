@@ -144,7 +144,7 @@ export default async function market() {
   let payMounted = false
   const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
   const showCoin = (serial: number) =>
-    openCoin(serial, live(), () => {
+    openCoin(serial, () => {
       machine.scrollIntoView({ block: "center" })
       machine.querySelector("button")?.focus({ preventScroll: true })
     })

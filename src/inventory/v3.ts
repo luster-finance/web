@@ -266,6 +266,10 @@ export function asset(serial: number) {
 
 export const assets = Array.from({ length: SIZE }, (_, i) => asset(i + 1))
 
+export function coinDisplayName(coin: Pick<ReturnType<typeof asset>, "mint" | "designName">) {
+  return `${coin.mint} ${coin.designName}`
+}
+
 export function metadata(serial: number) {
   const a = asset(serial)
   return {

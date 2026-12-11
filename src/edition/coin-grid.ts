@@ -65,7 +65,7 @@ export function bindCoinGrid(market = false) {
             ? state === "pool"
               ? "In gacha"
               : "Ownership unavailable"
-            : "#" + String(serial).padStart(2, "0"),
+            : "",
       )
     }
     apply()

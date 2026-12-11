@@ -1,13 +1,13 @@
 import { emit } from "../analytics/browser"
-import { designOf, prizeOf } from "../gacha/prizes.ts"
+import { prizeOf } from "../gacha/prizes.ts"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
-// sheet on Market and Profile; `/?coin=NN` (where the published `/coins/NN` redirects) opens it directly.
+// sheet from Recent pulls, Profile and legacy `/?coin=NN` links. `/coins/NN` renders the same detail inline.
 //
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
 import { displayYen as yen, display, setText } from "../i18n/browser"
-import { asset, designs, PACK_NAME } from "../inventory/v3.ts"
+import { asset, coinDisplayName, PACK_NAME } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads, pad2, short, timeElement } from "../ui.ts"
@@ -23,40 +23,19 @@ type Tab = (typeof TABS)[number]
 const sk = (text: string) => h("span", { className: "sk" }, text)
 
 /**
- * `serial` selects one coin; `live` is the set of serials still in the pool, when the page knows it. `onDraw`
- * takes the visitor to the draw button (Market passes it; elsewhere the action is a link to Market).
+ * `onDraw` takes the visitor to the draw button on the Gacha page. Elsewhere the action links there.
  */
-export function openCoin(
-  serial: number,
-  live?: ReadonlySet<number> | null,
-  onDraw?: () => void,
-  root?: HTMLElement,
-) {
-  const design = designOf(serial)
-  const first = designs.indexOf(design) * 10 + 1
+export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement) {
+  const coin = asset(serial)
+  const name = coinDisplayName(coin)
+  const prize = prizeOf(serial)
+  const { design } = prize
   const start = loads()
   let tab: Tab = "Details"
   const info = h("div", { className: "coin-info" })
-  const chips = Array.from({ length: 10 }, (_, i) => {
-    const n = first + i
-    return h(
-      "button",
-      {
-        type: "button",
-        className: "chip" + (live && !live.has(n) ? " gone" : ""),
-        ariaPressed: "false",
-        ariaLabel: `Coin ${pad2(n)}`,
-        onclick: () => select(n),
-      },
-      pad2(n),
-    )
-  })
 
-  function select(n: number) {
+  function render() {
     const current = start()
-    const coin = asset(n),
-      prize = prizeOf(n)
-    chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
     const status = h("p", { className: "chip-status" }, sk("In the pool"))
     const actions = h("div", { className: "coin-actions" })
     const chart = h("div", { className: "chart-slot" }, chartSkeleton())
@@ -91,7 +70,7 @@ export function openCoin(
             tile("Mint", coin.issuer),
           ),
         )
-      if (failed) return panel.replaceChildren(errorBox(failed, () => select(n)))
+      if (failed) return panel.replaceChildren(errorBox(failed, render))
       if (tab === "Proof") {
         const a = detail?.asset
         return panel.replaceChildren(
@@ -118,7 +97,7 @@ export function openCoin(
               "Metadata",
               a
                 ? a.uri
-                  ? h("a", { className: "ext", href: a.uri }, `${pad2(n)}.json`)
+                  ? h("a", { className: "ext", href: a.uri }, `${pad2(serial)}.json`)
                   : "—"
                 : sk("00.json"),
             ),
@@ -169,7 +148,7 @@ export function openCoin(
 
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
-      h(root ? "h1" : "h2", {}, coin.name),
+      h(root ? "h1" : "h2", {}, name),
       h(
         "p",
         { className: "coin-kind" },
@@ -205,10 +184,10 @@ export function openCoin(
     )
     show(tab)
 
-    void priceHistory(n).then((history) => {
+    void priceHistory(serial).then((history) => {
       if (current()) chart.replaceChildren(priceChart(history))
     })
-    assetBySerial(n)
+    assetBySerial(serial)
       .then((data) => {
         if (!current()) return
         detail = data
@@ -250,7 +229,7 @@ export function openCoin(
 
   const view = h(
     "div",
-    { className: "coin-view", dataset: { tier: prizeOf(serial).tier } },
+    { className: "coin-view", dataset: { tier: prize.tier } },
     h(
       "div",
       { className: "coin-media" },
@@ -266,15 +245,12 @@ export function openCoin(
           height: 600,
         }),
       ),
-      root
-        ? ""
-        : h("div", { className: "chips", role: "group", ariaLabel: "Coins of this design" }, chips),
     ),
     info,
   )
-  const sheet = root ? null : openSheet(design.name, view)
+  const sheet = root ? null : openSheet(name, view)
   root?.replaceChildren(view)
   emit("coin_detail_open", {})
   sheet?.dialog.classList.add("wide")
-  select(serial)
+  render()
 }

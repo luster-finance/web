@@ -154,9 +154,31 @@ export function bindSortFilter(options: SortFilterOptions) {
       )
     }
     place()
+    if (dialog.hasAttribute("data-closing")) {
+      delete dialog.dataset.settling
+      dialog.style.removeProperty("--sheet-drag")
+    }
     motion.open(phone.matches, trigger)
     trigger.setAttribute("aria-expanded", "true")
   }
+  dialog.addEventListener("click", (event) => {
+    // The modal backdrop still receives taps while the actual trigger is inert.
+    if (
+      event.target !== dialog ||
+      !event.detail ||
+      !dialog.matches(":modal[data-closing]") ||
+      trigger.disabled
+    )
+      return
+    const { left, right, top, bottom } = trigger.getBoundingClientRect()
+    if (
+      event.clientX >= left &&
+      event.clientX < right &&
+      event.clientY >= top &&
+      event.clientY < bottom
+    )
+      open()
+  })
   heading.addEventListener("pointerdown", (event) => {
     if (
       !phone.matches ||

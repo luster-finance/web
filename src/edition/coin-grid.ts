@@ -113,13 +113,15 @@ export function bindCoinGrid(market = false) {
     const empty = document.querySelector<HTMLElement>(".filtered-empty")
     if (empty) empty.hidden = count > 0
   }
-  for (const button of buttons)
+  for (const button of buttons) {
     button.onclick = () => {
       filter = button.dataset.filter ?? ""
       for (const item of buttons) item.setAttribute("aria-pressed", String(item === button))
       apply()
       settings?.refresh()
     }
+    if (market) button.disabled = false
+  }
   return (available: ReadonlySet<number> | null) => {
     for (const card of cards) {
       const serial = Number(card.dataset.serial)

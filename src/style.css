@@ -207,7 +207,7 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-photo { display: grid; place-items: center; aspect-ratio: 1.5; border-radius: var(--r-lg); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%) }
 .coin-photo img { width: 240px; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
-.chip:hover { border-color: var(--primary) }
+.chip:enabled:hover { border-color: var(--primary) }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
 .coin-info { display: grid; gap: 4px; align-content: start; min-width: 0 }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
@@ -614,6 +614,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-trigger-label {display:none}
   dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:250ms;--sheet-ease:var(--ease-drawer);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom;transform:translateY(var(--sheet-drag,0px))}
   dialog.sheet.sort-filter[data-closing] {transform:translateY(100%)}
+  dialog.sheet.sort-filter[data-closing]::backdrop {pointer-events:auto}
   dialog.sheet.sort-filter[data-settling]:not([data-closing]) {transition-duration:200ms}
   dialog.sheet.sort-filter[data-dragging]:not([data-closing]) {transition:none}
   @starting-style {
@@ -648,6 +649,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .market-catalog .prize-row [data-pool-odds],#market-fresh {color:var(--secondary);font:400 12px/1.4 var(--sans)}
 .market-catalog #market-fresh {margin-top:-12px}
 .market-catalog .coin-filters {margin:0}
+.market-catalog .coin-filters .chip:disabled {cursor:default;opacity:.55}
 .market-catalog [hidden] {display:none}
 .coin-filters .chip {font-size:12px}
 @media(max-width:767px){

@@ -41,7 +41,14 @@ export function CoinGrid({ display, market = false }: { display: Display; market
             ]
           : [{ id: "", name: "All coins" }, ...tiers]
         ).map(({ id, name }) => (
-          <button type="button" key={id} className="chip" data-filter={id} aria-pressed={!id}>
+          <button
+            type="button"
+            key={id}
+            className="chip"
+            data-filter={id}
+            aria-pressed={!id}
+            disabled={market}
+          >
             {copy(name)}
           </button>
         ))}

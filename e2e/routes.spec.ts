@@ -77,55 +77,222 @@ test("public metadata, images and uncached payment responses share one origin", 
   expect(await wrongMethod.json()).toEqual({ error: "Not found" })
 })
 
-test("Market shows the prize pool, the odds, one draw action and the token ticket", async ({
+test("Market shows the prize pool, the odds, the struck price and one draw action", async ({
   page,
   request,
 }) => {
-  await page
-    .context()
-    .addCookies([{ name: "luster_currency", value: "JPY", url: (await request.get("/")).url() }])
-  await page.goto("/?signer=injected")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo Edition")
-  await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
+  await page.goto("/?lang=en")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
+  const draw = page.locator("#m-action").getByRole("button")
+  await expect(draw).toHaveText("Draw now")
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator(".odds summary")).toBeVisible()
-  await expect(page.getByText("Expected", { exact: true })).toBeVisible()
+  const ev = page.locator(".gacha-stats dt").nth(2)
+  await expect(ev.locator("[aria-hidden]")).toHaveText("EV")
+  await expect(ev.locator(".sr-only")).toHaveText("Expected value")
+  await expect(page.locator("#m-ev")).toHaveText(/^[$¥][\d.,]+$|^—$/)
   await expect(page.locator(".prize[data-design]")).toHaveCount(100)
+  const price = page.locator("#m-price")
+  await expect(price.locator("s")).toHaveText(/^[$¥]\d/)
+  await expect(price.locator("b")).toHaveText(/^[$¥]0$/)
+  await expect(price).toContainText(/Regular price [$¥][\d.,]+, now [$¥]0/)
+  await expect(page.getByRole("switch")).toHaveCount(0)
+  const body = page.locator("body")
+  for (const gone of [
+    "Index delayed",
+    "Sign in to draw",
+    "Free on Devnet",
+    "Ticket",
+    "Add SOL to draw",
+  ])
+    await expect(body).not.toContainText(gone)
+  await expect(draw).not.toContainText(/Free|\$|¥/)
 
   await page.locator('.prize[data-serial="10"]').click()
   const coin = page.locator("#coin-page")
   await expect(page).toHaveURL(/\/coins\/10/)
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Owl #10$/)
   const chart = coin.getByRole("figure")
-  await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest ¥[\d,]+/)
+  await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest [$¥][\d,.]+/)
   await expect(chart).toContainText("Demo data, not real sales")
-  await expect(chart).toContainText("Gacha value ¥300")
+  await expect(chart).toContainText(/Gacha value [$¥][\d,.]+/)
   await chart.getByRole("button", { name: "7D", exact: true }).click()
   await expect(chart).toHaveAttribute("aria-label", /Price history, 7D:/)
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
-  await coin.getByRole("link", { name: "Sign in to draw" }).click()
-  const guide = page.getByRole("dialog", { name: "How Luster works" })
-  await expect(guide).toBeVisible()
-  await guide.getByRole("button", { name: "Close" }).click()
-  await expect(page.getByRole("switch")).toBeChecked()
-
-  // The yen ticket paid with any Solana token stays inside the draw flow.
-  await page.getByRole("switch").uncheck()
-  await page.getByRole("button", { name: "Pay ¥500 with a token" }).click()
-  const pay = page.getByRole("dialog", { name: "Pay with a token" })
-  await expect(pay.locator("input[value=sol]")).toBeChecked()
-  await pay.locator("input[value=bonk]").check({ force: true })
-  await expect(pay.locator("input[value=bonk]")).toBeChecked()
-  // Closing and reopening shows the same payment controller, not a second one.
-  await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: "Pay ¥500 with a token" }).click()
-  await expect(pay.locator("input[value=bonk]")).toBeChecked()
+  // Signed out, Draw now on a coin goes to the draw and opens Privy at once: no guide in between.
+  await coin.getByRole("link", { name: "Draw now" }).click()
+  await expect(page).toHaveURL(/\/(\?lang=en)?(#m-action)?$/)
+  await expect(page.locator("#privy-modal-content")).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
 
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)
   expect(await inventory.json()).toMatchObject({ edition: "V3", counts: { size: 100 }, limit: 1 })
+})
+
+test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
+  page,
+}) => {
+  await page.goto("/?lang=en")
+  await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
+  await expect(page.locator("#privy-modal-content")).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
+  await page.reload()
+  const bar = page.locator("#draw-bar")
+  if (!(await page.locator("#menu-toggle").isVisible())) return
+  await page.evaluate(() => scrollTo(0, 2000))
+  await expect(bar).toBeVisible()
+  await expect(bar.getByRole("button")).toHaveText("Draw now")
+  await bar.getByRole("button").click()
+  await expect(page.locator("#privy-modal-content")).toBeVisible()
+})
+
+test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
+  await page.goto("/?lang=en")
+  const machine = page.locator(".machine")
+  await expect(machine.getByRole("button")).toHaveText(["Draw now"])
+  for (const gone of ["How Luster works", "How a draw is decided"]) {
+    await expect(page.getByRole("button", { name: gone })).toHaveCount(0)
+    await expect(page.locator("body")).not.toContainText(gone)
+  }
+})
+
+async function mockPulls(page: Page, serials: number[]) {
+  const now = Math.floor(Date.now() / 1000)
+  await page.route("**/api/v3/events?**", (route) =>
+    route.fulfill({
+      json: {
+        items: serials.map((serial, i) => ({
+          kind: "settle",
+          ok: true,
+          serials: [serial],
+          signature: "e2e-pull-" + serial,
+          blockTime: now - 600 * (i + 1),
+        })),
+        pages: 1,
+      },
+    }),
+  )
+}
+// The ticker exposes each pull once: three pulls are three buttons and three Tab stops, however often the row
+// repeats them. Repeated cards carry aria-hidden="true" (Chromium ignores an empty aria-hidden).
+async function expectTickerOnce(page: Page, names: string[]) {
+  const ticker = page.locator(".ticker")
+  await expect(ticker.getByRole("button")).toHaveCount(names.length)
+  for (const repeat of await page.locator("#m-recent > li[aria-hidden]").all()) {
+    await expect(repeat).toHaveAttribute("aria-hidden", "true")
+    await expect(repeat.locator("button")).toHaveAttribute("tabindex", "-1")
+  }
+  const originals = page.locator("#m-recent > li:not([aria-hidden]) button")
+  await originals.first().focus()
+  const stops: string[] = []
+  for (let i = 0; i < names.length + 1; i++) {
+    stops.push(
+      await page.evaluate(() =>
+        document.activeElement?.closest("#m-recent")
+          ? (document.activeElement.querySelector(".pull-text b")?.textContent ?? "")
+          : "outside",
+      ),
+    )
+    await page.keyboard.press("Tab")
+  }
+  expect(stops).toEqual([...names, "outside"])
+  await page.locator("body").focus()
+}
+const offset = (page: Page) =>
+  page.locator("#m-recent").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41)
+
+test("recent pulls run right to left as a ticker and pause under the pointer or focus", async ({
+  page,
+}) => {
+  await mockPulls(page, [62, 15, 10])
+  await page.goto("/?lang=en")
+  const ticker = page.locator(".ticker")
+  await expect(ticker).toHaveAttribute("data-mode", "run")
+  // Three pulls repeat until the row is full, and each pull reaches assistive technology and Tab once.
+  expect(await page.locator("#m-recent > li").count()).toBeGreaterThan(3)
+  await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(3)
+  await expectTickerOnce(page, ["Dragon Rider #62", "Laureate #15", "Owl #10"])
+  // Each card shows the whole name and number, and the value never sits on the time.
+  const card = page.locator("#m-recent > li:not([aria-hidden]) .pull").first()
+  await expect(card.locator(".pull-text b")).toHaveText("Dragon Rider #62")
+  expect(
+    await card.evaluate((el) => {
+      const name = el.querySelector<HTMLElement>(".pull-text b")!
+      const text = el.querySelector(".pull-text")!.getBoundingClientRect()
+      const value = el.querySelector(".pull-value")!.getBoundingClientRect()
+      return name.scrollWidth <= name.clientWidth && text.right <= value.left
+    }),
+  ).toBe(true)
+  const first = await offset(page)
+  await page.waitForTimeout(1500)
+  const second = await offset(page)
+  expect(first - second).toBeGreaterThan(30)
+  expect(first - second).toBeLessThan(90)
+  if (!(await page.locator("#menu-toggle").isVisible())) {
+    await ticker.hover()
+    // pause() applies on the next frame.
+    await page.waitForTimeout(150)
+    const held = await offset(page)
+    await page.waitForTimeout(600)
+    expect(await offset(page)).toBe(held)
+    await page.mouse.move(0, 0)
+  }
+  await page.locator("#m-recent > li:not([aria-hidden]) button").first().focus()
+  await page.waitForTimeout(150)
+  const focused = await offset(page)
+  await page.waitForTimeout(600)
+  expect(await offset(page)).toBe(focused)
+  await page.locator("#m-recent > li:not([aria-hidden]) button").first().blur()
+  // A repeated card, once fully in view, opens the same coin on a click or tap. A phone shows fewer cards than
+  // there are pulls, so every card it shows is a first one.
+  const box = (await page.locator(".ticker").boundingBox())!
+  const repeat = page.locator(
+    box.width > 700 ? "#m-recent > li[aria-hidden]" : "#m-recent > li:not([aria-hidden])",
+  )
+  const inView = async () => {
+    for (let i = 0; i < (await repeat.count()); i++) {
+      const r = await repeat.nth(i).boundingBox()
+      if (r && r.x >= box.x && r.x + r.width <= box.x + box.width) return i
+    }
+    return -1
+  }
+  await expect.poll(inView, { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(0)
+  const target = repeat.nth(await inView())
+  await target.locator("button").focus()
+  await page.waitForTimeout(150)
+  const serial = (await target.locator(".pull-text b").innerText()).split("#")[1]
+  await target.locator("button").click({ position: { x: 20, y: 26 } })
+  await expect(page.getByRole("dialog")).toContainText("#" + serial)
+})
+
+test("on a phone the whole footer scrolls clear of the fixed Draw bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/?lang=en")
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const bar = page.locator("#draw-bar")
+  await expect(bar).toBeVisible()
+  await expect
+    .poll(async () => {
+      const footer = (await page.locator("footer").boundingBox())!
+      const top = (await bar.boundingBox())!.y
+      return footer.y + footer.height - top
+    })
+    .toBeLessThanOrEqual(0.5)
+})
+
+test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await mockPulls(page, [62, 15, 10])
+  await page.goto("/?lang=en")
+  await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "still")
+  await expect(page.locator("#m-recent > li")).toHaveCount(3)
+  expect(await offset(page)).toBe(0)
+  await page.waitForTimeout(1000)
+  expect(await offset(page)).toBe(0)
+  await expect(page.locator(".ticker")).toHaveCSS("overflow-x", "auto")
 })
 
 test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
@@ -133,7 +300,8 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Laureate #12/)
-  await expect(coin.getByRole("link", { name: "Sign in to draw" })).toBeVisible()
+  await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
+  // No control opens the ticket any more; the retired address still does.
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })
@@ -183,21 +351,23 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await page.locator("#market-sort").selectOption("serial")
   await expect(page.locator(".prize:visible").first()).toHaveAttribute("data-serial", "7")
   await sort.click()
+  // A late index changes no wording: the odds read the same and nothing says the index is behind.
   ageMs = 600_000
   await page.reload()
-  await expect(page.locator("#market-fresh")).toContainText("Index delayed, read 10 min ago")
-  await expect(page.locator('[data-serial="7"]')).toContainText("Last indexed odds: 1/3")
+  await expect(page.locator('[data-serial="7"]')).toContainText("Draw odds: 1/3")
+  await expect(page.locator("#market-fresh")).toBeEmpty()
+  await expect(page.locator("body")).not.toContainText(/Index delayed|Last indexed|Updated/)
   expect(refreshPosts).toEqual([])
   running = true
   await page.reload()
-  await expect(page.locator('[data-serial="7"]')).toContainText("Last indexed odds: 1/3")
+  await expect(page.locator('[data-serial="7"]')).toContainText("Draw odds: 1/3")
   availableSerials = [29, 41]
   running = false
   ageMs = 0
   await page.clock.fastForward(10_000)
   await expect(page.locator('[data-serial="7"]')).toContainText("Drawn")
   await expect(page.locator('[data-serial="29"]')).toContainText("Draw odds: 1/2")
-  await expect(page.locator("#market-fresh")).toContainText("Updated")
+  await expect(page.locator("#market-fresh")).toBeEmpty()
   expect(refreshPosts).toEqual([])
   missing = true
   await page.reload()
@@ -205,9 +375,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await expect(page.locator(".prizes")).not.toContainText("1/3")
 })
 
-test("changing Market to English keeps the free draw and its guide in English", async ({
-  page,
-}) => {
+test("changing Market to English keeps the draw in English", async ({ page }) => {
   let allowScripts!: () => void
   const paused = new Promise<void>((resolve) => {
     allowScripts = resolve
@@ -216,36 +384,29 @@ test("changing Market to English keeps the free draw and its guide in English", 
     await paused
     await route.continue()
   })
-  const settings = page.locator(".pref-trigger")
+  const globe = page.locator(".pref-trigger")
   try {
     await page.goto("/market?lang=ja", { waitUntil: "commit" })
-    await expect(settings).toBeDisabled()
+    await expect(globe).toBeDisabled()
   } finally {
     allowScripts()
   }
-  await expect(settings).toBeEnabled()
+  await expect(globe).toBeEnabled()
   const gold = page.locator('select[data-market-filter="metal"] option[value="Gold"]')
   await expect(gold).toHaveText("金")
   if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
-  await settings.click()
-  await page.getByRole("button", { name: "English" }).click()
+  await globe.click()
+  await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('select[data-market-filter="metal"] option[value=""]')).toHaveText(
     "All coins",
   )
-  await page.keyboard.press("Escape")
   if ((await page.locator("#menu-toggle").getAttribute("aria-expanded")) === "true")
     await page.locator("#menu-toggle").click()
-  await page.getByRole("link", { name: "Sign in to draw" }).click()
+  await page.getByRole("link", { name: "Draw now" }).click()
   await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
-  const guide = page.getByRole("dialog", { name: "How Luster works" })
-  await guide.getByRole("button", { name: "Next" }).click()
-  await expect(guide.getByRole("heading")).toHaveText(
-    "Add your own SOL, then draw. Randomness picks your coin.",
-  )
-  await guide.getByRole("button", { name: "Next" }).click()
-  await expect(guide.getByRole("button", { name: "Draw Free" })).toBeVisible()
+  await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
 
 for (const reason of ["sold out", "insufficient funds"]) {
@@ -400,7 +561,7 @@ test("a restored draw records the recipient even after the coin changes hands", 
   )
   await page.goto("/?lang=en&signer=injected")
   await page.locator(".account button").click()
-  await expect(page.locator("#m-action button").first()).toHaveText("Draw again Free")
+  await expect(page.locator("#m-action button").first()).toHaveText("Draw now")
   await expectIdlePack(page)
   await page.goto("/profile?lang=en&signer=injected")
   await page.locator(".account button").click()
@@ -519,6 +680,31 @@ for (const [name, viewport] of [
 
 const designReview = process.env.DESIGN_REVIEW_URL
 if (designReview) {
+  test("the design-review ticker exposes its three pulls once and every card opens its coin", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(new URL("/?review=funded&lang=en", designReview).href)
+    await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "run")
+    await expectTickerOnce(page, ["Owl #10", "Dragon Rider #62", "Laureate #15"])
+    const box = (await page.locator(".ticker").boundingBox())!
+    const repeat = page.locator('#m-recent > li[aria-hidden="true"]')
+    const inView = async () => {
+      for (let i = 0; i < (await repeat.count()); i++) {
+        const r = await repeat.nth(i).boundingBox()
+        if (r && r.x >= box.x && r.x + r.width <= box.x + box.width) return i
+      }
+      return -1
+    }
+    await expect.poll(inView, { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(0)
+    const target = repeat.nth(await inView())
+    // Focus pauses the row so the click lands on a still card.
+    await target.locator("button").focus()
+    await page.waitForTimeout(150)
+    const serial = (await target.locator(".pull-text b").innerText()).split("#")[1]
+    await target.locator("button").click({ position: { x: 20, y: 26 } })
+    await expect(page.locator("dialog[open]")).toContainText("#" + serial)
+  })
   test("an inventory response during a press keeps the free draw clickable", async ({ page }) => {
     let release!: () => void
     const inventoryGate = new Promise<void>((resolve) => {
@@ -533,7 +719,7 @@ if (designReview) {
       { times: 1 },
     )
     await page.goto(new URL("/?review=funded&lang=en", designReview).href)
-    const draw = page.locator("#m-action").getByRole("button", { name: "Draw Free" })
+    const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
     await draw.hover()
     await page.mouse.down()
     release()
@@ -567,7 +753,9 @@ if (designReview) {
         page.goto(new URL(route + "?lang=en&review=" + state, designReview).href)
       const sheet = page.locator("dialog[open]")
       await visit("empty")
-      await expect(page.locator("#m-action button")).toHaveText("Add SOL to draw")
+      await expect(page.locator("#m-action button")).toHaveText("Draw now")
+      await page.locator("#m-action button").click()
+      await expect(sheet.getByRole("heading", { name: "Add SOL" })).toBeVisible()
       await visit("arrival")
       const copy = sheet.getByRole("button", { name: "Copy address" })
       const address = await copy.locator("code").innerText()
@@ -590,14 +778,19 @@ if (designReview) {
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
       const balance = page.locator(".account .fund-button")
-      await expect(balance).toHaveText("0.42 SOL +")
+      await expect(balance).toHaveText("0.4200 SOL +")
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
       await expect(page.locator("#m-action")).not.toContainText("SOL")
-      await page.locator("#m-action").getByRole("button", { name: "Draw Free" }).click()
+      const pack = await page.locator("#m-stage").boundingBox()
+      await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
+      // Pending states show only inside the button; the pack keeps its place and size.
+      await expect(page.locator("#m-action button")).toHaveText("Confirm in your wallet…")
       await sheet.getByRole("button", { name: "Approve", exact: true }).click()
-      await expect(sheet.locator('[data-beat="sealed"]')).toBeVisible()
+      await expect(page.locator("#m-action button")).toHaveText("Sealing your draw in the queue…")
+      expect(await page.locator("#m-stage").boundingBox()).toEqual(pack)
+      await expect(page.locator("#m-stage img")).toHaveAttribute("src", "/gacha/pack.webp")
       if (viewport.height === 700) await page.reload()
       const movie = sheet.locator(".opening-video")
       await expect(movie).toBeVisible()
@@ -637,10 +830,13 @@ if (designReview) {
       await expect(receipt).toBeVisible()
       await expect(receipt).toHaveAttribute("href", receiptURL!)
       await visit("result")
-      await sheet.getByRole("button", { name: "Draw again Free" }).click()
+      await expect(sheet.locator(".proof")).not.toContainText(
+        /Waiting for the index|before →.*… now/,
+      )
+      await sheet.getByRole("button", { name: "Draw again", exact: true }).click()
       await expect(sheet).toContainText("Simulated wallet approval")
-      await visit("ticket")
-      await expect(sheet.locator(".pay-amount")).toBeVisible()
+      await visit("long")
+      await expect(page.locator(".account .fund-button")).toHaveText("0.0915 SOL +")
       expect(foreignRequests).toEqual([])
     })
   }

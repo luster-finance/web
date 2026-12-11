@@ -1,6 +1,5 @@
 import { clusters } from "./catalog"
-import { openDeposit, readBalance, solAmount, walletBalance } from "./edition/deposit"
-import { freeDrawLabel } from "./edition/draw-label"
+import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
 import { mountPrivy, onSession, signIn } from "./privy"
 import type { PageId } from "./routes"
 import { h, short } from "./ui"
@@ -52,17 +51,12 @@ export function mountWalletControls(page: PageId | null) {
     onclick: openDeposit,
   })
   const paintBalance = () => {
-    balanceButton.textContent = solAmount(walletBalance()) + " +"
+    balanceButton.textContent = solBalance(walletBalance()) + " +"
   }
   document.addEventListener("luster-balance", paintBalance)
   const unsubscribe =
     account &&
     onSession((s) => {
-      for (const link of document.querySelectorAll<HTMLElement>("[data-free-draw]"))
-        link.replaceChildren(
-          ...(s.authenticated ? freeDrawLabel() : [h("span", {}, "Sign in to draw")]),
-        )
-
       if (address !== s.wallet?.address) {
         address = s.wallet?.address
         paintBalance()
@@ -75,7 +69,7 @@ export function mountWalletControls(page: PageId | null) {
             "button",
             {
               type: "button",
-              className: "btn btn-secondary small",
+              className: "btn btn-primary small sign-in",
               onclick: () => signIn().catch(() => {}),
             },
             "Sign in",

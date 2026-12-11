@@ -68,17 +68,14 @@ test("report an uncaught error, a rejection and a React boundary through the sam
     : await capture(page, baseURL!, offlineTagId, Boolean(process.env.GA4_TAG_FILE))
   await page.goto("/")
   const preferences = page.getByRole("button", {
-    name: oldClient ? "Language and currency" : "Settings",
+    name: oldClient ? "Settings" : "Language",
   })
   await expect(async () => {
     if ((await preferences.getAttribute("aria-expanded")) !== "true") await preferences.click()
     await expect(preferences).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
   }).toPass({ timeout: 30000 })
-  if (analytics) {
-    expect(analytics.tags).toHaveLength(0)
-    await page.getByRole("button", { name: "On", exact: true }).click()
+  if (analytics)
     await expect.poll(() => analytics.names.filter((n) => n === "page_view")).toEqual(["page_view"])
-  }
   await preferences.click()
   await expect(preferences).toHaveAttribute("aria-expanded", "false")
   const url = baseURL + "/api/client-errors"
@@ -111,14 +108,17 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   expect(uncaught.status()).toBe(204)
   const second = receive()
   // switcher.tsx calls focus in an effect. React routes this error to vinext's root boundary.
-  await page.evaluate(() => {
-    HTMLButtonElement.prototype.focus = function (options) {
-      if (this.matches("[lang][aria-pressed=true]")) {
-        throw new TypeError("synthetic_private_marker")
+  await page.evaluate(
+    (current) => {
+      HTMLButtonElement.prototype.focus = function (options) {
+        if (this.matches(current)) {
+          throw new TypeError("synthetic_private_marker")
+        }
+        return HTMLElement.prototype.focus.call(this, options)
       }
-      return HTMLElement.prototype.focus.call(this, options)
-    }
-  })
+    },
+    oldClient ? "[lang][aria-pressed=true]" : "[lang][aria-checked=true]",
+  )
   await preferences.click()
   const caught = await second
   expect(caught.status()).toBe(204)

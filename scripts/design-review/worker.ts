@@ -1,7 +1,7 @@
 import { asset } from "../../src/inventory/v3"
 import { json, config } from "../../worker/index"
 import { quote } from "../../worker/quote"
-import { available, fixtureWallet, pool, sample, states } from "./data"
+import { available, fixtureWallet, pool, recent, sample, states } from "./data"
 
 export async function designRequest(request: Request): Promise<Response | null> {
   const url = new URL(request.url),
@@ -70,7 +70,7 @@ export async function designRequest(request: Request): Promise<Response | null> 
       history: [],
     })
   }
-  if (path === "/api/v3/events") return json({ items: [], pages: 1 })
+  if (path === "/api/v3/events") return json({ items: recent(), pages: 1 })
   if (path === "/api/pay/config")
     return json({ ...config({ COINGECKO_PLAN: "mock" }), problems: [] })
   if (path === "/api/pay/quote") {

@@ -1,6 +1,7 @@
 import { CoinGrid } from "../../coin-grid"
 import { labels } from "../../i18n/labels"
 import { requestDisplay } from "../../i18n/server"
+import { PACK_NAME } from "../../inventory/v3"
 import { metadataFor } from "../../routes"
 import { Site } from "../../site"
 export async function generateMetadata() {
@@ -17,7 +18,7 @@ export default async function Page() {
           <div className="pack-link">
             <img src="/gacha/pack.webp" alt="" width="45" height="60" />
             <div>
-              <b>{copy("Demo Edition")}</b>
+              <b>{PACK_NAME}</b>
               <small id="market-left">—</small>
             </div>
             <a
@@ -26,7 +27,7 @@ export default async function Page() {
               data-locale-path="/"
               href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
             >
-              {copy("Sign in to draw")}
+              {copy("Draw now")}
             </a>
           </div>
         </header>

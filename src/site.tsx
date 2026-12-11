@@ -87,14 +87,6 @@ export async function Site({ path, children }: { path: PagePath | null; children
               "Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.",
             )}
           </p>
-          <button
-            type="button"
-            id="analytics-preferences"
-            aria-controls="pref-panel"
-            aria-expanded="false"
-          >
-            {copy("Analytics: Off")}
-          </button>
         </div>
         <p>© Luster Finance</p>
       </footer>

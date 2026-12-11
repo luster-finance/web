@@ -3,7 +3,7 @@ import { headers } from "next/headers"
 import type { ReactNode } from "react"
 
 import { productionFrame, validId } from "../analytics/events"
-import { AnalyticsConsent } from "../analytics/screen"
+import { Analytics } from "../analytics/screen"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
 
@@ -57,7 +57,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <a className="skip" href="#content">
           {copy("Skip to content")}
         </a>
-        <AnalyticsConsent />
+        <Analytics />
         {children}
         <noscript>{copy("This demo needs JavaScript.")}</noscript>
       </body>

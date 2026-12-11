@@ -7,14 +7,13 @@ import { designOf, prizeOf } from "../gacha/prizes.ts"
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
 import { displayYen as yen, display, setText } from "../i18n/browser"
-import { asset, designs } from "../inventory/v3.ts"
+import { asset, designs, PACK_NAME } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads, pad2, short, timeElement } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
-import { freeDrawLabel } from "./draw-label"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 
@@ -190,11 +189,11 @@ export function openCoin(
               "div",
               { className: "pack-link" },
               h("img", { src: "/gacha/pack.webp", width: 40, height: 54, alt: "" }),
-              h("b", {}, "Demo Edition"),
+              h("b", {}, PACK_NAME),
               h(
                 "a",
                 { className: "btn btn-primary", href: "/", dataset: { freeDraw: "" } },
-                session().authenticated ? freeDrawLabel() : "Sign in to draw",
+                "Draw now",
               ),
             ),
           ]
@@ -233,9 +232,9 @@ export function openCoin(
                       onDraw()
                     },
                   },
-                  "Draw for a chance",
+                  "Draw now",
                 )
-              : h("a", { className: "btn btn-primary", href: "/" }, "Draw for a chance"),
+              : h("a", { className: "btn btn-primary", href: "/" }, "Draw now"),
           )
         show(tab)
       })

@@ -4,12 +4,12 @@
 
 https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system (`luster-finance/lp`, `docs/DESIGN.md`).
 
-| Page        | What it holds                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`         | **Gacha**: the machine (expected value, drop rates, one draw button, the reveal), the ticket choice (free on Devnet, or ¥500 paid with any Solana token), the prize pool and recent pulls. |
-| `/market`   | Individual coins with indexed pool status and metadata filters.                                                                                                                            |
-| `/coins/NN` | The published coin’s serial, holder, traits and history, with a free draw entry.                                                                                                           |
-| `/profile`  | **Profile**: the signed-in wallet, the Edition V3 coins it holds and the pulls made in this browser.                                                                                       |
+| Page        | What it holds                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`         | **Gacha**: the machine (expected value, drop rates, the per-draw price struck through to 0, one "Draw now" button, the reveal), the prize pool and a ticker of recent pulls. |
+| `/market`   | Individual coins with indexed pool status and metadata filters.                                                                                                              |
+| `/coins/NN` | The published coin’s serial, holder, traits and history, with a free draw entry.                                                                                             |
+| `/profile`  | **Profile**: the signed-in wallet, the Edition V3 coins it holds and the pulls made in this browser.                                                                         |
 
 From the Market prize pool, open `/trade-demo` to list and buy coin #79 as two fictional collectors. The listing and sale history stay in the browser tab. A demo purchase requires no wallet and does not add a coin to Profile.
 
@@ -44,7 +44,7 @@ Both pages are indexable, each with its own title, description, canonical URL an
 
 ## Pay with any Solana token: a yen-priced gacha ticket
 
-**Live demo: https://testnet.luster.finance/?pay=1** (Solana Devnet; on Market choose the ¥500 ticket, then “Pay ¥500 with a token”. The earlier address `/pay` redirects there).
+**Live demo: https://testnet.luster.finance/?pay=1** (Solana Devnet). No control on Market opens the ticket any more (owner decision 2026-12-11: one free draw path); this address and the earlier `/pay`, which redirects here, still do.
 
 Superteam Long Tail · Consumer Apps with CoinGecko data. Built from 2026-12-09 on (branch `feature/lus-35-pay-any-token`).
 

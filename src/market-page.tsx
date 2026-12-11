@@ -5,7 +5,7 @@ import { CoinGrid } from "./coin-grid"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
-import { assets } from "./inventory/v3"
+import { assets, PACK_NAME } from "./inventory/v3"
 
 // Designs, tiers and demo values are fixed, so the whole prize pool is in the first HTML. Only what the chain
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
@@ -34,11 +34,23 @@ export async function MarketPage() {
               />
             </video>
           </div>
-          <h1 id="machine-title">{copy("Demo Edition")}</h1>
+          <h1 id="machine-title">{PACK_NAME}</h1>
           <dl className="gacha-stats">
             <div>
               <dt>{copy("Per draw")}</dt>
-              <dd id="m-price">{copy("Free")}</dd>
+              <dd id="m-price" className="price-cut">
+                {ticket === null ? (
+                  copy("Free")
+                ) : (
+                  <>
+                    <span className="sr-only">
+                      {copy("Regular price")} {price(ticket)}, {copy("now")} {price(0)}
+                    </span>
+                    <s aria-hidden="true">{price(ticket)}</s>
+                    <b aria-hidden="true">{price(0)}</b>
+                  </>
+                )}
+              </dd>
             </div>
             <div>
               <dt>{copy("Left")}</dt>
@@ -46,42 +58,17 @@ export async function MarketPage() {
               <dd className="stock-meter" aria-hidden="true" />
             </div>
             <div>
-              <dt>{copy("Expected")}</dt>
+              {/* The owner's word: "EV" in every language; screen readers hear the full term. */}
+              <dt>
+                <span aria-hidden="true">EV</span>
+                <span className="sr-only">{copy("Expected value")}</span>
+              </dt>
               <dd id="m-ev">—</dd>
             </div>
           </dl>
-          <div className="action-row">
-            {" "}
-            <div id="m-action" className="action">
-              <span className="sk sk-button" />
-              <div className="status" />
-            </div>
-            <button
-              id="m-how"
-              className="fair-button"
-              {...attrs({ "aria-label": "How a draw is decided" })}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                aria-hidden="true"
-              >
-                <path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z" />
-                <path d="m8.5 11.5 2.5 2.5 4.5-5" />
-              </svg>
-            </button>
-          </div>
-          <div className="ticket-choice">
-            <label>
-              <input id="free" type="checkbox" role="switch" defaultChecked />
-              <span className="switch-track" />
-              {copy("Free on Devnet")}
-            </label>
-            <span className="fine">
-              {copy("Ticket")} <b id="ticket-price">{ticket === null ? "—" : price(ticket)}</b>
-            </span>
+          <div id="m-action" className="action">
+            <span className="sk sk-button" />
+            <div className="status" />
           </div>
           <details className="odds">
             <summary {...attrs({ "aria-label": "Drop rates" })}>
@@ -118,23 +105,13 @@ export async function MarketPage() {
               ))}
             </ul>
           </details>
-          <p className="machine-foot">
-            <button type="button" className="link-button" id="m-guide">
-              {copy("How Luster works")}
-            </button>
-
-            <span id="m-fresh" className="fresh" role="status" />
-          </p>
+          <p id="m-fresh" className="machine-foot" role="status" />
         </section>
         <section className="pool" aria-labelledby="pool-title">
           <h2 className="sr-only" id="pool-title">
             {copy("Prize pool")}
           </h2>
           <section className="ticker" {...attrs({ "aria-label": "Recent pulls" })}>
-            <p className="ticker-label">
-              <i aria-hidden="true" />
-              {copy("Recent pulls")}
-            </p>
             <ul id="m-recent" className="pulls">
               {Array.from({ length: 6 }, (_, i) => (
                 <li key={i} className="pull sk" />
@@ -147,9 +124,9 @@ export async function MarketPage() {
       </div>
       <div className="draw-bar" id="draw-bar" hidden>
         <img src="/gacha/pack.webp" width="40" height="54" alt="" />
-        <b>{copy("Demo Edition")}</b>
+        <b>{PACK_NAME}</b>
         <button type="button" className="btn btn-primary" disabled>
-          {copy("Loading…")}
+          {copy("Draw now")}
         </button>
       </div>
     </div>

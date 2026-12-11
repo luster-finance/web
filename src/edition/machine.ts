@@ -5,9 +5,9 @@ import { displayYen as yen } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { ago, h, pad2, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
-import { freeDrawLabel } from "./draw-label"
 
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
+// Loads at once: the box keeps its size and a placeholder until the image arrives, so nothing beside it moves.
 export const thumb = (serial: number, size = 40) =>
   h("img", {
     className: "thumb pending",
@@ -16,7 +16,6 @@ export const thumb = (serial: number, size = 40) =>
     alt: "",
     width: size,
     height: size,
-    loading: "lazy",
   })
 
 export interface RecentDraw {
@@ -24,88 +23,34 @@ export interface RecentDraw {
   serial: number
   blockTime: number | null
 }
-/** The items of the recent-pulls strip. Each one opens its coin. */
-export function recentPulls(draws: RecentDraw[], open: (serial: number) => void, now = Date.now()) {
-  if (!draws.length) return [h("li", { className: "pull-note" }, "No pulls yet. Be the first.")]
-  return draws.map((draw) => {
-    const coin = asset(draw.serial),
-      prize = prizeOf(draw.serial)
-    return h(
-      "li",
-      {},
-      h(
-        "button",
-        { type: "button", className: "pull", onclick: () => open(draw.serial) },
-        thumb(draw.serial, 36),
-        h(
-          "span",
-          { className: "pull-text" },
-          h("b", {}, `${coin.designName} #${pad2(draw.serial)}`),
-          h(
-            "small",
-            {},
-            tierLabel(prize.tier, prize.tierName),
-            draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
-          ),
-        ),
-        h(
-          "span",
-          { className: "pull-value", dataset: { jpy: String(prize.valueJpy) } },
-          yen(prize.valueJpy),
-        ),
-      ),
-    )
-  })
-}
-
-export function fairness(addresses: { program: string; pool: string; collection: string }) {
-  const step = (title: string, text: string) => h("li", {}, h("b", {}, title + " "), text)
-  return [
-    h("h2", {}, "Nobody picks the coin"),
-    h(
-      "ol",
-      { className: "how" },
-      step(
-        "The prizes exist first.",
-        "All 100 coins were minted before any draw. A draw moves one.",
-      ),
-      step(
-        "Your place is fixed first.",
-        "Your request records a receipt and asks ORAO VRF for a random value in one transaction.",
-      ),
-      step("Oracles sign the value.", "Neither you nor Luster can choose it or retry it."),
-      step(
-        "A public rule picks the coin.",
-        "Every coin left is equally likely. This page repeats the calculation and shows whether it matches.",
-      ),
-    ),
-    h(
-      "p",
-      { className: "fine" },
-      "Program ",
-      addressLink(addresses.program),
-      " · Pool ",
-      addressLink(addresses.pool),
-      " · Collection ",
-      addressLink(addresses.collection),
-    ),
-  ]
-}
-
-export type Beat = "sealed" | "randomness" | "handover"
-/** Keep the pack sealed until the receipt identifies the winning coin. */
-export function stage(beat: Beat, text: string) {
+/** One item of the recent-pulls ticker. It opens its coin. */
+export function pullItem(draw: RecentDraw, open: (serial: number) => void, now = Date.now()) {
+  const coin = asset(draw.serial),
+    prize = prizeOf(draw.serial)
   return h(
-    "div",
-    { className: "reveal", dataset: { beat } },
-    h("img", {
-      className: "draw-stage-art",
-      src: "/gacha/pack.webp",
-      alt: "",
-      width: 180,
-      height: 180,
-    }),
-    h("p", { className: "reveal-text", role: "status" }, text),
+    "li",
+    { dataset: { signature: draw.signature } },
+    h(
+      "button",
+      { type: "button", className: "pull", onclick: () => open(draw.serial) },
+      thumb(draw.serial, 36),
+      h(
+        "span",
+        { className: "pull-text" },
+        h("b", {}, `${coin.designName} #${pad2(draw.serial)}`),
+        h(
+          "small",
+          {},
+          tierLabel(prize.tier, prize.tierName),
+          draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
+        ),
+      ),
+      h(
+        "span",
+        { className: "pull-value", dataset: { jpy: String(prize.valueJpy) } },
+        yen(prize.valueJpy),
+      ),
+    ),
   )
 }
 
@@ -181,12 +126,10 @@ export function resultCard(
         { className: "checks" },
         check(v.replayOk, `Selection replayed from ORAO: #${v.replayed ?? "—"}`),
         check(v.ownerOk, `Received by your wallet ${short(v.owner)}`),
-        check(
-          indexed?.slot ? true : null,
-          indexed?.slot
-            ? `Transfer indexed at slot ${indexed.slot.toLocaleString("en-US")}`
-            : "Waiting for the index",
-        ),
+        // Only what is confirmed: no row waits on the index.
+        indexed?.slot
+          ? check(true, `Transfer indexed at slot ${indexed.slot.toLocaleString("en-US")}`)
+          : "",
       ),
 
       h(
@@ -197,21 +140,16 @@ export function resultCard(
         row("Randomness", addressLink(v.randomness), " (ORAO VRF)"),
         row("Request", v.requestSig ? txLink(v.requestSig) : "—"),
         row("Transfer", v.settleSig ? txLink(v.settleSig) : "settled by another wallet"),
-        row(
-          "Pool",
-          v.poolBefore ? `${v.poolBefore} before → ${poolNow ?? "…"} now` : `${poolNow ?? "…"} now`,
-        ),
+        indexed?.slot && poolNow !== null
+          ? row("Pool", v.poolBefore ? `${v.poolBefore} before → ${poolNow} now` : `${poolNow} now`)
+          : "",
       ),
     ),
     again &&
       h(
         "p",
         { className: "actions" },
-        h(
-          "button",
-          { type: "button", className: "btn btn-primary", onclick: again },
-          freeDrawLabel(true),
-        ),
+        h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Draw again"),
         h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
       ),
   )

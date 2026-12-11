@@ -1,16 +1,10 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
   Filters: ["絞り込み", "筛选", "필터"],
-  "Free on Devnet": ["Devnetで無料", "Devnet 免费", "Devnet 무료"],
   "0.01 SOL to draw": [
     "抽選に必要な残高は0.01 SOLです",
     "抽取需要 0.01 SOL",
     "뽑기에 0.01 SOL이 필요합니다",
-  ],
-  "Add your own SOL, then draw. Randomness picks your coin.": [
-    "自分のSOLを入金して引きましょう。当たるコインは乱数で決まります。",
-    "存入自己的 SOL，然后抽取。随机数决定你获得哪枚硬币。",
-    "자신의 SOL을 입금한 후 뽑으세요. 받을 코인은 무작위로 정해집니다.",
   ],
   "You received {1} in this draw.": [
     "この抽選で{1}を受け取りました。",
@@ -32,24 +26,18 @@ const messages = {
     "已记录转移的时隙 {1}",
     "이전 기록 슬롯 {1}",
   ],
-  "Last indexed odds: {1}": ["前回取得時の確率 {1}", "上次索引概率 {1}", "마지막 집계 확률 {1}"],
   "Draw odds: {1}": ["当選確率 {1}", "抽取概率 {1}", "당첨 확률 {1}"],
-  "Pick a pack.": ["パックを選びましょう。", "选择一个卡包。", "팩을 고르세요."],
-  Step: ["ステップ", "步骤", "단계"],
   "{1} of 100 coins left": ["残り{1}/100枚", "剩余 {1}/100 枚", "남은 코인 {1}/100개"],
-  "Draw again · Free": ["もう一度引く · 無料", "再抽一次 · 免费", "다시 뽑기 · 무료"],
-  "Draw one coin · Free": ["1枚引く · 無料", "抽取一枚 · 免费", "코인 뽑기 · 무료"],
   "{1} arrived": ["{1}の着金を確認しました", "已到账 {1}", "{1} 입금 확인"],
 
   Draw: ["引く", "抽取", "뽑기"],
-  Expected: ["期待値", "期望值", "기댓값"],
+  "Expected value": ["期待値", "期望值", "기댓값"],
   Sort: ["並び替え", "排序", "정렬"],
   "Highest demo value": ["参考額が高い順", "参考价值从高到低", "참고 가치 높은 순"],
   "Lowest demo value": ["参考額が低い順", "参考价值从低到高", "참고 가치 낮은 순"],
   "Coin number": ["個体番号順", "硬币编号", "코인 번호순"],
   "Per draw": ["1回あたり", "每次抽取", "1회당"],
   Left: ["残り", "剩余", "남은 수량"],
-  "Demo Edition": ["デモエディション", "演示版", "데모 에디션"],
   "All coins": ["すべて", "全部", "전체"],
   "In gacha": ["ガチャ内", "奖池中", "뽑기 풀"],
   "Devnet fees only": ["Devnet手数料のみ", "仅需 Devnet 手续费", "Devnet 수수료만"],
@@ -61,7 +49,6 @@ const messages = {
   Gacha: ["ガチャ", "扭蛋", "뽑기"],
   Menu: ["メニュー", "菜单", "메뉴"],
   "Add SOL": ["SOLを入金", "存入 SOL", "SOL 입금"],
-  "Add SOL to draw": ["SOLを入金して引く", "存入 SOL 后抽取", "SOL 입금 후 뽑기"],
   "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
   "Select and copy the address": [
     "アドレスを選択してコピー",
@@ -75,21 +62,10 @@ const messages = {
     "잔액을 다시 확인하는 중…",
   ],
   "Ready to draw": ["抽選できます", "可以抽取了", "뽑을 수 있습니다"],
-  "How Luster works": ["はじめての方へ", "新手指南", "이용 안내"],
-  "Explore the coins in Demo Edition.": [
-    "デモエディションのコインを見てみましょう。",
-    "浏览演示版的硬币。",
-    "데모 에디션 코인을 살펴보세요.",
-  ],
   "Onchain randomness picks your coin.": [
     "どのコインが当たるかはオンチェーンの乱数で決まります。",
     "链上随机数决定你抽到的硬币。",
     "온체인 난수로 코인이 결정됩니다.",
-  ],
-  "Your coin arrives in your wallet.": [
-    "当たったコインは自分のウォレットに届きます。",
-    "抽到的硬币会转入你的钱包。",
-    "뽑은 코인은 내 지갑으로 전송됩니다.",
   ],
   "Show result": ["結果を見る", "查看结果", "결과 보기"],
   "Open your pack": ["パック開封", "打开卡包", "팩 개봉"],
@@ -98,10 +74,10 @@ const messages = {
     "市场 · Luster Devnet",
     "마켓 · Luster Devnet",
   ],
-  "Browse individual Demo Edition coins and their pool status.": [
-    "デモエディションのコインと抽選状況を1枚ずつ確認できます。",
-    "逐枚查看演示版硬币及其奖池状态。",
-    "데모 에디션 코인과 뽑기 풀 상태를 확인하세요.",
+  "Browse each coin in the Luster Coin Pack and its pool status.": [
+    "Luster Coin Pack のコインと抽選状況を1枚ずつ確認できます。",
+    "逐枚查看 Luster Coin Pack 的硬币及其奖池状态。",
+    "Luster Coin Pack의 코인과 뽑기 풀 상태를 하나씩 확인하세요.",
   ],
 
   "Try a demo trade": ["デモで売買する", "体验模拟交易", "모의 거래 체험"],
@@ -178,11 +154,6 @@ const messages = {
     "価格推移（{1}）。最新 {2}、最安 {3}、最高 {4}、ガチャ参考額 {5}。",
     "价格走势（{1}）：最新 {2}，最低 {3}，最高 {4}，扭蛋参考价 {5}。",
     "가격 추이({1}). 최근 {2}, 최저 {3}, 최고 {4}, 뽑기 참고가 {5}.",
-  ],
-  "Index delayed, read {1}": [
-    "更新が遅れています（{1}の情報）",
-    "索引延迟，读取于{1}",
-    "색인 지연 · {1} 조회",
   ],
   "Pool unavailable": ["残り枚数を確認できません", "奖池不可用", "풀 확인 불가"],
   "Paid stock {1} of {2}": [
@@ -399,7 +370,6 @@ const messages = {
   "{1}s ago": ["{1}秒前", "{1} 秒前", "{1}초 전"],
   "{1} min ago": ["{1}分前", "{1} 分钟前", "{1}분 전"],
   "{1} h ago": ["{1}時間前", "{1} 小时前", "{1}시간 전"],
-  "Updated {1}": ["更新 {1}", "更新于 {1}", "업데이트 {1}"],
   "One {1} ticket costs": [
     "チケット1枚（{1}）の支払額",
     "一张 {1} 抽奖券需支付",
@@ -423,48 +393,6 @@ const messages = {
   Today: ["今日", "今天", "오늘"],
   Selection: ["抽選方法", "抽取方式", "추첨 방식"],
   "ORAO VRF, replayable": ["ORAO VRF で検証可能", "可重放验证 ORAO VRF", "ORAO VRF 재검증 가능"],
-  "Nobody picks the coin": [
-    "当たるコインはどう決まる？",
-    "抽取结果由程序决定",
-    "코인은 자동으로 결정됩니다",
-  ],
-  "The prizes exist first.": [
-    "景品は発行済みです。",
-    "奖品已提前铸造。",
-    "경품은 미리 발행됩니다.",
-  ],
-  "All 100 coins were minted before any draw. A draw moves one.": [
-    "100枚のコインはすべて抽選前に発行され、当たった1枚がウォレットに届きます。",
-    "100 枚硬币均已预铸，每次抽取转移一枚。",
-    "코인 100개가 미리 발행되며 추첨마다 한 개가 전송됩니다.",
-  ],
-  "Your place is fixed first.": ["順番を記録します。", "先确定顺序。", "순서를 먼저 기록합니다."],
-  "Your request records a receipt and asks ORAO VRF for a random value in one transaction.": [
-    "1回の取引で受付を記録し、ORAO VRF に乱数を要求します。",
-    "一笔交易同时记录凭证并向 ORAO VRF 请求随机数。",
-    "한 거래에서 접수증을 기록하고 ORAO VRF에 난수를 요청합니다.",
-  ],
-  "Oracles sign the value.": [
-    "オラクルが乱数に署名します。",
-    "预言机签署随机值。",
-    "오라클이 난수에 서명합니다.",
-  ],
-  "Neither you nor Luster can choose it or retry it.": [
-    "利用者も Luster も乱数の選択や引き直しはできません。",
-    "你和 Luster 均无法选择或重抽该随机数。",
-    "사용자와 Luster 모두 난수를 선택하거나 다시 뽑을 수 없습니다.",
-  ],
-  "A public rule picks the coin.": [
-    "公開ルールに従って抽選します。",
-    "按公开规则抽取硬币。",
-    "공개 규칙으로 추첨합니다.",
-  ],
-  "Every coin left is equally likely. This page repeats the calculation and shows whether it matches.":
-    [
-      "残りの各コインは同じ確率で選ばれます。画面で再計算し、結果の一致を確認します。",
-      "奖池中每枚硬币概率相同。此页面重新计算并验证结果。",
-      "남은 코인의 확률은 같습니다. 이 페이지에서 다시 계산해 결과가 일치하는지 확인합니다.",
-    ],
   "Your paid draws": ["有料抽選の履歴", "付费抽取记录", "유료 추첨 기록"],
   "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.":
     [
@@ -475,6 +403,9 @@ const messages = {
   "All coins drawn": ["抽選終了", "已抽完", "추첨 종료"],
   "Continue this draw": ["抽選を続ける", "继续抽取", "추첨 계속"],
   "Retry the same draw": ["抽選を再開", "重试本次抽取", "추첨 재시도"],
+  "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
+  "Regular price": ["通常価格", "原价", "정가"],
+  now: ["現在", "现价", "현재"],
   "Draw again": ["もう一度引く", "再次抽取", "다시 뽑기"],
   "No payment was made.": ["支払いは行われていません。", "未发生付款。", "결제되지 않았습니다."],
   "Quote again": ["見積もりを更新", "重新报价", "다시 견적"],
@@ -565,51 +496,19 @@ const messages = {
   Transferred: ["移転済み", "已转移", "전송됨"],
   "Proof unavailable": ["証明を取得できません", "证明暂不可用", "증명 확인 불가"],
   Transaction: ["取引", "交易", "거래"],
-  "Waiting for the index": ["反映待ち", "等待索引", "색인 대기"],
   "Wallet to use": ["使用するウォレット", "选择钱包", "사용할 지갑"],
   "( opens in a new tab )": ["（新規タブ）", "（新标签页）", "(새 탭)"],
   "(opens in a new tab)": ["（新しいタブで開く）", "（在新标签页中打开）", "(새 탭에서 열기)"],
   Market: ["マーケット", "市场", "마켓"],
   Profile: ["マイページ", "个人主页", "프로필"],
   Language: ["言語", "语言", "언어"],
-  Currency: ["通貨", "货币", "통화"],
-  Settings: ["設定", "设置", "설정"],
-  Analytics: ["計測", "统计", "이용 통계"],
-  "Share usage data (pages viewed and buttons tapped) with Google Analytics to help improve Luster. Nothing is sent until you turn it on. Sign-in, wallets and trading work either way.":
-    [
-      "見たページと押したボタンを Google アナリティクスに送り、Luster の改善に使います。オンにするまでは何も送りません。ログイン・ウォレット・取引は、どちらでも使えます。",
-      "将浏览的页面和点击的按钮发送到 Google Analytics，用于改进 Luster。开启之前不会发送任何数据。登录、钱包和交易不受影响。",
-      "본 페이지와 누른 버튼을 Google 애널리틱스로 보내 Luster 개선에 사용합니다. 켜기 전에는 아무것도 보내지 않습니다. 로그인, 지갑, 거래는 설정과 관계없이 사용할 수 있습니다.",
-    ],
-  Off: ["オフ", "关", "끄기"],
-  On: ["オン", "开", "켜기"],
-  "Analytics on.": ["計測をオンにしました。", "已开启统计。", "이용 통계를 켰습니다."],
-  "Analytics off. Nothing more is sent.": [
-    "計測をオフにしました。これ以降は送りません。",
-    "已关闭统计，之后不再发送。",
-    "이용 통계를 껐습니다. 이후로는 보내지 않습니다.",
-  ],
-  "Analytics: Off": ["計測：オフ", "统计：关", "이용 통계: 꺼짐"],
-  "Analytics: On": ["計測：オン", "统计：开", "이용 통계: 켜짐"],
-  "Could not save your choice. Analytics is off.": [
-    "設定を保存できませんでした。計測はオフです。",
-    "未能保存设置。统计已关闭。",
-    "설정을 저장하지 못했습니다. 이용 통계가 꺼져 있습니다.",
-  ],
-  "Exchange rates unavailable. Prices shown in JPY.": [
-    "レートを取得できないため円で表示します。",
-    "汇率暂不可用，以日元显示。",
-    "환율을 불러올 수 없어 엔화로 표시합니다.",
-  ],
   "Recent pulls": ["最近の抽選", "最近抽取", "최근 추첨"],
   "Coin gacha": ["コインガチャ", "硬币扭蛋", "코인 뽑기"],
   "expected per draw": ["1回あたりの期待値", "每次抽取期望值", "추첨당 기대 가치"],
-  Ticket: ["チケット", "抽奖券", "티켓"],
   Free: ["無料", "免费", "무료"],
   "Devnet test SOL": ["Devnet テスト SOL", "Devnet 测试 SOL", "Devnet 테스트 SOL"],
   "Any Solana token": ["Solana トークン", "任意 Solana 代币", "Solana 토큰"],
   "Drop rates": ["排出率", "抽取概率", "획득 확률"],
-  "How a draw is decided": ["抽選のしくみ", "抽取规则", "추첨 방식"],
   "Prize pool": ["景品一覧", "奖池", "경품 목록"],
   "Prize values are for demo purposes": [
     "表示額はデモ用の参考価格です",
@@ -667,7 +566,6 @@ const messages = {
   "Your profile": ["プロフィール", "个人主页", "내 프로필"],
   "Sign in": ["ログイン", "登录", "로그인"],
   "Sign out": ["ログアウト", "退出", "로그아웃"],
-  "Sign in to draw": ["ログインして引く", "登录后抽取", "로그인 후 뽑기"],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",
     "登录查看你的硬币",
@@ -685,7 +583,6 @@ const messages = {
     "이메일 또는 Solana 지갑으로 로그인하세요.",
   ],
   "Not set": ["未設定", "未设置", "미설정"],
-  "Pool not read yet": ["残り枚数は未確認です", "正在读取奖池", "풀 확인 중"],
   "Recent pulls unavailable.": [
     "抽選履歴を取得できません",
     "暂时无法获取抽取记录",
@@ -703,7 +600,6 @@ const messages = {
   ],
   "Draw a coin": ["コインを引く", "抽取硬币", "코인 뽑기"],
   "Draw one coin": ["コインを引く", "抽取硬币", "코인 뽑기"],
-  "Draw for a chance": ["ガチャを引く", "参与抽取", "추첨하기"],
   "Buy now": ["購入", "购买", "구매"],
   "Make offer": ["オファー", "报价", "제안하기"],
   "List for sale": ["出品する", "出售", "판매하기"],
@@ -732,7 +628,6 @@ const messages = {
     "뽑기 참고가 · 판매 기록 없음",
   ],
   "Trading opens soon": ["取引は準備中です", "交易即将开放", "거래 준비 중"],
-  "Not indexed yet": ["記録を取得中", "尚未编入索引", "기록 확인 중"],
   Issued: ["発行済み", "已发行", "발행됨"],
   Metal: ["金属", "材质", "금속"],
   Period: ["時代", "时期", "시대"],
@@ -812,12 +707,11 @@ const messages = {
     "在 Solana Devnet 上查看你的 Luster 硬币、抽取记录和钱包。",
     "Solana Devnet에서 보유한 Luster 코인, 추첨 기록, 지갑을 확인하세요.",
   ],
-  "Draw one of 100 pre-minted fictional coins on Solana Devnet. Free with test SOL, or pay a ¥500 ticket with any Solana token at the live CoinGecko rate.":
-    [
-      "Solana Devnet 上で発行済みの架空のコイン100枚から1枚を抽選。テスト SOL の無料抽選と、CoinGecko レートで Solana トークン払いができる500円チケットがあります。",
-      "在 Solana Devnet 上抽取 100 枚预铸虚构硬币中的一枚。可用测试 SOL 免费抽取，也可按 CoinGecko 实时汇率用 Solana 代币购买 500 日元的抽奖券。",
-      "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 뽑으세요. 테스트 SOL 무료 추첨 또는 CoinGecko 환율을 적용한 Solana 토큰으로 500엔 티켓을 이용할 수 있습니다.",
-    ],
+  "Draw one of 100 pre-minted fictional coins on Solana Devnet, free with test SOL.": [
+    "Solana Devnet 上で発行済みの架空のコイン100枚から1枚を、テスト SOL で無料で抽選できます。",
+    "在 Solana Devnet 上用测试 SOL 免费抽取 100 枚预铸虚构硬币中的一枚。",
+    "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 무료로 뽑으세요.",
+  ],
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 

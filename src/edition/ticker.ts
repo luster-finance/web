@@ -1,0 +1,127 @@
+import { h } from "../ui"
+import type { RecentDraw } from "./machine"
+
+const speed = 40 // px per second
+const distance = 1_000_000 // px; the track is pulled back each time an item leaves, so this is never reached
+
+/**
+ * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
+ * endless stream that cycles through the pulls. Cards are as wide as their text. When cards have left on the
+ * left, they are removed and the animation is moved back by their width in the same task, so nothing jumps; more
+ * pulls are appended on the right. Only the track's transform is animated (on the compositor). A new pull becomes
+ * the next card to enter. Hover or keyboard focus pauses it. With reduced motion the pulls are a still row that
+ * scrolls by hand.
+ */
+export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLElement) {
+  const view = track.parentElement!
+  const still = matchMedia("(prefers-reduced-motion: reduce)")
+  let pulls: RecentDraw[] = []
+  let next = 0
+  let animation: Animation | null = null
+  let hovered = false,
+    focused = false
+
+  // A pull repeated in the stream still opens its coin on a click or tap, but assistive technology and the Tab
+  // key meet each pull once.
+  const mark = () => {
+    const seen = new Set<string>()
+    for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
+      const repeat = seen.has(li.dataset.signature!)
+      seen.add(li.dataset.signature!)
+      // aria-hidden="" does not hide in Chromium; only "true" does.
+      if (repeat) li.setAttribute("aria-hidden", "true")
+      else li.removeAttribute("aria-hidden")
+      li.querySelector("button")!.tabIndex = repeat ? -1 : 0
+    }
+  }
+  const append = () => track.append(item(pulls[next++ % pulls.length]))
+  // Keeps more than one view of cards queued past the right edge.
+  const fill = () => {
+    while (track.offsetWidth < view.clientWidth * 2 + 400 && track.children.length < 64) append()
+    mark()
+  }
+  const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
+  const recycle = () => {
+    if (!animation) return
+    const time = Number(animation.currentTime ?? 0)
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0
+    let shift = 0
+    const gone: Element[] = []
+    for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
+      const width = li.offsetWidth + gap
+      if ((time / 1000) * speed - shift < width) break
+      shift += width
+      gone.push(li)
+    }
+    if (!gone.length) return
+    for (const li of gone) li.remove()
+    animation.currentTime = time - (shift / speed) * 1000
+    fill()
+  }
+  const stop = () => {
+    animation?.cancel()
+    animation = null
+    delete view.dataset.mode
+  }
+  const start = () => {
+    track.replaceChildren()
+    next = 0
+    fill()
+    animation = track.animate(
+      [{ transform: "translateX(0)" }, { transform: `translateX(${-distance}px)` }],
+      { duration: (distance / speed) * 1000, easing: "linear" },
+    )
+    view.dataset.mode = "run"
+    sync()
+  }
+
+  // A row taken out of the page (a new page, or the error page replacing this one) stops for good.
+  const live = () => {
+    if (track.isConnected) return true
+    clearInterval(timer)
+    resize.disconnect()
+    stop()
+    return false
+  }
+  const timer = setInterval(() => live() && recycle(), 1000)
+  const resize = new ResizeObserver(() => live() && animation && fill())
+  resize.observe(view)
+  view.addEventListener("pointerenter", (event) => {
+    hovered = event.pointerType === "mouse"
+    sync()
+  })
+  view.addEventListener("pointerleave", () => {
+    hovered = false
+    sync()
+  })
+  view.addEventListener("focusin", () => {
+    focused = true
+    sync()
+  })
+  view.addEventListener("focusout", (event) => {
+    focused = view.contains(event.relatedTarget as Node | null)
+    sync()
+  })
+  still.addEventListener("change", () => show(pulls))
+
+  /** Shows the latest pulls. While the row runs, new ones join it as the next to enter. */
+  function show(latest: RecentDraw[]) {
+    const known = new Set(pulls.map((pull) => pull.signature))
+    const joined = latest.some((pull) => !known.has(pull.signature))
+    pulls = latest
+    if (!pulls.length) return note("No pulls yet. Be the first.")
+    if (still.matches) {
+      stop()
+      track.replaceChildren(...pulls.map(item))
+      view.dataset.mode = "still"
+    } else if (!animation) start()
+    else if (joined) next = 0
+  }
+  /** A message in place of the row. A failed refresh keeps the pulls already shown. */
+  function note(text: string) {
+    if (pulls.length) return
+    stop()
+    track.replaceChildren(h("li", { className: "pull-note" }, text))
+  }
+  return { show, note }
+}

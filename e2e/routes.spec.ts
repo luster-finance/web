@@ -254,6 +254,14 @@ test("a restored draw records the recipient even after the coin changes hands", 
   await page.getByRole("button", { name: "Details", exact: true }).click()
   await page.locator(".result-card .proof summary").click()
   await expect(page.locator(".result-card .checks")).toContainText("Received by your wallet")
+  await page
+    .getByRole("dialog", { name: "Your coin" })
+    .getByRole("button", { name: "Close" })
+    .click()
+  await page.getByRole("button", { name: "Details", exact: true }).click()
+  await expect(page.getByRole("dialog", { name: "Your coin" }).getByRole("heading")).toHaveText(
+    recordedDraw.name,
+  )
   await page.goto("/coins/10?lang=en")
   await page.getByRole("tab", { name: "Proof" }).click()
   await expect(page.getByRole("tabpanel").locator("a").first()).toHaveAttribute(

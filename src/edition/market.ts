@@ -823,7 +823,9 @@ export default async function market() {
       render()
       drawAction()
     })
-    if (resultSheet?.body.querySelector(".result-card")) {
+    if (resultSheet?.dialog.open && resultSheet.body.querySelector(".result-card")) {
+      const proof = card.querySelector<HTMLDetailsElement>("details.proof")
+      if (proof && resultSheet.body.querySelector("details.proof[open]")) proof.open = true
       resultSheet.body.replaceChildren(card)
     } else {
       resultSheet?.close()

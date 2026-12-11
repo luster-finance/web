@@ -5,6 +5,7 @@ import type { Session } from "../../src/privy"
 import { fixtureWallet, pool, sample } from "./data"
 
 const wallet = { address: fixtureWallet, label: "Simulated wallet" }
+const secondWallet = { ...wallet, address: "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN" }
 const listeners = new Set<(s: Session) => void>()
 let current: Session = {
   ready: true,
@@ -15,12 +16,12 @@ let current: Session = {
   error: null,
 }
 export const session = () => current
-function connected(active: boolean) {
+function connected(active: boolean, account = wallet) {
   current = {
     ...current,
     authenticated: active,
-    wallet: active ? wallet : null,
-    wallets: active ? [wallet] : [],
+    wallet: active ? account : null,
+    wallets: active ? [account] : [],
   }
   for (const fn of listeners) fn(current)
 }
@@ -46,6 +47,10 @@ export function setReviewBalance(value: number) {
 }
 export function mountPrivy() {
   const state = new URLSearchParams(location.search).get("review")
+  if (state === "result")
+    document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
+      once: true,
+    })
   setReviewBalance(
     ["empty", "deposit", "arrival"].includes(state ?? "")
       ? 0

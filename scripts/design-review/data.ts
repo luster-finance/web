@@ -1,9 +1,22 @@
 // Isolated UI fixtures. Vite includes this module only in design-review builds.
 import { recordedDraw } from "../../src/gacha/recorded-draw"
-import { assets } from "../../src/inventory/v3"
+import { asset, assets } from "../../src/inventory/v3"
 
 export const fixtureWallet = "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx"
 export const sample = { ...recordedDraw, owner: fixtureWallet, poolBefore: 100 }
+export const alternateSample = {
+  ...sample,
+  serial: 62,
+  name: asset(62).name,
+  replayed: 62,
+  asset: "5842jNQd5C7pWXFxcDu3kQ5XtgqH5st25tf2ZBjYaKg8",
+  receipt: "5ByKsfsdfVR3ecWU3XDy3GrJ8r3UkwZqeJKgcZn9Kezq",
+  randomness: "5Ftd1yLeFniGnhkyUpYtL9d4P1FgS1FfChzLfwpk4zKY",
+  requestSig: undefined,
+  settleSig: null,
+  sequence: 1,
+  indexed: { ...sample.indexed, to: fixtureWallet },
+}
 export const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
 export const available = assets.map((c) => c.serial).filter((n) => n !== sample.serial)
 // Three settled draws for the recent-pulls ticker, few enough that it repeats them to fill the row. Built per
@@ -24,6 +37,7 @@ export const states = [
   ["抽選承認 / Approval", "/?review=approval"],
   ["開封前 / Sealed", "/?review=sealed"],
   ["開封動画 / Opening", "/?review=opening"],
+  ["別の当選結果 / Second winner", "/?review=opening-alt"],
   ["受領・Draw again / Result", "/?review=result"],
   ["Profileの履歴 / History", "/profile?review=history"],
   ["長い残高 / Long balance", "/?review=long"],

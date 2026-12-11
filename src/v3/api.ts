@@ -85,9 +85,7 @@ export function freshness(index: IndexStatus) {
     ? ` · history ${index.backlog} transaction${index.backlog === 1 ? "" : "s"} behind`
     : ""
   const scan = index.scanning ? " · reading older history" : ""
-  const history = index.historyError
-    ? ` · history paused (${reason(index.historyError)}); owners are current`
-    : ""
+  const history = index.historyError ? ` · history paused (${reason(index.historyError)})` : ""
   const error =
     index.lastError && (index.lastErrorAt ?? 0) > index.indexedAt
       ? ` · last run failed (${reason(index.lastError)})`

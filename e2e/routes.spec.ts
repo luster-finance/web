@@ -203,6 +203,47 @@ test("coin detail keeps its first painted geometry through script and image load
   }
 })
 
+test("coin detail displays its decoded image when the optional reveal script fails", async ({
+  page,
+  baseURL,
+}) => {
+  const revealFailed = Promise.withResolvers<void>()
+  const photo = Promise.withResolvers<void>()
+  await page.route(
+    (url) =>
+      url.origin === new URL(baseURL!).origin &&
+      /^\/_next\/static\/workers\/[^/]+\.js$/.test(url.pathname),
+    async (route) => {
+      await route.abort()
+      revealFailed.resolve()
+    },
+  )
+  await page.route(
+    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
+    async (route) => {
+      await photo.promise
+      await route.continue()
+    },
+  )
+  try {
+    await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
+    await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
+    await revealFailed.promise
+    const first = await coinGeometry(page, "#coin-page")
+    photo.resolve()
+    const image = page.getByRole("img", { name: /Theron Owl, illustrative photo/ })
+    const decodedWidth = await image.evaluate(async (node: HTMLImageElement) => {
+      await node.decode()
+      return node.naturalWidth
+    })
+    expect(decodedWidth).toBeGreaterThan(0)
+    await expect(image).toHaveCSS("opacity", "1", { timeout: 2000 })
+    expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    photo.resolve()
+  }
+})
+
 test("coin detail sheet keeps its geometry through ownership and a failed image", async ({
   page,
 }) => {

@@ -10,7 +10,7 @@ import { displayYen as yen, display, setText } from "../i18n/browser"
 import { asset, coinDisplayName, PACK_NAME } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
-import { h, loads, pad2, short, timeElement } from "../ui.ts"
+import { h, loads, short, timeElement } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
@@ -97,7 +97,7 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
               "Metadata",
               a
                 ? a.uri
-                  ? h("a", { className: "ext", href: a.uri }, `${pad2(serial)}.json`)
+                  ? h("a", { className: "ext", href: a.uri }, "View metadata")
                   : "—"
                 : sk("00.json"),
             ),

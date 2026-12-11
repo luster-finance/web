@@ -1,0 +1,25 @@
+## head 601287e02e1ff194b32996f020232afd9b950310
+## check
+ 94 pass
+ 0 fail
+{"ok":true,"build":"clean-head","builtSha":"601287e02e1ff194b32996f020232afd9b950310"}
+## routes + preferences + controls, both engines
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-53-58-645Z","evidenceKept":true}
+{"ok":true,"build":"clean-head","builtSha":"601287e02e1ff194b32996f020232afd9b950310"}
+## (routes|preferences|controls).spec.ts, both engines
+  ✘  78 [mobile-webkit] › e2e/routes.spec.ts:805:5 › / loads without layout shift on a phone (180ms)
+  ✘  79 [mobile-webkit] › e2e/routes.spec.ts:805:5 › /profile loads without layout shift on a phone (415ms)
+  ✘  80 [mobile-webkit] › e2e/routes.spec.ts:805:5 › /?coin=62 loads without layout shift on a phone (397ms)
+  ✘  81 [mobile-webkit] › e2e/routes.spec.ts:805:5 › / loads without layout shift on a desktop (434ms)
+  ✘  82 [mobile-webkit] › e2e/routes.spec.ts:805:5 › /profile loads without layout shift on a desktop (463ms)
+  ✘  83 [mobile-webkit] › e2e/routes.spec.ts:805:5 › /?coin=62 loads without layout shift on a desktop (460ms)
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/preferences-the-coin-sheet-8b65f-e-gutters-in-every-language-mobile-webkit/test-failed-1.png
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/routes--loads-without-layout-shift-on-a-phone-mobile-webkit/test-failed-1.png
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/routes--profile-loads-without-layout-shift-on-a-phone-mobile-webkit/test-failed-1.png
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/routes--coin-62-loads-without-layout-shift-on-a-phone-mobile-webkit/test-failed-1.png
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/routes--loads-without-layout-shift-on-a-desktop-mobile-webkit/test-failed-1.png
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/routes--profile-loads-without-layout-shift-on-a-desktop-mobile-webkit/test-failed-1.png
+    shots/verify-luster-web/2026-12-11T14-54-08-057Z/drive/suite-both/results/routes--coin-62-loads-without-layout-shift-on-a-desktop-mobile-webkit/test-failed-1.png
+  7 failed
+  77 passed (2.6m)
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-54-08-057Z","evidenceKept":true}

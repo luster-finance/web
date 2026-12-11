@@ -1,0 +1,20 @@
+## head 4530c20da87a48036f9eae6844aeced8e68d96fb
+## check
+ 94 pass
+ 0 fail
+## up
+{"ready":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z","build":{"provenance":"clean-head","sha":"4530c20da87a48036f9eae6844aeced8e68d96fb","changed":[]}}
+## doctor
+{"ok":true,"checks":{"processAlive":true,"portOwnedByRun":true,"builtFromHead":true,"build":"clean-head","builtSha":"4530c20da87a48036f9eae6844aeced8e68d96fb","head":"4530c20da87a48036f9eae6844aeced8e68d96fb","page":200,"edition":"V3"}}
+## drive
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (1.7s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (2.0s)
+  2 passed (5.2s)
+## look
+{"shot":"top-lang-en-1440.png","finalUrl":"http://127.0.0.1:5180/?lang=en","sameOrigin":true,"console":[],"pageErrors":[],"bad":[]}
+{"shot":"top-lang-en-390.png","finalUrl":"http://127.0.0.1:5180/?lang=en","sameOrigin":true,"console":[],"pageErrors":[],"bad":[]}
+## down
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z","evidenceKept":true}
+## leftovers
+ls: .local/verify-luster-web: No such file or directory
+       0

@@ -10,7 +10,7 @@
       "--trace",
       "on",
       "--output",
-      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results",
       "--reporter",
       "list,json",
       "-g",
@@ -33,7 +33,7 @@
     "preserveOutput": "always",
     "projects": [
       {
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -49,7 +49,7 @@
         "timeout": 120000
       },
       {
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -69,7 +69,7 @@
       {
         "grep": {},
         "grepInvert": null,
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -82,7 +82,7 @@
         "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
         "timeout": 120000,
         "use": {
-          "baseURL": "https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev",
+          "baseURL": "https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev",
           "screenshot": "on",
           "trace": "on",
           "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
@@ -106,7 +106,7 @@
       {
         "grep": {},
         "grepInvert": null,
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -119,7 +119,7 @@
         "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
         "timeout": 120000,
         "use": {
-          "baseURL": "https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev",
+          "baseURL": "https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev",
           "screenshot": "on",
           "trace": "on",
           "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
@@ -185,23 +185,23 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 3568,
+                  "duration": 2399,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T14:20:35.003Z",
+                  "startTime": "2026-12-11T14:58:45.544Z",
                   "annotations": [],
                   "attachments": [
                     {
                       "name": "screenshot",
                       "contentType": "image/png",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-finished-1.png"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-finished-1.png"
                     },
                     {
                       "name": "trace",
                       "contentType": "application/zip",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/trace.zip"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/trace.zip"
                     }
                   ]
                 }
@@ -219,23 +219,23 @@
                   "workerIndex": 1,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 3038,
+                  "duration": 2670,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T14:20:39.089Z",
+                  "startTime": "2026-12-11T14:58:48.521Z",
                   "annotations": [],
                   "attachments": [
                     {
                       "name": "screenshot",
                       "contentType": "image/png",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-finished-1.png"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-finished-1.png"
                     },
                     {
                       "name": "trace",
                       "contentType": "application/zip",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/trace.zip"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-253322d7-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/trace.zip"
                     }
                   ]
                 }
@@ -253,8 +253,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-11T14:20:34.577Z",
-    "duration": 7869.321,
+    "startTime": "2026-12-11T14:58:45.170Z",
+    "duration": 6362.482,
     "expected": 2,
     "skipped": 0,
     "unexpected": 0,

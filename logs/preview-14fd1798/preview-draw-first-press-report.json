@@ -1,0 +1,263 @@
+{
+  "config": {
+    "argv": [
+      "/Users/asumayamada/.local/share/mise/installs/node/26.15.0/bin/node",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/node_modules/.bin/playwright",
+      "test",
+      "routes.spec.ts",
+      "--config",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/.local/verify-luster-web/playwright.config.ts",
+      "--trace",
+      "on",
+      "--output",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+      "--reporter",
+      "list,json",
+      "-g",
+      "signed out, an inventory response during a press keeps Draw now opening Privy"
+    ],
+    "configFile": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/.local/verify-luster-web/playwright.config.ts",
+    "rootDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop-chromium",
+        "name": "desktop-chromium",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "mobile-webkit",
+        "name": "mobile-webkit",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "desktop-chromium",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "snapshotDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev",
+          "screenshot": "on",
+          "trace": "on",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1440,
+            "height": 1000
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "desktop-chromium"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "mobile-webkit",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "snapshotDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev",
+          "screenshot": "on",
+          "trace": "on",
+          "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "screen": {
+            "width": 390,
+            "height": 844
+          },
+          "deviceScaleFactor": 3,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "webkit"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "mobile-webkit"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "routes.spec.ts",
+      "file": "routes.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "signed out, an inventory response during a press keeps Draw now opening Privy",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop-chromium",
+              "projectName": "desktop-chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3568,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-11T14:20:35.003Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-finished-1.png"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile-webkit",
+              "projectName": "mobile-webkit",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3038,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-11T14:20:39.089Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-finished-1.png"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/preview-14fd1798-luster-lus69-preview/drive/preview-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "598fdabf36083b33787e-768b34d74438ceab1ffb",
+          "file": "routes.spec.ts",
+          "line": 153,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-11T14:20:34.577Z",
+    "duration": 7869.321,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,32 +1,42 @@
 ## version
-{"tag":"4530c20da87a48036f9eae6844aeced8e68d96fb","bindings":["ASSETS:assets","CLIENT_ERROR_MAPS:luster-client-sourcemaps","COINGECKO_PLAN:demo","INDEX_DB:4b126d44-b1b2-4286-87f5-d2681b5293e3","MARKETPLACE_ENABLED:false","PAID_PROGRAM_ID:8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2","QUOTE_RECIPIENT:Ac5fjYnZdNAAbj8fKDqbLUZG8yHf35BQaymEu48uJFCY","TICKET_PRICE_JPY:500","TRADE_DEMO:true","V3_PROGRAM_ID:23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf"]}
-head 4530c20da87a48036f9eae6844aeced8e68d96fb
+{"tag":"a96aa887ce32dc50c57603cc708a9d41ea61f811","bindings":["ASSETS:assets","CLIENT_ERROR_MAPS:luster-client-sourcemaps","COINGECKO_PLAN:demo","INDEX_DB:4b126d44-b1b2-4286-87f5-d2681b5293e3","MARKETPLACE_ENABLED:false","PAID_PROGRAM_ID:8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2","QUOTE_RECIPIENT:Ac5fjYnZdNAAbj8fKDqbLUZG8yHf35BQaymEu48uJFCY","TICKET_PRICE_JPY:500","TRADE_DEMO:true","V3_PROGRAM_ID:23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf"]}
+head a96aa887ce32dc50c57603cc708a9d41ea61f811
+## drive preview-profile-row
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:626:1 › a whole Profile pull row opens its result and Proof from one keyboard target (2.0s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:626:1 › a whole Profile pull row opens its result and Proof from one keyboard target (1.5s)
+  2 passed (4.6s)
+## drive preview-profile-restored
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:555:1 › a restored draw records the recipient even after the coin changes hands (3.3s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:555:1 › a restored draw records the recipient even after the coin changes hands (2.6s)
+  2 passed (8.3s)
 ## drive preview-draw-first-press
-  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (3.6s)
-  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (3.0s)
-  2 passed (7.9s)
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (2.4s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (2.7s)
+  2 passed (6.4s)
 ## drive preview-draw-signed-out
-  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:135:1 › signed out, Draw now opens Privy on the panel and on the phone's fixed bar (2.5s)
-  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:135:1 › signed out, Draw now opens Privy on the panel and on the phone's fixed bar (3.4s)
-  2 passed (7.3s)
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:135:1 › signed out, Draw now opens Privy on the panel and on the phone's fixed bar (2.3s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:135:1 › signed out, Draw now opens Privy on the panel and on the phone's fixed bar (3.1s)
+  2 passed (6.7s)
 ## drive preview-profile-signed-out
-  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:625:1 › Profile asks a signed-out visitor to sign in (946ms)
-  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:625:1 › Profile asks a signed-out visitor to sign in (1.3s)
-  2 passed (3.3s)
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:722:1 › Profile asks a signed-out visitor to sign in (580ms)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:722:1 › Profile asks a signed-out visitor to sign in (1.4s)
+  2 passed (2.9s)
 ## drive preview-coin-deeplink
-  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:334:1 › deep links open the coin sheet and the token ticket on Market (1.1s)
-  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:334:1 › deep links open the coin sheet and the token ticket on Market (1.2s)
-  2 passed (3.4s)
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:334:1 › deep links open the coin sheet and the token ticket on Market (1.4s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:334:1 › deep links open the coin sheet and the token ticket on Market (1.3s)
+  2 passed (3.8s)
+## capture on preview
+{"390":{"engine":"webkit","url":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en&signer=injected","sameOrigin":true,"row":[356,64],"keyboardTarget":[93,21],"hitArea":[356,64],"press":[266,412],"resultOpenAfterRowPress":true,"proofShown":true,"consoleLines":[]},"1440":{"engine":"chromium","url":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en&signer=injected","sameOrigin":true,"row":[1198,64],"keyboardTarget":[93,21],"hitArea":[1198,64],"press":[960,360],"resultOpenAfterRowPress":true,"proofShown":true,"consoleLines":[]}}
 ## look
-{"shot":"top-lang-en-1440.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en","sameOrigin":true,"engine":"chromium","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
-{"shot":"top-lang-en-390.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en","sameOrigin":true,"engine":"webkit","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
-{"shot":"market-lang-en-1440.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en","sameOrigin":true,"engine":"chromium","h1":"Market","console":[],"pageErrors":[],"bad":[]}
-{"shot":"market-lang-en-390.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en","sameOrigin":true,"engine":"webkit","h1":"Market","console":[],"pageErrors":[],"bad":[]}
-{"shot":"top-coin-62-lang-en-1440.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/?coin=62&lang=en","sameOrigin":true,"engine":"chromium","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
-{"shot":"top-coin-62-lang-en-390.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/?coin=62&lang=en","sameOrigin":true,"engine":"webkit","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
-{"shot":"profile-lang-en-1440.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en","sameOrigin":true,"engine":"chromium","h1":"Profile","console":[],"pageErrors":[],"bad":[]}
-{"shot":"profile-lang-en-390.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en","sameOrigin":true,"engine":"webkit","h1":"Profile","console":[],"pageErrors":[],"bad":[]}
-{"shot":"trade-demo-lang-en-1440.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en","sameOrigin":true,"engine":"chromium","h1":"Rialva Mandorla Ducat #79","console":[],"pageErrors":[],"bad":[]}
-{"shot":"trade-demo-lang-en-390.png","finalUrl":"https://14fd1798-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en","sameOrigin":true,"engine":"webkit","h1":"Rialva Mandorla Ducat #79","console":[],"pageErrors":[],"bad":[]}
+{"shot":"top-lang-en-1440.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en","sameOrigin":true,"engine":"chromium","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
+{"shot":"top-lang-en-390.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en","sameOrigin":true,"engine":"webkit","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
+{"shot":"market-lang-en-1440.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en","sameOrigin":true,"engine":"chromium","h1":"Market","console":[],"pageErrors":[],"bad":[]}
+{"shot":"market-lang-en-390.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en","sameOrigin":true,"engine":"webkit","h1":"Market","console":[],"pageErrors":[],"bad":[]}
+{"shot":"top-coin-62-lang-en-1440.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/?coin=62&lang=en","sameOrigin":true,"engine":"chromium","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
+{"shot":"top-coin-62-lang-en-390.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/?coin=62&lang=en","sameOrigin":true,"engine":"webkit","h1":"Luster Coin Pack","console":[],"pageErrors":[],"bad":[]}
+{"shot":"profile-lang-en-1440.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en","sameOrigin":true,"engine":"chromium","h1":"Profile","console":[],"pageErrors":[],"bad":[]}
+{"shot":"profile-lang-en-390.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en","sameOrigin":true,"engine":"webkit","h1":"Profile","console":[],"pageErrors":[],"bad":[]}
+{"shot":"trade-demo-lang-en-1440.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en","sameOrigin":true,"engine":"chromium","h1":"Rialva Mandorla Ducat #79","console":[],"pageErrors":[],"bad":[]}
+{"shot":"trade-demo-lang-en-390.png","finalUrl":"https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en","sameOrigin":true,"engine":"webkit","h1":"Rialva Mandorla Ducat #79","console":[],"pageErrors":[],"bad":[]}
 ## down
 {"stopped":false,"portFree":true,"evidence":null,"evidenceKept":null}

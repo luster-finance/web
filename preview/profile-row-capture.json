@@ -1,0 +1,50 @@
+{
+  "390": {
+    "engine": "webkit",
+    "url": "https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en&signer=injected",
+    "sameOrigin": true,
+    "row": [
+      356,
+      64
+    ],
+    "keyboardTarget": [
+      93,
+      21
+    ],
+    "hitArea": [
+      356,
+      64
+    ],
+    "press": [
+      266,
+      412
+    ],
+    "resultOpenAfterRowPress": true,
+    "proofShown": true,
+    "consoleLines": []
+  },
+  "1440": {
+    "engine": "chromium",
+    "url": "https://253322d7-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en&signer=injected",
+    "sameOrigin": true,
+    "row": [
+      1198,
+      64
+    ],
+    "keyboardTarget": [
+      93,
+      21
+    ],
+    "hitArea": [
+      1198,
+      64
+    ],
+    "press": [
+      960,
+      360
+    ],
+    "resultOpenAfterRowPress": true,
+    "proofShown": true,
+    "consoleLines": []
+  }
+}

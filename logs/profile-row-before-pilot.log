@@ -1,0 +1,16 @@
+## pilot head 4530c20da87a48036f9eae6844aeced8e68d96fb
+{"ok":true,"build":"clean-head","builtSha":"4530c20da87a48036f9eae6844aeced8e68d96fb"}
+  ✘  1 [desktop-chromium] › e2e/routes.spec.ts:626:1 › a whole Profile pull row opens its result and Proof from one keyboard target (5.5s)
+  ✘  2 [mobile-webkit] › e2e/routes.spec.ts:626:1 › a whole Profile pull row opens its result and Proof from one keyboard target (5.9s)
+    Error: expect(locator).toBeVisible() failed
+    Timeout: 5000ms
+    Error: element(s) not found
+    > 678 |     await expect(page.getByRole("dialog", { name: "Draw result" })).toBeVisible({ timeout: 5000 })
+    shots/verify-luster-web/2026-12-11T14-45-43-957Z/drive/pulls-row-before/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-desktop-chromium/test-failed-1.png
+    Error: expect(locator).toBeVisible() failed
+    Timeout: 5000ms
+    Error: element(s) not found
+    > 678 |     await expect(page.getByRole("dialog", { name: "Draw result" })).toBeVisible({ timeout: 5000 })
+    shots/verify-luster-web/2026-12-11T14-45-43-957Z/drive/pulls-row-before/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-mobile-webkit/test-failed-1.png
+  2 failed
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-45-43-957Z","evidenceKept":true}

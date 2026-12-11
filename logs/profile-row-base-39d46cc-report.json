@@ -1,0 +1,319 @@
+{
+  "config": {
+    "argv": [
+      "/Users/asumayamada/.local/share/mise/installs/node/26.15.0/bin/node",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/node_modules/.bin/playwright",
+      "test",
+      "routes.spec.ts",
+      "-g",
+      "a whole Profile pull row opens its result and Proof from one keyboard target",
+      "--trace",
+      "on",
+      "--output",
+      "shots/verify-luster-web/base-39d46cc/results",
+      "--reporter",
+      "list,json"
+    ],
+    "configFile": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/playwright.config.ts",
+    "rootDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop-chromium",
+        "name": "desktop-chromium",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "mobile-webkit",
+        "name": "mobile-webkit",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "desktop-chromium",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "snapshotDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5181",
+          "screenshot": "only-on-failure",
+          "trace": "on",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1440,
+            "height": 1000
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "desktop-chromium"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "mobile-webkit",
+        "testDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "snapshotDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5181",
+          "screenshot": "only-on-failure",
+          "trace": "on",
+          "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "screen": {
+            "width": 390,
+            "height": 844
+          },
+          "deviceScaleFactor": 3,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "webkit"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "mobile-webkit"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "routes.spec.ts",
+      "file": "routes.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "a whole Profile pull row opens its result and Proof from one keyboard target",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "desktop-chromium",
+              "projectName": "desktop-chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5492,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Draw result' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('dialog', { name: 'Draw result' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Draw result' })\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Draw result' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('dialog', { name: 'Draw result' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Draw result' })\u001b[22m\n\n    at /Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts:678:69",
+                    "location": {
+                      "file": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts",
+                      "column": 69,
+                      "line": 678
+                    },
+                    "snippet": "  676 |   for (const part of [\"blank\", \"tier\"] as const) {\n  677 |     await pressRow(receipt, part)\n> 678 |     await expect(page.getByRole(\"dialog\", { name: \"Draw result\" })).toBeVisible({ timeout: 5000 })\n      |                                                                     ^\n  679 |     await expect(sheet.locator(\".proof summary\")).toBeVisible()\n  680 |     await page.keyboard.press(\"Escape\")\n  681 |     await expect(sheet).toHaveCount(0)"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts",
+                        "column": 69,
+                        "line": 678
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Draw result' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('dialog', { name: 'Draw result' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Draw result' })\u001b[22m\n\n\n  676 |   for (const part of [\"blank\", \"tier\"] as const) {\n  677 |     await pressRow(receipt, part)\n> 678 |     await expect(page.getByRole(\"dialog\", { name: \"Draw result\" })).toBeVisible({ timeout: 5000 })\n      |                                                                     ^\n  679 |     await expect(sheet.locator(\".proof summary\")).toBeVisible()\n  680 |     await page.keyboard.press(\"Escape\")\n  681 |     await expect(sheet).toHaveCount(0)\n    at /Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts:678:69"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-11T14:51:30.688Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-desktop-chromium/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-desktop-chromium/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-desktop-chromium/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts",
+                    "column": 69,
+                    "line": 678
+                  }
+                }
+              ],
+              "status": "unexpected"
+            },
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "mobile-webkit",
+              "projectName": "mobile-webkit",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5837,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Draw result' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('dialog', { name: 'Draw result' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Draw result' })\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Draw result' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('dialog', { name: 'Draw result' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Draw result' })\u001b[22m\n\n    at /Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts:678:69",
+                    "location": {
+                      "file": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts",
+                      "column": 69,
+                      "line": 678
+                    },
+                    "snippet": "  676 |   for (const part of [\"blank\", \"tier\"] as const) {\n  677 |     await pressRow(receipt, part)\n> 678 |     await expect(page.getByRole(\"dialog\", { name: \"Draw result\" })).toBeVisible({ timeout: 5000 })\n      |                                                                     ^\n  679 |     await expect(sheet.locator(\".proof summary\")).toBeVisible()\n  680 |     await page.keyboard.press(\"Escape\")\n  681 |     await expect(sheet).toHaveCount(0)"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts",
+                        "column": 69,
+                        "line": 678
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('dialog', { name: 'Draw result' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('dialog', { name: 'Draw result' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('dialog', { name: 'Draw result' })\u001b[22m\n\n\n  676 |   for (const part of [\"blank\", \"tier\"] as const) {\n  677 |     await pressRow(receipt, part)\n> 678 |     await expect(page.getByRole(\"dialog\", { name: \"Draw result\" })).toBeVisible({ timeout: 5000 })\n      |                                                                     ^\n  679 |     await expect(sheet.locator(\".proof summary\")).toBeVisible()\n  680 |     await page.keyboard.press(\"Escape\")\n  681 |     await expect(sheet).toHaveCount(0)\n    at /Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts:678:69"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-11T14:51:36.684Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-mobile-webkit/test-failed-1.png"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-mobile-webkit/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/base-39d46cc/results/routes-a-whole-Profile-pul-b49b1-of-from-one-keyboard-target-mobile-webkit/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/e2e/routes.spec.ts",
+                    "column": 69,
+                    "line": 678
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "598fdabf36083b33787e-d29a359d767ce0e69b86",
+          "file": "routes.spec.ts",
+          "line": 626,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-11T14:51:30.174Z",
+    "duration": 12616.612000000001,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}

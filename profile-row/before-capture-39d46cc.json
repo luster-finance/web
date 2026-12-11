@@ -1,0 +1,50 @@
+{
+  "390": {
+    "engine": "webkit",
+    "url": "http://127.0.0.1:5181/profile?lang=en&signer=injected",
+    "sameOrigin": true,
+    "row": [
+      356,
+      64
+    ],
+    "keyboardTarget": [
+      93,
+      21
+    ],
+    "hitArea": [
+      93,
+      21
+    ],
+    "press": [
+      266,
+      412
+    ],
+    "resultOpenAfterRowPress": false,
+    "proofShown": false,
+    "consoleLines": []
+  },
+  "1440": {
+    "engine": "chromium",
+    "url": "http://127.0.0.1:5181/profile?lang=en&signer=injected",
+    "sameOrigin": true,
+    "row": [
+      1198,
+      64
+    ],
+    "keyboardTarget": [
+      93,
+      21
+    ],
+    "hitArea": [
+      93,
+      21
+    ],
+    "press": [
+      960,
+      360
+    ],
+    "resultOpenAfterRowPress": false,
+    "proofShown": false,
+    "consoleLines": []
+  }
+}

@@ -404,7 +404,7 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
 })
 
-test("the coin moves between its Market card and the stable detail image in both directions", async ({
+test("native document navigation moves the Market coin to the stable detail image and back", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -459,6 +459,7 @@ test("the coin moves between its Market card and the stable detail image in both
     )
     .toBe(true)
   const coinWidth = (await marketImage.boundingBox())!.width
+  await market.evaluate((link) => link.setAttribute("target", "_self"))
   await market.click()
   await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
   const html = page.locator("html")
@@ -512,6 +513,7 @@ test("the signed-out header keeps the pill while the next document client is hel
   const profile = page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Profile" })
+  await profile.evaluate((link) => link.setAttribute("target", "_self"))
   const { x, y, width, height } = (await profile.boundingBox())!
   await page.mouse.click(x + width / 2, y + height / 2)
   try {
@@ -520,12 +522,15 @@ test("the signed-out header keeps the pill while the next document client is hel
     await expect
       .poll(
         () =>
-          account.evaluate((element) => ({
-            text: getComputedStyle(element, "::before").content,
-            background: getComputedStyle(element, "::before").backgroundColor,
-            height: element.getBoundingClientRect().height,
-            width: element.getBoundingClientRect().width,
-          })),
+          account.evaluate((element) => {
+            const pill = getComputedStyle(element, "::before")
+            return {
+              text: pill.content,
+              background: pill.backgroundColor,
+              height: parseFloat(pill.height),
+              width: parseFloat(pill.width),
+            }
+          }),
         { timeout: 3_000 },
       )
       .toEqual({ text: expect.stringContaining("Sign in"), ...before })

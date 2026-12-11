@@ -67,9 +67,9 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .bar nav a[aria-current] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .network { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--secondary); white-space: nowrap }
 .network i, .dot-ok { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--positive); flex: none }
-.account { position: relative; flex: none; width: 134px; height: 40px }
+.account { --sign-in-width: 104px; position: relative; flex: none; width: 134px; height: 40px }
 .account > :is(.btn, .sk-pill) { width: 100% }
-.account > .sign-in { display: flex; width: 104px; margin-inline-start: auto }
+.account > .sign-in { display: flex; width: var(--sign-in-width); margin-inline-start: auto }
 .account > .account-trigger { height: 40px; gap: 6px; padding: 0 10px }
 .account-trigger svg, .account-trigger .copy-check { flex: none; width: 16px; height: 16px }
 .account-trigger .data { white-space: nowrap }
@@ -90,7 +90,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 @media (max-width: 639px) {
   .account { height: 44px }
   .account > .account-trigger { height: 44px }
-  .account > .sign-in { margin-block: 2px }
+  .account > .sign-in, .account[data-route-signed-out]::before { margin-block: 2px }
   .account > .sk-pill { height: 44px }
   .account-sheet .sheet-body { padding-top: 54px }
   .account-sheet .account-menu [role=menuitem] { min-height: 52px }
@@ -111,7 +111,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .btn-primary.sign-in { transition: background-color 150ms var(--quick), transform 200ms var(--quick) }
 .btn-primary.sign-in:hover { background: #2e2b24 }
 .account[data-route-signed-out] > .sk-pill {display:none}
-.account[data-route-signed-out]:has(> .sk-pill)::before {content:attr(data-sign-in-label) / "";display:grid;place-items:center;height:40px;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);font:500 14px/1 var(--sans);pointer-events:none}
+.account[data-route-signed-out]:has(> .sk-pill)::before {content:attr(data-sign-in-label) / "";display:grid;place-items:center;width:var(--sign-in-width);height:40px;margin-inline-start:auto;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);font:500 14px/1 var(--sans);pointer-events:none}
 .btn-draw { width: 100%; height: 56px; font-size: 16px }
 .link-button { background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .link-button:hover, .ext:hover { text-decoration-color: var(--primary) }
@@ -460,8 +460,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
      labels (ja) the room gives way evenly and the nav still never gets narrower than its labels. */
   .bar nav a { display: grid; grid-template-columns: minmax(0, 18px) minmax(min-content, 34px) minmax(0, 18px); justify-items: center; width: auto; padding: 10px 0 }
   .bar nav a::before, .bar nav a::after { content: "" }
-  .account { width: 126px }
-  .account > .sign-in { width: 74px }
+  .account { --sign-in-width: 74px; width: 126px }
   .prize-row { gap: 3px }
 }
 @media (prefers-reduced-motion: reduce) {

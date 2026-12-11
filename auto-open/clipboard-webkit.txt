@@ -1,0 +1,1 @@
+Native WebKit paste matches the complete 43-character address; selection empty.

@@ -7,6 +7,25 @@ export function bindCoinGrid(market = false) {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
   const facets = [...document.querySelectorAll<HTMLSelectElement>("[data-market-filter]")]
   let filter = ""
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-market-panel]")) {
+    const panel = document.getElementById(button.getAttribute("aria-controls")!)!
+    button.onclick = () => {
+      panel.hidden = !panel.hidden
+      button.setAttribute("aria-expanded", String(!panel.hidden))
+    }
+  }
+  const order = document.querySelector<HTMLSelectElement>("#market-sort")
+  if (order)
+    order.onchange = () => {
+      const list = document.querySelector(".market-catalog .prizes")!
+      const positions = [...cards].sort((a, b) => {
+        const serial = Number(a.dataset.serial) - Number(b.dataset.serial)
+        if (order.value === "serial") return serial
+        const value = Number(a.dataset.value) - Number(b.dataset.value)
+        return (order.value === "ascending" ? value : -value) || serial
+      })
+      list.append(...positions.map((card) => card.parentElement!))
+    }
   const apply = () => {
     let count = 0
     for (const card of cards) {
@@ -61,6 +80,7 @@ export function bindCoinGrid(market = false) {
 export default function marketGrid() {
   const paint = bindCoinGrid(true)
   const status = document.getElementById("market-fresh")!
+  const left = document.getElementById("market-left")!
   const read = async () => {
     try {
       const { index } = await inventory({ limit: 1 })
@@ -68,15 +88,16 @@ export default function marketGrid() {
       const delayed = freshness(index).tone === "warn"
       paint(available ? new Set(available) : null, delayed || Boolean(index.pool?.pending))
       if (available) {
-        status.replaceChildren(
-          h("span", {}, `${available.length} of 100 coins left`),
-          " · ",
-          h("span", {}, (delayed ? "Index delayed, read " : "Updated ") + ago(index.ageMs)),
-        )
-      } else setText(status, "Pool not read yet")
+        setText(left, `${available.length} of 100 coins left`)
+        setText(status, (delayed ? "Index delayed, read " : "Updated ") + ago(index.ageMs))
+      } else {
+        setText(left, "—")
+        setText(status, "Pool not read yet")
+      }
       syncIfStale(index, () => void read())
     } catch {
       paint(null)
+      setText(left, "—")
       status.replaceChildren(
         h("span", {}, "Pool unavailable"),
         " ",

@@ -1,4 +1,5 @@
 import { h } from "../ui"
+import { freeDrawLabel } from "./draw-label"
 import { openSheet } from "./sheet"
 
 const key = "luster-gacha-guide-v1"
@@ -52,7 +53,7 @@ export function guide(draw: () => void) {
         {
           type: "button",
           className: step === steps.length - 1 ? "btn btn-primary" : "btn btn-secondary guide-next",
-          ariaLabel: step === steps.length - 1 ? "Draw one coin · Free" : "Next",
+          ariaLabel: step === steps.length - 1 ? undefined : "Next",
           onclick: () => {
             if (step < steps.length - 1) {
               step++
@@ -64,7 +65,7 @@ export function guide(draw: () => void) {
             }
           },
         },
-        step === steps.length - 1 ? "Draw one coin · Free" : "→",
+        step === steps.length - 1 ? freeDrawLabel() : "→",
       ),
     )
   }

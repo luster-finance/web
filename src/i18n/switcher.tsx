@@ -1,5 +1,6 @@
 "use client"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
 
 import { analyticsConsent, setChoice } from "../analytics/consent"
 import { metadataFor, type PagePath } from "../routes"
@@ -9,7 +10,14 @@ import { locales, currencies, currencyFor, type Locale, type Currency } from "./
 import type { Display } from "./server"
 const names = { en: "English", ja: "日本語", "zh-CN": "简体中文", ko: "한국어" }
 const subscribeToHydration = () => () => {}
+const phoneMenu = () => matchMedia("(max-width: 767px)").matches
+function subscribeToWidth(change: () => void) {
+  const media = matchMedia("(max-width: 767px)")
+  media.addEventListener("change", change)
+  return () => media.removeEventListener("change", change)
+}
 export function Switcher({ initial, path }: { initial: Display; path: PagePath | null }) {
+  const mobile = useSyncExternalStore(subscribeToWidth, phoneMenu, () => false)
   const [prefs, setPrefs] = useState(initial)
   const [open, setOpen] = useState(false)
   const interactive = useSyncExternalStore(
@@ -130,25 +138,43 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
     setPrefs(next)
     updateDisplay()
   }
+  const button = (
+    <button
+      ref={trigger}
+      type="button"
+      className="pref-trigger"
+      disabled={!interactive}
+      aria-label={t("Settings")}
+      aria-expanded={open}
+      aria-controls="pref-panel"
+      onClick={() => {
+        opener.current = trigger.current
+        setNotice(null)
+        setOpen(!open)
+      }}
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </svg>
+      <span className={mobile ? "menu-locale" : "sr-only"}>
+        {names[prefs.locale]} · {shown}
+      </span>
+    </button>
+  )
+  const menu = mobile && document.getElementById("menu-pref-slot")
   return (
     <div className="preferences">
-      <button
-        ref={trigger}
-        type="button"
-        className="pref-trigger"
-        disabled={!interactive}
-        aria-label={t("Settings")}
-        aria-expanded={open}
-        aria-controls="pref-panel"
-        onClick={() => {
-          opener.current = trigger.current
-          setNotice(null)
-          setOpen(!open)
-        }}
-      >
-        {prefs.locale.slice(0, 2).toUpperCase()}
-        <span> · {shown}</span>
-      </button>
+      {menu ? createPortal(button, menu) : button}
       {open && (
         <>
           <div className="pref-shade" onClick={() => setOpen(false)} aria-hidden="true" />

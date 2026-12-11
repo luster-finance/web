@@ -616,3 +616,40 @@ dialog.guide-sheet {width:min(600px,calc(100vw - 32px));background:var(--neutral
 .market-filters .controls {display:flex;gap:12px;flex-wrap:wrap}
 .market-filters label {display:grid;gap:4px;max-width:100%;font-size:13px}
 #coin-page .pack-link {margin-block:12px}
+.pref-trigger {width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center}
+#menu-pref-slot {display:none}
+.draw-price {font:400 .9em/1 var(--mono);color:#d7d4c9}
+.btn-draw:not(.loading)::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
+.gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
+.gacha-stats dt,.prize>.tier-label,.coin-filters .chip {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}
+.gacha-stats dt {white-space:nowrap}
+.gacha-stats dd {margin:0}
+#m-left small {font:400 12px/1 var(--mono);color:var(--secondary)}
+.stock-meter {height:3px;border-radius:2px;overflow:hidden;background:var(--outline)}
+.stock-meter::before {content:"";display:block;height:100%;width:var(--remaining,0);background:var(--primary)}
+.ticket-choice:has(input:checked)>.fine {visibility:hidden}
+.odds summary {position:relative;list-style:none;padding-right:24px}
+.odds summary::-webkit-details-marker {display:none}
+.odds-chevron {position:absolute;right:4px;top:15px;width:8px;height:8px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg)}
+.odds[open] .odds-chevron {transform:rotate(225deg)}
+.market-catalog .prize-row [data-pool-odds],#market-fresh {color:var(--secondary);font:400 12px/1.4 var(--sans)}
+.market-catalog #market-fresh {margin-top:-12px}
+.catalog-tools {display:flex;gap:4px;margin-left:auto}
+.catalog-tools button {display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--outline);border-radius:50%;background:var(--surface);color:var(--primary);cursor:pointer}
+.catalog-tools button[aria-expanded=true] {background:var(--primary);color:var(--surface)}
+.catalog-tools svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.6;fill:none}
+.market-catalog .coin-filters {margin:0}
+.market-catalog [hidden] {display:none}
+.coin-filters .chip {font-size:12px}
+@media(max-width:767px){
+  .preferences>.pref-trigger {display:none}
+  #menu-pref-slot {display:block}
+  #menu-pref-slot .pref-trigger {width:100%;height:56px;border-radius:0;border:0;border-top:1px solid var(--outline);padding:0 16px;gap:12px;justify-content:start;background:var(--neutral)}
+  #menu-pref-slot .menu-locale {display:inline;font:500 15px/1 var(--sans)}
+  .pack-link {gap:6px}
+  .pack-link b,.pack-link small,.pack-link>.btn,.draw-bar>.btn {white-space:nowrap}
+  .pack-link b {font-size:14px}
+  .pack-link small {font-size:11px}
+  .pack-link>.btn {max-width:none;padding-inline:12px;font-size:14px}
+  .market-catalog .coin-filters .chip {padding:0 10px}
+}

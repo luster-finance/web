@@ -5,6 +5,7 @@ import { errorDetails } from "../errors"
 import type { Intent } from "../nft"
 import type { Session } from "../privy"
 import type { Inventory } from "../v3/types"
+import { freeDrawLabel } from "./draw-label"
 type Before = { inEscrow: number; claimed: number; slot: number | null; available: number[] | null }
 type DrawResult = {
   serial: number
@@ -253,7 +254,13 @@ export default async function market() {
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
     fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
-    fill(leftBox, odds ? `${odds.left}/${odds.size}` : "—")
+    if (odds)
+      leftBox.replaceChildren(h("span", {}, String(odds.left)), h("small", {}, "/" + odds.size))
+    else setText(leftBox, "—")
+    leftBox.parentElement!.style.setProperty(
+      "--remaining",
+      odds ? percent(odds.left / odds.size) : "0%",
+    )
     for (const row of document.querySelectorAll<HTMLElement>("[data-rate]")) {
       const tier = odds?.tiers.find((t) => t.id === row.dataset.rate)
       const rate = tier ? percent(tier.rate) : "—"
@@ -377,7 +384,7 @@ export default async function market() {
     const paying = !busy && !store?.intent && !free.checked
     setText(slot("m-price"), paying ? ticketAmount() : "Free")
     free.disabled = !!busy || !!store?.intent
-    const cta = (label: Node | string | (Node | string)[], props: Record<string, unknown> = {}) =>
+    const cta = (label: Parameters<typeof h>[2], props: Record<string, unknown> = {}) =>
       h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
     const lines: (Node | string)[] = []
     let button
@@ -429,7 +436,10 @@ export default async function market() {
             : cta(
                 [
                   busy ? h("span", { className: "spinner", ariaHidden: "true" }) : "",
-                  busy ?? label,
+                  busy ??
+                    (label === "Draw again · Free" || label === "Draw one coin · Free"
+                      ? freeDrawLabel(phase === "done")
+                      : label),
                 ],
                 {
                   className: "btn btn-primary btn-draw" + (busy ? " loading" : ""),
@@ -471,12 +481,6 @@ export default async function market() {
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
     stickyButton.disabled = button.disabled
     stickyButton.replaceChildren(...[...button.childNodes].map((node) => node.cloneNode(true)))
-    if (
-      !paying &&
-      !busy &&
-      !stickyButton.textContent?.includes(slot("m-price").textContent ?? "Free")
-    )
-      stickyButton.append(" · ", h("span", {}, "Free"))
     machine.replaceChildren(button, h("div", { className: "status" }, lines))
     if (
       (fromCoin || (drawAfterLogin && s.authenticated)) &&
@@ -590,6 +594,11 @@ export default async function market() {
 
   async function run() {
     if (busy) return
+    if (import.meta.env.MODE === "design-review") {
+      const { reviewDraw } = await import("../../scripts/design-review/machine")
+      reviewDraw(() => void reviewResult(true))
+      return
+    }
     notice = null
     const s = session()
     if (!s.wallet || !key || !store) return
@@ -951,8 +960,31 @@ export default async function market() {
     if (beat === "reveal") renderResult(recordedDraw, recordedDraw.indexed)
     return
   }
+  async function reviewResult(opening: boolean) {
+    if (import.meta.env.MODE !== "design-review") return
+    const { sample } = await import("../../scripts/design-review/data")
+    shown = null
+    if (opening) renderResult(sample, sample.indexed)
+    else {
+      shown = { v: sample, indexed: sample.indexed }
+      openResult()
+    }
+  }
   started = true
   early()
   onSession(onWallet)
   render()
+  if (import.meta.env.MODE === "design-review") {
+    const { startReview } = await import("../../scripts/design-review/machine")
+    if (wallet) await readBalance(wallet)
+    startReview({
+      open: () => void reviewResult(true),
+      result: () => void reviewResult(false),
+      ticket: () => {
+        free.checked = false
+        render()
+        void openPay()
+      },
+    })
+  }
 }

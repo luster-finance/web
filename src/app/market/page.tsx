@@ -18,9 +18,7 @@ export default async function Page() {
             <img src="/gacha/pack.webp" alt="" width="45" height="60" />
             <div>
               <b>{copy("Demo Edition")}</b>
-              <small id="market-fresh" role="status">
-                —
-              </small>
+              <small id="market-left">—</small>
             </div>
             <a
               className="btn btn-primary"
@@ -28,10 +26,11 @@ export default async function Page() {
               data-locale-path="/"
               href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
             >
-              {copy("Draw one coin · Free")}
+              {copy("Sign in to draw")}
             </a>
           </div>
         </header>
+        <small id="market-fresh" role="status" />
         <CoinGrid market display={display} />
         <a
           className="btn btn-secondary"

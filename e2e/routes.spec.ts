@@ -87,7 +87,7 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator(".odds summary")).toBeVisible()
-  await expect(page.getByText("expected per draw")).toBeVisible()
+  await expect(page.getByText("Expected", { exact: true })).toBeVisible()
   await expect(page.locator(".prize[data-design]")).toHaveCount(100)
 
   await page.locator('.prize[data-serial="10"]').click()
@@ -103,7 +103,7 @@ test("Market shows the prize pool, the odds, one draw action and the token ticke
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
-  await coin.getByRole("link", { name: "Draw one coin · Free" }).click()
+  await coin.getByRole("link", { name: "Sign in to draw" }).click()
   const guide = page.getByRole("dialog", { name: "How Luster works" })
   await expect(guide).toBeVisible()
   await guide.getByRole("button", { name: "Close" }).click()
@@ -131,7 +131,7 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText(/Laureate #12/)
-  await expect(coin.getByRole("link", { name: "Draw one coin · Free" })).toBeVisible()
+  await expect(coin.getByRole("link", { name: "Sign in to draw" })).toBeVisible()
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })
@@ -159,6 +159,20 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await expect(page.locator('[data-serial="10"]')).not.toContainText("1/3")
   await page.getByRole("button", { name: "In gacha" }).click()
   await expect(page.locator(".prize:visible")).toHaveCount(3)
+  const filter = page.getByRole("button", { name: "Filters", exact: true })
+  await filter.click()
+  await expect(filter).toHaveAttribute("aria-expanded", "true")
+  await page.locator('select[data-market-filter="metal"]').selectOption("Gold")
+  for (const coin of await page.locator(".prize:visible").all())
+    await expect(coin).toHaveAttribute("data-metal", "Gold")
+  await page.locator('select[data-market-filter="metal"]').selectOption("")
+  await filter.click()
+  const sort = page.getByRole("button", { name: "Sort", exact: true })
+  await sort.click()
+  await expect(sort).toHaveAttribute("aria-expanded", "true")
+  await page.locator("#market-sort").selectOption("serial")
+  await expect(page.locator(".prize:visible").first()).toHaveAttribute("data-serial", "7")
+  await sort.click()
   ageMs = 600_000
   await page.reload()
   await expect(page.locator("#market-fresh")).toContainText("Index delayed, read 10 min ago")
@@ -190,6 +204,7 @@ test("changing Market to English keeps the free draw and its guide in English", 
   await expect(settings).toBeEnabled()
   const gold = page.locator('select[data-market-filter="metal"] option[value="Gold"]')
   await expect(gold).toHaveText("金")
+  if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
   await settings.click()
   await page.getByRole("button", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
@@ -197,7 +212,9 @@ test("changing Market to English keeps the free draw and its guide in English", 
     "All coins",
   )
   await page.keyboard.press("Escape")
-  await page.getByRole("link", { name: "Draw one coin · Free" }).click()
+  if ((await page.locator("#menu-toggle").getAttribute("aria-expanded")) === "true")
+    await page.locator("#menu-toggle").click()
+  await page.getByRole("link", { name: "Sign in to draw" }).click()
   await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   const guide = page.getByRole("dialog", { name: "How Luster works" })
@@ -206,7 +223,7 @@ test("changing Market to English keeps the free draw and its guide in English", 
     "Add your own SOL, then draw. Randomness picks your coin.",
   )
   await guide.getByRole("button", { name: "Next" }).click()
-  await expect(guide.getByRole("button", { name: "Draw one coin · Free" })).toBeVisible()
+  await expect(guide.getByRole("button", { name: "Draw Free" })).toBeVisible()
 })
 
 for (const reason of ["sold out", "insufficient funds"]) {
@@ -453,3 +470,51 @@ for (const [name, viewport] of [
       expect(shifts.filter((shift) => shift.value > 0.01)).toEqual([])
       expect(total).toBeLessThan(0.01)
     })
+
+const designReview = process.env.DESIGN_REVIEW_URL
+if (designReview) {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 390, height: 700 },
+  ]) {
+    test(`isolated design review covers deposit, approval and replay at ${viewport.width}×${viewport.height}`, async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize(viewport)
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: designReview,
+      })
+      const foreignRequests: string[] = []
+      page.on("request", (req) => {
+        const url = new URL(req.url())
+        if (url.protocol.startsWith("http") && url.origin !== new URL(designReview).origin)
+          foreignRequests.push(url.hostname)
+      })
+      const visit = (state: string, route = "/") =>
+        page.goto(new URL(route + "?lang=en&review=" + state, designReview).href)
+      const sheet = page.locator("dialog[open]")
+      await visit("empty")
+      await expect(page.locator("#m-action button")).toHaveText("Add SOL to draw")
+      await visit("arrival")
+      await sheet.getByRole("button", { name: "Copy address" }).click()
+      await expect(sheet).toContainText("Waiting for SOL")
+      await expect(sheet).toContainText("✓")
+      await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
+      await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
+      await visit("funded")
+      await page.locator("#m-action").getByRole("button", { name: "Draw Free" }).click()
+      await sheet.getByRole("button", { name: "Approve", exact: true }).click()
+      await sheet.getByRole("button", { name: "Open your pack" }).click()
+      await expect(sheet.locator("video")).toBeVisible()
+      await sheet.getByRole("button", { name: "Draw again Free" }).click()
+      await expect(sheet).toContainText("Simulated wallet approval")
+      await visit("history", "/profile")
+      await expect(page.locator("#p-pulls")).toContainText("#10")
+      await visit("ticket")
+      await expect(sheet.locator(".pay-amount")).toBeVisible()
+      expect(foreignRequests).toEqual([])
+    })
+  }
+}

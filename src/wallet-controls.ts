@@ -1,5 +1,6 @@
 import { clusters } from "./catalog"
 import { openDeposit, readBalance, solAmount, walletBalance } from "./edition/deposit"
+import { freeDrawLabel } from "./edition/draw-label"
 import { mountPrivy, onSession, signIn } from "./privy"
 import type { PageId } from "./routes"
 import { h, short } from "./ui"
@@ -13,7 +14,11 @@ export function mountWalletControls(page: PageId | null) {
     toggle.onclick = () =>
       toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"))
   const dismiss = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && toggle?.getAttribute("aria-expanded") === "true") {
+    if (
+      event.key === "Escape" &&
+      !document.getElementById("pref-panel") &&
+      toggle?.getAttribute("aria-expanded") === "true"
+    ) {
       closeMenu()
       toggle.focus()
     }
@@ -53,6 +58,11 @@ export function mountWalletControls(page: PageId | null) {
   const unsubscribe =
     account &&
     onSession((s) => {
+      for (const link of document.querySelectorAll<HTMLElement>("[data-free-draw]"))
+        link.replaceChildren(
+          ...(s.authenticated ? freeDrawLabel() : [h("span", {}, "Sign in to draw")]),
+        )
+
       if (address !== s.wallet?.address) {
         address = s.wallet?.address
         paintBalance()

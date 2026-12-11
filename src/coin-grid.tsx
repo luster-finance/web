@@ -25,10 +25,37 @@ export function CoinGrid({ display, market = false }: { display: Display; market
             {copy(name)}
           </button>
         ))}
+        {market && (
+          <div className="catalog-tools">
+            <button
+              type="button"
+              data-market-panel=""
+              aria-expanded="false"
+              aria-controls="market-filter-fields"
+              {...attrs({ "aria-label": "Filters" })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7h7m4 0h7M3 17h3m4 0h11" />
+                <circle cx="12" cy="7" r="2" />
+                <circle cx="8" cy="17" r="2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              data-market-panel=""
+              aria-expanded="false"
+              aria-controls="market-order"
+              {...attrs({ "aria-label": "Sort" })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
       {market && (
-        <details className="market-filters">
-          <summary>{copy("Filters")}</summary>
+        <div id="market-filter-fields" className="market-filters" hidden>
           <div className="controls">
             {(["metal", "culture", "period"] as const).map((key) => (
               <label key={key}>
@@ -51,7 +78,27 @@ export function CoinGrid({ display, market = false }: { display: Display; market
               </label>
             ))}
           </div>
-        </details>
+        </div>
+      )}
+      {market && (
+        <div id="market-order" hidden>
+          <label>
+            {copy("Sort")}{" "}
+            <select id="market-sort">
+              {(
+                [
+                  ["descending", "Highest demo value"],
+                  ["ascending", "Lowest demo value"],
+                  ["serial", "Coin number"],
+                ] as const
+              ).map(([id, text]) => (
+                <option key={id} value={id} data-copy={text}>
+                  {message(text, display.locale)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       )}
       <ul className="prizes">
         {coins.map(({ coin, prize }) => (
@@ -61,6 +108,7 @@ export function CoinGrid({ display, market = false }: { display: Display; market
               data-locale-path={coinPath(coin.serial)}
               className="prize"
               data-serial={coin.serial}
+              data-value={prize.valueJpy}
               data-tier={prize.tier}
               data-design={coin.design}
               data-metal={coin.metal}

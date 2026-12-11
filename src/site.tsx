@@ -62,6 +62,7 @@ export async function Site({ path, children }: { path: PagePath | null; children
                 {copy(page.name)}
               </a>
             ))}
+            <div id="menu-pref-slot" />
           </nav>
           <span
             className="network"

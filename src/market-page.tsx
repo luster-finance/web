@@ -43,9 +43,10 @@ export async function MarketPage() {
             <div>
               <dt>{copy("Left")}</dt>
               <dd id="m-left">—</dd>
+              <dd className="stock-meter" aria-hidden="true" />
             </div>
             <div>
-              <dt>{copy("expected per draw")}</dt>
+              <dt>{copy("Expected")}</dt>
               <dd id="m-ev">—</dd>
             </div>
           </dl>
@@ -94,6 +95,7 @@ export async function MarketPage() {
                   —
                 </span>
               ))}
+              <span className="odds-chevron" aria-hidden="true" />
               <span className="odd-meter" aria-hidden="true">
                 {odds.tiers.map((t) => (
                   <i data-share={t.id} data-tier={t.id} key={t.id} />

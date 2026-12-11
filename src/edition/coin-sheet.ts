@@ -14,6 +14,7 @@ import { h, loads, pad2, short, timeElement } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
+import { freeDrawLabel } from "./draw-label"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 
@@ -193,7 +194,7 @@ export function openCoin(
               h(
                 "a",
                 { className: "btn btn-primary", href: "/", dataset: { freeDraw: "" } },
-                "Draw one coin · Free",
+                session().authenticated ? freeDrawLabel() : "Sign in to draw",
               ),
             ),
           ]

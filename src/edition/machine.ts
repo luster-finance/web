@@ -5,6 +5,7 @@ import { displayYen as yen } from "../i18n/browser"
 import { asset } from "../inventory/v3.ts"
 import { ago, h, pad2, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
+import { freeDrawLabel } from "./draw-label"
 
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
 export const thumb = (serial: number, size = 40) =>
@@ -209,7 +210,7 @@ export function resultCard(
       h(
         "button",
         { type: "button", className: "btn btn-primary", onclick: again },
-        "Draw again · Free",
+        freeDrawLabel(true),
       ),
       h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
     ),

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { Connection, Keypair } from "@solana/web3.js"
 
 import { clusters } from "../src/catalog"
@@ -7,6 +7,12 @@ import { quote } from "../worker/quote"
 import { displayTest } from "./display-worker"
 import { injectWallet } from "./wallet"
 
+async function openPreferences(page: Page) {
+  const menu = page.locator("#menu-toggle")
+  if ((await menu.isVisible()) && (await menu.getAttribute("aria-expanded")) !== "true")
+    await menu.click()
+  await page.locator(".pref-trigger").click()
+}
 test("localized URLs serve a translated document, canonical and alternates without JavaScript", async ({
   request,
 }) => {
@@ -71,7 +77,7 @@ displayTest(
     await expect(html).toHaveAttribute("lang", "ko")
     await expect(html).toHaveAttribute("data-currency", "USD")
     await expect(page.locator("#ticket-price")).toHaveText("US$2.75")
-    await pill.click()
+    await openPreferences(page)
     const options = page.locator("#pref-panel")
     await expect(options.locator("[lang=ko]")).toBeFocused()
     await page.keyboard.press("ArrowUp")
@@ -86,7 +92,7 @@ displayTest(
     )
     await page.reload()
     await expect(pill).toContainText("JPY")
-    await pill.click()
+    await openPreferences(page)
     await options.getByRole("button", { name: "JPY", exact: true }).click()
     await options.locator("[lang=zh-CN]").click()
     await expect(pill).toContainText("JPY")
@@ -136,7 +142,7 @@ test("changing the language reformats an existing Profile pull timestamp", async
       { locale, at },
     )
   await expect(timestamp).toHaveText(await label("ja"))
-  await page.locator(".pref-trigger").click()
+  await openPreferences(page)
   await page.locator('#pref-panel [lang="en"]').click()
   await expect(timestamp).toHaveText(await label("en"))
 })
@@ -199,7 +205,7 @@ displayTest(
     await expect(dialog.locator(".stock")).toHaveText("Paid stock 7 of 32")
     const amount = await dialog.locator(".pay-amount").innerText()
     await page.keyboard.press("Escape")
-    await page.locator(".pref-trigger").click()
+    await openPreferences(page)
     const picker = page.locator("#pref-panel")
     await picker.locator("[lang=ja]").click()
     const euro = picker.getByRole("button", { name: "EUR", exact: true })
@@ -226,7 +232,7 @@ displayTest.describe("ECB outage", () => {
       await page.goto(displayURL + "/?lang=en")
       await expect(page.locator("#ticket-price")).toHaveText("¥500")
       await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeEnabled()
-      await page.locator(".pref-trigger").click()
+      await openPreferences(page)
       const picker = page.locator("#pref-panel")
       await expect(picker.getByRole("button", { name: "JPY", exact: true })).toBeEnabled()
       for (const code of ["USD", "CNY", "EUR", "KRW"])
@@ -261,7 +267,7 @@ displayTest(
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 844 })
       for (const currency of ["USD", "JPY", "EUR", "CNY", "KRW"]) {
-        await page.locator(".pref-trigger").click()
+        await openPreferences(page)
         await page
           .locator("#pref-panel")
           .getByRole("button", { name: currency, exact: true })

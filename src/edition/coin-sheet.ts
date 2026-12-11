@@ -99,7 +99,7 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
                 ? a.uri
                   ? h("a", { className: "ext", href: a.uri }, "View metadata")
                   : "—"
-                : sk("00.json"),
+                : h("span", { className: "sk", ariaHidden: true }, "00.json"),
             ),
             tile("Selection", "ORAO VRF, replayable"),
           ),

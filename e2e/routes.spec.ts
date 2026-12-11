@@ -841,3 +841,13 @@ if (designReview) {
     })
   }
 }
+
+test("Recent pulls reports its own failure while the prize pool is still loading", async ({
+  page,
+}) => {
+  await page.route("**/api/v3/inventory?*", () => {})
+  await page.route("**/api/v3/events?*", (route) => route.fulfill({ status: 503, body: "" }))
+  await page.goto("/?lang=en", { waitUntil: "domcontentloaded" })
+  await expect(page.locator("#m-recent")).toContainText("Recent pulls unavailable.")
+  await expect(page.locator("#m-action button")).toBeEnabled()
+})

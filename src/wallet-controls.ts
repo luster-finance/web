@@ -106,40 +106,60 @@ export function mountWalletControls(page: PageId | null) {
             ? import("./edition/profile")
             : null
   const lifetime = new AbortController()
+  let leaving = false
+  const beforeUnload = () => {
+    leaving = true
+  }
+  const settled = () => window.removeEventListener("beforeunload", beforeUnload)
+  if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
   load
     ?.then((m) => {
+      settled()
       if (!lifetime.signal.aborted) return m.default()
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return
+      const pending = new AbortController()
       const hide = (event: PageTransitionEvent) => {
-        cancelAnimationFrame(frame)
-        // The history cache can retain the rejected import. Back needs a fresh module map.
+        pending.abort()
         if (event.persisted)
           window.addEventListener("pageshow", () => location.reload(), {
             once: true,
             signal: lifetime.signal,
           })
       }
+      const report = () => {
+        if (lifetime.signal.aborted || pending.signal.aborted) return
+        window.removeEventListener("pagehide", hide)
+        console.error(error)
+        document
+          .getElementById("content")
+          ?.prepend(
+            h(
+              "p",
+              { className: "notice error", role: "alert" },
+              "This page could not load. Reload it; the site may be updating.",
+            ),
+          )
+      }
+      // A 204 leaves this document in place. WebKit resumes resource loading in that case;
+      // while it is replacing the document even an in-memory image cannot load.
+      const whenResumed = () => {
+        if (lifetime.signal.aborted || pending.signal.aborted) return
+        const image = new Image()
+        image.onload = report
+        image.onerror = () => window.setTimeout(whenResumed, 250)
+        image.src =
+          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
+      }
       window.addEventListener("pagehide", hide, { once: true, signal: lifetime.signal })
-      // WebKit can reject before dispatching its navigation events. Give this document
-      // a full paint cycle to stay visible or hand off to its replacement.
-      let frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          window.removeEventListener("pagehide", hide)
-          if (lifetime.signal.aborted) return
-          console.error(error)
-          document
-            .getElementById("content")
-            ?.prepend(
-              h(
-                "p",
-                { className: "notice error", role: "alert" },
-                "This page could not load. Reload it; the site may be updating.",
-              ),
-            )
-        })
-      })
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          settled()
+          if (leaving) whenResumed()
+          else report()
+        }),
+      )
     })
   return () => {
     lifetime.abort()

@@ -889,7 +889,7 @@ if (designReview) {
       expect(await page.locator("#m-stage").boundingBox()).toEqual(pack)
       await expect(page.locator("#m-stage img")).toHaveAttribute("src", "/gacha/pack.webp")
       if (viewport.height === 700) await page.reload()
-      const movie = sheet.locator(".opening-video")
+      const movie = page.locator("#m-stage .opening-video")
       await expect(movie).toBeVisible()
       await expect(movie).toHaveJSProperty("controls", false)
       await expect

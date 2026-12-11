@@ -64,7 +64,7 @@ export function startReview(actions: Actions) {
       return
   }
   if (state === "approval" || state === "sealed") actions.draw(state === "sealed")
-  if (state === "opening") void actions.open()
+  if (state === "opening" || state === "opening-alt") void actions.open()
   if (state === "result") actions.result()
   if (state === "deposit" || state === "arrival") {
     openDeposit()

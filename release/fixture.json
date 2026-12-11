@@ -1,0 +1,16 @@
+{
+  "origin": "https://e2a5ce2d-luster-lus69-preview.yamadaasuma.workers.dev",
+  "fixture": "Browser-local inventory of two Owl coins, one recorded Owl settlement. Rates from preview.",
+  "rows": [
+    {
+      "currency": "USD",
+      "expectedValue": "$1.86",
+      "recentPull": "$1.86"
+    },
+    {
+      "currency": "JPY",
+      "expectedValue": "¥300",
+      "recentPull": "¥300"
+    }
+  ]
+}

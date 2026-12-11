@@ -1,0 +1,17 @@
+{
+  "origin": "https://32f01357-luster-lus69-preview.yamadaasuma.workers.dev",
+  "fixture": "Browser-only indexer, hypothetical sales/offers and disposable connected wallet, no transaction submitted.",
+  "rows": [
+    {
+      "currency": "USD",
+      "sale": "0.375 SOL",
+      "offer": "0.25 SOL"
+    },
+    {
+      "currency": "JPY",
+      "sale": "0.375 SOL",
+      "offer": "0.25 SOL"
+    }
+  ],
+  "coinOffer": "0.25 SOL"
+}

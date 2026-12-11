@@ -1,0 +1,35 @@
+{
+  "origin": "https://32c2cdbe-luster-lus69-preview.yamadaasuma.workers.dev",
+  "width": 390,
+  "rows": [
+    {
+      "name": "market",
+      "path": "/?lang=en",
+      "lang": "en",
+      "currency": "JPY",
+      "rates": "{\"EUR\":1,\"USD\":1.0855,\"JPY\":174.98,\"CNY\":7.2427,\"KRW\":1435.29}",
+      "date": "2026-12-10",
+      "pill": "EN",
+      "ticket": "¥500",
+      "expected": "—",
+      "owl": "¥300",
+      "recent": "",
+      "heading": "Coin gacha",
+      "currencyCookie": null
+    },
+    {
+      "name": "profile",
+      "path": "/profile?lang=en",
+      "lang": "en",
+      "currency": "JPY",
+      "rates": "{\"EUR\":1,\"USD\":1.0855,\"JPY\":174.98,\"CNY\":7.2427,\"KRW\":1435.29}",
+      "date": "2026-12-10",
+      "pill": "EN",
+      "heading": "Profile",
+      "profile": "Not signed in\n\nSign in with email or a Solana wallet.\n\nSign in",
+      "currencyCookie": null
+    }
+  ],
+  "errors": [],
+  "http": []
+}

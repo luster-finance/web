@@ -969,3 +969,146 @@ footer.wrap {
 .pack-art.art video:not([data-playing]) {
   opacity: 0;
 }
+
+/* Account states (?state=out|signin|empty|add): the Draw button leads to sign in, then to adding SOL. */
+.balance {
+  gap: 6px;
+  font-family: var(--mono);
+  font-feature-settings: "tnum" 1;
+}
+.balance .icon {
+  width: 16px;
+  height: 16px;
+}
+.balance.empty {
+  border-color: var(--primary);
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.overlay[hidden] {
+  display: none;
+}
+.overlay .sheet2 {
+  position: relative;
+  width: min(420px, calc(100% - 32px));
+  background: var(--neutral);
+  border: 1px solid var(--outline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  justify-items: stretch;
+}
+.overlay .x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.overlay .logo {
+  width: 40px;
+  height: 40px;
+  justify-self: center;
+  margin-top: 8px;
+}
+.overlay h2 {
+  font-size: 28px;
+  line-height: 1.2;
+  text-align: center;
+}
+.field {
+  height: 48px;
+  padding: 0 20px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--outline);
+  background: var(--surface);
+  font: 400 16px/1 var(--sans);
+  color: var(--primary);
+}
+.or {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  font: 500 11px/1 var(--mono);
+  color: var(--secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.or::before,
+.or::after {
+  content: "";
+  height: 1px;
+  background: var(--outline);
+}
+.big-balance {
+  text-align: center;
+  display: grid;
+  gap: 6px;
+  padding: 8px 0;
+}
+.big-balance b {
+  font: 400 44px/1 var(--mono);
+  font-feature-settings: "tnum" 1;
+}
+.big-balance small {
+  font: 400 13px/1 var(--mono);
+  color: var(--secondary);
+}
+.addr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 0 6px 0 20px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--outline);
+  background: var(--surface);
+  font: 400 15px/1 var(--mono);
+}
+.addr .icon-btn {
+  width: 44px;
+  height: 44px;
+  border: 0;
+}
+.watch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--secondary);
+}
+.watch .ring {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  border: 2px solid var(--outline);
+  border-top-color: var(--tertiary);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 767px) {
+  .overlay {
+    place-items: end stretch;
+  }
+  .overlay .sheet2 {
+    width: 100%;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-bottom: 0;
+    padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+}

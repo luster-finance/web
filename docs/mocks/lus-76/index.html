@@ -154,17 +154,114 @@
         the first screen at 1440×900 and 390×844; click for the whole page.
       </p>
 
-      <section class="screen" aria-labelledby="taps">
-        <header><h2 id="taps">Taps to a result</h2></header>
+      <section class="screen" aria-labelledby="story">
+        <header>
+          <h2 id="story">Sign in → add SOL → draw</h2>
+          <span class="route">top-a.html?state=out · signin · empty · add · (none = ready)</span>
+        </header>
+        <div class="shots mobile">
+          <figure>
+            <img src="shots/flow-1-signed-out-390.png" alt="Signed out" loading="lazy" />
+            <figcaption>flow-1-signed-out-390.png</figcaption>
+          </figure>
+          <figure>
+            <img src="shots/flow-2-sign-in-390.png" alt="Sign in" loading="lazy" />
+            <figcaption>flow-2-sign-in-390.png</figcaption>
+          </figure>
+          <figure>
+            <img src="shots/flow-3-no-sol-390.png" alt="No SOL" loading="lazy" />
+            <figcaption>flow-3-no-sol-390.png</figcaption>
+          </figure>
+          <figure>
+            <img src="shots/flow-4-add-sol-390.png" alt="Add SOL" loading="lazy" />
+            <figcaption>flow-4-add-sol-390.png</figcaption>
+          </figure>
+          <figure>
+            <img src="shots/top-a-390.png" alt="Ready" loading="lazy" />
+            <figcaption>top-a-390.png</figcaption>
+          </figure>
+        </div>
+        <div class="shots three">
+          <figure>
+            <img src="shots/flow-1-signed-out-1440.png" alt="Signed out at 1440" loading="lazy" />
+            <figcaption>flow-1-signed-out-1440.png</figcaption>
+          </figure>
+          <figure>
+            <img src="shots/flow-2-sign-in-1440.png" alt="Sign in at 1440" loading="lazy" />
+            <figcaption>flow-2-sign-in-1440.png</figcaption>
+          </figure>
+          <figure>
+            <img src="shots/flow-4-add-sol-1440.png" alt="Add SOL at 1440" loading="lazy" />
+            <figcaption>flow-4-add-sol-1440.png</figcaption>
+          </figure>
+        </div>
+        <ul class="notes">
+          <li>
+            The Draw button keeps its place and says what is next: <b>Sign in to draw</b> → sign-in
+            sheet (email or Solana wallet, via Privy) → <b>Add SOL to draw</b> → Add SOL sheet
+            (balance, wallet address with copy, Get Devnet SOL) → <b>Draw ¥500</b> once SOL arrives.
+          </li>
+          <li>
+            Signed in, the header shows the balance with a + that opens Add SOL from every page; at
+            0 SOL it is outlined in ink.
+          </li>
+          <li>
+            The Devnet faucet is the funding route the app already links ("Get Devnet SOL ↗",
+            faucet.solana.com). It leaves the app; an in-app airdrop would cut the copy and faucet
+            steps to one tap (needs product decision).
+          </li>
+        </ul>
         <table>
           <tr>
-            <th>From</th>
+            <th>Step</th>
+            <th>Where</th>
+            <th>Taps</th>
+          </tr>
+          <tr>
+            <td>Try testnet</td>
+            <td>LP</td>
+            <td class="n">1</td>
+          </tr>
+          <tr>
+            <td>Sign in to draw → email → Continue → code</td>
+            <td>Top, Privy</td>
+            <td class="n">2 + typing</td>
+          </tr>
+          <tr>
+            <td>Add SOL to draw → copy address → Get Devnet SOL</td>
+            <td>Top, Add SOL sheet</td>
+            <td class="n">3</td>
+          </tr>
+          <tr>
+            <td>Paste address, amount, captcha, Confirm</td>
+            <td>faucet.solana.com</td>
+            <td class="n">≈3</td>
+          </tr>
+          <tr>
+            <td>Draw (free Devnet ticket) → approve</td>
+            <td>Top</td>
+            <td class="n">2</td>
+          </tr>
+          <tr>
+            <td><b>LP to first result</b></td>
+            <td></td>
+            <td class="n">≈11 + typing</td>
+          </tr>
+          <tr>
+            <td>With an in-app airdrop</td>
+            <td></td>
+            <td class="n">≈6 + typing</td>
+          </tr>
+        </table>
+        <table>
+          <tr>
+            <th>Already signed in with SOL</th>
             <th>Path</th>
             <th>Taps</th>
           </tr>
           <tr>
             <td>Top (A or B), free Devnet ticket</td>
-            <td>Draw → approve in wallet → reveal plays → result</td>
+            <td>Draw → approve</td>
             <td class="n">2</td>
           </tr>
           <tr>
@@ -188,13 +285,12 @@
             <td class="n">2</td>
           </tr>
           <tr>
-            <td>First visit</td>
-            <td>Onboarding: Next → Next → Draw (or × to skip) → sign in once (Privy) → approve</td>
-            <td class="n">4 + sign-in</td>
+            <td>First visit onboarding</td>
+            <td>→ → Draw (or × to skip), then the story above</td>
+            <td class="n">+3</td>
           </tr>
         </table>
       </section>
-
       <section class="screen" aria-labelledby="s0">
         <header>
           <h2 id="s0">0 · First visit</h2>
@@ -640,6 +736,19 @@
             <span
               ><b>Onboarding trigger.</b> When it shows (first visit only, or until the first draw)
               and where it is remembered.</span
+            >
+          </li>
+          <li>
+            <span
+              ><b>Funding.</b> Devnet SOL comes from the external faucet today. An in-app airdrop
+              (Worker, rate-limited) would keep people in the app; with real money this step becomes
+              an on-ramp.</span
+            >
+          </li>
+          <li>
+            <span
+              ><b>Ticket on the Top.</b> The story uses the free Devnet ticket, but the Top shows
+              ¥500. Which is the default?</span
             >
           </li>
         </ol>

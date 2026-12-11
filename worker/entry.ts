@@ -13,7 +13,7 @@ interface Context {
 }
 export default {
   ...renderer,
-  async fetch(request: Request & { cf?: { country?: string } }, env: LiveEnv, ctx: Context) {
+  async fetch(request: Request, env: LiveEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
     if (path.startsWith("/_next/static/") && path.endsWith(".map"))
@@ -24,12 +24,11 @@ export default {
       path.replace(/\/$/, "") === "/profile"
     ) {
       const pageRequest = new Request(request)
-      if (request.cf?.country) pageRequest.headers.set("cf-ipcountry", request.cf.country)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")
       const page = await renderer.fetch(pageRequest, env, ctx)
       const response = new Response(page.body, page)
       response.headers.set("Cache-Control", "private, no-store")
-      response.headers.append("Vary", "Accept-Language, Cookie, CF-IPCountry")
+      response.headers.append("Vary", "Accept-Language, Cookie")
       return response
     }
     const index = /^\/api\/(?:inventory|assets|tx|events|refresh)(?:\/|$)/.test(path)

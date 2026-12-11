@@ -8,6 +8,8 @@ export const EDITION = "V3"
 export const SYMBOL = "LDEMO"
 export const SIZE = 100
 export const COLLECTION_NAME = "Luster Demo Edition V3"
+// The pack's name on every screen and in every language (owner, 2026-12-11). Data identifiers above keep theirs.
+export const PACK_NAME = "Luster Coin Pack"
 
 // Ten designs of ten coins each. Every coin, mint, issuer and date is fictional; the styles are only inspired
 // by historical coinage. Images are illustrative macro photographs from the Luster brand library.

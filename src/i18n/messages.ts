@@ -38,7 +38,6 @@ const messages = {
   "Coin number": ["個体番号順", "硬币编号", "코인 번호순"],
   "Per draw": ["1回あたり", "每次抽取", "1회당"],
   Left: ["残り", "剩余", "남은 수량"],
-  "Demo Edition": ["デモエディション", "演示版", "데모 에디션"],
   "All coins": ["すべて", "全部", "전체"],
   "In gacha": ["ガチャ内", "奖池中", "뽑기 풀"],
   "Devnet fees only": ["Devnet手数料のみ", "仅需 Devnet 手续费", "Devnet 수수료만"],
@@ -63,11 +62,6 @@ const messages = {
     "잔액을 다시 확인하는 중…",
   ],
   "Ready to draw": ["抽選できます", "可以抽取了", "뽑을 수 있습니다"],
-  "Explore the coins in Demo Edition.": [
-    "デモエディションのコインを見てみましょう。",
-    "浏览演示版的硬币。",
-    "데모 에디션 코인을 살펴보세요.",
-  ],
   "Onchain randomness picks your coin.": [
     "どのコインが当たるかはオンチェーンの乱数で決まります。",
     "链上随机数决定你抽到的硬币。",
@@ -80,10 +74,10 @@ const messages = {
     "市场 · Luster Devnet",
     "마켓 · Luster Devnet",
   ],
-  "Browse individual Demo Edition coins and their pool status.": [
-    "デモエディションのコインと抽選状況を1枚ずつ確認できます。",
-    "逐枚查看演示版硬币及其奖池状态。",
-    "데모 에디션 코인과 뽑기 풀 상태를 확인하세요.",
+  "Browse each coin in the Luster Coin Pack and its pool status.": [
+    "Luster Coin Pack のコインと抽選状況を1枚ずつ確認できます。",
+    "逐枚查看 Luster Coin Pack 的硬币及其奖池状态。",
+    "Luster Coin Pack의 코인과 뽑기 풀 상태를 하나씩 확인하세요.",
   ],
 
   "Try a demo trade": ["デモで売買する", "体验模拟交易", "모의 거래 체험"],
@@ -713,12 +707,11 @@ const messages = {
     "在 Solana Devnet 上查看你的 Luster 硬币、抽取记录和钱包。",
     "Solana Devnet에서 보유한 Luster 코인, 추첨 기록, 지갑을 확인하세요.",
   ],
-  "Draw one of 100 pre-minted fictional coins on Solana Devnet. Free with test SOL, or pay a ¥500 ticket with any Solana token at the live CoinGecko rate.":
-    [
-      "Solana Devnet 上で発行済みの架空のコイン100枚から1枚を抽選。テスト SOL の無料抽選と、CoinGecko レートで Solana トークン払いができる500円チケットがあります。",
-      "在 Solana Devnet 上抽取 100 枚预铸虚构硬币中的一枚。可用测试 SOL 免费抽取，也可按 CoinGecko 实时汇率用 Solana 代币购买 500 日元的抽奖券。",
-      "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 뽑으세요. 테스트 SOL 무료 추첨 또는 CoinGecko 환율을 적용한 Solana 토큰으로 500엔 티켓을 이용할 수 있습니다.",
-    ],
+  "Draw one of 100 pre-minted fictional coins on Solana Devnet, free with test SOL.": [
+    "Solana Devnet 上で発行済みの架空のコイン100枚から1枚を、テスト SOL で無料で抽選できます。",
+    "在 Solana Devnet 上用测试 SOL 免费抽取 100 枚预铸虚构硬币中的一枚。",
+    "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 무료로 뽑으세요.",
+  ],
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 

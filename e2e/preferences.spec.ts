@@ -14,10 +14,10 @@ test("localized URLs serve a translated document, canonical and alternates witho
   request,
 }) => {
   for (const [locale, title] of [
-    ["en", "Demo Edition"],
-    ["ja", "デモエディション"],
-    ["zh-CN", "演示版"],
-    ["ko", "데모 에디션"],
+    ["en", "Market"],
+    ["ja", "マーケット"],
+    ["zh-CN", "市场"],
+    ["ko", "마켓"],
   ]) {
     const r = await request.get("/?lang=" + locale, {
       headers: { "Accept-Language": "fr", Cookie: "luster_locale=ko" },
@@ -27,7 +27,9 @@ test("localized URLs serve a translated document, canonical and alternates witho
     expect(html).toContain(
       'data-currency="' + { en: "USD", ja: "JPY", "zh-CN": "CNY", ko: "KRW" }[locale] + '"',
     )
-    expect(html).toContain('<h1 id="machine-title"><span data-copy="Demo Edition">' + title)
+    // The pack keeps one name in every language; the navigation shows the document is translated.
+    expect(html).toContain('<h1 id="machine-title">Luster Coin Pack</h1>')
+    expect(html).toContain('<span data-copy="Market">' + title)
     expect(html).toContain('hrefLang="x-default"')
     expect(r.headers()["cache-control"]).toContain("private")
   }
@@ -96,7 +98,9 @@ displayTest(
     await page.keyboard.press("ArrowUp")
     await expect(menu.locator("[lang=zh-CN]")).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(page.locator("h1")).toHaveText("演示版")
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
+    await expect(page.locator("h1")).toHaveText("Luster Coin Pack")
+    await expect(page.locator("#main-navigation a").nth(1)).toHaveText("市场")
     await expect(html).toHaveAttribute("data-currency", "CNY")
     await expect(menu).toBeHidden()
     await expect(globe).toBeFocused()

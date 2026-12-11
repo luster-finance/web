@@ -1,6 +1,6 @@
 import { message } from "./i18n/messages"
 import { locales, type Locale } from "./i18n/preferences"
-import { asset, coinPath, ORIGIN, SIZE } from "./inventory/v3"
+import { asset, coinPath, ORIGIN, PACK_NAME, SIZE } from "./inventory/v3"
 
 export type PageId = "gacha" | "market" | "profile" | "coin"
 export const pages = {
@@ -8,14 +8,13 @@ export const pages = {
     id: "gacha",
     name: "Gacha",
     title: "Coin gacha on Solana Devnet · Luster",
-    description:
-      "Draw one of 100 pre-minted fictional coins on Solana Devnet. Free with test SOL, or pay a ¥500 ticket with any Solana token at the live CoinGecko rate.",
+    description: "Draw one of 100 pre-minted fictional coins on Solana Devnet, free with test SOL.",
   },
   "/market": {
     id: "market",
     name: "Market",
     title: "Market · Luster Devnet",
-    description: "Browse individual Demo Edition coins and their pool status.",
+    description: "Browse each coin in the Luster Coin Pack and its pool status.",
   },
   "/profile": {
     id: "profile",
@@ -35,7 +34,7 @@ export function pageFor(path: PagePath) {
     id: "coin" as const,
     name: coin.name,
     title: coin.name + " · Luster",
-    description: "Demo Edition",
+    description: PACK_NAME,
   }
 }
 

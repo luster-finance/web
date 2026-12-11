@@ -473,7 +473,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .demo-controls { align-items: stretch }
 }
 
-/* The Demo Edition panel and individual inventory cards share the approved pack art. */
+/* The pack panel and individual inventory cards share the approved pack art. */
 .market-grid {gap:40px}
 .machine {padding:12px 20px;gap:8px;background:var(--neutral);border-radius:var(--r-lg)}
 .machine h1 {text-align:center}

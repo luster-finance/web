@@ -82,7 +82,7 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
   request,
 }) => {
   await page.goto("/?lang=en")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo Edition")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
   const draw = page.locator("#m-action").getByRole("button")
   await expect(draw).toHaveText("Draw now")
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()

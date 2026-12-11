@@ -312,6 +312,24 @@ for (const reason of ["sold out", "insufficient funds"]) {
   })
 }
 
+async function expectIdlePack(page: Page) {
+  const stage = page.locator("#m-stage")
+  await expect(stage.locator("img")).toHaveAttribute("src", "/gacha/pack.webp", { timeout: 5000 })
+  await expect(stage.locator("video[loop] source")).toHaveAttribute(
+    "src",
+    "/gacha/idle-loop-4x5.mp4",
+  )
+  await stage.scrollIntoViewIfNeeded()
+  await expect
+    .poll(() =>
+      stage
+        .locator("video")
+        .evaluate((video: HTMLVideoElement) => !video.paused && video.currentTime > 0),
+    )
+    .toBe(true)
+  await expect(page.locator(".machine")).not.toContainText(/You drew|You received/)
+}
+
 test("a restored draw records the recipient even after the coin changes hands", async ({
   page,
 }) => {
@@ -357,9 +375,8 @@ test("a restored draw records the recipient even after the coin changes hands", 
   )
   await page.goto("/?lang=en&signer=injected")
   await page.locator(".account button").click()
-  await expect(page.locator("#m-action .notice")).toContainText(
-    "You received Korvia Owl #10 in this draw.",
-  )
+  await expect(page.locator("#m-action button").first()).toHaveText("Draw again Free")
+  await expectIdlePack(page)
   await page.getByRole("button", { name: "Details", exact: true }).click()
   await page.locator(".result-card .proof summary").click()
   await expect(page.locator(".result-card .checks")).toContainText("Received by your wallet")
@@ -543,12 +560,28 @@ if (designReview) {
       await expect(sheet.locator("details.proof")).toHaveAttribute("open", "")
       await page.keyboard.press("Space")
       await expect(sheet.locator("details.proof")).not.toHaveAttribute("open", "")
+      const receipt = sheet
+        .locator(".facts dt")
+        .filter({ hasText: /^Receipt$/ })
+        .locator("+ dd a")
+      const receiptURL = await receipt.getAttribute("href")
+      expect(receiptURL).toContain(recordedDraw.receipt)
+      await sheet.getByRole("button", { name: "Close" }).click()
+      await expectIdlePack(page)
       await page.reload()
-      await expect(page.locator("#m-action")).toContainText("You received")
+      await expectIdlePack(page)
+      const menu = page.locator("#menu-toggle")
+      if (await menu.isVisible()) await menu.click()
+      await page.locator("#main-navigation").getByRole("link", { name: "Market" }).click()
+      await expect(page).toHaveURL(/\/market(?:\?|$)/)
+      await page.locator("header .brand").click()
+      await expectIdlePack(page)
       await page.locator("#m-action").getByRole("button", { name: "Details" }).click()
+      await expect(receipt).toHaveAttribute("href", receiptURL!)
       await sheet.getByRole("button", { name: "Draw again Free" }).click()
       await expect(sheet).toContainText("Simulated wallet approval")
-      await visit("history", "/profile")
+      await visit("funded", "/profile")
+      await page.getByText("Pulls", { exact: true }).click()
       await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
       await expect(page.locator("#p-pulls")).toContainText("#10")
       await visit("ticket")

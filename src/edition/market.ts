@@ -53,7 +53,6 @@ import { clusters } from "../catalog.ts"
 import { percent, poolOdds, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { asset } from "../inventory/v3.ts"
 import { ensureIntent, fromHex } from "../nft.ts"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
 import { ago, h, loads } from "../ui.ts"
@@ -139,8 +138,7 @@ export default async function market() {
     notice: { text: string; tone: string; link?: Node } | null = null,
     phase = "idle",
     wallet: string | null = null,
-    drawn: number | null = null,
-    stageKey = "",
+    stageKey: Beat | null = null,
     started = false,
     resultSheet: Sheet | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
@@ -356,19 +354,16 @@ export default async function market() {
   }
 
   // The stage is rebuilt only when its beat changes, so re-rendering the controls never restarts its motion.
-  function showStage(beat: Beat | null, text = "", serial?: number | null) {
-    const next = beat ? `${beat}:${serial ?? ""}` : ""
-    if (next !== stageKey) {
-      stageKey = next
-      stageBox.replaceChildren(...(beat ? [stage(beat, text, serial)] : idle))
+  function showStage(beat: Beat | null, text = "") {
+    if (beat !== stageKey) {
+      stageKey = beat
+      stageBox.replaceChildren(...(beat ? [stage(beat, text)] : idle))
     } else if (beat) setText(stageBox.querySelector(".reveal-text")!, text)
   }
 
   function renderStage() {
     const intent = store?.intent
-    if (phase === "done" && drawn && !resultSheet?.body.querySelector("video"))
-      showStage("reveal", `You drew ${asset(drawn).name}.`, drawn)
-    else if (phase === "settling" || phase === "verifying")
+    if (phase === "settling" || phase === "verifying")
       showStage("handover", busy ?? "Transferring your coin…")
     else if (phase === "waiting" && busy) showStage("randomness", busy)
     else if (phase === "requesting") showStage("sealed", busy ?? "Sealing your draw in the queue…")
@@ -459,14 +454,11 @@ export default async function market() {
           },
           notice.text,
           notice.link ?? "",
-          shown
-            ? h(
-                "button",
-                { type: "button", className: "link-button", onclick: () => openResult() },
-                "Details",
-              )
-            : "",
         ),
+      )
+    if (shown && !paying && phase === "done")
+      lines.push(
+        h("button", { type: "button", className: "link-button", onclick: openResult }, "Details"),
       )
     if (store?.intent?.requestSig && !paying)
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
@@ -493,7 +485,6 @@ export default async function market() {
     if (address === wallet) return render()
     wallet = address
     // A finished reveal belongs to the wallet that drew it.
-    drawn = null
     shown = null
     resultSheet?.close()
     if (!busy) {
@@ -514,12 +505,7 @@ export default async function market() {
         v: last,
         indexed: last.indexedSlot ? { slot: last.indexedSlot } : { pending: true },
       }
-      drawn = last.serial
       phase = "done"
-      notice = {
-        tone: "ok",
-        text: `You received ${last.name ?? asset(last.serial).name} in this draw.`,
-      }
     }
     render()
     if (store.intent?.requestSig && !store.intent.requestFailed && !busy) void run() // a reload in the middle of a draw continues it
@@ -786,13 +772,8 @@ export default async function market() {
       delete record.store.intent
       keep()
       if (here()) {
-        drawn = serial
         phase = "done"
         renderResult(verified, { pending: true })
-        notice = {
-          tone: "ok",
-          text: `You received ${verified.name ?? asset.toBase58()} in this draw.`,
-        }
       }
       // Ownership and ORAO prove the result now. The index only enriches its proof.
       void indexedTransfer(serial, buyer.toBase58()).then((indexed) => {
@@ -932,9 +913,9 @@ export default async function market() {
       sealed: "Your draw is in the queue.",
       randomness: "Waiting for ORAO randomness…",
       handover: "Transferring your coin from the pool…",
-      reveal: `You drew ${recordedDraw.name}.`,
+      reveal: "",
     }[beat]
-    showStage(beat, text, recordedDraw.serial)
+    if (beat !== "reveal") showStage(beat, text)
     machine.replaceChildren(
       h(
         "button",
@@ -962,16 +943,15 @@ export default async function market() {
       store.draws.unshift({ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot })
       localStorage.setItem(key, JSON.stringify(store))
     }
-    drawn = sample.serial
     phase = "done"
-    notice = { tone: "ok", text: `You received ${sample.name} in this draw.` }
-    render()
+    notice = null
     shown = null
     if (opening) renderResult(sample, sample.indexed)
     else {
       shown = { v: sample, indexed: sample.indexed }
       openResult()
     }
+    render()
   }
   started = true
   early()

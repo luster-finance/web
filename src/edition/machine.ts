@@ -92,16 +92,15 @@ export function fairness(addresses: { program: string; pool: string; collection:
   ]
 }
 
-export type Beat = "sealed" | "randomness" | "handover" | "reveal"
+export type Beat = "sealed" | "randomness" | "handover"
 /** Keep the pack sealed until the receipt identifies the winning coin. */
-export function stage(beat: Beat, text: string, serial?: number | null) {
-  const coin = beat === "reveal" && serial ? asset(serial) : null
+export function stage(beat: Beat, text: string) {
   return h(
     "div",
     { className: "reveal", dataset: { beat } },
     h("img", {
       className: "draw-stage-art",
-      src: coin ? imagePath(coin.image) : "/gacha/pack.webp",
+      src: "/gacha/pack.webp",
       alt: "",
       width: 180,
       height: 180,

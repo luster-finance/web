@@ -81,7 +81,7 @@ export async function Site({ path, children }: { path: PagePath | null; children
             Devnet
           </span>
           <Switcher initial={d} path={path} />
-          <div className="account">
+          <div className="account" {...attrs({ "data-sign-in-label": "Sign in" })}>
             <span className="sk sk-pill" />
           </div>
         </div>

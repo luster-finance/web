@@ -84,6 +84,8 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .btn.small { height: 40px; font-size: 14px; padding: 0 14px }
 .btn-primary.sign-in { transition: background-color 150ms var(--quick), transform 200ms var(--quick) }
 .btn-primary.sign-in:hover { background: #2e2b24 }
+.account[data-route-signed-out] > .sk-pill {display:none}
+.account[data-route-signed-out]:has(> .sk-pill)::before {content:attr(data-sign-in-label) / "";display:grid;place-items:center;height:40px;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);font:500 14px/1 var(--sans);pointer-events:none}
 .btn-draw { width: 100%; height: 56px; font-size: 16px }
 .link-button { background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .link-button:hover, .ext:hover { text-decoration-color: var(--primary) }
@@ -601,8 +603,9 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .sort-filter-heading .sheet-close {position:absolute;top:8px;right:8px;margin:0;width:40px;height:40px}
 .sort-filter-handle {display:none}
 .sort-filter-content {min-height:0;padding:0 16px 16px;overflow:auto;overscroll-behavior:contain}
-.sort-filter-footer {display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0;padding:12px 16px;border-top:1px solid var(--outline)}
+.sort-filter-footer {display:flex;flex-wrap:nowrap;align-items:center;gap:8px;width:100%;margin:0;padding:12px 16px;border-top:1px solid var(--outline)}
 .sort-filter-footer .btn {min-height:44px;height:auto;padding:8px 14px;white-space:normal}
+.sort-filter-footer .btn-primary {flex:1;min-width:0}
 .sort-filter [hidden] {display:none}
 .sort-filter-content fieldset {min-width:0;margin:0;padding:0;border:0}
 .sort-filter-content legend {font:500 14px/1.5 var(--sans);padding:6px 0}

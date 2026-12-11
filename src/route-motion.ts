@@ -7,12 +7,15 @@ function coinForRoute(from: URL, to: URL) {
   return null
 }
 
-function nameCoin(serial: number | null) {
+function nameCoin(serial: number | null, incoming = false) {
   if (!serial || matchMedia("(prefers-reduced-motion: reduce)").matches) return
   const images = [
     ...document.querySelectorAll<HTMLImageElement>(`img[data-transition-coin="${serial}"]`),
   ].filter((image) => {
-    if (!image.complete || !image.naturalWidth || !image.checkVisibility({ opacityProperty: true }))
+    if (
+      !image.checkVisibility({ opacityProperty: !incoming }) ||
+      (!incoming && (!image.complete || !image.naturalWidth))
+    )
       return false
     const { top, bottom } = image.getBoundingClientRect()
     return bottom > 64 && top < innerHeight
@@ -40,7 +43,34 @@ function installDocumentMotion(
   coin: typeof coinForRoute,
   name: typeof nameCoin,
 ) {
-  function prepare(transition: ViewTransition, from: string, to: string) {
+  const signInHint = "luster-route-signed-out"
+  function keepSignIn(source: URL, destination: URL, incoming: boolean) {
+    const account = document.querySelector<HTMLElement>(".account")
+    if (!account) return
+    const route = source.pathname + ">" + destination.pathname
+    try {
+      if (!incoming) {
+        sessionStorage.removeItem(signInHint)
+        if (account.querySelector("button.sign-in")) sessionStorage.setItem(signInHint, route)
+        return
+      }
+      const knownSignedOut = sessionStorage.getItem(signInHint) === route
+      sessionStorage.removeItem(signInHint)
+      if (!knownSignedOut || !account.querySelector(".sk-pill")) return
+      account.dataset.routeSignedOut = ""
+      const clear = () => {
+        observer.disconnect()
+        window.removeEventListener("pagehide", clear)
+        delete account.dataset.routeSignedOut
+      }
+      const observer = new MutationObserver(() => {
+        if (!account.querySelector(".sk-pill")) clear()
+      })
+      observer.observe(account, { childList: true })
+      window.addEventListener("pagehide", clear, { once: true })
+    } catch {}
+  }
+  function prepare(transition: ViewTransition, from: string, to: string, incoming = false) {
     const source = new URL(from)
     const destination = new URL(to)
     if (skip(source, destination)) {
@@ -48,7 +78,14 @@ function installDocumentMotion(
       transition.skipTransition()
       return
     }
-    const clear = name(coin(source, destination))
+    keepSignIn(source, destination, incoming)
+    const timing = incoming && performance.getEntriesByType("navigation")[0]
+    if (timing instanceof PerformanceNavigationTiming && timing.responseStart > 700) {
+      void transition.ready.catch(() => {})
+      transition.skipTransition()
+      return
+    }
+    const clear = name(coin(source, destination), incoming)
     if (clear) void transition.finished.then(clear, clear)
   }
   window.addEventListener("pageswap", (e) => {
@@ -58,13 +95,7 @@ function installDocumentMotion(
   window.addEventListener("pagereveal", (e) => {
     const from = window.navigation?.activation?.from?.url
     if (!e.viewTransition || !from) return
-    const timing = performance.getEntriesByType("navigation")[0]
-    if (timing instanceof PerformanceNavigationTiming && timing.responseStart > 700) {
-      void e.viewTransition.ready.catch(() => {})
-      e.viewTransition.skipTransition()
-      return
-    }
-    prepare(e.viewTransition, from, location.href)
+    prepare(e.viewTransition, from, location.href, true)
   })
 }
 
@@ -93,7 +124,7 @@ export async function runRouteTransition(
     clearOld?.()
     if (attempt !== latest) return
     await commit()
-    if (attempt === latest) clearNew = nameCoin(serial)
+    if (attempt === latest) clearNew = nameCoin(serial, true)
   })
   active = transition
   void transition.ready.catch(() => {})

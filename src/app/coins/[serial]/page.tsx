@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { prizeOf } from "../../../gacha/prizes"
 import { labels } from "../../../i18n/labels"
 import { requestDisplay } from "../../../i18n/server"
 import { asset, coinDisplayName, SIZE } from "../../../inventory/v3"
@@ -18,6 +19,7 @@ export async function generateMetadata(props: Props) {
 }
 export default async function Page(props: Props) {
   const { coin, path } = await coinRoute(props)
+  const { tier, design } = prizeOf(coin.serial)
   const d = await requestDisplay(),
     { copy } = labels(d)
   return (
@@ -30,14 +32,24 @@ export default async function Page(props: Props) {
         ← {copy("Market")}
       </a>
       <div id="coin-page" data-serial={coin.serial}>
-        <h1>{coinDisplayName(coin)}</h1>
-        <img
-          width="320"
-          height="320"
-          src={`/images/coins/${coin.design}-320.webp`}
-          alt=""
-          data-transition-coin={coin.serial}
-        />
+        <div className="coin-view" data-tier={tier}>
+          <div className="coin-media">
+            <div className="coin-photo">
+              <img
+                width="600"
+                height="600"
+                src={`/inventory/v3/images/${design.image}`}
+                srcSet={`/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`}
+                sizes="(max-width: 767px) 240px, 360px"
+                alt={`${design.name}, illustrative photo of a fictional coin`}
+                data-transition-coin={coin.serial}
+              />
+            </div>
+          </div>
+          <div className="coin-info">
+            <h1>{coinDisplayName(coin)}</h1>
+          </div>
+        </div>
       </div>
     </Site>
   )

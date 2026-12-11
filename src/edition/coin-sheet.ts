@@ -32,7 +32,7 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   const { design } = prize
   const start = loads()
   let tab: Tab = "Details"
-  const info = h("div", { className: "coin-info" })
+  const info = root?.querySelector(".coin-info") ?? h("div", { className: "coin-info" })
 
   function render() {
     const current = start()
@@ -227,30 +227,33 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
       })
   }
 
-  const view = h(
-    "div",
-    { className: "coin-view", dataset: { tier: prize.tier } },
-    h(
-      "div",
-      { className: "coin-media" },
-      h(
-        "div",
-        { className: "coin-photo" },
-        h("img", {
-          src: `/inventory/v3/images/${design.image}`,
-          srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`,
-          sizes: "(max-width: 767px) 240px, 360px",
-          alt: `${design.name}, illustrative photo of a fictional coin`,
-          width: 600,
-          height: 600,
-          dataset: root ? { transitionCoin: serial } : undefined,
-        }),
-      ),
-    ),
-    info,
-  )
-  const sheet = root ? null : openSheet(name, view)
-  root?.replaceChildren(view)
+  // Leave the server-rendered detail image in place while its route snapshot is active.
+  const sheet = root
+    ? null
+    : openSheet(
+        name,
+        h(
+          "div",
+          { className: "coin-view", dataset: { tier: prize.tier } },
+          h(
+            "div",
+            { className: "coin-media" },
+            h(
+              "div",
+              { className: "coin-photo" },
+              h("img", {
+                src: `/inventory/v3/images/${design.image}`,
+                srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`,
+                sizes: "(max-width: 767px) 240px, 360px",
+                alt: `${design.name}, illustrative photo of a fictional coin`,
+                width: 600,
+                height: 600,
+              }),
+            ),
+          ),
+          info,
+        ),
+      )
   emit("coin_detail_open", {})
   sheet?.dialog.classList.add("wide")
   render()

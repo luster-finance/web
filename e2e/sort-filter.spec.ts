@@ -51,6 +51,20 @@ test("Market settings preview counts and only commit on Apply", async ({ page })
   const settings = page.getByRole("dialog", { name: settingsName })
   const results = page.locator(".prize:visible")
   await trigger.click()
+  await expect(settings).toHaveCSS("opacity", "1")
+  const actions = await settings
+    .getByRole("button", { name: "Show 100 results" })
+    .evaluate((apply) => {
+      const footer = apply.parentElement!
+      const rightPadding = parseFloat(getComputedStyle(footer).paddingRight)
+      const { left, right } = apply.getBoundingClientRect()
+      return {
+        gap: left - footer.querySelector("button")!.getBoundingClientRect().right,
+        right: footer.getBoundingClientRect().right - right - rightPadding,
+      }
+    })
+  expect(actions.gap).toBeCloseTo(8, 0)
+  expect(actions.right).toBeCloseTo(0, 0)
   const metals = settings.getByRole("group", { name: "Metal", exact: true })
   await metals.getByRole("checkbox", { name: "Gold", exact: true }).check()
   const gold = await page.locator('.prize[data-metal="Gold"]:visible').count()
@@ -118,17 +132,23 @@ test("Market supports a short drag that returns and a long swipe that discards",
   await expect(settings.getByRole("radio", { name: "Highest demo value" })).toBeChecked()
 })
 
-for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`Market reverses a closing panel from the trigger coordinates (${reducedMotion})`, async ({
+for (const { reducedMotion, exit, frame } of [
+  { reducedMotion: "no-preference", exit: "button", frame: 80 },
+  { reducedMotion: "reduce", exit: "button", frame: 80 },
+  { reducedMotion: "no-preference", exit: "Escape", frame: 60 },
+  { reducedMotion: "no-preference", exit: "Escape", frame: 150 },
+] as const) {
+  test(`Market reverses a closing panel from the trigger coordinates (${exit}, ${frame}ms, ${reducedMotion})`, async ({
     page,
   }) => {
+    const mobile = (page.viewportSize()?.width ?? 1440) <= 639
+    test.skip(!mobile && exit === "Escape", "The mobile exit lasts 250ms")
     await page.emulateMedia({ reducedMotion })
     await page.goto("/market?lang=en")
     const trigger = page.getByRole("button", { name: settingsName })
     const settings = page.getByRole("dialog", { name: settingsName })
     const serial = settings.getByRole("radio", { name: "Coin number" })
     const close = settings.getByRole("button", { name: "Close", exact: true })
-    const mobile = (page.viewportSize()?.width ?? 1440) <= 639
     const box = (await trigger.boundingBox())!
     const menu = page.locator("#menu-toggle")
     const menuBox = mobile ? (await menu.boundingBox())! : undefined
@@ -141,13 +161,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       mobile && reducedMotion === "no-preference" ? "matrix(1, 0, 0, 1, 0, 0)" : "none",
     )
     const scroll = await page.evaluate(() => scrollY)
-    await settings.evaluate((dialog) => {
+    await settings.evaluate((dialog, frame) => {
       // Hold a particular frame so the real tap can land during the short exit even on busy CI.
       const observer = new MutationObserver(() => {
         if (!dialog.hasAttribute("data-closing")) return
         for (const animation of dialog.getAnimations({ subtree: true })) {
           animation.pause()
-          animation.currentTime = 80
+          animation.currentTime = frame
         }
         observer.disconnect()
       })
@@ -165,8 +185,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       }
       window.addEventListener("click", (event) => sample(event, "before"), { capture: true })
       window.addEventListener("click", (event) => sample(event, "after"))
-    })
-    if (mobile) await close.tap()
+    }, frame)
+    if (exit === "Escape") await page.keyboard.press("Escape")
+    else if (mobile) await close.tap()
     else await close.click()
     await expect(settings).toHaveAttribute("data-closing", "")
     if (menuBox) {
@@ -308,4 +329,126 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
   await page.goForward({ waitUntil: "commit" })
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
+})
+
+test("the coin moves between its Market card and the stable detail image in both directions", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.addEventListener("pagereveal", (event) => {
+      if (!event.viewTransition) return
+      const started = performance.now()
+      const image = document.querySelector<HTMLImageElement>("img[data-transition-coin]")
+      const pseudo = `::view-transition-group(coin-${image?.dataset.transitionCoin})`
+      const state = { initial: 0, midpoint: 0, final: 0, ms: 0, duration: "", sameImage: false }
+      void event.viewTransition.ready.then(
+        () => {
+          const group = () => getComputedStyle(document.documentElement, pseudo)
+          state.initial = parseFloat(group().width)
+          state.duration = group().animationDuration
+          function sample(frame: number) {
+            if (frame - started >= 100) state.midpoint = parseFloat(group().width)
+            else requestAnimationFrame(sample)
+          }
+          requestAnimationFrame(sample)
+        },
+        () => {},
+      )
+      void event.viewTransition.finished.then(() => {
+        state.ms = performance.now() - started
+        state.final = image?.getBoundingClientRect().width ?? 0
+        state.sameImage = image === document.querySelector("img[data-transition-coin]")
+        document.documentElement.dataset.coinMotion = JSON.stringify(state)
+      })
+    })
+  })
+  await page.goto("/market?lang=en")
+  test.skip(
+    !(await page.evaluate(() => "onpagereveal" in window)),
+    "Native route motion unavailable",
+  )
+  const market = page.locator(".market-catalog .prize").first()
+  const marketImage = market.locator("img")
+  await expect
+    .poll(() =>
+      marketImage.evaluate(
+        (image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+      ),
+    )
+    .toBe(true)
+  const coinWidth = (await marketImage.boundingBox())!.width
+  await market.click()
+  await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
+  const html = page.locator("html")
+  const measure = async () => {
+    await expect(html).toHaveAttribute("data-coin-motion", /duration/, { timeout: 3_000 })
+    return JSON.parse((await html.getAttribute("data-coin-motion"))!)
+  }
+  const forward = await measure()
+  expect(forward.sameImage).toBe(true)
+  expect(forward.duration).toBe("0.3s")
+  expect(forward.ms).toBeGreaterThan(240)
+  expect(Math.abs(forward.initial - coinWidth)).toBeLessThan(2)
+  expect(forward.midpoint).toBeGreaterThan(forward.initial + 2)
+  expect(forward.midpoint).toBeLessThan(forward.final - 2)
+
+  await page.goBack({ waitUntil: "commit" })
+  await expect(page).toHaveURL(/\/market\?lang=en$/)
+  const back = await measure()
+  expect(back.duration).toBe("0.3s")
+  expect(back.ms).toBeGreaterThan(240)
+  expect(back.midpoint).toBeGreaterThan(back.final + 2)
+  expect(back.midpoint).toBeLessThan(back.initial - 2)
+  expect(Math.abs(back.final - coinWidth)).toBeLessThan(2)
+})
+
+test("the signed-out header keeps the pill while the next document client is held", async ({
+  page,
+}) => {
+  await page.goto("/market?lang=en")
+  test.skip(
+    !(await page.evaluate(() => "onpagereveal" in window)),
+    "Native route motion unavailable",
+  )
+  const signIn = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true })
+  await expect(signIn).toBeEnabled()
+  const before = await signIn.evaluate((button) => ({
+    background: getComputedStyle(button).backgroundColor,
+    height: button.getBoundingClientRect().height,
+    width: button.getBoundingClientRect().width,
+  }))
+  let resume!: () => void
+  const held = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held
+    await route.continue()
+  })
+  const menu = page.getByRole("button", { name: "Menu", exact: true })
+  if (await menu.isVisible()) await menu.tap()
+  const profile = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Profile" })
+  const { x, y, width, height } = (await profile.boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+  try {
+    await page.waitForURL(/\/profile\?lang=en$/, { waitUntil: "commit" })
+    const account = page.locator(".account")
+    await expect
+      .poll(
+        () =>
+          account.evaluate((element) => ({
+            text: getComputedStyle(element, "::before").content,
+            background: getComputedStyle(element, "::before").backgroundColor,
+            height: element.getBoundingClientRect().height,
+            width: element.getBoundingClientRect().width,
+          })),
+        { timeout: 3_000 },
+      )
+      .toEqual({ text: expect.stringContaining("Sign in"), ...before })
+  } finally {
+    resume()
+  }
+  await expect(signIn).toBeEnabled()
 })

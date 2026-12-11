@@ -1,0 +1,198 @@
+{
+  "take": "docs/mocks/lus-98/.work/draft-3.mp4",
+  "sourceTiming": {
+    "tearStart": {
+      "frame": 29,
+      "ms": 1208
+    },
+    "lightStart": {
+      "frame": 67,
+      "ms": 2792
+    },
+    "lightPeak": {
+      "frame": 110,
+      "ms": 4583,
+      "meanLuma": 250
+    },
+    "frames": 144
+  },
+  "anchors": [
+    {
+      "sourceFrame": 0,
+      "outMs": 0
+    },
+    {
+      "sourceFrame": 29,
+      "outMs": 600
+    },
+    {
+      "sourceFrame": 67,
+      "outMs": 2183
+    },
+    {
+      "sourceFrame": 110,
+      "outMs": 3975
+    },
+    {
+      "sourceFrame": 143,
+      "outMs": 4663
+    }
+  ],
+  "output": {
+    "frames": 113,
+    "durationMs": 4708,
+    "beats": {
+      "0-first": {
+        "frame": 0,
+        "ms": 0
+      },
+      "1-mid-tear": {
+        "frame": 34,
+        "ms": 1417
+      },
+      "2-light-start": {
+        "frame": 52,
+        "ms": 2167
+      },
+      "3-light-peak": {
+        "frame": 95,
+        "ms": 3958
+      },
+      "4-last": {
+        "frame": 112,
+        "ms": 4667
+      }
+    }
+  },
+  "framing": {
+    "pc": {
+      "w": 1008,
+      "h": 1260,
+      "x": 36,
+      "y": 210,
+      "scale": 1.0714285714285714
+    },
+    "mobile": {
+      "w": 758,
+      "h": 1348,
+      "x": 163,
+      "y": 149,
+      "scale": 0.7018518518518518
+    }
+  },
+  "css": {
+    "pcPack": {
+      "w": 261.6,
+      "h": 420.7
+    },
+    "mobilePack": {
+      "w": 118,
+      "h": 189.8
+    },
+    "pcPeakToCoinY": -58.9,
+    "mobilePeakToCoinY": -0.1
+  },
+  "geometry": {
+    "9x16": {
+      "size": [1080, 1920],
+      "pack": {
+        "px": {
+          "x": 335.4,
+          "y": 483.3,
+          "w": 413,
+          "h": 664.4
+        },
+        "pct": {
+          "x": 31.1,
+          "y": 25.2,
+          "w": 38.2,
+          "h": 34.6
+        }
+      },
+      "endPeak": {
+        "px": {
+          "x": 540.4,
+          "y": 472.1
+        },
+        "pct": {
+          "x": 50,
+          "y": 24.6
+        }
+      },
+      "brightestFramePeak": {
+        "px": {
+          "x": 544.1,
+          "y": 567
+        },
+        "pct": {
+          "x": 50.4,
+          "y": 29.5
+        }
+      },
+      "measuredEndPeak": {
+        "x": 539.9,
+        "y": 474.1,
+        "xPct": 50,
+        "yPct": 24.7,
+        "max": 251
+      }
+    },
+    "4x5": {
+      "size": [1080, 1350],
+      "pack": {
+        "px": {
+          "x": 224.7,
+          "y": 285.3,
+          "w": 630.5,
+          "h": 1014.2
+        },
+        "pct": {
+          "x": 20.8,
+          "y": 21.1,
+          "w": 58.4,
+          "h": 75.1
+        }
+      },
+      "endPeak": {
+        "px": {
+          "x": 537.5,
+          "y": 268.2
+        },
+        "pct": {
+          "x": 49.8,
+          "y": 19.9
+        }
+      },
+      "brightestFramePeak": {
+        "px": {
+          "x": 543.2,
+          "y": 413
+        },
+        "pct": {
+          "x": 50.3,
+          "y": 30.6
+        }
+      },
+      "measuredEndPeak": {
+        "x": 538.9,
+        "y": 268.4,
+        "xPct": 49.9,
+        "yPct": 19.9,
+        "max": 251
+      }
+    }
+  },
+  "encoded": {
+    "9x16": {
+      "crf": 18,
+      "bytes": 1774262,
+      "ffmpeg": "ffmpeg -v error -y -framerate 24 -i docs/mocks/lus-98/.work/seq/%04d.png -loop 1 -i docs/mocks/lus-98/.work/mobile-mask.png -filter_complex '[0:v]colorchannelmixer=rr=0.992,scale=758:1348:flags=lanczos,format=gbrp,pad=1080:1920:163:149:color=0xF6F4EE,fillborders=left=163:right=159:top=149:bottom=423:mode=smear,split[a][b];[b]scale=27:48:flags=area,scale=1080:1920:flags=bicubic,noise=alls=3:allf=t+u[blur];[1:v]format=gbrp[mask];[a][blur][mask]maskedmerge,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' '-frames:v' 113 '-c:v' libx264 -preset veryslow -crf 18 '-profile:v' high -aq-mode 3 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -r 24 -an -movflags +faststart docs/mocks/lus-98/opening-9x16.mp4"
+    },
+    "4x5": {
+      "crf": 18,
+      "bytes": 1758160,
+      "ffmpeg": "ffmpeg -v error -y -framerate 24 -i docs/mocks/lus-98/.work/seq/%04d.png -filter_complex '[0:v]colorchannelmixer=rr=0.992,crop=1008:1260:36:210,scale=1080:1350:flags=lanczos,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' '-frames:v' 113 '-c:v' libx264 -preset veryslow -crf 18 '-profile:v' high -aq-mode 3 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -r 24 -an -movflags +faststart docs/mocks/lus-98/opening-4x5.mp4"
+    }
+  },
+  "sheetFrames": [0, 10, 20, 31, 41, 51, 61, 71, 81, 92, 102, 112]
+}

@@ -28,7 +28,9 @@ const parameters = {
   durationSeconds: seconds,
   generateAudio: false,
   sampleCount: 1,
-  compressionQuality: "lossless",
+  // "lossless" is too large to come back inline ("an output storage uri is required"), so the default
+  // "optimized" is used; the delivered files are re-encoded to about 2 MB anyway.
+  compressionQuality: "optimized",
   negativePrompt: VIDEO_NEGATIVE_PROMPT,
   ...(seed ? { seed: Number(seed) } : {}),
 }

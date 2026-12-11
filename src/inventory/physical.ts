@@ -55,7 +55,7 @@ const variants = z.strictObject({ "512": hashSchema, "1024": hashSchema, full: h
 export const publishInputSchema = z.strictObject({
   ...physicalFields,
   frontFile: z.string().check(z.minLength(1)),
-  backFile: z.optional(z.string().check(z.minLength(1))),
+  backFile: z.optional(z.nullable(z.string().check(z.minLength(1)))),
 })
 const physicalRecordSchema = z.strictObject({
   ...physicalFields,

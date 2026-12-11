@@ -22,6 +22,7 @@ export function inspectWebp(bytes: Buffer) {
     throw new Error("Expected WebP bytes within 8 MiB")
   let frame: { width: number; height: number } | undefined
   let canvas: typeof frame
+  let profile: Buffer | undefined
   for (let offset = 12; offset < bytes.length;) {
     if (offset + 8 > bytes.length) throw new Error("Incomplete WebP chunk")
     const type = at(offset, 4)
@@ -30,7 +31,11 @@ export function inspectWebp(bytes: Buffer) {
     offset = start + size + (size % 2)
     if (offset > bytes.length) throw new Error("Incomplete WebP chunk")
     // EXIF and XMP may contain private metadata. ANIM/ANMF and unknown chunks are also rejected.
-    if (type === "ICCP" || type === "ALPH") continue
+    if (type === "ICCP" && !profile) {
+      profile = bytes.subarray(start, start + size)
+      continue
+    }
+    if (type === "ALPH") continue
     if (type === "VP8X" && size === 10 && !(bytes[start] & 0x0e) && !canvas) {
       canvas = {
         width: bytes.readUIntLE(start + 4, 3) + 1,
@@ -60,7 +65,7 @@ export function inspectWebp(bytes: Buffer) {
     (canvas && (frame.width !== canvas.width || frame.height !== canvas.height))
   )
     throw new Error("Invalid WebP dimensions or dimensions exceed 4096 pixels")
-  return frame
+  return { ...frame, profile }
 }
 
 export function readMedia(path: string) {

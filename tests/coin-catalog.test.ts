@@ -1,15 +1,26 @@
 import { expect, test } from "bun:test"
 import assert from "node:assert/strict"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 
 import { Key, MPL_CORE_PROGRAM_ID } from "@metaplex-foundation/mpl-core"
 import { PublicKey } from "@solana/web3.js"
 
-import { checkCoinCatalog, verifyPublication } from "../scripts/coin-catalog"
-import { validateMedia } from "../scripts/coin-media"
-import { demoCollection, genesisHashes, parseRelease } from "../src/inventory/physical"
+import { checkCoinCatalog, prepareRelease, verifyPublication } from "../scripts/coin-catalog"
+import { sha256, validateMedia } from "../scripts/coin-media"
 import {
+  catalogPath,
+  demoCollection,
+  genesisHashes,
+  imagePath,
+  parseRelease,
+} from "../src/inventory/physical"
+import {
+  correctedMedia,
   syntheticAsset,
   syntheticCollection,
+  syntheticMedia,
   syntheticRelease,
   wrongCollection,
 } from "./fixtures/coin-metadata/fixture"
@@ -101,3 +112,121 @@ test("publication rechecks cluster, Core collection and canonical URI at finaliz
     /cluster/,
   )
 })
+
+async function withPreparation(
+  run: (work: {
+    root: string
+    prepare: (changes?: Record<string, unknown>) => Promise<void>
+    release: () => ReturnType<typeof parseRelease>
+    pathInPublic: (path: string) => string
+  }) => Promise<void>,
+) {
+  const root = mkdtempSync(join(tmpdir(), "coin-catalog-test-"))
+  try {
+    const pathInPublic = (path: string) => join(root, "public", path)
+    const destination = pathInPublic(catalogPath)
+    const { catalog, images } = syntheticRelease(origin)
+    const [coin] = catalog.records
+    for (const [path, bytes] of images) {
+      const file = pathInPublic(path)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, bytes)
+    }
+    mkdirSync(dirname(destination), { recursive: true })
+    writeFileSync(destination, JSON.stringify(catalog))
+    const input = join(root, "coin.json")
+    writeFileSync(join(root, "front.webp"), syntheticMedia.full)
+    writeFileSync(join(root, "new-front.webp"), correctedMedia.front)
+    const rpc = {
+      getGenesisHash: () => Promise.resolve(genesisHashes.mainnet),
+      getMultipleAccountsInfoAndContext: () =>
+        Promise.resolve({
+          context: { slot: 42 },
+          value: [
+            assetAccount(coin.collection, `${origin}/metadata/${coin.asset}`),
+            account(Buffer.from([Key.CollectionV1])),
+          ],
+        }),
+    }
+    const prepare = (changes: Record<string, unknown> = {}) => {
+      writeFileSync(
+        input,
+        JSON.stringify({
+          kind: coin.kind,
+          itemId: coin.itemId,
+          asset: coin.asset,
+          collection: coin.collection,
+          name: coin.name,
+          description: coin.description,
+          attributes: coin.attributes,
+          frontFile: "front.webp",
+          ...changes,
+        }),
+      )
+      return prepareRelease(input, rpc, root)
+    }
+    await run({
+      root,
+      prepare,
+      release: () => parseRelease(JSON.parse(readFileSync(destination, "utf8"))),
+      pathInPublic,
+    })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+const prepareTest = test.skipIf(!Bun.which("magick"))
+
+prepareTest("text corrections preserve the published back unless explicitly removed", async () => {
+  await withPreparation(async ({ prepare, release, pathInPublic }) => {
+    const readCoin = () => {
+      const coin = release().records.find((record) => record.asset === syntheticAsset)
+      assert.ok(coin)
+      return coin
+    }
+    const prior = readCoin().back
+    assert.ok(prior)
+    await prepare({ description: "Corrected fixture description" })
+    expect(readCoin().description).toBe("Corrected fixture description")
+    expect(readCoin().back).toEqual(prior)
+    await prepare({ backFile: null })
+    expect(readCoin().back).toBeUndefined()
+    expect(release().retainedMedia).toContain(prior.full)
+    expect(readFileSync(pathInPublic(imagePath("mainnet", prior.full)))).toEqual(
+      syntheticMedia.back,
+    )
+  })
+})
+
+prepareTest(
+  "interrupted preparation protects the published row and can repair incomplete media",
+  async () => {
+    await withPreparation(async ({ root, prepare, release, pathInPublic }) => {
+      const lock = join(root, ".coin-catalog-prepare")
+      mkdirSync(lock)
+      writeFileSync(join(lock, "pid"), String(process.pid))
+      writeFileSync(join(lock, "next"), "partial unpublished bytes")
+      const before = release()
+      await assert.rejects(
+        prepare({ frontFile: "new-front.webp" }),
+        /.coin-catalog-prepare.*still running/,
+      )
+      expect(existsSync(lock)).toBe(true)
+      expect(release()).toEqual(before)
+      rmSync(lock, { recursive: true })
+
+      const hash = sha256(correctedMedia.front)
+      const file = pathInPublic(imagePath("mainnet", hash))
+      writeFileSync(file, "partial image")
+      await prepare({ frontFile: "new-front.webp" })
+      const current = release().records.find((record) => record.asset === syntheticAsset)
+      expect(current?.front.full).toBe(hash)
+      expect(readFileSync(file)).toEqual(correctedMedia.front)
+      writeFileSync(file, "corrupt referenced bytes")
+      await prepare({ frontFile: "new-front.webp" })
+      expect(readFileSync(file)).toEqual(correctedMedia.front)
+      expect(existsSync(lock)).toBe(false)
+    })
+  },
+)

@@ -18,3 +18,4 @@ playwright-report/
 !/public/inventory/images/
 e2e/.*.tmp.mjs
 docs/screenshots/lus-36/
+!docs/mocks/**/shots/

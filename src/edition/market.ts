@@ -249,6 +249,7 @@ export default async function market() {
 
   async function loadIndex() {
     if (!fresh.isConnected) return
+    void loadRecent()
     try {
       snapshot = await inventory({ limit: 1 })
       readAfterRun(snapshot.index, loadIndex)
@@ -267,7 +268,6 @@ export default async function market() {
       )
     }
     paint()
-    void loadRecent()
     // Coins may have left the pool since the controls were drawn (sold out, queue length).
     if (started) render()
   }

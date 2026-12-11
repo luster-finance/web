@@ -241,6 +241,41 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
   }
 })
 
+test("Proof hides the metadata loading text from assistive technology", async ({ page }) => {
+  for (const [path, scope] of [
+    ["/coins/52?lang=en", "#coin-page"],
+    ["/?coin=52&lang=en", "dialog[open]"],
+  ]) {
+    const assetUrl = "**/api/v3/assets/52"
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      assetUrl,
+      async (route) => {
+        await release.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const detail = page.locator(scope)
+    const proof = detail.getByRole("tabpanel")
+    let loading: string
+    try {
+      await Promise.all([page.waitForRequest(assetUrl), page.goto(path)])
+      await detail.getByRole("tab", { name: "Proof", exact: true }).click()
+      loading = await proof.ariaSnapshot()
+    } finally {
+      release.resolve()
+    }
+
+    expect(loading).toContain("Metadata")
+    expect(loading).not.toContain("00.json")
+    await expect(proof.getByRole("link", { name: "View metadata", exact: true })).toHaveAttribute(
+      "href",
+      ORIGIN + "/inventory/v3/52.json",
+    )
+  }
+})
+
 test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
   page,
 }) => {

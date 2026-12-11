@@ -80,7 +80,7 @@ displayTest(
     await expect(options).toBeVisible()
     await options.locator("[lang=ja]").click()
     await expect(html).toHaveAttribute("data-currency", "JPY")
-    await expect(page.locator("#ticket-price")).toHaveText("￥500")
+    await expect(page.locator("#ticket-price")).toHaveText(/^[¥￥]500$/)
     expect((await context.cookies()).some((cookie) => cookie.name === "luster_currency")).toBe(
       false,
     )

@@ -40,6 +40,11 @@ const messages = {
   "Highest demo value": ["参考額が高い順", "参考价值从高到低", "참고 가치 높은 순"],
   "Lowest demo value": ["参考額が低い順", "参考价值从低到高", "참고 가치 낮은 순"],
   "Coin number": ["個体番号順", "硬币编号", "코인 번호순"],
+  "{1}, illustrative photo of a fictional coin": [
+    "{1}（架空のコインのイメージ写真）",
+    "{1}（虚构硬币示意照片）",
+    "{1}(가상 코인 예시 이미지)",
+  ],
   "Per draw": ["1回あたり", "每次抽取", "1회당"],
   Left: ["残り", "剩余", "남은 수량"],
   "All coins": ["すべて", "全部", "전체"],
@@ -683,6 +688,7 @@ const messages = {
   "Draw result": ["抽選結果", "抽取结果", "추첨 결과"],
   Asset: ["アセット", "资产", "자산"],
   Metadata: ["メタデータ", "元数据", "메타데이터"],
+  "View metadata": ["メタデータを見る", "查看元数据", "메타데이터 보기"],
   Collection: ["コレクション", "合集", "컬렉션"],
   Total: ["合計", "合计", "합계"],
   "Sign in with your wallet.": [

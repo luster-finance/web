@@ -70,7 +70,12 @@ function installDocumentMotion(
       window.addEventListener("pagehide", clear, { once: true })
     } catch {}
   }
-  function prepare(transition: ViewTransition, from: string, to: string, incoming = false) {
+  function prepare(
+    transition: ViewTransition,
+    from: string,
+    to: string,
+    phase: "outgoing" | "incoming" | "restored",
+  ) {
     const source = new URL(from)
     const destination = new URL(to)
     if (skip(source, destination)) {
@@ -78,8 +83,10 @@ function installDocumentMotion(
       transition.skipTransition()
       return
     }
+    const incoming = phase !== "outgoing"
     keepSignIn(source, destination, incoming)
-    const timing = incoming && performance.getEntriesByType("navigation")[0]
+    // A cached document retains the navigation timing from its first load.
+    const timing = phase === "incoming" && performance.getEntriesByType("navigation")[0]
     if (timing instanceof PerformanceNavigationTiming && timing.responseStart > 700) {
       void transition.ready.catch(() => {})
       transition.skipTransition()
@@ -90,12 +97,18 @@ function installDocumentMotion(
   }
   window.addEventListener("pageswap", (e) => {
     const to = e.activation?.entry?.url
-    if (e.viewTransition && to) prepare(e.viewTransition, location.href, to)
+    if (e.viewTransition && to) prepare(e.viewTransition, location.href, to, "outgoing")
+  })
+  let cached = false
+  window.addEventListener("pagehide", (e) => {
+    cached = e.persisted
   })
   window.addEventListener("pagereveal", (e) => {
+    const phase = cached ? "restored" : "incoming"
+    cached = false
     const from = window.navigation?.activation?.from?.url
     if (!e.viewTransition || !from) return
-    prepare(e.viewTransition, from, location.href, true)
+    prepare(e.viewTransition, from, location.href, phase)
   })
 }
 

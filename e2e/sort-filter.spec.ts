@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs"
+import { createServer, request as requestHTTP } from "node:http"
+import { request as requestHTTPS } from "node:https"
+import { setTimeout as delay } from "node:timers/promises"
 
-import { expect, test, type Page } from "@playwright/test"
+import { chromium, expect, test, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 const settingsName = "Sort & filter"
@@ -11,6 +14,119 @@ async function recordedRoute(page: Page, name: string) {
   const nav = page.getByRole("navigation", { name: "Main" })
   await nav.getByRole("link", { name, exact: true }).click()
 }
+
+async function serveSlowMarket(baseURL: string) {
+  const upstream = new URL(baseURL)
+  const request = upstream.protocol === "https:" ? requestHTTPS : requestHTTP
+  let marketRequests = 0
+  const server = createServer(async (incoming, outgoing) => {
+    const url = new URL(incoming.url!, upstream)
+    const navigation = incoming.headers["sec-fetch-mode"] === "navigate"
+    if (navigation && url.pathname === "/market") {
+      marketRequests++
+      await delay(1_000)
+    }
+    const forward = request(
+      url,
+      { method: incoming.method, headers: { ...incoming.headers, host: upstream.host } },
+      (response) => {
+        // Keep the connection and document native without testing the upstream cache policy.
+        if (navigation) response.headers["cache-control"] = "private, max-age=0"
+        outgoing.writeHead(response.statusCode!, response.headers)
+        response.pipe(outgoing)
+      },
+    )
+    forward.on("error", () => outgoing.destroy())
+    outgoing.on("close", () => forward.destroy())
+    incoming.pipe(forward)
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("Market test server has no port")
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    marketRequests: () => marketRequests,
+    close: () => server.close(),
+  }
+}
+
+test("slow Market entry skips motion but a native history restore reuses the fast path", async ({
+  baseURL,
+  browserName,
+  page,
+  viewport,
+  hasTouch,
+  isMobile,
+}) => {
+  // The full Chromium channel supports BFCache. Playwright's WebKit inspector disables it.
+  const restores = browserName === "chromium"
+  const context = restores
+    ? await chromium.launchPersistentContext("", {
+        channel: "chromium",
+        ignoreDefaultArgs: ["--disable-back-forward-cache"],
+        args: ["--enable-features=BackForwardCache"],
+        viewport,
+        hasTouch,
+        isMobile,
+      })
+    : undefined
+  const routePage = context?.pages()[0] ?? page
+  const server = await serveSlowMarket(baseURL!)
+  try {
+    await routePage.addInitScript(() => {
+      window.addEventListener("pagehide", () => {
+        document.documentElement.dataset.routeMotion = "pending"
+      })
+      window.addEventListener("pageshow", (event) => {
+        document.documentElement.dataset.historyRestored = String(event.persisted)
+      })
+      window.addEventListener("pagereveal", (event) => {
+        const data = document.documentElement.dataset
+        data.routeMotion = "missing"
+        void event.viewTransition?.ready.then(
+          () => (data.routeMotion = "ready"),
+          () => (data.routeMotion = "skipped"),
+        )
+      })
+    })
+    const html = routePage.locator("html")
+    const timing = () =>
+      routePage.evaluate(() => ({
+        started: performance.timeOrigin,
+        response: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)
+          .responseStart,
+      }))
+    await routePage.goto(server.origin + "/?lang=en")
+    await recordedRoute(routePage, "Market")
+    await routePage.waitForURL("**/market?lang=en")
+    await expect(html).toHaveAttribute("data-history-restored", "false")
+    await expect(html).toHaveAttribute("data-route-motion", "skipped")
+    const original = await timing()
+    expect(original.response).toBeGreaterThan(700)
+    expect(server.marketRequests()).toBe(1)
+
+    await recordedRoute(routePage, "Profile")
+    await routePage.waitForURL("**/profile?lang=en")
+    await expect(html).toHaveAttribute("data-route-motion", "ready")
+    await routePage.evaluate(() => history.back())
+    await routePage.waitForURL("**/market?lang=en", { waitUntil: "commit" })
+    await expect(html).toHaveAttribute("data-history-restored", String(restores))
+    const returned = await timing()
+    expect(returned.response).toBeGreaterThan(700)
+    if (restores) {
+      expect(returned).toEqual(original)
+      expect(server.marketRequests()).toBe(1)
+      await expect(html).toHaveAttribute("data-route-motion", "ready", { timeout: 3_000 })
+    } else {
+      expect(returned.started).toBeGreaterThan(original.started)
+      expect(server.marketRequests()).toBe(2)
+      await expect(html).toHaveAttribute("data-route-motion", "skipped")
+    }
+  } finally {
+    await context?.close()
+    server.close()
+  }
+})
 
 test("Market settings close with Escape and preserve the list position", async ({ page }) => {
   await page.goto("/market?lang=en")

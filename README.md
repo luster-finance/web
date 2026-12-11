@@ -1,9 +1,9 @@
 # LUS-84 抽選画面の簡素化（オーナー指摘 9 件と追加 4 件）の証跡
 
-対象 SHA は `da97329f35f87e12943aa0001a475e1d333a3ddd`（PR head）。Cloudflare の version tag が同じ SHA であることを `wrangler versions view` で照合した。
+対象 SHA は `63d4a2dba633f3422bbba5117f680309a7a94eb9`（PR head）。Cloudflare の version tag が同じ SHA であることを `wrangler versions view` で照合した。
 
-- 通常版のプレビュー：https://74a57cba-luster-lus69-preview.yamadaasuma.workers.dev/
-- Design review のプレビュー（13 状態と「ログイン前 → Draw now」「長い残高」）：https://9656b4c9-luster-lus69-preview.yamadaasuma.workers.dev/design-review
+- 通常版のプレビュー：https://183c6b84-luster-lus69-preview.yamadaasuma.workers.dev/
+- Design review のプレビュー（13 状態と「ログイン前 → Draw now」「長い残高」）：https://bfc66c2d-luster-lus69-preview.yamadaasuma.workers.dev/design-review
 - 変更前：本番 https://testnet.luster.finance/ と、PR #38 の Design review https://174044d7-luster-lus69-preview.yamadaasuma.workers.dev/design-review
 
 撮影は Playwright の Chromium（ヘッドレス）。PC は 1440×900、スマホは 390×844（iPhone 14 のエミュレーション）と 390×700。各画面で URL がプレビューのドメインのままであること、console のエラーが 0 件であることを確認した。B の撮影だけは画像の取得を意図的に失敗させたため、その 1 件の失敗が console に出る。
@@ -56,10 +56,25 @@ PC は地球のボタンの下に 4 言語だけのメニュー（行 40px、右
 
 ### 9. 最近の抽選のティッカー
 
-右から左へ約 40px/秒で流れ続ける（1 秒ごとの位置 -142.7 → -185.3 → -228.0、1 枚分の 224px で先頭を入れ替えても位置は飛ばない）。
+右から左へ約 40px/秒で流れ続け、先頭のカードが出たら同じ幅だけ戻すので位置は飛ばない。カードは文字の幅に合わせ、名前と番号（Dragon Rider #62）を省略しない。2 周目以降の同じカードも押すと同じコインを開き、読み上げと Tab では 1 回だけ数える。
 
 ![PC ティッカー](pc-ticker.gif)
 ![スマホ ティッカー](m-ticker.gif)
+
+## オーナーの追加 2 件とデザインの差し戻し
+
+### 案内（How Luster works）と抽選の仕組み（盾のボタン）を消し、期待値のラベルを EV に
+
+「how luster worksも不要」「抽選の仕組みも不要」「期待値だったらEVにして」。パネルの操作は Draw now だけになる。EV は全言語で同じ表示で、読み上げは各言語の「期待値」。
+
+![PC パネル](pc-machine.webp)
+![スマホ パネル](m-machine.webp)
+
+### スマホの最下部でフッターが固定バーに隠れない
+
+ページの最後に固定バーの高さぶんの余白を入れた。最下部までスクロールすると、注意書きと © がバーの上に出る。
+
+![スマホ 最下部](m-footer-bottom.webp)
 
 ## 追加の 4 件（Design review）
 

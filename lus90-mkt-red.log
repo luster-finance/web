@@ -1,0 +1,49 @@
+
+Running 1 test using 1 worker
+
+(node:64423) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/1] [mobile-webkit] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading
+  1) [mobile-webkit] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('#m-recent')
+    Expected substring: "Recent pulls unavailable."
+    Received string:    ""
+    Timeout: 30000ms
+
+    Call log:
+      - Expect "toContainText" locator('#m-recent') with timeout 30000ms
+      - waiting for locator('#m-recent')
+        63 × locator resolved to <ul id="m-recent" class="pulls">…</ul>
+           - unexpected value ""
+
+
+      849 |   await page.route("**/api/v3/events?*", (route) => route.fulfill({ status: 503, body: "" }))
+      850 |   await page.goto("/?lang=en", { waitUntil: "domcontentloaded" })
+    > 851 |   await expect(page.locator("#m-recent")).toContainText("Recent pulls unavailable.")
+          |                                           ^
+      852 |   await expect(page.locator("#m-action button")).toBeEnabled()
+      853 | })
+      854 |
+        at e2e/routes.spec.ts:851:43
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus90-mkt-red/routes-Recent-pulls-report-7f5d3-prize-pool-is-still-loading-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/lus90-mkt-red/routes-Recent-pulls-report-7f5d3-prize-pool-is-still-loading-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus90-mkt-red/routes-Recent-pulls-report-7f5d3-prize-pool-is-still-loading-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../../tmp/lus90-mkt-red/routes-Recent-pulls-report-7f5d3-prize-pool-is-still-loading-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [mobile-webkit] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading 

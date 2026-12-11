@@ -1,0 +1,11 @@
+
+Running 4 tests using 1 worker
+
+(node:75056) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/4] [desktop-chromium] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls
+[2/4] [desktop-chromium] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+[3/4] [desktop-chromium] › e2e/routes.spec.ts:80:1 › Market shows the prize pool, the odds, the struck price and one draw action
+[4/4] [desktop-chromium] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading
+  4 passed (9.6s)

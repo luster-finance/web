@@ -1,0 +1,25 @@
+
+Running 12 tests using 1 worker
+
+(node:75057) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/12] [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls
+[2/12] [mobile-webkit] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+[3/12] [mobile-webkit] › e2e/page-module.spec.ts:80:1 › a navigation without a replacement document reports the interrupted load on the page that stayed
+[4/12] [mobile-webkit] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading
+(node:75314) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[5/12] [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls
+[6/12] [mobile-webkit] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+[7/12] [mobile-webkit] › e2e/page-module.spec.ts:80:1 › a navigation without a replacement document reports the interrupted load on the page that stayed
+[8/12] [mobile-webkit] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading
+(node:75506) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[9/12] [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls
+[10/12] [mobile-webkit] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+[11/12] [mobile-webkit] › e2e/page-module.spec.ts:80:1 › a navigation without a replacement document reports the interrupted load on the page that stayed
+[12/12] [mobile-webkit] › e2e/routes.spec.ts:845:1 › Recent pulls reports its own failure while the prize pool is still loading
+  12 passed (33.4s)

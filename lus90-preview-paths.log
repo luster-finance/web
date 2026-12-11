@@ -1,0 +1,63 @@
+pc / Luster Coin Pack
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/events?page=1&limit=50 { errorText: 'net::ERR_ABORTED' }
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'net::ERR_ABORTED' }
+pc /coins/10 Korvia Owl #10
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/assets/10 { errorText: 'net::ERR_ABORTED' }
+pc /profile Profile
+pc /market Market
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'net::ERR_ABORTED' }
+pc /trade-demo Rialva Mandorla Ducat #79
+pc / Luster Coin Pack
+pc errors []
+sp / Luster Coin Pack
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'cancelled' }
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/events?page=1&limit=50 { errorText: 'cancelled' }
+sp /coins/10 Korvia Owl #10
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/assets/10 { errorText: 'cancelled' }
+sp /profile Profile
+sp /market Market
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'cancelled' }
+sp /trade-demo Rialva Mandorla Ducat #79
+sp / Luster Coin Pack
+sp errors []
+pc / Luster Coin Pack
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/events?page=1&limit=50 { errorText: 'net::ERR_ABORTED' }
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'net::ERR_ABORTED' }
+pc /coins/10 Korvia Owl #10
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/assets/10 { errorText: 'net::ERR_ABORTED' }
+pc /profile Profile
+pc /market Market
+pc /trade-demo Rialva Mandorla Ducat #79
+pc / Luster Coin Pack
+pc errors []
+sp / Luster Coin Pack
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'cancelled' }
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/events?page=1&limit=50 { errorText: 'cancelled' }
+sp /coins/10 Korvia Owl #10
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/assets/10 { errorText: 'cancelled' }
+sp /profile Profile
+sp /market Market
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'cancelled' }
+sp /trade-demo Rialva Mandorla Ducat #79
+sp / Luster Coin Pack
+sp errors []
+pc / Luster Coin Pack
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'net::ERR_ABORTED' }
+pc /coins/10 Korvia Owl #10
+pc /profile Profile
+pc /market Market
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'net::ERR_ABORTED' }
+pc /trade-demo Rialva Mandorla Ducat #79
+pc / Luster Coin Pack
+pc errors []
+sp / Luster Coin Pack
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/events?page=1&limit=50 { errorText: 'cancelled' }
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'cancelled' }
+sp /coins/10 Korvia Owl #10
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/assets/10 { errorText: 'cancelled' }
+sp /profile Profile
+sp /market Market
+requestfailed https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/api/v3/inventory?page=1&limit=1&status=all { errorText: 'cancelled' }
+sp /trade-demo Rialva Mandorla Ducat #79
+sp / Luster Coin Pack
+sp errors []

@@ -1,0 +1,58 @@
+
+Running 2 tests using 1 worker
+
+(node:88830) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls
+  1) [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 8
+
+      Object {
+    -   "alerts": Array [],
+    -   "errors": Array [],
+    +   "alerts": Array [
+    +     "page module alert /coins/10",
+    +     "page module alert /profile",
+    +   ],
+    +   "errors": Array [
+    +     "TypeError: Importing a module script failed.",
+    +     "TypeError: Importing a module script failed.",
+    +   ],
+      }
+
+      53 |   await page.goto("/?lang=en")
+      54 |   await expect(page.locator("#m-action button")).toBeEnabled()
+    > 55 |   expect({ errors, alerts }).toEqual({ errors: [], alerts: [] })
+         |                              ^
+      56 |
+      57 |   await page.goBack()
+      58 |   await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()
+        at e2e/page-module.spec.ts:55:30
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus90-old2/page-module-leaving-coin-a-94acb--Back-restores-the-controls-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/lus90-old2/page-module-leaving-coin-a-94acb--Back-restores-the-controls-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus90-old2/page-module-leaving-coin-a-94acb--Back-restores-the-controls-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../../tmp/lus90-old2/page-module-leaving-coin-a-94acb--Back-restores-the-controls-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:89289) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/2] [mobile-webkit] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+  1 failed
+    [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls 
+  1 passed (3.6s)

@@ -1,0 +1,96 @@
+[
+  {
+    "round": 1,
+    "moduleErrors": [],
+    "departures": [
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10",
+        false
+      ],
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/profile",
+        false
+      ]
+    ],
+    "cancelledScripts": [
+      {
+        "phase": "/profile goto",
+        "url": "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/_next/static/chunks/BEH5x9tU.js",
+        "error": "cancelled"
+      },
+      {
+        "phase": "/ goto",
+        "url": "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/_next/static/chunks/BaNnCzLp.js",
+        "error": "cancelled"
+      }
+    ]
+  },
+  {
+    "round": 2,
+    "moduleErrors": [],
+    "departures": [
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10",
+        false
+      ],
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/profile",
+        false
+      ]
+    ],
+    "cancelledScripts": [
+      {
+        "phase": "/ goto",
+        "url": "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/_next/static/chunks/BaNnCzLp.js",
+        "error": "cancelled"
+      }
+    ]
+  },
+  {
+    "round": 3,
+    "moduleErrors": [],
+    "departures": [
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10",
+        false
+      ],
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/profile",
+        false
+      ]
+    ],
+    "cancelledScripts": [
+      {
+        "phase": "/coins/10 goto",
+        "url": "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/_next/static/chunks/CPm3i6S2.js",
+        "error": "cancelled"
+      },
+      {
+        "phase": "/ goto",
+        "url": "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/_next/static/chunks/BaNnCzLp.js",
+        "error": "cancelled"
+      }
+    ]
+  },
+  {
+    "round": 4,
+    "moduleErrors": [],
+    "departures": [
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/coins/10",
+        false
+      ],
+      [
+        "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/profile",
+        false
+      ]
+    ],
+    "cancelledScripts": [
+      {
+        "phase": "/ goto",
+        "url": "https://604a9d0d-luster-lus69-preview.yamadaasuma.workers.dev/_next/static/chunks/BaNnCzLp.js",
+        "error": "cancelled"
+      }
+    ]
+  }
+]

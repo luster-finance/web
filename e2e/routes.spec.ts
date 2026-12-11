@@ -139,7 +139,7 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await page.reload()
   const bar = page.locator("#draw-bar")
   if (!(await page.locator("#menu-toggle").isVisible())) return
-  await page.mouse.wheel(0, 2000)
+  await page.evaluate(() => scrollTo(0, 2000))
   await expect(bar).toBeVisible()
   await expect(bar.getByRole("button")).toHaveText("Draw now")
   await bar.getByRole("button").click()

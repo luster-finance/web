@@ -128,6 +128,7 @@ test("every page view measures from the first visit, once per screen, with no co
   await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(1)
   await expect(page.locator("#analytics-preferences")).toHaveCount(0)
   await expect(page.locator("footer")).not.toContainText("Analytics")
+  if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
   await page.getByRole("navigation").getByRole("link", { name: "Market", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Market" })).toBeVisible()
   await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(2)

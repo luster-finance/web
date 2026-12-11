@@ -82,6 +82,12 @@ components:
     textColor: "{colors.on-surface}"
   luster-sweep:
     backgroundColor: "{colors.luster-highlight}"
+  tier-dot-grail:
+    backgroundColor: "{colors.tier-grail}"
+    rounded: "{rounded.full}"
+  tier-dot-common:
+    backgroundColor: "{colors.tier-common}"
+    rounded: "{rounded.full}"
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
@@ -154,6 +160,17 @@ components:
 
 Solana Devnet のコインガチャと円建てチケットのアプリで、画面は Market と Profile の 2 つ。見た目は lp と同じ **"Private bank meets trading terminal"** を軸にし、white theme だけを使う。アプリの画面では、一番大事な情報と操作がすぐわかることと、読み込みや状態の切り替えで画面が動かないことを優先する。
 
+## 情報の量と表し方
+
+何でも文字で表そうとしない。画面を足すときも直すときも、次の 3 つに従う。理由はオーナーの指摘（2026-12-11）の「AI slop過ぎる」「重要なのは売上をあげること」。
+
+- **文字よりアイコンとトグル**：開閉や状態の切り替えは文字のボタンにせず、アイコンかトグルで示す。「詳細」のような文字のボタンで開閉せず、シェブロンのトグルにする。言語の切り替えは地球のアイコンにし、「EN」「JA」の文字をボタンに出さない。アイコンだけのボタンには `aria-label` を付ける。
+  - 理由：「何でも文字で表そうとしない」（詳細ボタンは toggle ボタン、言語切り替え（EN/JA）は global icon）。
+- **売上につながる情報と操作だけを残す**：画面の目的は売上（ガチャを引く・買う）である。その操作と、その判断に要る情報（価格・残数・確率など）だけを残し、それ以外は削るか、トグルの奥に入れる。1 画面で目立たせる操作は 1 つにする。
+  - 理由：「画面に表示する情報量は取捨選択する、重要なのは売上をあげることなのでそこに直結するボタンや動線が滑らかに到達出来るようにそれ以外の余計な情報は可能な限り削る」。
+- **案内は丁寧に、文字で圧倒しない**：初めて来た人への案内（オンボーディング）は丁寧にする。手順は短く（1 手順 1 メッセージ）、絵や動きで見せ、飛ばせるようにする。
+  - 理由：「onboardも丁寧に(ただ文字で圧倒しない)」。
+
 ## Colors
 
 色の役割と値は lp の [Colors](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#colors) と同じにする。本文の文字は `on-surface`、Luster sweep の光の帯とテキスト選択の背景は `luster-highlight` にする。アプリでは次の使い方が加わる。
@@ -215,3 +232,6 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 - 情報や文字を羅列するだけの画面にしない。
 - 主要な操作の位置と画面の高さを、読み込み中・データ到着時・状態の切り替えで動かさない。
 - 日本語・中国語（簡体字）・韓国語の表示のために web フォントを追加で読み込まない。
+- 開閉や切り替えはアイコンかトグルで示し、アイコンだけのボタンには `aria-label` を付ける。「詳細」「EN」「JA」のような文字のボタンにしない。
+- ガチャを引く・買う操作と、その判断に要る情報だけを残す。売上につながらない情報を並べたり、目立つ操作を 2 つ以上置いたりしない。
+- 初めて来た人への案内は 1 手順 1 メッセージで、絵や動きで見せ、飛ばせるようにする。長い説明文で圧倒しない。

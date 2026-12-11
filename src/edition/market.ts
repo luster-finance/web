@@ -357,7 +357,10 @@ export default async function market() {
   function showStage(beat: Beat | null, text = "") {
     if (beat !== stageKey) {
       stageKey = beat
-      stageBox.replaceChildren(...(beat ? [stage(beat, text)] : idle))
+      // Reattaching a paused video does not restart autoplay in Chromium or WebKit.
+      stageBox.replaceChildren(
+        ...(beat ? [stage(beat, text)] : idle.map((node) => node.cloneNode(true))),
+      )
     } else if (beat) setText(stageBox.querySelector(".reveal-text")!, text)
   }
 

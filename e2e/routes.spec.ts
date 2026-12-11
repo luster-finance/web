@@ -303,8 +303,10 @@ for (const reason of ["sold out", "insufficient funds"]) {
     expect(methods).toContain("getTransaction")
     expect(methods).not.toContain("sendTransaction")
     const record = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
-    if (reason === "sold out") expect(record.intent).toBeUndefined()
-    else {
+    if (reason === "sold out") {
+      expect(record.intent).toBeUndefined()
+      await expectIdlePack(page)
+    } else {
       expect(record.intent.requestSig).toBe(recordedDraw.requestSig)
       await notice.getByRole("button", { name: "Add SOL" }).click()
       await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible()

@@ -1,0 +1,367 @@
+{
+  "phase": "before",
+  "origin": "https://testnet.luster.finance",
+  "id": "",
+  "measurements": [
+    {
+      "width": 360,
+      "lang": "en",
+      "links": [
+        {
+          "text": "Market",
+          "width": 57.8,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        },
+        {
+          "text": "Profile",
+          "width": 53.6,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 344,
+      "bodyWidth": 360,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 360,
+      "lang": "ja",
+      "links": [
+        {
+          "text": "マーケット",
+          "width": 82.4,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        },
+        {
+          "text": "マイページ",
+          "width": 80.3,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 344,
+      "bodyWidth": 360,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 360,
+      "lang": "zh-CN",
+      "links": [
+        {
+          "text": "市场",
+          "width": 44,
+          "height": 35,
+          "left": 7,
+          "right": 7,
+          "lines": 1
+        },
+        {
+          "text": "个人主页",
+          "width": 68,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 344,
+      "bodyWidth": 360,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 360,
+      "lang": "ko",
+      "links": [
+        {
+          "text": "마켓",
+          "width": 44,
+          "height": 35,
+          "left": 9,
+          "right": 9,
+          "lines": 1
+        },
+        {
+          "text": "프로필",
+          "width": 46.9,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 344,
+      "bodyWidth": 360,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "en",
+      "links": [
+        {
+          "text": "Market",
+          "width": 57.8,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        },
+        {
+          "text": "Profile",
+          "width": 53.6,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 374,
+      "bodyWidth": 390,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "ja",
+      "links": [
+        {
+          "text": "マーケット",
+          "width": 82.4,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        },
+        {
+          "text": "マイページ",
+          "width": 80.3,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 374,
+      "bodyWidth": 390,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "zh-CN",
+      "links": [
+        {
+          "text": "市场",
+          "width": 44,
+          "height": 35,
+          "left": 7,
+          "right": 7,
+          "lines": 1
+        },
+        {
+          "text": "个人主页",
+          "width": 68,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 374,
+      "bodyWidth": 390,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "ko",
+      "links": [
+        {
+          "text": "마켓",
+          "width": 44,
+          "height": 35,
+          "left": 9,
+          "right": 9,
+          "lines": 1
+        },
+        {
+          "text": "프로필",
+          "width": 46.9,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 374,
+      "bodyWidth": 390,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "en",
+      "links": [
+        {
+          "text": "Market",
+          "width": 96,
+          "height": 35,
+          "left": 23.1,
+          "right": 23.1,
+          "lines": 1
+        },
+        {
+          "text": "Profile",
+          "width": 96,
+          "height": 35,
+          "left": 25.2,
+          "right": 25.2,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 1320,
+      "bodyWidth": 1440,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    },
+    {
+      "width": 320,
+      "lang": "ja",
+      "links": [
+        {
+          "text": "マーケット",
+          "width": 82.4,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        },
+        {
+          "text": "マイページ",
+          "width": 80.3,
+          "height": 35,
+          "left": 4,
+          "right": 4,
+          "lines": 1
+        }
+      ],
+      "overlap": false,
+      "lastRight": 338.7,
+      "bodyWidth": 339,
+      "css": [
+        "/_next/static/css/NzhPa9NX.css"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "width": 390,
+      "pathname": "/profile",
+      "heading": "Profile"
+    },
+    {
+      "width": 390,
+      "pathname": "/",
+      "heading": "Coin gacha"
+    },
+    {
+      "width": 390,
+      "route": "/trade-demo?lang=en",
+      "path": "/trade-demo",
+      "heading": "Rialva Mandorla Ducat #79"
+    },
+    {
+      "width": 390,
+      "route": "/pay?lang=en",
+      "path": "/",
+      "heading": "Coin gacha"
+    },
+    {
+      "width": 390,
+      "route": "/coins/07?lang=en",
+      "path": "/",
+      "heading": "Coin gacha"
+    },
+    {
+      "width": 390,
+      "route": "/portfolio?lang=en",
+      "path": "/profile",
+      "heading": "Profile"
+    },
+    {
+      "width": 1440,
+      "pathname": "/profile",
+      "heading": "Profile"
+    },
+    {
+      "width": 1440,
+      "pathname": "/",
+      "heading": "Coin gacha"
+    },
+    {
+      "width": 1440,
+      "route": "/trade-demo?lang=en",
+      "path": "/trade-demo",
+      "heading": "Rialva Mandorla Ducat #79"
+    },
+    {
+      "width": 1440,
+      "route": "/pay?lang=en",
+      "path": "/",
+      "heading": "Coin gacha"
+    },
+    {
+      "width": 1440,
+      "route": "/coins/07?lang=en",
+      "path": "/",
+      "heading": "Coin gacha"
+    },
+    {
+      "width": 1440,
+      "route": "/portfolio?lang=en",
+      "path": "/profile",
+      "heading": "Profile"
+    }
+  ],
+  "domains": [
+    "testnet.luster.finance",
+    "static.cloudflareinsights.com"
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failed": [],
+  "css": [
+    "/_next/static/css/NzhPa9NX.css"
+  ]
+}

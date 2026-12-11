@@ -10,7 +10,7 @@
       "--trace",
       "on",
       "--output",
-      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results",
+      "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results",
       "--reporter",
       "list,json",
       "-g",
@@ -33,7 +33,7 @@
     "preserveOutput": "always",
     "projects": [
       {
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -49,7 +49,7 @@
         "timeout": 120000
       },
       {
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -69,7 +69,7 @@
       {
         "grep": {},
         "grepInvert": null,
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -106,7 +106,7 @@
       {
         "grep": {},
         "grepInvert": null,
-        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results",
+        "outputDir": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -185,23 +185,23 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1881,
+                  "duration": 1715,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T14:10:38.080Z",
+                  "startTime": "2026-12-11T14:18:36.358Z",
                   "annotations": [],
                   "attachments": [
                     {
                       "name": "screenshot",
                       "contentType": "image/png",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-finished-1.png"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-finished-1.png"
                     },
                     {
                       "name": "trace",
                       "contentType": "application/zip",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/trace.zip"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/trace.zip"
                     }
                   ]
                 }
@@ -219,23 +219,23 @@
                   "workerIndex": 1,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 2065,
+                  "duration": 1991,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T14:10:40.703Z",
+                  "startTime": "2026-12-11T14:18:38.815Z",
                   "annotations": [],
                   "attachments": [
                     {
                       "name": "screenshot",
                       "contentType": "image/png",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-finished-1.png"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-finished-1.png"
                     },
                     {
                       "name": "trace",
                       "contentType": "application/zip",
-                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/trace.zip"
+                      "path": "/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z/drive/draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/trace.zip"
                     }
                   ]
                 }
@@ -253,8 +253,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-11T14:10:37.665Z",
-    "duration": 5467.11,
+    "startTime": "2026-12-11T14:18:35.928Z",
+    "duration": 5223.878,
     "expected": 2,
     "skipped": 0,
     "unexpected": 0,

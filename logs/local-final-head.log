@@ -1,36 +1,20 @@
-## head a052235452d9c46dedbbb2324978c81f3176bb81
+## head 4530c20da87a48036f9eae6844aeced8e68d96fb
 ## check
  94 pass
  0 fail
 ## up
-{"ready":true,"sha":"a052235452d9c46dedbbb2324978c81f3176bb81","dirty":false,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z"}
+{"ready":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z","build":{"provenance":"clean-head","sha":"4530c20da87a48036f9eae6844aeced8e68d96fb","changed":[]}}
 ## doctor
-{"ok":true,"checks":{"processAlive":true,"portOwnedByRun":true,"builtFromHead":true,"page":200,"title":"Coin gacha on Solana Devnet · Luster","inventory":200,"edition":"V3"}}
-## drive pass
-  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (1.9s)
-  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (2.1s)
-  2 passed (5.5s)
+{"ok":true,"checks":{"processAlive":true,"portOwnedByRun":true,"builtFromHead":true,"build":"clean-head","builtSha":"4530c20da87a48036f9eae6844aeced8e68d96fb","head":"4530c20da87a48036f9eae6844aeced8e68d96fb","page":200,"edition":"V3"}}
+## drive
+  ✓  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (1.7s)
+  ✓  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (2.0s)
+  2 passed (5.2s)
 ## look
 {"shot":"top-lang-en-1440.png","finalUrl":"http://127.0.0.1:5180/?lang=en","sameOrigin":true,"console":[],"pageErrors":[],"bad":[]}
 {"shot":"top-lang-en-390.png","finalUrl":"http://127.0.0.1:5180/?lang=en","sameOrigin":true,"console":[],"pageErrors":[],"bad":[]}
 ## down
-{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-35-646Z","evidenceKept":true}
-## mutation
--    if (started) render()
-+    render() // MUTATION: stock load rerenders the signed-out button (LUS-82 check, never committed)
-{"ready":true,"sha":"a052235452d9c46dedbbb2324978c81f3176bb81","dirty":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-50-731Z"}
-{"ok":false,"builtFromHead":false}
-## drive mutation
-  ✘  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (31.2s)
-  ✘  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (31.2s)
-    Error: expect(locator).toBeVisible() failed
-    Error: element(s) not found
-    shots/verify-luster-web/2026-12-11T14-10-50-731Z/drive/mutation-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-failed-1.png
-    Error: expect(locator).toBeVisible() failed
-    Error: element(s) not found
-    shots/verify-luster-web/2026-12-11T14-10-50-731Z/drive/mutation-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-failed-1.png
-  2 failed
-## down
-{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-10-50-731Z","evidenceKept":true}
-## status
-rebuilt-clean
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-33-841Z","evidenceKept":true}
+## leftovers
+ls: .local/verify-luster-web: No such file or directory
+       0

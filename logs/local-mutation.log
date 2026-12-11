@@ -1,0 +1,16 @@
+## head 4530c20da87a48036f9eae6844aeced8e68d96fb
+-    if (started) render()
++    render() // MUTATION: stock load rerenders the signed-out button (LUS-82 check, never committed)
+{"ready":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-56-031Z","build":{"provenance":"modified-inputs","sha":"4530c20da87a48036f9eae6844aeced8e68d96fb","changed":[{"status":" M","path":"src/edition/market.ts"}]}}
+{"ok":false,"build":"modified-inputs","builtWithChanges":[{"status":" M","path":"src/edition/market.ts"}]}
+  ✘  1 [desktop-chromium] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (30.8s)
+  ✘  2 [mobile-webkit] › e2e/routes.spec.ts:153:1 › signed out, an inventory response during a press keeps Draw now opening Privy (31.1s)
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+    shots/verify-luster-web/2026-12-11T14-18-56-031Z/drive/mutation-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-desktop-chromium/test-failed-1.png
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+    shots/verify-luster-web/2026-12-11T14-18-56-031Z/drive/mutation-draw-first-press/results/routes-signed-out-an-inven-1f264-eeps-Draw-now-opening-Privy-mobile-webkit/test-failed-1.png
+  2 failed
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-18-56-031Z","evidenceKept":true}
+rebuilt-clean

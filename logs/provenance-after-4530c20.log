@@ -1,0 +1,28 @@
+## helper 4530c20da87a48036f9eae6844aeced8e68d96fb 8c6ac66b870c49f3ecc74ab6484c78386c619ede
+### A. same reproduction: untracked public asset
+?? public/verify-luster-build-provenance.txt
+jq: parse error: Invalid numeric literal at line 1, column 5
+served: provenance-marker 2026-12-11T14:17:30Z
+{"ok":false,"builtFromHead":false,"build":"modified-inputs","builtWithChanges":[{"status":"??","path":"public/verify-luster-build-provenance.txt"}],"changedSinceBuild":[]}
+{"portFree":true,"evidenceKept":true}
+### B. clean HEAD, then an asset added after the build, then removed
+jq: parse error: Invalid numeric literal at line 1, column 6
+{"ok":true,"builtFromHead":true,"build":"clean-head","builtWithChanges":[],"changedSinceBuild":[]}
+{"ok":false,"builtFromHead":false,"build":"stale","builtWithChanges":[],"changedSinceBuild":[{"status":"??","path":"public/verify-luster-build-provenance.txt"}]}
+{"ok":true,"builtFromHead":true,"build":"clean-head","builtWithChanges":[],"changedSinceBuild":[]}
+{"portFree":true,"evidenceKept":true}
+### C. root build configuration edited
+ M vite.config.ts
+jq: parse error: Invalid numeric literal at line 1, column 5
+{"ok":false,"builtFromHead":false,"build":"modified-inputs","builtWithChanges":[{"status":" M","path":"vite.config.ts"}],"changedSinceBuild":[]}
+{"portFree":true}
+### D. ignored env file
+!! .env.local
+jq: parse error: Invalid numeric literal at line 1, column 5
+{"ok":false,"builtFromHead":false,"build":"modified-inputs","builtWithChanges":[{"status":"!!","path":".env.local"}],"changedSinceBuild":[]}
+{"portFree":true}
+### E. dist built outside up
+{"ready":true,"build":{"provenance":"unstamped","sha":null,"changed":[]}}
+{"ok":false,"builtFromHead":false,"build":"unstamped","builtWithChanges":[],"changedSinceBuild":[]}
+{"portFree":true}
+### status

@@ -1,0 +1,12 @@
+## helper a052235452d9c46dedbbb2324978c81f3176bb81 2cb42a6732977ed2bfeed61e01d93e0379c6a465
+## git status
+?? public/verify-luster-build-provenance.txt
+## up
+{"ready":true,"sha":"a052235452d9c46dedbbb2324978c81f3176bb81","dirty":false,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-16-20-815Z"}
+## served marker
+provenance-marker 2026-12-11T14:16:16Z
+## doctor
+{"ok":true,"builtFromHead":true}
+## down
+{"stopped":true,"portFree":true,"evidence":"/Users/asumayamada/orca/workspaces/web/verify-luster-web-pilot/shots/verify-luster-web/2026-12-11T14-16-20-815Z","evidenceKept":true}
+## status after

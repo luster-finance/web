@@ -21,11 +21,39 @@ test("localized URLs serve a translated document, canonical and alternates witho
     })
     const html = await r.text()
     expect(html).toContain('<html lang="' + locale + '"')
+    expect(html).toContain('data-currency="' + (locale === "ja" ? "JPY" : "USD") + '"')
     expect(html).toContain('<h1 id="machine-title"><span data-copy="Coin gacha">' + title)
     expect(html).toContain('hrefLang="x-default"')
     expect(r.headers()["cache-control"]).toContain("private")
   }
 })
+
+displayTest(
+  "first visits use the browser language for ticket and prize prices",
+  async ({ browser, displayURL }) => {
+    for (const [language, locale, currency, ticket, owl] of [
+      ["en-JP", "en", "USD", "$2.75", "$1.65"],
+      ["ja-US", "ja", "JPY", "￥500", "￥300"],
+      ["zh-CN", "zh-CN", "USD", "US$2.75", "US$1.65"],
+      ["ko-KR", "ko", "USD", "US$2.75", "US$1.65"],
+    ]) {
+      const context = await browser.newContext({ locale: language })
+      try {
+        const page = await context.newPage()
+        await page.goto(displayURL)
+        await expect(page.locator("html")).toHaveAttribute("lang", locale)
+        await expect(page.locator(".pref-trigger")).toContainText(currency)
+        await expect(page.locator("#ticket-price")).toHaveText(ticket)
+        await expect(page.locator('[data-design="owl"] .prize-row b')).toHaveText(owl)
+        expect((await context.cookies()).some((cookie) => cookie.name === "luster_currency")).toBe(
+          false,
+        )
+      } finally {
+        await context.close()
+      }
+    }
+  },
+)
 
 displayTest(
   "the picker changes the active page and keeps independent preferences on a new visit",
@@ -41,7 +69,8 @@ displayTest(
     const html = page.locator("html"),
       pill = page.locator(".pref-trigger")
     await expect(html).toHaveAttribute("lang", "ko")
-    await expect(html).toHaveAttribute("data-currency", "JPY")
+    await expect(html).toHaveAttribute("data-currency", "USD")
+    await expect(page.locator("#ticket-price")).toHaveText("US$2.75")
     await pill.click()
     const options = page.locator("#pref-panel")
     await expect(options.locator("[lang=ko]")).toBeFocused()
@@ -49,7 +78,18 @@ displayTest(
     await page.keyboard.press("Enter")
     await expect(page.locator("h1")).toHaveText("硬币扭蛋")
     await expect(options).toBeVisible()
+    await options.locator("[lang=ja]").click()
+    await expect(html).toHaveAttribute("data-currency", "JPY")
+    await expect(page.locator("#ticket-price")).toHaveText("￥500")
+    expect((await context.cookies()).some((cookie) => cookie.name === "luster_currency")).toBe(
+      false,
+    )
+    await page.reload()
+    await expect(pill).toContainText("JPY")
+    await pill.click()
     await options.getByRole("button", { name: "JPY", exact: true }).click()
+    await options.locator("[lang=zh-CN]").click()
+    await expect(pill).toContainText("JPY")
     await page.keyboard.press("Escape")
     await expect(pill).toBeFocused()
     const cookies = await context.cookies()

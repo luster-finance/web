@@ -4,15 +4,21 @@ export type Locale = (typeof locales)[number]
 export type Currency = (typeof currencies)[number]
 export type Preferences = { locale: Locale; currency: Currency }
 export type Rates = Partial<Record<Currency, number>>
-const euro = new Set("AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK".split(" "))
+function cookieValue(cookies: string, key: string) {
+  const prefix = key + "="
+  return cookies
+    .split(";")
+    .map((pair) => pair.trim())
+    .find((pair) => pair.startsWith(prefix))
+    ?.slice(prefix.length)
+}
 
-export function preferences(header: string, country: string | null, cookies: string): Preferences {
-  const saved = new Map(
-    cookies.split(";").map((pair) => {
-      const [key, value] = pair.trim().split("=")
-      return [key, value]
-    }),
-  )
+export function currencyFor(locale: Locale, cookies: string): Currency {
+  const saved = cookieValue(cookies, "luster_currency")
+  return currencies.find((currency) => currency === saved) ?? (locale === "ja" ? "JPY" : "USD")
+}
+
+export function preferences(header: string, linked: Locale | null, cookies: string): Preferences {
   const languages = header
     .split(",")
     .map((item) => {
@@ -30,27 +36,9 @@ export function preferences(header: string, country: string | null, cookies: str
   const browser = languages
     .map(({ tag }) => locales.find((l) => l.split("-")[0] === tag.language))
     .find(Boolean)
-  const region =
-    country && /^[A-Z]{2}$/.test(country) && country !== "XX"
-      ? country
-      : (languages[0]?.tag.region ??
-        ({ ja: "JP", zh: "CN", ko: "KR" } as Record<string, string>)[
-          languages[0]?.tag.language ?? ""
-        ])
-  const regional =
-    region === "JP"
-      ? "JPY"
-      : region === "CN"
-        ? "CNY"
-        : region === "KR"
-          ? "KRW"
-          : euro.has(region ?? "")
-            ? "EUR"
-            : "USD"
-  return {
-    locale: locales.find((l) => l === saved.get("luster_locale")) ?? browser ?? "en",
-    currency: currencies.find((c) => c === saved.get("luster_currency")) ?? regional,
-  }
+  const saved = cookieValue(cookies, "luster_locale")
+  const locale = linked ?? locales.find((l) => l === saved) ?? browser ?? "en"
+  return { locale, currency: currencyFor(locale, cookies) }
 }
 
 // All rates come from one ECB publication and use the same numeraire.

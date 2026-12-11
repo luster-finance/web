@@ -76,3 +76,17 @@ test("a failed module on returning to Profile logs the error and explains how to
   await page.reload()
   await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()
 })
+
+test("a navigation without a replacement document reports the interrupted load on the page that stayed", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "webkit", "WebKit cancels the import on this navigation")
+  const errors = moduleErrors(page)
+  await openWhileLoading(page, "/profile", chunk("profile"))
+  await page.route("**/no-content", (route) => route.fulfill({ status: 204 }))
+  await page.evaluate(() => location.assign("/no-content"))
+  await expect(page.getByRole("alert").filter({ hasText: guidance })).toBeVisible()
+  await expect(page).toHaveURL(/\/profile\?lang=en$/)
+  expect(errors).toHaveLength(1)
+})

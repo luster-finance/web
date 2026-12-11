@@ -106,31 +106,28 @@ export function mountWalletControls(page: PageId | null) {
             ? import("./edition/profile")
             : null
   const lifetime = new AbortController()
-  let departure: BeforeUnloadEvent | undefined
-  const beforeUnload = (event: BeforeUnloadEvent) => {
-    departure = event
-  }
-  const settled = () => window.removeEventListener("beforeunload", beforeUnload)
-  if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
   load
     ?.then((m) => {
-      settled()
       if (!lifetime.signal.aborted) return m.default()
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return
-      // A cached document may retain the rejected module. Back needs a fresh module map.
-      const restore = (event: PageTransitionEvent) => {
-        if (event.persisted) location.reload()
+      const hide = (event: PageTransitionEvent) => {
+        cancelAnimationFrame(frame)
+        // The history cache can retain the rejected import. Back needs a fresh module map.
+        if (event.persisted)
+          window.addEventListener("pageshow", () => location.reload(), {
+            once: true,
+            signal: lifetime.signal,
+          })
       }
-      window.addEventListener("pageshow", restore, { signal: lifetime.signal })
-      // History traversal can cancel an import before beforeunload. Allow a full paint cycle
-      // for the browser to deliver its navigation events before reporting a load failure.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          settled()
-          if (lifetime.signal.aborted || (departure && !departure.defaultPrevented)) return
-          window.removeEventListener("pageshow", restore)
+      window.addEventListener("pagehide", hide, { once: true, signal: lifetime.signal })
+      // WebKit can reject before dispatching its navigation events. Give this document
+      // a full paint cycle to stay visible or hand off to its replacement.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          window.removeEventListener("pagehide", hide)
+          if (lifetime.signal.aborted) return
           console.error(error)
           document
             .getElementById("content")
@@ -141,8 +138,8 @@ export function mountWalletControls(page: PageId | null) {
                 "This page could not load. Reload it; the site may be updating.",
               ),
             )
-        }),
-      )
+        })
+      })
     })
   return () => {
     lifetime.abort()

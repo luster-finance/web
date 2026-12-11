@@ -40,7 +40,7 @@ jobs:
       - run: bun run check
       - run: bun run build:analytics-frame && bunx wrangler deploy -c analytics-frame/wrangler.jsonc --dry-run
       - run: bun run deploy:dry
-      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright install --with-deps chromium webkit
       - name: Verify built Worker routes
         run: |
           bun run start --host 127.0.0.1 --port 5179 &
@@ -49,3 +49,4 @@ jobs:
             sleep 1
           done
           BASE_URL=http://127.0.0.1:5179 bun run test:e2e
+          BASE_URL=http://127.0.0.1:5179 bun run playwright test page-module.spec.ts --project=mobile-webkit

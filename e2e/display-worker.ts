@@ -3,20 +3,22 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
 import { test as base } from "@playwright/test"
-import { createTestHarness } from "wrangler"
+import { createTestHarness, type TestHarness } from "wrangler"
 
 // Run the built Worker with a deterministic country and upstream. The production bundle and its
 // payment/config handlers are the same ones served by the route tests.
 export const displayTest = base.extend<{
   fxAvailable: boolean
   emptyIndex: boolean
+  displayTarget: { url: string; harness?: TestHarness }
   displayURL: string
 }>({
   fxAvailable: [true, { option: true }],
   emptyIndex: [false, { option: true }],
-  displayURL: async ({ fxAvailable, emptyIndex }, use) => {
+  displayURL: async ({ displayTarget }, use) => use(displayTarget.url),
+  displayTarget: async ({ fxAvailable, emptyIndex }, use) => {
     if (process.env.DEMO_PREVIEW_URL && !emptyIndex && fxAvailable) {
-      await use(process.env.DEMO_PREVIEW_URL)
+      await use({ url: process.env.DEMO_PREVIEW_URL })
       return
     }
     const dir = await mkdtemp(join(tmpdir(), "luster-display-"))
@@ -57,7 +59,7 @@ globalThis.fetch=async(target,init)=>{
 }`,
       )
       const { url } = await server.listen()
-      await use(url.origin)
+      await use({ url: url.origin, harness: server })
     } finally {
       await server.close()
       await rm(dir, { recursive: true, force: true })

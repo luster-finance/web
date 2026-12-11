@@ -399,6 +399,19 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
 displayTest.describe("inventory before the first successful index run", () => {
   displayTest.use({ emptyIndex: true })
   displayTest(
+    "a failed scheduled read reports an exception and leaves the index uninitialized",
+    async ({ request, displayTarget }) => {
+      const result = await displayTarget.harness!.getWorker().scheduled({ cron: "* * * * *" })
+      expect(result.outcome).toBe("exception")
+      const inventory = await request.get(displayTarget.url + "/api/v3/inventory?limit=1")
+      expect((await inventory.json()).index).toMatchObject({
+        lastError: expect.stringContaining("RPC HTTP 503 from offline.quiknode.pro"),
+        indexedAt: null,
+        indexedSlot: null,
+      })
+    },
+  )
+  displayTest(
     "the built Worker reaches the authenticated RPC and preserves its failed read",
     async ({ request, displayURL }) => {
       const response = await request.post(displayURL + "/api/v3/refresh")

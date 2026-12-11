@@ -232,7 +232,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
   - 値が変わる要素（金額、残り枚数、アカウントのボタンなど）は幅を固定し、数字は等幅（`tnum`）にする。
   - 本文の高さを画面の高さ以上にし、後から伸びる一覧が見えている要素を押し下げないようにする。スクロールバーの幅は常に確保する。
   - シートは最上位のレイヤー（top layer）に開き、ページの要素を動かさない。
-  - 確かめ方は [fix-layout-shift のスキル](../.agents/skills/fix-layout-shift/SKILL.md) に従う。
+  - 確かめ方は [fix-layout-shift のスキル](https://github.com/luster-finance/web/blob/main/.agents/skills/fix-layout-shift/SKILL.md) に従う。
 
 ## Elevation & Depth
 

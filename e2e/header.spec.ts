@@ -9,6 +9,11 @@ async function expectHeader(page: Page, minimum: number) {
   const { links, controls, overflow } = await page.locator(".site-header .bar").evaluate((bar) => {
     const edge = bar.getBoundingClientRect()
     const round = (n: number) => Math.round(n * 10) / 10
+    const textNodes = function* (root: Node) {
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let node = walk.nextNode(); node; node = walk.nextNode())
+        if (node.textContent?.trim()) yield node
+    }
     const links = [...bar.querySelectorAll<HTMLElement>("nav a")].map((a) => {
       const box = a.getBoundingClientRect()
       const range = document.createRange()
@@ -19,7 +24,14 @@ async function expectHeader(page: Page, minimum: number) {
         left: round(text.left - box.left),
         right: round(box.right - text.right),
         ratio: round(box.width / box.height),
-        lines: a.getClientRects().length,
+        // One rect per line box of the label's own text, so a wrapped label counts two lines.
+        lines: new Set(
+          [...textNodes(a)].flatMap((node) => {
+            const line = document.createRange()
+            line.selectNodeContents(node)
+            return [...line.getClientRects()].map((r) => Math.round(r.top))
+          }),
+        ).size,
       }
     })
     const controls = [...bar.querySelectorAll<HTMLElement>("a, button")]

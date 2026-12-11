@@ -597,7 +597,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 #market-sort-filter[aria-expanded=true] {border-color:var(--primary)}
 #market-sort-filter svg {stroke:currentColor;stroke-width:1.6;fill:none;flex:none}
 [data-sort-filter-count]:not([hidden]) {display:grid;place-items:center;min-width:20px;min-height:20px;padding-inline:4px;border-radius:var(--r-full);background:var(--primary);color:var(--surface);font-size:11px}
-dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline)}
+dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline);border-radius:var(--r-xl)}
 dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .sort-filter-heading {position:relative;padding:16px 58px 12px 16px}
 .sort-filter-heading .sheet-close {position:absolute;top:8px;right:8px;margin:0;width:40px;height:40px}

@@ -18,6 +18,7 @@ export function bindSortFilter(options: SortFilterOptions) {
   const { trigger, content, label, clearLabel, applyLabel } = options
   const phone = matchMedia("(max-width: 639px)")
   const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  const siteHeader = document.querySelector(".site-header")
   let listeners: AbortController | undefined
   const badge = trigger.querySelector<HTMLElement>("[data-sort-filter-count]")
   const apply = h("button", {
@@ -104,10 +105,12 @@ export function bindSortFilter(options: SortFilterOptions) {
     const rect = trigger.getBoundingClientRect()
     const width = document.documentElement.clientWidth
     dialog.style.setProperty("--popover-right", `${Math.max(12, width - rect.right)}px`)
-    const below = window.innerHeight - rect.bottom
-    const above = rect.top
+    const headerBottom = siteHeader?.getBoundingClientRect().bottom ?? 0
+    const anchorBottom = Math.max(rect.bottom, headerBottom)
+    const below = window.innerHeight - anchorBottom
+    const above = rect.top - headerBottom
     const flip = below < 420 && above > below
-    dialog.style.setProperty("--popover-top", flip ? "auto" : `${rect.bottom + 8}px`)
+    dialog.style.setProperty("--popover-top", flip ? "auto" : `${anchorBottom + 8}px`)
     dialog.style.setProperty("--popover-bottom", flip ? `${innerHeight - rect.top + 8}px` : "auto")
     dialog.style.setProperty("--popover-space", `${Math.max(0, (flip ? above : below) - 20)}px`)
   }

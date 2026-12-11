@@ -132,6 +132,62 @@ test("Market supports a short drag that returns and a long swipe that discards",
   await expect(settings.getByRole("radio", { name: "Highest demo value" })).toBeChecked()
 })
 
+test("the desktop settings close button stays reachable under the sticky header", async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1440) <= 639,
+    "Only the desktop surface follows the trigger",
+  )
+  await page.setViewportSize({ width: 700, height: 900 })
+  await page.goto("/market?lang=en")
+  const trigger = page.getByRole("button", { name: settingsName })
+  const settings = page.getByRole("dialog", { name: settingsName })
+  await trigger.click()
+  await expect(settings).toHaveCSS("opacity", "1")
+  await expect.soft(settings).not.toHaveCSS("border-bottom-left-radius", "0px", { timeout: 1_000 })
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("scroll", () => requestAnimationFrame(() => resolve()), {
+          once: true,
+        })
+        scrollBy(0, 220)
+      }),
+  )
+  const close = settings.getByRole("button", { name: "Close", exact: true })
+  const box = (await close.boundingBox())!
+  expect(
+    await close.evaluate(
+      (button, { x, y, width, height }) =>
+        document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button") === button,
+      box,
+    ),
+  ).toBe(true)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(settings).toBeHidden({ timeout: 2_000 })
+})
+
+test("Draw now from a legacy coin sheet focuses the Gacha action after exit", async ({ page }) => {
+  await page.route("**/api/v3/assets/12", (route) =>
+    route.fulfill({
+      json: {
+        pool: "pool",
+        index: { indexedAt: 1 },
+        asset: { serial: 12, id: "coin", indexed: true, minted: true, inEscrow: true },
+        history: [],
+      },
+    }),
+  )
+  await page.goto("/?coin=12&lang=en")
+  const dialog = page.getByRole("dialog", { name: "Castorin Laureate" })
+  await dialog.getByRole("button", { name: "Draw now" }).click()
+  await expect(dialog).toBeHidden({ timeout: 2_000 })
+  await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeFocused({
+    timeout: 2_000,
+  })
+})
+
 for (const { reducedMotion, exit, frame } of [
   { reducedMotion: "no-preference", exit: "button", frame: 80 },
   { reducedMotion: "reduce", exit: "button", frame: 80 },

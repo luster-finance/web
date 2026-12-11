@@ -65,7 +65,7 @@ test("an existing coin URL still opens the existing coin sheet", async ({ page }
   })
   await page.goto("/coins/01?lang=en")
   await expect(page).toHaveURL(/[?&]coin=01(?:&|$)/)
-  const coin = page.getByRole("dialog", { name: "Owl" })
+  const coin = page.getByRole("dialog", { name: "Theron Owl" })
   await expect(coin).toBeVisible()
   await expect
     .poll(() =>

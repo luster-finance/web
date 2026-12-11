@@ -4,7 +4,8 @@ import { percent, prizeOf } from "../gacha/prizes.ts"
 import { NOT_SET, valueNote, valueText } from "../gacha/values.ts"
 import { asset } from "../inventory/metadata.ts"
 import { addressLink, tierLabel, txLink } from "../inventory/view.ts"
-import { ago, h, pad2, short } from "../ui.ts"
+import { ago, h, short } from "../ui.ts"
+import { coinName } from "./coin-name.ts"
 
 const imagePath = (file: string) => `/inventory/images/${file}`
 export const thumb = (serial: number, size = 40) =>
@@ -27,8 +28,7 @@ export interface RecentDraw {
 export function recentPulls(draws: RecentDraw[], open: (serial: number) => void, now = Date.now()) {
   if (!draws.length) return [h("li", { className: "pull-note" }, "No recent pulls indexed.")]
   return draws.map((draw) => {
-    const coin = asset(draw.serial),
-      prize = prizeOf(draw.serial)
+    const prize = prizeOf(draw.serial)
     return h(
       "li",
       {},
@@ -39,7 +39,7 @@ export function recentPulls(draws: RecentDraw[], open: (serial: number) => void,
         h(
           "span",
           { className: "pull-text" },
-          h("b", {}, `${coin.designName} #${pad2(draw.serial)}`),
+          h("b", {}, coinName(draw.serial)),
           h(
             "small",
             {},
@@ -139,6 +139,7 @@ export function resultCard(
 ) {
   const coin = asset(v.serial),
     prize = prizeOf(v.serial)
+  const name = coinName(v.serial)
   const check = (ok: boolean | null, text: string) =>
     h(
       "li",
@@ -156,13 +157,13 @@ export function resultCard(
       { className: "result-img" },
       h("img", {
         src: imagePath(coin.image),
-        alt: `${v.name ?? coin.name}, illustrative photo of a fictional coin`,
+        alt: `${name}, illustrative photo of a fictional coin`,
         width: 320,
         height: 320,
       }),
     ),
     h("p", { className: "result-tier" }, tierLabel(prize.tier, prize.tierName)),
-    h("h2", {}, v.name ?? coin.name),
+    h("h2", {}, name),
     h(
       "p",
       { className: "prize-value" },

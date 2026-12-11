@@ -33,7 +33,7 @@ test("draws one pre-minted coin and sees the transfer in the index", async ({ pa
   )
 
   await page.goto(`/?signer=${process.env.INVENTORY_SIGNER ?? "injected"}`)
-  await expect(page.locator(".prize[data-design]")).toHaveCount(10)
+  await expect(page.locator(".prize[data-serial]")).toHaveCount(100)
   await page.screenshot({ path: `${out}/01-market-before.png`, fullPage: true })
   await page.getByRole("button", { name: "Sign in to draw" }).click()
   const draw = page.getByRole("button", {

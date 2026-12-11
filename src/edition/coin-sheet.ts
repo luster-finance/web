@@ -10,7 +10,7 @@ import { designOf, prizeOf } from "../gacha/prizes.ts"
 import { onPublishedValues, publishedValue } from "../gacha/values.ts"
 import { displayYen as yen, display, setText } from "../i18n/browser"
 import { assetBySerial, liveBackend } from "../inventory/api.ts"
-import { asset, designs } from "../inventory/metadata.ts"
+import { asset, SIZE } from "../inventory/metadata.ts"
 import type { Detail } from "../inventory/types"
 import { addressLink, errorBox, holder, indexTime, tierLabel, txLink } from "../inventory/view.ts"
 import { onLive, soon } from "../live/feed.ts"
@@ -20,6 +20,7 @@ import { demoPriceHistory, salesHistory } from "../market/prices.ts"
 import type { CoinMarket, OfferView } from "../market/types"
 import { onSession, session, signIn } from "../privy.ts"
 import { h, loads, pad2, short, timeLeft as until, timeElement } from "../ui.ts"
+import { coinName } from "./coin-name.ts"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 import {
@@ -40,57 +41,83 @@ const KIND: Record<string, string> = {
 }
 type Tab = "Details" | "Offers" | "Proof" | "Activity"
 const sk = (text: string) => h("span", { className: "sk" }, text)
-/**
- * `serial` selects one coin; `live` is the set of serials still in the pool, when the page knows it. `onDraw`
- * takes the visitor to the draw button (Market passes it; elsewhere the action is a link to Market). `listed`
- * marks the serials with an open listing.
- */
-export function openCoin(
+export function coinDetails(onDraw?: () => void, isListed?: (serial: number) => boolean) {
+  let shown: { serial: number; close: () => void } | null = null
+  const linkedCoin = () => {
+    const serial = Number(new URLSearchParams(location.search).get("coin"))
+    return Number.isInteger(serial) && serial >= 1 && serial <= SIZE ? serial : null
+  }
+  function open(serial: number, reason: "open" | "resume_after_login" = "open") {
+    if (linkedCoin() !== serial) {
+      const url = new URL(location.href)
+      url.searchParams.set("coin", pad2(serial))
+      history.pushState({ ...history.state, lusterCoin: serial }, "", url)
+    }
+    show(serial, reason)
+  }
+  function show(serial: number, reason: "open" | "resume_after_login" = "open") {
+    shown?.close()
+    const close = openCoin(serial, {
+      onDraw,
+      isListed,
+      reason,
+      onClose: () => {
+        if (shown !== detail) return
+        shown = null
+        if (linkedCoin() !== serial) return
+        if (history.state?.lusterCoin === serial) history.back()
+        else {
+          const url = new URL(location.href)
+          url.searchParams.delete("coin")
+          history.replaceState(history.state, "", url)
+        }
+      },
+      resume: () => open(serial, "resume_after_login"),
+    })
+    const detail = { serial, close }
+    shown = detail
+  }
+  window.addEventListener("popstate", () => {
+    const serial = linkedCoin()
+    if (serial === shown?.serial) return
+    const previous = shown
+    shown = null
+    previous?.close()
+    if (serial !== null) show(serial)
+  })
+  const linked = linkedCoin()
+  if (linked !== null) show(linked)
+  return { open, linked }
+}
+
+function openCoin(
   serial: number,
-  live?: ReadonlySet<number> | null,
-  onDraw?: () => void,
-  listed?: () => ReadonlySet<number>,
-  reason: "open" | "resume_after_login" = "open",
+  {
+    onDraw,
+    isListed,
+    reason,
+    onClose,
+    resume,
+  }: {
+    onDraw?: () => void
+    isListed?: (serial: number) => boolean
+    reason: "open" | "resume_after_login"
+    onClose: () => void
+    resume: () => void
+  },
 ) {
   const design = designOf(serial)
-  const first = designs.indexOf(design) * 10 + 1
+  const name = coinName(serial)
   const start = loads()
   let tab: Tab = "Details"
-  let selected = serial
   let refresh = () => {}
   let repaint = () => {}
   let repaintPrice = () => {}
   const info = h("div", { className: "coin-info" })
-  const chips = Array.from({ length: 10 }, (_, i) => {
-    const n = first + i
-    return h(
-      "button",
-      {
-        type: "button",
-        className: "chip" + (live && !live.has(n) ? " gone" : ""),
-        ariaPressed: "false",
-        ariaLabel: `Coin ${pad2(n)}`,
-        onclick: () => select(n),
-      },
-      pad2(n),
-    )
-  })
-  const markListed = () => {
-    const set = listed?.()
-    chips.forEach((chip, i) => {
-      const on = !!set?.has(first + i)
-      chip.classList.toggle("listed", on)
-      chip.setAttribute("aria-label", `Coin ${pad2(first + i)}${on ? ", for sale" : ""}`)
-    })
-  }
-
-  function select(n: number) {
+  function renderCoin(n: number) {
     const current = start()
-    selected = n
     const coin = asset(n),
       prize = prizeOf(n)
-    chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(first + i === n)))
-    markListed()
     const generation = loads()
     const status = h("p", { className: "chip-status" }, sk("Checking holder"))
     const price = h(
@@ -137,7 +164,7 @@ export function openCoin(
         off = onSession((s) => {
           if (!s.wallet) return
           queueMicrotask(stop)
-          openCoin(n, live, onDraw, listed, "resume_after_login")
+          resume()
         })
         setTimeout(stop, 120_000)
         void signIn().catch(stop)
@@ -411,7 +438,7 @@ export function openCoin(
         )
       else if (market === undefined && detail.index.live?.trading) {
         const owner = wallet && detail.asset.owner === wallet
-        const forSale = listed?.().has(n)
+        const forSale = isListed?.(n)
         actions.replaceChildren(
           ...(forSale
             ? [button("Buy now", null, true), button("Make offer", null)]
@@ -518,7 +545,7 @@ export function openCoin(
     info.replaceChildren(
       h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
       updated,
-      h("h2", {}, coin.name),
+      h("h2", {}, name),
       h(
         "p",
         { className: "coin-kind" },
@@ -568,7 +595,6 @@ export function openCoin(
       market = quote
       paintChart()
       paint()
-      markListed()
       show(tab)
       if (retryFocused && market)
         chart
@@ -594,28 +620,22 @@ export function openCoin(
   // Signing in or switching wallets changes what the visitor may do with the coin.
   const offSession = onSession(() => repaint())
   const offValues = onPublishedValues(() => repaintPrice())
-  document.addEventListener("luster:listings", markListed)
   const sheet = openSheet(
-    design.name,
+    name,
     h(
       "div",
       { className: "coin-view", dataset: { tier: prizeOf(serial).tier } },
       h(
         "div",
-        { className: "coin-media" },
-        h(
-          "div",
-          { className: "coin-photo" },
-          h("img", {
-            src: `/inventory/images/${design.image}`,
-            srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/images/${design.image} 600w`,
-            sizes: "(max-width: 767px) 240px, 360px",
-            alt: `${design.name}, illustrative photo of a fictional coin`,
-            width: 600,
-            height: 600,
-          }),
-        ),
-        h("div", { className: "chips", role: "group", ariaLabel: "Coins of this design" }, chips),
+        { className: "coin-photo" },
+        h("img", {
+          src: `/inventory/images/${design.image}`,
+          srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/images/${design.image} 600w`,
+          sizes: "(max-width: 767px) 240px, 360px",
+          alt: `${name}, illustrative photo of a fictional coin`,
+          width: 600,
+          height: 600,
+        }),
       ),
       info,
     ),
@@ -623,13 +643,13 @@ export function openCoin(
       off()
       offSession()
       offValues()
-      document.removeEventListener("luster:listings", markListed)
       refresh = () => {}
       start() // drops any answer still on its way
+      onClose()
     },
   )
   if (reason === "open") emit("coin_detail_open", {})
   sheet.dialog.classList.add("wide")
-  select(serial)
-  return { serial: () => selected, close: () => sheet.close() }
+  renderCoin(serial)
+  return () => sheet.close()
 }

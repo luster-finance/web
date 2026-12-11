@@ -148,7 +148,7 @@ test("guest grants and withdraws from Settings; later navigation sends nothing",
   await page.getByRole("navigation").getByRole("link", { name: "Market", exact: true }).click()
   await expect(page.locator("#machine-title")).toBeVisible()
   await expect(page.getByRole("button", { name: "Sign in to draw" })).toBeVisible()
-  await page.locator(".prize[data-design=owl]").click()
+  await page.locator('.prize[data-serial="1"]').click()
   await expect(page.locator("dialog.sheet.wide")).toBeVisible()
   await expect.poll(() => cap.names.includes("coin_detail_open")).toBe(true)
   await page.getByRole("button", { name: "Close", exact: true }).click()
@@ -381,7 +381,7 @@ test("withdrawing despite a blocked cookie write stops both tabs through reload"
   await page.getByRole("button", { name: "Off", exact: true }).click()
   for (const p of pages) await expect(frame(p)).toHaveCount(0, { timeout: 4000 })
   const previous = caps.map((cap) => ({ names: [...cap.names], tags: [...cap.tags] }))
-  await other.locator(".prize[data-design=owl]").click()
+  await other.locator('.prize[data-serial="1"]').click()
   await expect(other.locator("dialog.sheet.wide")).toBeVisible()
   for (const p of pages) {
     await p.reload()

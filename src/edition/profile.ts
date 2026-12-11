@@ -15,8 +15,9 @@ import { walletMarket } from "../market/api.ts"
 import { sol } from "../market/fees.ts"
 import type { ActivityView, ListingView, OfferView, WalletMarket } from "../market/types"
 import { onSession, signIn, signOut } from "../privy.ts"
-import { h, loads, lock, pad2, short, timeLeft, when, timeElement } from "../ui.ts"
-import { openCoin } from "./coin-sheet.ts"
+import { h, loads, lock, short, timeLeft, when, timeElement } from "../ui.ts"
+import { coinName } from "./coin-name.ts"
+import { coinDetails } from "./coin-sheet.ts"
 import { thumb } from "./machine.ts"
 import { openAccept, openCancel, openDelist, openList, type TradeView } from "./trade.ts"
 
@@ -29,7 +30,7 @@ const TRADE: Record<ActivityView["kind"], (role: ActivityView["role"]) => string
   OfferCancelled: () => "Offer cancelled",
 }
 
-type Pull = { serial: number; name?: string; requestSig?: string; settleSig?: string; at?: number }
+type Pull = { serial: number; requestSig?: string; settleSig?: string; at?: number }
 
 const cardDate = () =>
   new Intl.DateTimeFormat(display().locale, {
@@ -82,7 +83,7 @@ const signInButton = () =>
     "Sign in",
   )
 
-function coinCard(item: Asset) {
+function coinCard(item: Asset, openCoin: (serial: number) => void) {
   const coin = asset(item.serial),
     prize = prizeOf(item.serial)
   return h(
@@ -93,6 +94,7 @@ function coinCard(item: Asset) {
       {
         type: "button",
         className: "prize",
+        ariaLabel: coinName(item.serial),
         dataset: { tier: prize.tier },
         onclick: () => openCoin(item.serial),
       },
@@ -109,13 +111,8 @@ function coinCard(item: Asset) {
           height: 320,
         }),
       ),
-      h("span", { className: "prize-name" }, item.metadata?.name ?? item.name ?? coin.name),
-      h(
-        "span",
-        { className: "prize-row" },
-        h("span", { className: "prize-left" }, "#" + pad2(item.serial)),
-        h("b", {}, valueText(item.serial) ?? NOT_SET),
-      ),
+      h("span", { className: "prize-name" }, coinName(item.serial)),
+      h("span", { className: "prize-row" }, h("b", {}, valueText(item.serial) ?? NOT_SET)),
     ),
   )
 }
@@ -125,6 +122,7 @@ export default function profile() {
     coinsBox = document.getElementById("p-coins"),
     pullsBox = document.getElementById("p-pulls")
   if (!walletBox || !coinsBox || !pullsBox) return
+  const { open: openCoin } = coinDetails()
   let address: string | null = null,
     page = 1,
     following = false,
@@ -227,7 +225,7 @@ export default function profile() {
                       className: "link-button",
                       onclick: () => openCoin(pull.serial),
                     },
-                    pull.name ?? asset(pull.serial).name,
+                    coinName(pull.serial),
                   ),
                   h("br"),
                   tierLabel(prize.tier, prize.tierName),
@@ -248,11 +246,11 @@ export default function profile() {
       {
         type: "button",
         className: "order-coin",
-        ariaLabel: asset(serial).name,
+        ariaLabel: coinName(serial),
         onclick: () => openCoin(serial),
       },
       h("span", { className: "prize-img" }, thumb(serial, 320)),
-      h("span", { className: "prize-name" }, asset(serial).name.replace(/ (?=#\d+$)/, "\u00a0")),
+      h("span", { className: "prize-name" }, coinName(serial)),
       h("small", { title }, note),
     )
   const small = (label: string, onclick: () => void) =>
@@ -462,7 +460,11 @@ export default function profile() {
         !data.index.indexedAt
           ? ""
           : data.items.length
-            ? h("ul", { className: "prizes" }, data.items.map(coinCard))
+            ? h(
+                "ul",
+                { className: "prizes" },
+                data.items.map((item) => coinCard(item, openCoin)),
+              )
             : empty("No coins in this snapshot", toMarket()),
         data.pages > 1
           ? h(

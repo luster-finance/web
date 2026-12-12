@@ -1,38 +1,20 @@
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
-import { clusters } from "../catalog.ts"
 import { prizeOf } from "../gacha/prizes.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { onSession, signIn, signOut } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
-import { inventory, readAfterRun } from "../v3/api.ts"
+import { indexPoll, inventory } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
+import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
+import { readBalance, solBalance, walletBalance } from "./deposit"
 import { resultCard, thumb, type ResultView } from "./machine.ts"
 import { openSheet, type Sheet } from "./sheet.ts"
 
 type Pull = ResultView & { indexedSlot?: number | null; at?: number }
-
-async function solBalance(address: string) {
-  try {
-    const response = await fetch(clusters.devnet.rpc, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "getBalance",
-        params: [address, { commitment: "confirmed" }],
-      }),
-    })
-    const value: unknown = (await response.json())?.result?.value
-    return typeof value === "number" ? value : null
-  } catch {
-    return null
-  }
-}
 
 // Draws are saved per wallet by the draw on Market (`luster-v3:<pool>:<wallet>`).
 function pullsOf(wallet: string): Pull[] {
@@ -57,7 +39,7 @@ const signInButton = () =>
     "Sign in",
   )
 
-function coinCard(item: Asset) {
+function coinCard(item: Asset, open: (serial: number) => void) {
   const coin = asset(item.serial),
     prize = prizeOf(item.serial)
   return h(
@@ -69,7 +51,7 @@ function coinCard(item: Asset) {
         type: "button",
         className: "prize",
         dataset: { tier: prize.tier },
-        onclick: () => openCoin(item.serial),
+        onclick: () => open(item.serial),
       },
       tierLabel(prize.tier, prize.tierName),
       h(
@@ -95,7 +77,7 @@ function coinCard(item: Asset) {
   )
 }
 
-export default function profile() {
+export default function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
     coinsBox = document.getElementById("p-coins"),
     pullsBox = document.getElementById("p-pulls")
@@ -103,6 +85,17 @@ export default function profile() {
   let historySheet: Sheet | null = null,
     address: string | null = null,
     page = 1
+  let scope: ReturnType<typeof walletScope> = null
+  let polling: AbortController | undefined
+  let schedule: ReturnType<typeof indexPoll> | undefined
+  let balanceSlot: HTMLElement | undefined
+  const paintBalance = () => {
+    if (!balanceSlot) return
+    const value = walletBalance()
+    balanceSlot.classList.toggle("sk", value === null)
+    setText(balanceSlot, value === null ? " · 0.0000 SOL" : " · " + solBalance(value))
+  }
+  document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
   const go = (to: number): void => {
     page = to
@@ -110,21 +103,14 @@ export default function profile() {
     void load()
   }
 
-  function showWallet(wallet: { address: string; label: string }, balance: number | null) {
+  function showWallet(wallet: { address: string; label: string }) {
+    balanceSlot = h("span")
+    paintBalance()
     walletBox!.replaceChildren(
       h(
         "div",
         {},
-        h(
-          "p",
-          { className: "wallet-address" },
-          addressLink(wallet.address),
-          h(
-            "span",
-            { className: balance == null ? "sk" : "" },
-            balance == null ? " · 0.0000 SOL" : ` · ${(balance / 1e9).toFixed(4)} SOL`,
-          ),
-        ),
+        h("p", { className: "wallet-address" }, addressLink(wallet.address), balanceSlot),
         h("p", { className: "wallet-sub" }, wallet.label + " · Devnet"),
       ),
       h(
@@ -149,7 +135,11 @@ export default function profile() {
         ),
         h(
           "button",
-          { type: "button", className: "btn btn-secondary small", onclick: () => void signOut() },
+          {
+            type: "button",
+            className: "btn btn-secondary small",
+            onclick: () => signOut().catch(() => {}),
+          },
           "Sign out",
         ),
       ),
@@ -158,9 +148,13 @@ export default function profile() {
 
   function openPull(pull: Pull) {
     if (!pull.receipt || !pull.asset || !pull.randomness || (pull.owner && pull.owner !== address))
-      return openCoin(pull.serial)
+      return openDetail(pull.serial)
     const card = resultCard(pull, { slot: pull.indexedSlot ?? undefined }, null)
     historySheet = openSheet("Draw result", card)
+  }
+
+  function openDetail(serial: number) {
+    historySheet = openCoin(serial, undefined, undefined, signal)
   }
 
   function showPulls(wallet: string) {
@@ -205,16 +199,21 @@ export default function profile() {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
     const wallet = address
-    if (!wallet || !coinsBox!.isConnected) return
+    const requestScope = scope
+    if (!wallet || signal.aborted || !coinsBox!.isConnected) return
     try {
       const data = await inventory({ owner: wallet, page, limit: 20 })
-      if (!current() || wallet !== address) return
+      if (signal.aborted || !current() || requestScope !== walletScope()) return
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
-      readAfterRun(data.index, load)
+      schedule?.(data.index)
       coinsBox!.replaceChildren(
         data.items.length
-          ? h("ul", { className: "prizes" }, data.items.map(coinCard))
+          ? h(
+              "ul",
+              { className: "prizes" },
+              data.items.map((item) => coinCard(item, openDetail)),
+            )
           : empty("No coins yet", toMarket()),
         data.pages > 1
           ? h(
@@ -245,18 +244,24 @@ export default function profile() {
           : "",
       )
     } catch (error) {
-      if (current() && wallet === address) coinsBox!.replaceChildren(errorBox(error, load))
+      if (!signal.aborted && current() && requestScope === walletScope())
+        coinsBox!.replaceChildren(errorBox(error, load))
     }
   }
 
-  onSession((s) => {
-    if (!s.ready) return
-    if (!s.authenticated || s.wallet?.address !== address) {
+  const off = onSession((s) => {
+    if (!s.ready && s.authenticated) return
+    const next = walletScope()
+    if (next !== scope || !s.authenticated) {
       historySheet?.close()
       historySheet = null
+      polling?.abort()
     }
     if (!s.authenticated || !s.wallet) {
+      if (!s.ready) return
+      scope = null
       address = null
+      balanceSlot = undefined
       start()
       const wait = s.authenticated
       walletBox.replaceChildren(
@@ -278,17 +283,28 @@ export default function profile() {
       }
       return
     }
-    if (s.wallet.address === address) return
+    if (next === scope) return
+    scope = next
     const wallet = s.wallet
     address = wallet.address
     page = 1
-    showWallet(wallet, null)
+    polling = new AbortController()
+    schedule = indexPoll(load, polling.signal)
+    showWallet(wallet)
+    coinsBox.replaceChildren(h("p", { className: "muted", role: "status" }, "Loading…"))
     showPulls(wallet.address)
     void load()
-    void solBalance(wallet.address).then((balance) => {
-      if (address === wallet.address && balance != null) showWallet(wallet, balance)
-      else if (address === wallet.address)
-        walletBox.querySelector(".sk")?.replaceWith(document.createTextNode(""))
+    void readBalance(wallet.address).catch(() => {
+      if (!signal.aborted && walletScope() === next) balanceSlot?.replaceChildren()
     })
   })
+  signal.addEventListener(
+    "abort",
+    () => {
+      off()
+      polling?.abort()
+      historySheet?.close()
+    },
+    { once: true },
+  )
 }

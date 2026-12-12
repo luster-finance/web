@@ -12,7 +12,11 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
  * the next card to enter. Hover or keyboard focus pauses it. With reduced motion the pulls are a still row that
  * scrolls by hand.
  */
-export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLElement) {
+export function ticker(
+  track: HTMLElement,
+  item: (draw: RecentDraw) => HTMLElement,
+  signal: AbortSignal,
+) {
   const view = track.parentElement!
   const still = matchMedia("(prefers-reduced-motion: reduce)")
   let pulls: RecentDraw[] = []
@@ -76,11 +80,14 @@ export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLEleme
   }
 
   // A row taken out of the page (a new page, or the error page replacing this one) stops for good.
-  const live = () => {
-    if (track.isConnected) return true
+  const dispose = () => {
     clearInterval(timer)
     resize.disconnect()
     stop()
+  }
+  const live = () => {
+    if (track.isConnected && !signal.aborted) return true
+    dispose()
     return false
   }
   const timer = setInterval(() => live() && recycle(), 1000)
@@ -102,7 +109,8 @@ export function ticker(track: HTMLElement, item: (draw: RecentDraw) => HTMLEleme
     focused = view.contains(event.relatedTarget as Node | null)
     sync()
   })
-  still.addEventListener("change", () => show(pulls))
+  still.addEventListener("change", () => show(pulls), { signal })
+  signal.addEventListener("abort", dispose, { once: true })
 
   /** Shows the latest pulls. While the row runs, new ones join it as the next to enter. */
   function show(latest: RecentDraw[]) {

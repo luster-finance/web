@@ -1,7 +1,7 @@
 import { display, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { h } from "../ui"
-import { inventory, readAfterRun } from "../v3/api"
+import { indexPoll, inventory } from "../v3/api"
 import { bindSortFilter } from "./sort-filter"
 
 function restoreResultsPosition(list: HTMLElement) {
@@ -29,11 +29,12 @@ function restoreResultsPosition(list: HTMLElement) {
   requestAnimationFrame(scroll)
 }
 
-export function bindCoinGrid(market = false) {
+export function bindCoinGrid(market = false, signal?: AbortSignal) {
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
   const content = document.getElementById("market-filter-fields")
   const trigger = document.querySelector<HTMLButtonElement>("#market-sort-filter")
+  const list = document.querySelector<HTMLElement>(".market-catalog .prizes")
   const inputs = [...(content?.querySelectorAll("input") ?? [])]
   let filter = ""
   let committed = new Set(inputs.filter((input) => input.defaultChecked))
@@ -78,10 +79,9 @@ export function bindCoinGrid(market = false) {
             committed = new Set(inputs.filter((input) => input.checked))
           },
           onClose: () => {
-            if (displayed === committed) return
+            if (displayed === committed || signal?.aborted || !list) return
             displayed = committed
             const order = [...committed].find((input) => input.type === "radio")?.value
-            const list = document.querySelector<HTMLElement>(".market-catalog .prizes")!
             if (order && order !== paintedOrder) {
               paintedOrder = order
               const positions = [...cards].sort((a, b) => {
@@ -97,10 +97,11 @@ export function bindCoinGrid(market = false) {
           },
         })
       : undefined
+  if (settings) signal?.addEventListener("abort", () => settings.dispose(), { once: true })
   if (content && trigger) {
     content.hidden = false
     trigger.disabled = false
-    document.addEventListener("luster-display", () => settings?.refresh())
+    document.addEventListener("luster-display", () => settings?.refresh(), { signal })
   }
   const apply = () => {
     let count = 0
@@ -148,20 +149,22 @@ export function bindCoinGrid(market = false) {
   }
 }
 
-export default function marketGrid() {
-  const paint = bindCoinGrid(true)
+export default function marketGrid(signal: AbortSignal) {
+  const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!
   const read = async () => {
-    if (!status.isConnected) return
+    if (signal.aborted || !status.isConnected) return
     try {
       const { index } = await inventory({ limit: 1 })
+      if (signal.aborted) return
       const available = index.indexedAt ? index.pool?.availableSerials : null
       paint(available ? new Set(available) : null)
       status.replaceChildren()
       setText(left, available ? `${available.length} of 100 coins left` : "—")
-      readAfterRun(index, read)
+      schedule(index)
     } catch {
+      if (signal.aborted) return
       paint(null)
       setText(left, "—")
       status.replaceChildren(
@@ -171,5 +174,6 @@ export default function marketGrid() {
       )
     }
   }
+  const schedule = indexPoll(read, signal)
   void read()
 }

@@ -181,7 +181,7 @@ test("wallet login emits the explicit start and confirmed connection once", asyn
   )
   await page.goto(displayURL + "/profile?lang=en&signer=injected")
   await page.locator(".account button").click()
-  await expect(page.locator(".account a")).toBeVisible()
+  await expect(page.locator(".account-trigger")).toBeVisible()
   await expect.poll(() => cap.names.filter((n) => n === "login").length).toBe(1)
   await page.reload()
   await expect(page.locator(".account button")).toBeVisible()

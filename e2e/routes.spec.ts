@@ -1,3 +1,6 @@
+import { createServer, request as requestHTTP } from "node:http"
+import { request as requestHTTPS } from "node:https"
+
 import { expect, test, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
@@ -257,6 +260,31 @@ test("standalone coin reveals its photo without requesting an external helper", 
     await page.waitForLoadState("load")
     expect(helperRequests).toEqual([])
     expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    photo.resolve()
+  }
+})
+
+test("internal coin navigation keeps the photo placeholder until the image decodes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/market?lang=en")
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
+  await expect(coin).toBeVisible()
+  const photo = Promise.withResolvers<void>()
+  await page.route("**/inventory/v3/images/nymph.webp", async (route) => {
+    await photo.promise
+    await route.continue()
+  })
+  try {
+    await coin.click()
+    const frame = page.locator("#coin-page .coin-photo")
+    await expect(frame).toHaveAttribute("data-photo", "pending", { timeout: 3_000 })
+    photo.resolve()
+    await expect(frame).toHaveAttribute("data-photo", "ready")
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
   } finally {
     photo.resolve()
   }
@@ -966,6 +994,112 @@ test("both pages expose their main heading and canonical URL before JavaScript r
   }
 })
 
+for (const path of ["/", "/?coin=62"]) {
+  test(`the desktop draw panel stays put when ${path} streams the pool after first paint`, async ({
+    baseURL,
+    browserName,
+    page,
+    request,
+  }) => {
+    test.skip(browserName !== "chromium", "Chromium reports LayoutShift performance entries")
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const upstream = new URL(baseURL!)
+    const doc = await request.get(new URL(path, upstream).href)
+    expect(doc.status()).toBe(200)
+    const html = await doc.text()
+    const split = html.indexOf('<section class="pool"')
+    expect(split).toBeGreaterThan(html.indexOf('id="m-stage"'))
+    const tail = Promise.withResolvers<void>()
+    const forward = upstream.protocol === "https:" ? requestHTTPS : requestHTTP
+    const server = createServer((incoming, outgoing) => {
+      const url = new URL(incoming.url!, upstream)
+      if (incoming.headers["sec-fetch-mode"] === "navigate" && url.pathname === "/") {
+        outgoing.writeHead(200, { "content-type": "text/html; charset=utf-8" })
+        outgoing.write(html.slice(0, split))
+        void tail.promise.then(() => outgoing.end(html.slice(split)))
+        return
+      }
+      const proxied = forward(
+        url,
+        { method: incoming.method, headers: { ...incoming.headers, host: upstream.host } },
+        (response) => {
+          outgoing.writeHead(response.statusCode!, response.headers)
+          response.pipe(outgoing)
+        },
+      )
+      proxied.on("error", () => outgoing.destroy())
+      outgoing.on("close", () => proxied.destroy())
+      incoming.pipe(proxied)
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    try {
+      const address = server.address()
+      if (!address || typeof address === "string") throw new Error("Stream test server has no port")
+      await page.addInitScript(() => {
+        const shifts: unknown[] = []
+        Object.assign(window, { drawPanelShifts: shifts })
+        const rect = ({ x, y, width, height }: DOMRectReadOnly) =>
+          [x, y, width, height].map(Math.round)
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const shift = entry as PerformanceEntry & {
+              value: number
+              hadRecentInput: boolean
+              sources: {
+                node: Node | null
+                previousRect: DOMRectReadOnly
+                currentRect: DOMRectReadOnly
+              }[]
+            }
+            if (shift.hadRecentInput) continue
+            shifts.push({
+              time: Math.round(shift.startTime),
+              value: shift.value,
+              sources: shift.sources.map(({ node, previousRect, currentRect }) => ({
+                element: node instanceof Element ? node.tagName + "." + node.className : null,
+                parent: node instanceof Element ? node.parentElement?.id : null,
+                before: rect(previousRect),
+                after: rect(currentRect),
+              })),
+            })
+          }
+        }).observe({ type: "layout-shift", buffered: true })
+      })
+      await page.goto(`http://127.0.0.1:${address.port}${path}`, { waitUntil: "commit" })
+      const stage = page.locator("#m-stage")
+      await expect(stage).toHaveCSS("position", "relative")
+      await expect(stage.locator("img")).toHaveJSProperty("complete", true)
+      await expect(page.locator(".pool")).toHaveCount(0)
+      const stageRect = () =>
+        stage.evaluate(async (node) => {
+          await document.fonts.ready
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          )
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return [x, y, width, height].map(Math.round)
+        })
+      const before = await stageRect()
+      tail.resolve()
+      await expect(page.getByRole("heading", { name: "Prize pool", exact: true })).toBeAttached()
+      if (path.includes("coin="))
+        await expect(page.getByRole("dialog", { name: "Wrenford Dragon Rider" })).toBeVisible()
+      const after = await stageRect()
+      const shifts = await page.evaluate(
+        () => (window as unknown as { drawPanelShifts: { value: number }[] }).drawPanelShifts,
+      )
+      const cls = shifts.reduce((sum, shift) => sum + shift.value, 0)
+      console.log(JSON.stringify({ path, before, after, cls, shifts }))
+      expect(before).toEqual(after)
+      expect(cls).toBeLessThanOrEqual(0.01)
+    } finally {
+      tail.resolve()
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+}
+
 // Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
 // as in Core Web Vitals.
 async function loadShifts(page: Page, path: string, viewport: { width: number; height: number }) {
@@ -1125,11 +1259,14 @@ if (designReview) {
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
-      const balance = page.locator(".account .fund-button")
-      await expect(balance).toHaveText("0.4200 SOL +")
+      const accountTrigger = page.locator(".account-trigger")
+      const balance = page.getByRole("menuitem", { name: /^Balance/ })
+      await accountTrigger.click()
+      await expect(balance).toHaveText("Balance0.4200 SOL")
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
+      await page.keyboard.press("Escape")
       await expect(page.locator("#m-action")).not.toContainText("SOL")
       const pack = await page.locator("#m-stage").boundingBox()
       await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
@@ -1184,7 +1321,9 @@ if (designReview) {
       await sheet.getByRole("button", { name: "Draw again", exact: true }).click()
       await expect(sheet).toContainText("Simulated wallet approval")
       await visit("long")
-      await expect(page.locator(".account .fund-button")).toHaveText("0.0915 SOL +")
+      await accountTrigger.click()
+      await expect(balance).toHaveText("Balance0.0915 SOL")
+      await page.keyboard.press("Escape")
       expect(foreignRequests).toEqual([])
     })
   }

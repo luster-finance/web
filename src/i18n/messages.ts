@@ -57,7 +57,19 @@ const messages = {
   ],
   Gacha: ["ガチャ", "扭蛋", "뽑기"],
   Menu: ["メニュー", "菜单", "메뉴"],
-  "Add SOL": ["SOLを入金", "存入 SOL", "SOL 입금"],
+  "Add SOL": ["SOL を入れる", "存入 SOL", "SOL 입금"],
+  "Account menu, {address}": [
+    "アカウントメニュー、{address}",
+    "账户菜单，{address}",
+    "계정 메뉴, {address}",
+  ],
+  Balance: ["残高", "余额", "잔액"],
+  "Signed in": ["ログイン済み", "已登录", "로그인됨"],
+  "Could not sign out. Try again.": [
+    "ログアウトできませんでした。もう一度お試しください。",
+    "无法退出，请重试。",
+    "로그아웃하지 못했습니다. 다시 시도해 주세요.",
+  ],
   "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
   "Select and copy the address": [
     "アドレスを選択してコピー",

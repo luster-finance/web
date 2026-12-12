@@ -1,0 +1,164 @@
+import { fileURLToPath } from "node:url"
+
+import type { Plugin } from "vite"
+
+const bridge = fileURLToPath(new URL("../src/route-commit.ts", import.meta.url))
+
+function replaceOnce(code: string, original: string, replacement: string) {
+  const first = code.indexOf(original)
+  if (first === -1 || code.lastIndexOf(original) !== first)
+    throw new Error("Recheck the Luster route commit adapter against this Vinext version.")
+  return code.replace(original, () => replacement)
+}
+
+// Vinext 1.4.4 exposes navigation start, but keeps approved commits internal.
+// Keep its RSC loader, race checks, URL publication and history restore; adapt only those commits.
+function navigationController(code: string) {
+  code = replaceOnce(
+    code,
+    "function restoreHistorySnapshotVisibleState(options) {",
+    `function restoreHistorySnapshotVisibleState(options) {
+		// A shallow language change can retain the previous server-rendered tree.
+		if (!sameRouteLocale(createSnapshotPathAndSearch(options.state.navigationSnapshot), options.targetHref)) return false;`,
+  )
+  code = replaceOnce(
+    code,
+    "if (republishPendingRouterState) startTransition",
+    `if (visibleCommitMode === "synchronous") flushSync(() => setter(committedState));
+			else if (republishPendingRouterState) startTransition`,
+  )
+  code = replaceOnce(
+    code,
+    `options.beforeCommit?.();
+		dispatchVisibleCommit(approval.approvedCommit);`,
+    `const commit = () => {
+			options.beforeCommit?.();
+			dispatchVisibleCommit(approval.approvedCommit);
+		};
+		if (options.scheduleCommit) options.scheduleCommit(commit);
+		else commit();`,
+  )
+  return replaceOnce(
+    code,
+    `dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, options.visibleCommitMode ?? "transition", shouldRepublishPendingRouterState(options));`,
+    `const from = createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot);
+			const transition = options.actionType === "traverse" ? null : siteRouteTransition(from, options.targetHref);
+			const publish = (mode) => dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, mode, shouldRepublishPendingRouterState(options));
+			if (transition) {
+				let published = false;
+				await transition(async () => {
+					if (!isCurrentNavigation(options.navId)) return;
+					published = true;
+					publish("synchronous");
+					await committed;
+				});
+				if (!published) {
+					pendingNavigationCommits.delete(renderId);
+					pendingNavigationPrePaintEffects.delete(renderId);
+					pendingNavigationFailureTargets.delete(renderId);
+					releaseRenderSnapshot(renderId);
+					settlePendingBrowserRouterState(options.pendingRouterState);
+					consumeAppRouterScrollIntent(options.scrollIntent ?? null);
+					return "no-commit";
+				}
+			} else publish(options.visibleCommitMode ?? "transition");`,
+  )
+}
+
+function browserEntry(code: string) {
+  code = replaceOnce(
+    code,
+    "function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false) {",
+    `function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false, scheduleCommit) {
+	const finishRestore = () => {
+		clientNavigationCacheGeneration += 1;
+		revokeHistoryRestoreNavigationReuse(visitedResponseCache);
+		disableNavigationResponsePrefetchCacheReuse();
+		if (restoreCopiedExternalHistoryEntry) commitClientNavigationState(navId, { releaseSnapshot: false });
+		else flushPendingHistoryRestoreCommit();
+	};`,
+  )
+  code = replaceOnce(
+    code,
+    `targetHref: window.location.href
+			})
+		});
+	});
+	if (!restored) return false;
+	clientNavigationCacheGeneration += 1;
+	revokeHistoryRestoreNavigationReuse(visitedResponseCache);
+	disableNavigationResponsePrefetchCacheReuse();
+	if (restoreCopiedExternalHistoryEntry) commitClientNavigationState(navId, { releaseSnapshot: false });
+	else flushPendingHistoryRestoreCommit();`,
+    `targetHref: window.location.href,
+				scheduleCommit: scheduleCommit && ((commit) => scheduleCommit(() => {
+					flushSync(commit);
+					finishRestore();
+				}))
+			})
+		});
+	});
+	if (!restored) return false;
+	if (!scheduleCommit) finishRestore();`,
+  )
+  code = replaceOnce(
+    code,
+    `if (restoreHistoryStateSnapshot(event.state, snapshotNavigationId, () => {
+			navigationAbortCoordinator.abortActive();
+			notifyAppRouterTransitionStart(href, "traverse");
+		}, isExternalHistoryEntry)) {`,
+    `const transition = hasBrowserRouterState() && siteRouteTransition(
+			createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot), href);
+		const finish = () => {`,
+  )
+  return replaceOnce(
+    code,
+    `browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
+			return;
+		}
+		browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
+		handlePopstate(event);`,
+    `browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
+		};
+		const scheduleCommit = transition && ((commit) => queueMicrotask(() => {
+			if (!browserNavigationController.isCurrentNavigation(snapshotNavigationId)) return;
+			void transition(() => {
+				if (!browserNavigationController.isCurrentNavigation(snapshotNavigationId)) return;
+				if (location.href !== href) {
+					browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
+					return;
+				}
+				commit();
+				finish();
+			});
+		}));
+		if (restoreHistoryStateSnapshot(event.state, snapshotNavigationId, () => {
+			navigationAbortCoordinator.abortActive();
+			notifyAppRouterTransitionStart(href, "traverse");
+		}, isExternalHistoryEntry, scheduleCommit)) {
+			if (!scheduleCommit) finish();
+			return;
+		}
+		browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
+		handlePopstate(event);`,
+  )
+}
+
+export function vinextRouteCommit(): Plugin {
+  return {
+    name: "luster:vinext-route-commit",
+    enforce: "pre",
+    transform: {
+      filter: {
+        id: /[/\\]vinext[/\\]dist[/\\]server[/\\]app-browser-(?:entry|navigation-controller)\.js$/,
+      },
+      handler(code, id) {
+        const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
+        return (
+          `import { sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
+          adapt(code)
+        )
+      },
+    },
+  }
+}

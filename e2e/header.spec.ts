@@ -62,7 +62,7 @@ for (const width of [360, 390])
       await expectHeader(page)
 
       await signIn.click()
-      await expect(page.locator(".account a")).toBeVisible()
+      await expect(page.locator(".account-trigger")).toBeVisible()
       await expectHeader(page)
     })
 

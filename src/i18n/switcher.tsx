@@ -1,14 +1,19 @@
 "use client"
+import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 
-import { metadataFor, type PagePath } from "../routes"
+import { asPagePath, metadataFor, type PagePath } from "../routes"
 import { updateDisplay } from "./browser"
 import { message } from "./messages"
 import { currencyFor, locales, type Locale } from "./preferences"
 import type { Display } from "./server"
 const names = { en: "English", ja: "日本語", "zh-CN": "简体中文", ko: "한국어" }
 const subscribeToHydration = () => () => {}
+function subscribeToDisplay(change: () => void) {
+  document.addEventListener("luster-display", change)
+  return () => document.removeEventListener("luster-display", change)
+}
 const phoneMenu = () => matchMedia("(max-width: 767px)").matches
 function subscribeToWidth(change: () => void) {
   const media = matchMedia("(max-width: 767px)")
@@ -54,9 +59,14 @@ function relabel(path: PagePath | null, locale: Locale) {
 
 // The globe opens a menu of the four languages and nothing else. On phones it sits in the main menu and the
 // languages open in place under it.
-export function Switcher({ initial, path }: { initial: Display; path: PagePath | null }) {
+export function Switcher({ initial }: { initial: Display }) {
+  const path = asPagePath(usePathname() ?? "")
   const mobile = useSyncExternalStore(subscribeToWidth, phoneMenu, () => false)
-  const [locale, setLocale] = useState(initial.locale)
+  const locale = useSyncExternalStore(
+    subscribeToDisplay,
+    () => document.documentElement.lang as Locale,
+    () => initial.locale,
+  )
   const [open, setOpen] = useState(false)
   const interactive = useSyncExternalStore(
     subscribeToHydration,
@@ -98,7 +108,6 @@ export function Switcher({ initial, path }: { initial: Display; path: PagePath |
     relabel(path, next)
     document.documentElement.lang = next
     document.documentElement.dataset.currency = currencyFor(next)
-    setLocale(next)
     updateDisplay()
   }
   const button = (

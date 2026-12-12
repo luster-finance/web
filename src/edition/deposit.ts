@@ -1,22 +1,67 @@
 import { clusters } from "../catalog"
 import { setText } from "../i18n/browser"
-import { onSession, session } from "../privy"
+import { onSession } from "../privy"
+import { ReadCache } from "../read-cache"
 import { h } from "../ui"
+import { walletScope } from "../wallet-scope"
 import { openSheet, type Sheet } from "./sheet"
 
 export const feeReserve = 10_000_000
-let funds: { address: string; lamports: number } | null = null
-export const walletBalance = () =>
-  funds?.address === session().wallet?.address ? (funds?.lamports ?? null) : null
+const balances = new WeakMap<
+  NonNullable<ReturnType<typeof walletScope>>,
+  {
+    cache: ReadCache<number>
+    rpc: string
+    value: number | null
+  }
+>()
+export function walletBalance() {
+  const scope = walletScope()
+  const entry = scope && balances.get(scope)
+  return entry?.rpc === clusters.devnet.rpc ? entry.value : null
+}
 
-export async function readBalance(address: string) {
-  const { Connection, PublicKey } = await import("@solana/web3.js")
-  const value = await new Connection(clusters.devnet.rpc, "confirmed").getBalance(
-    new PublicKey(address),
+export function invalidateBalance(address: string) {
+  const scope = walletScope()
+  if (scope?.address === address) balances.delete(scope)
+}
+
+export async function readBalance(address: string, reuse = true) {
+  const scope = walletScope()
+  if (scope?.address !== address) return null
+  const rpc = clusters.devnet.rpc
+  let entry = balances.get(scope)
+  if (entry?.rpc !== rpc) {
+    entry = { cache: new ReadCache<number>(3000), rpc, value: null }
+    balances.set(scope, entry)
+  }
+  const value = await entry.cache.read(
+    rpc,
+    async () => {
+      const response = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "getBalance",
+          params: [address, { commitment: "confirmed" }],
+        }),
+      })
+      const body: { result?: { value?: unknown } } = await response.json()
+      const value = body.result?.value
+      if (!response.ok || typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+        throw new Error("Could not read the balance.")
+      return value
+    },
+    reuse,
   )
-  if (session().wallet?.address !== address) return null
-  funds = { address, lamports: value }
-  document.dispatchEvent(new Event("luster-balance"))
+  if (walletScope() !== scope || clusters.devnet.rpc !== rpc || balances.get(scope) !== entry)
+    return null
+  if (entry.value !== value) {
+    entry.value = value
+    document.dispatchEvent(new Event("luster-balance"))
+  }
   return value
 }
 export const solAmount = (lamports: number | null) =>
@@ -27,11 +72,13 @@ export const solAmount = (lamports: number | null) =>
 export const solBalance = (lamports: number | null) =>
   lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
 
-export function openDeposit() {
-  const address = session().wallet?.address
-  if (!address) return
+export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
+  const scope = walletScope()
+  if (!scope) return
+  const { address } = scope
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe: (() => void) | undefined
+  const closeOnRoute = () => sheet.close()
   let initial = walletBalance()
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
@@ -81,11 +128,21 @@ export function openDeposit() {
     () => {
       clearTimeout(timer)
       unsubscribe?.()
+      document.removeEventListener("luster-route", closeOnRoute)
     },
+    opener ?? (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
   )
-  unsubscribe = onSession((s) => {
-    if (s.wallet?.address !== address) sheet.close()
+  if (event && event.detail > 0) {
+    sheet.dialog.dataset.depositPointer = ""
+    sheet.dialog.addEventListener("keydown", () => delete sheet.dialog.dataset.depositPointer, {
+      capture: true,
+      once: true,
+    })
+  }
+  unsubscribe = onSession(() => {
+    if (walletScope() !== scope) sheet.close()
   })
+  document.addEventListener("luster-route", closeOnRoute)
   const poll = async () => {
     try {
       const value = await readBalance(address)
@@ -101,7 +158,7 @@ export function openDeposit() {
             : "Waiting for SOL…",
       )
     } catch {
-      setText(status, "Could not read the balance. Retrying…")
+      if (sheet.isOpen) setText(status, "Could not read the balance. Retrying…")
     }
     if (sheet.isOpen) timer = setTimeout(poll, 4500)
   }

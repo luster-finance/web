@@ -1,28 +1,28 @@
 # Web の配置
 
-| パス                                                                                                              | 担当                                                                                            |
-| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [src/app](../src/app)                                                                                             | vinext App Router のページ、HTML レイアウト、API ルート                                         |
-| [src/site.tsx](../src/site.tsx)                                                                                   | 全ページ共通のヘッダー・フッター・ナビゲーション                                                |
-| [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)                    | ガチャ（`/`）と Profile（`/profile`）のサーバー描画。後から届く値の枠（`.sk`）を最終寸法で出す  |
-| [src/coin-grid.tsx](../src/coin-grid.tsx)・[src/app/market](../src/app/market)・[src/app/coins](../src/app/coins) | 100枚の個別カード、Market、公開メタデータから開くNFT単品ページ                                  |
-| [public/gacha](../public/gacha)                                                                                   | Luster Coin Pack のパック画像、待機ループとPC・スマホの開封動画                                 |
-| [src/app/trade-demo](../src/app/trade-demo)                                                                       | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                     |
-| [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                                | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                              |
-| [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                                | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                             |
-| [src/wallet-controls.ts](../src/wallet-controls.ts)                                                               | ヘッダーのアカウント表示、ページごとのクライアントモジュールの読み込み                          |
-| [src/contracts](../src/contracts)                                                                                 | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                    |
-| [src/pay](../src/pay)                                                                                             | 共有の見積りバイト形式、流動性判定、トークン一覧                                                |
-| [worker](../worker)                                                                                               | API の応答、CoinGecko 呼び出し、見積りの署名                                                    |
-| [src/inventory](../src/inventory)・[scripts](../scripts)                                                          | V3 メタデータ定義、公開 JSON 生成、ソース検査                                                   |
-| [public](../public)                                                                                               | 元の URL で配信する画像と V3 の公開 JSON                                                        |
-| [src/edition](../src/edition)・[src/v3](../src/v3)                                                                | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント |
-| [src/live-paid.ts](../src/live-paid.ts)                                                                           | 円建てチケットのトークン払い。画面からの入口はなく、旧 `/pay` と `/?pay=1` だけが開く           |
-| [src/market](../src/market)                                                                                       | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                            |
-| [src/gacha](../src/gacha)                                                                                         | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                 |
-| [docs/specs](specs)                                                                                               | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                           |
-| [worker/v3](../worker/v3)                                                                                         | D1 インデックス、読み取り API、Solana アカウントのデコード                                      |
-| [tests](../tests)・[e2e](../e2e)                                                                                  | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト    |
+| パス                                                                                               | 担当                                                                                            |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [src/app](../src/app)                                                                              | vinext App Router のページ、HTML レイアウト、API ルート                                         |
+| [src/site.tsx](../src/site.tsx)                                                                    | 全ページ共通のヘッダー・フッター・ナビゲーション                                                |
+| [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)     | ガチャ（`/`）と Profile（`/profile`）のサーバー描画。後から届く値の枠（`.sk`）を最終寸法で出す  |
+| [src/app/(site)](../src/app/%28site%29)・[src/coin-grid.tsx](../src/coin-grid.tsx)                 | Gacha、Market、コイン単品、Profile と共有レイアウト。100枚のコインは個別の URL を持つ           |
+| [public/gacha](../public/gacha)                                                                    | Luster Coin Pack のパック画像、待機ループとPC・スマホの開封動画                                 |
+| [src/app/trade-demo](../src/app/trade-demo)                                                        | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                     |
+| [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                              |
+| [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                             |
+| [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                |
+| [src/contracts](../src/contracts)                                                                  | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                    |
+| [src/pay](../src/pay)                                                                              | 共有の見積りバイト形式、流動性判定、トークン一覧                                                |
+| [worker](../worker)                                                                                | API の応答、CoinGecko 呼び出し、見積りの署名                                                    |
+| [src/inventory](../src/inventory)・[scripts](../scripts)                                           | V3 メタデータ定義、公開 JSON 生成、ソース検査                                                   |
+| [public](../public)                                                                                | 元の URL で配信する画像と V3 の公開 JSON                                                        |
+| [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント |
+| [src/live-paid.ts](../src/live-paid.ts)                                                            | 円建てチケットのトークン払い。画面からの入口はなく、旧 `/pay` と `/?pay=1` だけが開く           |
+| [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                            |
+| [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                 |
+| [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                           |
+| [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                      |
+| [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト    |
 
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、V3 メタデータの項目と公開条件は [inventory-v3](inventory-v3.md) に記録する。
 

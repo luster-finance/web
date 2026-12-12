@@ -39,6 +39,21 @@ test("shows the indexed mint, destination and transaction for the selected coin"
   await expect(row.locator("time")).toHaveAttribute("aria-label", /2026/)
 })
 
+test("back within the same document dismisses an open coin Activity filter", async ({ page }) => {
+  await page.route("**/api/v3/assets/52", (route) => route.fulfill({ json: indexedMint }))
+  await page.goto("/market?lang=en")
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  await page.locator('.market-catalog a.prize[href^="/coins/52"]').first().click()
+  await page.getByRole("tab", { name: "Activity" }).click()
+  await page.getByRole("button", { name: "Sort & filter" }).click()
+  await expect(page.getByRole("dialog", { name: "Sort & filter" })).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/market\?lang=en$/)
+  await expect(page.locator("dialog.sort-filter[open]")).toHaveCount(0)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+})
+
 test("the coin sheet keeps Activity filters operable and clears the overlay when closed", async ({
   page,
 }) => {

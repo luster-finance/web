@@ -113,7 +113,12 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   }
 }
 
-export function openSheet(label: string, content: Child, onClose?: () => void): Sheet {
+export function openSheet(
+  label: string,
+  content: Child,
+  onClose?: () => void,
+  opener?: HTMLElement,
+): Sheet {
   const body = h("div", { className: "sheet-body" }, content)
   const dialog = h(
     "dialog",
@@ -135,7 +140,7 @@ export function openSheet(label: string, content: Child, onClose?: () => void): 
     onClose?.()
   })
   document.body.append(dialog)
-  motion.open()
+  motion.open(true, opener)
   return {
     dialog,
     body,

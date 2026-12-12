@@ -50,6 +50,19 @@ export function publish(next: Partial<Session>) {
   for (const listener of listeners) listener(state)
 }
 
+let logoutPending: Promise<void> | undefined
+let loggedOutUser: string | null | undefined
+export function publishProviderSession(next: Omit<Session, "error">) {
+  if (
+    next.authenticated &&
+    loggedOutUser !== undefined &&
+    (next.user?.id ?? null) === loggedOutUser
+  )
+    return
+  loggedOutUser = undefined
+  publish(next)
+}
+
 // ?signer=injected bypasses Privy and signs with the browser's Wallet Standard wallet. It exists for
 // automated Devnet runs with a dedicated test key and is labelled as such everywhere it shows.
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
@@ -57,6 +70,7 @@ const injected = new URLSearchParams(location.search).get("signer") === "injecte
 let loginResult: (() => void) | undefined
 let loginAction: (() => void) | undefined
 export function finishLogin(success: boolean, authenticated = success) {
+  if (authenticated) loggedOutUser = undefined
   if (success) loginResult?.()
   loginResult = undefined
   const action = loginAction
@@ -83,9 +97,33 @@ export const signIn = async (afterLogin?: () => void) => {
   } else afterLogin?.()
 }
 export const signOut = async () => {
-  if (!injected) return (await provider()).logout()
+  if (!injected) {
+    logoutPending ??= provider()
+      .then(async (sdk) => {
+        loggedOutUser = state.user?.id ?? null
+        try {
+          await sdk.logout()
+          if (loggedOutUser !== undefined && (state.user?.id ?? null) === loggedOutUser)
+            publish({
+              ready: true,
+              authenticated: false,
+              wallet: null,
+              wallets: [],
+              user: null,
+              error: null,
+            })
+        } catch (error) {
+          loggedOutUser = undefined
+          throw error
+        }
+      })
+      .finally(() => {
+        logoutPending = undefined
+      })
+    return logoutPending
+  }
   direct = null // a draw still waiting to sign must not sign with the signed-out account
-  publish({ authenticated: false, wallet: null, wallets: [] })
+  publish({ authenticated: false, wallet: null, wallets: [], user: null, error: null })
 }
 
 // Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.

@@ -452,7 +452,7 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 }
 @media (min-width: 1024px) {
   .market-grid { grid-template-columns: minmax(0, 1fr) 384px }
-  .machine { order: 2; position: sticky; top: calc(var(--header) + 16px); padding: 20px }
+  .machine { grid-area: 1 / 2; position: sticky; top: calc(var(--header) + 16px); padding: 20px }
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {

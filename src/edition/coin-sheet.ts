@@ -10,15 +10,15 @@ import { displayYen as yen, display, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
-import { h, loads, short, timeElement } from "../ui.ts"
+import { h, loads } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
-import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
+import { addressLink, errorBox, holder, tierLabel } from "../v3/view.ts"
+import { coinActivity, type ActivityFilters } from "./coin-activity"
 import { coinPhotoProps, revealCoinPhoto } from "./coin-photo"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 
-const KIND: Record<string, string> = { create: "Minted", transfer: "Transferred", burn: "Burned" }
 const TABS = ["Details", "Proof", "Activity"] as const
 type Tab = (typeof TABS)[number]
 const sk = (text: string) => h("span", { className: "sk" }, text)
@@ -36,12 +36,19 @@ export function openCoin(
   const name = coinDisplayName(coin)
   const prize = prizeOf(serial)
   const start = loads()
-  let tab: Tab = "Details"
+  let tab: Tab =
+    import.meta.env.MODE === "design-review" && new URLSearchParams(location.search).has("activity")
+      ? "Activity"
+      : "Details"
   let drawAfterClose = false
+  const activityFilters: ActivityFilters = { oldestFirst: false, kinds: [] }
+  let disposeActivity: (() => void) | undefined
   const info =
     root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
 
   function render() {
+    disposeActivity?.()
+    disposeActivity = undefined
     const latest = start()
     const current = () =>
       latest() && !signal?.aborted && !!(root?.isConnected || sheet?.dialog.open)
@@ -67,6 +74,8 @@ export function openCoin(
     const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
+      disposeActivity?.()
+      disposeActivity = undefined
       tab = next
       tabs.forEach((button, i) => button.setAttribute("aria-selected", String(TABS[i] === tab)))
       if (tab === "Details")
@@ -82,6 +91,18 @@ export function openCoin(
             tile("Mint", coin.issuer),
           ),
         )
+      if (tab === "Activity") {
+        const activity = coinActivity({
+          serial,
+          detail,
+          failed: failed !== null,
+          me: session().wallet?.address,
+          retry: render,
+          filters: activityFilters,
+        })
+        disposeActivity = activity.dispose
+        return panel.replaceChildren(activity.node)
+      }
       if (failed) return panel.replaceChildren(errorBox(failed, render))
       if (tab === "Proof") {
         const a = detail?.asset
@@ -117,45 +138,6 @@ export function openCoin(
           ),
         )
       }
-      panel.replaceChildren(
-        !detail
-          ? h(
-              "ul",
-              { className: "rows compact" },
-              h("li", { className: "sk" }),
-              h("li", { className: "sk" }),
-            )
-          : detail.history.length
-            ? h(
-                "ul",
-                { className: "rows compact" },
-                detail.history.map((e) =>
-                  h(
-                    "li",
-                    {},
-                    h(
-                      "span",
-                      { className: "grow" },
-                      h(
-                        "b",
-                        {},
-                        (KIND[e.kind] ?? e.kind) +
-                          (e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : ""),
-                      ),
-                    ),
-                    timeElement(e.blockTime),
-                    txLink(e.signature, "Tx"),
-                  ),
-                ),
-              )
-            : h(
-                "p",
-                { className: "muted" },
-                hasOwnership(detail)
-                  ? "No transfers indexed yet."
-                  : "Transfer history unavailable.",
-              ),
-      )
     }
 
     if (root) {
@@ -229,7 +211,9 @@ export function openCoin(
   }
 
   let sheet: ReturnType<typeof openSheet> | undefined
-  if (!root) {
+  if (root) {
+    signal?.addEventListener("abort", () => disposeActivity?.(), { once: true })
+  } else {
     const image = h("img", coinPhotoProps(coin))
     const frame = h("div", { className: "coin-photo" }, image)
     revealCoinPhoto(frame, image)
@@ -240,6 +224,8 @@ export function openCoin(
       info,
     )
     sheet = openSheet(name, view, () => {
+      start()
+      disposeActivity?.()
       if (drawAfterClose) onDraw?.()
     })
   }

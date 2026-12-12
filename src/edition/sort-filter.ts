@@ -118,6 +118,9 @@ export function bindSortFilter(options: SortFilterOptions) {
     options.onOpen?.()
     refresh()
     if (!dialog.open) {
+      // Keep a desktop popover interactive when its trigger is inside a modal sheet.
+      const host = trigger.closest("dialog[open]") ?? document.body
+      if (dialog.parentElement !== host) host.append(dialog)
       const scope = new AbortController()
       listeners = scope
       const { signal } = scope
@@ -148,12 +151,16 @@ export function bindSortFilter(options: SortFilterOptions) {
       document.addEventListener(
         "keydown",
         (event) => {
-          if (event.key === "Escape" && !phone.matches && dialog.open) {
-            event.preventDefault()
-            close()
-          }
+          if (event.key !== "Escape" || event.defaultPrevented || phone.matches || !dialog.open)
+            return
+          // A desktop popover can lose focus without closing. Keep Escape in its own sheet.
+          const focusedSheet =
+            event.target instanceof Element ? event.target.closest("dialog[open]") : null
+          if (focusedSheet && focusedSheet !== host) return
+          event.preventDefault()
+          close()
         },
-        { signal },
+        { capture: true, signal },
       )
     }
     place()

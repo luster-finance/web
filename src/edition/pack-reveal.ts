@@ -75,7 +75,7 @@ export function presentPackReveal(
     .then(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
-        const instance = playOpening(draw.id, confirmed, show, signal)
+        const instance = playOpening(draw.id, confirmed, show, signal, isCurrent)
         opening = instance
         instance.setSuspended(suspended)
         await instance.finished

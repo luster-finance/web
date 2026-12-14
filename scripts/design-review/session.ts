@@ -47,7 +47,7 @@ export function setReviewBalance(value: number) {
 }
 export function mountPrivy() {
   const state = new URLSearchParams(location.search).get("review")
-  if (state === "result")
+  if (state === "result" || state === "pack-rare")
     document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
       once: true,
     })

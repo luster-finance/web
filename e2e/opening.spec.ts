@@ -398,8 +398,11 @@ test.describe("submitted pack opening", () => {
       page,
     }) => {
       const resultArt = Promise.withResolvers<void>()
+      const requested = new Set<string>()
       await page.route(rareArt, async (route) => {
-        if (route.request().url().includes("/inventory/")) resultArt.resolve()
+        const path = new URL(route.request().url()).pathname
+        requested.add(path)
+        if (path.startsWith("/inventory/")) resultArt.resolve()
         await page.waitForTimeout(delay)
         await route.continue()
       })
@@ -415,6 +418,10 @@ test.describe("submitted pack opening", () => {
       await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
       await expect(opening(page).locator(".orb-wait")).toHaveCSS("opacity", "0.7")
       await proof(page, id, "rare", delay < 4000)
+      expect([...requested].sort()).toEqual([
+        "/images/coins/laureate-320.webp",
+        "/inventory/v3/images/laureate.webp",
+      ])
       if (delay > 4000) {
         const card = result(page)
         await expect(card.getByRole("img")).toHaveAttribute("src", /\/laureate\.webp$/)
@@ -423,6 +430,7 @@ test.describe("submitted pack opening", () => {
           new RegExp(`/${id}(?:\\?|$)`),
         )
       }
+      await page.unrouteAll({ behavior: "wait" })
     })
   }
 
@@ -441,27 +449,38 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "grail")
   })
 
-  test("Late art cannot reopen a result after switching wallets", async ({ page }) => {
-    const release = Promise.withResolvers<void>()
-    await page.route(rareArt, async (route) => {
-      await release.promise
-      await route.continue()
+  for (const exit of ["dismissal", "wallet switch"] as const) {
+    test(`Late art leaves the old result untouched after ${exit}`, async ({ page }) => {
+      const release = Promise.withResolvers<void>()
+      await page.route(rareArt, async (route) => {
+        await release.promise
+        await route.continue()
+      })
+      const id = await visit(page, "pack-rare")
+      try {
+        await page.keyboard.press("Escape")
+        await proof(page, id, "rare", false)
+        const old = await result(page).elementHandle()
+        if (exit === "dismissal") await page.keyboard.press("Escape")
+        else {
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event("design-review:switch-wallet")),
+          )
+          await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+        }
+        await expect(result(page)).toHaveCount(0)
+        const response = page.waitForResponse((value) => value.url().endsWith("/laureate.webp"))
+        release.resolve()
+        await (await response).finished()
+        await page.unrouteAll({ behavior: "wait" })
+        await expect(result(page)).toHaveCount(0)
+        await expect(opening(page)).toHaveCount(0)
+        expect(await old.$$eval("img", (images) => images.length)).toBe(0)
+      } finally {
+        release.resolve()
+      }
     })
-    const id = await visit(page, "pack-rare")
-    try {
-      await page.keyboard.press("Escape")
-      await proof(page, id, "rare", false)
-      await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-      await expect(result(page)).toHaveCount(0)
-      const response = page.waitForResponse((value) => value.url().endsWith("/laureate.webp"))
-      release.resolve()
-      await (await response).finished()
-      await expect(result(page)).toHaveCount(0)
-      await expect(opening(page)).toHaveCount(0)
-    } finally {
-      release.resolve()
-    }
-  })
+  }
 
   test("changing reduced motion during a slow opening keeps one draw and skips sound", async ({
     page,

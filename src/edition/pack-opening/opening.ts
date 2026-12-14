@@ -53,6 +53,7 @@ export function playOpening(
   result: Promise<PackResult | null>,
   show: (card: HTMLElement) => Sheet | undefined,
   ownerSignal: AbortSignal,
+  isCurrent: () => boolean,
 ) {
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -812,10 +813,16 @@ export function playOpening(
       card.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true })
     if (!source && target && artSlot) {
       void decoded.then((image) => {
-        if (image !== target || ownerSignal.aborted || !sheet.isOpen || !content.contains(card))
+        if (
+          image !== target ||
+          ownerSignal.aborted ||
+          !isCurrent() ||
+          !sheet.isOpen ||
+          !content.contains(card)
+        )
           return
         artSlot.append(image)
-        if (!reduceMotion()) void animate(image, opacity(0, 1), { duration: 200 }, ownerSignal)
+        void animate(image, opacity(0, 1), { duration: 200 }, ownerSignal)
       })
     }
     cleanup()

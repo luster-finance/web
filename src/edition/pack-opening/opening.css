@@ -345,13 +345,12 @@ dialog.pack-opening .sparks {
   width: calc(var(--pw) * 1.8);
   height: calc(var(--pw) * 1.6);
 }
-/* touch-action: none sits only on the pack,
-so the page keeps its own gestures elsewhere. */
+/* The swipe starts on the seal or upper half, with room to grab the edges. */
 dialog.pack-opening .hit {
   left: -16px;
   right: -16px;
   top: -24px;
-  bottom: -8px;
+  bottom: 50%;
   touch-action: none;
   cursor: grab;
 }

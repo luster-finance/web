@@ -38,7 +38,7 @@ async function swipe(
   page: Page,
   ratio: number,
   touch: boolean,
-  onHold?: () => Promise<void>,
+  onHold?: (x: number) => Promise<void>,
   startAt = 0.1,
 ) {
   const rect = (await opening(page).locator(".scene").boundingBox())!
@@ -56,7 +56,7 @@ async function swipe(
         })
         await page.waitForTimeout(24)
       }
-      await onHold?.()
+      await onHold?.(to)
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     } finally {
       await client.detach()
@@ -66,7 +66,7 @@ async function swipe(
     await page.mouse.down()
     await page.mouse.move(to, y, { steps: 14 })
     await page.waitForTimeout(100)
-    await onHold?.()
+    await onHold?.(to)
     await page.mouse.up()
   }
 }
@@ -108,16 +108,28 @@ test.describe("submitted pack opening", () => {
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     const open = modal(page).getByRole("button", { name: "Open", exact: true })
     const hint = opening(page).getByText("Swipe right to open")
-    await swipe(page, 0.4, isMobile, async () => {
+    const expectTearAt = async (x: number) => {
+      await expect
+        .poll(
+          async () => {
+            const glow = (await opening(page).locator(".fglow").boundingBox())!
+            return Math.abs(glow.x + glow.width / 2 - x)
+          },
+          { timeout: 1500 },
+        )
+        .toBeLessThan(20)
+    }
+    await swipe(page, 0.4, isMobile, async (x) => {
       await expect(open).toBeHidden({ timeout: 1000 })
       await expect(hint).toBeHidden({ timeout: 1000 })
+      await expectTearAt(x)
     })
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await expect(opening(page).locator(".rest")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
     await expect(open).toBeVisible()
     await expect(hint).toBeVisible()
     await expect(result(page)).toHaveCount(0)
-    await swipe(page, 0.92, isMobile)
+    await swipe(page, 0.92, isMobile, expectTearAt)
     await proof(page, id, "rare")
   })
 
@@ -159,7 +171,7 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "common")
   })
 
-  test("a swipe starting lower on the pack opens the same receipt", async ({
+  test("a 94% swipe starting on the lower half leaves the pack intact", async ({
     page,
     browserName,
     isMobile,
@@ -167,11 +179,26 @@ test.describe("submitted pack opening", () => {
     test.skip(isMobile && browserName !== "chromium", "Touch drag uses Chromium's input protocol")
     const id = await visit(page, "pack-common")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await swipe(page, 0.94, isMobile, undefined, 0.75)
-    await expect(opening(page)).toHaveAttribute("data-phase", /open|core|reveal|handoff/, {
-      timeout: 1500,
-    })
-    await proof(page, id, "common")
+    await swipe(
+      page,
+      0.94,
+      isMobile,
+      async () => {
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+        await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toBeVisible()
+      },
+      0.75,
+    )
+    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+    await expect(opening(page).locator(".rest")).toHaveCSS(
+      "transform",
+      "matrix(1, 0, 0, 1, 0, 0)",
+      {
+        timeout: 1000,
+      },
+    )
+    await expect(result(page)).toHaveCount(0)
   })
 
   test("Escape during the coin handoff keeps the same result open", async ({ page }) => {

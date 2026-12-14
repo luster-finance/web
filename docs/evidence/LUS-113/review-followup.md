@@ -1,5 +1,7 @@
 # LUS-113 review follow-up
 
+[Latest fixed version and the Skip / Escape follow-up](skip-waiting.md)
+
 The isolated Worker runs app commit `771dc923c66976584e920ad4594512e53b33e371` at version `af54cbff-b15f-43a1-8fc7-021f5a59786b`. Cloudflare reports the full commit as the version tag and lists a single `ASSETS` binding. [Fixed review index](https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/design-review) · [Design review findings](https://github.com/luster-finance/web/pull/57#issuecomment-7711504470)
 
 | Fixture             | Direct preview                                                                                                                |

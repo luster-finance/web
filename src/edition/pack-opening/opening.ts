@@ -214,7 +214,7 @@ export function playOpening(
   let ready:
     | {
         card: HTMLElement
-        decoded: Promise<HTMLImageElement | null>
+        art: () => Promise<HTMLImageElement | null>
         tier: PackResult["tier"]
       }
     | undefined
@@ -612,7 +612,7 @@ export function playOpening(
   async function reveal(stage: AbortSignal, rise: Promise<void>) {
     const prize = await getResult(stage)
     if (!prize || stage.aborted) return
-    const { card, decoded, tier } = prize
+    const { card, art, tier } = prize
     setPhase("core")
     if (tier) dialog.dataset.tier = tier
     const effect = tiers[tier ?? "common"]
@@ -623,7 +623,7 @@ export function playOpening(
     ])
     await wait(effect.settle, stage)
     if (stage.aborted) return
-    const image = await decoded
+    const image = await art()
     if (stage.aborted) return
     if (!image) return handoff(card, null, stage)
     setPhase("reveal")
@@ -833,7 +833,7 @@ export function playOpening(
     const prize = await getResult(stage)
     if (!prize || stage.aborted) return
     setPhase("skip")
-    const image = await prize.decoded
+    const image = await prize.art()
     if (stage.aborted) return
     let source: HTMLImageElement | null = null
     if (image) {
@@ -872,16 +872,21 @@ export function playOpening(
     outcome = "confirmed"
     const card = value.renderCard()
     const image = card.querySelector<HTMLImageElement>("img")
+    let decodedArt: HTMLImageElement | null = null
     const decoded = image
       ? Promise.race([
           image.decode().then(
-            () => image,
+            () => {
+              decodedArt = image
+              return image
+            },
             () => null,
           ),
           wait(artDeadlineMs, signal).then(() => null),
         ])
       : Promise.resolve(null)
-    ready = { card, decoded, tier: value.tier }
+    // Art can finish while the user still has an intact pack on screen.
+    ready = { card, art: () => decoded.then((value) => value ?? decodedArt), tier: value.tier }
   })
 
   open.addEventListener(

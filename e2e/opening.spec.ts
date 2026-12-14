@@ -324,6 +324,30 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "rare")
   })
 
+  test("opening after the idle art budget still shows art that finished loading", async ({
+    page,
+  }) => {
+    const requested = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route("**/laureate.webp", async (route) => {
+      requested.resolve()
+      await release.promise
+      await route.continue()
+    })
+    const id = await visit(page, "pack-rare")
+    try {
+      await requested.promise
+      await page.waitForTimeout(4200)
+      const response = page.waitForResponse((response) => response.url().endsWith("/laureate.webp"))
+      release.resolve()
+      await (await response).finished()
+      await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    } finally {
+      release.resolve()
+    }
+    await proof(page, id, "rare")
+  })
+
   for (const action of ["Skip", "Escape", "Open"]) {
     test(`${action} reaches the same Rare result and Proof when only the winning image stalls`, async ({
       page,

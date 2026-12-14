@@ -1,5 +1,7 @@
 # LUS-113 pack opening
 
+[Review follow-up and current fixed preview](review-followup.md)
+
 [Isolated review index](https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/design-review) · [Browser log](browser.json) · [Decision log](decisions.tsv)
 
 App source `e053de67b521cf50a94cc9d6cf2a0f6e762fa1c3` on release base `32ad89480f3c51f34444d8473190231f739abfb9`. Cloudflare version `cff90db0-e603-47f9-9b2e-6af5f604fd62` carries the app SHA as its tag and has only an assets binding. The PR adds screenshots, recordings, logs and an E2E focus assertion after the tagged app commit. The [first fixed version](https://69b83b28-luster-lus113-review.yamadaasuma.workers.dev/) remains available.

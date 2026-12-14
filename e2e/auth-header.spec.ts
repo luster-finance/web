@@ -87,12 +87,17 @@ for (const lang of ["en", "ja"] as const) {
     const close = toast.getByRole("button", { name: lang === "en" ? "Close" : "閉じる" })
     await visit(page, "auth-error", lang)
     const wallet = page.locator("#header-deposit")
+    await expect(wallet).toBeEnabled()
     await wallet.focus()
+    await expect(wallet).toBeFocused()
     await page.keyboard.press("Enter")
     await failure("Couldn’t sign in.", "ログインできませんでした")
+    await expect(toast).toHaveCount(1)
     await expect(wallet).toBeFocused()
     await retry.click()
-    await expect(page.getByRole("dialog")).toBeVisible()
+    await expect(
+      page.getByRole("dialog", { name: lang === "en" ? "Add SOL" : "SOL を入れる" }),
+    ).toBeVisible()
     await expect(toast).toHaveCount(0)
 
     await visit(page, "logout-error", lang)

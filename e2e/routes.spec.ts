@@ -1143,6 +1143,7 @@ if (designReview) {
       await expect(opening).toHaveAttribute("data-opening-id", recordedDraw.receipt)
       await opening.getByRole("button", { name: "Skip" }).click()
       await expect(opening).toHaveCount(0)
+      await expect(sheet.getByRole("heading", { name: "Korvia Owl" })).toBeFocused()
       const proof = sheet.locator(".proof summary")
       await proof.focus()
       await page.keyboard.press("Enter")

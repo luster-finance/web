@@ -200,11 +200,13 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
       .poll(() => page.evaluate(() => sessionStorage.getItem("shell-test-connected")))
       .toBe("solana:mainnet")
     await expect(signIn).toBeVisible()
+    const signInFailure = page.locator(".operation-toast")
+    await expect(signInFailure.getByRole("alert")).toHaveText("Couldn’t sign in.")
     await page.evaluate(() => sessionStorage.removeItem("shell-test-chain"))
     const secondOwner = page.waitForRequest(
       (request) => new URL(request.url()).searchParams.get("owner") === secondWallet,
     )
-    await signIn.click()
+    await signInFailure.getByRole("button", { name: "Retry" }).click()
     await secondOwner
     await expect(account).toContainText(clip(secondWallet, isMobile))
     await expect(page.locator("#p-coins")).toContainText("No coins yet")

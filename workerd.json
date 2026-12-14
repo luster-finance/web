@@ -1,0 +1,18 @@
+{
+  "concurrentRefresh": "skipped",
+  "firstSlot": 111,
+  "nextSlot": 112,
+  "indexed": 100,
+  "successRequests": {
+    "limited": 2,
+    "refused": 2,
+    "healthy": 8
+  },
+  "failedRun": "exception",
+  "preservedSlot": 112,
+  "failedRequests": {
+    "limited": 3,
+    "refused": 1,
+    "healthy": 1
+  }
+}

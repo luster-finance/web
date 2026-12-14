@@ -1,0 +1,124 @@
+[
+  {
+    "build": "before",
+    "scenario": "bare_null",
+    "calls": [
+      "A",
+      "B",
+      "A",
+      "A"
+    ],
+    "waitMs": [
+      2000,
+      4000
+    ],
+    "result": "429 + 403"
+  },
+  {
+    "build": "before",
+    "scenario": "malformed",
+    "calls": [
+      "A"
+    ],
+    "waitMs": [],
+    "result": "success(undefined)"
+  },
+  {
+    "build": "before",
+    "scenario": "http_429",
+    "calls": [
+      "A",
+      "B",
+      "A",
+      "A"
+    ],
+    "waitMs": [
+      2000,
+      4000
+    ],
+    "result": "429 + 403"
+  },
+  {
+    "build": "before",
+    "scenario": "json_429",
+    "calls": [
+      "A",
+      "B",
+      "A",
+      "A"
+    ],
+    "waitMs": [
+      2000,
+      4000
+    ],
+    "result": "429 + 403"
+  },
+  {
+    "build": "before",
+    "scenario": "result_null",
+    "calls": [
+      "A"
+    ],
+    "waitMs": [],
+    "result": "success(null)"
+  },
+  {
+    "build": "after",
+    "scenario": "bare_null",
+    "calls": [
+      "A",
+      "B"
+    ],
+    "waitMs": [],
+    "result": "Invalid RPC response + 403"
+  },
+  {
+    "build": "after",
+    "scenario": "malformed",
+    "calls": [
+      "A",
+      "B"
+    ],
+    "waitMs": [],
+    "result": "Invalid RPC response + 403"
+  },
+  {
+    "build": "after",
+    "scenario": "http_429",
+    "calls": [
+      "A",
+      "B",
+      "A",
+      "A"
+    ],
+    "waitMs": [
+      2000,
+      4000
+    ],
+    "result": "429 + 403"
+  },
+  {
+    "build": "after",
+    "scenario": "json_429",
+    "calls": [
+      "A",
+      "B",
+      "A",
+      "A"
+    ],
+    "waitMs": [
+      2000,
+      4000
+    ],
+    "result": "429 + 403"
+  },
+  {
+    "build": "after",
+    "scenario": "result_null",
+    "calls": [
+      "A"
+    ],
+    "waitMs": [],
+    "result": "success(null)"
+  }
+]

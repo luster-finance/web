@@ -1,0 +1,26 @@
+{
+  "head": "8d9e1280da027e0daca61f7e35d2f11e22300501",
+  "release": "8d236728f721f160795c3d483a21e886686314ca",
+  "workerVersion": "240a033d-6512-4a7a-bee2-68104390dcdb",
+  "tag": "8d9e1280da027e0daca61f7e35d2f11e22300501",
+  "indexerTests": 36,
+  "unitTests": 113,
+  "packageCheck": "passed",
+  "deployDryRun": "passed",
+  "previewDryRun": "passed",
+  "playwright": {
+    "desktop": {
+      "skipped": 5,
+      "passed": 85
+    },
+    "mobile": {
+      "passed": 3
+    },
+    "sort": {
+      "skipped": 5,
+      "passed": 40
+    }
+  },
+  "browserReads": 324,
+  "activePreviewDeploymentUnchanged": true
+}

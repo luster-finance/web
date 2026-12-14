@@ -1,0 +1,13 @@
+{
+  "calls": [
+    "A",
+    "B"
+  ],
+  "outcome": "exception",
+  "indexedAt": null,
+  "causes": [
+    "invalid RPC response",
+    "HTTP 403"
+  ],
+  "reported429": false
+}

@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-14T05:22:44Z	regression	Reproduce malformed HTTP 200 before changing retry selection.	Classifying the reply must preserve the actual failure on each provider.	rpc-cases.json	A/B/A/A and 6000 ms before; A/B and no wait after
+2026-12-14T05:26:58Z	release	Merge release #48 into the PR head and rebuild.	The compiler configuration advanced while the first preview was being checked.	checks.json	Full preview tag equals pushed head
+2026-12-14T05:28:50Z	workerd	Run the malformed reply case in a real local scheduled handler.	Unit results alone do not show what is saved to the index.	workerd-null.json	exception; invalid reply and 403; no 429
+2026-12-14T05:27:11Z	browser	Capture the final version on the existing isolated Worker.	Verify exact URL and page content in both viewport sizes.	browser.json	10 successful captures; no errors or foreign requests
+2026-12-14T05:30:30Z	e2e	Run the normal repository Playwright suites on the merged build.	The changed release includes a compiler update.	checks.json	Completed on localhost with a stub RPC

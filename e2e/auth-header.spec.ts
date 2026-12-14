@@ -151,8 +151,8 @@ for (const lang of ["en", "ja"] as const) {
     })
     await check.click()
     await failure(
-      "We couldn’t confirm the result. Check Profile.",
-      "結果を確認できませんでした。マイページで確認してください",
+      "We couldn’t confirm the payment. Check payment status.",
+      "支払い結果を確認できませんでした。支払い状況を確認してください。",
     )
     await expect(retry).toHaveCount(0)
     await expect(check).toBeEnabled()

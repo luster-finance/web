@@ -674,7 +674,7 @@ export function mountLivePaid(
       } catch (error) {
         if (disposed) return
         if (run === recoverPayment || (run === pay && store?.intent?.sig)) {
-          showOperationFailure("unconfirmed")
+          showOperationFailure("unconfirmedPayment")
         } else {
           const kind = classifyNftError(error)
           const text =
@@ -753,6 +753,7 @@ export function mountLivePaid(
           const {
             value: [late],
           } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
+          // Missing history by itself does not settle a submitted payment.
           return late?.confirmationStatus === "confirmed" ||
             late?.confirmationStatus === "finalized"
             ? late

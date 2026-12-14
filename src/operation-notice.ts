@@ -9,6 +9,7 @@ const messages = {
   payment: "Payment didn’t go through.",
   draw: "Couldn’t complete the draw.",
   unconfirmed: "We couldn’t confirm the result. Check Profile.",
+  unconfirmedPayment: "We couldn’t confirm the payment. Check payment status.",
 } as const
 
 type Failure = keyof typeof messages
@@ -32,7 +33,7 @@ export function showOperationFailure(failure: Failure, retry?: () => void, tryAg
     { type: "button", className: "operation-close", ariaLabel: "Close", onclick: dismiss },
     h("span", { ariaHidden: "true" }, "×"),
   )
-  if (failure === "unconfirmed") retry = undefined
+  if (failure === "unconfirmed" || failure === "unconfirmedPayment") retry = undefined
   const retryAction = retry
   const retryButton = retryAction
     ? h("button", {

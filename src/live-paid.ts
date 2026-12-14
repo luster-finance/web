@@ -886,13 +886,16 @@ export function mountLivePaid(
         preflightCommitment: "confirmed",
       })
     } catch (error) {
-      if (
-        error instanceof SendTransactionError &&
-        error.transactionError.message.startsWith("Transaction simulation failed:")
-      ) {
+      if (error instanceof SendTransactionError) {
         if (await settle(intent)) return
-        delete intent.sig
-        remember()
+        const { message } = error.transactionError
+        if (
+          message.startsWith("Transaction simulation failed:") ||
+          message === "Transaction signature verification failure"
+        ) {
+          delete intent.sig
+          remember()
+        }
         throw error
       }
     }

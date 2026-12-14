@@ -541,6 +541,56 @@ describe("index runs", () => {
 describe("RPC client", () => {
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+  for (const [kind, response] of [
+    ["null body", () => reply(200, null)],
+    ["missing result and error", () => reply(200, {})],
+    ["array", () => reply(200, [{ result: 42 }])],
+    ["malformed error", () => reply(200, { error: { code: "429" } })],
+    [
+      "both result and error",
+      () => reply(200, { result: null, error: { code: 429, message: "limited" } }),
+    ],
+    ["invalid JSON", () => new Response("invalid upstream payload")],
+  ] as const) {
+    test(`${kind} and a refused fallback produce two attempts and no backoff`, async () => {
+      const calls: string[] = [],
+        waits: number[] = []
+      const rpc = rpcClient(
+        ["https://a.example", "https://b.example"],
+        async (url) => {
+          const first = new URL(url).hostname === "a.example"
+          calls.push(first ? "A" : "B")
+          return first ? response() : reply(403, {})
+        },
+        async (ms) => {
+          waits.push(ms)
+        },
+      )
+      const error = await rpc.call("getSlot", []).catch((cause: Error) => cause.message)
+      expect(calls).toEqual(["A", "B"])
+      expect(waits).toEqual([])
+      expect(error).toMatch(/invalid .*response.*a\.example/i)
+      expect(error).toContain("403")
+      expect(error).not.toMatch(/429|https?:\/\/|upstream payload/)
+    })
+  }
+  test("a null transaction result succeeds on the first provider", async () => {
+    let calls = 0
+    const waits: number[] = []
+    const rpc = rpcClient(
+      ["https://a.example", "https://b.example"],
+      async () => {
+        calls++
+        return reply(200, { jsonrpc: "2.0", id: 1, result: null })
+      },
+      async (ms) => {
+        waits.push(ms)
+      },
+    )
+    expect(await rpc.call("getTransaction", [])).toBeNull()
+    expect(calls).toBe(1)
+    expect(waits).toEqual([])
+  })
   for (const [label, limited] of [
     ["HTTP", () => reply(429, {})],
     ["JSON-RPC", () => reply(200, { error: { code: -32429, message: "limited" } })],
@@ -564,29 +614,33 @@ describe("RPC client", () => {
       expect(seen).toEqual(["first.example", "second.example", "second.example"])
     })
   }
-  test("a refused fallback is tried once while the rate-limited provider recovers", async () => {
-    const seen: string[] = [],
-      waits: number[] = []
-    const rpc = rpcClient(
-      ["https://limited.example", "https://refused.example"],
-      async (url) => {
-        seen.push(new URL(url).hostname)
-        if (url.includes("refused")) return reply(403, {})
-        return waits.length === 2 ? reply(200, { result: 42 }) : reply(429, {})
-      },
-      async (ms) => {
-        waits.push(ms)
-      },
-    )
-    expect(await rpc.call("getSlot", [])).toBe(42)
-    expect(seen).toEqual([
-      "limited.example",
-      "refused.example",
-      "limited.example",
-      "limited.example",
-    ])
-    expect(waits).toEqual([2000, 4000])
-  })
+  for (const status of ["HTTP", "JSON-RPC"] as const)
+    test(`a refused fallback is tried once while the ${status} rate-limited provider recovers`, async () => {
+      const seen: string[] = [],
+        waits: number[] = []
+      const rpc = rpcClient(
+        ["https://limited.example", "https://refused.example"],
+        async (url) => {
+          seen.push(new URL(url).hostname)
+          if (url.includes("refused")) return reply(403, {})
+          if (waits.length === 2) return reply(200, { result: 42 })
+          return status === "HTTP"
+            ? reply(429, {})
+            : reply(200, { error: { code: 429, message: "limited" } })
+        },
+        async (ms) => {
+          waits.push(ms)
+        },
+      )
+      expect(await rpc.call("getSlot", [])).toBe(42)
+      expect(seen).toEqual([
+        "limited.example",
+        "refused.example",
+        "limited.example",
+        "limited.example",
+      ])
+      expect(waits).toEqual([2000, 4000])
+    })
   test("sends a QuickNode URL token in the header and leaves the public fallback unauthenticated", async () => {
     const seen: Array<{
       url: string

@@ -1,6 +1,6 @@
 # LUS-111 • Worker errors
 
-Code under test: `69f4829b4f8da87021993e572cbf26350dad3418` on release base `f304055`. The fixed version is `f0c36ed8-a727-4f8a-bc3a-bf264eeb4ddb` on the existing preview Worker and dedicated D1. [Open fixed preview](https://f0c36ed8-luster-lus69-preview.yamadaasuma.workers.dev/) · [Linear](https://linear.app/luster-finance/issue/LUS-111)
+Initial verification (before the RPC response review). The PR body links the final head, fixed preview and screenshots. Code under test: `69f4829b4f8da87021993e572cbf26350dad3418` on release base `f304055`. The fixed version is `f0c36ed8-a727-4f8a-bc3a-bf264eeb4ddb` on the existing preview Worker and dedicated D1. [Open fixed preview](https://f0c36ed8-luster-lus69-preview.yamadaasuma.workers.dev/) · [Linear](https://linear.app/luster-finance/issue/LUS-111)
 
 ## Public baseline
 

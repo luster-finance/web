@@ -96,8 +96,7 @@ export async function addresses(config: { programId: string }) {
   }
 }
 
-const limited = (reply: Reply | Reply[]) =>
-  [reply].flat().some((r) => [429, -32429, -32029].includes(r?.error?.code ?? 0))
+const RATE_LIMIT_CODES = new Set([429, -32429, -32029])
 // JSON-RPC errors that mean "this node cannot answer now" (internal error, unhealthy or behind): try the next URL.
 const RETRYABLE = new Set([-32603, -32005, -32004, -32014, -32016])
 
@@ -115,7 +114,7 @@ export function rpcClient(
     .filter(Boolean)
   let id = 0,
     current = 0
-  const sendTo = async (url: string, body: RpcRequest) => {
+  const sendTo = async (url: string, body: RpcRequest): Promise<Reply | null> => {
     const endpoint = URL.parse(url)
     if (!endpoint) throw new Error("Invalid RPC URL")
     const headers = new Headers({ "content-type": "application/json" })
@@ -153,15 +152,23 @@ export function rpcClient(
         `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,
       )
     })
-    const reply = response.status === 429 ? null : response.ok ? await response.json() : null
-    if (!response.ok && response.status !== 429)
-      throw new Error(
-        `RPC HTTP ${response.status} from ${endpoint.host}: ${(await response.text()).slice(0, 120)}`,
-      )
-    const failed = [reply].flat().find((r) => RETRYABLE.has(r?.error?.code ?? 0))
-    if (failed)
-      throw new Error(`RPC ${failed.error!.code} from ${endpoint.host}: ${failed.error!.message}`)
-    return reply && !limited(reply) ? reply : null
+    if (response.status === 429) return null
+    if (!response.ok) throw new Error(`RPC HTTP ${response.status} from ${endpoint.host}`)
+    const reply: Reply | null = await response.json().catch(() => null)
+    if (
+      !reply ||
+      typeof reply !== "object" ||
+      Object.hasOwn(reply, "result") === Object.hasOwn(reply, "error") ||
+      ("error" in reply &&
+        (!Number.isInteger(reply.error?.code) || typeof reply.error?.message !== "string"))
+    )
+      throw new Error(`Invalid RPC response from ${endpoint.host}`)
+    if (reply.error) {
+      if (RATE_LIMIT_CODES.has(reply.error.code)) return null
+      if (RETRYABLE.has(reply.error.code))
+        throw new Error(`RPC ${reply.error.code} from ${endpoint.host}: ${reply.error.message}`)
+    }
+    return reply
   }
   const send = async (body: RpcRequest) => {
     let candidates = list.map((_, n) => (current + n) % list.length)
@@ -172,7 +179,7 @@ export function rpcClient(
       for (const i of candidates) {
         try {
           const reply = await sendTo(list[i], body)
-          if (reply) {
+          if (reply !== null) {
             current = i
             return reply
           }

@@ -741,10 +741,13 @@ export function playOpening(
     resultDialog.tabIndex = -1
     resultDialog.focus({ preventScroll: true })
     const resultKeys = new AbortController()
-    resultDialog.addEventListener(
+    document.addEventListener(
       "keydown",
       (event) => {
-        if (event.repeat || (content.inert && ["Escape", "Enter", " "].includes(event.key))) {
+        if (
+          event.composedPath().includes(resultDialog) &&
+          ["Escape", "Enter", " "].includes(event.key)
+        ) {
           event.preventDefault()
           event.stopImmediatePropagation()
         }
@@ -787,6 +790,7 @@ export function playOpening(
       stage,
     )
     // Restore the real image and controls together after the flying image reaches its layout box.
+    resultKeys.abort()
     delete resultDialog.dataset.packHandoff
     cover.remove()
     content.inert = false

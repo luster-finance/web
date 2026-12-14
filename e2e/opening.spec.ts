@@ -34,11 +34,17 @@ async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
   )
 }
 
-async function swipe(page: Page, ratio: number, touch: boolean, onHold?: () => Promise<void>) {
+async function swipe(
+  page: Page,
+  ratio: number,
+  touch: boolean,
+  onHold?: () => Promise<void>,
+  startY?: number,
+) {
   const hit = opening(page).locator(".hit")
   const rect = (await hit.boundingBox())!
   const x = rect.x + 5
-  const y = rect.y + Math.min(rect.height / 2, 30)
+  const y = startY ?? rect.y + Math.min(rect.height / 2, 30)
   const to = x + rect.width * ratio
   if (touch) {
     const client = await page.context().newCDPSession(page)
@@ -152,6 +158,67 @@ test.describe("submitted pack opening", () => {
     if (isMobile) await hit.tap({ force: true })
     else await hit.click({ force: true })
     await proof(page, id, "common")
+  })
+
+  test("a swipe starting lower on the pack opens the same receipt", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(isMobile && browserName !== "chromium", "Touch drag uses Chromium's input protocol")
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const pack = (await opening(page).locator(".scene").boundingBox())!
+    await swipe(page, 0.94, isMobile, undefined, pack.y + pack.height * 0.75)
+    await expect(opening(page)).toHaveAttribute("data-phase", /open|core|reveal|handoff/, {
+      timeout: 1500,
+    })
+    await proof(page, id, "common")
+  })
+
+  test("Escape during the coin handoff keeps the same result open", async ({ page }) => {
+    const id = await visit(page, "pack-common")
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        const handoff = document.querySelector("dialog[data-pack-handoff]")
+        if (!handoff) return
+        observer.disconnect()
+        document.body.dataset.handoffEscape = "sent"
+        handoff.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        )
+      })
+      observer.observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-pack-handoff"],
+      })
+    })
+    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    await expect(page.locator("body")).toHaveAttribute("data-handoff-escape", "sent", {
+      timeout: 6000,
+    })
+    await proof(page, id, "common")
+    await page.keyboard.press("Escape")
+    await expect(result(page)).toHaveCount(0)
+  })
+
+  test("a wallet switch closes a direct review result without stealing draw focus", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      document.addEventListener("focusin", (event) => {
+        if (event.target instanceof HTMLElement && event.target.matches("#m-action button"))
+          document.body.dataset.drawReceivedFocus = "true"
+      })
+    })
+    await page.goto(new URL("/?review=result&lang=en", review).href)
+    await expect(page.getByRole("dialog", { name: "Your coin" })).toBeVisible()
+    await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+    await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+    await expect(page.getByRole("dialog", { name: "Your coin" })).toHaveCount(0, { timeout: 1500 })
+    await expect(page.locator("#m-action button")).toBeEnabled()
+    await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
   })
 
   for (const method of ["skip", "escape"] as const) {

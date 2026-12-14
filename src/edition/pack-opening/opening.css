@@ -793,11 +793,6 @@ dialog.pack-opening .open {
 dialog.pack-opening .rim {
   opacity: 0.8;
 }
-dialog.pack-opening .hit {
-  top: 0;
-  bottom: auto;
-  height: 50%;
-}
 dialog.pack-opening .pill {
   cursor: pointer;
   color: inherit;

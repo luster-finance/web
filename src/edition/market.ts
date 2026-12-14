@@ -138,6 +138,7 @@ export default async function market() {
     reveal: PackReveal | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
   let reviewContinuation: (() => void) | null = null
+  let reviewSheet: ReturnType<typeof openSheet> | undefined
   const recentLoad = loads()
   // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
   // payment still confirming never runs beside a second controller writing the same saved request.
@@ -432,7 +433,11 @@ export default async function market() {
     const address = s.wallet?.address ?? null
     if (address === wallet) return render()
     wallet = address
-    if (import.meta.env.MODE === "design-review") reviewContinuation = null
+    if (import.meta.env.MODE === "design-review") {
+      reviewContinuation = null
+      reviewSheet?.close()
+      reviewSheet = undefined
+    }
     // A finished reveal belongs to the wallet that drew it.
     shown = null
     reveal?.close()
@@ -826,10 +831,9 @@ export default async function market() {
       session().wallet?.address === owner &&
       location.href.split("#")[0] === page.split("#")[0]
     const focusDraw = () => {
-      if (isCurrent())
-        machine
-          .querySelector<HTMLButtonElement>("button:not(:disabled)")
-          ?.focus({ preventScroll: true })
+      if (!isCurrent()) return
+      const button = machine.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      if (button?.getClientRects().length) button.focus({ preventScroll: true })
     }
     reveal?.close()
     const opening = presentPackReveal(
@@ -838,7 +842,10 @@ export default async function market() {
         isCurrent,
         onOpeningDone: (failed) => {
           if (started && isCurrent()) render()
-          if (failed) focusDraw()
+          if (failed)
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body) focusDraw()
+            })
         },
         onResultClose: focusDraw,
       },
@@ -911,11 +918,14 @@ export default async function market() {
 
   async function reviewResult(opening = true) {
     if (import.meta.env.MODE !== "design-review") return
+    const owner = wallet
     const { previewDraw } = await import("../../scripts/design-review/pack")
+    if (owner !== wallet || !machine.isConnected) return
     const preview = previewDraw(params)
     const resume = preview.resume
     let directSheet: ReturnType<typeof openSheet> | undefined
     const result = preview.result.then((winner) => {
+      if (owner !== wallet) return null
       busy = null
       if (!winner) {
         if (resume) {
@@ -959,8 +969,15 @@ export default async function market() {
     if (opening) beginOpening(preview.id, result)
     else {
       const confirmed = await result
-      if (confirmed && machine.isConnected)
-        directSheet = openSheet("Your coin", confirmed.renderCard(), undefined, "media")
+      if (confirmed && machine.isConnected && owner === wallet) {
+        reviewSheet?.close()
+        directSheet = reviewSheet = openSheet(
+          "Your coin",
+          confirmed.renderCard(),
+          undefined,
+          "media",
+        )
+      }
     }
   }
   started = true

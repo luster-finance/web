@@ -289,7 +289,13 @@ test.describe("submitted pack opening", () => {
         bounds: { x, y, width, height },
         size: { width: innerWidth, height: innerHeight },
         modal: dialog.matches(":modal"),
-        coversEdge: dialog.contains(document.elementFromPoint(innerWidth - 1, innerHeight - 1)),
+        hits: (
+          [
+            [0, innerHeight / 2],
+            [innerWidth - 1, innerHeight / 2],
+            [innerWidth / 2, innerHeight - 1],
+          ] as const
+        ).map(([x, y]) => dialog.contains(document.elementFromPoint(x, y))),
         scroll: [scrollX, scrollY],
         scrollHeight: document.documentElement.scrollHeight,
       }
@@ -297,7 +303,7 @@ test.describe("submitted pack opening", () => {
     expect(viewport).toMatchObject({
       bounds: { x: 0, y: 0, ...viewport.size },
       modal: true,
-      coversEdge: true,
+      hits: [true, true, true],
     })
     expect(viewport.scrollHeight).toBeGreaterThan(viewport.size.height)
     if (isMobile) await page.keyboard.press("PageDown")
@@ -312,6 +318,68 @@ test.describe("submitted pack opening", () => {
         ),
       )
       .toEqual(viewport.scroll)
+  })
+
+  test("keeps the page and handoff aligned with a classic scrollbar", async ({
+    page,
+    isMobile,
+    browserName,
+  }) => {
+    test.skip(
+      process.platform !== "linux" || isMobile || browserName !== "chromium",
+      "Linux desktop Chromium uses classic scrollbars",
+    )
+    await page.goto(new URL("/?review=funded&lang=en", review).href)
+    const background = () =>
+      page.locator(".site-header .bar").evaluate((bar) => bar.getBoundingClientRect().toJSON())
+    const draw = page.locator("#m-action button")
+    await expect(draw).toBeEnabled()
+    const before = await background()
+    expect(
+      await page.evaluate(
+        () => innerWidth - document.documentElement.getBoundingClientRect().width,
+      ),
+    ).toBeGreaterThan(0)
+    await draw.click()
+    await page.getByRole("button", { name: "Approve", exact: true }).click()
+    await expect(opening(page)).toBeVisible()
+    const id = (await opening(page).getAttribute("data-opening-id"))!
+    const during = await background()
+    const endpoint = page.evaluate(
+      () =>
+        new Promise<DOMRect>((resolve) => {
+          const observer = new MutationObserver(() => {
+            const flight = document.querySelector<HTMLImageElement>(".pack-result-handoff img")
+            if (!flight) return
+            observer.disconnect()
+            void Promise.all(flight.getAnimations().map((animation) => animation.finished)).then(
+              () => {
+                resolve(flight.getBoundingClientRect().toJSON())
+              },
+            )
+          })
+          observer.observe(document.body, { childList: true, subtree: true })
+        }),
+    )
+    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    const flight = await endpoint
+    await expect(result(page).getByRole("heading")).toBeFocused()
+    const target = await result(page)
+      .getByRole("img")
+      .evaluate((img) => img.getBoundingClientRect().toJSON())
+    const atResult = await background()
+    await proof(page, id, "scarce")
+    await page.keyboard.press("Escape")
+    await expect(draw).toBeFocused()
+    const after = await background()
+
+    expect.soft(during).toEqual(before)
+    expect.soft(atResult).toEqual(before)
+    expect.soft(after).toEqual(before)
+    for (const edge of ["left", "top", "right", "bottom"] as const)
+      expect
+        .soft(Math.abs(flight[edge] - target[edge]), `${edge} edge of the flying image`)
+        .toBeLessThan(0.05)
   })
 
   test("uses the real card only after the slow winning image decodes", async ({ page }) => {

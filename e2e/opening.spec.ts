@@ -305,6 +305,25 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "rare")
   })
 
+  test("Skip keeps winning art that decodes within the existing budget", async ({ page }) => {
+    const requested = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route("**/laureate.webp", async (route) => {
+      requested.resolve()
+      await release.promise
+      await route.continue()
+    })
+    const id = await visit(page, "pack-rare")
+    try {
+      await requested.promise
+      await modal(page).getByRole("button", { name: "Skip" }).click()
+      await page.waitForTimeout(750)
+    } finally {
+      release.resolve()
+    }
+    await proof(page, id, "rare")
+  })
+
   for (const action of ["Skip", "Escape", "Open"]) {
     test(`${action} reaches the same Rare result and Proof when only the winning image stalls`, async ({
       page,

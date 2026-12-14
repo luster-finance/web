@@ -214,7 +214,6 @@ export function playOpening(
   let ready:
     | {
         card: HTMLElement
-        image: HTMLImageElement | null
         decoded: Promise<HTMLImageElement | null>
         tier: PackResult["tier"]
       }
@@ -809,7 +808,6 @@ export function playOpening(
 
   async function advance() {
     if (advancing || ["handoff", "error"].includes(phase)) return
-    const alreadyConfirmed = !!ready
     advancing = true
     const stage = restart()
     setPhase("skip")
@@ -835,7 +833,7 @@ export function playOpening(
     const prize = await getResult(stage)
     if (!prize || stage.aborted) return
     setPhase("skip")
-    const image = alreadyConfirmed ? prize.image : await prize.decoded
+    const image = await prize.decoded
     if (stage.aborted) return
     let source: HTMLImageElement | null = null
     if (image) {
@@ -883,11 +881,7 @@ export function playOpening(
           wait(artDeadlineMs, signal).then(() => null),
         ])
       : Promise.resolve(null)
-    const prize = { card, image: null as HTMLImageElement | null, decoded, tier: value.tier }
-    ready = prize
-    void decoded.then((art) => {
-      prize.image = art
-    })
+    ready = { card, decoded, tier: value.tier }
   })
 
   open.addEventListener(

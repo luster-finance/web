@@ -31,7 +31,7 @@ export default defineConfig({
     },
     {
       name: "mobile-chromium",
-      testMatch: "sort-filter.spec.ts",
+      testMatch: ["sort-filter.spec.ts", "opening.spec.ts", "pack-submission.spec.ts"],
       use: { ...devices["iPhone 14"], defaultBrowserType: "chromium" },
     },
     { name: "mobile-webkit", use: { ...devices["iPhone 14"] } },

@@ -17,3 +17,36 @@ dialog.sheet[open]::after {
   border-radius: 4px;
   font: 11px/1.2 var(--mono);
 }
+
+.pack-measure-panel {
+  position: absolute;
+  z-index: 3;
+  inset: auto max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  width: min(560px, calc(100% - 20px));
+  max-height: 45dvh;
+  margin-inline: auto;
+  padding: 8px 12px;
+  overflow: auto;
+  color: white;
+  background: #242016;
+  border: 1px solid #b49c61;
+  border-radius: 12px;
+  font-size: 13px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pack-measure-panel p {
+  margin: 4px 0;
+}
+.pack-measure-panel textarea {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+}
+.pack-measure-panel [hidden] {
+  display: none;
+}
+.pack-measure-panel input {
+  color: #16140f;
+}

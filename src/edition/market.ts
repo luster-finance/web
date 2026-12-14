@@ -49,7 +49,7 @@ import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
 import { clusters } from "../catalog.ts"
-import { percent, poolOdds, type PoolOdds } from "../gacha/prizes.ts"
+import { percent, poolOdds, prizeOf, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { ensureIntent, fromHex } from "../nft.ts"
@@ -67,7 +67,7 @@ import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, openDeposit, walletBalance, readBalance } from "./deposit"
 import { pullItem, resultCard } from "./machine.ts"
-import { presentPackReveal, type PackReveal } from "./pack-reveal"
+import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { openSheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -104,7 +104,6 @@ const fill = (node: Element | null | undefined, text: string) => {
 
 export default async function market() {
   const machine = slot("m-action"),
-    stage = slot("m-stage"),
     evBox = slot("m-ev"),
     leftBox = slot("m-left"),
     recentBox = slot("m-recent"),
@@ -308,7 +307,7 @@ export default async function market() {
       paid,
       h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
     ])
-    if (payMounted) return
+    if (payMounted || import.meta.env.MODE === "design-review") return
     payMounted = true
     try {
       const m = await import("../live-paid.ts")
@@ -453,6 +452,7 @@ export default async function market() {
     payer: PublicKey,
     label: string,
     beforeBroadcast?: (sig: string, expiry: number) => void,
+    onSubmitted?: () => void,
   ) {
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed")
     const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
@@ -460,10 +460,12 @@ export default async function market() {
     )
     busy = "Confirm in your wallet…"
     render()
+    // Settling a queued request can ask the existing wallet UI for another signature.
+    const restoreOpening = !beforeBroadcast ? reveal?.suspend() : undefined
     const signedBytes = await signTransaction(
       tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
       payer.toBase58(),
-    )
+    ).finally(restoreOpening)
     const signed = Transaction.from(signedBytes)
     if (
       !signed.signature ||
@@ -478,7 +480,11 @@ export default async function market() {
     busy = label
     render()
     try {
-      await connection.sendRawTransaction(signedBytes, { preflightCommitment: "confirmed" })
+      const submission = connection.sendRawTransaction(signedBytes, {
+        preflightCommitment: "confirmed",
+      })
+      onSubmitted?.()
+      await submission
     } catch (error) {
       if (error instanceof SendTransactionError) {
         const logs = await error.getLogs(connection).catch(() => error.logs)
@@ -518,6 +524,13 @@ export default async function market() {
     // This run keeps writing to the record of the wallet it started with, even if the session changes meanwhile:
     // a sign-out must not erase the request ID of a draw that is already on chain.
     const record = { key, store }
+    const outcome = Promise.withResolvers<PackResult | null>()
+    let presented = false
+    const submitted = (id: string) => {
+      if (presented || key !== record.key || !machine.isConnected) return
+      presented = true
+      beginOpening(id, outcome.promise)
+    }
     // When the same wallet is active again (it may have signed out and back in), the page shows this run's record.
     const keep = () => {
       if (key === record.key) store = record.store
@@ -548,6 +561,7 @@ export default async function market() {
       intent.receipt = receipt.toBase58()
 
       // 1. Request (skipped when the receipt already exists: a retry never requests twice).
+      if (intent.requestSig && !intent.requestFailed) submitted(receipt.toBase58())
       let existing = await readReceipt(connection, receipt)
       const clearAttempt = () => {
         delete intent.requestSig
@@ -557,6 +571,7 @@ export default async function market() {
       }
       // Only an explicit retry may replace a definitively failed transaction.
       if (!existing && intent.requestFailed) clearAttempt()
+      if (existing) submitted(receipt.toBase58())
       for (let poll = 0; !existing; poll++) {
         if (poll >= 120)
           throw new Error("The reservation is still unconfirmed. Continue this draw later.")
@@ -585,6 +600,7 @@ export default async function market() {
                 throw new Error("Could not save the signed request. Nothing was sent.")
               }
             },
+            () => submitted(receipt.toBase58()),
           )
         } else {
           const sig = intent.requestSig
@@ -706,7 +722,8 @@ export default async function market() {
       keep()
       if (here()) {
         phase = "done"
-        showConfirmedDraw(verified, { pending: true })
+        submitted(verified.receipt)
+        outcome.resolve(confirmedResult(verified, { pending: true }))
       }
       // Ownership and ORAO prove the result now. The index only enriches its proof.
       // The pool count is read again first, so the proof never pairs the transfer with a stale count.
@@ -722,16 +739,25 @@ export default async function market() {
             } catch {}
             saved.indexedSlot = indexed.slot
           }
-          if (here() && shown?.v.receipt === verified.receipt) showConfirmedDraw(verified, indexed)
+          if (here() && shown?.v.receipt === verified.receipt) {
+            shown.indexed = indexed
+            reveal?.refresh()
+          }
         }
       })
     } catch (error) {
       console.error(error)
       const kind = classify(error)
+      const uncertain =
+        !!record.store.intent?.requestSig &&
+        !record.store.intent.requestFailed &&
+        !(error && typeof error === "object" && "preflightFailed" in error && error.preflightFailed)
       notice = {
         tone: kind === "rejected" ? "" : "error",
         text:
-          (kind && MESSAGES[kind]) ??
+          (uncertain
+            ? "Your request is saved. Continue this draw to check the result."
+            : kind && MESSAGES[kind]) ??
           "The draw could not finish: " +
             (error instanceof Error ? error.message : String(error)) +
             ". Press the button to resume the same draw.",
@@ -759,7 +785,9 @@ export default async function market() {
       }
       phase = record.store?.intent?.requestSig ? "waiting" : "idle"
     } finally {
+      outcome.resolve(null)
       busy = null
+      render()
       try {
         await readBalance(buyer.toBase58())
       } catch {}
@@ -781,43 +809,46 @@ export default async function market() {
     return null
   }
 
-  // The saved draw is ready here. Media controls only when its existing card and Proof appear.
-  function showConfirmedDraw(
-    v: DrawResult,
-    indexed: Parameters<typeof resultCard>[1],
-    opening = true,
-  ) {
-    if (!machine.isConnected) return
-    if (shown?.v.receipt === v.receipt) {
-      shown.v = v
-      shown.indexed = indexed
-      reveal?.refresh()
-      return
-    }
-    const confirmed = { v, indexed }
-    const originPage = location.href
+  function beginOpening(id: string, result: Promise<PackResult | null>) {
     const owner = session().wallet?.address
-    shown = confirmed
+    const page = location.href
+    const isCurrent = () =>
+      machine.isConnected &&
+      reveal === opening &&
+      session().wallet?.address === owner &&
+      location.href.split("#")[0] === page.split("#")[0]
     reveal?.close()
-    reveal = presentPackReveal({
-      opening,
-      stage,
-      isCurrent: () => machine.isConnected && shown === confirmed,
-      onOpeningDone: () => {
-        if (started && shown === confirmed) render()
+    const opening = presentPackReveal(
+      { id, result },
+      {
+        isCurrent,
+        onOpeningDone: () => {
+          if (started && isCurrent()) render()
+        },
+        onResultClose: () => {
+          if (isCurrent())
+            machine
+              .querySelector<HTMLButtonElement>("button:not(:disabled)")
+              ?.focus({ preventScroll: true })
+        },
       },
-      onResultClose: () => {
-        if (location.href !== originPage || session().wallet?.address !== owner) return
-        machine.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
-      },
+    )
+    reveal = opening
+    if (started) render()
+  }
+
+  function confirmedResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]): PackResult {
+    const confirmed = { v, indexed }
+    shown = confirmed
+    return {
+      tier: prizeOf(v.serial).tier,
       renderCard: () =>
         resultCard(confirmed.v, confirmed.indexed, snapshot?.counts.inEscrow ?? null, () => {
           reveal?.close()
           render()
           drawAction()
         }),
-    })
-    if (started && reveal.playing) render()
+    }
   }
 
   if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
@@ -844,10 +875,13 @@ export default async function market() {
         ),
       ),
     )
-    if (beat === "reveal") showConfirmedDraw(recordedDraw, recordedDraw.indexed)
+    if (beat === "reveal")
+      beginOpening(
+        recordedDraw.receipt,
+        Promise.resolve(confirmedResult(recordedDraw, recordedDraw.indexed)),
+      )
     return
   }
-  // The design-review build walks approval and the queue with the same button states as a real draw.
   async function reviewRun(sealed = false) {
     if (import.meta.env.MODE !== "design-review") return
     const { reviewDraw } = await import("../../scripts/design-review/machine")
@@ -857,22 +891,31 @@ export default async function market() {
         busy = text
         render()
       },
-      () => reviewResult(true),
+      reviewResult,
     )
   }
-  async function reviewResult(opening: boolean) {
+
+  async function reviewResult() {
     if (import.meta.env.MODE !== "design-review") return
-    const { sample, alternateSample } = await import("../../scripts/design-review/data")
-    const winner = params.get("review") === "opening-alt" ? alternateSample : sample
-    if (store && key && !store.draws.some((entry) => entry.receipt === winner.receipt)) {
-      store.draws.unshift({ ...winner, at: Date.now(), indexedSlot: winner.indexed.slot })
-      localStorage.setItem(key, JSON.stringify(store))
-    }
-    phase = "done"
-    notice = null
-    shown = null
-    showConfirmedDraw(winner, winner.indexed, opening)
-    render()
+    const { previewDraw } = await import("../../scripts/design-review/pack")
+    const preview = previewDraw(params)
+    const result = preview.result.then((winner) => {
+      busy = null
+      if (!winner) {
+        notice = {
+          tone: "error",
+          text: preview.unknown
+            ? "Your request is saved. Continue this draw to check the result."
+            : "The draw could not finish.",
+        }
+      } else {
+        notice = null
+        phase = "done"
+      }
+      render()
+      return winner ? confirmedResult(winner, winner.indexed) : null
+    })
+    beginOpening(preview.id, result)
   }
   started = true
   early()
@@ -883,8 +926,8 @@ export default async function market() {
     if (wallet) await readBalance(wallet)
     startReview({
       draw: (sealed) => void reviewRun(sealed),
-      open: () => reviewResult(true),
-      result: () => void reviewResult(false),
+      open: reviewResult,
+      result: () => void reviewResult(),
     })
   }
 }

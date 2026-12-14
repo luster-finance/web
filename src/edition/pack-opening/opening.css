@@ -1,0 +1,890 @@
+dialog.pack-opening {
+  --ar: 1.6078; /* pack height / width inside pack.webp (701 / 436) */
+  --sw: 100vw;
+  --sh: 100dvh;
+  --pw: min(calc(var(--sw) * 0.62), 300px, calc(var(--sh) * 0.5 / var(--ar)));
+  --ph: calc(var(--pw) * var(--ar));
+  --top: max(84px, calc(var(--sh) * 0.44 - var(--ph) / 2));
+  --ty: calc(var(--ph) * 0.08); /* tear line, JS rounds it to a pixel */
+  --sb: calc(var(--ty) + 8px); /* strip box height */
+  --coin: min(calc(var(--sw) * 0.54), 230px);
+  --orb: min(calc(var(--sw) * 0.4), 170px);
+  --t1: #fff;
+  --t2: 255, 255, 255;
+  --t3: 255, 255, 255;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: white;
+  font-family: var(--sans);
+  --pack: url("/gacha/pack.webp");
+  --glow: #fff4d6;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (min-aspect-ratio: 1/1) {
+  dialog.pack-opening {
+    --ph: min(calc(var(--sh) * 0.6), 560px);
+    --pw: calc(var(--ph) / var(--ar));
+    --top: max(64px, calc(var(--sh) * 0.46 - var(--ph) / 2));
+    --coin: min(calc(var(--sh) * 0.34), 300px);
+    --orb: min(calc(var(--sh) * 0.24), 210px);
+  }
+}
+dialog.pack-opening[data-tier="grail"],
+dialog.pack-opening[data-tier="rare"] {
+  --t1: #fff4d6;
+  --t2: 233, 200, 119;
+  --t3: 168, 130, 58;
+}
+dialog.pack-opening[data-tier="scarce"],
+dialog.pack-opening[data-tier="common"] {
+  --t1: #ffffff;
+  --t2: 226, 231, 239;
+  --t3: 174, 182, 194;
+}
+dialog.pack-opening > * {
+  position: absolute;
+}
+dialog.pack-opening .bg,
+dialog.pack-opening .flash {
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+dialog.pack-opening .bg {
+  background: radial-gradient(120% 85% at 50% 40%, #2b271d 0%, #16140f 52%, #090806 100%);
+}
+dialog.pack-opening .flash {
+  background: var(--glow);
+}
+dialog.pack-opening canvas {
+  pointer-events: none;
+}
+dialog.pack-opening .fx {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Pack ────────────────────────────────────────────────────────── */
+dialog.pack-opening .pk {
+  background-image: var(--pack);
+  background-repeat: no-repeat;
+  background-size: calc(var(--pw) * 800 / 436) auto;
+  background-position: calc(var(--pw) * -182 / 436) calc(var(--pw) * -175 / 436);
+}
+dialog.pack-opening .pkmask {
+  -webkit-mask-image: var(--pack);
+  mask-image: var(--pack);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: calc(var(--pw) * 800 / 436) auto;
+  mask-size: calc(var(--pw) * 800 / 436) auto;
+  -webkit-mask-position: calc(var(--pw) * -182 / 436) calc(var(--pw) * -175 / 436);
+  mask-position: calc(var(--pw) * -182 / 436) calc(var(--pw) * -175 / 436);
+}
+dialog.pack-opening .scene {
+  left: 50%;
+  top: var(--top);
+  width: var(--pw);
+  height: var(--ph);
+  margin-left: calc(var(--pw) / -2);
+}
+dialog.pack-opening .scene div,
+dialog.pack-opening .scene i,
+dialog.pack-opening .scene canvas {
+  position: absolute;
+}
+dialog.pack-opening .drop,
+dialog.pack-opening .float,
+dialog.pack-opening .sway,
+dialog.pack-opening .tilt,
+dialog.pack-opening .body,
+dialog.pack-opening .bfringe,
+dialog.pack-opening .onpack,
+dialog.pack-opening .rim,
+dialog.pack-opening .rim i {
+  inset: 0;
+}
+dialog.pack-opening .drop {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .tilt {
+  will-change: transform;
+}
+dialog.pack-opening .float {
+  animation: pack-float 4s ease-in-out infinite;
+}
+dialog.pack-opening .sway {
+  animation: pack-sway 7s ease-in-out infinite;
+}
+dialog.pack-opening:not([data-phase="idle"]) .float,
+dialog.pack-opening:not([data-phase="idle"]) .sway {
+  animation-play-state: paused;
+}
+dialog.pack-opening:not([data-sway="1"]) .sway {
+  animation: none;
+}
+
+dialog.pack-opening .shadow {
+  left: 6%;
+  right: 6%;
+  bottom: -7%;
+  height: 9%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+}
+dialog.pack-opening .rim {
+  opacity: 0;
+  will-change: opacity;
+}
+dialog.pack-opening .rim i {
+  filter: drop-shadow(0 0 1px rgba(255, 244, 214, 0.95))
+    drop-shadow(0 0 9px rgba(168, 130, 58, 0.85));
+  animation: pack-rim 4s ease-in-out infinite;
+}
+
+/* Light from the opening. Each layer is a static gradient that only scales and fades. */
+dialog.pack-opening .leak {
+  left: 0;
+  top: calc(var(--ty) - var(--pw) * 1.15);
+  width: 100%;
+  height: calc(var(--pw) * 1.15);
+  transform-origin: 0 100%;
+  opacity: 0;
+  background: linear-gradient(
+    to top,
+    rgba(255, 251, 238, 0.96) 0,
+    rgba(255, 244, 214, 0.62) 9%,
+    rgba(233, 200, 119, 0.3) 32%,
+    rgba(168, 130, 58, 0.1) 62%,
+    rgba(168, 130, 58, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 55%, transparent 100%);
+  will-change: transform, opacity;
+}
+dialog.pack-opening .mouthline {
+  left: 1%;
+  top: calc(var(--ty) - 2px);
+  width: 98%;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow:
+    0 0 6px 1px rgba(255, 244, 214, 0.95),
+    0 0 18px 4px rgba(233, 200, 119, 0.7);
+  transform-origin: 0 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .bfringe,
+dialog.pack-opening .ffringe {
+  background: linear-gradient(90deg, #cdb67c, #f6ecd0 22%, #d9c48e 47%, #fff6dc 70%, #c9b176);
+}
+dialog.pack-opening .rest {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--sb);
+  overflow: hidden;
+  will-change: transform;
+}
+dialog.pack-opening .rest-in,
+dialog.pack-opening .flap-wrap,
+dialog.pack-opening .flap-in,
+dialog.pack-opening .flap-img,
+dialog.pack-opening .ffringe {
+  inset: 0;
+}
+dialog.pack-opening .rest-in,
+dialog.pack-opening .flap-in {
+  will-change: transform;
+}
+dialog.pack-opening .flap {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .face {
+  left: calc(var(--pw) * -1);
+  top: calc(var(--ty) * -1);
+  width: var(--pw);
+  height: var(--sb);
+}
+/* The flap fades into the untorn strip over the last 18px,
+dialog.pack-opening so the hinge reads as a bend. */
+dialog.pack-opening .face.front {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 18px);
+  mask-image: linear-gradient(to left, transparent 0, #000 18px);
+}
+dialog.pack-opening .flap-wrap {
+  overflow: hidden;
+}
+dialog.pack-opening .face.back {
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    #8f7b50,
+    #eadcb6 18%,
+    #b8a06a 42%,
+    #f5e9c9 63%,
+    #a48c5a 82%,
+    #e6d7ae
+  );
+}
+
+dialog.pack-opening .onpack {
+  will-change: opacity;
+}
+dialog.pack-opening .sheen {
+  left: 0;
+  top: -20%;
+  width: 42%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    rgba(243, 227, 181, 0) 0,
+    rgba(243, 227, 181, 0.16) 30%,
+    rgba(255, 244, 214, 0.6) 50%,
+    rgba(243, 227, 181, 0.16) 70%,
+    rgba(243, 227, 181, 0) 100%
+  );
+  transform: translate3d(-170%, 0, 0) skewX(-18deg);
+  animation: pack-sheen 3s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
+
+dialog.pack-opening .spill {
+  left: 0;
+  top: var(--ty);
+  width: 100%;
+  height: 24%;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 244, 214, 0.5),
+    rgba(233, 200, 119, 0.14) 45%,
+    rgba(233, 200, 119, 0)
+  );
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 50%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 50%, transparent 100%);
+  transform-origin: 0 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .guide {
+  left: 5%;
+  top: var(--ty);
+  width: 90%;
+  height: 0;
+  will-change: opacity;
+}
+dialog.pack-opening .dash {
+  left: 0;
+  right: 0;
+  top: -0.5px;
+  height: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 244, 214, 0.85) 0 4px,
+    rgba(255, 244, 214, 0) 4px 9px
+  );
+}
+dialog.pack-opening .track {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 0;
+  animation: pack-run 2.4s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+dialog.pack-opening .runner {
+  left: -26px;
+  top: -9px;
+  width: 36px;
+  height: 18px;
+  background: radial-gradient(
+    ellipse 50% 50% at 72% 50%,
+    #fff 0,
+    rgba(255, 244, 214, 0.85) 22%,
+    rgba(233, 200, 119, 0.35) 55%,
+    rgba(233, 200, 119, 0) 100%
+  );
+  animation: pack-runfade 2.4s linear infinite;
+}
+
+dialog.pack-opening .fglow {
+  left: calc(var(--pw) * -0.25);
+  top: calc(var(--pw) * -0.25);
+  width: calc(var(--pw) * 0.5);
+  height: calc(var(--pw) * 0.5);
+  background: radial-gradient(
+    closest-side,
+    #fff 0,
+    rgba(255, 244, 214, 0.9) 10%,
+    rgba(233, 200, 119, 0.42) 30%,
+    rgba(168, 130, 58, 0) 100%
+  );
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .sparks {
+  left: calc(var(--pw) * -0.4);
+  top: calc(var(--pw) * -1);
+  width: calc(var(--pw) * 1.8);
+  height: calc(var(--pw) * 1.6);
+}
+/* touch-action: none sits only on the pack,
+so the page keeps its own gestures elsewhere. */
+dialog.pack-opening .hit {
+  left: -16px;
+  right: -16px;
+  top: -24px;
+  bottom: -8px;
+  touch-action: none;
+  cursor: grab;
+}
+dialog.pack-opening[data-phase="drag"] .hit {
+  cursor: grabbing;
+}
+dialog.pack-opening:not([data-phase="idle"]):not([data-phase="drag"]):not([data-phase="returning"])
+  .hit {
+  display: none;
+}
+
+/* ── Light outside the pack ──────────────────────────────────────── */
+dialog.pack-opening .amb,
+dialog.pack-opening .pillar,
+dialog.pack-opening .orb,
+dialog.pack-opening .glowset,
+dialog.pack-opening .coin-pos {
+  left: 50%;
+  top: 0;
+  pointer-events: none;
+}
+dialog.pack-opening .amb {
+  width: calc(var(--pw) * 2.8);
+  height: calc(var(--pw) * 2.8);
+  margin-left: calc(var(--pw) * -1.4);
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 244, 214, 0.36),
+    rgba(233, 200, 119, 0.15) 40%,
+    rgba(233, 200, 119, 0) 100%
+  );
+  transform: translate3d(0, calc(var(--top) + var(--ty) - var(--pw) * 1.4), 0);
+  opacity: 0;
+  will-change: opacity;
+}
+dialog.pack-opening .pillar {
+  top: -60px;
+  width: calc(var(--pw) * 1.5);
+  height: calc(var(--top) + var(--ty) + 60px);
+  margin-left: calc(var(--pw) * -0.75);
+  background: linear-gradient(
+    to top,
+    #fff 0,
+    rgba(255, 244, 214, 0.92) 8%,
+    rgba(255, 236, 190, 0.5) 40%,
+    rgba(233, 200, 119, 0.18) 75%,
+    rgba(233, 200, 119, 0) 100%
+  );
+  /* A soft-edged fan whose apex sits far below the mouth, so the beam leaves the pack at
+     about its width and opens upward. */
+  -webkit-mask-image: conic-gradient(
+    from -13deg at 50% 305%,
+    transparent 0deg,
+    #000 4.5deg,
+    #000 21.5deg,
+    transparent 26deg
+  );
+  mask-image: conic-gradient(
+    from -13deg at 50% 305%,
+    transparent 0deg,
+    #000 4.5deg,
+    #000 21.5deg,
+    transparent 26deg
+  );
+  transform-origin: 50% 100%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .orb {
+  width: var(--orb);
+  height: var(--orb);
+  margin-left: calc(var(--orb) / -2);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .orb i,
+dialog.pack-opening .orb div {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+dialog.pack-opening .orb-white {
+  background: radial-gradient(
+    closest-side,
+    #fff 0,
+    #fff 22%,
+    rgba(255, 255, 255, 0.72) 40%,
+    rgba(255, 255, 255, 0.2) 66%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+dialog.pack-opening .orb-tier {
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    #fff 0,
+    var(--t1) 20%,
+    rgba(var(--t2), 0.88) 42%,
+    rgba(var(--t3), 0.34) 68%,
+    rgba(var(--t3), 0) 100%
+  );
+}
+dialog.pack-opening .orb-wisp {
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.35) 12%,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, 0.28) 58%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  -webkit-mask-image: radial-gradient(closest-side, transparent 30%, #000 48%, transparent 84%);
+  mask-image: radial-gradient(closest-side, transparent 30%, #000 48%, transparent 84%);
+  animation: pack-spin 2.6s linear infinite;
+}
+dialog.pack-opening[data-tier="grail"] .orb-pulse {
+  animation: pack-pulse 0.56s ease-in-out infinite alternate;
+}
+
+dialog.pack-opening .orb .orb-wait {
+  inset: -9%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.95);
+  opacity: 0;
+  animation: pack-spin 0.9s linear infinite;
+}
+dialog.pack-opening .glowset {
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+dialog.pack-opening .glowset > * {
+  position: absolute;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .halo {
+  --d: calc(var(--coin) * 2.5);
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  width: var(--d);
+  height: var(--d);
+  background: radial-gradient(
+    closest-side,
+    rgba(var(--t2), 0.62),
+    rgba(var(--t3), 0.24) 48%,
+    rgba(var(--t3), 0) 100%
+  );
+}
+dialog.pack-opening .rays {
+  --d: min(calc(var(--sh) * 1.5), calc(var(--sw) * 2.2), 1200px);
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  width: var(--d);
+  height: var(--d);
+  -webkit-mask-image: radial-gradient(
+    closest-side,
+    #000 0,
+    rgba(0, 0, 0, 0.55) 34%,
+    transparent 74%
+  );
+  mask-image: radial-gradient(closest-side, #000 0, rgba(0, 0, 0, 0.55) 34%, transparent 74%);
+}
+dialog.pack-opening .rays i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+dialog.pack-opening .rays .r1 {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 244, 214, 0) 0deg,
+    rgba(255, 233, 170, 0.6) 3deg,
+    rgba(168, 130, 58, 0) 9deg,
+    rgba(255, 244, 214, 0) 18deg
+  );
+  animation: pack-spin 16s linear infinite;
+}
+dialog.pack-opening .rays .r2 {
+  background: repeating-conic-gradient(
+    from 6deg,
+    rgba(255, 244, 214, 0) 0deg,
+    rgba(255, 244, 214, 0.34) 5deg,
+    rgba(255, 244, 214, 0) 13deg,
+    rgba(255, 244, 214, 0) 30deg
+  );
+  animation: pack-spin 23s linear infinite reverse;
+}
+dialog.pack-opening[data-tier="rare"] .rays .r2 {
+  display: none;
+}
+dialog.pack-opening .ring {
+  --d: calc(var(--coin) * 1.05);
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  width: var(--d);
+  height: var(--d);
+  border: 3px solid rgba(255, 244, 214, 0.95);
+  border-radius: 50%;
+  box-shadow:
+    0 0 22px 2px rgba(233, 200, 119, 0.8),
+    inset 0 0 22px 2px rgba(233, 200, 119, 0.5);
+}
+
+/* ── Coin ────────────────────────────────────────────────────────── */
+dialog.pack-opening .coin-pos {
+  width: var(--coin);
+  height: var(--coin);
+  margin-left: calc(var(--coin) / -2);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+dialog.pack-opening .coin-pos > *,
+dialog.pack-opening .coin-spin > *,
+dialog.pack-opening .coin-fx > * {
+  position: absolute;
+}
+dialog.pack-opening .coin-spin {
+  inset: 0;
+  will-change: transform;
+}
+dialog.pack-opening .coin-spin img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+dialog.pack-opening .coin-fx {
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask-image: var(--coin-img);
+  mask-image: var(--coin-img);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+dialog.pack-opening .glint {
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(255, 255, 255, 0.9) 50%,
+    rgba(255, 255, 255, 0) 80%
+  );
+  opacity: 0;
+}
+dialog.pack-opening .sweep {
+  left: 0;
+  top: -20%;
+  width: 46%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    rgba(243, 227, 181, 0) 0,
+    rgba(255, 250, 235, 0.85) 50%,
+    rgba(243, 227, 181, 0) 100%
+  );
+  transform: translate3d(-180%, 0, 0) skewX(-18deg);
+}
+
+/* ── Interface ───────────────────────────────────────────────────── */
+dialog.pack-opening .hint,
+dialog.pack-opening .wait {
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.74);
+  opacity: 0;
+  pointer-events: none;
+}
+dialog.pack-opening .hint {
+  top: calc(var(--top) + var(--ph) + 18px);
+}
+dialog.pack-opening .wait {
+  top: var(--wait-top, 50%);
+}
+dialog.pack-opening .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+dialog.pack-opening .ghost {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+dialog.pack-opening .ghost:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+dialog.pack-opening .open {
+  left: 50%;
+  top: calc(var(--top) + var(--ph) + 50px);
+  height: 48px;
+  padding: 0 22px;
+  font-size: 15px;
+  transform: translateX(-50%);
+  opacity: 0;
+}
+dialog.pack-opening .sound,
+dialog.pack-opening .pack-skip {
+  top: calc(14px + env(safe-area-inset-top));
+  opacity: 0;
+}
+dialog.pack-opening .sound {
+  left: calc(14px + env(safe-area-inset-left));
+  width: 40px;
+  padding: 0;
+}
+dialog.pack-opening .pack-skip {
+  right: calc(14px + env(safe-area-inset-right));
+}
+dialog.pack-opening .sound svg,
+dialog.pack-opening .pack-skip svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+dialog.pack-opening .sound[aria-pressed="true"] .off,
+dialog.pack-opening .sound[aria-pressed="false"] .on {
+  display: none;
+}
+dialog.pack-opening[data-rm="1"] .float,
+dialog.pack-opening[data-rm="1"] .sway,
+dialog.pack-opening[data-rm="1"] .rim i,
+dialog.pack-opening[data-rm="1"] .sheen,
+dialog.pack-opening[data-rm="1"] .track,
+dialog.pack-opening[data-rm="1"] .runner,
+dialog.pack-opening[data-rm="1"] .orb-wisp,
+dialog.pack-opening[data-rm="1"] .orb-pulse,
+dialog.pack-opening[data-rm="1"] .orb-wait,
+dialog.pack-opening[data-rm="1"] .rays i {
+  animation: none;
+}
+dialog.pack-opening[data-rm="1"] .sheen,
+dialog.pack-opening[data-rm="1"] .track,
+dialog.pack-opening[data-rm="1"] .rays {
+  display: none;
+}
+@keyframes pack-float {
+  0%,
+  100% {
+    transform: translate3d(0, -4px, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+@keyframes pack-sway {
+  0%,
+  100% {
+    transform: perspective(900px) rotateX(1.6deg) rotateY(-3.2deg);
+  }
+  50% {
+    transform: perspective(900px) rotateX(-1.6deg) rotateY(3.2deg);
+  }
+}
+@keyframes pack-rim {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes pack-sheen {
+  0% {
+    transform: translate3d(-170%, 0, 0) skewX(-18deg);
+  }
+  34%,
+  100% {
+    transform: translate3d(330%, 0, 0) skewX(-18deg);
+  }
+}
+@keyframes pack-run {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  62%,
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+@keyframes pack-runfade {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  52% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pack-pulse {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes pack-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+dialog.pack-opening::backdrop {
+  background: #16140f;
+  opacity: 0;
+}
+dialog.pack-opening .bg {
+  opacity: 1;
+}
+dialog.pack-opening .drop,
+dialog.pack-opening .hint,
+dialog.pack-opening .open {
+  opacity: 1;
+}
+dialog.pack-opening .rim {
+  opacity: 0.8;
+}
+dialog.pack-opening .hit {
+  top: 0;
+  bottom: auto;
+  height: 50%;
+}
+dialog.pack-opening .pill {
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+}
+dialog.pack-opening .pill:focus-visible {
+  outline: 2px solid #e9c877;
+  outline-offset: 3px;
+}
+dialog.pack-opening .open[hidden],
+dialog.pack-opening .hint[hidden],
+dialog.pack-opening .wait[hidden] {
+  display: none;
+}
+dialog.pack-opening .scene,
+dialog.pack-opening .orb,
+dialog.pack-opening .pillar,
+dialog.pack-opening .coin-pos,
+dialog.pack-opening .glowset {
+  transform-origin: center;
+}
+dialog.pack-opening .pillar {
+  transform-origin: center bottom;
+}
+dialog.pack-opening .orb {
+  transform-origin: center;
+}
+dialog.pack-opening .coin-pos {
+  top: 37%;
+  translate: 0 -50%;
+}
+dialog.pack-opening .glowset {
+  top: 37%;
+}
+dialog.pack-opening .wait {
+  opacity: 1;
+}
+dialog.pack-opening .hint {
+  z-index: 1;
+}
+dialog.pack-opening .sound,
+dialog.pack-opening .pack-skip {
+  z-index: 2;
+  opacity: 1;
+}
+dialog.pack-opening .open {
+  top: min(calc(var(--top) + var(--ph) + 48px), calc(100% - 54px - env(safe-area-inset-bottom)));
+}
+dialog.pack-opening[data-phase="returning"] .hit {
+  display: block;
+}
+dialog.pack-opening[data-rm="1"]
+  :is(.leak, .mouthline, .spill, .fglow, .amb, .flash, .pillar, .ring) {
+  display: none;
+}
+@media (min-aspect-ratio: 1/1) {
+  dialog.pack-opening .coin-pos,
+  dialog.pack-opening .glowset {
+    top: 41%;
+  }
+}
+.pack-result-handoff {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.pack-result-handoff img {
+  position: fixed;
+  max-width: none;
+  width: auto;
+  height: auto;
+  transform-origin: top left;
+}
+dialog.sheet[data-pack-handoff] .result-img img,
+dialog.sheet[data-pack-handoff] .plate img {
+  visibility: hidden;
+}
+
+dialog.pack-opening[data-phase="wait"] .orb .orb-wait {
+  opacity: 0.7;
+}
+dialog.pack-opening[data-phase="wait"] .orb-wisp {
+  opacity: 0;
+}
+
+dialog.pack-opening:not([data-phase="wait"]) .orb-wait,
+dialog.pack-opening:not([data-phase="reveal"]) .rays i {
+  animation-play-state: paused;
+}

@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-14T18:58:48Z	start	Start the LUS-113 implementation at the public testnet release head	Keep unrelated release and prototype work outside the PR	32ad89480f3c51f34444d8473190231f739abfb9	origin release head matches
+2026-12-14T18:58:48Z	design	Give opening one read-only result promise keyed to the receipt	Keep quote, signature, persistence and recovery in the existing transaction controllers	src/edition/market.ts; src/live-paid.ts	implementation
+2026-12-14T18:58:48Z	verification	Add the isolated physical-device capture route	The paired iPhone is offline and ADB has no connected device on this host	Orca handoff msg_6648dbb27ef8	real-device measurements pending
+2026-12-14T19:15:47Z	verify	Run the submission timing assertion against the release build	Make the old wait-for-result behavior fail before accepting the replacement	e2e/pack-submission.spec.ts	release fails at missing modal after approval
+2026-12-14T19:15:47Z	isolation	Build a separate preview Worker with the assets binding only	Keep wallet and metrics fixtures out of production and prevent real payment	scripts/design-review/wrangler.pack.jsonc	local Workerd binds ASSETS alone

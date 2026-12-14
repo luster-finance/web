@@ -1,5 +1,20 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
+  "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
+  Open: ["開封する", "拆包", "열기"],
+  Skip: ["スキップ", "跳过", "건너뛰기"],
+  "Pack opening sound": ["開封時の音", "拆包音效", "팩 열기 소리"],
+  "Checking your result…": ["結果を確認しています…", "正在确认抽取结果…", "결과를 확인하는 중…"],
+  "Your request is saved. Continue this draw to check the result.": [
+    "抽選リクエストは保存されています。「この抽選を続ける」から結果を確認してください。",
+    "抽取请求已保存。请继续本次抽取以查看结果。",
+    "뽑기 요청이 저장되었습니다. 이 뽑기를 계속하여 결과를 확인하세요.",
+  ],
+  "The draw could not finish.": [
+    "抽選を完了できませんでした。",
+    "抽取未能完成。",
+    "뽑기를 완료하지 못했습니다.",
+  ],
   Filters: ["絞り込み", "筛选", "필터"],
   "Sort & filter": ["並び替え・絞り込み", "排序与筛选", "정렬 및 필터"],
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],

@@ -31,6 +31,13 @@ type Phase =
   | "handoff"
   | "error"
 
+type PreparedPrize = {
+  card: HTMLElement
+  art: () => Promise<HTMLImageElement | null>
+  decoded: Promise<HTMLImageElement | null>
+  tier: PackResult["tier"]
+}
+
 const div = (className: string, ...children: HTMLElement[]) => h("div", { className }, children)
 const ornament = (className: string) => h("i", { className })
 const opacity = (from: number, to: number) => [{ opacity: from }, { opacity: to }]
@@ -211,13 +218,7 @@ export function playOpening(
     tx = 0,
     ty = 0
   let orientation: { beta: number; gamma: number } | undefined
-  let ready:
-    | {
-        card: HTMLElement
-        art: () => Promise<HTMLImageElement | null>
-        tier: PackResult["tier"]
-      }
-    | undefined
+  let ready: PreparedPrize | undefined
   let outcome: "pending" | "confirmed" | "stopped" = "pending"
 
   function setPhase(value: Phase) {
@@ -612,7 +613,7 @@ export function playOpening(
   async function reveal(stage: AbortSignal, rise: Promise<void>) {
     const prize = await getResult(stage)
     if (!prize || stage.aborted) return
-    const { card, art, tier } = prize
+    const { art, tier } = prize
     setPhase("core")
     if (tier) dialog.dataset.tier = tier
     const effect = tiers[tier ?? "common"]
@@ -625,7 +626,7 @@ export function playOpening(
     if (stage.aborted) return
     const image = await art()
     if (stage.aborted) return
-    if (!image) return handoff(card, null, stage)
+    if (!image) return handoff(prize, null, stage)
     setPhase("reveal")
     const source = placeCoin(image)
     if (!reduceMotion() && !suspended) {
@@ -702,7 +703,7 @@ export function playOpening(
         )
     }
     await wait(effect.hold, stage)
-    if (!stage.aborted) await handoff(card, source, stage)
+    if (!stage.aborted) await handoff(prize, source, stage)
   }
 
   function placeCoin(image: HTMLImageElement) {
@@ -713,11 +714,16 @@ export function playOpening(
     return copy
   }
 
-  async function handoff(card: HTMLElement, source: HTMLImageElement | null, stage: AbortSignal) {
+  async function handoff(
+    prize: PreparedPrize,
+    source: HTMLImageElement | null,
+    stage: AbortSignal,
+  ) {
     if (stage.aborted || suspended) {
-      if (!stage.aborted) suspendedResult = () => void handoff(card, source, stage)
+      if (!stage.aborted) suspendedResult = () => void handoff(prize, source, stage)
       return
     }
+    const { card, decoded } = prize
     setPhase("handoff")
     const reduced = reduceMotion()
     if (reduced)
@@ -729,13 +735,14 @@ export function playOpening(
       )
     if (stage.aborted) return
     const before = source?.getBoundingClientRect()
-    if (!source) card.querySelector("img")?.remove()
+    const target = card.querySelector<HTMLImageElement>("img")
+    const artSlot = target?.parentElement
+    if (!source) target?.remove()
     const sheet = show(card)
     if (!sheet) return cleanup()
     const { body: content, dialog: resultDialog } = sheet
     const close = resultDialog.querySelector("button")
-    const target = card.querySelector<HTMLImageElement>("img")
-    const after = target?.getBoundingClientRect()
+    const after = source && target?.getBoundingClientRect()
     const cover = div("pack-result-handoff")
     resultDialog.append(cover)
     cover.inert = true
@@ -803,6 +810,14 @@ export function playOpening(
     if (close) close.disabled = false
     if (sheet.isOpen && !ownerSignal.aborted)
       card.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true })
+    if (!source && target && artSlot) {
+      void decoded.then((image) => {
+        if (image !== target || ownerSignal.aborted || !sheet.isOpen || !content.contains(card))
+          return
+        artSlot.append(image)
+        if (!reduceMotion()) void animate(image, opacity(0, 1), { duration: 200 }, ownerSignal)
+      })
+    }
     cleanup()
   }
 
@@ -811,6 +826,7 @@ export function playOpening(
     advancing = true
     const stage = restart()
     setPhase("skip")
+    delete dialog.dataset.tier
     releasePointer()
     sparks.clear()
     burst.clear()
@@ -823,26 +839,32 @@ export function playOpening(
         stage,
       )
     }
-    await Promise.all([scene, flash, ambient, pillar, glow, coin, orb].map(fade))
-    if (stage.aborted) return
-    if (!ready) {
+    const exit = Promise.all([scene, flash, ambient, pillar, glow, coin, orb].map(fade))
+    const indicator = new AbortController()
+    const pending = AbortSignal.any([stage, indicator.signal])
+    void wait(350, pending).then(() => {
+      if (pending.aborted) return
       orb.style.transform = orbTransform(orbCenter(), 1)
       tinted.style.opacity = "0"
       white.style.opacity = orb.style.opacity = "1"
-    }
-    const prize = await getResult(stage)
+      setPhase("wait")
+    })
+    await prepared
+    const prize = ready
+    const image = await prize?.art()
+    indicator.abort()
+    await exit
     if (!prize || stage.aborted) return
-    setPhase("skip")
-    const image = await prize.art()
+    if (!waiting.hidden) await Promise.all([fade(orb), fade(waiting)])
     if (stage.aborted) return
+    setPhase("skip")
     let source: HTMLImageElement | null = null
     if (image) {
       source = placeCoin(image)
       spin.style.transform = coin.style.transform = "none"
-      void animate(orb, opacity(Number(getComputedStyle(orb).opacity), 0), { duration: 180 }, stage)
       await animate(coin, opacity(0, 1), { duration: reduceMotion() ? 350 : 160 }, stage)
     }
-    await handoff(prize.card, source, stage)
+    await handoff(prize, source, stage)
   }
 
   async function fail() {
@@ -874,19 +896,22 @@ export function playOpening(
     const image = card.querySelector<HTMLImageElement>("img")
     let decodedArt: HTMLImageElement | null = null
     const decoded = image
-      ? Promise.race([
-          image.decode().then(
-            () => {
-              decodedArt = image
-              return image
-            },
-            () => null,
-          ),
-          wait(artDeadlineMs, signal).then(() => null),
-        ])
+      ? image.decode().then(
+          () => {
+            decodedArt = image
+            return image
+          },
+          () => null,
+        )
       : Promise.resolve(null)
+    const bounded = Promise.race([decoded, wait(artDeadlineMs, signal).then(() => null)])
     // Art can finish while the user still has an intact pack on screen.
-    ready = { card, art: () => decoded.then((value) => value ?? decodedArt), tier: value.tier }
+    ready = {
+      card,
+      art: () => bounded.then((value) => value ?? decodedArt),
+      decoded,
+      tier: value.tier,
+    }
   })
 
   open.addEventListener(

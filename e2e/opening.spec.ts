@@ -4,6 +4,7 @@ const review = process.env.DESIGN_REVIEW_URL
 const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
 const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
+const rareArt = /\/(?:images\/coins\/laureate-320|inventory\/v3\/images\/laureate)\.webp(?:\?.*)?$/
 const winners = {
   grail: { serial: 55, image: "nymph" },
   rare: { serial: 15, image: "laureate" },
@@ -383,6 +384,83 @@ test.describe("submitted pack opening", () => {
     const id = await visit(page, "pack-rare")
     await modal(page).getByRole("button", { name: "Skip" }).click()
     await proof(page, id, "rare", false)
+  })
+
+  for (const [action, delay] of [
+    ["Skip", 700],
+    ["Escape", 700],
+    ["Skip", 3000],
+    ["Escape", 3000],
+    ["Skip", 6000],
+    ["Escape", 6000],
+  ] as const) {
+    test(`${action} shows neutral waiting while both Rare art URLs are delayed ${delay}ms`, async ({
+      page,
+    }) => {
+      const resultArt = Promise.withResolvers<void>()
+      await page.route(rareArt, async (route) => {
+        if (route.request().url().includes("/inventory/")) resultArt.resolve()
+        await page.waitForTimeout(delay)
+        await route.continue()
+      })
+      const id = await visit(page, "pack-rare")
+      await resultArt.promise
+      if (action === "Escape") await page.keyboard.press(action)
+      else await modal(page).getByRole("button", { name: action }).click()
+      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…", {
+        timeout: 550,
+      })
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page)).not.toHaveAttribute("data-tier")
+      await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
+      await expect(opening(page).locator(".orb-wait")).toHaveCSS("opacity", "0.7")
+      await proof(page, id, "rare", delay < 4000)
+      if (delay > 4000) {
+        const card = result(page)
+        await expect(card.getByRole("img")).toHaveAttribute("src", /\/laureate\.webp$/)
+        await expect(card.getByText("Receipt", { exact: true }).locator("+ dd a")).toHaveAttribute(
+          "href",
+          new RegExp(`/${id}(?:\\?|$)`),
+        )
+      }
+    })
+  }
+
+  test("Escape waits for the receipt with a static white ring in reduced motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const id = await visit(page, "pack-slow")
+    await page.keyboard.press("Escape")
+    await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
+    await expect(opening(page)).not.toHaveAttribute("data-tier")
+    await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
+    const ring = opening(page).locator(".orb-wait")
+    await expect(ring).toHaveCSS("opacity", "0.7")
+    await expect(ring).toHaveCSS("animation-name", "none")
+    await proof(page, id, "grail")
+  })
+
+  test("Late art cannot reopen a result after switching wallets", async ({ page }) => {
+    const release = Promise.withResolvers<void>()
+    await page.route(rareArt, async (route) => {
+      await release.promise
+      await route.continue()
+    })
+    const id = await visit(page, "pack-rare")
+    try {
+      await page.keyboard.press("Escape")
+      await proof(page, id, "rare", false)
+      await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+      await expect(result(page)).toHaveCount(0)
+      const response = page.waitForResponse((value) => value.url().endsWith("/laureate.webp"))
+      release.resolve()
+      await (await response).finished()
+      await expect(result(page)).toHaveCount(0)
+      await expect(opening(page)).toHaveCount(0)
+    } finally {
+      release.resolve()
+    }
   })
 
   test("changing reduced motion during a slow opening keeps one draw and skips sound", async ({

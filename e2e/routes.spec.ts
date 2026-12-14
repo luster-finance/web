@@ -1140,11 +1140,11 @@ for (const path of ["/", "/?coin=62"]) {
 
 // Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
 // as in Core Web Vitals.
-test("Japanese Gacha stays in place as the mono font and inventory arrive", async ({ page }) => {
+test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
   const fonts = Promise.withResolvers<void>()
   const inventory = Promise.withResolvers<void>()
-  await page.route(/\/fonts\/GeistMono(?:-latin)?\.woff2$/, async (route) => {
+  await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
     await fonts.promise
     await route.continue()
   })
@@ -1175,9 +1175,12 @@ test("Japanese Gacha stays in place as the mono font and inventory arrive", asyn
       }
     }).observe({ type: "layout-shift", buffered: true })
   })
+  const shifts = () => page.evaluate(() => Reflect.get(window, "gachaShifts"))
   const boxes = () =>
     page
-      .locator(".site-header, #content, .gacha-stats, .coin-filters .chip, .odds [data-legend]")
+      .locator(
+        ".site-header, #main-navigation, #content, .gacha-stats, .coin-filters .chip, .odds [data-legend]",
+      )
       .evaluateAll(async (nodes) => {
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -1195,13 +1198,13 @@ test("Japanese Gacha stays in place as the mono font and inventory arrive", asyn
     fonts.resolve()
     await page.evaluate(() => document.fonts.ready)
     const withFont = await boxes()
+    expect(await shifts(), "before inventory arrives").toEqual([])
+    expect(withFont).toEqual(before)
     inventory.resolve()
     await expect(page.locator("#m-left")).toHaveText(/^3\//)
     await expect(page.locator("#m-ev")).toHaveText(/^￥/)
     const withInventory = await boxes()
-    const shifts = await page.evaluate(() => Reflect.get(window, "gachaShifts"))
-    expect(shifts).toEqual([])
-    expect(withFont).toEqual(before)
+    expect(await shifts(), "after inventory arrives").toEqual([])
     expect(withInventory).toEqual(before)
   } finally {
     fonts.resolve()

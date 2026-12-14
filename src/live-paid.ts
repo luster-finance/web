@@ -691,7 +691,7 @@ export function mountLivePaid(
     if (store.intent?.token) tokenId = store.intent.token
     void loadBalance()
     void loadMine()
-    if (store.intent?.sig) await settle(store.intent)
+    if (store.intent?.sig) await resumePaidDraw(store.intent)
     void requote()
   }
 
@@ -739,9 +739,10 @@ export function mountLivePaid(
       new PublicKey(account.address),
       fromHex(intent.requestId),
     )
-    if (!drawn) return false
+    if (!drawn) return null
     if (drawn.owner === drawn.recipient) analyticsReceipt("confirm", "paid_draw", intent.requestId)
-    result = { ...describe(drawn), sig: intent.sig, ticketJpy: intent.ticketJpy }
+    const winner = { ...describe(drawn), sig: intent.sig, ticketJpy: intent.ticketJpy }
+    result = winner
     store.draws[intent.requestId] = {
       sig: intent.sig ?? null,
       serial: drawn.serial,
@@ -757,6 +758,40 @@ export function mountLivePaid(
     void loadBalance()
     void loadMine()
     void checkChain()
+    return winner
+  }
+
+  function packResult(winner: DisplayDraw): PackResult {
+    // V2 verifies a serial and owner. Its receipt and metadata do not specify a rarity.
+    return { tier: null, renderCard: () => resultCard(winner) }
+  }
+
+  function openPack(intent: Intent, result: Promise<PackResult | null>) {
+    const purchaseKey = key
+    const ticket = slots.machine.closest("dialog")
+    const isCurrent = () =>
+      !disposed && purchaseKey === key && slots.machine.isConnected && (!ticket || ticket.open)
+    if (!isCurrent()) return
+    reveal?.close()
+    reveal = presentPackReveal(
+      { id: intent.requestId, result },
+      {
+        isCurrent,
+        onOpeningDone: render,
+        onResultClose: () => {
+          if (isCurrent())
+            slots.machine
+              .querySelector<HTMLButtonElement>(".btn-draw:not(:disabled)")
+              ?.focus({ preventScroll: true })
+        },
+      },
+    )
+  }
+
+  async function resumePaidDraw(intent: Intent) {
+    const winner = await settle(intent)
+    if (!winner) return false
+    openPack(intent, Promise.resolve(packResult(winner)))
     return true
   }
 
@@ -765,7 +800,7 @@ export function mountLivePaid(
       throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
       throw new Error("The wallet account changed. Reload the page.")
-    if (store.intent?.sig && (await settle(store.intent))) return
+    if (store.intent?.sig && (await resumePaidDraw(store.intent))) return
     const t = token()
     if (!t?.devnet) return
     if (store.intent && store.intent.token !== t.id) delete store.intent
@@ -827,14 +862,10 @@ export function mountLivePaid(
     busy = "Waiting for payment and draw to confirm…"
     render()
     const outcome = Promise.withResolvers<PackResult | null>()
-    const purchaseKey = key
-    const ticket = slots.machine.closest("dialog")
-    const isCurrent = () =>
-      !disposed && purchaseKey === key && slots.machine.isConnected && (!ticket || ticket.open)
     const settleSubmitted = async () => {
-      if (!(await settle(intent))) return false
-      const winner = result!
-      outcome.resolve({ tier: null, renderCard: () => resultCard(winner) })
+      const winner = await settle(intent)
+      if (!winner) return false
+      outcome.resolve(packResult(winner))
       return true
     }
     try {
@@ -842,20 +873,7 @@ export function mountLivePaid(
         const submission = connection.sendRawTransaction(out.signedTransaction, {
           preflightCommitment: "confirmed",
         })
-        reveal?.close()
-        reveal = presentPackReveal(
-          { id: intent.requestId, result: outcome.promise },
-          {
-            isCurrent,
-            onOpeningDone: render,
-            onResultClose: () => {
-              if (isCurrent())
-                slots.machine
-                  .querySelector<HTMLButtonElement>(".btn-draw:not(:disabled)")
-                  ?.focus({ preventScroll: true })
-            },
-          },
-        )
+        openPack(intent, outcome.promise)
         await submission
       } catch (error) {
         if (error instanceof SendTransactionError) {

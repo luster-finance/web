@@ -415,7 +415,7 @@ const messages = {
       "티켓은 엔화로 책정되며 CoinGecko 환율로 Solana 토큰을 결제합니다. V2 풀에서 추첨할 때 코인이 발행됩니다.",
     ],
   "All coins drawn": ["抽選終了", "已抽完", "추첨 종료"],
-  "Continue this draw": ["抽選を続ける", "继续抽取", "추첨 계속"],
+  "Continue this draw": ["この抽選を続ける", "继续抽取", "추첨 계속"],
   "Retry the same draw": ["抽選を再開", "重试本次抽取", "추첨 재시도"],
   "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
   "Regular price": ["通常価格", "原价", "정가"],

@@ -137,6 +137,7 @@ export default async function market() {
     started = false,
     reveal: PackReveal | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
+  let reviewContinuation: (() => void) | null = null
   const recentLoad = loads()
   // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
   // payment still confirming never runs beside a second controller writing the same saved request.
@@ -351,18 +352,24 @@ export default async function market() {
       )
     } else if (!s.wallet || !started) button = cta("Draw now", { disabled: true })
     else {
+      const continuation = import.meta.env.MODE === "design-review" ? reviewContinuation : null
       const left = odds?.left ?? null
       const short =
-        balance != null && balance < feeReserve && (!store?.intent || store.intent.requestFailed)
-      const label = store?.intent?.verified
-        ? "Check the index again"
-        : store?.intent?.requestSig && !store.intent.requestFailed
-          ? "Continue this draw"
-          : store?.intent
-            ? "Retry the same draw"
-            : "Draw now"
+        !continuation &&
+        balance != null &&
+        balance < feeReserve &&
+        (!store?.intent || store.intent.requestFailed)
+      const label = continuation
+        ? "Continue this draw"
+        : store?.intent?.verified
+          ? "Check the index again"
+          : store?.intent?.requestSig && !store.intent.requestFailed
+            ? "Continue this draw"
+            : store?.intent
+              ? "Retry the same draw"
+              : "Draw now"
       button =
-        left === 0 && !store?.intent
+        left === 0 && !store?.intent && !continuation
           ? cta("All coins drawn", { disabled: true })
           : short
             ? cta("Draw now", { onclick: openDeposit })
@@ -374,7 +381,7 @@ export default async function market() {
                 {
                   className: "btn btn-primary btn-draw" + (busy ? " loading" : ""),
                   disabled: !!busy,
-                  onclick: run,
+                  onclick: continuation ?? run,
                 },
               )
       if (busy) lines.push(h("p", { className: "sr-only", role: "status" }, busy))
@@ -414,7 +421,7 @@ export default async function market() {
     ) {
       fromCoin = false
       drawAfterLogin = false
-      if (!store?.intent)
+      if (!store?.intent && !(import.meta.env.MODE === "design-review" && reviewContinuation))
         queueMicrotask(() => {
           if (session().wallet?.address === s.wallet?.address && !busy) drawAction()
         })
@@ -425,6 +432,7 @@ export default async function market() {
     const address = s.wallet?.address ?? null
     if (address === wallet) return render()
     wallet = address
+    if (import.meta.env.MODE === "design-review") reviewContinuation = null
     // A finished reveal belongs to the wallet that drew it.
     shown = null
     reveal?.close()
@@ -460,8 +468,8 @@ export default async function market() {
     )
     busy = "Confirm in your wallet…"
     render()
-    // Settling a queued request can ask the existing wallet UI for another signature.
-    const restoreOpening = !beforeBroadcast ? reveal?.suspend() : undefined
+    // Queue settlement and replacement of an expired reservation can both need the wallet UI.
+    const restoreOpening = reveal?.playing ? reveal.suspend() : undefined
     const signedBytes = await signTransaction(
       tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
       payer.toBase58(),
@@ -817,20 +825,22 @@ export default async function market() {
       reveal === opening &&
       session().wallet?.address === owner &&
       location.href.split("#")[0] === page.split("#")[0]
+    const focusDraw = () => {
+      if (isCurrent())
+        machine
+          .querySelector<HTMLButtonElement>("button:not(:disabled)")
+          ?.focus({ preventScroll: true })
+    }
     reveal?.close()
     const opening = presentPackReveal(
       { id, result },
       {
         isCurrent,
-        onOpeningDone: () => {
+        onOpeningDone: (failed) => {
           if (started && isCurrent()) render()
+          if (failed) focusDraw()
         },
-        onResultClose: () => {
-          if (isCurrent())
-            machine
-              .querySelector<HTMLButtonElement>("button:not(:disabled)")
-              ?.focus({ preventScroll: true })
-        },
+        onResultClose: focusDraw,
       },
     )
     reveal = opening
@@ -903,13 +913,28 @@ export default async function market() {
     if (import.meta.env.MODE !== "design-review") return
     const { previewDraw } = await import("../../scripts/design-review/pack")
     const preview = previewDraw(params)
+    const resume = preview.resume
     let directSheet: ReturnType<typeof openSheet> | undefined
     const result = preview.result.then((winner) => {
       busy = null
       if (!winner) {
+        if (resume) {
+          reviewContinuation = () => {
+            if (busy || reveal?.playing) return
+            reviewContinuation = null
+            notice = null
+            beginOpening(
+              preview.id,
+              resume().then((winner) => {
+                phase = "done"
+                return confirmedResult(winner, winner.indexed)
+              }),
+            )
+          }
+        }
         notice = {
           tone: "error",
-          text: preview.unknown
+          text: resume
             ? "Your request is saved. Continue this draw to check the result."
             : "The draw could not finish.",
         }

@@ -34,7 +34,7 @@ async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
   )
 }
 
-async function swipe(page: Page, ratio: number, touch: boolean) {
+async function swipe(page: Page, ratio: number, touch: boolean, onHold?: () => Promise<void>) {
   const hit = opening(page).locator(".hit")
   const rect = (await hit.boundingBox())!
   const x = rect.x + 5
@@ -51,6 +51,7 @@ async function swipe(page: Page, ratio: number, touch: boolean) {
         })
         await page.waitForTimeout(24)
       }
+      await onHold?.()
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     } finally {
       await client.detach()
@@ -60,6 +61,7 @@ async function swipe(page: Page, ratio: number, touch: boolean) {
     await page.mouse.down()
     await page.mouse.move(to, y, { steps: 14 })
     await page.waitForTimeout(100)
+    await onHold?.()
     await page.mouse.up()
   }
 }
@@ -99,12 +101,37 @@ test.describe("submitted pack opening", () => {
     )
     const id = await visit(page, "pack-rare")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await swipe(page, 0.4, isMobile)
+    const open = modal(page).getByRole("button", { name: "Open", exact: true })
+    const hint = opening(page).getByText("Swipe right to open")
+    await swipe(page, 0.4, isMobile, async () => {
+      await expect(open).toBeHidden({ timeout: 1000 })
+      await expect(hint).toBeHidden({ timeout: 1000 })
+    })
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await expect(opening(page).locator(".rest")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
+    await expect(open).toBeVisible()
+    await expect(hint).toBeVisible()
     await expect(result(page)).toHaveCount(0)
     await swipe(page, 0.92, isMobile)
     await proof(page, id, "rare")
+  })
+
+  test("a swipe focuses the result title without outlining it and keeps keyboard focus visible", async ({
+    page,
+    isMobile,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium" && isMobile)
+    await visit(page, "pack-rare")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 0.92, isMobile)
+    const heading = result(page).getByRole("heading")
+    await expect(heading).toBeFocused()
+    await expect(heading).toHaveCSS("outline-style", "none", { timeout: 1000 })
+    await page.keyboard.press("Tab")
+    const summary = result(page).getByText("Proof", { exact: true })
+    await expect(summary).toBeFocused()
+    await expect(summary).toHaveCSS("outline-style", "solid")
   })
 
   for (const key of ["Enter", "Space"] as const) {
@@ -176,8 +203,8 @@ test.describe("submitted pack opening", () => {
     })
     const id = await visit(page, "pack-rare")
     try {
-      await modal(page).getByRole("button", { name: "Skip" }).click()
-      await expect(opening(page)).toHaveAttribute("data-phase", "skip")
+      await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "core")
       await expect(result(page)).toHaveCount(0)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
     } finally {
@@ -185,6 +212,34 @@ test.describe("submitted pack opening", () => {
     }
     await proof(page, id, "rare")
   })
+
+  for (const action of ["Skip", "Escape", "Open"]) {
+    test(`${action} reaches the same Rare result and Proof when only the winning image stalls`, async ({
+      page,
+    }) => {
+      const requested = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      await page.route("**/laureate.webp", async (route) => {
+        requested.resolve()
+        await release.promise
+        await route.abort()
+      })
+      const id = await visit(page, "pack-rare")
+      try {
+        await requested.promise
+        // The image request follows the confirmed outcome. Leave it outstanding past 12 seconds.
+        const held = page.waitForTimeout(12_100)
+        if (action !== "Open") await held
+        if (action === "Escape") await page.keyboard.press(action)
+        else await modal(page).getByRole("button", { name: action, exact: true }).click()
+        await expect(result(page).getByRole("heading")).toBeFocused({ timeout: 7000 })
+        await proof(page, id, "rare", false)
+        await held
+      } finally {
+        release.resolve()
+      }
+    })
+  }
 
   test("broken art falls through to the same Proof", async ({ page }) => {
     await page.route("**/laureate.webp", (route) =>
@@ -227,7 +282,6 @@ test.describe("submitted pack opening", () => {
   for (const [state, afterTear, error] of [
     ["pack-failure", false, "The draw could not finish."],
     ["pack-failure", true, "The draw could not finish."],
-    ["pack-unknown", true, "Your request is saved. Continue this draw to check the result."],
   ] as const) {
     test(`${state} ${afterTear ? "after" : "before"} tear returns to the existing error surface`, async ({
       page,
@@ -241,6 +295,36 @@ test.describe("submitted pack opening", () => {
       await expect(opening(page)).toHaveCount(0)
       await expect(page.getByRole("alert")).toHaveText(error)
       await expect(result(page)).toHaveCount(0)
+    })
+  }
+
+  test("the unconfirmed review continues only the same saved receipt", async ({ page }) => {
+    const id = await visit(page, "pack-unknown")
+    await modal(page).getByRole("button", { name: "Skip" }).click()
+    await expect(opening(page)).toHaveCount(0)
+    await expect(page.getByRole("alert")).toHaveText(
+      "Your request is saved. Continue this draw to check the result.",
+    )
+    await expect(result(page)).toHaveCount(0)
+    const resume = page.locator("#m-action").getByRole("button", { name: "Continue this draw" })
+    await expect(resume).toBeEnabled({ timeout: 1000 })
+    await resume.click()
+    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    await proof(page, id, "grail")
+  })
+
+  for (const input of ["click", "Enter"]) {
+    test(`failure after ${input} restores the draw button in reduced motion`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await visit(page, "pack-failure", "ja")
+      if (input === "Enter") await page.keyboard.press(input)
+      else await opening(page).getByRole("button", { name: "開封する", exact: true }).click()
+      await expect(opening(page).getByRole("status")).toBeVisible()
+      await expect(opening(page)).toHaveCount(0)
+      const draw = page.locator("#m-action").getByRole("button", { name: "今すぐ引く" })
+      await expect(draw).toBeEnabled()
+      await expect(draw).toBeFocused({ timeout: 1500 })
     })
   }
 

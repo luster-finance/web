@@ -80,6 +80,9 @@ export function tween(ms: number, update: (t: number) => void, signal: AbortSign
 }
 
 export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
+  const gold = ["#fff4d6", "#f3e3b5", "#e9c877", "#d2a94f"]
+  const silver = ["#ffffff", "#eef1f6", "#cfd6e0"]
+  type Kind = "spark" | "gold" | "star"
   let ctx: CanvasRenderingContext2D | null = null
   let frame = 0
   let width = 0
@@ -94,7 +97,8 @@ export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
     life: number
     color: string
     size: number
-    star: boolean
+    kind: Kind
+    twinkle: number
   }[] = []
 
   function clear() {
@@ -104,24 +108,52 @@ export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
     ctx?.clearRect(0, 0, width, height)
   }
   function step(now: number) {
-    const dt = clamp((now - previous) / 1000, 0, 0.05)
+    const dt = clamp(now - previous, 0, 50)
     previous = now
     if (!ctx) return
-    ctx.clearRect(0, 0, width, height)
+    const context = ctx
+    context.clearRect(0, 0, width, height)
+    const drag = Math.exp(-dt / 900)
+    const gravity = (0.00042 * Math.min(width, height)) / 400
     active = active.filter((p) => {
       p.age += dt
       if (p.age >= p.life) return false
+      if (p.age < 0) return true
       p.x += p.vx * dt
       p.y += p.vy * dt
-      p.vy += 150 * dt
-      ctx!.globalAlpha = (1 - p.age / p.life) ** 1.5
-      ctx!.fillStyle = p.color
-      if (p.star) {
-        ctx!.fillRect(p.x - p.size / 4, p.y - p.size, p.size / 2, p.size * 2)
-        ctx!.fillRect(p.x - p.size, p.y - p.size / 4, p.size * 2, p.size / 2)
-      } else ctx!.fillRect(p.x, p.y, p.size * 1.8, p.size)
+      const progress = p.age / p.life
+      context.fillStyle = context.strokeStyle = p.color
+      if (p.kind === "spark") {
+        p.vy += 0.00015 * dt
+        context.globalAlpha = (1 - progress) ** 1.5
+        context.fillRect(p.x, p.y, p.size * 1.8, p.size)
+      } else if (p.kind === "star") {
+        const radius = p.size * Math.sin(Math.PI * progress)
+        context.globalAlpha = 0.95
+        context.beginPath()
+        for (let point = 0; point < 8; point++) {
+          const distance = point % 2 ? radius * 0.2 : radius
+          const angle = (point * Math.PI) / 4
+          context.lineTo(p.x + Math.cos(angle) * distance, p.y + Math.sin(angle) * distance)
+        }
+        context.fill()
+      } else {
+        p.vx *= drag
+        p.vy = p.vy * drag + gravity * dt
+        context.globalAlpha =
+          (1 - progress) ** 1.2 * (0.6 + 0.4 * Math.sin(p.twinkle + p.age * 0.02))
+        context.beginPath()
+        context.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+        context.fill()
+        context.lineWidth = p.size * 0.9
+        context.beginPath()
+        context.moveTo(p.x, p.y)
+        context.lineTo(p.x - p.vx * 26, p.y - p.vy * 26)
+        context.stroke()
+      }
       return true
     })
+    context.globalAlpha = 1
     frame = active.length ? requestAnimationFrame(step) : 0
   }
   signal.addEventListener("abort", clear, { once: true })
@@ -133,7 +165,7 @@ export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
       width = w
       height = h
     },
-    emit(x: number, y: number, count: number, kind: "spark" | "gold" | "silver") {
+    emit(x: number, y: number, count: number, kind: Kind, coinSize = 0) {
       if (signal.aborted || !width || !height) return
       if (!ctx) {
         const scale = Math.min(devicePixelRatio || 1, 2)
@@ -143,20 +175,43 @@ export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
         ctx?.setTransform(scale, 0, 0, scale, 0, 0)
       }
       if (!ctx) return
+      ctx.globalCompositeOperation = kind === "spark" ? "source-over" : "lighter"
+      ctx.lineCap = "round"
+      const scale = Math.min(width, height) / 400
       for (let i = 0; i < count; i++) {
+        if (kind === "star") {
+          const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5
+          const distance = coinSize * (0.58 + Math.random() * 0.3)
+          active.push({
+            x: x + Math.cos(angle) * distance,
+            y: y + Math.sin(angle) * distance * 0.92,
+            vx: 0,
+            vy: -0.008,
+            age: -i * 70 - Math.random() * 120,
+            life: 900 + Math.random() * 600,
+            size: 5 + Math.random() * 7,
+            color: silver[Math.floor(Math.random() * silver.length)]!,
+            kind,
+            twinkle: 0,
+          })
+          continue
+        }
         const angle = Math.random() * Math.PI * 2
-        const speed = (kind === "spark" ? 100 : 270) * (0.25 + Math.random())
+        const spark = kind === "spark"
+        const speed = spark
+          ? 0.1 * (0.25 + Math.random())
+          : (0.1 + Math.random() ** 1.6 * 0.8) * scale
         active.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 55,
+          vy: Math.sin(angle) * speed - (spark ? 0.055 : 0.1 * scale),
           age: 0,
-          life: kind === "spark" ? 0.25 + Math.random() * 0.22 : 0.65 + Math.random() * 0.65,
-          color:
-            kind === "silver" ? "#eef1f6" : ["#fff4d6", "#f3e3b5", "#e9c877", "#d2a94f"][i % 4],
-          size: 1 + Math.random() * (kind === "spark" ? 1.7 : 3.6),
-          star: kind === "silver",
+          life: spark ? 250 + Math.random() * 220 : 800 + Math.random() * 1100,
+          size: spark ? 1 + Math.random() * 1.7 : 0.9 + Math.random() * 2.2,
+          color: gold[Math.floor(Math.random() * gold.length)]!,
+          kind,
+          twinkle: spark ? 0 : Math.random() * 6.28,
         })
       }
       if (!frame) {

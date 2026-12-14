@@ -19,7 +19,7 @@ export function presentPackReveal(
     onResultClose,
   }: {
     isCurrent: () => boolean
-    onOpeningDone: () => void
+    onOpeningDone: (failed: boolean) => void
     onResultClose: () => void
   },
 ): PackReveal {
@@ -32,10 +32,10 @@ export function presentPackReveal(
   let refreshPending = false
   let opening: { setSuspended(value: boolean): void } | undefined
 
-  function done() {
+  function done(failed = false) {
     if (!playing) return
     playing = false
-    onOpeningDone()
+    onOpeningDone(failed)
   }
   function close() {
     scope.abort()
@@ -48,7 +48,10 @@ export function presentPackReveal(
   function show(card: HTMLElement) {
     if (signal.aborted || !isCurrent()) return
     const heading = card.querySelector<HTMLElement>("h2, h3")
-    if (heading) heading.tabIndex = -1
+    if (heading) {
+      heading.tabIndex = -1
+      heading.dataset.packResultHeading = ""
+    }
     if (refreshPending) refreshProof(card)
     sheet = openSheet(
       "Your coin",
@@ -86,7 +89,7 @@ export function presentPackReveal(
         }
       },
     )
-    .finally(done)
+    .finally(() => done(!signal.aborted && !result))
 
   function refreshProof(card: HTMLElement) {
     const current = card.querySelector<HTMLDetailsElement>("details.proof")

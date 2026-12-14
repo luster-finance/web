@@ -32,7 +32,7 @@ export function previewDraw(params: URLSearchParams) {
   if (!Object.hasOwn(examples, state))
     return {
       id: sample.receipt,
-      unknown: false,
+      resume: null,
       legacy: true,
       result: new Promise<typeof sample>((resolve) => {
         window.setTimeout(() => resolve(sample), state === "result" ? 0 : 1000)
@@ -69,7 +69,7 @@ export function previewDraw(params: URLSearchParams) {
   }
   return {
     id,
-    unknown,
+    resume: unknown ? () => Promise.resolve(winner) : null,
     legacy: false,
     result: new Promise<typeof winner | null>((resolve) => {
       window.setTimeout(() => resolve(unknown || failed ? null : winner), delay)

@@ -39,12 +39,11 @@ async function swipe(
   ratio: number,
   touch: boolean,
   onHold?: () => Promise<void>,
-  startY?: number,
+  startAt = 0.1,
 ) {
-  const hit = opening(page).locator(".hit")
-  const rect = (await hit.boundingBox())!
-  const x = rect.x + 5
-  const y = startY ?? rect.y + Math.min(rect.height / 2, 30)
+  const rect = (await opening(page).locator(".scene").boundingBox())!
+  const x = rect.x + 8
+  const y = rect.y + rect.height * startAt
   const to = x + rect.width * ratio
   if (touch) {
     const client = await page.context().newCDPSession(page)
@@ -168,8 +167,7 @@ test.describe("submitted pack opening", () => {
     test.skip(isMobile && browserName !== "chromium", "Touch drag uses Chromium's input protocol")
     const id = await visit(page, "pack-common")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    const pack = (await opening(page).locator(".scene").boundingBox())!
-    await swipe(page, 0.94, isMobile, undefined, pack.y + pack.height * 0.75)
+    await swipe(page, 0.94, isMobile, undefined, 0.75)
     await expect(opening(page)).toHaveAttribute("data-phase", /open|core|reveal|handoff/, {
       timeout: 1500,
     })
@@ -339,6 +337,7 @@ test.describe("submitted pack opening", () => {
     await page.keyboard.press("Enter")
     await expect(opening(page)).toHaveAttribute("data-phase", "tear")
     await page.emulateMedia({ reducedMotion: "no-preference" })
+    await page.waitForTimeout(250)
     await page.emulateMedia({ reducedMotion: "reduce" })
     await expect(opening(page)).toHaveAttribute("data-opening-id", id)
     await proof(page, id, "grail")

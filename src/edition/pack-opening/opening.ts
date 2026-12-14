@@ -58,6 +58,9 @@ export function playOpening(
   let suspended = false
   let advancing = false
   let torn = false
+  // Once reduced motion applies to a tear, keep it through that opening.
+  let reduceForOpening = false
+  const reduceMotion = () => reduceForOpening || preference.matches
 
   const bg = div("bg")
   const halo = div("halo")
@@ -157,7 +160,7 @@ export function playOpening(
       dataset: {
         openingId: id,
         phase,
-        rm: preference.matches ? "1" : "0",
+        rm: reduceMotion() ? "1" : "0",
         sway: touch ? "1" : "0",
       },
     },
@@ -220,7 +223,11 @@ export function playOpening(
 
   function setPhase(value: Phase) {
     phase = value
+    if (value === "idle") reduceForOpening = false
+    else if (value === "drag" || value === "tear" || value === "skip")
+      reduceForOpening ||= preference.matches
     dialog.dataset.phase = value
+    dialog.dataset.rm = reduceMotion() ? "1" : "0"
     const opening = value === "enter" || value === "idle"
     if (!opening && document.activeElement === open) dialog.focus({ preventScroll: true })
     hint.hidden = open.hidden = !opening
@@ -290,7 +297,7 @@ export function playOpening(
     `${translate(0, y - orb.offsetWidth / 2)} scale(${scale.toFixed(3)})`
 
   function paintTear(flight = 0) {
-    const reduced = preference.matches
+    const reduced = reduceMotion()
     const hinge = progress * (width + 16)
     const uncut = Math.max(0, hinge - 16)
     const x = clamp(hinge - 8, 0, width)
@@ -322,7 +329,7 @@ export function playOpening(
   }
 
   function vibration(pattern: number | number[]) {
-    if (!preference.matches && !suspended) {
+    if (!reduceMotion() && !suspended) {
       try {
         navigator.vibrate?.(pattern)
       } catch {}
@@ -331,7 +338,7 @@ export function playOpening(
 
   function tear(next: number, speed = 0) {
     progress = clamp(next)
-    if (!preference.matches && !suspended) {
+    if (!reduceMotion() && !suspended) {
       const x = progress * width
       let ticks = 0
       while (tooth < jagged.length && jagged[tooth].x < x) {
@@ -354,7 +361,7 @@ export function playOpening(
     const dt = clamp((now - previous) / 1000, 0, 0.032)
     previous = now
     frame = 0
-    if (preference.matches) {
+    if (reduceMotion()) {
       tilt.style.transform = ""
     } else {
       const follow = 1 - Math.exp(-dt / 0.11)
@@ -369,7 +376,7 @@ export function playOpening(
       tear(pointer.target, pointer.speed)
       if (progress >= 0.985) void commit(false)
     }
-    if (pointer || (!preference.matches && Math.abs(tx - rx) + Math.abs(ty - ry) > 0.04))
+    if (pointer || (!reduceMotion() && Math.abs(tx - rx) + Math.abs(ty - ry) > 0.04))
       frame = requestAnimationFrame(animatePointer)
   }
   function kick() {
@@ -385,7 +392,7 @@ export function playOpening(
     if (hit.hasPointerCapture(pointerId)) hit.releasePointerCapture(pointerId)
   }
   function activate() {
-    if (!preference.matches && !suspended) audio.activate()
+    if (!reduceMotion() && !suspended) audio.activate()
   }
 
   hit.addEventListener(
@@ -456,7 +463,7 @@ export function playOpening(
   document.addEventListener(
     "pointermove",
     (event) => {
-      if (event.pointerType !== "mouse" || preference.matches || phase !== "idle") return
+      if (event.pointerType !== "mouse" || reduceMotion() || phase !== "idle") return
       ty = clamp((event.clientX / dialog.clientWidth - 0.5) * 12, -6, 6)
       tx = clamp((0.5 - event.clientY / dialog.clientHeight) * 12, -6, 6)
       kick()
@@ -466,7 +473,7 @@ export function playOpening(
   window.addEventListener(
     "deviceorientation",
     ({ beta, gamma }) => {
-      if (!touch || preference.matches || beta == null || gamma == null || phase !== "idle") return
+      if (!touch || reduceMotion() || beta == null || gamma == null || phase !== "idle") return
       orientation ??= { beta, gamma }
       dialog.dataset.sway = "0"
       tx = clamp((beta - orientation.beta) * 0.32, -6, 6)
@@ -499,7 +506,7 @@ export function playOpening(
   async function enter() {
     const stage = sequence.signal
     void animate(bg, opacity(0, 1), { duration: 200 }, stage)
-    if (preference.matches) await animate(drop, opacity(0, 1), { duration: 220 }, stage)
+    if (reduceMotion()) await animate(drop, opacity(0, 1), { duration: 220 }, stage)
     else {
       void animate(drop, opacity(0, 1), { delay: 80, duration: 160 }, stage)
       await animate(
@@ -536,7 +543,7 @@ export function playOpening(
     torn = true
     setPhase("open")
     if (outcome === "confirmed") vibration(14)
-    if (preference.matches) await animate(flap, opacity(0.3, 0), { duration: 220 }, stage)
+    if (reduceMotion()) await animate(flap, opacity(0.3, 0), { duration: 220 }, stage)
     else {
       void animate(
         flash,
@@ -558,7 +565,7 @@ export function playOpening(
     if (stage.aborted) return
 
     setPhase("core")
-    const reduced = preference.matches
+    const reduced = reduceMotion()
     const y = orbCenter()
     void animate(
       drop,
@@ -611,7 +618,7 @@ export function playOpening(
     if (tier) dialog.dataset.tier = tier
     const effect = tiers[tier ?? "common"]
     await Promise.all([
-      animate(tinted, opacity(0, 1), { duration: preference.matches ? 200 : 360 }, stage),
+      animate(tinted, opacity(0, 1), { duration: reduceMotion() ? 200 : 360 }, stage),
       animate(white, opacity(1, 0.15), { duration: 360 }, stage),
       rise,
     ])
@@ -622,11 +629,11 @@ export function playOpening(
     if (!image) return handoff(card, null, stage)
     setPhase("reveal")
     const source = placeCoin(image)
-    if (!preference.matches && !suspended) {
+    if (!reduceMotion() && !suspended) {
       audio.reveal(tier ?? "common")
       if (effect.vibration.length) vibration(effect.vibration)
     }
-    if (preference.matches) {
+    if (reduceMotion()) {
       void animate(orb, opacity(1, 0), { duration: 250 }, stage)
       await animate(coin, opacity(0, 1), { duration: 350 }, stage)
     } else {
@@ -713,7 +720,7 @@ export function playOpening(
       return
     }
     setPhase("handoff")
-    const reduced = preference.matches
+    const reduced = reduceMotion()
     if (reduced)
       await animate(
         coin,
@@ -835,7 +842,7 @@ export function playOpening(
       source = placeCoin(image)
       spin.style.transform = coin.style.transform = "none"
       void animate(orb, opacity(Number(getComputedStyle(orb).opacity), 0), { duration: 180 }, stage)
-      await animate(coin, opacity(0, 1), { duration: preference.matches ? 350 : 160 }, stage)
+      await animate(coin, opacity(0, 1), { duration: reduceMotion() ? 350 : 160 }, stage)
     }
     await handoff(prize.card, source, stage)
   }
@@ -948,7 +955,8 @@ export function playOpening(
   preference.addEventListener(
     "change",
     () => {
-      dialog.dataset.rm = preference.matches ? "1" : "0"
+      if (preference.matches && !["enter", "idle"].includes(phase)) reduceForOpening = true
+      dialog.dataset.rm = reduceMotion() ? "1" : "0"
       if (preference.matches) {
         audio.silence()
         try {

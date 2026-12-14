@@ -18,6 +18,8 @@ export function reviewDraw(
     waitingForReceipt = true
     sessionStorage.setItem(pendingKey, location.href)
     status("Sealing your draw in the queue…")
+    // Hold the approved receipt until the reload test reaches the resumed document.
+    if (!sealed && new URLSearchParams(location.search).get("review") === "pending-reload") return
     setTimeout(async () => {
       status(null)
       await open()
@@ -64,7 +66,7 @@ export function startReview(actions: Actions) {
       return
   }
   if (state === "approval" || state === "sealed") actions.draw(state === "sealed")
-  if (state === "opening") void actions.open()
+  if (state === "opening" || state === "opening-alt") void actions.open()
   if (state === "result") actions.result()
   if (state === "deposit" || state === "arrival") {
     openDeposit()

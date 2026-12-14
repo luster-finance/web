@@ -69,6 +69,7 @@ import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
 import { pullItem, resultCard } from "./machine.ts"
+import { presentPackReveal, type PackReveal } from "./pack-reveal"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -107,6 +108,7 @@ const activeDraws = new Map<string, Promise<void>>()
 
 export default async function market(signal: AbortSignal) {
   const machine = slot("m-action"),
+    stage = slot("m-stage"),
     evBox = slot("m-ev"),
     leftBox = slot("m-left"),
     recentBox = slot("m-recent"),
@@ -145,7 +147,7 @@ export default async function market(signal: AbortSignal) {
     phase = "idle",
     wallet: string | null = null,
     started = false,
-    resultSheet: Sheet | null = null,
+    reveal: PackReveal | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
   const recentLoad = loads()
   // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
@@ -189,7 +191,7 @@ export default async function market(signal: AbortSignal) {
       disposePaid?.()
       coinSheet?.close()
       paySheet?.close()
-      resultSheet?.close()
+      reveal?.close()
     },
     { once: true },
   )
@@ -445,6 +447,7 @@ export default async function market(signal: AbortSignal) {
       )
     if (store?.intent?.requestSig)
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
+    if (reveal?.playing) button.disabled = true
     stickyButton.disabled = button.disabled
     stickyButton.replaceChildren(...[...button.childNodes].map((node) => node.cloneNode(true)))
     // A balance or inventory read can finish between pointer-down and pointer-up.
@@ -478,7 +481,8 @@ export default async function market(signal: AbortSignal) {
     wallet = address
     // A finished reveal belongs to the wallet that drew it.
     shown = null
-    resultSheet?.close()
+    reveal?.close()
+    reveal = null
     if (!busy) {
       phase = "idle"
       notice = null
@@ -562,7 +566,7 @@ export default async function market(signal: AbortSignal) {
   }
 
   async function run() {
-    if (busy || signal.aborted) return
+    if (busy || reveal?.playing || signal.aborted) return
     if (import.meta.env.MODE === "design-review") return reviewRun()
     notice = null
     const s = session()
@@ -787,7 +791,7 @@ export default async function market(signal: AbortSignal) {
       keep()
       if (here()) {
         phase = "done"
-        renderResult(verified, { pending: true })
+        showConfirmedDraw(verified, { pending: true })
       }
       // Ownership and ORAO prove the result now. The index only enriches its proof.
       // The pool count is read again first, so the proof never pairs the transfer with a stale count.
@@ -804,7 +808,7 @@ export default async function market(signal: AbortSignal) {
             } catch {}
             saved.indexedSlot = indexed.slot
           }
-          if (here() && shown?.v.receipt === verified.receipt) renderResult(verified, indexed)
+          if (here() && shown?.v.receipt === verified.receipt) showConfirmedDraw(verified, indexed)
         }
       })
     } catch (error) {
@@ -868,64 +872,43 @@ export default async function market(signal: AbortSignal) {
     return null
   }
 
-  // The result opens once per draw as a sheet. Later calls (the index check) update it only while it is open.
-  function openResult() {
-    if (!shown) return
-    const card = resultCard(shown.v, shown.indexed, snapshot?.counts.inEscrow ?? null, () => {
-      resultSheet?.close()
-      render()
-      drawAction()
-    })
-    if (resultSheet?.isOpen && resultSheet.body.querySelector(".result-card")) {
-      const proof = card.querySelector<HTMLDetailsElement>("details.proof")
-      if (proof && resultSheet.body.querySelector("details.proof[open]")) proof.open = true
-      resultSheet.body.replaceChildren(card)
-    } else {
-      resultSheet?.close()
-      resultSheet = openSheet("Your coin", card)
-    }
-  }
-  function renderResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]) {
-    const first = shown?.v.receipt !== v.receipt
-    shown = { v, indexed }
-    if (!first) {
-      if (resultSheet?.isOpen && !resultSheet.body.querySelector("video")) openResult()
+  // The saved draw is ready here. Media controls only when its existing card and Proof appear.
+  function showConfirmedDraw(
+    v: DrawResult,
+    indexed: Parameters<typeof resultCard>[1],
+    opening = true,
+  ) {
+    if (!machine.isConnected) return
+    if (shown?.v.receipt === v.receipt) {
+      shown.v = v
+      shown.indexed = indexed
+      reveal?.refresh()
       return
     }
-    resultSheet?.close()
-    resultSheet = null
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      openResult()
-      return
-    }
-    const video = h("video", {
-      className: "opening-video",
-      muted: true,
-      playsInline: true,
-      defaultMuted: true,
-      preload: "auto",
-      src: matchMedia("(max-width: 767px)").matches
-        ? "/gacha/opening-9x16.mp4"
-        : "/gacha/opening-4x5.mp4",
+    const confirmed = { v, indexed }
+    const originPage = location.href
+    const owner = session().wallet?.address
+    shown = confirmed
+    reveal?.close()
+    reveal = presentPackReveal({
+      opening,
+      stage,
+      isCurrent: () => machine.isConnected && shown === confirmed,
+      onOpeningDone: () => {
+        if (started && shown === confirmed) render()
+      },
+      onResultClose: () => {
+        if (location.href !== originPage || session().wallet?.address !== owner) return
+        machine.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
+      },
+      renderCard: () =>
+        resultCard(confirmed.v, confirmed.indexed, snapshot?.counts.inEscrow ?? null, () => {
+          reveal?.close()
+          render()
+          drawAction()
+        }),
     })
-    const sheet = openSheet("Open your pack", [
-      video,
-      h(
-        "button",
-        { type: "button", className: "btn btn-secondary", onclick: () => finish() },
-        "Show result",
-      ),
-    ])
-    resultSheet = sheet
-    const finish = () => {
-      if (sheet.isOpen && shown?.v.receipt === v.receipt) openResult()
-    }
-    video.onended = finish
-    video.onerror = finish
-    void video.play().catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === "NotAllowedError") video.controls = true
-      else finish()
-    })
+    if (started && reveal.playing) render()
   }
 
   if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
@@ -952,7 +935,7 @@ export default async function market(signal: AbortSignal) {
         ),
       ),
     )
-    if (beat === "reveal") renderResult(recordedDraw, recordedDraw.indexed)
+    if (beat === "reveal") showConfirmedDraw(recordedDraw, recordedDraw.indexed)
     return
   }
   // The design-review build walks approval and the queue with the same button states as a real draw.
@@ -970,19 +953,16 @@ export default async function market(signal: AbortSignal) {
   }
   async function reviewResult(opening: boolean) {
     if (import.meta.env.MODE !== "design-review") return
-    const { sample } = await import("../../scripts/design-review/data")
-    if (store && key && !store.draws.some((entry) => entry.receipt === sample.receipt)) {
-      store.draws.unshift({ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot })
+    const { sample, alternateSample } = await import("../../scripts/design-review/data")
+    const winner = params.get("review") === "opening-alt" ? alternateSample : sample
+    if (store && key && !store.draws.some((entry) => entry.receipt === winner.receipt)) {
+      store.draws.unshift({ ...winner, at: Date.now(), indexedSlot: winner.indexed.slot })
       localStorage.setItem(key, JSON.stringify(store))
     }
     phase = "done"
     notice = null
     shown = null
-    if (opening) renderResult(sample, sample.indexed)
-    else {
-      shown = { v: sample, indexed: sample.indexed }
-      openResult()
-    }
+    showConfirmedDraw(winner, winner.indexed, opening)
     render()
   }
   started = true

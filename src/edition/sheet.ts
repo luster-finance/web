@@ -118,11 +118,12 @@ export function openSheet(
   content: Child,
   onClose?: () => void,
   opener?: HTMLElement,
+  entrance: "sheet" | "media" = "sheet",
 ): Sheet {
   const body = h("div", { className: "sheet-body" }, content)
   const dialog = h(
     "dialog",
-    { className: "sheet", ariaLabel: label },
+    { className: "sheet", ariaLabel: label, "data-sheet-entrance": entrance },
     h(
       "button",
       {

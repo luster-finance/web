@@ -35,3 +35,5 @@
 ブラウザ例外の初期化と送信前のフィルタは `src/instrumentation-client.ts` と `src/client-errors/`、React で捕捉した例外は `src/app/global-error.tsx` が扱う。受信側は `src/app/api/client-errors/route.ts` と `worker/client-errors.ts`。ビルド・登録・調査は [TECHNOLOGY.md](TECHNOLOGY.md#ブラウザ例外の調査) を参照。
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
+
+[`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名・受領確認は Market の抽選処理が行う。

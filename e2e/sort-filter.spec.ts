@@ -75,18 +75,27 @@ test("slow Market entry skips motion but a native history restore reuses the fas
   try {
     await routePage.addInitScript(() => {
       window.addEventListener("pagehide", () => {
-        document.documentElement.dataset.routeMotion = "pending"
+        delete document.documentElement.dataset.nativeMotion
       })
       window.addEventListener("pageshow", (event) => {
         document.documentElement.dataset.historyRestored = String(event.persisted)
       })
       window.addEventListener("pagereveal", (event) => {
-        const data = document.documentElement.dataset
-        data.routeMotion = "missing"
-        void event.viewTransition?.ready.then(
-          () => (data.routeMotion = "ready"),
-          () => (data.routeMotion = "skipped"),
-        )
+        const sample = () => {
+          const animating = document
+            .getAnimations()
+            .some(
+              ({ effect }) =>
+                effect instanceof KeyframeEffect &&
+                effect.pseudoElement?.startsWith("::view-transition"),
+            )
+          const data = document.documentElement.dataset
+          data.nativeMotion = animating ? "animated" : "none"
+          data.nativeScroll = String(scrollY)
+        }
+        const nextFrame = () => requestAnimationFrame(sample)
+        if (event.viewTransition) void event.viewTransition.ready.then(sample, nextFrame)
+        else nextFrame()
       })
     })
     const html = routePage.locator("html")
@@ -100,27 +109,36 @@ test("slow Market entry skips motion but a native history restore reuses the fas
     await recordedRoute(routePage, "Market", "document")
     await routePage.waitForURL("**/market?lang=en")
     await expect(html).toHaveAttribute("data-history-restored", "false")
-    await expect(html).toHaveAttribute("data-route-motion", "skipped")
+    await expect(html).toHaveAttribute("data-native-motion", "none")
+    const market = routePage.getByRole("heading", { name: "Market", exact: true })
+    await expect(market).toBeVisible()
     const original = await timing()
     expect(original.response).toBeGreaterThan(700)
     expect(server.marketRequests()).toBe(1)
+    const scroll = await routePage.evaluate(() => {
+      scrollTo(0, 240)
+      return scrollY
+    })
+    expect(scroll).toBeGreaterThan(0)
 
     await recordedRoute(routePage, "Profile", "document")
     await routePage.waitForURL("**/profile?lang=en")
-    await expect(html).toHaveAttribute("data-route-motion", "ready")
+    await expect(routePage.getByRole("heading", { name: "Profile", exact: true })).toBeVisible()
     await routePage.evaluate(() => history.back())
     await routePage.waitForURL("**/market?lang=en", { waitUntil: "commit" })
     await expect(html).toHaveAttribute("data-history-restored", String(restores))
+    await expect(market).toBeVisible()
     const returned = await timing()
     expect(returned.response).toBeGreaterThan(700)
     if (restores) {
       expect(returned).toEqual(original)
       expect(server.marketRequests()).toBe(1)
-      await expect(html).toHaveAttribute("data-route-motion", "ready", { timeout: 3_000 })
+      await expect(html).toHaveAttribute("data-native-motion", "animated", { timeout: 3_000 })
+      await expect(html).toHaveAttribute("data-native-scroll", String(scroll))
     } else {
       expect(returned.started).toBeGreaterThan(original.started)
       expect(server.marketRequests()).toBe(2)
-      await expect(html).toHaveAttribute("data-route-motion", "skipped")
+      await expect(html).toHaveAttribute("data-native-motion", "none")
     }
   } finally {
     await context?.close()

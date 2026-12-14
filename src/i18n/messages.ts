@@ -351,6 +351,16 @@ const messages = {
   ],
   "No payment was made": ["支払いは行われていません", "未发生付款", "결제되지 않았습니다"],
   "The quote expired.": ["見積もりの期限が切れました。", "报价已过期。", "견적이 만료되었습니다."],
+  "The payment was too small.": [
+    "支払額が不足しています。",
+    "付款金额不足。",
+    "결제 금액이 부족합니다.",
+  ],
+  "Your balance is too low, so no payment or draw happened.": [
+    "残高が不足しています。支払いも抽選も行われていません。",
+    "余额不足，未付款也未抽取。",
+    "잔액이 부족하여 결제와 추첨이 진행되지 않았습니다.",
+  ],
   "You cancelled the signature. No payment was made.": [
     "署名をキャンセルしました。支払いはありません。",
     "你取消了签名，未发生付款。",

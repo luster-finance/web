@@ -34,21 +34,17 @@ const [{ Connection, PublicKey, SendTransactionError, Transaction }, bs58, paid]
     import("./contracts/coin-nft.ts"),
   ])
 
-// draw_paid errors (IDL codes 6000-6013) in words a buyer can act on. Nothing is charged when they fail.
+// Buyer-actionable draw_paid errors (IDL codes 6000-6013).
 const paidErrors: Record<number, string> = {
-  6000: "The paid stock is sold out. ",
-  6012: "The quote expired. ",
-  6013: "The payment was too small. ",
-  6005: "The quote signer does not match the registered one. ",
-  6010: "The recipient does not match the registered one. ",
+  6000: "The paid stock is sold out.",
+  6012: "The quote expired.",
+  6013: "The payment was too small.",
 }
-export function paidErrorText(error: unknown) {
-  const text = [errorDetails(error).message, ...errorDetails(error).logs].join("\n")
-  const code = Number(
-    text.match(/custom program error: 0x([0-9a-f]+)/i)?.[1]
-      ? parseInt(text.match(/custom program error: 0x([0-9a-f]+)/i)![1], 16)
-      : text.match(/"Custom":\s*(\d+)/)?.[1],
-  )
+function paidErrorText(error: unknown) {
+  const details = errorDetails(error)
+  const text = [details.message, ...details.logs].join("\n")
+  const hex = text.match(/custom program error: 0x([0-9a-f]+)/i)?.[1]
+  const code = hex ? parseInt(hex, 16) : Number(text.match(/"Custom":\s*(\d+)/)?.[1])
   return paidErrors[code] ?? null
 }
 
@@ -90,6 +86,8 @@ export function mountLivePaid(
   const reviewPaymentFailure =
     import.meta.env.MODE === "design-review" &&
     new URLSearchParams(location.search).get("review") === "payment-error"
+      ? (new URLSearchParams(location.search).get("failure") ?? "generic")
+      : null
   const chain = `solana:${cluster}` as const
   const connection = new Connection(config.rpc, {
     commitment: "confirmed",
@@ -388,7 +386,11 @@ export function mountLivePaid(
   function controls() {
     const box = h("div", { className: "controls" })
     if (reviewPaymentFailure) {
-      box.append(action("Simulate payment", pay, "btn btn-primary"))
+      box.append(
+        reviewPaymentFailure === "unconfirmed"
+          ? action("Check payment status", recoverPayment, "btn btn-primary")
+          : action("Simulate payment", pay, "btn btn-primary"),
+      )
       return box
     }
     const t = token()
@@ -459,12 +461,15 @@ export function mountLivePaid(
           `Not enough ${t.symbol} (you hold ${formatUnits(balance, t.decimals)} ${t.symbol}). `,
         ),
       )
-    const label = store.intent?.sig
-      ? "Check payment status"
-      : `Pay ${offer.display.amountText} ${t.symbol} and draw`
-    box.append(action(label, pay, "btn btn-primary btn-draw", lacking))
-    if (store.intent?.sig)
-      box.append(ext(explorer(cluster, "tx", store.intent.sig), "View the sent transaction"))
+    if (store.intent?.sig) {
+      box.append(
+        action("Check payment status", recoverPayment, "btn btn-primary btn-draw"),
+        ext(explorer(cluster, "tx", store.intent.sig), "View the sent transaction"),
+      )
+    } else {
+      const label = `Pay ${offer.display.amountText} ${t.symbol} and draw`
+      box.append(action(label, pay, "btn btn-primary btn-draw", lacking))
+    }
     return box
   }
 
@@ -667,25 +672,22 @@ export function mountLivePaid(
       try {
         await run()
       } catch (error) {
-        const kind = classifyNftError(error)
-        const uncertain = !!store?.intent?.sig
-        const text = uncertain
-          ? "Check payment status"
-          : paidErrorText(error)
-            ? paidErrorText(error) + "No payment was made."
-            : kind === "rejected"
+        if (disposed) return
+        if (run === recoverPayment || (run === pay && store?.intent?.sig)) {
+          showOperationFailure("unconfirmed")
+        } else {
+          const kind = classifyNftError(error)
+          const text =
+            kind === "rejected"
               ? "You cancelled the signature. No payment was made."
               : kind === "noFunds"
                 ? "Your balance is too low, so no payment or draw happened."
                 : run === pay
-                  ? "Check your payment details."
+                  ? paidErrorText(error)
                   : "Could not finish."
-        notice = { tone: "warn", text }
-        if (!disposed && run === pay && kind !== "rejected")
-          showOperationFailure(
-            uncertain ? "unconfirmed" : "payment",
-            uncertain || kind === "noFunds" ? undefined : () => void attempt(),
-          )
+          if (text) notice = { tone: "warn", text }
+          else showOperationFailure("payment", () => void attempt())
+        }
       } finally {
         busy = false
         render()
@@ -745,13 +747,16 @@ export function mountLivePaid(
         const {
           value: [seen],
         } = await connection.getSignatureStatuses([sig])
-        if (seen?.err || ["confirmed", "finalized"].includes(seen?.confirmationStatus ?? ""))
+        if (seen?.confirmationStatus === "confirmed" || seen?.confirmationStatus === "finalized")
           return seen
         if ((await connection.getBlockHeight("confirmed")) > lastValidBlockHeight) {
           const {
             value: [late],
           } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
-          return late?.confirmationStatus ? late : null
+          return late?.confirmationStatus === "confirmed" ||
+            late?.confirmationStatus === "finalized"
+            ? late
+            : null
         }
       } catch {}
       await new Promise((resolve) => setTimeout(resolve, delay))
@@ -786,25 +791,38 @@ export function mountLivePaid(
     return true
   }
 
-  async function pay() {
-    if (reviewPaymentFailure) throw new Error("Isolated payment failure")
+  async function recoverPayment() {
+    if (reviewPaymentFailure) throw new Error("Isolated payment result unavailable")
+    const previous = store.intent
+    if (!previous?.sig) return
+    await checkPaymentWallet()
+    if (await settle(previous)) return
+    if (previous.lastValidBlockHeight === undefined) throw new Error("Payment result unavailable")
+    const seen = await waitFor({
+      sig: previous.sig,
+      lastValidBlockHeight: previous.lastValidBlockHeight,
+    })
+    if (await settle(previous)) return
+    if (!seen?.err) throw new Error("Payment result unavailable")
+    delete previous.sig
+    remember()
+    if (!disposed) showOperationFailure("payment", undefined, true)
+  }
+
+  async function checkPaymentWallet() {
     if ((await connection.getGenesisHash()) !== config.genesisHash)
       throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
       throw new Error("The wallet account changed. Reload the page.")
-    const previous = store.intent
-    if (previous?.sig) {
-      if (await settle(previous)) return
-      if (previous.lastValidBlockHeight === undefined) throw new Error("Payment result unavailable")
-      const seen = await waitFor({
-        sig: previous.sig,
-        lastValidBlockHeight: previous.lastValidBlockHeight,
-      })
-      if (await settle(previous)) return
-      if (!seen?.err) throw new Error("Payment result unavailable")
-      delete previous.sig
-      remember()
-    }
+  }
+
+  async function pay() {
+    if (reviewPaymentFailure)
+      throw new Error(
+        reviewPaymentFailure === "balance" ? "insufficient funds" : "Isolated payment failure",
+      )
+    if (store.intent?.sig) throw new Error("Payment result unavailable")
+    await checkPaymentWallet()
     const t = token()
     if (!t?.devnet) return
     if (store.intent && store.intent.token !== t.id) delete store.intent
@@ -825,11 +843,8 @@ export function mountLivePaid(
       buyer: account.address,
       requestId: intent.requestId,
     })
-    if (!signed.payable) {
-      offer = signed
-      throw new Error("You cannot pay with this token right now.")
-    }
     offer = signed
+    if (!signed.payable) return
     const fields = checkQuote(signed, t)
     const buyer = new PublicKey(account.address)
     const quoteBytes = fromB64(signed.quote.bytes)
@@ -870,7 +885,10 @@ export function mountLivePaid(
         preflightCommitment: "confirmed",
       })
     } catch (error) {
-      if (error instanceof SendTransactionError) {
+      if (
+        error instanceof SendTransactionError &&
+        error.transactionError.message.startsWith("Transaction simulation failed:")
+      ) {
         if (await settle(intent)) return
         delete intent.sig
         remember()
@@ -882,11 +900,7 @@ export function mountLivePaid(
     if (!seen?.err) throw new Error("Payment result unavailable")
     delete intent.sig
     remember()
-    notice = {
-      tone: "warn",
-      text: "No payment was made.",
-    }
-    if (!disposed) showOperationFailure("payment", undefined, true)
+    throw new Error("Payment failed")
   }
 
   const onWallets = () => {

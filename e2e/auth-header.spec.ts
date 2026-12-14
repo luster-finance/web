@@ -123,9 +123,40 @@ for (const lang of ["en", "ja"] as const) {
     await sheet.getByRole("button", { name: "Simulate payment" }).click()
     await failure("Payment didn’t go through.", "支払いを完了できませんでした")
     await expect(sheet.locator(".operation-toast")).toBeVisible()
+    await expect(sheet.locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
+    await retry.click()
+    await failure("Payment didn’t go through.", "支払いを完了できませんでした")
+    await expect(toast).toHaveCount(1)
+    await expect(sheet.locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
     await close.focus()
     await page.keyboard.press("Enter")
     await expect(toast).toHaveCount(0)
+
+    await page.goto(
+      new URL(`/?pay=1&review=payment-error&failure=balance&lang=${lang}`, review).href,
+    )
+    await sheet.getByRole("button", { name: "Simulate payment" }).click()
+    await expect(sheet.locator(".wallet-status")).toHaveText(
+      lang === "en"
+        ? "Your balance is too low, so no payment or draw happened."
+        : "残高が不足しています。支払いも抽選も行われていません。",
+    )
+    await expect(toast).toHaveCount(0)
+
+    await page.goto(
+      new URL(`/?pay=1&review=payment-error&failure=unconfirmed&lang=${lang}`, review).href,
+    )
+    const check = sheet.getByRole("button", {
+      name: lang === "en" ? "Check payment status" : "支払い状況を確認",
+    })
+    await check.click()
+    await failure(
+      "We couldn’t confirm the result. Check Profile.",
+      "結果を確認できませんでした。マイページで確認してください",
+    )
+    await expect(retry).toHaveCount(0)
+    await expect(check).toBeEnabled()
+    await expect(sheet.locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
 
     await visit(page, "draw-error", lang)
     const draw = page.locator("#m-action button")

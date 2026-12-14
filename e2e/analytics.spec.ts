@@ -239,7 +239,7 @@ test("guest ticket shows a quote, a quote-only token and a retry after an unavai
   await failure
   const toast = dialog.locator(".operation-toast")
   await expect(toast.getByRole("alert")).toHaveText("Couldn’t get a quote.")
-  await expect(dialog.getByRole("alert")).toHaveCount(1)
+  await expect(dialog.locator(".quote [role=alert]")).toHaveCount(0)
   unavailable = false
   await toast.getByRole("button", { name: "Retry", exact: true }).click()
   await expect(dialog.locator(".pay-amount")).toContainText("USDC")

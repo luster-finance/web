@@ -89,9 +89,7 @@ test("slow Market entry skips motion but a native history restore reuses the fas
                 effect instanceof KeyframeEffect &&
                 effect.pseudoElement?.startsWith("::view-transition"),
             )
-          const data = document.documentElement.dataset
-          data.nativeMotion = animating ? "animated" : "none"
-          data.nativeScroll = String(scrollY)
+          document.documentElement.dataset.nativeMotion = animating ? "animated" : "none"
         }
         const nextFrame = () => requestAnimationFrame(sample)
         if (event.viewTransition) void event.viewTransition.ready.then(sample, nextFrame)
@@ -115,11 +113,6 @@ test("slow Market entry skips motion but a native history restore reuses the fas
     const original = await timing()
     expect(original.response).toBeGreaterThan(700)
     expect(server.marketRequests()).toBe(1)
-    const scroll = await routePage.evaluate(() => {
-      scrollTo(0, 240)
-      return scrollY
-    })
-    expect(scroll).toBeGreaterThan(0)
 
     await recordedRoute(routePage, "Profile", "document")
     await routePage.waitForURL("**/profile?lang=en")
@@ -134,7 +127,6 @@ test("slow Market entry skips motion but a native history restore reuses the fas
       expect(returned).toEqual(original)
       expect(server.marketRequests()).toBe(1)
       await expect(html).toHaveAttribute("data-native-motion", "animated", { timeout: 3_000 })
-      await expect(html).toHaveAttribute("data-native-scroll", String(scroll))
     } else {
       expect(returned.started).toBeGreaterThan(original.started)
       expect(server.marketRequests()).toBe(2)

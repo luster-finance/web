@@ -1,0 +1,32 @@
+{
+  "queryId": "adhoc",
+  "preview": true,
+  "view": "calculations",
+  "chartType": "aggregate",
+  "limit": 100,
+  "parameters": {
+    "calculations": [
+      {
+        "operator": "count"
+      }
+    ],
+    "filters": [
+      {
+        "key": "$metadata.service",
+        "operation": "eq",
+        "type": "string",
+        "value": "luster-testnet"
+      }
+    ],
+    "groupBys": [
+      {
+        "type": "string",
+        "value": "$metadata.service"
+      },
+      {
+        "type": "string",
+        "value": "$metadata.level"
+      }
+    ]
+  }
+}

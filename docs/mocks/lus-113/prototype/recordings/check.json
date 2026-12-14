@@ -1,216 +1,462 @@
 {
   "results": [
     {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "motion setting turned on while waiting for a slow draw: same draw",
+      "ok": true,
+      "note": "wait / draw 1 → result / draw 1"
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "motion setting turned on while idle, then tap: same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "motion setting turned on during the entrance: same draw, pack lands",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "motion setting turned on mid-swipe: same draw, still in hand",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "motion setting turned on mid-opening: fades to the same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "delay and tear switches do not restart the draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "before opening, Tab never reaches the hidden result",
+      "ok": true,
+      "note": "open → sound → skip → Grail → Rare → Scarce → Common → ランダム → delay → restart → tearMode → lang"
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "four Tabs and Enter before opening (the review's steps)",
+      "ok": true,
+      "note": "the fourth Tab lands on the visible \"Grail\" chip"
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "during the opening, Open and the result take no focus",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "webkit",
+      "profile": "pc",
+      "check": "Draw again works only once the result card is shown",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "motion setting turned on while waiting for a slow draw: same draw",
+      "ok": true,
+      "note": "wait / draw 1 → result / draw 1"
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "motion setting turned on while idle, then tap: same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "motion setting turned on during the entrance: same draw, pack lands",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "motion setting turned on mid-swipe: same draw, still in hand",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "motion setting turned on mid-opening: fades to the same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "delay and tear switches do not restart the draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "before opening, Tab never reaches the hidden result",
+      "ok": true,
+      "note": "open → sound → skip → Grail → Rare → Scarce → Common → ランダム → delay → restart → tearMode → lang"
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "four Tabs and Enter before opening (the review's steps)",
+      "ok": true,
+      "note": "the fourth Tab lands on the visible \"Grail\" chip"
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "during the opening, Open and the result take no focus",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "sp",
+      "check": "Draw again works only once the result card is shown",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
       "profile": "sp",
       "check": "swipe to 40 % and let go: the strip springs back",
       "ok": true,
       "note": "p 0.40 → 0, 13 ticks"
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "swipe to 90 %: it opens",
       "ok": true,
       "note": "39 ticks, 14 vibration calls, audio running"
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "slow release at 60 %: springs back",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "fast flick let go before 85 %: it opens",
       "ok": true,
-      "note": "let go at 70 % moving 1.6 px/ms"
+      "note": "let go at 59 % moving 1.6 px/ms"
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "a drag that starts on the lower half does not tear",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "tap the pack: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "Open button: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "Enter: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "Space: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "Esc while idle: straight to the result, same draw",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "Skip during the opening: same draw",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "Draw again: a new draw starts",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "reduced motion: swipe opens, no particles, sound or vibration",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "reduced motion: tap opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "slow result: white light and a waiting line, then the tier",
       "ok": true,
-      "note": "the tier colour appeared 3054 ms after the release"
+      "note": "the tier colour appeared 3031 ms after the release"
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "slow result: Esc waits for the same draw",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "?tear=clip: 40 % springs back, 90 % opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "sp",
       "check": "no scroll, and touch-action: none only on the pack",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "motion setting turned on while waiting for a slow draw: same draw",
+      "ok": true,
+      "note": "wait / draw 1 → result / draw 1"
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "motion setting turned on while idle, then tap: same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "motion setting turned on during the entrance: same draw, pack lands",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "motion setting turned on mid-swipe: same draw, still in hand",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "motion setting turned on mid-opening: fades to the same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "delay and tear switches do not restart the draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "before opening, Tab never reaches the hidden result",
+      "ok": true,
+      "note": "open → sound → skip → Grail → Rare → Scarce → Common → ランダム → delay → restart → tearMode → lang"
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "four Tabs and Enter before opening (the review's steps)",
+      "ok": true,
+      "note": "the fourth Tab lands on the visible \"Grail\" chip"
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "during the opening, Open and the result take no focus",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
+      "profile": "pc",
+      "check": "Draw again works only once the result card is shown",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "engine": "chromium",
       "profile": "pc",
       "check": "swipe to 40 % and let go: the strip springs back",
       "ok": true,
       "note": "p 0.40 → 0, 13 ticks"
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "swipe to 90 %: it opens",
       "ok": true,
       "note": "39 ticks, 14 vibration calls, audio running"
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "slow release at 60 %: springs back",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "fast flick let go before 85 %: it opens",
       "ok": true,
-      "note": "let go at 60 % moving 1.6 px/ms"
+      "note": "let go at 57 % moving 1.6 px/ms"
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "a drag that starts on the lower half does not tear",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "tap the pack: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "Open button: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "Enter: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "Space: it opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "Esc while idle: straight to the result, same draw",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "Skip during the opening: same draw",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "Draw again: a new draw starts",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "reduced motion: swipe opens, no particles, sound or vibration",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "reduced motion: tap opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "slow result: white light and a waiting line, then the tier",
       "ok": true,
       "note": "the tier colour appeared 3019 ms after the release"
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "slow result: Esc waits for the same draw",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "?tear=clip: 40 % springs back, 90 % opens",
       "ok": true,
       "note": ""
     },
     {
+      "engine": "chromium",
       "profile": "pc",
       "check": "no scroll, and touch-action: none only on the pack",
       "ok": true,
@@ -219,7 +465,43 @@
   ],
   "timing": {
     "sp clip cpu/1": {
-      "frames": 281,
+      "frames": 285,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 13,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp clip cpu/4": {
+      "frames": 290,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over16_7": 18,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp clip cpu/20": {
+      "frames": 257,
+      "medianMs": 16.7,
+      "p95Ms": 33.4,
+      "maxMs": 50,
+      "over16_7": 62,
+      "missed": 54,
+      "missedTwoInARow": 2
+    },
+    "sp transform cpu/1": {
+      "frames": 286,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 9,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp transform cpu/4": {
+      "frames": 285,
       "medianMs": 16.7,
       "p95Ms": 16.7,
       "maxMs": 16.8,
@@ -227,79 +509,16 @@
       "missed": 0,
       "missedTwoInARow": 0
     },
-    "sp clip cpu/4": {
-      "frames": 291,
-      "medianMs": 16.7,
-      "p95Ms": 16.8,
-      "maxMs": 16.8,
-      "over16_7": 19,
-      "missed": 0,
-      "missedTwoInARow": 0
-    },
-    "sp clip cpu/20": {
-      "frames": 235,
-      "medianMs": 16.7,
-      "p95Ms": 33.4,
-      "maxMs": 50.1,
-      "over16_7": 78,
-      "missed": 72,
-      "missedTwoInARow": 5
-    },
-    "sp transform cpu/1": {
-      "frames": 281,
-      "medianMs": 16.7,
-      "p95Ms": 16.7,
-      "maxMs": 16.8,
-      "over16_7": 13,
-      "missed": 0,
-      "missedTwoInARow": 0
-    },
-    "sp transform cpu/4": {
-      "frames": 291,
-      "medianMs": 16.7,
-      "p95Ms": 16.7,
-      "maxMs": 16.8,
-      "over16_7": 13,
-      "missed": 0,
-      "missedTwoInARow": 0
-    },
     "sp transform cpu/20": {
-      "frames": 294,
+      "frames": 288,
       "medianMs": 16.7,
       "p95Ms": 16.8,
-      "maxMs": 33.3,
-      "over16_7": 16,
-      "missed": 3,
+      "maxMs": 33.5,
+      "over16_7": 29,
+      "missed": 12,
       "missedTwoInARow": 0
     },
     "pc clip cpu/1": {
-      "frames": 297,
-      "medianMs": 16.7,
-      "p95Ms": 16.8,
-      "maxMs": 16.8,
-      "over16_7": 15,
-      "missed": 0,
-      "missedTwoInARow": 0
-    },
-    "pc clip cpu/4": {
-      "frames": 304,
-      "medianMs": 16.7,
-      "p95Ms": 16.7,
-      "maxMs": 16.8,
-      "over16_7": 11,
-      "missed": 0,
-      "missedTwoInARow": 0
-    },
-    "pc clip cpu/20": {
-      "frames": 236,
-      "medianMs": 16.7,
-      "p95Ms": 33.4,
-      "maxMs": 83.3,
-      "over16_7": 78,
-      "missed": 69,
-      "missedTwoInARow": 5
-    },
-    "pc transform cpu/1": {
       "frames": 299,
       "medianMs": 16.7,
       "p95Ms": 16.7,
@@ -308,8 +527,8 @@
       "missed": 0,
       "missedTwoInARow": 0
     },
-    "pc transform cpu/4": {
-      "frames": 297,
+    "pc clip cpu/4": {
+      "frames": 301,
       "medianMs": 16.7,
       "p95Ms": 16.8,
       "maxMs": 16.8,
@@ -317,13 +536,40 @@
       "missed": 0,
       "missedTwoInARow": 0
     },
-    "pc transform cpu/20": {
-      "frames": 288,
+    "pc clip cpu/20": {
+      "frames": 256,
+      "medianMs": 16.7,
+      "p95Ms": 33.4,
+      "maxMs": 50,
+      "over16_7": 63,
+      "missed": 52,
+      "missedTwoInARow": 4
+    },
+    "pc transform cpu/1": {
+      "frames": 300,
       "medianMs": 16.7,
       "p95Ms": 16.7,
-      "maxMs": 66.7,
-      "over16_7": 13,
-      "missed": 6,
+      "maxMs": 16.8,
+      "over16_7": 10,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "pc transform cpu/4": {
+      "frames": 298,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 12,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "pc transform cpu/20": {
+      "frames": 299,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 50.1,
+      "over16_7": 22,
+      "missed": 4,
       "missedTwoInARow": 3
     }
   }

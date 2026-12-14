@@ -2,11 +2,11 @@ import { writeFileSync } from "node:fs"
 
 // Drives the prototype the way the task lists it and prints one line per check.
 // Run from the repository root: bun run docs/mocks/lus-113/prototype/scripts/check.ts
-import { chromium, type Browser, type BrowserContextOptions } from "@playwright/test"
+import { chromium, webkit, type Browser, type BrowserContextOptions } from "@playwright/test"
 
 import { frameStats, openPrototype, root, type Profile, type Session } from "./drive.ts"
 
-const results: { profile: Profile; check: string; ok: boolean; note: string }[] = []
+const results: { engine: string; profile: Profile; check: string; ok: boolean; note: string }[] = []
 let errorCount = 0
 let externalRequests = 0
 
@@ -37,16 +37,259 @@ async function check(
     ok = false
     note += ` console errors: ${JSON.stringify(session.errors)} requests: ${JSON.stringify(external)}`
   }
-  results.push({ profile, check: name, ok, note })
-  console.log(`${ok ? "PASS" : "FAIL"} ${profile} ${name}${note ? " — " + note : ""}`)
+  const engine = browser.browserType().name()
+  results.push({ engine, profile, check: name, ok, note })
+  console.log(`${ok ? "PASS" : "FAIL"} ${engine} ${profile} ${name}${note ? " — " + note : ""}`)
   await session.close()
 }
 const expect = (condition: boolean, message: string) => {
   if (!condition) throw new Error(message)
 }
 
+// One draw per opening. These are the two paths that used to swap it for a new one
+// (review of 90c1780), plus their neighbours.
+const drawIds = async (s: Session) => (await s.state()).drawId
+const focusOrder = (s: Session) =>
+  s.page.evaluate(async () => {
+    // Tab through the whole page once and describe every stop.
+    const stops: { id: string; inResult: boolean; opacity: number }[] = []
+    const seen = new Set<Element>()
+    for (let i = 0; i < 30; i++) {
+      const before = document.activeElement
+      await (window as unknown as { __tab: () => Promise<void> }).__tab()
+      const node = document.activeElement
+      if (!node || node === before || node === document.body || seen.has(node)) break
+      seen.add(node)
+      let opacity = 1
+      for (let up: Element | null = node; up; up = up.parentElement)
+        opacity *= Number(getComputedStyle(up).opacity)
+      stops.push({
+        id: node.id || node.textContent!.trim(),
+        inResult: !!node.closest("#result"),
+        opacity,
+      })
+    }
+    return stops
+  })
+async function keepsTheDraw(browser: Browser, profile: Profile) {
+  const tab = async (s: Session) => {
+    await s.page.exposeFunction("__tab", () => s.page.keyboard.press("Tab"))
+  }
+  await check(
+    browser,
+    profile,
+    "motion setting turned on while waiting for a slow draw: same draw",
+    "delay=1",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.page.keyboard.press("Escape")
+      await s.until("wait", 2000)
+      await s.page.emulateMedia({ reducedMotion: "reduce" })
+      await s.page.waitForTimeout(300)
+      const waiting = await s.state()
+      expect(
+        waiting.phase === "wait" && waiting.drawId === first,
+        `${waiting.phase} / draw ${waiting.drawId}`,
+      )
+      expect(waiting.reducedMotion, "the page did not pick up the setting")
+      await s.page.emulateMedia({ reducedMotion: "no-preference" })
+      await s.page.waitForTimeout(3400)
+      const end = await s.state()
+      expect(
+        end.phase === "result" && end.drawId === first && end.tier !== null,
+        `${end.phase} / draw ${end.drawId}`,
+      )
+      return `wait / draw ${first} → result / draw ${end.drawId}`
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "motion setting turned on while idle, then tap: same draw",
+    "",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.page.emulateMedia({ reducedMotion: "reduce" })
+      await s.page.waitForTimeout(200)
+      const idle = await s.state()
+      expect(idle.phase === "idle" && idle.drawId === first, `${idle.phase} / draw ${idle.drawId}`)
+      await s.tap()
+      await s.until("result")
+      expect((await drawIds(s)) === first, "the draw changed")
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "motion setting turned on during the entrance: same draw, pack lands",
+    "",
+    async (s) => {
+      await s.page.locator("#restart").click()
+      const first = await drawIds(s)
+      await s.page.emulateMedia({ reducedMotion: "reduce" })
+      await s.until("idle", 2000)
+      expect((await drawIds(s)) === first, "the draw changed")
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "motion setting turned on mid-swipe: same draw, still in hand",
+    "",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.drag(0, 0.5, 300)
+      await s.page.emulateMedia({ reducedMotion: "reduce" })
+      await s.page.waitForTimeout(200)
+      const held = await s.state()
+      expect(held.phase === "drag" && held.drawId === first, `${held.phase} / draw ${held.drawId}`)
+      await s.move(0.9, 300)
+      await s.release()
+      await s.until("result")
+      expect((await drawIds(s)) === first, "the draw changed")
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "motion setting turned on mid-opening: fades to the same draw",
+    "delay=1",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.tap()
+      await s.until("open", 4000)
+      await s.page.emulateMedia({ reducedMotion: "reduce" })
+      await s.until("wait", 2000)
+      await s.until("result", 6000)
+      const end = await s.state()
+      expect(
+        end.drawId === first && end.particles === 0,
+        `draw ${end.drawId}, ${end.particles} particles`,
+      )
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "delay and tear switches do not restart the draw",
+    "",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.page.locator("#tearMode").click()
+      await s.page.locator("#delay").check()
+      const after = await s.state()
+      expect(
+        after.drawId === first && after.phase === "idle" && after.tear === "clip",
+        `draw ${after.drawId}`,
+      )
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "before opening, Tab never reaches the hidden result",
+    "",
+    async (s) => {
+      const first = await drawIds(s)
+      await tab(s)
+      const stops = await focusOrder(s)
+      const hidden = stops.filter((stop) => stop.inResult || stop.opacity < 0.9)
+      expect(stops.length >= 4 && hidden.length === 0, `hidden stops: ${JSON.stringify(hidden)}`)
+      expect(
+        stops
+          .slice(0, 3)
+          .map((stop) => stop.id)
+          .join() === "open,sound,skip",
+        JSON.stringify(stops.slice(0, 4)),
+      )
+      // The review's path: four Tabs, then Enter. The fourth stop is now a visible tier chip.
+      expect(stops[3]!.id !== "again", "the fourth Tab still lands on Draw again")
+      // A script cannot focus or press it either.
+      const forced = await s.page.evaluate(() => {
+        const again = document.getElementById("again") as HTMLButtonElement
+        again.focus()
+        const focused = document.activeElement === again
+        again.click()
+        again.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+        return focused
+      })
+      expect(!forced, "Draw again took focus")
+      await s.page.waitForTimeout(100)
+      expect((await drawIds(s)) === first, "the draw changed")
+      return stops.map((stop) => stop.id).join(" → ")
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "four Tabs and Enter before opening (the review's steps)",
+    "tier=common",
+    async (s) => {
+      for (let i = 0; i < 3; i++) await s.page.keyboard.press("Tab")
+      const third = await s.page.evaluate(() => document.activeElement?.id)
+      await s.page.keyboard.press("Tab")
+      const fourth = await s.page.evaluate(() => ({
+        id: document.activeElement?.id,
+        label: document.activeElement?.textContent?.trim(),
+        inResult: !!document.activeElement?.closest("#result"),
+      }))
+      expect(third === "skip" && !fourth.inResult && fourth.id !== "again", JSON.stringify(fourth))
+      return `the fourth Tab lands on the visible "${fourth.label}" chip`
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "during the opening, Open and the result take no focus",
+    "delay=1",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.tap()
+      await s.until("wait")
+      await tab(s)
+      const stops = await focusOrder(s)
+      const wrong = stops.filter(
+        (stop) => stop.inResult || stop.id === "open" || stop.opacity < 0.9,
+      )
+      expect(wrong.length === 0 && stops[0]!.id === "sound", JSON.stringify(stops.slice(0, 3)))
+      expect((await drawIds(s)) === first, "the draw changed")
+    },
+  )
+  await check(
+    browser,
+    profile,
+    "Draw again works only once the result card is shown",
+    "",
+    async (s) => {
+      const first = await drawIds(s)
+      await s.page.keyboard.press("Escape")
+      await s.until("result", 2000)
+      // The card is still fading in: a click does nothing yet.
+      await s.page.evaluate(() => (document.getElementById("again") as HTMLButtonElement).click())
+      expect((await drawIds(s)) === first, "a click during the fade-in started a new draw")
+      await s.page.waitForFunction(
+        () => !(document.getElementById("again") as HTMLButtonElement).disabled,
+      )
+      await s.page.locator("#again").focus()
+      await s.page.keyboard.press("Enter")
+      await s.until("idle")
+      const second = await s.state()
+      expect(second.drawId === first! + 1, `draw ${second.drawId}`)
+      const again = await s.page.evaluate(() => {
+        const button = document.getElementById("again") as HTMLButtonElement
+        return button.disabled && (document.getElementById("result") as HTMLElement).inert
+      })
+      expect(again, "the result is not inert again in the new session")
+    },
+  )
+}
+
 const browser = await chromium.launch()
+const safari = await webkit.launch()
+await keepsTheDraw(safari, "pc")
+await safari.close()
 for (const profile of ["sp", "pc"] as const) {
+  await keepsTheDraw(browser, profile)
   await check(
     browser,
     profile,

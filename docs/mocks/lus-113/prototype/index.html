@@ -835,21 +835,16 @@
         background: #fff;
         color: var(--ink);
       }
-      .stage:not([data-phase="idle"]) .open,
-      .stage[data-phase="boot"] .skip,
-      .stage[data-phase="result"] .skip {
-        pointer-events: none;
-      }
       .result {
         left: 50%;
         top: var(--res-top, 50%);
         width: min(calc(var(--sw) - 32px), 360px);
         transform: translateX(-50%);
         color: var(--ink);
-        pointer-events: none;
       }
-      .stage[data-phase="result"] .result {
-        pointer-events: auto;
+      /* For browsers without the inert attribute. */
+      [inert] {
+        pointer-events: none;
       }
       .card,
       .cta {
@@ -1097,7 +1092,7 @@
 
       <p class="hint" id="hint" data-t="hint"></p>
       <p class="wait" id="wait" role="status" data-t="wait"></p>
-      <button class="pill ghost open" id="open" type="button" data-t="open"></button>
+      <button class="pill ghost open" id="open" type="button" data-t="open" inert></button>
       <button class="pill ghost sound" id="sound" type="button" aria-pressed="true">
         <svg class="on" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" />
@@ -1113,7 +1108,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M13 6l6 6-6 6" /></svg>
       </button>
 
-      <section class="result" id="result" aria-live="polite">
+      <section class="result" id="result" aria-live="polite" inert>
         <div class="card" id="card">
           <div class="tier"><i class="dot"></i><span id="rTier"></span></div>
           <h2 id="rName"></h2>
@@ -1123,7 +1118,7 @@
             <dd id="rValue"></dd>
           </dl>
         </div>
-        <button class="pill cta" id="again" type="button" data-t="again"></button>
+        <button class="pill cta" id="again" type="button" data-t="again" disabled></button>
       </section>
 
       <div class="proto" id="proto">
@@ -1389,6 +1384,7 @@
           "open",
           "sound",
           "skip",
+          "result",
           "card",
           "again",
           "rTier",
@@ -1423,6 +1419,7 @@
           draw: null,
           drawSeq: 0,
           skipping: false,
+          resultShown: false,
           relayout: false,
           // tear
           p: 0,
@@ -2335,7 +2332,16 @@
         function setPhase(phase) {
           S.phase = phase
           stage.dataset.phase = phase
+          gate()
           kick()
+        }
+        // Only the controls a stage can use take focus or clicks. The result card and its
+        // "Draw again" stay inert and disabled until the card is fully on screen.
+        function gate() {
+          el.open.inert = S.phase !== "idle"
+          el.skip.inert = S.phase === "boot" || S.phase === "result"
+          el.result.inert = !S.resultShown
+          el.again.disabled = !S.resultShown
         }
         const stale = (gen) => gen !== S.gen || S.skipping
         function newSession() {
@@ -2347,6 +2353,7 @@
           endPointer()
           Object.assign(S, {
             skipping: false,
+            resultShown: false,
             p: 0,
             pv: 0,
             maxP: 0,
@@ -2391,7 +2398,7 @@
             tween(160, (t) => (V.dropO = t))
             tween(1, () => sfx.thud(), 150)
             tween(420, (t) => (V.rim = t < 0.4 ? t / 0.4 : 1 - 0.2 * ((t - 0.4) / 0.6)), 150)
-            tween(300, (t) => (V.ui = t), 320)
+            tween(240, (t) => (V.ui = t), 240) // done before the Open button takes focus
             await tween(520, (t) => {
               const s = spring(t)
               V.dropY = -64 * (1 - s)
@@ -2589,13 +2596,16 @@
             V.coinY = V.glowY = L.resCy
             V.coinS = 0.62
             stage.dataset.light = "1"
-            tween(300, (t) => {
+            await tween(300, (t) => {
               V.cream = t
               V.coinO = t
               V.res = V.cta = t
               V.skip = 1 - t
               V.halo = lerp(from.halo, 0.25, t)
             })
+            if (gen !== S.gen) return
+            S.resultShown = true
+            gate()
             return
           }
           tween(400, (t) => {
@@ -2610,7 +2620,10 @@
             if (t >= 0.5) stage.dataset.light = "1"
           })
           tween(320, (t) => (V.res = outCubic(t)), 140)
-          tween(320, (t) => (V.cta = outCubic(t)), 220)
+          await tween(320, (t) => (V.cta = outCubic(t)), 220)
+          if (gen !== S.gen) return
+          S.resultShown = true
+          gate()
         }
 
         // Skip and Esc move the show forward to the result. They never start a new draw.
@@ -2795,6 +2808,7 @@
         })
         el.skip.addEventListener("click", skip)
         el.again.addEventListener("click", () => {
+          if (!S.resultShown) return
           audioStart()
           newSession()
         })
@@ -2844,27 +2858,57 @@
           applyText()
           newSession()
         })
+        // Settings change how the show looks or how the next draw behaves. They never replace
+        // the draw in progress; only the tier chips and "Draw again" start a new one.
         el.delay.addEventListener("change", () => {
           S.delay = el.delay.checked
           setQuery("delay", S.delay ? "1" : "0")
-          newSession()
         })
         el.tearMode.addEventListener("click", () => {
           S.tear = S.tear === "clip" ? "transform" : "clip"
           setQuery("tear", S.tear)
           layout()
-          newSession()
+          kick()
         })
         el.lang.addEventListener("click", () => {
           S.lang = S.lang === "ja" ? "en" : "ja"
           setQuery("lang", S.lang)
           applyText()
         })
+        // The OS motion setting can change mid-show. It changes the presentation only: the draw
+        // and its promise stay, and the show ends on the same result.
+        function setMotion(reduce) {
+          if (S.rm === reduce) return
+          S.rm = reduce
+          stage.dataset.rm = reduce ? "1" : "0"
+          if (reduce) {
+            SP.list.length = 0
+            FX.list.length = 0
+            S.shake = 0
+            sfx.hum(false)
+            if (S.phase === "enter") {
+              // Land the pack at once.
+              tweens.clear()
+              Object.assign(V, {
+                bg: 1,
+                top: 1,
+                dropY: 0,
+                dropS: 1,
+                dropR: 0,
+                dropO: 1,
+                rim: 0.8,
+                ui: 1,
+              })
+              setPhase("idle")
+            } else if (["tear", "open", "core", "reveal"].includes(S.phase)) {
+              // Mid-show: fade straight to the result of this draw.
+              skip()
+            }
+          }
+          kick()
+        }
         motion.addEventListener("change", () => {
-          if (qs.has("motion")) return
-          S.rm = motion.matches
-          stage.dataset.rm = S.rm ? "1" : "0"
-          newSession()
+          if (!qs.has("motion")) setMotion(motion.matches)
         })
 
         // Read by the Playwright checks. Nothing in the page depends on it.

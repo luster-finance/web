@@ -1,5 +1,7 @@
 # LUS-113 waiting and late winning art
 
+[Latest fixed version and Linux CI follow-up](ci-recovery.md)
+
 The fixed, non-signing Worker is version `41b6a636-4cc4-4d38-bd57-3f645e04abb4`, tagged with app source `1a3760384db9d6e8aa0d5a3d55bdcc96f2c3a460`. Cloudflare lists only an `ASSETS` binding. The owner’s earlier measurement URL still returns HTTP 200. [Fixed review index](https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/design-review) · [Design feedback](https://github.com/luster-finance/web/pull/57#issuecomment-7712438220) · [Owner’s measurement](https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja)
 
 | Scenario     | Fixed preview                                                                                                         |

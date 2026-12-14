@@ -61,6 +61,7 @@
     "@vitejs/plugin-rsc": "0.5.39",
     "@wallet-standard/base": "1.1.1",
     "lefthook": "2.2.2",
+    "oxc-transform-react": "0.156.0",
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2006",

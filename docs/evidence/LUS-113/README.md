@@ -1,5 +1,7 @@
 # LUS-113 pack opening
 
+[Classic scrollbar and handoff follow-up](handoff-review.md)
+
 [Review follow-up and current fixed preview](review-followup.md)
 
 [Isolated review index](https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/design-review) · [Browser log](browser.json) · [Decision log](decisions.tsv)

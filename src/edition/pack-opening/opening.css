@@ -1,3 +1,7 @@
+html:has(dialog.pack-opening:modal) {
+  scrollbar-gutter: auto;
+}
+
 dialog.pack-opening {
   --ar: 1.6078; /* pack height / width inside pack.webp (701 / 436) */
   --sw: 100vw;

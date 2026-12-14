@@ -851,6 +851,8 @@ export function playOpening(
     const pending = AbortSignal.any([stage, indicator.signal])
     void wait(350, pending).then(() => {
       if (pending.aborted) return
+      // The outgoing fade may still be running when the waiting light takes over.
+      for (const animation of orb.getAnimations()) animation.cancel()
       orb.style.transform = orbTransform(orbCenter(), 1)
       tinted.style.opacity = "0"
       white.style.opacity = orb.style.opacity = "1"

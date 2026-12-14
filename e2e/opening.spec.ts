@@ -14,9 +14,17 @@ const winners = {
 type Winner = keyof typeof winners
 
 async function visit(page: Page, state = "pack-grail", lang = "en") {
-  await page.goto(new URL(`/?review=${state}&lang=${lang}`, review).href)
+  await page.goto(new URL(`/?review=${state}&lang=${lang}`, review).href, {
+    waitUntil: "domcontentloaded",
+  })
   await expect(opening(page)).toBeVisible()
   return (await opening(page).getAttribute("data-opening-id"))!
+}
+
+async function pauseClockBeforeNavigation(page: Page) {
+  const time = Date.now()
+  await page.clock.install({ time })
+  await page.clock.pauseAt(time + 60_000)
 }
 
 async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
@@ -275,17 +283,32 @@ test.describe("submitted pack opening", () => {
     await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toBeFocused()
     await page.keyboard.press("Tab")
     await expect(modal(page).getByRole("button", { name: "Pack opening sound" })).toBeFocused()
-    const fillsViewport = await opening(page).evaluate((dialog) => {
-      const bounds = dialog.getBoundingClientRect()
-      return (
-        bounds.top === 0 &&
-        bounds.left === 0 &&
-        Math.abs(bounds.width - innerWidth) <= 1 &&
-        Math.abs(bounds.height - innerHeight) <= 1 &&
-        dialog.matches(":modal")
-      )
+    const viewport = await opening(page).evaluate((dialog) => {
+      const { x, y, width, height } = dialog.getBoundingClientRect()
+      return {
+        bounds: { x, y, width, height },
+        size: { width: innerWidth, height: innerHeight },
+        modal: dialog.matches(":modal"),
+        coversEdge: dialog.contains(document.elementFromPoint(innerWidth - 1, innerHeight - 1)),
+        scroll: [scrollX, scrollY],
+        scrollHeight: document.documentElement.scrollHeight,
+      }
     })
-    expect(fillsViewport).toBe(true)
+    expect(viewport).toMatchObject({
+      bounds: { x: 0, y: 0, ...viewport.size },
+      modal: true,
+      coversEdge: true,
+    })
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.size.height)
+    await page.mouse.move(viewport.size.width / 2, viewport.size.height / 2)
+    await page.mouse.wheel(0, 500)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => resolve([scrollX, scrollY]))),
+        ),
+      )
+      .toEqual(viewport.scroll)
   })
 
   test("uses the real card only after the slow winning image decodes", async ({ page }) => {
@@ -394,41 +417,70 @@ test.describe("submitted pack opening", () => {
     ["Skip", 6000],
     ["Escape", 6000],
   ] as const) {
-    test(`${action} shows neutral waiting while both Rare art URLs are delayed ${delay}ms`, async ({
+    test(`${action} keeps the same Rare draw with both art URLs held for ${delay}ms`, async ({
       page,
     }) => {
+      await pauseClockBeforeNavigation(page)
       const resultArt = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
       const requested = new Set<string>()
       await page.route(rareArt, async (route) => {
         const path = new URL(route.request().url()).pathname
         requested.add(path)
         if (path.startsWith("/inventory/")) resultArt.resolve()
-        await page.waitForTimeout(delay)
+        await release.promise
         await route.continue()
       })
       const id = await visit(page, "pack-rare")
-      await resultArt.promise
-      if (action === "Escape") await page.keyboard.press(action)
-      else await modal(page).getByRole("button", { name: action }).click()
-      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…", {
-        timeout: 550,
-      })
-      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
-      await expect(opening(page)).not.toHaveAttribute("data-tier")
-      await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
-      await expect(opening(page).locator(".orb-wait")).toHaveCSS("opacity", "0.7")
-      await proof(page, id, "rare", delay < 4000)
-      expect([...requested].sort()).toEqual([
-        "/images/coins/laureate-320.webp",
-        "/inventory/v3/images/laureate.webp",
-      ])
-      if (delay > 4000) {
-        const card = result(page)
-        await expect(card.getByRole("img")).toHaveAttribute("src", /\/laureate\.webp$/)
-        await expect(card.getByText("Receipt", { exact: true }).locator("+ dd a")).toHaveAttribute(
-          "href",
-          new RegExp(`/${id}(?:\\?|$)`),
-        )
+      try {
+        // The fixture confirms at 1000 ms. The detached winning image starts its decode budget then.
+        await page.clock.runFor(1000)
+        await resultArt.promise
+        expect([...requested].sort()).toEqual([
+          "/images/coins/laureate-320.webp",
+          "/inventory/v3/images/laureate.webp",
+        ])
+        // Start the 700 ms case after the image has been held for 500 ms, leaving 200 ms after input.
+        if (delay === 700) await page.clock.runFor(500)
+        if (action === "Escape") await page.keyboard.press(action)
+        else await modal(page).getByRole("button", { name: action }).click()
+        await expect(opening(page)).toHaveAttribute("data-phase", "skip")
+        const status = opening(page).getByRole("status")
+        if (delay === 700) {
+          await page.clock.runFor(200)
+          await expect(status).toHaveCount(0)
+          release.resolve()
+          await proof(page, id, "rare")
+        } else {
+          await page.clock.runFor(349)
+          await expect(status).toHaveCount(0)
+          await page.clock.runFor(1)
+          await expect(status).toHaveText("Checking your result…")
+          await expect(opening(page)).not.toHaveAttribute("data-tier")
+          await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "1")
+          await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
+          await expect(opening(page).locator(".orb-wait")).toHaveCSS("opacity", "0.7")
+          if (delay === 3000) {
+            await page.clock.runFor(delay - 350)
+            release.resolve()
+            await proof(page, id, "rare")
+          } else {
+            await page.clock.runFor(3999 - 350)
+            await expect(status).toBeVisible()
+            await expect(result(page)).toHaveCount(0)
+            await page.clock.runFor(1)
+            await proof(page, id, "rare", false)
+            await page.clock.runFor(delay - 4000)
+            release.resolve()
+            const card = result(page)
+            await expect(card.getByRole("img")).toHaveAttribute("src", /\/laureate\.webp$/)
+            await expect(
+              card.getByText("Receipt", { exact: true }).locator("+ dd a"),
+            ).toHaveAttribute("href", new RegExp(`/${id}(?:\\?|$)`))
+          }
+        }
+      } finally {
+        release.resolve()
       }
       await page.unrouteAll({ behavior: "wait" })
     })
@@ -519,15 +571,22 @@ test.describe("submitted pack opening", () => {
     test(`${state} ${afterTear ? "after" : "before"} tear returns to the existing error surface`, async ({
       page,
     }) => {
+      if (afterTear) await pauseClockBeforeNavigation(page)
       await visit(page, state)
       if (afterTear) {
         await modal(page).getByRole("button", { name: "Open", exact: true }).click()
-        await expect(modal(page).getByRole("status")).toBeVisible()
+        await page.clock.runFor(1700)
+        await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
       }
       await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
+      if (afterTear) await page.clock.runFor(4500 - 1700)
       await expect(opening(page)).toHaveCount(0)
       await expect(page.getByRole("alert")).toHaveText(error)
       await expect(result(page)).toHaveCount(0)
+      if (afterTear) {
+        await page.clock.runFor(20)
+        await expect(page.locator("#m-action button")).toBeFocused()
+      }
     })
   }
 

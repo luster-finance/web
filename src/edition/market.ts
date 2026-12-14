@@ -837,14 +837,18 @@ export default async function market() {
     if (started) render()
   }
 
-  function confirmedResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]): PackResult {
+  function confirmedResult(
+    v: DrawResult,
+    indexed: Parameters<typeof resultCard>[1],
+    dismiss = () => reveal?.close(),
+  ): PackResult {
     const confirmed = { v, indexed }
     shown = confirmed
     return {
       tier: prizeOf(v.serial).tier,
       renderCard: () =>
         resultCard(confirmed.v, confirmed.indexed, snapshot?.counts.inEscrow ?? null, () => {
-          reveal?.close()
+          dismiss()
           render()
           drawAction()
         }),
@@ -895,10 +899,11 @@ export default async function market() {
     )
   }
 
-  async function reviewResult() {
+  async function reviewResult(opening = true) {
     if (import.meta.env.MODE !== "design-review") return
     const { previewDraw } = await import("../../scripts/design-review/pack")
     const preview = previewDraw(params)
+    let directSheet: ReturnType<typeof openSheet> | undefined
     const result = preview.result.then((winner) => {
       busy = null
       if (!winner) {
@@ -911,11 +916,27 @@ export default async function market() {
       } else {
         notice = null
         phase = "done"
+        if (
+          preview.legacy &&
+          store &&
+          key &&
+          !store.draws.some((entry) => entry.receipt === winner.receipt)
+        ) {
+          store.draws.unshift({ ...winner, at: Date.now(), indexedSlot: winner.indexed.slot })
+          localStorage.setItem(key, JSON.stringify(store))
+        }
       }
       render()
-      return winner ? confirmedResult(winner, winner.indexed) : null
+      return winner
+        ? confirmedResult(winner, winner.indexed, opening ? undefined : () => directSheet?.close())
+        : null
     })
-    beginOpening(preview.id, result)
+    if (opening) beginOpening(preview.id, result)
+    else {
+      const confirmed = await result
+      if (confirmed && machine.isConnected)
+        directSheet = openSheet("Your coin", confirmed.renderCard(), undefined, "media")
+    }
   }
   started = true
   early()
@@ -927,7 +948,7 @@ export default async function market() {
     startReview({
       draw: (sealed) => void reviewRun(sealed),
       open: reviewResult,
-      result: () => void reviewResult(),
+      result: () => void reviewResult(false),
     })
   }
 }

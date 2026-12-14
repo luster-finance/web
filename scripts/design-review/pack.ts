@@ -29,7 +29,16 @@ export const packStates = [
 
 export function previewDraw(params: URLSearchParams) {
   const state = params.get("review") ?? ""
-  const serial = examples[state as keyof typeof examples] ?? sample.serial
+  if (!Object.hasOwn(examples, state))
+    return {
+      id: sample.receipt,
+      unknown: false,
+      legacy: true,
+      result: new Promise<typeof sample>((resolve) => {
+        window.setTimeout(() => resolve(sample), state === "result" ? 0 : 1000)
+      }),
+    }
+  const serial = examples[state as keyof typeof examples]
   const sequence = ++next
   const address = (kind: number) => {
     const bytes = new Uint8Array(32).fill(kind)
@@ -61,6 +70,7 @@ export function previewDraw(params: URLSearchParams) {
   return {
     id,
     unknown,
+    legacy: false,
     result: new Promise<typeof winner | null>((resolve) => {
       window.setTimeout(() => resolve(unknown || failed ? null : winner), delay)
     }),

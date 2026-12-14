@@ -64,7 +64,7 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
   const report = h("textarea", { rows: 9, readOnly: true, hidden: true, ariaLabel: "計測結果" })
   const copy = h(
     "button",
-    { type: "button", className: "btn btn-secondary", hidden: true },
+    { type: "button", className: "btn btn-secondary small", hidden: true },
     "コピー",
   )
   const panel = h(
@@ -74,8 +74,8 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
     count,
     device,
     model,
-    report,
     copy,
+    report,
   )
   dialog.append(panel)
   function displayDevice() {
@@ -216,7 +216,7 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
   copy.addEventListener(
     "click",
     async () => {
-      report.focus()
+      report.focus({ preventScroll: true })
       report.select()
       try {
         await navigator.clipboard.writeText(report.value)

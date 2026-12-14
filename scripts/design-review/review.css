@@ -39,6 +39,13 @@ dialog.sheet[open]::after {
 .pack-measure-panel p {
   margin: 4px 0;
 }
+.pack-measure-panel:has(textarea:not([hidden])) {
+  max-height: 55dvh;
+}
+.pack-measure-panel button {
+  display: block;
+  margin-block: 4px;
+}
 .pack-measure-panel textarea {
   display: block;
   width: 100%;

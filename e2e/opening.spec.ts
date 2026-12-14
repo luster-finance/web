@@ -254,26 +254,47 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
   })
 
-  test("measurement shows three real pointer holds and uses a model name supplied on the device", async ({
-    page,
-    browserName,
-    isMobile,
-  }) => {
-    test.skip(browserName !== "chromium" && isMobile)
-    await visit(page, "pack-measure", "ja")
-    const panel = page.getByRole("region", { name: "スワイプのフレーム計測" })
-    await expect(panel.getByRole("status")).toHaveText("0 / 3 回")
-    for (let i = 0; i < 3; i++) {
-      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-      await swipe(page, 0.4, isMobile)
-      await expect(panel.getByRole("status")).toHaveText(`${String(i + 1)} / 3 回`)
-    }
-    await panel.getByRole("textbox", { name: "機種名" }).fill("E2E device label")
-    const report = panel.getByRole("textbox", { name: "計測結果" })
-    await expect(report).toHaveValue(/機種: E2E device label/)
-    await expect(report).toHaveValue(/ブラウザ: .*\nOS: .*\nサンプル数: [1-9]\d*/)
-    await expect(report).toHaveValue(/基準: .*Hz.*\n欠落フレーム: 推定 \d+/)
-    await page.reload()
-    await expect(panel.getByRole("textbox", { name: "機種名" })).toHaveValue("")
-  })
+  for (const width of [390, 360]) {
+    test(`measurement at ${String(width)}px copies the report after three swipes without scrolling`, async ({
+      page,
+      context,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(browserName !== "chromium" || (!isMobile && width === 360))
+      if (isMobile) await page.setViewportSize({ width, height: width === 390 ? 844 : 700 })
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: new URL(review!).origin,
+      })
+      await visit(page, "pack-measure", "ja")
+      const panel = page.getByRole("region", { name: "スワイプのフレーム計測" })
+      await expect(panel.getByRole("status")).toHaveText("0 / 3 回")
+      for (let i = 0; i < 3; i++) {
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await swipe(page, 0.4, isMobile)
+        await expect(panel.getByRole("status")).toHaveText(`${String(i + 1)} / 3 回`)
+      }
+      await panel.getByRole("textbox", { name: "機種名" }).fill("E2E device label")
+      const report = panel.getByRole("textbox", { name: "計測結果" })
+      await expect(report).toHaveValue(/機種: E2E device label/)
+      await expect(report).toHaveValue(/ブラウザ: .*\nOS: .*\nサンプル数: [1-9]\d*/)
+      await expect(report).toHaveValue(/基準: .*Hz.*\n欠落フレーム: 推定 \d+/)
+      const copy = panel.getByRole("button", { name: "コピー", exact: true })
+      const bounds = await panel.boundingBox()
+      const button = await copy.boundingBox()
+      expect(bounds).not.toBeNull()
+      expect(button).not.toBeNull()
+      expect(await panel.evaluate((element) => element.scrollTop)).toBe(0)
+      expect(button!.y + button!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height)
+      if (isMobile)
+        await page.touchscreen.tap(button!.x + button!.width / 2, button!.y + button!.height / 2)
+      else await page.mouse.click(button!.x + button!.width / 2, button!.y + button!.height / 2)
+      await expect(panel.getByRole("button", { name: "コピーしました" })).toBeVisible()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        await report.inputValue(),
+      )
+      await page.reload()
+      await expect(panel.getByRole("textbox", { name: "機種名" })).toHaveValue("")
+    })
+  }
 })

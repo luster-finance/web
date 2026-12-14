@@ -272,7 +272,7 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("opens a modal, traps focus, and locks the document scroll", async ({ page }) => {
+  test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
     await visit(page)
     await expect(modal(page)).toBeFocused()
     await expect(opening(page)).toHaveJSProperty("open", true)
@@ -300,8 +300,11 @@ test.describe("submitted pack opening", () => {
       coversEdge: true,
     })
     expect(viewport.scrollHeight).toBeGreaterThan(viewport.size.height)
-    await page.mouse.move(viewport.size.width / 2, viewport.size.height / 2)
-    await page.mouse.wheel(0, 500)
+    if (isMobile) await page.keyboard.press("PageDown")
+    else {
+      await page.mouse.move(viewport.size.width / 2, viewport.size.height / 2)
+      await page.mouse.wheel(0, 500)
+    }
     await expect
       .poll(() =>
         page.evaluate(

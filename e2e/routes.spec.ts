@@ -1140,6 +1140,30 @@ for (const path of ["/", "/?coin=62"]) {
 
 // Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
 // as in Core Web Vitals.
+test("the mobile Profile tabs stay in place when the Japanese guest session resolves", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const scripts = Promise.withResolvers<void>()
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  try {
+    await page.goto("/profile?lang=ja", { waitUntil: "commit" })
+    const tabs = page.locator(".profile .tabs")
+    await expect(page.locator("#p-wallet .sk")).toHaveCount(3)
+    await expect(tabs).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const before = await tabs.boundingBox()
+    scripts.resolve()
+    await expect(page.locator("#p-wallet button")).toBeVisible()
+    expect(await tabs.boundingBox()).toEqual(before)
+  } finally {
+    scripts.resolve()
+  }
+})
+
 async function loadShifts(page: Page, path: string, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport)
   const cdp = await page.context().newCDPSession(page)

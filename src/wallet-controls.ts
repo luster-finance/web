@@ -7,16 +7,21 @@ import { h } from "./ui"
 import { walletScope } from "./wallet-scope"
 
 function mountHeaderDeposit(button: HTMLButtonElement, signal: AbortSignal) {
-  let intent: { event: MouseEvent; login: "none" | "pending" | "confirmed" } | undefined
+  let intent:
+    | { event: MouseEvent; login: "none" | "pending" | "confirmed"; wasAuthenticated: boolean }
+    | undefined
   const forget = () => {
     intent = undefined
   }
   const advance = () => {
     const pending = intent
     const active = session()
-    if (!pending || !active.ready || pending.login === "pending") return
+    if (!pending || !active.ready) return
+    if (active.authenticated) pending.wasAuthenticated = true
+    if (pending.login === "pending") return
     if (!active.authenticated) {
-      if (pending.login === "confirmed") return forget()
+      if (pending.wasAuthenticated) return forget()
+      if (pending.login === "confirmed") return
       pending.login = "pending"
       void signIn(undefined, () => launch(pending.event)).then((signedIn) => {
         if (intent !== pending) return
@@ -32,7 +37,7 @@ function mountHeaderDeposit(button: HTMLButtonElement, signal: AbortSignal) {
   }
   function launch(event: MouseEvent) {
     if (intent || signal.aborted) return
-    intent = { event, login: "none" }
+    intent = { event, login: "none", wasAuthenticated: session().authenticated }
     advance()
   }
   const stop = onSession(advance)

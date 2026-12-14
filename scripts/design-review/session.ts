@@ -17,6 +17,7 @@ let current: Session = {
 }
 let failLogin = false
 let failLogout = false
+let lateLogin = false
 export const session = () => current
 function connected(active: boolean, account = wallet) {
   current = {
@@ -41,6 +42,12 @@ export async function signIn(done?: () => void, retry?: () => void) {
     showOperationFailure("login", retry ?? (() => void signIn(done)))
     return false
   }
+  if (lateLogin) {
+    lateLogin = false
+    setTimeout(() => connected(true), 150)
+    done?.()
+    return true
+  }
   connected(true)
   done?.()
   return true
@@ -63,6 +70,7 @@ export function mountPrivy() {
   const state = new URLSearchParams(location.search).get("review")
   failLogin = state === "auth-error"
   failLogout = state === "logout-error"
+  lateLogin = state === "auth-bridge-late"
   if (state === "result")
     document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
       once: true,
@@ -90,5 +98,5 @@ export function mountPrivy() {
     current = { ...current, ready: false }
     for (const fn of listeners) fn(current)
     if (state === "restoring") setTimeout(() => connected(true), 1800)
-  } else connected(state !== "guest" && state !== "auth-out" && !failLogin)
+  } else connected(state !== "guest" && state !== "auth-out" && !failLogin && !lateLogin)
 }

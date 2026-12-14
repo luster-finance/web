@@ -188,7 +188,7 @@ test.describe("confirmed pack opening", () => {
     await expect(page.getByRole("dialog", { name: "Your coin" })).toBeVisible()
     await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
     await expect(page.getByRole("dialog", { name: "Your coin" })).toHaveCount(0)
-    await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+    await expect(page.locator(".account-trigger .data")).toContainText("cGf")
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
   })

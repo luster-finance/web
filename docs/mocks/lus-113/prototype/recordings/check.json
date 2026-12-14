@@ -1,0 +1,330 @@
+{
+  "results": [
+    {
+      "profile": "sp",
+      "check": "swipe to 40 % and let go: the strip springs back",
+      "ok": true,
+      "note": "p 0.40 → 0, 13 ticks"
+    },
+    {
+      "profile": "sp",
+      "check": "swipe to 90 %: it opens",
+      "ok": true,
+      "note": "39 ticks, 14 vibration calls, audio running"
+    },
+    {
+      "profile": "sp",
+      "check": "slow release at 60 %: springs back",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "fast flick let go before 85 %: it opens",
+      "ok": true,
+      "note": "let go at 70 % moving 1.6 px/ms"
+    },
+    {
+      "profile": "sp",
+      "check": "a drag that starts on the lower half does not tear",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "tap the pack: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "Open button: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "Enter: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "Space: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "Esc while idle: straight to the result, same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "Skip during the opening: same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "Draw again: a new draw starts",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "reduced motion: swipe opens, no particles, sound or vibration",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "reduced motion: tap opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "slow result: white light and a waiting line, then the tier",
+      "ok": true,
+      "note": "the tier colour appeared 3054 ms after the release"
+    },
+    {
+      "profile": "sp",
+      "check": "slow result: Esc waits for the same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "?tear=clip: 40 % springs back, 90 % opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "sp",
+      "check": "no scroll, and touch-action: none only on the pack",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "swipe to 40 % and let go: the strip springs back",
+      "ok": true,
+      "note": "p 0.40 → 0, 13 ticks"
+    },
+    {
+      "profile": "pc",
+      "check": "swipe to 90 %: it opens",
+      "ok": true,
+      "note": "39 ticks, 14 vibration calls, audio running"
+    },
+    {
+      "profile": "pc",
+      "check": "slow release at 60 %: springs back",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "fast flick let go before 85 %: it opens",
+      "ok": true,
+      "note": "let go at 60 % moving 1.6 px/ms"
+    },
+    {
+      "profile": "pc",
+      "check": "a drag that starts on the lower half does not tear",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "tap the pack: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "Open button: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "Enter: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "Space: it opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "Esc while idle: straight to the result, same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "Skip during the opening: same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "Draw again: a new draw starts",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "reduced motion: swipe opens, no particles, sound or vibration",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "reduced motion: tap opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "slow result: white light and a waiting line, then the tier",
+      "ok": true,
+      "note": "the tier colour appeared 3019 ms after the release"
+    },
+    {
+      "profile": "pc",
+      "check": "slow result: Esc waits for the same draw",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "?tear=clip: 40 % springs back, 90 % opens",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "profile": "pc",
+      "check": "no scroll, and touch-action: none only on the pack",
+      "ok": true,
+      "note": ""
+    }
+  ],
+  "timing": {
+    "sp clip cpu/1": {
+      "frames": 281,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 12,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp clip cpu/4": {
+      "frames": 291,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over16_7": 19,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp clip cpu/20": {
+      "frames": 235,
+      "medianMs": 16.7,
+      "p95Ms": 33.4,
+      "maxMs": 50.1,
+      "over16_7": 78,
+      "missed": 72,
+      "missedTwoInARow": 5
+    },
+    "sp transform cpu/1": {
+      "frames": 281,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 13,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp transform cpu/4": {
+      "frames": 291,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 13,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "sp transform cpu/20": {
+      "frames": 294,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 33.3,
+      "over16_7": 16,
+      "missed": 3,
+      "missedTwoInARow": 0
+    },
+    "pc clip cpu/1": {
+      "frames": 297,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over16_7": 15,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "pc clip cpu/4": {
+      "frames": 304,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 11,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "pc clip cpu/20": {
+      "frames": 236,
+      "medianMs": 16.7,
+      "p95Ms": 33.4,
+      "maxMs": 83.3,
+      "over16_7": 78,
+      "missed": 69,
+      "missedTwoInARow": 5
+    },
+    "pc transform cpu/1": {
+      "frames": 299,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over16_7": 14,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "pc transform cpu/4": {
+      "frames": 297,
+      "medianMs": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over16_7": 19,
+      "missed": 0,
+      "missedTwoInARow": 0
+    },
+    "pc transform cpu/20": {
+      "frames": 288,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 66.7,
+      "over16_7": 13,
+      "missed": 6,
+      "missedTwoInARow": 3
+    }
+  }
+}

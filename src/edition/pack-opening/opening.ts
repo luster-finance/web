@@ -245,6 +245,13 @@ export function playOpening(
     mute.setAttribute("aria-pressed", String(audio.enabled))
   }
 
+  function showPack() {
+    const gutter = innerWidth - document.documentElement.getBoundingClientRect().width
+    document.body.style.setProperty("--pack-scrollbar-gutter", `${gutter}px`)
+    dialog.showModal()
+    dialog.focus({ preventScroll: true })
+  }
+
   function cleanup() {
     if (signal.aborted) return
     lifetime.abort()
@@ -252,6 +259,7 @@ export function playOpening(
     cancelAnimationFrame(frame)
     audio.close()
     dialog.close()
+    document.body.style.removeProperty("--pack-scrollbar-gutter")
     dialog.remove()
     complete.resolve()
   }
@@ -743,12 +751,9 @@ export function playOpening(
     if (!sheet) return cleanup()
     const { body: content, dialog: resultDialog } = sheet
     const close = resultDialog.querySelector("button")
-    const after = source && target?.getBoundingClientRect()
     const cover = div("pack-result-handoff")
     resultDialog.append(cover)
     cover.inert = true
-    const flight =
-      before && after && target && !reduced ? (target.cloneNode(false) as HTMLImageElement) : null
     resultDialog.dataset.packHandoff = ""
     content.inert = true
     if (close) close.disabled = true
@@ -770,13 +775,15 @@ export function playOpening(
     )
     resultDialog.addEventListener("close", () => resultKeys.abort(), { once: true })
     dialog.close()
-    if (flight && before && after) {
+    if (before && target && !reduced) {
+      const after = target.getBoundingClientRect()
+      const flight = target.cloneNode(false) as HTMLImageElement
       cover.append(flight)
       Object.assign(flight.style, {
-        left: `${after.x.toFixed(2)}px`,
-        top: `${after.y.toFixed(2)}px`,
-        width: `${after.width.toFixed(2)}px`,
-        height: `${after.height.toFixed(2)}px`,
+        left: `${after.x}px`,
+        top: `${after.y}px`,
+        width: `${after.width}px`,
+        height: `${after.height}px`,
       })
       void animate(
         flight,
@@ -1012,8 +1019,7 @@ export function playOpening(
   window.addEventListener("resize", layout, { signal })
   setAudio()
   document.body.append(dialog)
-  dialog.showModal()
-  dialog.focus({ preventScroll: true })
+  showPack()
   layout()
   void enter()
 
@@ -1028,8 +1034,7 @@ export function playOpening(
         if (phase === "drag") void resetTear()
         dialog.close()
       } else {
-        dialog.showModal()
-        dialog.focus({ preventScroll: true })
+        showPack()
         suspendedResult?.()
         suspendedResult = undefined
       }

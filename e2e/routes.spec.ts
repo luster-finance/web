@@ -670,6 +670,44 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
 })
 
+test("the late pool odds leave the Market cards and Gacha summary in place", async ({ page }) => {
+  for (const path of ["/market", "/"]) {
+    const inventory = Promise.withResolvers<void>()
+    const hold = async (route: import("@playwright/test").Route) => {
+      await inventory.promise
+      await route.fulfill({
+        json: {
+          index: {
+            indexedAt: Date.now(),
+            ageMs: 0,
+            pool: { pending: 0, availableSerials: [7, 29, 41] },
+          },
+        },
+      })
+    }
+    await page.route("**/api/v3/inventory?**", hold)
+    try {
+      await page.goto(path + "?lang=en")
+      await page.evaluate(() => document.fonts.ready)
+      const stable =
+        path === "/market"
+          ? page.locator(".market-catalog .prizes > li").nth(7)
+          : page.locator(".odds summary [data-legend]").nth(2)
+      const first = await stable.boundingBox()
+      expect(first).not.toBeNull()
+      inventory.resolve()
+      if (path === "/market")
+        await expect(page.locator('[data-serial="7"]')).toContainText("Draw odds: 1/3")
+      else await expect(page.locator("#m-left")).not.toHaveText("—")
+      const second = await stable.boundingBox()
+      expect({ x: second?.x, y: second?.y }).toEqual({ x: first?.x, y: first?.y })
+    } finally {
+      inventory.resolve()
+      await page.unroute("**/api/v3/inventory?**", hold)
+    }
+  }
+})
+
 test("Market shows the actual pool odds on available coins", async ({ page }) => {
   let ageMs = 0
   let missing = false

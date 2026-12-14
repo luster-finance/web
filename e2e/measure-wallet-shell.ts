@@ -117,7 +117,8 @@ for (const [engine, browserType, profile] of [
       )
     }
     async function go(path: string) {
-      if (engine === "sp") await page.locator("#menu-toggle").click()
+      if (engine === "sp" && !(await page.locator("#header-menu").count()))
+        await page.locator("#menu-toggle").click()
       await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
       await settle(path)
     }

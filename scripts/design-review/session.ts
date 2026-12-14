@@ -1,6 +1,7 @@
 // Replaces the wallet provider in this build. It cannot sign or send transactions.
 import "./review.css"
 import { clusters } from "../../src/catalog"
+import { showOperationFailure } from "../../src/operation-notice"
 import type { Session } from "../../src/privy"
 import { fixtureWallet, pool, sample } from "./data"
 
@@ -13,12 +14,14 @@ let current: Session = {
   wallet: null,
   wallets: [],
   user: null,
-  error: null,
 }
+let failLogin = false
+let failLogout = false
 export const session = () => current
 function connected(active: boolean, account = wallet) {
   current = {
     ...current,
+    ready: true,
     authenticated: active,
     wallet: active ? account : null,
     wallets: active ? [account] : [],
@@ -32,11 +35,22 @@ export function onSession(fn: (s: Session) => void) {
     listeners.delete(fn)
   }
 }
-export async function signIn(done?: () => void) {
+export async function signIn(done?: () => void, retry?: () => void) {
+  if (failLogin) {
+    failLogin = false
+    showOperationFailure("login", retry ?? (() => void signIn(done)))
+    return false
+  }
   connected(true)
   done?.()
+  return true
 }
 export async function signOut() {
+  if (failLogout) {
+    failLogout = false
+    showOperationFailure("logout", () => void signOut())
+    return
+  }
   connected(false)
 }
 export async function signTransaction(): Promise<never> {
@@ -47,6 +61,8 @@ export function setReviewBalance(value: number) {
 }
 export function mountPrivy() {
   const state = new URLSearchParams(location.search).get("review")
+  failLogin = state === "auth-error"
+  failLogout = state === "logout-error"
   if (state === "result")
     document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
       once: true,
@@ -69,11 +85,10 @@ export function mountPrivy() {
       )
     document.querySelector<HTMLInputElement>('input[value="pulls"]')?.click()
   }
-  const note = document.createElement("a")
-  note.href = "/design-review"
-  note.textContent = "Design review · Simulated · 状態一覧"
-  note.dataset.fixtureProvider = ""
-  note.className = "review-note"
-  document.querySelector("#app > main")?.prepend(note)
-  connected(state !== "guest")
+  document.getElementById("privy-root")?.setAttribute("data-fixture-provider", "")
+  if (state === "auth-loading" || state === "restoring") {
+    current = { ...current, ready: false }
+    for (const fn of listeners) fn(current)
+    if (state === "restoring") setTimeout(() => connected(true), 1800)
+  } else connected(state !== "guest" && state !== "auth-out" && !failLogin)
 }

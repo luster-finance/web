@@ -44,4 +44,13 @@ export const states = [
   ["Market", "/market?review=funded"],
   ["単品 / Coin", "/coins/10?review=funded"],
   ["ログイン前 → Draw now / Signed out", "/?review=guest"],
+  ["認証前 / Signed out", "/?review=auth-out"],
+  ["認証確認中 / Loading", "/?review=auth-loading"],
+  ["認証後 / Signed in", "/?review=auth-in"],
+  ["認証復元 / Delayed session restore", "/?review=restoring"],
+  ["ログイン失敗 / Sign-in failure", "/?review=auth-error"],
+  ["ログアウト失敗 / Sign-out failure", "/?review=logout-error"],
+  ["見積もり失敗 / Quote failure", "/?pay=1&review=quote-error"],
+  ["支払い失敗 / Payment failure", "/?pay=1&review=payment-error"],
+  ["抽選失敗 / Draw failure", "/?review=draw-error"],
 ] as const

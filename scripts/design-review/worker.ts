@@ -94,6 +94,9 @@ export async function designRequest(request: Request): Promise<Response | null> 
   if (path === "/api/pay/config")
     return json({ ...config({ COINGECKO_PLAN: "mock" }), problems: [] })
   if (path === "/api/pay/quote") {
+    const referer = request.headers.get("referer")
+    if (referer && new URL(referer).searchParams.get("review") === "quote-error")
+      return new Response(null, { headers: { "content-type": "application/json" } })
     const { token, cluster } = (await request.json()) as { token: string; cluster: string }
     return json(await quote({ COINGECKO_PLAN: "mock" }, { token, cluster }))
   }

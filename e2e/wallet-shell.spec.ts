@@ -3,7 +3,10 @@ import type { WalletEventsWindow, WindowAppReadyEventAPI } from "@wallet-standar
 
 const firstWallet = "11111111111111111111111111111111"
 const secondWallet = "SysvarRent111111111111111111111111111111111"
-const clip = (address: string) => address.slice(0, 4) + "…" + address.slice(-4)
+const clip = (address: string, mobile: boolean) => {
+  const chars = mobile ? 3 : 4
+  return address.slice(0, chars) + "…" + address.slice(-chars)
+}
 
 async function useTestWallet(page: Page) {
   await page.addInitScript((first) => {
@@ -51,14 +54,26 @@ async function useTestWallet(page: Page) {
 }
 
 async function navigate(page: Page, to: "/" | "/market" | "/profile") {
-  const menu = page.locator("#menu-toggle")
-  if ((await menu.isVisible()) && (await menu.getAttribute("aria-expanded")) !== "true")
-    await menu.click()
   await page.locator(`#main-navigation a[data-locale-path="${to}"]`).click()
 }
 
+test("a failed sign-in gives one localized error and supports a new attempt", async ({ page }) => {
+  await useTestWallet(page)
+  await page.goto("/market?lang=ja&signer=injected")
+  await page.evaluate(() => sessionStorage.setItem("shell-test-chain", "solana:mainnet"))
+  await page.locator(".account .sign-in").click()
+  const alert = page.getByRole("alert").filter({ hasText: "ログインできませんでした" })
+  await expect(alert).toBeVisible({ timeout: 4000 })
+  await expect(alert).toHaveCount(1)
+  await page.evaluate(() => sessionStorage.removeItem("shell-test-chain"))
+  await page.getByRole("button", { name: "もう一度", exact: true }).click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(alert).toHaveCount(0)
+})
+
 test("internal commits retain the header and wallet, with native history and links", async ({
   page,
+  isMobile,
 }) => {
   await useTestWallet(page)
   await page.route("https://api.devnet.solana.com/**", (route) =>
@@ -67,7 +82,7 @@ test("internal commits retain the header and wallet, with native history and lin
   await page.goto("/?lang=ja&signer=injected")
   await page.locator(".account .sign-in").click()
   const account = page.locator(".account-trigger")
-  await expect(account).toContainText(clip(firstWallet))
+  await expect(account).toContainText(clip(firstWallet, isMobile))
   const initial = await page.evaluate(() => {
     const header = document.querySelector(".site-header") as HTMLElement
     const address = header.querySelector(".account-trigger") as HTMLElement
@@ -78,7 +93,7 @@ test("internal commits retain the header and wallet, with native history and lin
   const assertShell = async () => {
     await expect(page.locator(".site-header")).toHaveAttribute("data-identity", "header")
     await expect(account).toHaveAttribute("data-identity", "address")
-    await expect(account).toContainText(clip(firstWallet))
+    await expect(account).toContainText(clip(firstWallet, isMobile))
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial)
     await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   }
@@ -106,8 +121,6 @@ test("internal commits retain the header and wallet, with native history and lin
 
   const popupEvent = page.waitForEvent("popup")
   const market = page.locator('#main-navigation a[data-locale-path="/market"]')
-  const menu = page.locator("#menu-toggle")
-  if (await menu.isVisible()) await menu.click()
   await market.evaluate((link) => link.setAttribute("target", "_blank"))
   await market.click()
   const popup = await popupEvent
@@ -116,7 +129,10 @@ test("internal commits retain the header and wallet, with native history and lin
   await expect(page).toHaveTitle(/プロフィール/)
 })
 
-test("menu reads on demand and old account replies cannot outlive sign-out", async ({ page }) => {
+test("menu reads on demand and old account replies cannot outlive sign-out", async ({
+  page,
+  isMobile,
+}) => {
   await useTestWallet(page)
   const pendingOwner = Promise.withResolvers<void>()
   let slowOwners = 0
@@ -138,7 +154,7 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
     const signIn = page.locator(".account .sign-in")
     await signIn.click()
     const account = page.locator(".account-trigger")
-    await expect(account).toContainText(clip(firstWallet))
+    await expect(account).toContainText(clip(firstWallet, isMobile))
     expect(reads).toBe(0)
     await account.click()
     const menu = page.getByRole("menu", { name: /Account menu/ })
@@ -190,7 +206,7 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
     )
     await signIn.click()
     await secondOwner
-    await expect(account).toContainText(clip(secondWallet))
+    await expect(account).toContainText(clip(secondWallet, isMobile))
     await expect(page.locator("#p-coins")).toContainText("No coins yet")
   } finally {
     pendingOwner.resolve()
@@ -251,19 +267,18 @@ test("the mobile sheet shows an initial focus ring for keyboard users", async ({
   const trigger = page.locator(".account-trigger")
   const menuToggle = page.locator("#menu-toggle")
   const nav = page.locator("#main-navigation")
+  const headerMenu = page.locator("#header-menu")
   await menuToggle.tap()
-  const left = await nav
-    .locator("a")
-    .first()
-    .evaluate((link) => getComputedStyle(link).paddingLeft)
-  const logout = nav.getByRole("button", { name: "Sign out" })
+  await expect(nav.getByRole("link")).toHaveCount(3)
+  await expect(headerMenu.getByRole("link")).toHaveCount(0)
+  const logout = headerMenu.getByRole("button", { name: "Sign out" })
   const textLeft = (node: Element) => {
     const range = document.createRange()
     range.selectNodeContents(node)
     return range.getBoundingClientRect().left
   }
-  expect(await nav.locator(".hamburger-account > .data").evaluate(textLeft)).toBe(parseInt(left))
-  expect(await logout.evaluate(textLeft)).toBe(parseInt(left))
+  expect(await headerMenu.locator(".hamburger-account > .data").evaluate(textLeft)).toBe(16)
+  expect(await logout.evaluate(textLeft)).toBe(16)
   await menuToggle.tap()
 
   const sheet = page.getByRole("dialog", { name: /Account menu/ })

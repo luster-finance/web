@@ -20,7 +20,15 @@ export function SiteNavLink({
 }) {
   const current = asPagePath(usePathname() ?? "")
   return (
-    <a href={href} data-locale-path={path} aria-current={current === path ? "page" : undefined}>
+    <a
+      href={href}
+      data-locale-path={path}
+      aria-current={
+        current === path || (path === "/market" && current?.startsWith("/coins/"))
+          ? "page"
+          : undefined
+      }
+    >
       {children}
     </a>
   )

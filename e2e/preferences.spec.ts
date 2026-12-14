@@ -293,12 +293,11 @@ test.describe(() => {
         await page.goto("/?lang=" + lang)
         await page.locator(".account button").waitFor()
         await page.evaluate(() => document.fonts.ready)
-        await page.locator("#menu-toggle").click()
         const nav = page.locator(".bar nav")
         await expect(nav).toBeVisible()
         for (const link of await nav.getByRole("link").all()) {
           const box = await link.boundingBox()
-          expect(box!.width).toBeGreaterThanOrEqual(width - 20)
+          expect(box!.width).toBeGreaterThanOrEqual(Math.floor(width / 3))
           expect(box!.height).toBeGreaterThanOrEqual(44)
         }
       }

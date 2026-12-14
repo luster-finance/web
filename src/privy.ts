@@ -1,4 +1,5 @@
 import { emit, onceThisSession } from "./analytics/browser"
+import { showOperationFailure } from "./operation-notice"
 import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type SessionWallet = { address: string; label: string }
 export type Session = {
@@ -7,7 +8,6 @@ export type Session = {
   user: { id: string | null; email: string | null; method: string | null } | null
   wallet: SessionWallet | null
   wallets: SessionWallet[]
-  error: string | null
 }
 export const CHAIN = "solana:devnet"
 
@@ -18,23 +18,33 @@ let state: Session = {
   user: null,
   wallet: null,
   wallets: [],
-  error: null,
 }
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
 function provider() {
   if (!loading) {
-    publish({ ready: false, error: null })
-    loading = import("./privy-provider")
-      .then(async (sdk) => {
-        await sdk.start(rpc)
-        return sdk
-      })
-      .catch((error: unknown) => {
+    publish({ ready: false })
+    const startup = new AbortController()
+    const sdk = import("./privy-provider").then(async (module) => {
+      startup.signal.throwIfAborted()
+      await module.start(rpc, startup.signal)
+      return module
+    })
+    let timer: ReturnType<typeof setTimeout>
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error("Sign-in timed out")
+        startup.abort(error)
+        reject(error)
+      }, 12_000)
+    })
+    loading = Promise.race([sdk, timeout])
+      .catch((error) => {
         loading = undefined
-        publish({ ready: true, error: error instanceof Error ? error.message : String(error) })
+        publish({ ready: true })
         throw error
       })
+      .finally(() => clearTimeout(timer))
   }
   return loading
 }
@@ -45,21 +55,24 @@ export function onSession(listener: (s: Session) => void) {
   listener(state)
   return () => listeners.delete(listener)
 }
-export function publish(next: Partial<Session>) {
+function publish(next: Partial<Session>) {
   state = { ...state, ...next }
   for (const listener of listeners) listener(state)
 }
 
 let logoutPending: Promise<void> | undefined
 let loggedOutUser: string | null | undefined
-export function publishProviderSession(next: Omit<Session, "error">) {
-  if (
-    next.authenticated &&
-    loggedOutUser !== undefined &&
-    (next.user?.id ?? null) === loggedOutUser
-  )
+let loginSnapshot: Session | undefined
+export function publishProviderSession(next: Session) {
+  if (next.authenticated && (next.user?.id ?? null) === loggedOutUser) {
+    if (next.ready && loginAttempt) loginSnapshot = next
     return
-  loggedOutUser = undefined
+  }
+  if (!next.ready) {
+    if (next.authenticated && next.user && next.user.id !== state.user?.id && state.ready)
+      publish({ ready: false, authenticated: false, user: null, wallet: null, wallets: [] })
+    return
+  }
   publish(next)
 }
 
@@ -67,34 +80,65 @@ export function publishProviderSession(next: Omit<Session, "error">) {
 // automated Devnet runs with a dedicated test key and is labelled as such everywhere it shows.
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
-let loginResult: (() => void) | undefined
-let loginAction: (() => void) | undefined
-export function finishLogin(success: boolean, authenticated = success) {
-  if (authenticated) loggedOutUser = undefined
-  if (success) loginResult?.()
-  loginResult = undefined
-  const action = loginAction
-  loginAction = undefined
-  if (authenticated) action?.()
+type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
+let loginPending: Promise<boolean> | undefined
+let loginAttempt: PromiseWithResolvers<LoginResult> | undefined
+export function finishLogin(result: LoginResult, userId?: string) {
+  if (userId && userId === loggedOutUser) {
+    loggedOutUser = undefined
+    if (loginSnapshot?.user?.id === userId) publishProviderSession(loginSnapshot)
+  }
+  loginSnapshot = undefined
+  loginAttempt?.resolve(result)
 }
 function beginLogin() {
   emit("login_start", {})
   return onceThisSession(() => emit("login", {}))
 }
-export const signIn = async (afterLogin?: () => void) => {
-  if (injected) {
-    const complete = state.authenticated ? undefined : beginLogin()
-    await connectInjected()
-    complete?.()
-    afterLogin?.()
-    return
-  }
-  const sdk = await provider()
-  if (!state.authenticated) {
-    loginResult ??= beginLogin()
-    loginAction = afterLogin
+async function attemptSignIn(retry: () => void) {
+  const complete = beginLogin()
+  try {
+    if (injected) {
+      await connectInjected()
+      complete()
+      return true
+    }
+    const sdk = await provider()
+    if (state.authenticated) return true
+    const attempt = (loginAttempt = Promise.withResolvers<LoginResult>())
     sdk.login()
-  } else afterLogin?.()
+    const result = await attempt.promise
+    if (result === "success") complete()
+    if (result === "error") showOperationFailure("login", retry)
+    return result === "success" || result === "existing"
+  } catch (error) {
+    if (!isWalletCancellation(error)) showOperationFailure("login", retry)
+    return false
+  } finally {
+    loginAttempt = undefined
+    loginSnapshot = undefined
+  }
+}
+
+export async function signIn(afterLogin?: () => void, retry?: () => void) {
+  if (!state.authenticated) {
+    loginPending ??= attemptSignIn(retry ?? (() => void signIn(afterLogin))).finally(() => {
+      loginPending = undefined
+    })
+    if (!(await loginPending)) return false
+  }
+  afterLogin?.()
+  return true
+}
+
+export function isWalletCancellation(error: unknown) {
+  const value = error instanceof Error ? error.message : String(error)
+  return (
+    (typeof error === "object" && error !== null && "code" in error && error.code === 4001) ||
+    /^(?:exited_auth_flow|user_rejected(?:_request)?|user_cancelled)$|\buser (?:rejected|denied|cancell?ed)\b/i.test(
+      value,
+    )
+  )
 }
 export const signOut = async () => {
   if (!injected) {
@@ -110,12 +154,15 @@ export const signOut = async () => {
               wallet: null,
               wallets: [],
               user: null,
-              error: null,
             })
         } catch (error) {
           loggedOutUser = undefined
           throw error
         }
+      })
+      .catch((error) => {
+        showOperationFailure("logout", () => void signOut().catch(() => {}))
+        throw error
       })
       .finally(() => {
         logoutPending = undefined
@@ -123,7 +170,7 @@ export const signOut = async () => {
     return logoutPending
   }
   direct = null // a draw still waiting to sign must not sign with the signed-out account
-  publish({ authenticated: false, wallet: null, wallets: [], user: null, error: null })
+  publish({ authenticated: false, wallet: null, wallets: [], user: null })
 }
 
 // Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.

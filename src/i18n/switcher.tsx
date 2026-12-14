@@ -14,9 +14,9 @@ function subscribeToDisplay(change: () => void) {
   document.addEventListener("luster-display", change)
   return () => document.removeEventListener("luster-display", change)
 }
-const phoneMenu = () => matchMedia("(max-width: 767px)").matches
+const phoneMenu = () => matchMedia("(max-width: 639px)").matches
 function subscribeToWidth(change: () => void) {
-  const media = matchMedia("(max-width: 767px)")
+  const media = matchMedia("(max-width: 639px)")
   media.addEventListener("change", change)
   return () => media.removeEventListener("change", change)
 }

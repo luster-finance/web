@@ -38,11 +38,16 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
   const check = h("span", { className: "copy-check", ariaHidden: "true" }, "✓")
   const arrow = chevron()
   const copyStatus = h("span", { className: "sr-only", role: "status" })
+  const badgeAddress = () =>
+    scope &&
+    (phone.matches
+      ? scope.address.slice(0, 3) + "…" + scope.address.slice(-3)
+      : short(scope.address))
 
   const accountLabel = () =>
     message("Account menu, {address}", document.documentElement.lang as Locale).replace(
       "{address}",
-      scope ? short(scope.address) : message("Signed in", document.documentElement.lang as Locale),
+      badgeAddress() ?? message("Signed in", document.documentElement.lang as Locale),
     )
   const refreshLabel = () => trigger?.setAttribute("aria-label", accountLabel())
   const showCopied = (value: boolean) => {
@@ -79,7 +84,7 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
   const requestSignOut = () => {
     close(true)
     document.getElementById("menu-toggle")?.setAttribute("aria-expanded", "false")
-    void signOut().catch(() => setText(copyStatus, "Could not sign out. Try again."))
+    void signOut().catch(() => {})
   }
 
   const open = (event?: MouseEvent) => {
@@ -205,13 +210,23 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
   )
   document.addEventListener("luster-display", refreshLabel, { signal })
   document.addEventListener("luster-route", () => close(false, false), { signal })
-  phone.addEventListener("change", () => close(true, false), { signal })
+  phone.addEventListener(
+    "change",
+    () => {
+      close(true, false)
+      const text = trigger?.querySelector(".data")
+      if (text) setText(text, badgeAddress() ?? "Signed in")
+      refreshLabel()
+    },
+    { signal },
+  )
   const stop = onSession((session) => {
     const next = session.authenticated ? "member" : session.ready ? "guest" : "waiting"
     const nextScope = walletScope()
     if (next === state && nextScope === scope) return
     const restoreFocus = next === "guest" && account.contains(document.activeElement)
     state = next
+    account.setAttribute("aria-busy", String(next === "waiting"))
     scope = nextScope
     close(false, false)
     finishClose()
@@ -221,16 +236,16 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     trigger = undefined
     mobileSlot.replaceChildren()
     if (next === "waiting") {
-      account.replaceChildren(h("span", { className: "sk sk-pill" }))
+      account.replaceChildren(h("span", { className: "sk sk-pill", ariaHidden: "true" }))
     } else if (next === "guest") {
       const button = h(
         "button",
         {
           type: "button",
-          className: "btn btn-primary small sign-in",
+          className: "btn btn-secondary sign-in",
           onclick: () => signIn().catch(() => {}),
         },
-        "Sign in",
+        "SIGN IN",
       )
       account.replaceChildren(button, copyStatus)
       if (restoreFocus) button.focus({ preventScroll: true })
@@ -257,7 +272,7 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
           {
             className: "data",
           },
-          scope ? short(scope.address) : "Signed in",
+          badgeAddress() ?? "Signed in",
         ),
         arrow,
       )

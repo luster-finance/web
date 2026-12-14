@@ -53,6 +53,7 @@ import { percent, poolOdds, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { ensureIntent, fromHex } from "../nft.ts"
+import { showOperationFailure } from "../operation-notice"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import {
@@ -387,22 +388,11 @@ export default async function market(signal: AbortSignal) {
       // Signed out, the draw opens Privy, and the draw continues by itself once a wallet is ready.
       button = cta("Draw now", {
         onclick: () =>
-          signIn(() => {
+          void signIn(() => {
             drawAfterLogin = true
-            render()
-          }).catch((error: unknown) => {
-            notice = {
-              tone: "error",
-              text: error instanceof Error ? error.message : "Sign-in failed",
-            }
             render()
           }),
       })
-      lines.push(
-        s.error
-          ? h("p", { className: "notice error", role: "alert" }, "Sign-in failed: " + s.error)
-          : "",
-      )
     } else if (!s.wallet || !started) button = cta("Draw now", { disabled: true })
     else {
       const left = odds?.left ?? null
@@ -428,7 +418,7 @@ export default async function market(signal: AbortSignal) {
                 {
                   className: "btn btn-primary btn-draw" + (busy ? " loading" : ""),
                   disabled: !!busy,
-                  onclick: run,
+                  onclick: () => void run(true),
                 },
               )
       if (busy) lines.push(h("p", { className: "sr-only", role: "status" }, busy))
@@ -565,7 +555,7 @@ export default async function market(signal: AbortSignal) {
     }
   }
 
-  async function run() {
+  async function run(requested = false) {
     if (busy || reveal?.playing || signal.aborted) return
     if (import.meta.env.MODE === "design-review") return reviewRun()
     notice = null
@@ -813,15 +803,12 @@ export default async function market(signal: AbortSignal) {
       })
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return
-      console.error(error)
       const kind = classify(error)
+      const uncertain =
+        !!record.store.intent?.requestSig && kind !== "expired" && kind !== "soldOut"
       notice = {
         tone: kind === "rejected" ? "" : "error",
-        text:
-          (kind && MESSAGES[kind]) ??
-          "The draw could not finish: " +
-            (error instanceof Error ? error.message : String(error)) +
-            ". Press the button to resume the same draw.",
+        text: (kind && MESSAGES[kind]) ?? "Press the button to resume the same draw.",
       }
       if (
         record.store.intent?.requestSig &&
@@ -843,6 +830,15 @@ export default async function market(signal: AbortSignal) {
       if (kind === "soldOut") {
         delete record.store.intent
         keep()
+      }
+      if (here() && requested && kind !== "rejected" && kind !== "alreadyRequested") {
+        const retry =
+          !uncertain && kind !== "noFunds" && kind !== "soldOut"
+            ? () => {
+                if (here()) void run(true)
+              }
+            : undefined
+        showOperationFailure(uncertain ? "unconfirmed" : "draw", retry)
       }
       phase = record.store?.intent?.requestSig ? "waiting" : "idle"
     } finally {
@@ -948,7 +944,14 @@ export default async function market(signal: AbortSignal) {
         busy = text
         render()
       },
-      () => reviewResult(true),
+      async () => {
+        if (signal.aborted) return
+        if (params.get("review") === "draw-error") {
+          showOperationFailure("draw", () => void reviewRun())
+          return
+        }
+        await reviewResult(true)
+      },
     )
   }
   async function reviewResult(opening: boolean) {

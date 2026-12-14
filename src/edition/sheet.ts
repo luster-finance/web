@@ -19,6 +19,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     const focus = document.activeElement
     closing = undefined
     dialog.close()
+    document.dispatchEvent(new Event("luster-sheet"))
     delete dialog.dataset.closing
     window.removeEventListener("pagehide", leave)
     if (restoreFocus && (dialog.contains(focus) || focus === document.body))
@@ -92,6 +93,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
           modal = asModal
           if (asModal) dialog.showModal()
           else dialog.show()
+          document.dispatchEvent(new Event("luster-sheet"))
           if (focused instanceof HTMLElement && dialog.contains(focused))
             focused.focus({ preventScroll: true })
         }
@@ -103,6 +105,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
       modal = asModal
       if (asModal) dialog.showModal()
       else dialog.show()
+      document.dispatchEvent(new Event("luster-sheet"))
       window.addEventListener("pagehide", leave)
     },
     close,

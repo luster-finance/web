@@ -11,6 +11,7 @@
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                              |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                             |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                |
+| [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                              |
 | [src/contracts](../src/contracts)                                                                  | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                    |
 | [src/pay](../src/pay)                                                                              | 共有の見積りバイト形式、流動性判定、トークン一覧                                                |
 | [worker](../worker)                                                                                | API の応答、CoinGecko 呼び出し、見積りの署名                                                    |

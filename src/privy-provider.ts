@@ -1,4 +1,4 @@
-import { CHAIN, finishLogin, publish, publishProviderSession, session } from "./privy"
+import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
 type Actions = {
   login: ReturnType<typeof useLogin>["login"]
   logout: ReturnType<typeof usePrivy>["logout"]
@@ -36,13 +36,12 @@ function Bridge() {
   const { ready, authenticated, user, logout } = usePrivy()
   // Privy reports a cancelled or failed sign-in here (for example an origin not allowed for this app ID).
   const { login } = useLogin({
-    onComplete: ({ wasAlreadyAuthenticated }) => {
-      finishLogin(!wasAlreadyAuthenticated, true)
-      publish({ error: null })
+    onComplete: ({ user, wasAlreadyAuthenticated }) => {
+      finishLogin(wasAlreadyAuthenticated ? "existing" : "success", user.id)
     },
     onError: (error) => {
-      finishLogin(false)
-      publish({ error: error === "exited_auth_flow" ? null : String(error) })
+      const visible = !!document.getElementById("privy-modal-content")?.getClientRects().length
+      finishLogin(isWalletCancellation(error) ? "cancelled" : visible ? "handled" : "error")
     },
   })
   const { wallets, ready: walletsReady } = useWallets()
@@ -50,39 +49,42 @@ function Bridge() {
   useEffect(() => {
     actions = { login, logout, wallets, signing }
     if (ready) resolveReady?.()
-    const previous = session()
-    const restoringWallets = authenticated && !walletsReady && previous.user?.id === user?.id
-    const list =
-      restoringWallets && previous.wallet
-        ? previous.wallets
-        : authenticated
-          ? wallets.map((w) => ({ address: w.address, label: walletLabel(w, user) }))
-          : []
+    const linked = new Set(
+      user?.linkedAccounts.flatMap((account) =>
+        account.type === "wallet" && account.chainType === "solana" ? [account.address] : [],
+      ),
+    )
+    const list = authenticated
+      ? wallets
+          .filter((wallet) => linked.has(wallet.address))
+          .map((wallet) => ({ address: wallet.address, label: walletLabel(wallet, user) }))
+      : []
     // Prefer the embedded wallet: it exists for every signed-in user and always supports Devnet.
     const wallet = list.find((w) => w.label === "Privy embedded wallet") ?? list[0] ?? null
     publishProviderSession({
-      ready: ready && (!authenticated || walletsReady),
+      ready: ready && (!authenticated || (!!user && walletsReady)),
       authenticated,
       wallets: list,
       wallet,
-      user: user
-        ? {
-            id: user.id,
-            email: user.email?.address ?? user.google?.email ?? null,
-            method: user.linkedAccounts?.[0]?.type ?? null,
-          }
-        : null,
+      user:
+        authenticated && user
+          ? {
+              id: user.id,
+              email: user.email?.address ?? user.google?.email ?? null,
+              method: user.linkedAccounts?.[0]?.type ?? null,
+            }
+          : null,
     })
   }, [ready, authenticated, user, wallets, walletsReady, login, logout, signing])
   return null
 }
 
 function mount(rpcUrl: string) {
-  const host = document.createElement("div")
-  host.id = "privy-root"
-  document.body.append(host)
+  const host = document.getElementById("privy-root")
+  if (!host) throw new Error("The shared layout is missing its Privy host.")
   const wss = rpcUrl.replace(/^http/, "ws")
-  createRoot(host).render(
+  const root = createRoot(host)
+  root.render(
     e(PrivyProvider, {
       appId: PRIVY_APP_ID,
       config: {
@@ -118,12 +120,24 @@ function mount(rpcUrl: string) {
       children: e(Bridge),
     }),
   )
+  return root
 }
 
-export function start(rpcUrl: string) {
-  return new Promise<void>((resolve) => {
-    resolveReady = resolve
-    mount(rpcUrl)
+export function start(rpcUrl: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const root = mount(rpcUrl)
+    const abort = () => {
+      root.unmount()
+      actions = null
+      resolveReady = undefined
+      reject(signal.reason)
+    }
+    signal.addEventListener("abort", abort, { once: true })
+    resolveReady = () => {
+      signal.removeEventListener("abort", abort)
+      resolveReady = undefined
+      resolve()
+    }
   })
 }
 export function login() {

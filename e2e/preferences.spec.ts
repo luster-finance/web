@@ -499,15 +499,20 @@ test("coin 79's recorded mint to the pool reads as one localized event", async (
       },
     }),
   )
-  for (const [locale, label] of [
-    ["en", "Minted to the pool"],
-    ["ja", "賞品プールに発行"],
-    ["zh-CN", "已铸造到奖池"],
-    ["ko", "경품 풀에 발행"],
+  for (const [locale, kind, recipient] of [
+    ["en", "Mint", "Pool"],
+    ["ja", "発行", "プール"],
+    ["zh-CN", "铸造", "奖池"],
+    ["ko", "발행", "풀"],
   ]) {
     await page.goto("/?coin=79&lang=" + locale)
     await expect(page.locator(".coin-actions button")).toBeEnabled()
     await page.getByRole("tab").nth(2).click()
-    await expect(page.locator(".coin-panel li b")).toHaveText(label)
+    const row = page.getByRole("tabpanel").getByRole("rowgroup").getByRole("row")
+    await expect(row.getByText(kind, { exact: true })).toBeVisible()
+    await expect(row.getByRole("link", { name: new RegExp(`^${recipient}`) })).toHaveAttribute(
+      "href",
+      `https://explorer.solana.com/address/${pool}?cluster=devnet`,
+    )
   }
 })

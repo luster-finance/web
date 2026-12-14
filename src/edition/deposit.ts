@@ -89,7 +89,7 @@ export function openDeposit() {
   const poll = async () => {
     try {
       const value = await readBalance(address)
-      if (value === null || !sheet.dialog.open) return
+      if (value === null || !sheet.isOpen) return
       setText(amount, solAmount(value))
       initial ??= value
       setText(
@@ -103,7 +103,7 @@ export function openDeposit() {
     } catch {
       setText(status, "Could not read the balance. Retrying…")
     }
-    if (sheet.dialog.open) timer = setTimeout(poll, 4500)
+    if (sheet.isOpen) timer = setTimeout(poll, 4500)
   }
   void poll()
 }

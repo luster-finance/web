@@ -5,6 +5,7 @@ import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { Switcher } from "./i18n/switcher"
 import { LiveControls } from "./live-controls"
+import { documentMotionScript, routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
 
 // Header, footer and the client entry shared by Market, Profile and the 404 page. Every slot the browser fills
@@ -15,6 +16,14 @@ export async function Site({ path, children }: { path: PagePath | null; children
   const { copy, attrs } = labels(d)
   return (
     <div id="app">
+      {path && (
+        <>
+          <style href="luster-route-motion" precedence="default">
+            {routeMotionCSS}
+          </style>
+          <script dangerouslySetInnerHTML={{ __html: documentMotionScript }} />
+        </>
+      )}
       <header className="site-header">
         <div className="bar">
           <a
@@ -72,7 +81,7 @@ export async function Site({ path, children }: { path: PagePath | null; children
             Devnet
           </span>
           <Switcher initial={d} path={path} />
-          <div className="account">
+          <div className="account" {...attrs({ "data-sign-in-label": "Sign in" })}>
             <span className="sk sk-pill" />
           </div>
         </div>

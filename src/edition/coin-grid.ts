@@ -1,52 +1,127 @@
-import { setText } from "../i18n/browser"
+import { display, setText } from "../i18n/browser"
+import { message } from "../i18n/messages"
 import { h } from "../ui"
 import { inventory, readAfterRun } from "../v3/api"
+import { bindSortFilter } from "./sort-filter"
+
+function restoreResultsPosition(list: HTMLElement) {
+  const { top, bottom } = list.getBoundingClientRect()
+  const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0
+  if (bottom > header) return
+  const from = scrollY
+  const to = Math.max(0, from + top - header)
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.scrollTo(0, to)
+    return
+  }
+  const start = performance.now()
+  const scope = new AbortController()
+  const stop = () => scope.abort()
+  for (const event of ["pointerdown", "wheel", "keydown", "pagehide"])
+    window.addEventListener(event, stop, { signal: scope.signal, passive: true })
+  function scroll(now: number) {
+    if (scope.signal.aborted) return
+    const progress = Math.min(1, (now - start) / 300)
+    window.scrollTo(0, from + (to - from) * (1 - (1 - progress) ** 3))
+    if (progress === 1) stop()
+    else requestAnimationFrame(scroll)
+  }
+  requestAnimationFrame(scroll)
+}
 
 export function bindCoinGrid(market = false) {
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
-  const facets = [...document.querySelectorAll<HTMLSelectElement>("[data-market-filter]")]
+  const content = document.getElementById("market-filter-fields")
+  const trigger = document.querySelector<HTMLButtonElement>("#market-sort-filter")
+  const inputs = [...(content?.querySelectorAll("input") ?? [])]
   let filter = ""
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-market-panel]")) {
-    const panel = document.getElementById(button.getAttribute("aria-controls")!)!
-    button.onclick = () => {
-      panel.hidden = !panel.hidden
-      button.setAttribute("aria-expanded", String(!panel.hidden))
+  let committed = new Set(inputs.filter((input) => input.defaultChecked))
+  let displayed = committed
+  let paintedOrder = "descending"
+  const matches = (selection: Set<HTMLInputElement>) => {
+    const facets = new Map<string, Set<string>>()
+    for (const input of selection) {
+      const key = input.closest<HTMLElement>("[data-market-filter]")?.dataset.marketFilter
+      if (!key) continue
+      if (!facets.has(key)) facets.set(key, new Set())
+      facets.get(key)!.add(input.value)
     }
+    const constraints = [...facets]
+    return (card: HTMLAnchorElement) =>
+      (!filter || (market ? card.dataset.state : card.dataset.tier) === filter) &&
+      constraints.every(([key, values]) => values.has(card.dataset[key] ?? ""))
   }
-  const order = document.querySelector<HTMLSelectElement>("#market-sort")
-  if (order)
-    order.onchange = () => {
-      const list = document.querySelector(".market-catalog .prizes")!
-      const positions = [...cards].sort((a, b) => {
-        const serial = Number(a.dataset.serial) - Number(b.dataset.serial)
-        if (order.value === "serial") return serial
-        const value = Number(a.dataset.value) - Number(b.dataset.value)
-        return (order.value === "ascending" ? value : -value) || serial
-      })
-      list.append(...positions.map((card) => card.parentElement!))
-    }
+  const settings =
+    content && trigger
+      ? bindSortFilter({
+          trigger,
+          content,
+          label: "Sort & filter",
+          clearLabel: "Reset",
+          applyLabel: () => {
+            const draft = new Set(inputs.filter((input) => input.checked))
+            const count = cards.filter(matches(draft)).length
+            return message(
+              count === 1 ? "Show 1 result" : "Show " + count + " results",
+              display().locale,
+            )
+          },
+          badgeCount: () => [...committed].filter((input) => !input.defaultChecked).length,
+          onOpen: () => {
+            for (const input of inputs) input.checked = committed.has(input)
+          },
+          onClear: () => {
+            for (const input of inputs) input.checked = input.defaultChecked
+          },
+          onApply: () => {
+            committed = new Set(inputs.filter((input) => input.checked))
+          },
+          onClose: () => {
+            if (displayed === committed) return
+            displayed = committed
+            const order = [...committed].find((input) => input.type === "radio")?.value
+            const list = document.querySelector<HTMLElement>(".market-catalog .prizes")!
+            if (order && order !== paintedOrder) {
+              paintedOrder = order
+              const positions = [...cards].sort((a, b) => {
+                const serial = Number(a.dataset.serial) - Number(b.dataset.serial)
+                if (order === "serial") return serial
+                const value = Number(a.dataset.value) - Number(b.dataset.value)
+                return (order === "ascending" ? value : -value) || serial
+              })
+              list.append(...positions.map((card) => card.parentElement!))
+            }
+            apply()
+            restoreResultsPosition(list)
+          },
+        })
+      : undefined
+  if (content && trigger) {
+    content.hidden = false
+    trigger.disabled = false
+    document.addEventListener("luster-display", () => settings?.refresh())
+  }
   const apply = () => {
     let count = 0
+    const include = matches(displayed)
     for (const card of cards) {
-      const match =
-        (!filter || (market ? card.dataset.state : card.dataset.tier) === filter) &&
-        facets.every(
-          (select) => !select.value || card.dataset[select.dataset.marketFilter!] === select.value,
-        )
+      const match = include(card)
       card.parentElement!.hidden = !match
       if (match) count++
     }
     const empty = document.querySelector<HTMLElement>(".filtered-empty")
     if (empty) empty.hidden = count > 0
   }
-  for (const facet of facets) facet.onchange = apply
-  for (const button of buttons)
+  for (const button of buttons) {
     button.onclick = () => {
       filter = button.dataset.filter ?? ""
       for (const item of buttons) item.setAttribute("aria-pressed", String(item === button))
       apply()
+      settings?.refresh()
     }
+    if (market) button.disabled = false
+  }
   return (available: ReadonlySet<number> | null) => {
     for (const card of cards) {
       const serial = Number(card.dataset.serial)
@@ -69,6 +144,7 @@ export function bindCoinGrid(market = false) {
       )
     }
     apply()
+    settings?.refresh()
   }
 }
 

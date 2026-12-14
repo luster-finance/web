@@ -7,17 +7,18 @@ import { prizeOf } from "../gacha/prizes.ts"
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
 import { displayYen as yen, display, setText } from "../i18n/browser"
-import { asset, coinDisplayName, PACK_NAME } from "../inventory/v3.ts"
+import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
-import { h, loads, pad2, short, timeElement } from "../ui.ts"
+import { h, loads } from "../ui.ts"
 import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
-import { addressLink, errorBox, holder, tierLabel, txLink } from "../v3/view.ts"
+import { addressLink, errorBox, holder, tierLabel } from "../v3/view.ts"
+import { coinActivity, type ActivityFilters } from "./coin-activity"
+import { coinPhotoProps, revealCoinPhoto } from "./coin-photo"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 
-const KIND: Record<string, string> = { create: "Minted", transfer: "Transferred", burn: "Burned" }
 const TABS = ["Details", "Proof", "Activity"] as const
 type Tab = (typeof TABS)[number]
 const sk = (text: string) => h("span", { className: "sk" }, text)
@@ -29,16 +30,27 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   const coin = asset(serial)
   const name = coinDisplayName(coin)
   const prize = prizeOf(serial)
-  const { design } = prize
   const start = loads()
-  let tab: Tab = "Details"
-  const info = h("div", { className: "coin-info" })
+  let tab: Tab =
+    import.meta.env.MODE === "design-review" && new URLSearchParams(location.search).has("activity")
+      ? "Activity"
+      : "Details"
+  let drawAfterClose = false
+  const activityFilters: ActivityFilters = { oldestFirst: false, kinds: [] }
+  let disposeActivity: (() => void) | undefined
+  const info =
+    root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
 
   function render() {
+    disposeActivity?.()
+    disposeActivity = undefined
     const current = start()
-    const status = h("p", { className: "chip-status" }, sk("In the pool"))
+    const status = info.querySelector(".chip-status") ?? h("p", { className: "chip-status" })
+    status.className = "chip-status"
+    status.replaceChildren(sk("In the pool"))
     const actions = h("div", { className: "coin-actions" })
-    const chart = h("div", { className: "chart-slot" }, chartSkeleton())
+    const chart = info.querySelector(".chart-slot") ?? h("div", { className: "chart-slot" })
+    chart.replaceChildren(chartSkeleton())
     const panel = h("div", { className: "coin-panel", role: "tabpanel" })
     let detail: Detail | null = null,
       failed: unknown = null
@@ -55,6 +67,8 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
     const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
+      disposeActivity?.()
+      disposeActivity = undefined
       tab = next
       tabs.forEach((button, i) => button.setAttribute("aria-selected", String(TABS[i] === tab)))
       if (tab === "Details")
@@ -70,6 +84,18 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
             tile("Mint", coin.issuer),
           ),
         )
+      if (tab === "Activity") {
+        const activity = coinActivity({
+          serial,
+          detail,
+          failed: failed !== null,
+          me: session().wallet?.address,
+          retry: render,
+          filters: activityFilters,
+        })
+        disposeActivity = activity.dispose
+        return panel.replaceChildren(activity.node)
+      }
       if (failed) return panel.replaceChildren(errorBox(failed, render))
       if (tab === "Proof") {
         const a = detail?.asset
@@ -97,91 +123,41 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
               "Metadata",
               a
                 ? a.uri
-                  ? h("a", { className: "ext", href: a.uri }, `${pad2(serial)}.json`)
+                  ? h("a", { className: "ext", href: a.uri }, "View metadata")
                   : "—"
-                : sk("00.json"),
+                : h("span", { className: "sk", ariaHidden: true }, "00.json"),
             ),
             tile("Selection", "ORAO VRF, replayable"),
           ),
         )
       }
-      panel.replaceChildren(
-        !detail
-          ? h(
-              "ul",
-              { className: "rows compact" },
-              h("li", { className: "sk" }),
-              h("li", { className: "sk" }),
-            )
-          : detail.history.length
-            ? h(
-                "ul",
-                { className: "rows compact" },
-                detail.history.map((e) =>
-                  h(
-                    "li",
-                    {},
-                    h(
-                      "span",
-                      { className: "grow" },
-                      h(
-                        "b",
-                        {},
-                        (KIND[e.kind] ?? e.kind) +
-                          (e.to ? ` to ${e.to === detail!.pool ? "the pool" : short(e.to)}` : ""),
-                      ),
-                    ),
-                    timeElement(e.blockTime),
-                    txLink(e.signature, "Tx"),
-                  ),
-                ),
-              )
-            : h(
-                "p",
-                { className: "muted" },
-                hasOwnership(detail)
-                  ? "No transfers indexed yet."
-                  : "Transfer history unavailable.",
-              ),
-      )
     }
 
-    info.replaceChildren(
-      h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
-      h(root ? "h1" : "h2", {}, name),
-      h(
-        "p",
-        { className: "coin-kind" },
-        coin.metal,
-        " ",
-        display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
-      ),
-      h(
-        "p",
-        { className: "coin-price" },
-        h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-        h("span", {}, "gacha value, demo"),
-      ),
-      ...(root
-        ? [
-            h(
-              "div",
-              { className: "pack-link" },
-              h("img", { src: "/gacha/pack.webp", width: 40, height: 54, alt: "" }),
-              h("b", {}, PACK_NAME),
-              h(
-                "a",
-                { className: "btn btn-primary", href: "/", dataset: { freeDraw: "" } },
-                "Draw now",
-              ),
-            ),
-          ]
-        : []),
-      actions,
-      chart,
-      h("div", { className: "tabs-row", role: "tablist" }, tabs),
-      panel,
-    )
+    if (root) {
+      info.querySelector(".tabs-row")?.remove()
+      info.querySelector(".coin-panel")?.remove()
+    } else {
+      info.replaceChildren(
+        h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
+        h("h2", {}, name),
+        h(
+          "p",
+          { className: "coin-kind" },
+          coin.metal,
+          " ",
+          display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
+        ),
+        h(
+          "p",
+          { className: "coin-price" },
+          h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+          h("span", {}, "gacha value, demo"),
+        ),
+        actions,
+        chart,
+      )
+    }
+    info.append(h("div", { className: "tabs-row", role: "tablist" }, tabs), panel)
     show(tab)
 
     void priceHistory(serial).then((history) => {
@@ -207,8 +183,8 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
                     type: "button",
                     className: "btn btn-primary",
                     onclick: () => {
+                      drawAfterClose = true
                       sheet?.close()
-                      onDraw()
                     },
                   },
                   "Draw now",
@@ -227,30 +203,23 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
       })
   }
 
-  const view = h(
-    "div",
-    { className: "coin-view", dataset: { tier: prize.tier } },
-    h(
+  let sheet: ReturnType<typeof openSheet> | undefined
+  if (!root) {
+    const image = h("img", coinPhotoProps(coin))
+    const frame = h("div", { className: "coin-photo" }, image)
+    revealCoinPhoto(frame, image)
+    const view = h(
       "div",
-      { className: "coin-media" },
-      h(
-        "div",
-        { className: "coin-photo" },
-        h("img", {
-          src: `/inventory/v3/images/${design.image}`,
-          srcset: `/images/coins/${design.id}-320.webp 320w, /inventory/v3/images/${design.image} 600w`,
-          sizes: "(max-width: 767px) 240px, 360px",
-          alt: `${design.name}, illustrative photo of a fictional coin`,
-          width: 600,
-          height: 600,
-        }),
-      ),
-    ),
-    info,
-  )
-  const sheet = root ? null : openSheet(name, view)
-  root?.replaceChildren(view)
+      { className: "coin-view", dataset: { tier: prize.tier } },
+      h("div", { className: "coin-media" }, frame),
+      info,
+    )
+    sheet = openSheet(name, view, () => {
+      start()
+      disposeActivity?.()
+      if (drawAfterClose) onDraw?.()
+    })
+  }
   emit("coin_detail_open", {})
-  sheet?.dialog.classList.add("wide")
   render()
 }

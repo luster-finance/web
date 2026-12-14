@@ -1140,6 +1140,75 @@ for (const path of ["/", "/?coin=62"]) {
 
 // Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
 // as in Core Web Vitals.
+test("Japanese Gacha stays in place as the mono font and inventory arrive", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  const fonts = Promise.withResolvers<void>()
+  const inventory = Promise.withResolvers<void>()
+  await page.route(/\/fonts\/GeistMono(?:-latin)?\.woff2$/, async (route) => {
+    await fonts.promise
+    await route.continue()
+  })
+  await page.route("**/api/v3/inventory?**", async (route) => {
+    await inventory.promise
+    await route.fulfill({
+      json: { index: { indexedAt: Date.now(), ageMs: 0, pool: { availableSerials: [7, 29, 41] } } },
+    })
+  })
+  await page.addInitScript(() => {
+    const shifts: { value: number; elements: string[] }[] = []
+    Object.assign(window, { gachaShifts: shifts })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          value: number
+          hadRecentInput: boolean
+          sources: { node: Node | null }[]
+        }
+        if (!shift.hadRecentInput)
+          shifts.push({
+            value: shift.value,
+            elements: shift.sources.map(({ node }) => {
+              const el = node instanceof Element ? node : node?.parentElement
+              return el ? `${el.tagName}#${el.id}.${el.className}` : ""
+            }),
+          })
+      }
+    }).observe({ type: "layout-shift", buffered: true })
+  })
+  const boxes = () =>
+    page
+      .locator(".site-header, #content, .gacha-stats, .coin-filters .chip, .odds [data-legend]")
+      .evaluateAll(async (nodes) => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+        return nodes.map((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return [x, y, width, node.id === "content" ? 0 : height]
+        })
+      })
+  try {
+    await page.goto("/?lang=ja", { waitUntil: "commit" })
+    await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
+    await expect(page.locator("#m-left")).toHaveText("—")
+    const before = await boxes()
+    fonts.resolve()
+    await page.evaluate(() => document.fonts.ready)
+    const withFont = await boxes()
+    inventory.resolve()
+    await expect(page.locator("#m-left")).toHaveText(/^3\//)
+    await expect(page.locator("#m-ev")).toHaveText(/^￥/)
+    const withInventory = await boxes()
+    const shifts = await page.evaluate(() => Reflect.get(window, "gachaShifts"))
+    expect(shifts).toEqual([])
+    expect(withFont).toEqual(before)
+    expect(withInventory).toEqual(before)
+  } finally {
+    fonts.resolve()
+    inventory.resolve()
+  }
+})
+
 test("the mobile Profile tabs stay in place when the Japanese guest session resolves", async ({
   page,
 }) => {

@@ -49,7 +49,7 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
   })
 }
 
-// The destination must register pagereveal before its first paint, before hydration.
+// Register in the document head so pagereveal is covered even when the body streams later.
 export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
 
 let active: ViewTransition | undefined

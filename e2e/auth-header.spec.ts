@@ -4,7 +4,9 @@ const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")
 
 const visit = (page: Page, state: string, lang: "en" | "ja", path = "/") =>
-  page.goto(new URL(path + `?lang=${lang}&review=${state}`, review).href)
+  page.goto(new URL(path + `?lang=${lang}&review=${state}`, review).href, {
+    waitUntil: "commit",
+  })
 
 for (const lang of ["en", "ja"] as const) {
   test(`shared header and wallet entry keep their geometry in ${lang}`, async ({

@@ -22,18 +22,33 @@ async function serveSlowMarket(baseURL: string) {
   const server = createServer(async (incoming, outgoing) => {
     const url = new URL(incoming.url!, upstream)
     const navigation = incoming.headers["sec-fetch-mode"] === "navigate"
-    if (navigation && url.pathname === "/market") {
+    const slowMarket = navigation && url.pathname === "/market"
+    if (slowMarket) {
       marketRequests++
       await delay(1_000)
     }
     const forward = request(
       url,
       { method: incoming.method, headers: { ...incoming.headers, host: upstream.host } },
-      (response) => {
+      async (response) => {
         // Keep the connection and document native without testing the upstream cache policy.
         if (navigation) response.headers["cache-control"] = "private, max-age=0"
         outgoing.writeHead(response.statusCode!, response.headers)
-        response.pipe(outgoing)
+        if (!slowMarket) {
+          response.pipe(outgoing)
+          return
+        }
+        try {
+          const html = Buffer.concat(await Array.fromAsync(response))
+          // Let Chromium reveal the document while the app shell is still in flight.
+          const shell = html.indexOf('<div id="app">')
+          if (shell === -1) throw new Error("Market response is missing the app shell")
+          outgoing.write(html.subarray(0, shell))
+          await delay(450)
+          outgoing.end(html.subarray(shell))
+        } catch {
+          outgoing.destroy()
+        }
       },
     )
     forward.on("error", () => outgoing.destroy())
@@ -106,13 +121,13 @@ test("slow Market entry skips motion but a native history restore reuses the fas
     await routePage.goto(server.origin + "/?lang=en")
     await recordedRoute(routePage, "Market", "document")
     await routePage.waitForURL("**/market?lang=en")
+    const original = await timing()
+    expect(original.response).toBeGreaterThan(700)
+    expect(server.marketRequests()).toBe(1)
     await expect(html).toHaveAttribute("data-history-restored", "false")
     await expect(html).toHaveAttribute("data-native-motion", "none")
     const market = routePage.getByRole("heading", { name: "Market", exact: true })
     await expect(market).toBeVisible()
-    const original = await timing()
-    expect(original.response).toBeGreaterThan(700)
-    expect(server.marketRequests()).toBe(1)
 
     await recordedRoute(routePage, "Profile", "document")
     await routePage.waitForURL("**/profile?lang=en")

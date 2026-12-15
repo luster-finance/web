@@ -6,6 +6,7 @@ import { productionFrame, validId } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
+import { documentMotionScript } from "../route-motion"
 
 import "../style.css"
 
@@ -37,6 +38,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
       data-rates={JSON.stringify(d.rates)}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: documentMotionScript }} />
         <meta name="luster-ga4" content={id} data-frame={id ? frameOrigin : ""} />
         <link
           rel="preload"

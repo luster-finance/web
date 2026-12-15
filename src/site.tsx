@@ -5,7 +5,7 @@ import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { Switcher } from "./i18n/switcher"
 import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
-import { documentMotionScript, routeMotionCSS } from "./route-motion"
+import { routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
 
 const navIcons = {
@@ -26,7 +26,6 @@ export async function Site({ children }: { children: ReactNode }) {
       <style href="luster-route-motion" precedence="default">
         {routeMotionCSS}
       </style>
-      <script dangerouslySetInnerHTML={{ __html: documentMotionScript }} />
       <header className="site-header">
         <div className="bar">
           <a

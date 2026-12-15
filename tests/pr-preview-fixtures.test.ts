@@ -29,6 +29,18 @@ test("ordinary PR previews return fixture data for the unavailable and slow desi
   }
 }, 10_000)
 
+test("PR previews reject writes to fixture APIs", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const request = new Request("https://example.test/api/v3/events", { method: "POST" })
+  expect((await preview.fetch(request, {}, context)).status).toBe(405)
+})
+
+test("PR previews reject GET requests to APIs outside the allowlist", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const request = new Request("https://example.test/api/v3/refresh")
+  expect((await preview.fetch(request, {}, context)).status).toBe(404)
+})
+
 test("design review keeps the unavailable and delayed activity scenarios", async () => {
   const { default: application } = await import("../worker/entry")
   const immediate = new Proxy(globalThis.setTimeout, {

@@ -12,9 +12,14 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 
 ### PR の作成と確認
 
-1. `main` または対象の release ブランチを base に選び、[main の PR テンプレート](https://github.com/luster-finance/web/blob/main/.github/pull_request_template.md)から本文を作る。`gh` で作成する場合は記入した本文ファイルを `--body-file` に渡す。10 見出しと Testing の 3 項目、Checklist の 7 項目は元の文言と順序を保つ。完了した項目だけをチェックし、未チェックの理由は別の行に書く。Linked Issue には課題の完全 URL を貼る。
+1. `main` または対象の release ブランチを base に選び、[main の PR テンプレート](https://github.com/luster-finance/web/blob/main/.github/pull_request_template.md)から本文を作る。`gh` で作成する場合は記入した本文ファイルを `--body-file` に渡す。10 見出しと Testing の 3 項目、Checklist の 7 項目は元の文言と順序を保つ。完了した項目だけをチェックし、未チェックの理由は子箇条書きにする。Linked Issue には課題の完全 URL を貼る。
 2. 最新の固定プレビューが発行されたら、本文の冒頭に「最新の固定プレビュー」とリンクを置き、プレビューに配信されたアプリのコミット SHA を添える。更新時は同じ案内を差し替える。
 3. PR を開いたとき、本文や base を変更したとき、閉じた PR を開き直したとき、コミットを push したときに **Linked issue** の結果を確認する。ローカルでは `cmark-gfm` を入れて `bun test ./.github/tests/linked-issue.test.ts` を実行する。
+
+```md
+- [ ] All screenshots and recordings use seeded data, fixtures, or mockups only.
+  - CI の変更なのでスクリーンショットと録画はありません。
+```
 
 本文検査を含む `main` から新しく切った release ブランチには、その workflow が引き継がれる。検査の導入前に切った既存 release では、その PR の差分に workflow が入るか、release 側に取り込まれた時点で実行される。release 向けの動作を GitHub 上で確かめるときは、workflow が入った独立した `release/*` ブランチを base に使い、検証用 draft の本文だけを編集して同じ head SHA で失敗と成功を確認する。
 

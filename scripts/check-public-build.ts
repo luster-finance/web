@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const reviewMarker =
-  /pack-measure-panel|pack-grail|pack-unknown|design-review:switch-wallet|fullVersionList/
+  /pack-measure|最後まで引いても大丈夫です|pack-grail|pack-unknown|design-review:switch-wallet|fullVersionList/
 
 for (const directory of ["dist/server", "dist/client"]) {
   const files = readdirSync(directory, { recursive: true, withFileTypes: true }).filter(

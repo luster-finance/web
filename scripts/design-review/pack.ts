@@ -50,8 +50,7 @@ export function previewDraw(params: URLSearchParams) {
   const id = address(21)
   const unknown = state === "pack-unknown"
   const failed = state === "pack-failure"
-  const delay =
-    unknown || failed || state === "pack-slow" ? 4500 : state === "pack-measure" ? 60_000 : 1000
+  const delay = unknown || failed || state === "pack-slow" ? 4500 : 1000
   const winner = {
     serial,
     name: asset(serial).name,
@@ -72,7 +71,8 @@ export function previewDraw(params: URLSearchParams) {
     resume: unknown ? () => Promise.resolve(winner) : null,
     legacy: false,
     result: new Promise<typeof winner | null>((resolve) => {
-      window.setTimeout(() => resolve(unknown || failed ? null : winner), delay)
+      if (state !== "pack-measure")
+        window.setTimeout(() => resolve(unknown || failed ? null : winner), delay)
     }),
   }
 }

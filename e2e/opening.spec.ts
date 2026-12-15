@@ -49,6 +49,7 @@ async function swipe(
   touch: boolean,
   onHold?: (x: number) => Promise<void>,
   startAt = 0.1,
+  touchEnd: "touchEnd" | "touchCancel" = "touchEnd",
 ) {
   const rect = (await opening(page).locator(".scene").boundingBox())!
   const x = rect.x + 8
@@ -66,7 +67,7 @@ async function swipe(
         await page.waitForTimeout(24)
       }
       await onHold?.(to)
-      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await client.send("Input.dispatchTouchEvent", { type: touchEnd, touchPoints: [] })
     } finally {
       await client.detach()
     }
@@ -698,6 +699,54 @@ test.describe("submitted pack opening", () => {
     await page.goBack()
     await expect(page).toHaveURL(/\/profile\?lang=en$/)
     await expect(opening(page)).toHaveCount(0)
+    await expect(result(page)).toHaveCount(0)
+  })
+
+  test("measurement returns the seal from a full touch drag and records only releases", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+    await visit(page, "pack-measure", "ja")
+    const dialog = opening(page)
+    const panel = page.getByRole("region", { name: "スワイプのフレーム計測" })
+    const status = panel.getByRole("status")
+    const expectDrag = async () => expect(dialog).toHaveAttribute("data-phase", "drag")
+    await expect(dialog).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 1.05, true, expectDrag, 0.1, "touchCancel")
+    await expect(dialog).toHaveAttribute("data-phase", "idle", { timeout: 1500 })
+    await expect(status).toHaveText("0 / 3 回")
+    for (const [i, ratio] of [0.95, 1.05, 0.95].entries()) {
+      await expect(dialog).toHaveAttribute("data-phase", "idle")
+      await swipe(page, ratio, true, expectDrag)
+      await expect(dialog).toHaveAttribute("data-phase", "idle", { timeout: 1500 })
+      await expect(status).toHaveText(`${String(i + 1)} / 3 回`)
+    }
+    await expect(dialog.locator(".rest")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
+    await expect(result(page)).toHaveCount(0)
+  })
+
+  test("measurement keeps the available controls in the tab order and Escape closes the dialog", async ({
+    page,
+  }) => {
+    await visit(page, "pack-measure", "ja")
+    const dialog = opening(page)
+    await expect(dialog.locator(".open, .pack-skip")).toHaveCount(0)
+    await expect(dialog.getByText("最後まで引いても大丈夫です。", { exact: false })).toBeVisible()
+    const model = dialog.getByRole("textbox", { name: "機種名" })
+    await expect(dialog).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(dialog).toHaveAttribute("data-phase", "idle")
+    await page.keyboard.press("Tab")
+    await expect(dialog.locator(".sound")).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(model).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(dialog.locator(".sound")).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator("#m-action button")).toBeFocused()
     await expect(result(page)).toHaveCount(0)
   })
 

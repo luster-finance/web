@@ -70,7 +70,11 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
   const panel = h(
     "section",
     { className: "pack-measure-panel", ariaLabel: "スワイプのフレーム計測" },
-    h("p", {}, "封を右へ半分弱まで約1秒かけて引き、離してください。3回繰り返します。"),
+    h(
+      "p",
+      {},
+      "封を右へ約1秒かけて引き、離してください。最後まで引いても大丈夫です。3回繰り返します。",
+    ),
     count,
     device,
     model,
@@ -100,14 +104,14 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
     .catch(() => {})
   const samples: number[] = []
   let current: number[] = []
-  let pointer: number | null = null
+  let pointer: { id: number; x: number; moved: boolean } | undefined
   let frame = 0
   let previous: number | undefined
   let runs = 0
 
   function stop(keep: boolean) {
     cancelAnimationFrame(frame)
-    pointer = null
+    pointer = undefined
     previous = undefined
     if (keep && current.length) {
       samples.push(...current)
@@ -154,13 +158,14 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
     (event) => {
       if (
         document.hidden ||
+        dialog.dataset.phase !== "drag" ||
         runs === 3 ||
-        pointer !== null ||
+        pointer ||
         !event.isPrimary ||
         event.button !== 0
       )
         return
-      pointer = event.pointerId
+      pointer = { id: event.pointerId, x: event.clientX, moved: false }
       current = []
       previous = undefined
       frame = requestAnimationFrame(step)
@@ -168,9 +173,16 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
     { signal },
   )
   hit.addEventListener(
+    "pointermove",
+    (event) => {
+      if (pointer?.id === event.pointerId && event.clientX - pointer.x >= 8) pointer.moved = true
+    },
+    { signal },
+  )
+  hit.addEventListener(
     "pointerup",
     (event) => {
-      if (event.pointerId === pointer) stop(true)
+      if (pointer?.id === event.pointerId) stop(pointer.moved)
     },
     { capture: true, signal },
   )
@@ -178,7 +190,7 @@ function attach(dialog: HTMLDialogElement, hit: HTMLElement) {
     hit.addEventListener(
       type,
       (event) => {
-        if (event.pointerId === pointer) stop(false)
+        if (pointer?.id === event.pointerId) stop(false)
       },
       { signal },
     )

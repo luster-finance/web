@@ -55,6 +55,9 @@ export function playOpening(
   ownerSignal: AbortSignal,
   isCurrent: () => boolean,
 ) {
+  const canOpen =
+    import.meta.env.MODE !== "design-review" ||
+    new URLSearchParams(location.search).get("review") !== "pack-measure"
   const lifetime = new AbortController()
   const { signal } = lifetime
   let sequence = new AbortController()
@@ -163,7 +166,7 @@ export function playOpening(
     {
       className: "pack-opening",
       ariaLabel: "Open your pack",
-      "aria-describedby": hint.id,
+      "aria-describedby": canOpen ? hint.id : undefined,
       tabIndex: -1,
       dataset: {
         openingId: id,
@@ -181,11 +184,11 @@ export function playOpening(
     coin,
     burstCanvas,
     flash,
-    hint,
+    canOpen && hint,
     waiting,
     mute,
-    skip,
-    open,
+    canOpen && skip,
+    canOpen && open,
   )
   for (const item of [bg, glow, ambient, pillar, scene, orb, coin, burstCanvas, flash])
     item.setAttribute("aria-hidden", "true")
@@ -229,7 +232,7 @@ export function playOpening(
       reduceForOpening ||= preference.matches
     dialog.dataset.phase = value
     dialog.dataset.rm = reduceMotion() ? "1" : "0"
-    const opening = value === "enter" || value === "idle"
+    const opening = canOpen && (value === "enter" || value === "idle")
     if (!opening && document.activeElement === open) dialog.focus({ preventScroll: true })
     hint.hidden = open.hidden = !opening
     if (opening) dialog.setAttribute("aria-describedby", hint.id)
@@ -383,7 +386,7 @@ export function playOpening(
       flapSpeed += ((target - flapAngle) * 210 - flapSpeed * 15) * dt
       flapAngle += flapSpeed * dt
       tear(pointer.target, pointer.speed)
-      if (progress >= 0.985) void commit(false)
+      if (canOpen && progress >= 0.985) void commit(false)
     }
     if (pointer || (!reduceMotion() && Math.abs(tx - rx) + Math.abs(ty - ry) > 0.04))
       frame = requestAnimationFrame(animatePointer)
@@ -463,7 +466,7 @@ export function playOpening(
       !cancelled && event.timeStamp - pointer.time <= 90 && pointer.speed > 1.2 && next >= 0.5
     releasePointer()
     if (!cancelled) tear(next)
-    if (tap || (!cancelled && (next >= 0.85 || flick))) void commit(tap)
+    if (canOpen && (tap || (!cancelled && (next >= 0.85 || flick)))) void commit(tap)
     else void resetTear()
   }
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"] as const)
@@ -533,6 +536,7 @@ export function playOpening(
     if (!stage.aborted) setPhase("idle")
   }
   async function commit(auto: boolean) {
+    if (!canOpen) return
     if (!["enter", "idle", "drag", "returning"].includes(phase) || outcome === "stopped") return
     releasePointer()
     const stage = restart()
@@ -836,6 +840,7 @@ export function playOpening(
   }
 
   async function advance() {
+    if (!canOpen) return cleanup()
     if (advancing || ["handoff", "error"].includes(phase)) return
     advancing = true
     const stage = restart()

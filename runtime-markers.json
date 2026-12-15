@@ -1,0 +1,146 @@
+[
+  {
+    "label": "main-1",
+    "url": "https://pr-59-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "381397923d329b74d161e36b36a12124daf8a032",
+      "version": "7d699b46-52b1-4bd8-9fbc-f13851c9e4b3"
+    }
+  },
+  {
+    "label": "main-1",
+    "url": "https://3ece96d0-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "",
+      "version": "3ece96d0-d965-4578-963c-c757d70de943"
+    }
+  },
+  {
+    "label": "main-2",
+    "url": "https://pr-59-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "381397923d329b74d161e36b36a12124daf8a032",
+      "version": "7d699b46-52b1-4bd8-9fbc-f13851c9e4b3"
+    }
+  },
+  {
+    "label": "main-2",
+    "url": "https://39e34be8-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "2d0cb85f6b1e7e5eca3b52fe3f94ef3621b99c05",
+      "version": "39e34be8-843b-40a6-b5cc-0afa144dd85e"
+    }
+  },
+  {
+    "label": "main-3",
+    "url": "https://pr-59-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "381397923d329b74d161e36b36a12124daf8a032",
+      "version": "7d699b46-52b1-4bd8-9fbc-f13851c9e4b3"
+    }
+  },
+  {
+    "label": "main-3",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "381397923d329b74d161e36b36a12124daf8a032",
+      "version": "7d699b46-52b1-4bd8-9fbc-f13851c9e4b3"
+    }
+  },
+  {
+    "label": "main-proof-1",
+    "url": "https://pr-60-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "e9c0fc721c845aac98eb9ae3b879df46192effdf",
+      "version": "c806196a-c9a1-4009-95f7-b9c93d7dd328"
+    }
+  },
+  {
+    "label": "main-proof-1",
+    "url": "https://ac63d0bf-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "5ad8034f1baf1cfdff6490e52a72e9a6ae853852",
+      "version": "ac63d0bf-f471-4b70-95f0-9eec9a3c7352"
+    }
+  },
+  {
+    "label": "main-proof-2",
+    "url": "https://pr-60-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "e9c0fc721c845aac98eb9ae3b879df46192effdf",
+      "version": "c806196a-c9a1-4009-95f7-b9c93d7dd328"
+    }
+  },
+  {
+    "label": "main-proof-2",
+    "url": "https://c806196a-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "e9c0fc721c845aac98eb9ae3b879df46192effdf",
+      "version": "c806196a-c9a1-4009-95f7-b9c93d7dd328"
+    }
+  },
+  {
+    "label": "release-1",
+    "url": "https://pr-61-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "466967699b9a16b8c1b06e019d2133afb42af568",
+      "version": "83f6858d-3bf9-4794-a7db-1bd50de99798"
+    }
+  },
+  {
+    "label": "release-1",
+    "url": "https://c5fd98e7-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "515ef81135a7079532a662a8485344fc4d5c7f04",
+      "version": "c5fd98e7-4b9a-4615-8ec8-77028a8eb030"
+    }
+  },
+  {
+    "label": "release-2",
+    "url": "https://pr-61-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "466967699b9a16b8c1b06e019d2133afb42af568",
+      "version": "83f6858d-3bf9-4794-a7db-1bd50de99798"
+    }
+  },
+  {
+    "label": "release-2",
+    "url": "https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "46cc4f569ff02a8718b9a3e7759ad8c184b93c8e",
+      "version": "3e56e799-d945-4634-92bf-7c2b4be4ff01"
+    }
+  },
+  {
+    "label": "release-3",
+    "url": "https://pr-61-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "466967699b9a16b8c1b06e019d2133afb42af568",
+      "version": "83f6858d-3bf9-4794-a7db-1bd50de99798"
+    }
+  },
+  {
+    "label": "release-3",
+    "url": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview",
+    "status": 200,
+    "body": {
+      "sha": "466967699b9a16b8c1b06e019d2133afb42af568",
+      "version": "83f6858d-3bf9-4794-a7db-1bd50de99798"
+    }
+  }
+]

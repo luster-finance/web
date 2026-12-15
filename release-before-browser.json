@@ -1,0 +1,82 @@
+[
+  {
+    "width": 1440,
+    "path": "/coins/58?lang=en",
+    "url": "https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev/coins/58?lang=en",
+    "status": 200,
+    "heading": [
+      "Galenia Dolphin Nymph"
+    ],
+    "main": "← Market\nGrail\n\nHolder unavailable\n\nGalenia Dolphin Nymph\n\nSilver decadrachm\n\n¥2,000\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n¥2,166\n+0.0% in 30D\n\n7D\n30D\nAll\nGacha value ¥2,000\n¥2,217\n¥2,014\n\nNov 15\nDemo data, not real sales\nToday\n\nDetails\nProof\nActivity\nMetal\nSilver\nDenomination\nDecadrachm\nStyle\nHellenistic Sicilian style\nPeriod\n4th century BC style\nMotif\nNymph circled by dolphins\nMint\nGalenia Mint (fictional)",
+    "links": [
+      [
+        "Gacha",
+        "/?lang=en"
+      ],
+      [
+        "Market",
+        "/market?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [
+      [
+        "error",
+        "Failed to load resource: the server responded with a status of 503 ()"
+      ]
+    ],
+    "failed": [],
+    "httpErrors": [
+      [
+        503,
+        "https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev/api/v3/assets/58"
+      ]
+    ],
+    "outside": [],
+    "writes": [],
+    "screenshot": "release-coin-58-before-1440.webp"
+  },
+  {
+    "width": 390,
+    "path": "/coins/58?lang=en",
+    "url": "https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev/coins/58?lang=en",
+    "status": 200,
+    "heading": [
+      "Galenia Dolphin Nymph"
+    ],
+    "main": "← Market\nGrail\n\nHolder unavailable\n\nGalenia Dolphin Nymph\n\nSilver decadrachm\n\n¥2,000\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n¥2,166\n+0.0% in 30D\n\n7D\n30D\nAll\nGacha value ¥2,000\n¥2,217\n¥2,014\n\nNov 15\nDemo data, not real sales\nToday\n\nDetails\nProof\nActivity\nMetal\nSilver\nDenomination\nDecadrachm\nStyle\nHellenistic Sicilian style\nPeriod\n4th century BC style\nMotif\nNymph circled by dolphins\nMint\nGalenia Mint (fictional)",
+    "links": [
+      [
+        "Gacha",
+        "/?lang=en"
+      ],
+      [
+        "Market",
+        "/market?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [
+      [
+        "error",
+        "Failed to load resource: the server responded with a status of 503 ()"
+      ]
+    ],
+    "failed": [],
+    "httpErrors": [
+      [
+        503,
+        "https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev/api/v3/assets/58"
+      ]
+    ],
+    "outside": [],
+    "writes": [],
+    "screenshot": "release-coin-58-before-390.webp"
+  }
+]

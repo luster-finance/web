@@ -1,0 +1,66 @@
+[
+  {
+    "label": "main-pending",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`381397923d329b74d161e36b36a12124daf8a032`](https://github.com/luster-finance/web/commit/381397923d329b74d161e36b36a12124daf8a032)\nStatus **Awaiting approved preview upload**\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "url": "https://github.com/luster-finance/web/pull/59#issuecomment-7723330191"
+  },
+  {
+    "label": "main-ready",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`381397923d329b74d161e36b36a12124daf8a032`](https://github.com/luster-finance/web/commit/381397923d329b74d161e36b36a12124daf8a032)\nStatus **Ready** · [Open fixed deployment](https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev)\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:22:20Z",
+    "url": "https://github.com/luster-finance/web/pull/59#issuecomment-7723330191"
+  },
+  {
+    "label": "main-proof-ready-1",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`5ad8034f1baf1cfdff6490e52a72e9a6ae853852`](https://github.com/luster-finance/web/commit/5ad8034f1baf1cfdff6490e52a72e9a6ae853852)\nStatus **Ready** · [Open fixed deployment](https://ac63d0bf-luster-web-pr-preview.yamadaasuma.workers.dev)\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "url": "https://github.com/luster-finance/web/pull/60#issuecomment-7723330019"
+  },
+  {
+    "label": "main-proof-pending-2",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`e9c0fc721c845aac98eb9ae3b879df46192effdf`](https://github.com/luster-finance/web/commit/e9c0fc721c845aac98eb9ae3b879df46192effdf)\nStatus **Awaiting approved preview upload**\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:22:19Z",
+    "url": "https://github.com/luster-finance/web/pull/60#issuecomment-7723330019"
+  },
+  {
+    "label": "main-proof-ready-2",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`e9c0fc721c845aac98eb9ae3b879df46192effdf`](https://github.com/luster-finance/web/commit/e9c0fc721c845aac98eb9ae3b879df46192effdf)\nStatus **Ready** · [Open fixed deployment](https://c806196a-luster-web-pr-preview.yamadaasuma.workers.dev)\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:23:42Z",
+    "url": "https://github.com/luster-finance/web/pull/60#issuecomment-7723330019"
+  },
+  {
+    "label": "release-pending-1",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`515ef81135a7079532a662a8485344fc4d5c7f04`](https://github.com/luster-finance/web/commit/515ef81135a7079532a662a8485344fc4d5c7f04)\nStatus **Awaiting approved preview upload**\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:24:23Z",
+    "url": "https://github.com/luster-finance/web/pull/61#issuecomment-7723401955"
+  },
+  {
+    "label": "release-ready-1",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`515ef81135a7079532a662a8485344fc4d5c7f04`](https://github.com/luster-finance/web/commit/515ef81135a7079532a662a8485344fc4d5c7f04)\nStatus **Ready** · [Open fixed deployment](https://c5fd98e7-luster-web-pr-preview.yamadaasuma.workers.dev)\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:25:27Z",
+    "url": "https://github.com/luster-finance/web/pull/61#issuecomment-7723401955"
+  },
+  {
+    "label": "release-pending-2",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`46cc4f569ff02a8718b9a3e7759ad8c184b93c8e`](https://github.com/luster-finance/web/commit/46cc4f569ff02a8718b9a3e7759ad8c184b93c8e)\nStatus **Awaiting approved preview upload**\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:26:16Z",
+    "url": "https://github.com/luster-finance/web/pull/61#issuecomment-7723401955"
+  },
+  {
+    "label": "release-ready-2",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`46cc4f569ff02a8718b9a3e7759ad8c184b93c8e`](https://github.com/luster-finance/web/commit/46cc4f569ff02a8718b9a3e7759ad8c184b93c8e)\nStatus **Ready** · [Open fixed deployment](https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev)\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:27:51Z",
+    "url": "https://github.com/luster-finance/web/pull/61#issuecomment-7723401955"
+  },
+  {
+    "label": "release-pending-3",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`466967699b9a16b8c1b06e019d2133afb42af568`](https://github.com/luster-finance/web/commit/466967699b9a16b8c1b06e019d2133afb42af568)\nStatus **Awaiting approved preview upload**\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:28:36Z",
+    "url": "https://github.com/luster-finance/web/pull/61#issuecomment-7723401955"
+  },
+  {
+    "label": "release-ready-3",
+    "body": "<!-- luster-web-pr-preview -->\n### Web PR preview\n\nHead [`466967699b9a16b8c1b06e019d2133afb42af568`](https://github.com/luster-finance/web/commit/466967699b9a16b8c1b06e019d2133afb42af568)\nStatus **Ready** · [Open fixed deployment](https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev)\n[Workflow run](https://github.com/luster-finance/web/actions/runs/49462334401)",
+    "updated_at": "2026-12-15T04:30:01Z",
+    "url": "https://github.com/luster-finance/web/pull/61#issuecomment-7723401955"
+  }
+]

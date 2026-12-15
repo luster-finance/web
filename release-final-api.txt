@@ -1,0 +1,4 @@
+/api/v3/assets/58 200 427 {"serial":58,"minted":true}
+/__pr-preview 200 411 {"sha":"466967699b9a16b8c1b06e019d2133afb42af568","version":"83f6858d-3bf9-4794-a7db-1bd50de99798"}
+/api/v3/assets/59 200 411 {"serial":59,"minted":true}
+/api/pay/quote 405 413 {"error":"PR previews are read-only."}

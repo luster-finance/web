@@ -1,0 +1,158 @@
+[
+  {
+    "width": 1440,
+    "path": "/?lang=en",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+    "status": 200,
+    "heading": [
+      "Coin gacha"
+    ],
+    "main": "Recent pulls\n\nRecent pulls unavailable.\nCoin gacha\n\nPool not read yet\n\n—\nexpected per draw\n\nTicket\nFree\nDevnet test SOL\n¥500\nAny Solana token\nSign in to draw\n\nEmail or Solana wallet. Privy creates a Devnet wallet for you.\n\nDrop rates\nGrail\n¥2,000\n—\nRare\n¥650–¥800\n—\nScarce\n¥300–¥420\n—\nCommon\n¥120–¥220\n—\n\nHow a draw is decided\nNot indexed yet\n\nPrize pool\n\nPrize values are for demo purposes\n\nGrail\nArethe Dolphin Nymph\n—\n¥2,000\nGrail\nNerissa Dolphin Nymph\n—\n¥2,000\nGrail\nKymara Dolphin Nymph\n—\n¥2,000\nGrail\nHalcyra Dolphin Nymph\n—\n¥2,000\nGrail\nPontia Dolphin Nymph\n—\n¥2,000\nGrail\nEudora Dolphin Nymph\n—\n¥2,000\nGrail\nThalassa Dolphin Nymph\n—\n¥2,000\nGrail\nGalenia Dolphin Nymph\n—\n¥2,000\nGrail\nIsmara Dolphin Nymph\n—\n¥2,000\nGrail\nDelphira Dolphin Nymph\n—\n¥2,000\nRare\nVarenna Laureate\n—\n¥800\nRare\nCastorin Laureate\n—\n¥800\nRare\nLucerna Laureate\n—\n¥800\nRare\nAquilon Laureate\n—\n¥800\nRare\nTiberra Laureate\n—\n",
+    "links": [
+      [
+        "Market",
+        "/?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [],
+    "failed": [],
+    "httpErrors": [],
+    "outside": [],
+    "writes": [],
+    "screenshot": "main-market-1440.webp"
+  },
+  {
+    "width": 1440,
+    "path": "/?coin=07&lang=en",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=07&lang=en",
+    "status": 200,
+    "heading": [
+      "Coin gacha"
+    ],
+    "main": "Recent pulls\n\nRecent pulls unavailable.\nCoin gacha\n\nPool not read yet\n\n—\nexpected per draw\n\nTicket\nFree\nDevnet test SOL\n¥500\nAny Solana token\nSign in to draw\n\nEmail or Solana wallet. Privy creates a Devnet wallet for you.\n\nDrop rates\nGrail\n¥2,000\n—\nRare\n¥650–¥800\n—\nScarce\n¥300–¥420\n—\nCommon\n¥120–¥220\n—\n\nHow a draw is decided\nNot indexed yet\n\nPrize pool\n\nPrize values are for demo purposes\n\nGrail\nArethe Dolphin Nymph\n—\n¥2,000\nGrail\nNerissa Dolphin Nymph\n—\n¥2,000\nGrail\nKymara Dolphin Nymph\n—\n¥2,000\nGrail\nHalcyra Dolphin Nymph\n—\n¥2,000\nGrail\nPontia Dolphin Nymph\n—\n¥2,000\nGrail\nEudora Dolphin Nymph\n—\n¥2,000\nGrail\nThalassa Dolphin Nymph\n—\n¥2,000\nGrail\nGalenia Dolphin Nymph\n—\n¥2,000\nGrail\nIsmara Dolphin Nymph\n—\n¥2,000\nGrail\nDelphira Dolphin Nymph\n—\n¥2,000\nRare\nVarenna Laureate\n—\n¥800\nRare\nCastorin Laureate\n—\n¥800\nRare\nLucerna Laureate\n—\n¥800\nRare\nAquilon Laureate\n—\n¥800\nRare\nTiberra Laureate\n—\n",
+    "links": [
+      [
+        "Market",
+        "/?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [],
+    "failed": [],
+    "httpErrors": [],
+    "outside": [],
+    "writes": [],
+    "screenshot": "main-coin-1440.webp"
+  },
+  {
+    "width": 1440,
+    "path": "/profile?lang=en",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "status": 200,
+    "heading": [
+      "Profile"
+    ],
+    "main": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nShow\nCoins\nPulls\n\nSign in to see your coins\n\nSign in",
+    "links": [
+      [
+        "Market",
+        "/?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [],
+    "failed": [],
+    "httpErrors": [],
+    "outside": [],
+    "writes": [],
+    "screenshot": "main-profile-1440.webp"
+  },
+  {
+    "width": 390,
+    "path": "/?lang=en",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+    "status": 200,
+    "heading": [
+      "Coin gacha"
+    ],
+    "main": "Recent pulls unavailable.\nCoin gacha\n\nPool not read yet\n\n—\nexpected per draw\n\nTicket\nFree\nDevnet test SOL\n¥500\nAny Solana token\nSign in to draw\n\nEmail or Solana wallet. Privy creates a Devnet wallet for you.\n\nDrop rates\nGrail\n¥2,000\n—\nRare\n¥650–¥800\n—\nScarce\n¥300–¥420\n—\nCommon\n¥120–¥220\n—\n\nHow a draw is decided\nNot indexed yet\n\nPrize pool\n\nPrize values are for demo purposes\n\nGrail\nArethe Dolphin Nymph\n—\n¥2,000\nGrail\nNerissa Dolphin Nymph\n—\n¥2,000\nGrail\nKymara Dolphin Nymph\n—\n¥2,000\nGrail\nHalcyra Dolphin Nymph\n—\n¥2,000\nGrail\nPontia Dolphin Nymph\n—\n¥2,000\nGrail\nEudora Dolphin Nymph\n—\n¥2,000\nGrail\nThalassa Dolphin Nymph\n—\n¥2,000\nGrail\nGalenia Dolphin Nymph\n—\n¥2,000\nGrail\nIsmara Dolphin Nymph\n—\n¥2,000\nGrail\nDelphira Dolphin Nymph\n—\n¥2,000\nRare\nVarenna Laureate\n—\n¥800\nRare\nCastorin Laureate\n—\n¥800\nRare\nLucerna Laureate\n—\n¥800\nRare\nAquilon Laureate\n—\n¥800\nRare\nTiberra Laureate\n—\n¥800\nRare\nMarc",
+    "links": [
+      [
+        "Market",
+        "/?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [],
+    "failed": [],
+    "httpErrors": [],
+    "outside": [],
+    "writes": [],
+    "screenshot": "main-market-390.webp"
+  },
+  {
+    "width": 390,
+    "path": "/?coin=07&lang=en",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=07&lang=en",
+    "status": 200,
+    "heading": [
+      "Coin gacha"
+    ],
+    "main": "Recent pulls unavailable.\nCoin gacha\n\nPool not read yet\n\n—\nexpected per draw\n\nTicket\nFree\nDevnet test SOL\n¥500\nAny Solana token\nSign in to draw\n\nEmail or Solana wallet. Privy creates a Devnet wallet for you.\n\nDrop rates\nGrail\n¥2,000\n—\nRare\n¥650–¥800\n—\nScarce\n¥300–¥420\n—\nCommon\n¥120–¥220\n—\n\nHow a draw is decided\nNot indexed yet\n\nPrize pool\n\nPrize values are for demo purposes\n\nGrail\nArethe Dolphin Nymph\n—\n¥2,000\nGrail\nNerissa Dolphin Nymph\n—\n¥2,000\nGrail\nKymara Dolphin Nymph\n—\n¥2,000\nGrail\nHalcyra Dolphin Nymph\n—\n¥2,000\nGrail\nPontia Dolphin Nymph\n—\n¥2,000\nGrail\nEudora Dolphin Nymph\n—\n¥2,000\nGrail\nThalassa Dolphin Nymph\n—\n¥2,000\nGrail\nGalenia Dolphin Nymph\n—\n¥2,000\nGrail\nIsmara Dolphin Nymph\n—\n¥2,000\nGrail\nDelphira Dolphin Nymph\n—\n¥2,000\nRare\nVarenna Laureate\n—\n¥800\nRare\nCastorin Laureate\n—\n¥800\nRare\nLucerna Laureate\n—\n¥800\nRare\nAquilon Laureate\n—\n¥800\nRare\nTiberra Laureate\n—\n¥800\nRare\nMarc",
+    "links": [
+      [
+        "Market",
+        "/?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [],
+    "failed": [],
+    "httpErrors": [],
+    "outside": [],
+    "writes": [],
+    "screenshot": "main-coin-390.webp"
+  },
+  {
+    "width": 390,
+    "path": "/profile?lang=en",
+    "url": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "status": 200,
+    "heading": [
+      "Profile"
+    ],
+    "main": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nShow\nCoins\nPulls\n\nSign in to see your coins\n\nSign in",
+    "links": [
+      [
+        "Market",
+        "/?lang=en"
+      ],
+      [
+        "Profile",
+        "/profile?lang=en"
+      ]
+    ],
+    "consoleMessages": [],
+    "failed": [],
+    "httpErrors": [],
+    "outside": [],
+    "writes": [],
+    "screenshot": "main-profile-390.webp"
+  }
+]

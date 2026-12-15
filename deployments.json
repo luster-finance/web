@@ -1,0 +1,113 @@
+[
+  {
+    "label": "main-1",
+    "name": "pr-59",
+    "preview": "https://pr-59-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://3ece96d0-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "3ece96d0-d965-4578-963c-c757d70de943",
+    "created": "2026-12-15T04:17:47.354705Z",
+    "sha": "28d25a9e3030d5771bc5c1c8cce141d9f76e4efe",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "main-2",
+    "name": "pr-59",
+    "preview": "https://pr-59-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://39e34be8-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "39e34be8-843b-40a6-b5cc-0afa144dd85e",
+    "created": "2026-12-15T04:18:43.395881Z",
+    "sha": "2d0cb85f6b1e7e5eca3b52fe3f94ef3621b99c05",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "main-3",
+    "name": "pr-59",
+    "preview": "https://pr-59-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://7d699b46-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "7d699b46-52b1-4bd8-9fbc-f13851c9e4b3",
+    "created": "2026-12-15T04:21:38.856414Z",
+    "sha": "381397923d329b74d161e36b36a12124daf8a032",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "main-proof-1",
+    "name": "pr-60",
+    "preview": "https://pr-60-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://ac63d0bf-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "ac63d0bf-f471-4b70-95f0-9eec9a3c7352",
+    "created": "2026-12-15T04:19:35.759276Z",
+    "sha": "5ad8034f1baf1cfdff6490e52a72e9a6ae853852",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "main-proof-2",
+    "name": "pr-60",
+    "preview": "https://pr-60-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://c806196a-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "c806196a-c9a1-4009-95f7-b9c93d7dd328",
+    "created": "2026-12-15T04:22:53.06993Z",
+    "sha": "e9c0fc721c845aac98eb9ae3b879df46192effdf",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "release-1",
+    "name": "pr-61",
+    "preview": "https://pr-61-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://c5fd98e7-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "c5fd98e7-4b9a-4615-8ec8-77028a8eb030",
+    "created": "2026-12-15T04:24:50.993581Z",
+    "sha": "515ef81135a7079532a662a8485344fc4d5c7f04",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "release-2",
+    "name": "pr-61",
+    "preview": "https://pr-61-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://3e56e799-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "3e56e799-d945-4634-92bf-7c2b4be4ff01",
+    "created": "2026-12-15T04:26:38.681627Z",
+    "sha": "46cc4f569ff02a8718b9a3e7759ad8c184b93c8e",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  },
+  {
+    "label": "release-3",
+    "name": "pr-61",
+    "preview": "https://pr-61-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "fixed": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "version": "83f6858d-3bf9-4794-a7db-1bd50de99798",
+    "created": "2026-12-15T04:29:19.719634Z",
+    "sha": "466967699b9a16b8c1b06e019d2133afb42af568",
+    "bindings": {
+      "ASSETS": "assets",
+      "PREVIEW_HEAD_SHA": "plain_text",
+      "PREVIEW_VERSION": "version_metadata"
+    }
+  }
+]

@@ -1,0 +1,24 @@
+[
+  {
+    "width": 1440,
+    "from": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "profileUrl": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "returned": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "initialHeading": "Market",
+    "console": [],
+    "badResponses": [],
+    "outside": [],
+    "writes": []
+  },
+  {
+    "width": 390,
+    "from": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "profileUrl": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "returned": "https://83f6858d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "initialHeading": "Market",
+    "console": [],
+    "badResponses": [],
+    "outside": [],
+    "writes": []
+  }
+]

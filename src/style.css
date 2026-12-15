@@ -160,14 +160,14 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .tier-label { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/18px var(--sans); color: var(--secondary); white-space: nowrap }
 .tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
 
-/* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). Only the track's transform moves. */
+/* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). Local fonts keep each card's intrinsic width stable. */
 .ticker { height: 52px; margin-bottom: 16px; overflow: hidden }
 .ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent) }
 .ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
 .ticker::-webkit-scrollbar { display: none }
 .pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
-.pull { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left }
+.pull { --sans: Arial, var(--cjk, sans-serif); display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left; font-family: var(--sans) }
 .pull.sk { width: 216px; border: 0; background: var(--sk) }
 button.pull:hover { border-color: var(--primary) }
 .pull .thumb { width: 36px; height: 36px; flex: none }

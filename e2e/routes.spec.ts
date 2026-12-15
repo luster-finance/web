@@ -1142,6 +1142,7 @@ for (const path of ["/", "/?coin=62"]) {
 // as in Core Web Vitals.
 test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
+  await mockPulls(page, [62, 29, 41])
   const fonts = Promise.withResolvers<void>()
   const inventory = Promise.withResolvers<void>()
   await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
@@ -1155,21 +1156,31 @@ test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ pag
     })
   })
   await page.addInitScript(() => {
-    const shifts: { value: number; elements: string[] }[] = []
+    const rect = ({ x, y, width, height }: DOMRectReadOnly) => [x, y, width, height]
+    const shifts: { at: number; value: number; sources: object[] }[] = []
     Object.assign(window, { gachaShifts: shifts })
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         const shift = entry as PerformanceEntry & {
           value: number
           hadRecentInput: boolean
-          sources: { node: Node | null }[]
+          sources: {
+            node: Node | null
+            previousRect: DOMRectReadOnly
+            currentRect: DOMRectReadOnly
+          }[]
         }
         if (!shift.hadRecentInput)
           shifts.push({
+            at: shift.startTime,
             value: shift.value,
-            elements: shift.sources.map(({ node }) => {
+            sources: shift.sources.map(({ node, previousRect, currentRect }) => {
               const el = node instanceof Element ? node : node?.parentElement
-              return el ? `${el.tagName}#${el.id}.${el.className}` : ""
+              return {
+                element: el ? `${el.tagName}#${el.id}.${el.className}` : "",
+                before: rect(previousRect),
+                after: rect(currentRect),
+              }
             }),
           })
       }
@@ -1193,6 +1204,7 @@ test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ pag
   try {
     await page.goto("/?lang=ja", { waitUntil: "commit" })
     await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
+    await expect(page.locator("#m-recent .pull-value").first()).toBeInViewport()
     await expect(page.locator("#m-left")).toHaveText("—")
     const before = await boxes()
     fonts.resolve()

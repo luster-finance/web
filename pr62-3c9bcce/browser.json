@@ -1,0 +1,30 @@
+[
+  {
+    "width": 1440,
+    "paths": [
+      "/",
+      "/market",
+      "/coins/10#Proof",
+      "/profile",
+      "/trade-demo",
+      "/coins/58",
+      "/coins/59"
+    ],
+    "errors": [],
+    "failed": []
+  },
+  {
+    "width": 390,
+    "paths": [
+      "/",
+      "/market",
+      "/coins/10#Proof",
+      "/profile",
+      "/trade-demo",
+      "/coins/58",
+      "/coins/59"
+    ],
+    "errors": [],
+    "failed": []
+  }
+]

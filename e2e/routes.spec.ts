@@ -7,7 +7,7 @@ import { Keypair } from "@solana/web3.js"
 import { poolAddress } from "../src/contracts/inventory-draw"
 import { recordedDraw } from "../src/gacha/recorded-draw"
 import { message } from "../src/i18n/messages"
-import { locales } from "../src/i18n/preferences"
+import { locales, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { injectWallet } from "./wallet"
 
@@ -521,10 +521,14 @@ test("the gacha panel has no guide and no draw-rule entry, only Draw now", async
   }
 })
 
-async function mockPulls(page: Page, serials: number[]) {
+async function mockPulls(page: Page, serials: number[], rates?: Rates) {
   const now = Math.floor(Date.now() / 1000)
-  await page.route("**/api/v3/events?**", (route) =>
-    route.fulfill({
+  await page.route("**/api/v3/events?**", async (route) => {
+    if (rates)
+      await page.locator("html").evaluate((root, rates) => {
+        root.dataset.rates = JSON.stringify(rates)
+      }, rates)
+    await route.fulfill({
       json: {
         items: serials.map((serial, i) => ({
           kind: "settle",
@@ -535,8 +539,8 @@ async function mockPulls(page: Page, serials: number[]) {
         })),
         pages: 1,
       },
-    }),
-  )
+    })
+  })
 }
 // The ticker exposes each pull once: three pulls are three buttons and three Tab stops, however often the row
 // repeats them. Repeated cards carry aria-hidden="true" (Chromium ignores an empty aria-hidden).
@@ -1154,7 +1158,7 @@ async function checkGachaLoading(
 ) {
   await page.setViewportSize({ width, height: 900 })
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await mockPulls(page, [62, 29, 41])
+  await mockPulls(page, [51, 29, 41], { JPY: 2000, USD: 12.36 })
   const fonts = Promise.withResolvers<void>()
   const inventory = Promise.withResolvers<void>()
   const errors: string[] = []
@@ -1204,6 +1208,17 @@ async function checkGachaLoading(
     }).observe({ type: "layout-shift", buffered: true })
   })
   const shifts = () => page.evaluate(() => Reflect.get(window, "gachaShifts"))
+  const prices = page.locator("#m-recent .pull-value")
+  const pricesFit = () =>
+    prices.evaluateAll((nodes) =>
+      nodes.every((price) => {
+        const text = document.createRange()
+        text.selectNodeContents(price)
+        const { left, right } = text.getBoundingClientRect()
+        const column = price.getBoundingClientRect()
+        return left >= column.left && right <= column.right
+      }),
+    )
   const boxes = () =>
     page
       .locator(
@@ -1224,9 +1239,11 @@ async function checkGachaLoading(
     await page.goto(`/?lang=${lang}`, { waitUntil: "commit" })
     await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
     await expect(page.locator("#m-action .btn-draw")).toBeVisible()
-    await expect(page.locator("#m-recent .pull-value")).toHaveCount(3)
+    await expect(prices).toHaveCount(3)
+    await expect(prices.first()).toHaveText(lang === "ja" ? "￥2,000" : "$12.36")
     await expect(page.locator("#m-left")).toHaveText("—")
     const before = await boxes()
+    expect(await pricesFit(), "prices fit before either response").toBe(true)
     for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
       if (release === "fonts") {
         fonts.resolve()
@@ -1237,6 +1254,7 @@ async function checkGachaLoading(
         await expect(page.locator("#m-ev")).not.toHaveText("—")
       }
       expect(await boxes(), `rectangles after ${release}`).toEqual(before)
+      expect(await pricesFit(), `prices fit after ${release}`).toBe(true)
       expect(await shifts(), `layout shifts after ${release}`).toEqual([])
     }
     expect(

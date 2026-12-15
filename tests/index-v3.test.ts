@@ -15,7 +15,7 @@ import {
   POOL_DISCRIMINATOR,
   readTransaction,
 } from "../worker/v3/decode.ts"
-import { addresses, rpcClient, runIndex } from "../worker/v3/indexer.ts"
+import { addresses, ensureSchema, rpcClient, runIndex, SCHEMA } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
 import type { ChainTransaction, Instruction, IndexEnv, Rpc } from "../worker/v3/types"
 
@@ -248,6 +248,64 @@ describe("decoders", () => {
 })
 
 describe("index runs", () => {
+  for (const missing of [[], ["metadata_retry_at"], ["misses"], ["metadata_retry_at", "misses"]]) {
+    test(`concurrent index writers migrate only missing columns (${missing.join(", ") || "current schema"})`, async () => {
+      const sqlite = new Database(":memory:")
+      sqlite.exec(SCHEMA.join(";"))
+      if (missing.includes("metadata_retry_at"))
+        sqlite.exec("ALTER TABLE v3_assets DROP COLUMN metadata_retry_at")
+      if (missing.includes("misses")) sqlite.exec("ALTER TABLE v3_queue DROP COLUMN misses")
+      sqlite.exec("INSERT INTO v3_meta VALUES ('seed', '42')")
+      let alters = 0
+      const connection = () => {
+        const db = d1FromSqlite(sqlite)
+        return {
+          ...db,
+          prepare: (sql: string) => {
+            if (/^ALTER TABLE/i.test(sql)) alters++
+            return db.prepare(sql)
+          },
+        }
+      }
+      const chain = fakeChain()
+      const run = () => runIndex({ db: connection(), rpc: chain.rpc, config, fetchMetadata })
+      await ensureSchema(connection()) // a simultaneous reader has its own D1 binding
+      const results = await Promise.all([run(), run()])
+      expect(results.filter((r) => r.skipped)).toHaveLength(1)
+      expect(results.find((r) => !r.skipped)?.indexedSlot).toBe(chain.slot)
+      expect(await api({ INDEX_DB: connection() }, "/inventory")).toMatchObject({
+        index: { seed: 42 },
+        counts: { minted: 100 },
+      })
+      expect(alters).toBe(missing.length)
+      sqlite.close()
+    })
+  }
+
+  test("a failed legacy migration reports its cause before indexing and retries after repair", async () => {
+    const sqlite = new Database(":memory:")
+    sqlite.exec(SCHEMA.join(";"))
+    sqlite.exec("ALTER TABLE v3_queue DROP COLUMN misses")
+    const base = d1FromSqlite(sqlite)
+    let broken = true
+    const db = {
+      ...base,
+      prepare: (sql: string) =>
+        base.prepare(
+          broken && /^ALTER TABLE/i.test(sql) ? "SELECT * FROM unavailable_migration" : sql,
+        ),
+    }
+    const chain = fakeChain()
+    const run = () => runIndex({ db, rpc: chain.rpc, config, fetchMetadata })
+    expect(await run().catch((e: Error) => e.message)).toContain("unavailable_migration")
+    expect(chain.calls).toBe(0)
+    expect((await api({ INDEX_DB: db }, "/inventory")).index.lastError).toContain(
+      "unavailable_migration",
+    )
+    broken = false
+    expect((await run()).indexedSlot).toBe(chain.slot)
+    sqlite.close()
+  })
   test("first run indexes 100 assets in escrow, metadata and seed events", async () => {
     const { chain, run, env } = setup()
     chain.seed()
@@ -483,6 +541,106 @@ describe("index runs", () => {
 describe("RPC client", () => {
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+  for (const [kind, response] of [
+    ["null body", () => reply(200, null)],
+    ["missing result and error", () => reply(200, {})],
+    ["array", () => reply(200, [{ result: 42 }])],
+    ["malformed error", () => reply(200, { error: { code: "429" } })],
+    [
+      "both result and error",
+      () => reply(200, { result: null, error: { code: 429, message: "limited" } }),
+    ],
+    ["invalid JSON", () => new Response("invalid upstream payload")],
+  ] as const) {
+    test(`${kind} and a refused fallback produce two attempts and no backoff`, async () => {
+      const calls: string[] = [],
+        waits: number[] = []
+      const rpc = rpcClient(
+        ["https://a.example", "https://b.example"],
+        async (url) => {
+          const first = new URL(url).hostname === "a.example"
+          calls.push(first ? "A" : "B")
+          return first ? response() : reply(403, {})
+        },
+        async (ms) => {
+          waits.push(ms)
+        },
+      )
+      const error = await rpc.call("getSlot", []).catch((cause: Error) => cause.message)
+      expect(calls).toEqual(["A", "B"])
+      expect(waits).toEqual([])
+      expect(error).toMatch(/invalid .*response.*a\.example/i)
+      expect(error).toContain("403")
+      expect(error).not.toMatch(/429|https?:\/\/|upstream payload/)
+    })
+  }
+  test("a null transaction result succeeds on the first provider", async () => {
+    let calls = 0
+    const waits: number[] = []
+    const rpc = rpcClient(
+      ["https://a.example", "https://b.example"],
+      async () => {
+        calls++
+        return reply(200, { jsonrpc: "2.0", id: 1, result: null })
+      },
+      async (ms) => {
+        waits.push(ms)
+      },
+    )
+    expect(await rpc.call("getTransaction", [])).toBeNull()
+    expect(calls).toBe(1)
+    expect(waits).toEqual([])
+  })
+  for (const [label, limited] of [
+    ["HTTP", () => reply(429, {})],
+    ["JSON-RPC", () => reply(200, { error: { code: -32429, message: "limited" } })],
+  ] as const) {
+    test(`${label} rate limit tries a healthy fallback before waiting`, async () => {
+      const seen: string[] = [],
+        waits: number[] = []
+      const rpc = rpcClient(
+        ["https://first.example", "https://second.example"],
+        async (url) => {
+          seen.push(new URL(url).hostname)
+          return url.includes("first") ? limited() : reply(200, { result: seen.length })
+        },
+        async (ms) => {
+          waits.push(ms)
+        },
+      )
+      expect(await rpc.call("getSlot", [])).toBe(2)
+      expect(await rpc.call("getSlot", [])).toBe(3)
+      expect(waits).toEqual([])
+      expect(seen).toEqual(["first.example", "second.example", "second.example"])
+    })
+  }
+  for (const status of ["HTTP", "JSON-RPC"] as const)
+    test(`a refused fallback is tried once while the ${status} rate-limited provider recovers`, async () => {
+      const seen: string[] = [],
+        waits: number[] = []
+      const rpc = rpcClient(
+        ["https://limited.example", "https://refused.example"],
+        async (url) => {
+          seen.push(new URL(url).hostname)
+          if (url.includes("refused")) return reply(403, {})
+          if (waits.length === 2) return reply(200, { result: 42 })
+          return status === "HTTP"
+            ? reply(429, {})
+            : reply(200, { error: { code: 429, message: "limited" } })
+        },
+        async (ms) => {
+          waits.push(ms)
+        },
+      )
+      expect(await rpc.call("getSlot", [])).toBe(42)
+      expect(seen).toEqual([
+        "limited.example",
+        "refused.example",
+        "limited.example",
+        "limited.example",
+      ])
+      expect(waits).toEqual([2000, 4000])
+    })
   test("sends a QuickNode URL token in the header and leaves the public fallback unauthenticated", async () => {
     const seen: Array<{
       url: string

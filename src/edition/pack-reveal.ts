@@ -1,0 +1,123 @@
+import type { TierId } from "../gacha/prizes"
+import { openSheet, type Sheet } from "./sheet"
+
+export type PackResult = { tier: TierId | null; renderCard: () => HTMLElement }
+export type PackDraw = Readonly<{ id: string; result: Promise<PackResult | null> }>
+
+export type PackReveal = {
+  readonly playing: boolean
+  close(): void
+  refresh(): void
+  suspend(): () => void
+}
+
+export function presentPackReveal(
+  draw: PackDraw,
+  {
+    isCurrent,
+    onOpeningDone,
+    onResultClose,
+  }: {
+    isCurrent: () => boolean
+    onOpeningDone: (failed: boolean) => void
+    onResultClose: () => void
+  },
+): PackReveal {
+  const scope = new AbortController()
+  const { signal } = scope
+  let playing = true
+  let sheet: Sheet | undefined
+  let result: PackResult | undefined
+  let suspended = false
+  let refreshPending = false
+  let opening: { setSuspended(value: boolean): void } | undefined
+
+  function done(failed = false) {
+    if (!playing) return
+    playing = false
+    onOpeningDone(failed)
+  }
+  function close() {
+    scope.abort()
+    sheet?.close()
+    done()
+  }
+  window.addEventListener("pagehide", close, { signal })
+  window.addEventListener("popstate", close, { signal })
+
+  function show(card: HTMLElement) {
+    if (signal.aborted || !isCurrent()) return
+    const heading = card.querySelector<HTMLElement>("h2, h3")
+    if (heading) {
+      heading.tabIndex = -1
+      heading.dataset.packResultHeading = ""
+    }
+    if (refreshPending) refreshProof(card)
+    sheet = openSheet(
+      "Your coin",
+      card,
+      () => {
+        if (!signal.aborted && isCurrent()) onResultClose()
+      },
+      "media",
+    )
+    return sheet
+  }
+
+  const confirmed = draw.result.then(
+    (value) => {
+      if (!signal.aborted && isCurrent() && value) result = value
+      return result ?? null
+    },
+    () => null,
+  )
+  void import("./pack-opening/opening")
+    .then(
+      async ({ playOpening }) => {
+        if (signal.aborted || !isCurrent()) return
+        const instance = playOpening(draw.id, confirmed, show, signal, isCurrent)
+        opening = instance
+        instance.setSuspended(suspended)
+        await instance.finished
+      },
+      async () => {
+        const value = await confirmed
+        if (value) {
+          const card = value.renderCard()
+          show(card)
+          card.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true })
+        }
+      },
+    )
+    .finally(() => done(!signal.aborted && !result))
+
+  function refreshProof(card: HTMLElement) {
+    const current = card.querySelector<HTMLDetailsElement>("details.proof")
+    const next = result?.renderCard().querySelector<HTMLDetailsElement>("details.proof")
+    if (!current || !next) return
+    next.open = current.open
+    const focus = current.contains(document.activeElement)
+    current.replaceWith(next)
+    if (focus) next.querySelector("summary")?.focus({ preventScroll: true })
+  }
+
+  return {
+    get playing() {
+      return playing
+    },
+    close,
+    suspend() {
+      suspended = true
+      opening?.setSuspended(true)
+      return () => {
+        suspended = false
+        opening?.setSuspended(false)
+      }
+    },
+    refresh() {
+      if (!isCurrent()) return
+      if (sheet?.isOpen) refreshProof(sheet.body)
+      else refreshPending = true
+    },
+  }
+}

@@ -15,7 +15,7 @@ From the Market prize pool, open `/trade-demo` to list and buy coin #79 as two f
 
 Market and Profile use sheets for coin details, the draw result and its proof, token payments, and draw rules.
 
-**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). Order of reading: the coin (large image, its ten serials underneath), tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". The action appears when the index confirms that the coin is in the prize pool.
+**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). In reading order, the selected NFT's image is followed by its tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". The action appears when the index confirms that the coin is in the prize pool.
 
 **Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. It draws whatever `priceHistory(serial)` in `src/market/prices.ts` returns (`PriceHistory`: currency, source, declared value, points oldest first). Today that is a generated demo series, labelled "Demo data, not real sales" in the chart; when the index serves sales history (LUS-47), only the body of `priceHistory` changes.
 
@@ -139,4 +139,6 @@ Web 専用 GA4 の [イベントと検証手順](docs/analytics.md)。独立し�
 
 ### Design review
 
-`bunx vite build --mode design-review` でウォレットを使わない確認用Workerをビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。通常の `bun run build` はライブデータを使う。
+`CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review` でウォレットを使わない確認用 Worker をビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。通常の `bun run build` はライブデータを使う。
+
+開封のブラウザテストは、この Worker を起動してから `BASE_URL=http://localhost:4173 DESIGN_REVIEW_URL=http://localhost:4173 bunx playwright test opening.spec.ts` で実行する。

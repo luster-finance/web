@@ -31,6 +31,13 @@ test("pays a yen ticket with a Solana token and receives the NFT", async ({ page
   await shot(page, "01-quote")
   await page.getByRole("button", { name: "Connect wallet" }).click()
   await page.getByRole("button", { name: /and draw|Retry the same draw/ }).click()
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Skip" })
+    .click({ timeout: 120_000 })
+  const opened = page.getByRole("dialog", { name: "Your coin" })
+  await expect(opened.getByRole("heading")).toContainText(/Luster Demo Coin V2 Paid #\d\d/)
+  await opened.getByRole("button", { name: "Close" }).click()
   const result = page.getByRole("region", { name: "Draw result" })
   await expect(result).toBeVisible({ timeout: 180_000 })
   await expect(result).toContainText(/Luster Demo Coin V2 Paid #\d\d/)

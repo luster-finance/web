@@ -5,6 +5,7 @@ import {
   SIZE,
   asset,
   assets,
+  coinDisplayName,
   collection,
   metadata,
   metadataPath,
@@ -15,6 +16,7 @@ describe("Edition V3 metadata", () => {
   test("100 coins with unique serials and names, and no ticker", () => {
     expect(assets).toHaveLength(100)
     expect(new Set(assets.map((a) => a.name)).size).toBe(100)
+    expect(new Set(assets.map(coinDisplayName)).size).toBe(100)
     expect(metadata(1).attributes.some((a) => a.trait_type === "Ticker")).toBe(false)
     expect(metadata(1).description).not.toMatch(/pre-minted|escrow/)
     expect(assets.map((a) => a.serial)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1))

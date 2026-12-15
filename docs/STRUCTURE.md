@@ -6,7 +6,7 @@
 | [src/site.tsx](../src/site.tsx)                                                                                   | 全ページ共通のヘッダー・フッター・ナビゲーション                                                     |
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)                    | ガチャ（`/`）と Profile（`/profile`）のサーバー描画。後から届く値の枠（`.sk`）を最終寸法で出す       |
 | [src/coin-grid.tsx](../src/coin-grid.tsx)・[src/app/market](../src/app/market)・[src/app/coins](../src/app/coins) | 100枚の個別カード、Market、公開メタデータから開くNFT単品ページ                                       |
-| [public/gacha](../public/gacha)                                                                                   | Luster Coin Pack のパック画像、待機ループとPC・スマホの開封動画                                      |
+| [public/gacha](../public/gacha)                                                                                   | Luster Coin Pack のパック画像と待機ループ                                                            |
 | [src/app/trade-demo](../src/app/trade-demo)                                                                       | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                          |
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                                | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                   |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                                | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                  |
@@ -36,3 +36,5 @@
 ブラウザ例外の初期化と送信前のフィルタは `src/instrumentation-client.ts` と `src/client-errors/`、React で捕捉した例外は `src/app/global-error.tsx` が扱う。受信側は `src/app/api/client-errors/route.ts` と `worker/client-errors.ts`。ビルド・登録・調査は [TECHNOLOGY.md](TECHNOLOGY.md#ブラウザ例外の調査) を参照。
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
+
+[`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、送信済み抽選の ID と結果の Promise を受け取り、[`src/edition/pack-opening/`](../src/edition/pack-opening/) の全画面開封から既存の結果と Proof へ引き渡す。署名と受領確認はそれぞれの抽選処理が行う。

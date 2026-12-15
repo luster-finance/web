@@ -7,7 +7,7 @@ import { message } from "../src/i18n/messages"
 import { locales } from "../src/i18n/preferences"
 import { displayTest as test } from "./display-worker"
 
-const title = "Rialva Mandorla Ducat #79"
+const title = "Rialva Mandorla Ducat"
 async function capture(page: Page, name: string) {
   if (!process.env.DEMO_SHOTS) return
   await mkdir(process.env.DEMO_SHOTS, { recursive: true })
@@ -100,6 +100,8 @@ for (const width of [1440, 390, 360]) {
     await expect(page.locator("#p-coins")).toContainText(message("Sign in to see your coins", "ko"))
     await expect(page.locator("body")).not.toContainText("Noor")
     await page.goto(displayURL + "/market?lang=ja")
+    const card = page.locator('.prize[href="/coins/79?lang=ja"] .prize-name')
+    await expect(card).toHaveText(title)
     const entry = page.getByRole("link", { name: message("Try a demo trade", "ja") })
     await page.evaluate(() => document.fonts.ready)
     for (const label of [page.locator("main h1"), entry]) {
@@ -114,6 +116,7 @@ for (const width of [1440, 390, 360]) {
       ).toBe(true)
     }
     await entry.click()
+    await expect(page).toHaveURL(displayURL + "/trade-demo?lang=ja")
     await expect(page.getByRole("heading", { name: title })).toBeVisible()
   })
 }

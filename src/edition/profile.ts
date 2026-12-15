@@ -3,9 +3,9 @@
 import { clusters } from "../catalog.ts"
 import { prizeOf } from "../gacha/prizes.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { asset } from "../inventory/v3.ts"
+import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { onSession, signIn, signOut } from "../privy.ts"
-import { h, loads, lock, pad2, timeElement } from "../ui.ts"
+import { h, loads, lock, timeElement } from "../ui.ts"
 import { inventory, readAfterRun } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
@@ -84,11 +84,11 @@ function coinCard(item: Asset) {
           height: 320,
         }),
       ),
-      h("span", { className: "prize-name" }, item.metadata?.name ?? item.name ?? coin.name),
+      h("span", { className: "prize-name" }, coinDisplayName(coin)),
       h(
         "span",
         { className: "prize-row" },
-        h("span", { className: "prize-left" }, "#" + pad2(item.serial)),
+        h("span", { className: "prize-left" }),
         h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
       ),
     ),
@@ -186,7 +186,7 @@ export default function profile() {
                       className: "link-button",
                       onclick: () => openPull(pull),
                     },
-                    pull.name ?? asset(pull.serial).name,
+                    coinDisplayName(asset(pull.serial)),
                   ),
                   h("br"),
                   tierLabel(prize.tier, prize.tierName),

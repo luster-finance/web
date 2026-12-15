@@ -22,7 +22,7 @@
     "test": "bun test tests/",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
     "prepare": "lefthook install",
-    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts --project=desktop-chromium",
+    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts coin-activity.spec.ts pack-production.spec.ts --project=desktop-chromium",
     "deploy:dry": "vite build && wrangler deploy --dry-run",
     "maps:upload": "bun scripts/upload-client-maps.ts"
   },
@@ -61,6 +61,7 @@
     "@vitejs/plugin-rsc": "0.5.39",
     "@wallet-standard/base": "1.1.1",
     "lefthook": "2.2.2",
+    "oxc-transform-react": "0.156.0",
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2006",

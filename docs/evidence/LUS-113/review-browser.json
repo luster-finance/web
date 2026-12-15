@@ -1,0 +1,2367 @@
+{
+  "browser": "159.0.8154.6",
+  "app": {
+    "sha": "771dc923c66976584e920ad4594512e53b33e371",
+    "version": "af54cbff-b15f-43a1-8fc7-021f5a59786b",
+    "bindings": [
+      {
+        "name": "ASSETS",
+        "type": "assets"
+      }
+    ]
+  },
+  "shots": [
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=grail&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "grail",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2413
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 416,
+          "readAt": 896,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 6606,
+          "extentCssPx": [1032, 710]
+        },
+        {
+          "offset": 800,
+          "startAt": 898,
+          "readAt": 1062,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 6736,
+          "extentCssPx": [1077, 821]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=rare&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "rare",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 714,
+          "core": 1231,
+          "reveal": 2114
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 405,
+          "readAt": 654,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 3845,
+          "extentCssPx": [1140, 700]
+        },
+        {
+          "offset": 800,
+          "startAt": 819,
+          "readAt": 1104,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 3285,
+          "extentCssPx": [1391, 694]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=scarce&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "scarce",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 717,
+          "core": 1233,
+          "reveal": 2114
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 418,
+          "readAt": 549,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 877,
+          "extentCssPx": [478, 424]
+        },
+        {
+          "offset": 800,
+          "startAt": 818,
+          "readAt": 910,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 2122,
+          "extentCssPx": [481, 437]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=common&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "common",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 715,
+          "core": 1231,
+          "reveal": 2115
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 418,
+          "readAt": 545,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 828,
+          "extentCssPx": [372, 388]
+        },
+        {
+          "offset": 800,
+          "startAt": 819,
+          "readAt": 938,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 1277,
+          "extentCssPx": [382, 391]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "grail",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 711,
+          "core": 1233,
+          "reveal": 2403
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 409,
+          "readAt": 949,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 2733,
+          "extentCssPx": [488, 314]
+        },
+        {
+          "offset": 800,
+          "startAt": 954,
+          "readAt": 1265,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 1555,
+          "extentCssPx": [604, 366]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "rare",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1235,
+          "reveal": 2121
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 415,
+          "readAt": 687,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 1351,
+          "extentCssPx": [405, 288]
+        },
+        {
+          "offset": 800,
+          "startAt": 813,
+          "readAt": 1095,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 472,
+          "extentCssPx": [577, 371]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "scarce",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 712,
+          "core": 1228,
+          "reveal": 2102
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 415,
+          "readAt": 549,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 900,
+          "extentCssPx": [285, 173]
+        },
+        {
+          "offset": 800,
+          "startAt": 812,
+          "readAt": 918,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 424,
+          "extentCssPx": [384, 312]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "common",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 712,
+          "core": 1232,
+          "reveal": 2120
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 413,
+          "readAt": 559,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 621,
+          "extentCssPx": [288, 187]
+        },
+        {
+          "offset": 800,
+          "startAt": 813,
+          "readAt": 969,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 303,
+          "extentCssPx": [475, 192]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=grail&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "grail",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 718,
+          "core": 1234,
+          "reveal": 2415
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 421,
+          "readAt": 741,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 4226,
+          "extentCssPx": [369, 433]
+        },
+        {
+          "offset": 800,
+          "startAt": 818,
+          "readAt": 1022,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 3823,
+          "extentCssPx": [386, 528]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=rare&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "rare",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1233,
+          "reveal": 2114
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 401,
+          "readAt": 570,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1867,
+          "extentCssPx": [361, 427]
+        },
+        {
+          "offset": 800,
+          "startAt": 801,
+          "readAt": 969,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1319,
+          "extentCssPx": [149, 596]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=scarce&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "scarce",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 715,
+          "core": 1231,
+          "reveal": 2115
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 417,
+          "readAt": 497,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 628,
+          "extentCssPx": [301, 244]
+        },
+        {
+          "offset": 800,
+          "startAt": 817,
+          "readAt": 898,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1377,
+          "extentCssPx": [316, 255]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=common&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "common",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 716,
+          "core": 1231,
+          "reveal": 2115
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 402,
+          "readAt": 481,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 335,
+          "extentCssPx": [283, 305]
+        },
+        {
+          "offset": 800,
+          "startAt": 802,
+          "readAt": 892,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1292,
+          "extentCssPx": [291, 312]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "grail",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2416
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 414,
+          "readAt": 704,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 4180,
+          "extentCssPx": [371, 328]
+        },
+        {
+          "offset": 800,
+          "startAt": 801,
+          "readAt": 1066,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1123,
+          "extentCssPx": [350, 345]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "rare",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2112
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 403,
+          "readAt": 576,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1819,
+          "extentCssPx": [295, 276]
+        },
+        {
+          "offset": 800,
+          "startAt": 803,
+          "readAt": 995,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 710,
+          "extentCssPx": [358, 358]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "scarce",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 705,
+          "core": 1222,
+          "reveal": 2108
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 403,
+          "readAt": 487,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 921,
+          "extentCssPx": [138, 236]
+        },
+        {
+          "offset": 800,
+          "startAt": 817,
+          "readAt": 902,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 175,
+          "extentCssPx": [86, 20]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "common",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2115
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 417,
+          "readAt": 504,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 889,
+          "extentCssPx": [239, 221]
+        },
+        {
+          "offset": 800,
+          "startAt": 816,
+          "readAt": 901,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 172,
+          "extentCssPx": [115, 119]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "grail",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 707,
+          "core": 1228,
+          "reveal": 2418
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 443,
+          "readAt": 716,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 6865,
+          "extentCssPx": [1120, 867]
+        },
+        {
+          "offset": 800,
+          "startAt": 819,
+          "readAt": 1026,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 5692,
+          "extentCssPx": [1132, 867]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "rare",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 719,
+          "core": 1242,
+          "reveal": 2131
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 426,
+          "readAt": 623,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 3408,
+          "extentCssPx": [988, 756]
+        },
+        {
+          "offset": 800,
+          "startAt": 838,
+          "readAt": 1038,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 2125,
+          "extentCssPx": [673, 693]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "scarce",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 708,
+          "core": 1231,
+          "reveal": 2135
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 411,
+          "readAt": 664,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 1161,
+          "extentCssPx": [431, 410]
+        },
+        {
+          "offset": 800,
+          "startAt": 817,
+          "readAt": 1001,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 1816,
+          "extentCssPx": [435, 415]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "common",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 718,
+          "core": 1240,
+          "reveal": 2111
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 415,
+          "readAt": 501,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 453,
+          "extentCssPx": [386, 437]
+        },
+        {
+          "offset": 800,
+          "startAt": 819,
+          "readAt": 897,
+          "canvas": {
+            "width": 2880,
+            "height": 1800
+          },
+          "nonTransparentPixels": 1393,
+          "extentCssPx": [423, 466]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "grail",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 710,
+          "core": 1229,
+          "reveal": 2397
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 413,
+          "readAt": 462,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 4584,
+          "extentCssPx": [323, 366]
+        },
+        {
+          "offset": 800,
+          "startAt": 816,
+          "readAt": 857,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 3500,
+          "extentCssPx": [330, 546]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "rare",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 718,
+          "core": 1239,
+          "reveal": 2122
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 416,
+          "readAt": 463,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 2358,
+          "extentCssPx": [342, 338]
+        },
+        {
+          "offset": 800,
+          "startAt": 816,
+          "readAt": 858,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1534,
+          "extentCssPx": [277, 445]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "scarce",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1233,
+          "reveal": 2101
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 413,
+          "readAt": 455,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 477,
+          "extentCssPx": [343, 166]
+        },
+        {
+          "offset": 800,
+          "startAt": 813,
+          "readAt": 855,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1695,
+          "extentCssPx": [347, 280]
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "common",
+      "protocol": "shots",
+      "timing": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "over50ms": 0,
+        "period": null,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 709,
+          "core": 1229,
+          "reveal": 2098
+        }
+      },
+      "samples": [
+        {
+          "offset": 400,
+          "startAt": 412,
+          "readAt": 459,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 478,
+          "extentCssPx": [294, 242]
+        },
+        {
+          "offset": 800,
+          "startAt": 812,
+          "readAt": 855,
+          "canvas": {
+            "width": 780,
+            "height": 1688
+          },
+          "nonTransparentPixels": 1683,
+          "extentCssPx": [302, 279]
+        }
+      ],
+      "consoleErrors": []
+    }
+  ],
+  "revealFrames": [
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=grail&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "grail",
+      "protocol": "frames",
+      "timing": {
+        "count": 131,
+        "p50": "16.70",
+        "p95": "33.30",
+        "max": "33.40",
+        "over50ms": 0,
+        "period": 2333.2,
+        "maxDots": 60,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2414,
+          "result": 4747
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=rare&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "rare",
+      "protocol": "frames",
+      "timing": {
+        "count": 120,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2028.7,
+        "maxDots": 25,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 716,
+          "core": 1231,
+          "reveal": 2118,
+          "result": 4147
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=scarce&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "scarce",
+      "protocol": "frames",
+      "timing": {
+        "count": 108,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1829.7,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 714,
+          "core": 1235,
+          "reveal": 2118,
+          "result": 3947
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=common&lang=en&sound=0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "common",
+      "protocol": "frames",
+      "timing": {
+        "count": 108,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1833.2,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 714,
+          "core": 1231,
+          "reveal": 2114,
+          "result": 3948
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "grail",
+      "protocol": "frames",
+      "timing": {
+        "count": 135,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "50.00",
+        "over50ms": 1,
+        "period": 2373.9,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 709,
+          "core": 1229,
+          "reveal": 2432,
+          "handoff": 4801
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "rare",
+      "protocol": "frames",
+      "timing": {
+        "count": 121,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2045.8,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 715,
+          "core": 1234,
+          "reveal": 2122,
+          "handoff": 4167
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "scarce",
+      "protocol": "frames",
+      "timing": {
+        "count": 109,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1845.4,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 712,
+          "core": 1230,
+          "reveal": 2100,
+          "handoff": 3934
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "common",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1860.7,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 710,
+          "core": 1231,
+          "reveal": 2121,
+          "handoff": 3967
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=grail&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "grail",
+      "protocol": "frames",
+      "timing": {
+        "count": 138,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2333,
+        "maxDots": 60,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2413,
+          "result": 4746
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=rare&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "rare",
+      "protocol": "frames",
+      "timing": {
+        "count": 120,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2033.5,
+        "maxDots": 25,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 714,
+          "core": 1230,
+          "reveal": 2114,
+          "result": 4147
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=scarce&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "scarce",
+      "protocol": "frames",
+      "timing": {
+        "count": 108,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1832.5,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 714,
+          "core": 1231,
+          "reveal": 2115,
+          "result": 3947
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "reference",
+      "url": "https://luster-pr56-f3c49cb.yamadaasuma.workers.dev/?tier=common&lang=en&sound=0",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "common",
+      "protocol": "frames",
+      "timing": {
+        "count": 108,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1832,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 719,
+          "core": 1231,
+          "reveal": 2121,
+          "result": 3953
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "grail",
+      "protocol": "frames",
+      "timing": {
+        "count": 140,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2364.1,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 708,
+          "core": 1230,
+          "reveal": 2415,
+          "handoff": 4766
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "rare",
+      "protocol": "frames",
+      "timing": {
+        "count": 122,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2065.4,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 709,
+          "core": 1230,
+          "reveal": 2115,
+          "handoff": 4168
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "scarce",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1865.1,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2118,
+          "handoff": 3968
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "before",
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "common",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1846.6,
+        "maxDots": 0,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 716,
+          "core": 1232,
+          "reveal": 2116,
+          "handoff": 3954
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "grail",
+      "protocol": "frames",
+      "timing": {
+        "count": 86,
+        "p50": "33.30",
+        "p95": "33.40",
+        "max": "50.00",
+        "over50ms": 2,
+        "period": 2368.8,
+        "maxDots": 60,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1251,
+          "reveal": 2458,
+          "handoff": 4822
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "rare",
+      "protocol": "frames",
+      "timing": {
+        "count": 119,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "50.10",
+        "over50ms": 1,
+        "period": 2048.5,
+        "maxDots": 25,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 708,
+          "core": 1232,
+          "reveal": 2116,
+          "handoff": 4164
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "scarce",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1845.7,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1230,
+          "reveal": 2118,
+          "handoff": 3953
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "tier": "common",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1864.1,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 709,
+          "core": 1229,
+          "reveal": 2115,
+          "handoff": 3967
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "grail",
+      "protocol": "frames",
+      "timing": {
+        "count": 140,
+        "p50": "16.70",
+        "p95": "16.80",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2363.5,
+        "maxDots": 60,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 718,
+          "core": 1234,
+          "reveal": 2420,
+          "handoff": 4771
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "rare",
+      "protocol": "frames",
+      "timing": {
+        "count": 122,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 2049.1,
+        "maxDots": 25,
+        "maxStars": 0,
+        "phaseMs": {
+          "tear": 0,
+          "open": 712,
+          "core": 1235,
+          "reveal": 2102,
+          "handoff": 4139
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "scarce",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1865.4,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 712,
+          "core": 1230,
+          "reveal": 2115,
+          "handoff": 3966
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    },
+    {
+      "source": "fixed",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "tier": "common",
+      "protocol": "frames",
+      "timing": {
+        "count": 110,
+        "p50": "16.70",
+        "p95": "16.70",
+        "max": "16.80",
+        "over50ms": 0,
+        "period": 1864.4,
+        "maxDots": 0,
+        "maxStars": 8,
+        "phaseMs": {
+          "tear": 0,
+          "open": 713,
+          "core": 1227,
+          "reveal": 2115,
+          "handoff": 3967
+        }
+      },
+      "samples": [],
+      "consoleErrors": []
+    }
+  ],
+  "gestures": [
+    {
+      "profile": "pc",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 2,
+      "inputs": [
+        {
+          "name": "lower-94",
+          "startFraction": 0.75,
+          "distanceFraction": 0.94,
+          "phaseWhileHeld": "idle",
+          "pointerX": 876,
+          "sealDeltaCssPx": null,
+          "openWhileHeld": true
+        },
+        {
+          "name": "upper-40",
+          "startFraction": 0.1,
+          "distanceFraction": 0.4,
+          "phaseWhileHeld": "drag",
+          "pointerX": 694,
+          "sealDeltaCssPx": 9.05,
+          "openWhileHeld": false
+        },
+        {
+          "name": "upper-92",
+          "startFraction": 0.1,
+          "distanceFraction": 0.92,
+          "phaseWhileHeld": "drag",
+          "pointerX": 869,
+          "sealDeltaCssPx": 2.29,
+          "openWhileHeld": false
+        }
+      ],
+      "coin": "Tiberra Laureate",
+      "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "consoleErrors": []
+    },
+    {
+      "profile": "sp",
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 3,
+      "inputs": [
+        {
+          "name": "lower-94",
+          "startFraction": 0.75,
+          "distanceFraction": 0.94,
+          "phaseWhileHeld": "idle",
+          "pointerX": 309,
+          "sealDeltaCssPx": null,
+          "openWhileHeld": true
+        },
+        {
+          "name": "upper-40",
+          "startFraction": 0.1,
+          "distanceFraction": 0.4,
+          "phaseWhileHeld": "drag",
+          "pointerX": 179,
+          "sealDeltaCssPx": 9.33,
+          "openWhileHeld": false
+        },
+        {
+          "name": "upper-92",
+          "startFraction": 0.1,
+          "distanceFraction": 0.92,
+          "phaseWhileHeld": "drag",
+          "pointerX": 305,
+          "sealDeltaCssPx": 1,
+          "openWhileHeld": false
+        }
+      ],
+      "coin": "Tiberra Laureate",
+      "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "consoleErrors": []
+    }
+  ],
+  "navigation": [
+    {
+      "profile": "pc",
+      "width": 1440,
+      "height": 900,
+      "dpr": 2,
+      "headings": [
+        {
+          "path": "/?lang=en",
+          "status": 200,
+          "title": "Luster Coin Pack"
+        },
+        {
+          "path": "/market",
+          "title": "Market"
+        },
+        {
+          "path": "/coins/10",
+          "title": "Korvia Owl / Proof"
+        },
+        {
+          "path": "/profile",
+          "title": "Profile"
+        },
+        {
+          "path": "/market",
+          "title": "Market"
+        },
+        {
+          "path": "/trade-demo",
+          "title": "Rialva Mandorla Ducat"
+        },
+        {
+          "path": "/?lang=en",
+          "status": 200,
+          "title": "Luster Coin Pack"
+        },
+        {
+          "path": "/",
+          "title": "Luster Coin Pack"
+        },
+        {
+          "path": "/design-review",
+          "status": 200,
+          "title": "Design review"
+        },
+        {
+          "path": "/profile?lang=en",
+          "status": 200,
+          "title": "Profile"
+        }
+      ],
+      "focused": [
+        {
+          "label": "before",
+          "node": {
+            "tag": "BODY",
+            "text": ""
+          }
+        },
+        {
+          "label": "fixed",
+          "node": {
+            "tag": "BUTTON",
+            "text": "今すぐ引く"
+          }
+        }
+      ],
+      "afterNavigation": "Profile",
+      "errors": [],
+      "status": [],
+      "origins": [
+        "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"
+      ],
+      "posts": ["getBalance"]
+    },
+    {
+      "profile": "sp",
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "headings": [
+        {
+          "path": "/?lang=en",
+          "status": 200,
+          "title": "Luster Coin Pack"
+        },
+        {
+          "path": "/market",
+          "title": "Market"
+        },
+        {
+          "path": "/coins/10",
+          "title": "Korvia Owl / Proof"
+        },
+        {
+          "path": "/profile",
+          "title": "Profile"
+        },
+        {
+          "path": "/market",
+          "title": "Market"
+        },
+        {
+          "path": "/trade-demo",
+          "title": "Rialva Mandorla Ducat"
+        },
+        {
+          "path": "/?lang=en",
+          "status": 200,
+          "title": "Luster Coin Pack"
+        },
+        {
+          "path": "/",
+          "title": "Luster Coin Pack"
+        },
+        {
+          "path": "/design-review",
+          "status": 200,
+          "title": "Design review"
+        },
+        {
+          "path": "/profile?lang=en",
+          "status": 200,
+          "title": "Profile"
+        }
+      ],
+      "focused": [
+        {
+          "label": "before",
+          "node": {
+            "tag": "BODY",
+            "text": ""
+          }
+        },
+        {
+          "label": "fixed",
+          "node": {
+            "tag": "BUTTON",
+            "text": "今すぐ引く"
+          }
+        }
+      ],
+      "afterNavigation": "Profile",
+      "errors": [],
+      "status": [],
+      "origins": [
+        "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"
+      ],
+      "posts": ["getBalance"]
+    }
+  ],
+  "transfer": [
+    {
+      "profile": "pc",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "entries": [
+        {
+          "path": "/gacha/pack.webp",
+          "transferredBytes": 51396,
+          "encodedBytes": 51096
+        },
+        {
+          "path": "/gacha/idle-loop-4x5.mp4",
+          "transferredBytes": 800958,
+          "encodedBytes": 800658
+        },
+        {
+          "path": "/_next/static/chunks/Dj6A4Xdw.js",
+          "transferredBytes": 8908,
+          "encodedBytes": 8608
+        },
+        {
+          "path": "/_next/static/css/9ERiUHyH.css",
+          "transferredBytes": 4446,
+          "encodedBytes": 4146
+        },
+        {
+          "path": "/inventory/v3/images/owl.webp",
+          "transferredBytes": 94712,
+          "encodedBytes": 94412
+        },
+        {
+          "path": "/inventory/v3/images/owl.webp",
+          "transferredBytes": 0,
+          "encodedBytes": 94412
+        },
+        {
+          "path": "/inventory/v3/images/owl.webp",
+          "transferredBytes": 0,
+          "encodedBytes": 94412
+        }
+      ]
+    },
+    {
+      "profile": "sp",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "entries": [
+        {
+          "path": "/gacha/pack.webp",
+          "transferredBytes": 51396,
+          "encodedBytes": 51096
+        },
+        {
+          "path": "/gacha/idle-loop-4x5.mp4",
+          "transferredBytes": 800958,
+          "encodedBytes": 800658
+        },
+        {
+          "path": "/_next/static/chunks/Dj6A4Xdw.js",
+          "transferredBytes": 8943,
+          "encodedBytes": 8643
+        },
+        {
+          "path": "/_next/static/css/9ERiUHyH.css",
+          "transferredBytes": 4446,
+          "encodedBytes": 4146
+        },
+        {
+          "path": "/inventory/v3/images/owl.webp",
+          "transferredBytes": 94712,
+          "encodedBytes": 94412
+        },
+        {
+          "path": "/inventory/v3/images/owl.webp",
+          "transferredBytes": 0,
+          "encodedBytes": 94412
+        },
+        {
+          "path": "/inventory/v3/images/owl.webp",
+          "transferredBytes": 0,
+          "encodedBytes": 94412
+        }
+      ]
+    }
+  ],
+  "quietGrailRetest": {
+    "source": "fixed",
+    "url": "https://af54cbff-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "dpr": 2,
+    "tier": "grail",
+    "protocol": "frames",
+    "timing": {
+      "count": 135,
+      "p50": "16.70",
+      "p95": "16.80",
+      "max": "50.00",
+      "over50ms": 1,
+      "period": 2378.5,
+      "maxDots": 60,
+      "maxStars": 0,
+      "phaseMs": {
+        "tear": 0,
+        "open": 705,
+        "core": 1225,
+        "reveal": 2425,
+        "handoff": 4792
+      }
+    },
+    "samples": [],
+    "consoleErrors": [],
+    "transfer": [
+      {
+        "path": "/gacha/pack.webp",
+        "bytes": 51396
+      },
+      {
+        "path": "/gacha/idle-loop-4x5.mp4",
+        "bytes": 800958
+      },
+      {
+        "path": "/inventory/v3/images/nymph.webp",
+        "bytes": 109656
+      },
+      {
+        "path": "/inventory/v3/images/nymph.webp",
+        "bytes": 0
+      },
+      {
+        "path": "/inventory/v3/images/nymph.webp",
+        "bytes": 0
+      }
+    ]
+  }
+}

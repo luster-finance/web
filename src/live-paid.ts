@@ -4,6 +4,7 @@ import { getWallets } from "@wallet-standard/app"
 
 import { emit, receipt as analyticsReceipt } from "./analytics/browser"
 import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
+import { presentPackReveal, type PackResult, type PackReveal } from "./edition/pack-reveal"
 import { errorDetails } from "./errors"
 import { display, displayYen } from "./i18n/browser"
 import { receiptAmount } from "./i18n/messages"
@@ -99,6 +100,7 @@ export function mountLivePaid(
     offerError: string | null = null,
     loadingOffer = false
   let wallet: SigningWallet, account: WalletAccount, key: string
+  let reveal: PackReveal | undefined
   let store: {
     intent?: Intent
     draws: Record<string, { sig: string | null; serial: number; asset: string; at: number }>
@@ -489,7 +491,7 @@ export function mountLivePaid(
       quoteCard(),
       controls(),
       status,
-      result ? resultCard(result) : "",
+      result && !reveal?.playing ? resultCard(result) : "",
     )
   }
 
@@ -518,7 +520,7 @@ export function mountLivePaid(
         "div",
         {},
         h("p", { className: "quote-label" }, `Paid ticket · NFT ${nftLabel(item.serial)}`),
-        h("h3", {}, item.name),
+        h("h3", { tabIndex: -1 }, item.name),
         h(
           "p",
           {},
@@ -648,7 +650,7 @@ export function mountLivePaid(
         className: cls,
         disabled: !!busy || disabled,
         onclick: async () => {
-          if (busy) return
+          if (busy || reveal?.playing) return
           notice = null
           busy = label === "Connect wallet" ? "Connecting…" : "Working…"
           render()
@@ -689,7 +691,7 @@ export function mountLivePaid(
     if (store.intent?.token) tokenId = store.intent.token
     void loadBalance()
     void loadMine()
-    if (store.intent?.sig) await settle(store.intent)
+    if (store.intent?.sig) await resumePaidDraw(store.intent)
     void requote()
   }
 
@@ -737,9 +739,10 @@ export function mountLivePaid(
       new PublicKey(account.address),
       fromHex(intent.requestId),
     )
-    if (!drawn) return false
+    if (!drawn) return null
     if (drawn.owner === drawn.recipient) analyticsReceipt("confirm", "paid_draw", intent.requestId)
-    result = { ...describe(drawn), sig: intent.sig, ticketJpy: intent.ticketJpy }
+    const winner = { ...describe(drawn), sig: intent.sig, ticketJpy: intent.ticketJpy }
+    result = winner
     store.draws[intent.requestId] = {
       sig: intent.sig ?? null,
       serial: drawn.serial,
@@ -755,6 +758,40 @@ export function mountLivePaid(
     void loadBalance()
     void loadMine()
     void checkChain()
+    return winner
+  }
+
+  function packResult(winner: DisplayDraw): PackResult {
+    // V2 verifies a serial and owner. Its receipt and metadata do not specify a rarity.
+    return { tier: null, renderCard: () => resultCard(winner) }
+  }
+
+  function openPack(intent: Intent, result: Promise<PackResult | null>) {
+    const purchaseKey = key
+    const ticket = slots.machine.closest("dialog")
+    const isCurrent = () =>
+      !disposed && purchaseKey === key && slots.machine.isConnected && (!ticket || ticket.open)
+    if (!isCurrent()) return
+    reveal?.close()
+    reveal = presentPackReveal(
+      { id: intent.requestId, result },
+      {
+        isCurrent,
+        onOpeningDone: render,
+        onResultClose: () => {
+          if (isCurrent())
+            slots.machine
+              .querySelector<HTMLButtonElement>(".btn-draw:not(:disabled)")
+              ?.focus({ preventScroll: true })
+        },
+      },
+    )
+  }
+
+  async function resumePaidDraw(intent: Intent) {
+    const winner = await settle(intent)
+    if (!winner) return false
+    openPack(intent, Promise.resolve(packResult(winner)))
     return true
   }
 
@@ -763,7 +800,7 @@ export function mountLivePaid(
       throw new Error("The RPC is on a different cluster.")
     if (!wallet.accounts.some((a) => a.address === account.address && a.chains.includes(chain)))
       throw new Error("The wallet account changed. Reload the page.")
-    if (store.intent?.sig && (await settle(store.intent))) return
+    if (store.intent?.sig && (await resumePaidDraw(store.intent))) return
     const t = token()
     if (!t?.devnet) return
     if (store.intent && store.intent.token !== t.id) delete store.intent
@@ -824,27 +861,40 @@ export function mountLivePaid(
     remember()
     busy = "Waiting for payment and draw to confirm…"
     render()
-    try {
-      await connection.sendRawTransaction(out.signedTransaction, {
-        preflightCommitment: "confirmed",
-      })
-    } catch (error) {
-      if (error instanceof SendTransactionError) {
-        if (await settle(intent)) return
-        delete intent.sig
-        remember()
-        throw error
-      }
+    const outcome = Promise.withResolvers<PackResult | null>()
+    const settleSubmitted = async () => {
+      const winner = await settle(intent)
+      if (!winner) return false
+      outcome.resolve(packResult(winner))
+      return true
     }
-    const seen = await waitFor(sent)
-    if (await settle(intent)) return
-    delete intent.sig
-    remember()
-    notice = {
-      tone: "warn",
-      text: seen?.err
-        ? "The transaction failed. No payment was made. Please try again."
-        : "The transaction expired. No payment was made. Please try again.",
+    try {
+      try {
+        const submission = connection.sendRawTransaction(out.signedTransaction, {
+          preflightCommitment: "confirmed",
+        })
+        openPack(intent, outcome.promise)
+        await submission
+      } catch (error) {
+        if (error instanceof SendTransactionError) {
+          if (await settleSubmitted()) return
+          delete intent.sig
+          remember()
+          throw error
+        }
+      }
+      const seen = await waitFor(sent)
+      if (await settleSubmitted()) return
+      delete intent.sig
+      remember()
+      notice = {
+        tone: "warn",
+        text: seen?.err
+          ? "The transaction failed. No payment was made. Please try again."
+          : "The transaction expired. No payment was made. Please try again.",
+      }
+    } finally {
+      outcome.resolve(null)
     }
   }
 
@@ -861,6 +911,7 @@ export function mountLivePaid(
     offRegister?.()
     offUnregister?.()
     disposed = true
+    reveal?.close()
     clearTimeout(timer)
   }
 }

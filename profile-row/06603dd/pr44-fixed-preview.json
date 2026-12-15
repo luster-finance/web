@@ -1,0 +1,112 @@
+{
+  "stats": {
+    "startTime": "2026-12-15T06:21:21.430Z",
+    "duration": 31924.656,
+    "expected": 10,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "cases": [
+    {
+      "projectName": "desktop-chromium",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 1710,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "mobile-webkit",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 2959,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "desktop-chromium",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 2435,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "mobile-webkit",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 2022,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "desktop-chromium",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 2991,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "mobile-webkit",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 5496,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "desktop-chromium",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 3571,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "mobile-webkit",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 6315,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "desktop-chromium",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 609,
+          "error": null
+        }
+      ]
+    },
+    {
+      "projectName": "mobile-webkit",
+      "results": [
+        {
+          "status": "passed",
+          "duration": 1365,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

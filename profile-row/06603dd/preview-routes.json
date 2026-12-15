@@ -1,0 +1,241 @@
+{
+  "origin": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev",
+  "results": [
+    {
+      "engine": "Chromium",
+      "width": 1440,
+      "visits": [
+        {
+          "slug": "gacha",
+          "route": "/?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en"
+          ],
+          "action": "Expanded odds and opened the signed-out Privy dialog",
+          "body": "Skip to content\nGacha\nMarket\nProfile\nDevnet\nSign in\nLuster Coin Pack\nPER DRAW\nRegular price $3.09, now $0\n$3.09\n$0\nLEFT\n97/100\nEV\nEXPECTED VALUE\n$3.22\nDraw now\n10.3%19.6%28.9%41.2%\nPrize pool\nNo pulls yet. Be the first.\nALL COINS\nGRAIL\nRARE\nSCARCE\nCOMMON\nGRAIL\nArethe Dolphin Nymph\n$12.36\nGRAIL\nNerissa Dolphin Nymph\n$12.36\nGRAIL\nKymara Dolphin Nymph\n$12.36\nGRAIL\nHalcyra Dolphin ",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": [
+            "auth.privy.io"
+          ]
+        },
+        {
+          "slug": "market",
+          "route": "/market?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en"
+          ],
+          "action": "Opened the market sort and filter dialog",
+          "body": "Skip to content\nGacha\nMarket\nProfile\nDevnet\nSign in\nMarket\nSort & filter\nLuster Coin Pack\n—\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\n—\nGRAIL\nNerissa Dolphin Nymph\n—\nGRAIL\nKymara Dolphin Nymph\n—\nGRAIL\nHalcyra Dolphin Nymph\n—\nGRAIL\nPontia Dolphin Nymph\n—\nGRAIL\nEudora Dolphin Nymph\n—\nGRAIL\nThalassa Dolphin Nymph\n—\nGRAIL\nGalenia Dolphin Nymph\n—\nGRAIL\nIsmara Dolp",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": [
+            "auth.privy.io"
+          ]
+        },
+        {
+          "slug": "coin",
+          "route": "/coins/10?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en"
+          ],
+          "action": "Opened the coin Proof tab",
+          "body": "Skip to content\nGacha\nMarket\nProfile\nDevnet\nSign in\n← Market\nScarce\n\nHeld by 944U…tJdX\n\nKorvia Owl\n\nSilver tetradrachm\n\n$1.85\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n$1.90\n+3.7% in 30D\n\n7D\n30D\nAll\nGacha value $1.85\n$1.90\n$1.74\n\nNov 15\nDemo data, not real sales\nToday\n\nDetails\nProof\nActivity\nHolder\n944U…tJdX\n(opens in a new tab)\n ↗\nAsset\n29mf…4hxP\n(opens in a new tab)\n ↗\nCo",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": [
+            "auth.privy.io"
+          ]
+        },
+        {
+          "slug": "profile",
+          "route": "/profile?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en"
+          ],
+          "action": "Switched from Coins to Pulls while signed out",
+          "body": "Skip to content\nGacha\nMarket\nProfile\nDevnet\nSign in\nProfile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nShow\nCoins\nPulls\n\nSign in to see your pulls\n\nSign in\n\nSolana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.\n\n© Luster Finance",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": [
+            "auth.privy.io"
+          ]
+        },
+        {
+          "slug": "trade",
+          "route": "/trade-demo?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en"
+          ],
+          "action": "Listed and purchased the coin with demo SOL",
+          "body": "Skip to content\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nNoor\nLast sale\n0.375 demo SOL\nDemo participant\nMira\nNoor\nList for sale\nPrice history\nDEMO\n0.2 demo SOL\n0.375 demo SOL\nSale history\nMira → Noor\nSale in this tab\n0.375 demo SOL\nNoor → Mira\nSample sale\n0.25 demo SOL\nMira → Noor\nSample sale\n0.2 demo SOL\nDevnet prof",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": []
+        }
+      ]
+    },
+    {
+      "engine": "WebKit",
+      "width": 390,
+      "visits": [
+        {
+          "slug": "gacha",
+          "route": "/?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/?lang=en"
+          ],
+          "action": "Expanded odds and opened the signed-out Privy dialog",
+          "body": "Skip to content\nSign in\nLuster Coin Pack\nPER DRAW\nRegular price $3.09, now $0\n$3.09\n$0\nLEFT\n97/100\nEVEXPECTED VALUE\n$3.22\nDraw now\n10.3%19.6%28.9%41.2%\nPrize pool\nNo pulls yet. Be the first.\nALL COINS\nGRAIL\nRARE\nSCARCE\nCOMMON\nGRAIL\nArethe Dolphin Nymph\n$12.36\nGRAIL\nNerissa Dolphin Nymph\n$12.36\nGRAIL\nKymara Dolphin Nymph\n$12.36\nGRAIL\nHalcyra Dolphin Nymph\n$12.36\nGRAIL\nPontia Dol",
+          "consoleErrors": [
+            "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+            "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+          ],
+          "consoleSources": [
+            "https://auth.privy.io",
+            "about:blank"
+          ],
+          "consoleWarnings": [
+            "window.styleMedia is a deprecated draft version of window.matchMedia API, and it will be removed in the future."
+          ],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": [
+            "auth.privy.io"
+          ]
+        },
+        {
+          "slug": "market",
+          "route": "/market?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/market?lang=en"
+          ],
+          "action": "Opened the market sort and filter dialog",
+          "body": "Skip to content\nSign in\nMarket\nLuster Coin Pack\n97 of 100 coins left\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\nIn gacha\nDraw odds: 1/97\nGRAIL\nNerissa Dolphin Nymph\nIn gacha\nDraw odds: 1/97\nGRAIL\nKymara Dolphin Nymph\nIn gacha\nDraw odds: 1/97\nGRAIL\nHalcyra Dolphin Nymph\nIn gacha\nDraw odds: 1/97\nGRAIL\nPontia Dolphin Nymph\nIn gacha\nDraw odds: 1/97\nGRAIL\nEudora Do",
+          "consoleErrors": [
+            "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+          ],
+          "consoleSources": [
+            "https://auth.privy.io"
+          ],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": [
+            "auth.privy.io"
+          ]
+        },
+        {
+          "slug": "coin",
+          "route": "/coins/10?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/coins/10?lang=en"
+          ],
+          "action": "Opened the coin Proof tab",
+          "body": "Skip to content\n← Market\nScarce\n\nIn the pool\n\nKorvia Owl\n\nSilver tetradrachm\n\n$1.85\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n$1.90\n+3.7% in 30D\n\n7D\n30D\nAll\nGacha value $1.85\n$1.90$1.74\n\nNov 15\nDemo data, not real sales\nToday\n\nDetails\nProof\nActivity\nHolder\n0000…0000\nAsset\n0000…0000\nCollection\n0000…0000\nPrize pool\n0000…0000\nMetadata\n00.json\nSelection\nORAO VRF, replayable\n\nSo",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": []
+        },
+        {
+          "slug": "profile",
+          "route": "/profile?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/profile?lang=en"
+          ],
+          "action": "Switched from Coins to Pulls while signed out",
+          "body": "Skip to content\nSign in\nProfile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nCoins\nPulls\n\nSign in to see your pulls\n\nSign in\n\nSolana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.\n\n© Luster Finance",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": []
+        },
+        {
+          "slug": "trade",
+          "route": "/trade-demo?lang=en",
+          "status": 200,
+          "finalUrl": "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "documentUrls": [
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+            "https://9bf42d53-luster-lus69-preview.yamadaasuma.workers.dev/trade-demo?lang=en"
+          ],
+          "action": "Listed and purchased the coin with demo SOL",
+          "body": "Skip to content\nEN\n日本語\n中文\n한국어\nDEMO\nRialva Mandorla Ducat\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nNoor\nLast sale\n0.375 demo SOL\nDemo participant\nList for sale\nPrice history\nDEMO\n0.2 demo SOL\n0.375 demo SOL\nSale history\nMira → Noor\nSale in this tab\n0.375 demo SOL\nNoor → Mira\nSample sale\n0.25 demo SOL\nMira → Noor\nSample sale\n0.2 demo SOL\nDevnet profile\nReset ",
+          "consoleErrors": [],
+          "consoleSources": [],
+          "consoleWarnings": [],
+          "pageErrors": [],
+          "sameOriginErrors": [],
+          "cspHeaderHosts": []
+        }
+      ]
+    }
+  ]
+}

@@ -30,7 +30,7 @@ function gh<T>(path: string, ...args: string[]): T {
   return JSON.parse(execFileSync("gh", ["api", path, ...args], { encoding: "utf8" })) as T
 }
 
-type Pull = { state: string; head: { sha: string; repo?: { full_name: string } } }
+type Pull = { number: number; state: string; head: { sha: string; repo?: { full_name: string } } }
 type Comment = { id: number; body: string; user: { login: string }; html_url: string }
 
 async function updateComment(number: number, runUrl: string) {
@@ -76,16 +76,26 @@ async function updateComment(number: number, runUrl: string) {
   throw new Error("The PR head changed repeatedly while checking its preview.")
 }
 
-if (process.env.PR_NUMBER !== undefined) {
-  const number = Number(process.env.PR_NUMBER)
+if (process.env.PR_HEAD_BRANCH !== undefined) {
+  const branch = process.env.PR_HEAD_BRANCH
   const runUrl = process.env.RUN_URL
   if (
-    !Number.isSafeInteger(number) ||
-    number < 1 ||
+    !branch ||
     !runUrl ||
     !/^https:\/\/github\.com\/luster-finance\/web\/actions\/runs\/\d+$/.test(runUrl)
   ) {
-    throw new Error("Expected a Web PR number and workflow run URL.")
+    throw new Error("Expected a Web PR head branch and workflow run URL.")
   }
-  await updateComment(number, runUrl)
+  const pulls = gh<Pull[][]>(
+    `repos/${repository}/pulls`,
+    "-X",
+    "GET",
+    "-f",
+    "state=open",
+    "-f",
+    `head=luster-finance:${branch}`,
+    "--paginate",
+    "--slurp",
+  )
+  for (const pr of pulls.flat()) await updateComment(pr.number, runUrl)
 }

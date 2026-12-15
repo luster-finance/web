@@ -1,25 +1,28 @@
 name: Announce Web PR preview
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, edited]
-    branches: [main]
+  workflow_run:
+    workflows: [Build Web PR preview]
+    types: [requested, completed]
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: web-pr-preview-comment-${{ github.event.pull_request.number }}
+  group: web-pr-preview-comment-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   comment:
-    if: github.repository == 'luster-finance/web' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.repository == 'luster-finance/web' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          # For pull_request_target, github.sha is the event's trusted base commit.
+          # workflow_run uses a trusted default-branch commit.
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: scripts/pr-preview/comment.ts
@@ -31,5 +34,5 @@ jobs:
         run: node scripts/pr-preview/comment.ts
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

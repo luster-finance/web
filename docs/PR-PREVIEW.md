@@ -39,6 +39,9 @@ routes or cron.
 Install the announcement workflow and its script on the default branch. Port the read-only build
 workflow, preview config and build mode to active release branches. The announcement discovers
 open PRs for the build's head branch, including those targeting a release.
+Once the default-branch workflow and this build port are in place, open a new release PR or
+push a new commit to an existing one. Check the build run and the announcement, publish the
+reviewed head, and rerun the announcement to confirm its fixed link.
 Temporarily disabling the two workflows stops automated checks
 and comments. Previously shared fixed URLs are part of the separate Worker's deployment history.
 

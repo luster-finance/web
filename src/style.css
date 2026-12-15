@@ -160,24 +160,28 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .tier-label { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/18px var(--sans); color: var(--secondary); white-space: nowrap }
 .tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
 
-/* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). Local fonts keep each card's intrinsic width stable. */
+/* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). */
 .ticker { height: 52px; margin-bottom: 16px; overflow: hidden }
 .ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent) }
 .ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
 .ticker::-webkit-scrollbar { display: none }
 .pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
-.pull { --sans: Arial, var(--cjk, sans-serif); display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left; font-family: var(--sans) }
+.pull { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left; font-family: var(--sans) }
 .pull.sk { width: 216px; border: 0; background: var(--sk) }
 button.pull:hover { border-color: var(--primary) }
 .pull .thumb { width: 36px; height: 36px; flex: none }
 .thumb.pending { border-radius: var(--r-full); background: var(--sk) }
-/* A card is as wide as its text: the full name and number, the tier and time, then the value. */
-.pull-text { display: grid; flex: none }
-.pull-text b { font: 500 13px/18px var(--sans); white-space: nowrap }
-.pull-text small { font-size: 12px; line-height: 18px; color: var(--secondary); white-space: nowrap }
-.pull-text .tier-label { margin-right: 4px }
-.pull-value { margin-left: 4px; font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
+/* Size the name track with a local font and room for Geist's wider glyphs. */
+.pull-text { display: grid; flex: none; min-width: 124px }
+.pull-text:has([data-tier=common]) { min-width: 136px }
+.pull-text::before { content: attr(data-name); grid-area: 1 / 1; visibility: hidden; font: 500 13px/18px Arial, sans-serif; letter-spacing: .5px; white-space: nowrap }
+.pull-text b { grid-area: 1 / 1; contain: inline-size; font: 500 13px/18px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pull-text small { display: flex; align-items: center; gap: 4px; contain: inline-size; font-size: 12px; line-height: 18px; color: var(--secondary); white-space: nowrap; overflow: hidden }
+.pull-text .tier-label { flex: 0 0 56px }
+.pull-text .tier-label[data-tier=common] { flex-basis: 68px }
+.pull-value { flex: 0 0 52px; font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
+.pull-value:lang(en) { flex-basis: 42px }
 .pull-note { display: flex; align-items: center; height: 52px; font-size: 13px; color: var(--secondary) }
 
 /* Market: the machine */

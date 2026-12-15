@@ -6,7 +6,7 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
 
 /**
  * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
- * endless stream that cycles through the pulls. Cards are as wide as their text. When cards have left on the
+ * endless stream that cycles through the pulls. When cards have left on the
  * left, they are removed and the animation is moved back by their width in the same task, so nothing jumps; more
  * pulls are appended on the right. Only the track's transform is animated (on the compositor). A new pull becomes
  * the next card to enter. Hover or keyboard focus pauses it. With reduced motion the pulls are a still row that

@@ -613,21 +613,24 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   await page.waitForTimeout(600)
   expect(await offset(page)).toBe(focused)
   await page.locator("#m-recent > li:not([aria-hidden]) button").first().blur()
-  // A repeated card, once fully in view, opens the same coin on a click or tap. A phone shows fewer cards than
-  // there are pulls, so every card it shows is a first one.
+  // A repeated card opens the same coin when its thumbnail is clickable. The phone shows the original cards.
   const box = (await page.locator(".ticker").boundingBox())!
   const repeat = page.locator(
     box.width > 700 ? "#m-recent > li[aria-hidden]" : "#m-recent > li:not([aria-hidden])",
   )
-  const inView = async () => {
-    for (let i = 0; i < (await repeat.count()); i++) {
-      const r = await repeat.nth(i).boundingBox()
-      if (r && r.x >= box.x && r.x + r.width <= box.x + box.width) return i
-    }
-    return -1
-  }
-  await expect.poll(inView, { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(0)
-  const target = repeat.nth(await inView())
+  const thumbnailInView = () =>
+    repeat.evaluateAll(
+      (cards, { left, right }) =>
+        cards.findIndex((card) => {
+          const hitX = card.getBoundingClientRect().left + 20
+          return hitX >= left && hitX <= right
+        }),
+      { left: box.x + 32, right: box.x + box.width - 32 },
+    )
+  await expect
+    .poll(thumbnailInView, { timeout: 30_000, intervals: [100] })
+    .toBeGreaterThanOrEqual(0)
+  const target = repeat.nth(await thumbnailInView())
   await target.locator("button").focus()
   await page.waitForTimeout(150)
   const name = await target.locator(".pull-text b").innerText()

@@ -2,6 +2,8 @@
 
 ## ブラウザと Worker
 
+PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-preview.jsonc)から別 Worker にアップロードする。[公開手順と権限](PR-PREVIEW.md)を参照。
+
 [Vite 設定](../vite.config.ts) で vinext と Cloudflare Vite プラグインを起動する。開発時は workerd でページと API を実行する。本番ビルドは `dist/client` に公開アセットを、`dist/server` に Worker と配布用 Wrangler 設定を出力する。`bun run start` はビルド済み Worker のローカルプレビューを開く。
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。

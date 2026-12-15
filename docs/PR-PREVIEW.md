@@ -1,0 +1,52 @@
+# Web PR previews
+
+Same-repository pull requests build the exact head in GitHub Actions. The announcement runs from
+the default branch when a PR build is requested or completed. It checks the isolated Worker for this PR and updates
+one comment with the current SHA and either a verified fixed URL or an awaiting-upload status.
+
+## Publish a reviewed head
+
+Use a clean checkout of the reviewed commit. Build and verify it before running Wrangler with
+your existing Cloudflare authorization. The numeric ID is the Web PR number.
+
+```sh
+set -e
+pr=123
+sha=$(git rev-parse HEAD)
+test "$sha" = "$(gh pr view "$pr" -R luster-finance/web --json headRefOid --jq .headRefOid)"
+bun install --frozen-lockfile
+bun run build --mode pr-preview
+bun run wrangler deploy --config dist/server/wrangler.json --dry-run
+bun run wrangler preview --config dist/server/wrangler.json --ignore-base-config \
+  --name "pr-$pr" --tag "$sha" --var "PREVIEW_HEAD_SHA:$sha" --json
+```
+
+Run the upload only after the head check and dry run succeed. The upload returns a PR-scoped
+Preview URL and a fixed Deployment URL. Keep the fixed URL for evidence and use its
+`/__pr-preview` response to check the SHA. Wrangler stores the tag on the deployment record, and
+the explicit variable makes the same SHA available to the preview runtime.
+Rerun the PR's **Announce Web PR preview** job after
+publication. The job only links the fixed URL when both endpoints report the current PR SHA
+and the same Cloudflare version ID.
+
+## Isolation and rollout
+
+The public `luster-web-pr-preview` Worker uses bundled static assets and version metadata.
+Wallet login and signing are disabled. Write requests are rejected, and data-dependent inventory
+screens reuse the release design-review fixtures. Its Wrangler file declares no storage, secrets,
+routes or cron.
+
+Install the announcement workflow and its script on the default branch. Port the read-only build
+workflow, preview config and build mode to active release branches. The announcement discovers
+open PRs for the build's head branch, including those targeting a release.
+Once the default-branch workflow and this build port are in place, open a new release PR or
+push a new commit to an existing one. Check the build run and the announcement, publish the
+reviewed head, and rerun the announcement to confirm its fixed link.
+Temporarily disabling the two workflows stops automated checks
+and comments. Previously shared fixed URLs are part of the separate Worker's deployment history.
+
+LP and Docs use Cloudflare's [Workers Builds GitHub integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/).
+Connecting this public repo directly would let arbitrary same-repository branch build commands run
+with a Cloudflare deploy token. Web's build job has source read permissions and no Cloudflare
+credentials. The comment job has PR write permission and only executes code from the default-branch
+commit. It reads GitHub metadata and public preview endpoints without downloading build artifacts.

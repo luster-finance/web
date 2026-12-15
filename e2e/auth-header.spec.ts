@@ -10,15 +10,23 @@ const visit = (page: Page, state: string, lang: "en" | "ja", path = "/") =>
 
 for (const lang of ["en", "ja"] as const) {
   test(`shared header and wallet entry keep their geometry in ${lang}`, async ({
-    page,
+    context,
     isMobile,
   }) => {
-    const account = page.locator(".account")
-    const wallet = page.locator("#header-deposit")
-    const signIn = page.locator(".account .sign-in")
-    const member = page.locator(".account-trigger")
-    const sheet = page.getByRole("dialog", { name: lang === "en" ? "Add SOL" : "SOL を入れる" })
-    const buttons = async () =>
+    let activePage: Page | undefined
+    const openState = async (state: string, width: number) => {
+      // Review states are independent fixtures. Avoid replacing a running document in WebKit.
+      await activePage?.close()
+      const page = await context.newPage()
+      activePage = page
+      await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
+      await visit(page, state, lang)
+      return page
+    }
+    const wallet = (page: Page) => page.locator("#header-deposit")
+    const sheet = (page: Page) =>
+      page.getByRole("dialog", { name: lang === "en" ? "Add SOL" : "SOL を入れる" })
+    const buttons = async (page: Page) =>
       page
         .locator(
           ".bar .brand, #header-deposit, .account, .account > :is(button,.sk-pill), #main-navigation, main",
@@ -35,32 +43,36 @@ for (const lang of ["en", "ja"] as const) {
           }),
         )
     for (const width of isMobile ? [390, 360] : [1440]) {
-      await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
-      await visit(page, "auth-out", lang)
-      await expect(signIn).toHaveText(lang === "en" ? "SIGN IN" : "ログイン")
-      await expect(wallet).toBeEnabled()
-      const guest = await buttons()
-      await visit(page, "auth-loading", lang)
-      await expect(wallet).toBeEnabled()
+      const signedOut = await openState("auth-out", width)
+      await expect(signedOut.locator(".account .sign-in")).toHaveText(
+        lang === "en" ? "SIGN IN" : "ログイン",
+      )
+      await expect(wallet(signedOut)).toBeEnabled()
+      const guest = await buttons(signedOut)
+      const loading = await openState("auth-loading", width)
+      const account = loading.locator(".account")
+      await expect(wallet(loading)).toBeEnabled()
       await expect(account).toHaveAttribute("aria-busy", "true")
       await expect(account.locator(".sk-pill")).toHaveAttribute("aria-hidden", "true")
-      expect(await buttons()).toEqual(guest)
-      await visit(page, "restoring", lang)
-      await expect(wallet).toBeEnabled()
-      await wallet.click()
-      await expect(sheet).toBeVisible()
-      await expect(member.locator(".data")).toHaveText(isMobile ? /^.{3}….{3}$/ : /^.{4}….{4}$/)
-      expect(await buttons()).toEqual(guest)
+      expect(await buttons(loading)).toEqual(guest)
+      const restoring = await openState("restoring", width)
+      await expect(wallet(restoring)).toBeEnabled()
+      await wallet(restoring).click()
+      await expect(sheet(restoring)).toBeVisible()
+      await expect(restoring.locator(".account-trigger .data")).toHaveText(
+        isMobile ? /^.{3}….{3}$/ : /^.{4}….{4}$/,
+      )
+      expect(await buttons(restoring)).toEqual(guest)
+      await restoring.keyboard.press("Escape")
+      await expect(sheet(restoring)).toBeHidden()
+      await expect(wallet(restoring)).toBeFocused()
+      const page = await openState("auth-bridge-late", width)
+      await wallet(page).click()
+      await expect(sheet(page)).toBeVisible()
+      await expect(sheet(page)).toHaveCount(1)
       await page.keyboard.press("Escape")
-      await expect(sheet).toBeHidden()
-      await expect(wallet).toBeFocused()
-      await visit(page, "auth-bridge-late", lang)
-      await wallet.click()
-      await expect(sheet).toBeVisible()
-      await expect(sheet).toHaveCount(1)
-      await page.keyboard.press("Escape")
-      await expect(sheet).toBeHidden()
-      await expect(wallet).toBeFocused()
+      await expect(sheet(page)).toBeHidden()
+      await expect(wallet(page)).toBeFocused()
       if (isMobile) {
         const nav = page.locator("#main-navigation")
         await expect(nav).toBeVisible()

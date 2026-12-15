@@ -1,18 +1,28 @@
-import { expect, spyOn, test } from "bun:test"
+import { expect, mock, spyOn, test } from "bun:test"
 
-import { designRequest } from "../scripts/design-review/worker"
+// Vite provides the renderer at build time. The API fixture routes do not render pages.
+await mock.module("virtual:vinext-worker-entry", () => ({
+  default: {
+    fetch() {
+      throw new Error("Fixture route fell through to the renderer")
+    },
+  },
+}))
 
 const asset = (serial: number) => new Request(`https://example.test/api/v3/assets/${serial}`)
+const context = { waitUntil() {} }
 
 test("ordinary PR previews return fixture data for the unavailable and slow design-review coins", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
   const timing = spyOn(globalThis, "setTimeout")
   try {
-    const unavailable = await designRequest(asset(58), { includeActivityScenarios: false })
-    expect(unavailable?.status).toBe(200)
-    expect(await unavailable?.json()).toMatchObject({ asset: { serial: 58, minted: true } })
-    const slow = await designRequest(asset(59), { includeActivityScenarios: false })
-    expect(slow?.status).toBe(200)
-    expect(await slow?.json()).toMatchObject({ asset: { serial: 59, minted: true } })
+    for (const serial of [58, 59]) {
+      const response = await preview.fetch(asset(serial), {}, context)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        asset: { serial, minted: true, inEscrow: true },
+      })
+    }
     expect(timing).not.toHaveBeenCalled()
   } finally {
     timing.mockRestore()
@@ -20,17 +30,24 @@ test("ordinary PR previews return fixture data for the unavailable and slow desi
 }, 10_000)
 
 test("design review keeps the unavailable and delayed activity scenarios", async () => {
+  const { default: application } = await import("../worker/entry")
   const immediate = new Proxy(globalThis.setTimeout, {
     apply(target, receiver, [callback, , ...args]) {
       return Reflect.apply(target, receiver, [callback, 0, ...args])
     },
   })
   const timing = spyOn(globalThis, "setTimeout").mockImplementation(immediate)
+  const previousMode = process.env.MODE
+  process.env.MODE = "design-review"
   try {
-    expect((await designRequest(asset(58)))?.status).toBe(503)
-    expect((await designRequest(asset(59)))?.status).toBe(200)
+    const unavailable = await application.fetch(asset(58), {}, context)
+    expect(unavailable.status).toBe(503)
+    expect(await unavailable.json()).toEqual({ error: "Design review: index unavailable" })
+    expect((await application.fetch(asset(59), {}, context)).status).toBe(200)
     expect(timing.mock.calls.map((call) => call[1])).toEqual([8_000])
   } finally {
+    if (previousMode === undefined) delete process.env.MODE
+    else process.env.MODE = previousMode
     timing.mockRestore()
   }
 })

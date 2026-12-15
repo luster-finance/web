@@ -1,0 +1,34 @@
+name: Verify Web preview notifier (LUS-114)
+on:
+  push:
+    branches: [test/lus-114-preview-notifier]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.repository == 'luster-finance/web'
+    strategy:
+      matrix:
+        head: [posaune0423/lus-114-pr-preview, test/lus-114-main-head, test/lus-114-release-head]
+    concurrency:
+      group: web-pr-preview-comment-${{ matrix.head }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/pr-preview/comment.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/pr-preview/comment.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_BRANCH: ${{ matrix.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

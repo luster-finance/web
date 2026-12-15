@@ -1,4 +1,4 @@
-# LUS-105 PR #51 の証跡（head `7dde508`）
+# LUS-105 PR #51 の証跡（head `7dde508` → `00055ed`）
 
 - 固定プレビュー: https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev （`/__pr-preview` は SHA `7dde508c869b518f4f54eff6970d3a3a4cab9958`、version `11b3589d-684f-495f-b0ab-f70e832b2701`）
 - PR エイリアス: https://pr-51-luster-web-pr-preview.yamadaasuma.workers.dev
@@ -39,4 +39,7 @@
 
 ## 回帰テスト
 
-実行中。結果はこの節に追記する。
+- レビュー用ビルド（`7dde508`）: auth-header（通知の英日、失敗と重複防止、ログインとログアウト）、opening（開封と Proof）、pack-submission。desktop-chromium・mobile-chromium・mobile-webkit で129件が通過し、11件はスキップ（ブラウザ条件）、失敗は0件。
+- 通常ビルド（`7dde508` のアプリ）: test:e2e の各 spec（routes の #44 Pulls 行と Proof を含む）と wallet-shell。desktop-chromium で119件が通過した。pack-production の4件は #57 の旧ラベルが原因で失敗し、GitHub の check run 49510559485 でも同じ4件が失敗した。
+- `00055ed`: pack-production の旧ラベル3箇所（`Sign in` を `SIGN IN` に、`Retry the same draw` を `Check payment status` に）を直した。新しいビルドで、3プロジェクトの10件すべてが通過した。固定プレビューは https://f157f4bc-luster-web-pr-preview.yamadaasuma.workers.dev （version `f157f4bc-cc70-4f7b-af2d-4fdc8d0a4628`）。
+- `bun run check`、PR 本文の検査、`bun run deploy:dry`、pr-preview の dry run（ASSETS のみ）がすべて成功した。

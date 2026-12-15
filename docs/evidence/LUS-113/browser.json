@@ -1,0 +1,632 @@
+{
+  "origin": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev",
+  "browser": "159.0.8154.6",
+  "evidence": [
+    {
+      "mode": "pc",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "pages": [
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?lang=en",
+          "status": 200,
+          "bodyHeading": "Luster Coin Pack"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/market?lang=en",
+          "status": 200,
+          "bodyHeading": "Market"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/coins/10?lang=en",
+          "status": 200,
+          "bodyHeading": "Korvia Owl"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/profile?lang=en",
+          "status": 200,
+          "bodyHeading": "Profile"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "status": 200,
+          "bodyHeading": "Rialva Mandorla Ducat"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/design-review",
+          "status": 200,
+          "bodyHeading": "Design review"
+        }
+      ],
+      "nav": [
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/market?lang=en",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/profile?lang=en",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/market?lang=en",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?lang=en"
+      ],
+      "events": {
+        "console": [],
+        "badResponses": [],
+        "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+        "methods": ["POST /api/design-rpc getBalance"]
+      },
+      "visuals": [
+        {
+          "tier": "grail",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU",
+          "image": "/inventory/v3/images/nymph.webp",
+          "name": "Pontia Dolphin Nymph",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8138,
+              "wire": 8438,
+              "type": "script"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/inventory/v3/images/nymph.webp",
+              "encoded": 109356,
+              "wire": 109656,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/nymph.webp",
+              "encoded": 109356,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/nymph.webp",
+              "encoded": 109356,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        },
+        {
+          "tier": "rare",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+          "image": "/inventory/v3/images/laureate.webp",
+          "name": "Tiberra Laureate",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8097,
+              "wire": 8397,
+              "type": "script"
+            },
+            {
+              "path": "/inventory/v3/images/laureate.webp",
+              "encoded": 88956,
+              "wire": 89256,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/laureate.webp",
+              "encoded": 88956,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/laureate.webp",
+              "encoded": 88956,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        },
+        {
+          "tier": "scarce",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa",
+          "image": "/inventory/v3/images/owl.webp",
+          "name": "Korvia Owl",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8097,
+              "wire": 8397,
+              "type": "script"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/inventory/v3/images/owl.webp",
+              "encoded": 94412,
+              "wire": 94712,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/owl.webp",
+              "encoded": 94412,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/owl.webp",
+              "encoded": 94412,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        },
+        {
+          "tier": "common",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur",
+          "image": "/inventory/v3/images/pillars.webp",
+          "name": "Costa Ornia Twin Pillars",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8097,
+              "wire": 8397,
+              "type": "script"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/inventory/v3/images/pillars.webp",
+              "encoded": 115776,
+              "wire": 116076,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/pillars.webp",
+              "encoded": 115776,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/pillars.webp",
+              "encoded": 115776,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        }
+      ],
+      "measurement": {
+        "browser": "Playwright Chromium emulation",
+        "report": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 機種未取得\nブラウザ: Chromium 159.0.8154.6\nOS: macOS 27.3.0\nサンプル数: 236\np50 / p95 / 最大: 16.70 ms / 16.80 ms / 33.30 ms\n基準: 16.60 ms（rAF 間隔の p20、約 60.2 Hz）\n欠落フレーム: 推定 1、50 ms 以上: 0"
+      },
+      "baseline": {
+        "resources": [
+          {
+            "path": "/gacha/pack.webp",
+            "encoded": 51096,
+            "wire": 51396,
+            "type": "link"
+          },
+          {
+            "path": "/gacha/idle-loop-4x5.mp4",
+            "encoded": 800658,
+            "wire": 800958,
+            "type": "video"
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "encoded": 94412,
+            "wire": 94712,
+            "type": "img"
+          },
+          {
+            "path": "/gacha/lus-98/poster-4x5.webp",
+            "encoded": 128916,
+            "wire": 129216,
+            "type": "video"
+          },
+          {
+            "path": "/gacha/lus-98/opening-4x5.mp4",
+            "encoded": 1758160,
+            "wire": 1758460,
+            "type": "video"
+          }
+        ],
+        "events": {
+          "console": [],
+          "badResponses": [],
+          "origins": ["http://127.0.0.1:5183"],
+          "methods": ["POST /api/design-rpc getBalance"]
+        }
+      }
+    },
+    {
+      "mode": "sp",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "pages": [
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?lang=en",
+          "status": 200,
+          "bodyHeading": "Luster Coin Pack"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/market?lang=en",
+          "status": 200,
+          "bodyHeading": "Market"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/coins/10?lang=en",
+          "status": 200,
+          "bodyHeading": "Korvia Owl"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/profile?lang=en",
+          "status": 200,
+          "bodyHeading": "Profile"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "status": 200,
+          "bodyHeading": "Rialva Mandorla Ducat"
+        },
+        {
+          "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/design-review",
+          "status": 200,
+          "bodyHeading": "Design review"
+        }
+      ],
+      "nav": [
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/market?lang=en",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/profile?lang=en",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/market?lang=en",
+        "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?lang=en"
+      ],
+      "events": {
+        "console": [],
+        "badResponses": [],
+        "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+        "methods": ["POST /api/design-rpc getBalance"]
+      },
+      "visuals": [
+        {
+          "tier": "grail",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU",
+          "image": "/inventory/v3/images/nymph.webp",
+          "name": "Pontia Dolphin Nymph",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8097,
+              "wire": 8397,
+              "type": "script"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/inventory/v3/images/nymph.webp",
+              "encoded": 109356,
+              "wire": 109656,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/nymph.webp",
+              "encoded": 109356,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/nymph.webp",
+              "encoded": 109356,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        },
+        {
+          "tier": "rare",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+          "image": "/inventory/v3/images/laureate.webp",
+          "name": "Tiberra Laureate",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8138,
+              "wire": 8438,
+              "type": "script"
+            },
+            {
+              "path": "/inventory/v3/images/laureate.webp",
+              "encoded": 88956,
+              "wire": 89256,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/laureate.webp",
+              "encoded": 88956,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/laureate.webp",
+              "encoded": 88956,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        },
+        {
+          "tier": "scarce",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa",
+          "image": "/inventory/v3/images/owl.webp",
+          "name": "Korvia Owl",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8097,
+              "wire": 8397,
+              "type": "script"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/inventory/v3/images/owl.webp",
+              "encoded": 94412,
+              "wire": 94712,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/owl.webp",
+              "encoded": 94412,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/owl.webp",
+              "encoded": 94412,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        },
+        {
+          "tier": "common",
+          "href": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+          "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur",
+          "image": "/inventory/v3/images/pillars.webp",
+          "name": "Costa Ornia Twin Pillars",
+          "events": {
+            "console": [],
+            "badResponses": [],
+            "origins": ["https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"],
+            "methods": ["POST /api/design-rpc getBalance"]
+          },
+          "resources": [
+            {
+              "path": "/gacha/pack.webp",
+              "encoded": 51096,
+              "wire": 51396,
+              "type": "link"
+            },
+            {
+              "path": "/_next/static/chunks/C0UQGxQj.js",
+              "encoded": 8097,
+              "wire": 8397,
+              "type": "script"
+            },
+            {
+              "path": "/_next/static/css/DMnjQBT1.css",
+              "encoded": 4163,
+              "wire": 4463,
+              "type": "link"
+            },
+            {
+              "path": "/inventory/v3/images/pillars.webp",
+              "encoded": 115776,
+              "wire": 116076,
+              "type": "img"
+            },
+            {
+              "path": "/inventory/v3/images/pillars.webp",
+              "encoded": 115776,
+              "wire": 0,
+              "type": "css"
+            },
+            {
+              "path": "/inventory/v3/images/pillars.webp",
+              "encoded": 115776,
+              "wire": 0,
+              "type": "img"
+            }
+          ]
+        }
+      ],
+      "measurement": {
+        "browser": "Playwright Chromium emulation",
+        "report": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 機種未取得\nブラウザ: Chromium 159.0.8154.6\nOS: iOS 16_0\nサンプル数: 242\np50 / p95 / 最大: 16.70 ms / 16.80 ms / 33.40 ms\n基準: 16.60 ms（rAF 間隔の p20、約 60.2 Hz）\n欠落フレーム: 推定 1、50 ms 以上: 0"
+      },
+      "baseline": {
+        "resources": [
+          {
+            "path": "/gacha/pack.webp",
+            "encoded": 51096,
+            "wire": 51396,
+            "type": "link"
+          },
+          {
+            "path": "/gacha/idle-loop-4x5.mp4",
+            "encoded": 800658,
+            "wire": 800958,
+            "type": "video"
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "encoded": 94412,
+            "wire": 94712,
+            "type": "img"
+          },
+          {
+            "path": "/gacha/lus-98/poster-9x16.webp",
+            "encoded": 75194,
+            "wire": 75494,
+            "type": "video"
+          },
+          {
+            "path": "/gacha/lus-98/opening-9x16.mp4",
+            "encoded": 1774262,
+            "wire": 1774562,
+            "type": "video"
+          }
+        ],
+        "events": {
+          "console": [],
+          "badResponses": [],
+          "origins": ["http://127.0.0.1:5183"],
+          "methods": ["POST /api/design-rpc getBalance"]
+        }
+      }
+    }
+  ],
+  "touchCopy": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": "Chromium touchscreen emulation",
+      "scrollBeforeCopy": 0,
+      "copyBottom": 698,
+      "panelBottom": 834,
+      "deniedClipboardSelectsWholeReport": true
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 700
+      },
+      "source": "Chromium touchscreen emulation",
+      "scrollBeforeCopy": 0,
+      "copyBottom": 554,
+      "panelBottom": 690,
+      "deniedClipboardSelectsWholeReport": true
+    }
+  ]
+}

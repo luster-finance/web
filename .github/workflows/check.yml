@@ -26,6 +26,8 @@ jobs:
       - run: bun run check
       - run: bun run build:analytics-frame && bunx wrangler deploy -c analytics-frame/wrangler.jsonc --dry-run
       - run: bun run deploy:dry
+      - name: Verify that production excludes the review adapter
+        run: bun scripts/check-public-build.ts
       - run: bunx playwright install --with-deps chromium chrome webkit
       - name: Verify built Worker routes
         run: |
@@ -43,11 +45,11 @@ jobs:
         env:
           PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
         run: |
-          bunx vite build --mode design-review
+          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
           node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5180 --strictPort &
           trap 'kill "$!"' EXIT
           for _ in {1..30}; do
             curl -fsS http://127.0.0.1:5180/design-review >/dev/null && break
             sleep 1
           done
-          BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts auth-header.spec.ts
+          BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts

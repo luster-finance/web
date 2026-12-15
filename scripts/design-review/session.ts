@@ -71,7 +71,7 @@ export function mountPrivy() {
   failLogin = state === "auth-error"
   failLogout = state === "logout-error"
   lateLogin = state === "auth-bridge-late"
-  if (state === "result")
+  if (state === "result" || state === "pack-rare")
     document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
       once: true,
     })

@@ -1,15 +1,16 @@
 import { asset } from "../../src/inventory/v3"
-import { json, config } from "../../worker/index"
+import { config, json } from "../../worker/index"
 import { quote } from "../../worker/quote"
 import { activityFixture, activityStates } from "./coin-activity"
 import { available, fixtureWallet, pool, recent, sample, states } from "./data"
+import { packStates } from "./pack"
 
 export async function designRequest(request: Request): Promise<Response | null> {
   const url = new URL(request.url),
     path = url.pathname
   if (path === "/design-review")
     return new Response(
-      `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Luster · Design review</title><style>body{max-width:38rem;margin:auto;padding:24px;background:#f6f4eb;color:#201e19;font:16px/1.6 system-ui}a{color:inherit;display:block;padding:8px}li{margin:5px 0}h1{font-family:Georgia,serif}</style><h1>Design review</h1><p>隔離した表示例です。ウォレット接続・署名・送金は発生しません。各リンクはPC・スマホ共通です。</p><ul>${states.map(([s, href]) => `<li><a href="${href}">${s}</a></li>`).join("")}</ul><h2>Coin Activity</h2><ul>${activityStates.map(([label, serial]) => `<li>${label}<a href="/coins/${serial}?activity=1&amp;lang=en">English</a><a href="/coins/${serial}?activity=1&amp;lang=ja">日本語</a></li>`).join("")}</ul></html>`,
+      `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Luster · Design review</title><style>body{max-width:38rem;margin:auto;padding:24px;background:#f6f4eb;color:#201e19;font:16px/1.6 system-ui}a{color:inherit;display:block;padding:8px}li{margin:5px 0}h1{font-family:Georgia,serif}</style><h1>Design review</h1><p>隔離した表示例です。ウォレット接続・署名・送金は発生しません。各リンクはPC・スマホ共通です。</p><ul>${[...packStates, ...states].map(([s, href]) => `<li><a href="${href}">${s}</a></li>`).join("")}</ul><h2>Coin Activity</h2><ul>${activityStates.map(([label, serial]) => `<li>${label}<a href="/coins/${serial}?activity=1&amp;lang=en">English</a><a href="/coins/${serial}?activity=1&amp;lang=ja">日本語</a></li>`).join("")}</ul></html>`,
       { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
     )
   if (!path.startsWith("/api/")) return null

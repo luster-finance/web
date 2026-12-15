@@ -37,6 +37,10 @@ test("draws one pre-minted coin and sees the transfer in the index", async ({ pa
   await page.screenshot({ path: `${out}/01-market-before.png`, fullPage: true })
   await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
   // A funded wallet continues from sign-in directly to the existing signature approval.
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Skip" })
+    .click({ timeout: 120_000 })
   const result = page.getByRole("region", { name: "Draw result" })
   await expect(result).toBeVisible({ timeout: 360_000 })
   await expect(result.locator(".checks .ok")).toHaveCount(3, { timeout: 90_000 })

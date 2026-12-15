@@ -2,7 +2,7 @@ name: Announce Web PR preview
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, edited]
-    branches: [main]
+    branches: [test/lus-114-main-base]
 
 permissions:
   contents: read

@@ -45,6 +45,10 @@ describe("PR body validation", () => {
       "a GitHub Markdown link",
       body.replace(url, "[issue](https://github.com/luster-finance/web/issues/114)"),
     ],
+    [
+      "an image wrapped in a Markdown issue link",
+      body.replace(url, `[![issue](/icon.png)](${url})`),
+    ],
     ["a Linear HTML link", body.replace(url, `<a href="${url}">issue</a>`)],
     ["a cross-section reference link", body.replace(url, "[issue][lus]") + `\n[lus]: ${url}\n`],
   ])("accepts %s", (_name, markdown) => {
@@ -80,6 +84,14 @@ describe("PR body validation", () => {
     ],
     ["a URL in a comment", body.replace(url, `<!-- ${url} -->`)],
     ["a URL in a code fence", body.replace(url, `\`\`\`\n${url}\n\`\`\``)],
+    [
+      "a Markdown issue link only in image alt text",
+      body.replace(url, `![[issue](${url})](/icon.png)`),
+    ],
+    [
+      "an HTML issue link only in image alt text",
+      body.replace(url, `![<a href="${url}">issue</a>](/icon.png)`),
+    ],
   ])("rejects %s", (_name, markdown) => {
     const result = validate(markdown)
     expect(result.status, result.stderr + result.stdout).toBe(1)

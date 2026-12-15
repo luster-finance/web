@@ -94,16 +94,20 @@ jobs:
 
           def has_issue_link(blocks):
               html = IssueHtml()
-              for block in blocks:
-                  for node in block.iter():
-                      if section_heading(node):
-                          return False
-                      if node.tag == "link" and issue_url.fullmatch(node.get("destination", "")):
-                          return True
-                      if node.tag in ("html_block", "html_inline"):
-                          html.feed(node.text or "")
-                          if html.found or html.section_ended:
-                              return html.found
+              pending = list(reversed(blocks))
+              while pending:
+                  node = pending.pop()
+                  if node.tag == "image":
+                      continue
+                  if section_heading(node):
+                      return False
+                  if node.tag == "link" and issue_url.fullmatch(node.get("destination", "")):
+                      return True
+                  if node.tag in ("html_block", "html_inline"):
+                      html.feed(node.text or "")
+                      if html.found or html.section_ended:
+                          return html.found
+                  pending.extend(reversed(node))
               return False
 
           def fail(message):

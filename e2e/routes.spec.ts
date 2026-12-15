@@ -968,11 +968,10 @@ test("a restored draw records the recipient even after the coin changes hands", 
   )
 })
 
-// Design Lead Item 349 after #38: only the coin name in a Profile pull row opened anything (93×21px).
 test("a whole Profile pull row opens its result and Proof from one keyboard target", async ({
   page,
   isMobile,
-}) => {
+}, testInfo) => {
   const wallet = Keypair.generate()
   const address = wallet.publicKey.toBase58()
   await injectWallet(page, wallet, {
@@ -1006,6 +1005,21 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   await expect(rows).toHaveCount(2)
   const [receipt, plain] = [rows.nth(0), rows.nth(1)]
   const sheet = page.locator("dialog[open]")
+  const result = page.getByRole("dialog", { name: "Draw result" })
+  const openProof = async () => {
+    await expect(result).toBeVisible({ timeout: 5000 })
+    await expect(result.getByRole("heading", { name: "Korvia Owl", exact: true })).toBeVisible()
+    await result.getByText("Proof", { exact: true }).click()
+    const proofReceipt = result
+      .locator(".facts dt")
+      .filter({ hasText: /^Receipt$/ })
+      .locator("+ dd a")
+    await expect(proofReceipt).toBeVisible()
+    await expect(proofReceipt).toHaveAttribute(
+      "href",
+      `https://explorer.solana.com/address/${recordedDraw.receipt}?cluster=devnet`,
+    )
+  }
   // Tap on a phone, click on a desktop: the blank middle of the row, well clear of the title and the Tx link,
   // then the tier label under the title.
   const pressRow = async (row: typeof receipt, part: "blank" | "tier") => {
@@ -1021,14 +1035,21 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
 
   for (const part of ["blank", "tier"] as const) {
     await pressRow(receipt, part)
-    await expect(page.getByRole("dialog", { name: "Draw result" })).toBeVisible({ timeout: 5000 })
-    await expect(sheet.locator(".proof summary")).toBeVisible()
+    await openProof()
+    if (part === "blank") {
+      await testInfo.attach("draw-result-and-proof", {
+        body: await page.screenshot({ scale: "css" }),
+        contentType: "image/png",
+      })
+    }
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
   }
   // A pull without a recorded result keeps opening its coin.
   await pressRow(plain, "blank")
-  await expect(sheet).toContainText("#62", { timeout: 5000 })
+  await expect(page.getByRole("dialog", { name: "Wrenford Dragon Rider" })).toBeVisible({
+    timeout: 5000,
+  })
   await page.keyboard.press("Escape")
   await expect(sheet).toHaveCount(0)
 
@@ -1039,7 +1060,7 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   for (const key of ["Enter", "Space"]) {
     await target.focus()
     await page.keyboard.press(key)
-    await expect(page.getByRole("dialog", { name: "Draw result" })).toBeVisible()
+    await openProof()
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
   }
@@ -1059,10 +1080,17 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   })
   expect(hits.height).toBeGreaterThanOrEqual(44)
   expect(hits).toMatchObject({ top: true, bottom: true, tx: true })
-  await expect(receipt.getByRole("link", { name: "Tx" })).toHaveAttribute(
-    "href",
-    new RegExp(recordedDraw.settleSig),
-  )
+  const tx = receipt.getByRole("link", { name: "Tx" })
+  const txUrl = `https://explorer.solana.com/tx/${recordedDraw.settleSig}?cluster=devnet`
+  await expect(tx).toHaveAttribute("href", txUrl)
+  await page.context().route(txUrl, (route) => route.fulfill({ body: "Transaction fixture" }))
+  const popup = page.waitForEvent("popup", { timeout: 10_000 })
+  if (isMobile) await tx.tap()
+  else await tx.click()
+  const transaction = await popup
+  await expect(transaction).toHaveURL(txUrl)
+  await expect(sheet).toHaveCount(0)
+  await transaction.close()
 })
 
 test("Profile asks a signed-out visitor to sign in", async ({ page }) => {

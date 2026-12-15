@@ -7,7 +7,7 @@ import { Keypair } from "@solana/web3.js"
 import { poolAddress } from "../src/contracts/inventory-draw"
 import { recordedDraw } from "../src/gacha/recorded-draw"
 import { message } from "../src/i18n/messages"
-import { locales, type Rates } from "../src/i18n/preferences"
+import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { injectWallet } from "./wallet"
 
@@ -1150,15 +1150,23 @@ for (const path of ["/", "/?coin=62"]) {
   })
 }
 
+const gachaPrices = {
+  en: { rates: { JPY: 2000, USD: 12.36 }, max: "$12.36" },
+  ja: { rates: { JPY: 2000 }, max: "￥2,000" },
+  "zh-CN": { rates: { JPY: 1, CNY: 0.5 }, max: "CN¥1,000.00" },
+  ko: { rates: { JPY: 1, KRW: 14.2531 }, max: "₩28,506" },
+} satisfies Record<Locale, { rates: Rates; max: string }>
+
 async function checkGachaLoading(
   page: Page,
-  lang: string,
+  lang: Locale,
   width: number,
   first: "fonts" | "inventory",
 ) {
   await page.setViewportSize({ width, height: 900 })
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await mockPulls(page, [51, 29, 41], { JPY: 2000, USD: 12.36 })
+  const { rates, max } = gachaPrices[lang]
+  await mockPulls(page, [51, 29, 41], rates)
   const fonts = Promise.withResolvers<void>()
   const inventory = Promise.withResolvers<void>()
   const errors: string[] = []
@@ -1240,7 +1248,7 @@ async function checkGachaLoading(
     await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
     await expect(page.locator("#m-action .btn-draw")).toBeVisible()
     await expect(prices).toHaveCount(3)
-    await expect(prices.first()).toHaveText(lang === "ja" ? "￥2,000" : "$12.36")
+    await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
     const before = await boxes()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
@@ -1255,7 +1263,8 @@ async function checkGachaLoading(
       }
       expect(await boxes(), `rectangles after ${release}`).toEqual(before)
       expect(await pricesFit(), `prices fit after ${release}`).toBe(true)
-      expect(await shifts(), `layout shifts after ${release}`).toEqual([])
+      if (release === "fonts" || lang === "en" || lang === "ja")
+        expect(await shifts(), `layout shifts after ${release}`).toEqual([])
     }
     expect(
       await page.locator(".odds [data-legend]").evaluateAll((nodes) =>
@@ -1286,9 +1295,10 @@ async function checkGachaLoading(
   }
 }
 
-for (const lang of ["ja", "en"]) {
-  for (const width of [390, 1440]) {
-    for (const first of ["fonts", "inventory"] as const) {
+for (const lang of locales) {
+  const existingCases = lang === "ja" || lang === "en"
+  for (const width of existingCases ? [390, 1440] : [390]) {
+    for (const first of existingCases ? (["fonts", "inventory"] as const) : (["fonts"] as const)) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,
         page,

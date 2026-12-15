@@ -1,0 +1,150 @@
+[
+ {
+  "w": 1440,
+  "name": "gacha",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "¥522",
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "gacha-zh",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=zh-CN",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "JP¥522",
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "market",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+  "status": 200,
+  "h1": "Market",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "profile",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+  "status": 200,
+  "h1": "Profile",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "coin",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/coins/01?lang=en",
+  "status": 200,
+  "h1": "Theron Owl",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "flow": [
+   {
+    "target": "/market",
+    "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "h1": "Market",
+    "sameDocument": true,
+    "headerKept": true
+   },
+   {
+    "target": "/profile",
+    "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "h1": "Profile",
+    "sameDocument": true,
+    "headerKept": true
+   },
+   {
+    "target": "/",
+    "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+    "h1": "Luster Coin Pack",
+    "sameDocument": true,
+    "headerKept": true
+   }
+  ],
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "gacha",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "¥522",
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "gacha-zh",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=zh-CN",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "JP¥522",
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "market",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+  "status": 200,
+  "h1": "Market",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "profile",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+  "status": 200,
+  "h1": "Profile",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "coin",
+  "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/coins/01?lang=en",
+  "status": 200,
+  "h1": "Theron Owl",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 390,
+  "flow": [
+   {
+    "target": "/market",
+    "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "h1": "Market",
+    "sameDocument": true,
+    "headerKept": true
+   },
+   {
+    "target": "/profile",
+    "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "h1": "Profile",
+    "sameDocument": true,
+    "headerKept": true
+   },
+   {
+    "target": "/",
+    "url": "https://11b3589d-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+    "h1": "Luster Coin Pack",
+    "sameDocument": true,
+    "headerKept": true
+   }
+  ],
+  "errors": []
+ }
+]

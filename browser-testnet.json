@@ -1,0 +1,96 @@
+[
+ {
+  "w": 1440,
+  "name": "gacha",
+  "url": "https://testnet.luster.finance/?lang=en",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "$3.29",
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "gacha-zh",
+  "url": "https://testnet.luster.finance/?lang=zh-CN",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "CN¥22.04",
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "market",
+  "url": "https://testnet.luster.finance/market?lang=en",
+  "status": 200,
+  "h1": "Market",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "profile",
+  "url": "https://testnet.luster.finance/profile?lang=en",
+  "status": 200,
+  "h1": "Profile",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "coin",
+  "url": "https://testnet.luster.finance/coins/01?lang=en",
+  "status": 200,
+  "h1": "Theron Owl",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "gacha",
+  "url": "https://testnet.luster.finance/?lang=en",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "$3.29",
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "gacha-zh",
+  "url": "https://testnet.luster.finance/?lang=zh-CN",
+  "status": 200,
+  "h1": "Luster Coin Pack",
+  "header": 1,
+  "ev": "CN¥22.04",
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "market",
+  "url": "https://testnet.luster.finance/market?lang=en",
+  "status": 200,
+  "h1": "Market",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "profile",
+  "url": "https://testnet.luster.finance/profile?lang=en",
+  "status": 200,
+  "h1": "Profile",
+  "header": 1,
+  "errors": []
+ },
+ {
+  "w": 390,
+  "name": "coin",
+  "url": "https://testnet.luster.finance/coins/01?lang=en",
+  "status": 200,
+  "h1": "Theron Owl",
+  "header": 1,
+  "errors": []
+ }
+]

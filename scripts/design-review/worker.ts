@@ -4,7 +4,10 @@ import { quote } from "../../worker/quote"
 import { activityFixture, activityStates } from "./coin-activity"
 import { available, fixtureWallet, pool, recent, sample, states } from "./data"
 
-export async function designRequest(request: Request): Promise<Response | null> {
+export async function designRequest(
+  request: Request,
+  { includeActivityScenarios = true } = {},
+): Promise<Response | null> {
   const url = new URL(request.url),
     path = url.pathname
   if (path === "/design-review")
@@ -61,7 +64,7 @@ export async function designRequest(request: Request): Promise<Response | null> 
   if (path.startsWith("/api/v3/assets/")) {
     const n = Number(path.split("/").pop())
     if (!Number.isInteger(n) || n < 1 || n > 100) return json({ error: "Not found" }, 404)
-    const activity = activityFixture(n)
+    const activity = includeActivityScenarios ? activityFixture(n) : undefined
     if (activity) {
       if (n === 58) return json({ error: "Design review: index unavailable" }, 503)
       if (n === 59) await new Promise((resolve) => setTimeout(resolve, 8_000))

@@ -105,8 +105,18 @@ export async function reconcilePreviews(branch: string | undefined, runUrl: stri
     "--paginate",
     "--slurp",
   )
+  const failed: number[] = []
   for (const pr of pulls.flat()) {
-    if (eligible(pr, branch)) await updateComment(pr.number, branch, runUrl, api)
+    if (!eligible(pr, branch)) continue
+    try {
+      await updateComment(pr.number, branch, runUrl, api)
+    } catch (error) {
+      console.error(`Failed to update the preview comment for PR #${pr.number}.`, error)
+      failed.push(pr.number)
+    }
+  }
+  if (failed.length > 0) {
+    throw new Error(`Preview comment updates failed for #${failed.join(", #")}.`)
   }
 }
 

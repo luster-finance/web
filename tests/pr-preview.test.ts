@@ -30,6 +30,47 @@ test("a fixed URL is announced only after the immutable endpoint identifies the 
   )
 })
 
+test("a failed PR update still refreshes later comments and fails the reconciliation", async () => {
+  const repo = "luster-finance/web"
+  const pulls = `repos/${repo}/pulls`
+  const first = { number: 41, state: "open", head: { sha: head, repo: { full_name: repo } } }
+  const second = { ...first, number: 42 }
+  const comment = {
+    id: 123,
+    body: [
+      "<!-- luster-web-pr-preview -->",
+      `Head ${previous}`,
+      "Status **Ready** · [Open fixed deployment](https://old.example)",
+    ].join("\n"),
+    user: { login: "github-actions[bot]" },
+    html_url: `https://github.com/${repo}/pull/42#issuecomment-123`,
+  }
+  function api<T>(path: string, ...args: string[]): T {
+    if (path === pulls) return [[first, second]] as T
+    if (path === `${pulls}/41`) throw new Error("PR API unavailable")
+    if (path === `${pulls}/42`) return second as T
+    if (path === `repos/${repo}/issues/42/comments` && args[0] === "--paginate") {
+      return [[comment]] as T
+    }
+    if (path === `repos/${repo}/issues/comments/123` && args[1] === "PATCH" && args[3]) {
+      comment.body = args[3].slice("body=".length)
+      return comment as T
+    }
+    throw new Error(`Unexpected GitHub request: ${path} ${args.join(" ")}`)
+  }
+  spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ sha: previous, version }))
+
+  const result = reconcilePreviews(undefined, `https://github.com/${repo}/actions/runs/1`, api)
+  const error: unknown = await result.catch((error: unknown) => error)
+
+  expect(comment.body).toContain(head)
+  expect(comment.body).toContain("**Awaiting approved preview upload**")
+  expect(comment.body).not.toContain(previous)
+  expect(comment.body).not.toContain("Open fixed deployment")
+  expect(error).toBeInstanceOf(Error)
+  expect(String(error)).toContain("#41")
+})
+
 test.each(["main", "release/testnet"])(
   "the comment for %s follows the PR head through a conflict and a delayed build",
   async (base) => {

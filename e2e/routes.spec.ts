@@ -1,10 +1,13 @@
+import { createServer, request as requestHTTP } from "node:http"
+import { request as requestHTTPS } from "node:https"
+
 import { expect, test, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
 import { poolAddress } from "../src/contracts/inventory-draw"
 import { recordedDraw } from "../src/gacha/recorded-draw"
 import { message } from "../src/i18n/messages"
-import { locales } from "../src/i18n/preferences"
+import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { injectWallet } from "./wallet"
 
@@ -257,6 +260,31 @@ test("standalone coin reveals its photo without requesting an external helper", 
     await page.waitForLoadState("load")
     expect(helperRequests).toEqual([])
     expectStableCoinGeometry(first, await coinGeometry(page, "#coin-page"))
+  } finally {
+    photo.resolve()
+  }
+})
+
+test("internal coin navigation keeps the photo placeholder until the image decodes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/market?lang=en")
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
+  await expect(coin).toBeVisible()
+  const photo = Promise.withResolvers<void>()
+  await page.route("**/inventory/v3/images/nymph.webp", async (route) => {
+    await photo.promise
+    await route.continue()
+  })
+  try {
+    await coin.click()
+    const frame = page.locator("#coin-page .coin-photo")
+    await expect(frame).toHaveAttribute("data-photo", "pending", { timeout: 3_000 })
+    photo.resolve()
+    await expect(frame).toHaveAttribute("data-photo", "ready")
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
   } finally {
     photo.resolve()
   }
@@ -529,10 +557,14 @@ test("the gacha panel has no guide and no draw-rule entry, only Draw now", async
   }
 })
 
-async function mockPulls(page: Page, serials: number[]) {
+async function mockPulls(page: Page, serials: number[], rates?: Rates) {
   const now = Math.floor(Date.now() / 1000)
-  await page.route("**/api/v3/events?**", (route) =>
-    route.fulfill({
+  await page.route("**/api/v3/events?**", async (route) => {
+    if (rates)
+      await page.locator("html").evaluate((root, rates) => {
+        root.dataset.rates = JSON.stringify(rates)
+      }, rates)
+    await route.fulfill({
       json: {
         items: serials.map((serial, i) => ({
           kind: "settle",
@@ -543,20 +575,25 @@ async function mockPulls(page: Page, serials: number[]) {
         })),
         pages: 1,
       },
-    }),
-  )
+    })
+  })
 }
 // The ticker exposes each pull once: three pulls are three buttons and three Tab stops, however often the row
 // repeats them. Repeated cards carry aria-hidden="true" (Chromium ignores an empty aria-hidden).
 async function expectTickerOnce(page: Page, names: string[]) {
   const ticker = page.locator(".ticker")
   await expect(ticker.getByRole("button")).toHaveCount(names.length)
+  const originals = page.locator("#m-recent > li:not([aria-hidden]) button")
+  await expect(async () => {
+    await originals.first().focus()
+    await expect(originals.first()).toBeFocused({ timeout: 1000 })
+  }).toPass()
+  const renderedNames = await originals.locator(".pull-text b").allTextContents()
+  expect(renderedNames).toEqual(expect.arrayContaining(names))
   for (const repeat of await page.locator("#m-recent > li[aria-hidden]").all()) {
     await expect(repeat).toHaveAttribute("aria-hidden", "true")
     await expect(repeat.locator("button")).toHaveAttribute("tabindex", "-1")
   }
-  const originals = page.locator("#m-recent > li:not([aria-hidden]) button")
-  await originals.first().focus()
   const stops: string[] = []
   for (let i = 0; i < names.length + 1; i++) {
     stops.push(
@@ -568,7 +605,7 @@ async function expectTickerOnce(page: Page, names: string[]) {
     )
     await page.keyboard.press("Tab")
   }
-  expect(stops).toEqual([...names, "outside"])
+  expect(stops).toEqual([...renderedNames, "outside"])
   await page.locator("body").focus()
 }
 const offset = (page: Page) =>
@@ -586,7 +623,7 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(3)
   await expectTickerOnce(page, ["Wrenford Dragon Rider", "Tiberra Laureate", "Korvia Owl"])
   // Each card shows the whole name, and the value never sits on the time.
-  const card = page.locator("#m-recent > li:not([aria-hidden]) .pull").first()
+  const card = ticker.getByRole("button", { name: /Wrenford Dragon Rider/ })
   await expect(card.locator(".pull-text b")).toHaveText("Wrenford Dragon Rider")
   expect(
     await card.evaluate((el) => {
@@ -616,21 +653,24 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   await page.waitForTimeout(600)
   expect(await offset(page)).toBe(focused)
   await page.locator("#m-recent > li:not([aria-hidden]) button").first().blur()
-  // A repeated card, once fully in view, opens the same coin on a click or tap. A phone shows fewer cards than
-  // there are pulls, so every card it shows is a first one.
+  // A repeated card opens the same coin when its thumbnail is clickable. The phone shows the original cards.
   const box = (await page.locator(".ticker").boundingBox())!
   const repeat = page.locator(
     box.width > 700 ? "#m-recent > li[aria-hidden]" : "#m-recent > li:not([aria-hidden])",
   )
-  const inView = async () => {
-    for (let i = 0; i < (await repeat.count()); i++) {
-      const r = await repeat.nth(i).boundingBox()
-      if (r && r.x >= box.x && r.x + r.width <= box.x + box.width) return i
-    }
-    return -1
-  }
-  await expect.poll(inView, { timeout: 30_000, intervals: [100] }).toBeGreaterThanOrEqual(0)
-  const target = repeat.nth(await inView())
+  const thumbnailInView = () =>
+    repeat.evaluateAll(
+      (cards, { left, right }) =>
+        cards.findIndex((card) => {
+          const hitX = card.getBoundingClientRect().left + 20
+          return hitX >= left && hitX <= right
+        }),
+      { left: box.x + 32, right: box.x + box.width - 32 },
+    )
+  await expect
+    .poll(thumbnailInView, { timeout: 30_000, intervals: [100] })
+    .toBeGreaterThanOrEqual(0)
+  const target = repeat.nth(await thumbnailInView())
   await target.locator("button").focus()
   await page.waitForTimeout(150)
   const name = await target.locator(".pull-text b").innerText()
@@ -687,6 +727,44 @@ test("deep links open the coin sheet and the token ticket on Market", async ({ p
   // No control opens the ticket any more; the retired address still does.
   await page.goto("/pay")
   await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
+})
+
+test("the late pool odds leave the Market cards and Gacha summary in place", async ({ page }) => {
+  for (const path of ["/market", "/"]) {
+    const inventory = Promise.withResolvers<void>()
+    const hold = async (route: import("@playwright/test").Route) => {
+      await inventory.promise
+      await route.fulfill({
+        json: {
+          index: {
+            indexedAt: Date.now(),
+            ageMs: 0,
+            pool: { pending: 0, availableSerials: [7, 29, 41] },
+          },
+        },
+      })
+    }
+    await page.route("**/api/v3/inventory?**", hold)
+    try {
+      await page.goto(path + "?lang=en")
+      await page.evaluate(() => document.fonts.ready)
+      const stable =
+        path === "/market"
+          ? page.locator(".market-catalog .prizes > li").nth(7)
+          : page.locator(".odds summary [data-legend]").nth(2)
+      const first = await stable.boundingBox()
+      expect(first).not.toBeNull()
+      inventory.resolve()
+      if (path === "/market")
+        await expect(page.locator('[data-serial="7"]')).toContainText("Draw odds: 1/3")
+      else await expect(page.locator("#m-left")).not.toHaveText("—")
+      const second = await stable.boundingBox()
+      expect({ x: second?.x, y: second?.y }).toEqual({ x: first?.x, y: first?.y })
+    } finally {
+      inventory.resolve()
+      await page.unroute("**/api/v3/inventory?**", hold)
+    }
+  }
 })
 
 test("Market shows the actual pool odds on available coins", async ({ page }) => {
@@ -1138,8 +1216,337 @@ test("both pages expose their main heading and canonical URL before JavaScript r
   }
 })
 
-// Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
-// as in Core Web Vitals.
+for (const path of ["/", "/?coin=62"]) {
+  test(`the desktop draw panel stays put when ${path} streams the pool after first paint`, async ({
+    baseURL,
+    browserName,
+    page,
+    request,
+  }) => {
+    test.skip(browserName !== "chromium", "Chromium reports LayoutShift performance entries")
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const upstream = new URL(baseURL!)
+    const doc = await request.get(new URL(path, upstream).href)
+    expect(doc.status()).toBe(200)
+    const html = await doc.text()
+    const split = html.indexOf('<section class="pool"')
+    expect(split).toBeGreaterThan(html.indexOf('id="m-stage"'))
+    const tail = Promise.withResolvers<void>()
+    const forward = upstream.protocol === "https:" ? requestHTTPS : requestHTTP
+    const server = createServer((incoming, outgoing) => {
+      const url = new URL(incoming.url!, upstream)
+      if (incoming.headers["sec-fetch-mode"] === "navigate" && url.pathname === "/") {
+        outgoing.writeHead(200, { "content-type": "text/html; charset=utf-8" })
+        outgoing.write(html.slice(0, split))
+        void tail.promise.then(() => outgoing.end(html.slice(split)))
+        return
+      }
+      const proxied = forward(
+        url,
+        { method: incoming.method, headers: { ...incoming.headers, host: upstream.host } },
+        (response) => {
+          outgoing.writeHead(response.statusCode!, response.headers)
+          response.pipe(outgoing)
+        },
+      )
+      proxied.on("error", () => outgoing.destroy())
+      outgoing.on("close", () => proxied.destroy())
+      incoming.pipe(proxied)
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    try {
+      const address = server.address()
+      if (!address || typeof address === "string") throw new Error("Stream test server has no port")
+      await page.addInitScript(() => {
+        const shifts: unknown[] = []
+        Object.assign(window, { drawPanelShifts: shifts })
+        const rect = ({ x, y, width, height }: DOMRectReadOnly) =>
+          [x, y, width, height].map(Math.round)
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const shift = entry as PerformanceEntry & {
+              value: number
+              hadRecentInput: boolean
+              sources: {
+                node: Node | null
+                previousRect: DOMRectReadOnly
+                currentRect: DOMRectReadOnly
+              }[]
+            }
+            if (shift.hadRecentInput) continue
+            shifts.push({
+              time: Math.round(shift.startTime),
+              value: shift.value,
+              sources: shift.sources.map(({ node, previousRect, currentRect }) => ({
+                element: node instanceof Element ? node.tagName + "." + node.className : null,
+                parent: node instanceof Element ? node.parentElement?.id : null,
+                before: rect(previousRect),
+                after: rect(currentRect),
+              })),
+            })
+          }
+        }).observe({ type: "layout-shift", buffered: true })
+      })
+      await page.goto(`http://127.0.0.1:${address.port}${path}`, { waitUntil: "commit" })
+      const stage = page.locator("#m-stage")
+      await expect(stage).toHaveCSS("position", "relative")
+      await expect(stage.locator("img")).toHaveJSProperty("complete", true)
+      await expect(page.locator(".pool")).toHaveCount(0)
+      const stageRect = () =>
+        stage.evaluate(async (node) => {
+          await document.fonts.ready
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          )
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return [x, y, width, height].map(Math.round)
+        })
+      const before = await stageRect()
+      tail.resolve()
+      await expect(page.getByRole("heading", { name: "Prize pool", exact: true })).toBeAttached()
+      if (path.includes("coin="))
+        await expect(page.getByRole("dialog", { name: "Wrenford Dragon Rider" })).toBeVisible()
+      const after = await stageRect()
+      const shifts = await page.evaluate(
+        () => (window as unknown as { drawPanelShifts: { value: number }[] }).drawPanelShifts,
+      )
+      const cls = shifts.reduce((sum, shift) => sum + shift.value, 0)
+      console.log(JSON.stringify({ path, before, after, cls, shifts }))
+      expect(before).toEqual(after)
+      expect(cls).toBeLessThanOrEqual(0.01)
+    } finally {
+      tail.resolve()
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+}
+
+const gachaPrices = {
+  en: { rates: { JPY: 2000, USD: 12.36 }, max: "$12.36" },
+  ja: { rates: { JPY: 2000 }, max: "￥2,000" },
+  "zh-CN": { rates: { JPY: 1, CNY: 0.5 }, max: "CN¥1,000.00" },
+  ko: { rates: { JPY: 1, KRW: 14.2531 }, max: "₩28,506" },
+} satisfies Record<Locale, { rates: Rates; max: string }>
+
+async function checkGachaLoading(
+  page: Page,
+  lang: Locale,
+  width: number,
+  first: "fonts" | "inventory",
+) {
+  await page.setViewportSize({ width, height: 900 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { rates, max } = gachaPrices[lang]
+  await mockPulls(page, [51, 29, 41], rates)
+  const fonts = Promise.withResolvers<void>()
+  const inventory = Promise.withResolvers<void>()
+  const errors: string[] = []
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text())
+  })
+  page.on("pageerror", (error) => errors.push(error.message))
+  await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
+    await fonts.promise
+    await route.continue()
+  })
+  await page.route("**/api/v3/inventory?**", async (route) => {
+    await inventory.promise
+    await route.fulfill({
+      json: { index: { indexedAt: Date.now(), ageMs: 0, pool: { availableSerials: [7, 29, 41] } } },
+    })
+  })
+  await page.addInitScript(() => {
+    const rect = ({ x, y, width, height }: DOMRectReadOnly) => [x, y, width, height]
+    const shifts: { at: number; value: number; sources: object[] }[] = []
+    Object.assign(window, { gachaShifts: shifts })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          value: number
+          hadRecentInput: boolean
+          sources: {
+            node: Node | null
+            previousRect: DOMRectReadOnly
+            currentRect: DOMRectReadOnly
+          }[]
+        }
+        if (!shift.hadRecentInput)
+          shifts.push({
+            at: shift.startTime,
+            value: shift.value,
+            sources: shift.sources.map(({ node, previousRect, currentRect }) => {
+              const el = node instanceof Element ? node : node?.parentElement
+              return {
+                element: el ? `${el.tagName}#${el.id}.${el.className}` : "",
+                before: rect(previousRect),
+                after: rect(currentRect),
+              }
+            }),
+          })
+      }
+    }).observe({ type: "layout-shift", buffered: true })
+  })
+  const shifts = () => page.evaluate(() => Reflect.get(window, "gachaShifts"))
+  const expectedValue = page.locator("#m-ev")
+  const expectedValueGeometry = () =>
+    expectedValue.evaluate((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      const text = document.createRange()
+      text.selectNodeContents(node)
+      const { left, right } = text.getBoundingClientRect()
+      return { x, y, width, height, fits: left >= x && right <= x + width }
+    })
+  const prices = page.locator("#m-recent .pull-value")
+  const pricesFit = () =>
+    prices.evaluateAll((nodes) =>
+      nodes.every((price) => {
+        const text = document.createRange()
+        text.selectNodeContents(price)
+        const { left, right } = text.getBoundingClientRect()
+        const column = price.getBoundingClientRect()
+        return left >= column.left && right <= column.right
+      }),
+    )
+  const boxes = () =>
+    page
+      .locator(
+        ".site-header, #main-navigation, #content, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
+          ".odds [data-legend], .ticker, #m-recent > li, #m-recent .pull, .pull-text b, .pull-text small, .pull-value" +
+          (lang === "ja" ? ", .coin-filters .chip" : ""),
+      )
+      .evaluateAll(async (nodes) => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+        return nodes.map((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return [x, y, width, node.id === "content" ? 0 : height]
+        })
+      })
+  try {
+    await page.goto(`/?lang=${lang}`, { waitUntil: "commit" })
+    await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
+    await expect(page.locator("#m-action .btn-draw")).toBeVisible()
+    await expect(prices).toHaveCount(3)
+    await expect(prices.first()).toHaveText(max)
+    await expect(page.locator("#m-left")).toHaveText("—")
+    await expect(expectedValue).toHaveText("—")
+    const before = await boxes()
+    const expectedValueBefore = await expectedValueGeometry()
+    expect(await pricesFit(), "prices fit before either response").toBe(true)
+    for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
+      if (release === "fonts") {
+        fonts.resolve()
+        await page.evaluate(() => document.fonts.ready)
+      } else {
+        inventory.resolve()
+        await expect(page.locator("#m-left")).toHaveText(/^3\//)
+        if (lang === "zh-CN") await expect(expectedValue).toHaveText("CN¥95.00")
+        else await expect(expectedValue).not.toHaveText("—")
+      }
+      expect(await boxes(), `rectangles after ${release}`).toEqual(before)
+      expect(await expectedValueGeometry(), `expected value after ${release}`).toEqual({
+        ...expectedValueBefore,
+        fits: true,
+      })
+      expect(await pricesFit(), `prices fit after ${release}`).toBe(true)
+      expect(await shifts(), `layout shifts after ${release}`).toEqual([])
+    }
+    expect(
+      await page.locator(".odds [data-legend]").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { width, height } = node.getBoundingClientRect()
+          return [width, height]
+        }),
+      ),
+    ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("DOM.enable")
+    await cdp.send("CSS.enable")
+    const { root } = await cdp.send("DOM.getDocument")
+    for (const selector of [".pull-text b", ".pull-text small", ".pull-value"]) {
+      const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector })
+      expect(nodeIds).toHaveLength(3)
+      for (const nodeId of nodeIds) {
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+        expect(fonts, selector).toContainEqual(
+          expect.objectContaining({ familyName: "Geist", isCustomFont: true }),
+        )
+      }
+    }
+    expect(errors).toEqual([])
+  } finally {
+    fonts.resolve()
+    inventory.resolve()
+  }
+}
+
+for (const lang of locales) {
+  for (const width of lang === "zh-CN" ? [360, 390, 1440] : [390, 1440]) {
+    for (const first of ["fonts", "inventory"] as const) {
+      test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
+        browserName,
+        page,
+      }) => {
+        test.skip(
+          browserName !== "chromium",
+          "Requires Chromium layout-shift entries and font data",
+        )
+        await checkGachaLoading(page, lang, width, first)
+      })
+    }
+  }
+}
+
+test("a long recent pull remains readable when Geist fails to load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await mockPulls(page, [77])
+  await page.route(/\/fonts\/Geist(?:-latin)?\.woff2$/, (route) => route.fulfill({ status: 204 }))
+  await page.goto("/?lang=en")
+  const card = page.locator("#m-recent .pull")
+  await expect(card.locator("b")).toHaveText("Canareggia Mandorla Ducat")
+  await expect(card.locator("small")).toContainText("10 min ago")
+  await expect(card.locator(".pull-value")).toBeVisible()
+  expect(
+    await card.evaluate((el) => {
+      const name = el.querySelector<HTMLElement>("b")!
+      const time = el.querySelector("small")!.getBoundingClientRect()
+      const value = el.querySelector(".pull-value")!.getBoundingClientRect()
+      return (
+        name.scrollWidth <= name.clientWidth &&
+        name.getBoundingClientRect().bottom <= time.top &&
+        time.right <= value.left
+      )
+    }),
+  ).toBe(true)
+})
+
+test("the mobile Profile tabs stay in place when the Japanese guest session resolves", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const scripts = Promise.withResolvers<void>()
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  try {
+    await page.goto("/profile?lang=ja", { waitUntil: "commit" })
+    const tabs = page.locator(".profile .tabs")
+    await expect(page.locator("#p-wallet .sk")).toHaveCount(3)
+    await expect(tabs).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const before = await tabs.boundingBox()
+    scripts.resolve()
+    await expect(page.locator("#p-wallet button")).toBeVisible()
+    expect(await tabs.boundingBox()).toEqual(before)
+  } finally {
+    scripts.resolve()
+  }
+})
+
 async function loadShifts(page: Page, path: string, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport)
   const cdp = await page.context().newCDPSession(page)
@@ -1297,11 +1704,14 @@ if (designReview) {
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
-      const balance = page.locator(".account .fund-button")
-      await expect(balance).toHaveText("0.4200 SOL +")
+      const accountTrigger = page.locator(".account-trigger")
+      const balance = page.getByRole("menuitem", { name: /^Balance/ })
+      await accountTrigger.click()
+      await expect(balance).toHaveText("Balance0.4200 SOL")
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
+      await page.keyboard.press("Escape")
       await expect(page.locator("#m-action")).not.toContainText("SOL")
       const pack = await page.locator("#m-stage").boundingBox()
       await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
@@ -1355,7 +1765,9 @@ if (designReview) {
       await expect(page.getByRole("dialog", { name: "Simulated wallet approval" })).toBeVisible()
       await expect(sheet).toHaveCount(1)
       await visit("long")
-      await expect(page.locator(".account .fund-button")).toHaveText("0.0915 SOL +")
+      await accountTrigger.click()
+      await expect(balance).toHaveText("Balance0.0915 SOL")
+      await page.keyboard.press("Escape")
       expect(foreignRequests).toEqual([])
     })
   }

@@ -113,7 +113,6 @@ export function CoinGrid({ display, market = false }: { display: Display; market
                   height="320"
                   loading="lazy"
                   decoding="async"
-                  data-transition-coin={market ? coin.serial : undefined}
                 />
               </span>
               <span className="tier-label">{copy(prize.tierName)}</span>

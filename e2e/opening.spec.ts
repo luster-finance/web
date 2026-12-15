@@ -250,7 +250,7 @@ test.describe("submitted pack opening", () => {
     await page.goto(new URL("/?review=result&lang=en", review).href)
     await expect(page.getByRole("dialog", { name: "Your coin" })).toBeVisible()
     await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-    await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+    await expect(page.locator(".account-trigger .data")).toContainText("cGf")
     await expect(page.getByRole("dialog", { name: "Your coin" })).toHaveCount(0, { timeout: 1500 })
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
@@ -590,7 +590,7 @@ test.describe("submitted pack opening", () => {
           await page.evaluate(() =>
             document.dispatchEvent(new Event("design-review:switch-wallet")),
           )
-          await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+          await expect(page.getByRole("button", { name: /^Account menu, cGf/ })).toBeVisible()
         }
         await expect(result(page)).toHaveCount(0)
         const response = page.waitForResponse((value) => value.url().endsWith("/laureate.webp"))

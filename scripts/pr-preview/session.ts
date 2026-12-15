@@ -6,7 +6,6 @@ const anonymous: Session = {
   user: null,
   wallet: null,
   wallets: [],
-  error: null,
 }
 
 export const session = () => anonymous

@@ -1,9 +1,9 @@
-import { CoinGrid, MarketSortFilterTrigger } from "../../coin-grid"
-import { labels } from "../../i18n/labels"
-import { requestDisplay } from "../../i18n/server"
-import { PACK_NAME } from "../../inventory/v3"
-import { metadataFor } from "../../routes"
-import { Site } from "../../site"
+import { CoinGrid, MarketSortFilterTrigger } from "../../../coin-grid"
+import { labels } from "../../../i18n/labels"
+import { requestDisplay } from "../../../i18n/server"
+import { PACK_NAME } from "../../../inventory/v3"
+import { metadataFor } from "../../../routes"
+import { Screen } from "../../../site"
 export async function generateMetadata() {
   return metadataFor("/market", (await requestDisplay()).locale)
 }
@@ -11,7 +11,7 @@ export default async function Page() {
   const display = await requestDisplay()
   const { copy } = labels(display)
   return (
-    <Site path="/market">
+    <Screen path="/market">
       <section className="market-catalog">
         <header className="catalog-head">
           <div className="catalog-title">
@@ -44,6 +44,6 @@ export default async function Page() {
           {copy("Try a demo trade")}
         </a>
       </section>
-    </Site>
+    </Screen>
   )
 }

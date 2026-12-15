@@ -151,7 +151,7 @@ test("production ignores review selectors and opens only the verified receipt re
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(opening).toHaveCount(0)
     await expect(page.getByText("Design review · Simulated")).toHaveCount(0)
-    await page.getByRole("button", { name: "Sign in", exact: true }).click()
+    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
     await expect(opening).toHaveAttribute("data-opening-id", receipt.toBase58())
     await expect(opening).not.toHaveAttribute("data-tier", /./)
     await expect(result).toHaveCount(0)
@@ -285,7 +285,7 @@ for (const action of ["Approve", "Cancel"]) {
     const wallet = page.getByRole("dialog", { name: "Test wallet signature" })
     try {
       await page.goto("/?signer=injected&lang=en")
-      await page.getByRole("button", { name: "Sign in", exact: true }).click()
+      await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
       await expect(opening).toHaveAttribute("data-opening-id", id, { timeout: 5000 })
       await opening.getByRole("button", { name: "Skip" }).click()
       await expect(opening.getByRole("status")).toHaveText("Checking your result…")
@@ -448,7 +448,7 @@ for (const entry of ["Connect", "Retry"]) {
     await page.goto("/?pay=1&lang=en")
     await page.getByRole("button", { name: "Connect wallet", exact: true }).click()
     if (entry === "Retry") {
-      const retry = page.getByRole("button", { name: "Retry the same draw" })
+      const retry = page.getByRole("button", { name: "Check payment status" })
       await expect(retry).toBeEnabled()
       hasReceipt = true
       await retry.click()

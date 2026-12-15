@@ -26,7 +26,12 @@ const sk = (text: string) => h("span", { className: "sk" }, text)
 /**
  * `onDraw` takes the visitor to the draw button on the Gacha page. Elsewhere the action links there.
  */
-export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement) {
+export function openCoin(
+  serial: number,
+  onDraw?: () => void,
+  root?: HTMLElement,
+  signal?: AbortSignal,
+) {
   const coin = asset(serial)
   const name = coinDisplayName(coin)
   const prize = prizeOf(serial)
@@ -44,7 +49,9 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   function render() {
     disposeActivity?.()
     disposeActivity = undefined
-    const current = start()
+    const latest = start()
+    const current = () =>
+      latest() && !signal?.aborted && !!(root?.isConnected || sheet?.dialog.open)
     const status = info.querySelector(".chip-status") ?? h("p", { className: "chip-status" })
     status.className = "chip-status"
     status.replaceChildren(sk("In the pool"))
@@ -204,7 +211,9 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   }
 
   let sheet: ReturnType<typeof openSheet> | undefined
-  if (!root) {
+  if (root) {
+    signal?.addEventListener("abort", () => disposeActivity?.(), { once: true })
+  } else {
     const image = h("img", coinPhotoProps(coin))
     const frame = h("div", { className: "coin-photo" }, image)
     revealCoinPhoto(frame, image)
@@ -222,4 +231,5 @@ export function openCoin(serial: number, onDraw?: () => void, root?: HTMLElement
   }
   emit("coin_detail_open", {})
   render()
+  return sheet ?? null
 }

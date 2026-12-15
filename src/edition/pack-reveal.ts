@@ -59,6 +59,7 @@ export function presentPackReveal(
       () => {
         if (!signal.aborted && isCurrent()) onResultClose()
       },
+      undefined,
       "media",
     )
     return sheet

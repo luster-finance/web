@@ -72,7 +72,19 @@ const messages = {
   ],
   Gacha: ["ガチャ", "扭蛋", "뽑기"],
   Menu: ["メニュー", "菜单", "메뉴"],
-  "Add SOL": ["SOLを入金", "存入 SOL", "SOL 입금"],
+  "Add SOL": ["SOL を入れる", "存入 SOL", "SOL 입금"],
+  "Account menu, {address}": [
+    "アカウントメニュー、{address}",
+    "账户菜单，{address}",
+    "계정 메뉴, {address}",
+  ],
+  Balance: ["残高", "余额", "잔액"],
+  "Signed in": ["ログイン済み", "已登录", "로그인됨"],
+  "Could not sign out. Try again.": [
+    "ログアウトできませんでした。もう一度お試しください。",
+    "无法退出，请重试。",
+    "로그아웃하지 못했습니다. 다시 시도해 주세요.",
+  ],
   "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
   "Select and copy the address": [
     "アドレスを選択してコピー",
@@ -354,6 +366,16 @@ const messages = {
   ],
   "No payment was made": ["支払いは行われていません", "未发生付款", "결제되지 않았습니다"],
   "The quote expired.": ["見積もりの期限が切れました。", "报价已过期。", "견적이 만료되었습니다."],
+  "The payment was too small.": [
+    "支払額が不足しています。",
+    "付款金额不足。",
+    "결제 금액이 부족합니다.",
+  ],
+  "Your balance is too low, so no payment or draw happened.": [
+    "残高が不足しています。支払いも抽選も行われていません。",
+    "余额不足，未付款也未抽取。",
+    "잔액이 부족하여 결제와 추첨이 진행되지 않았습니다.",
+  ],
   "You cancelled the signature. No payment was made.": [
     "署名をキャンセルしました。支払いはありません。",
     "你取消了签名，未发生付款。",
@@ -417,6 +439,7 @@ const messages = {
   "All coins drawn": ["抽選終了", "已抽完", "추첨 종료"],
   "Continue this draw": ["この抽選を続ける", "继续抽取", "추첨 계속"],
   "Retry the same draw": ["抽選を再開", "重试本次抽取", "추첨 재시도"],
+  "Check payment status": ["支払い状況を確認", "查看支付状态", "결제 상태 확인"],
   "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
   "Regular price": ["通常価格", "原价", "정가"],
   now: ["現在", "现价", "현재"],
@@ -575,6 +598,36 @@ const messages = {
   "Your pulls": ["抽選履歴", "我的抽取", "내 추첨"],
   "Your profile": ["プロフィール", "个人主页", "내 프로필"],
   "Sign in": ["ログイン", "登录", "로그인"],
+  "SIGN IN": ["ログイン", "登录", "로그인"],
+  "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
+  "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
+  "Couldn’t get a quote.": [
+    "見積もりを取得できませんでした",
+    "无法获取报价。",
+    "견적을 받을 수 없습니다.",
+  ],
+  "Payment didn’t go through.": [
+    "支払いを完了できませんでした",
+    "未能完成付款。",
+    "결제를 완료하지 못했습니다.",
+  ],
+  "Couldn’t complete the draw.": [
+    "ガチャを引けませんでした",
+    "未能完成抽取。",
+    "추첨을 완료하지 못했습니다.",
+  ],
+  "We couldn’t confirm the result. Check Profile.": [
+    "結果を確認できませんでした。マイページで確認してください",
+    "无法确认结果。请查看个人主页。",
+    "결과를 확인할 수 없습니다. 프로필을 확인하세요.",
+  ],
+  "We couldn’t confirm the payment. Check payment status.": [
+    "支払い結果を確認できませんでした。支払い状況を確認してください。",
+    "无法确认付款结果。请查看支付状态。",
+    "결제 결과를 확인할 수 없습니다. 결제 상태를 확인하세요.",
+  ],
+  "Try once more": ["もう一度", "重试", "다시 시도"],
+  "Try again.": ["もう一度お試しください。", "请重试。", "다시 시도해 주세요."],
   "Sign out": ["ログアウト", "退出", "로그아웃"],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",

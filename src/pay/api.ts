@@ -1,8 +1,11 @@
 import type { Cluster } from "../catalog"
+import { ReadCache } from "../read-cache"
 export type PayConfig = ReturnType<typeof import("../../worker/index").config>
 export type PayOffer = Awaited<ReturnType<typeof import("../../worker/quote").quote>>
 export type QuoteRequest = { token: string; cluster: Cluster; buyer?: string; requestId?: string }
-export const payConfig = () => api<PayConfig>("/api/pay/config")
+const config = new ReadCache<PayConfig>(30_000)
+export const payConfig = () =>
+  config.read("/api/pay/config", () => api<PayConfig>("/api/pay/config"))
 export const payQuote = (body: QuoteRequest) => api<PayOffer>("/api/pay/quote", body)
 
 async function api<T>(path: string, body?: QuoteRequest): Promise<T> {

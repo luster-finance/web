@@ -8,6 +8,10 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `runRouteTransition` に渡す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+
+Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠はセッション確認中・ゲスト・認証済みで共通の寸法を使う。遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+
 ## 設定とデータ
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
@@ -27,7 +31,7 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 
 ### 開封のレビュー用 Worker
 
-`scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、決済 API は使えない。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
+`scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、決済シートの応答は署名のない表示用のデータを返す。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
 
 ### 表示言語と参考為替レート
 

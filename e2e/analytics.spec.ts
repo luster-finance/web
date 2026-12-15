@@ -181,7 +181,7 @@ test("wallet login emits the explicit start and confirmed connection once", asyn
   )
   await page.goto(displayURL + "/profile?lang=en&signer=injected")
   await page.locator(".account button").click()
-  await expect(page.locator(".account a")).toBeVisible()
+  await expect(page.locator(".account-trigger")).toBeVisible()
   await expect.poll(() => cap.names.filter((n) => n === "login").length).toBe(1)
   await page.reload()
   await expect(page.locator(".account button")).toBeVisible()
@@ -237,9 +237,11 @@ test("guest ticket shows a quote, a quote-only token and a retry after an unavai
   )
   await dialog.locator("input[value=usdc]").check({ force: true })
   await failure
-  await expect(dialog.locator(".quote[role=alert]")).toContainText("Quote temporarily unavailable.")
+  const toast = dialog.locator(".operation-toast")
+  await expect(toast.getByRole("alert")).toHaveText("Couldn’t get a quote.")
+  await expect(dialog.locator(".quote [role=alert]")).toHaveCount(0)
   unavailable = false
-  await dialog.getByRole("button", { name: "Quote again" }).click()
+  await toast.getByRole("button", { name: "Retry", exact: true }).click()
   await expect(dialog.locator(".pay-amount")).toContainText("USDC")
   expect(errors.filter((e) => !e.includes("503"))).toEqual([])
 })

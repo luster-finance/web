@@ -10,18 +10,19 @@ import {
 
 type Hit = { name: EventName; params: Record<string, string>; screen: Screen }
 type Transport = { send: (hit: Hit) => void; close(): void }
-type Session = { send: Transport["send"]; last: Screen | null }
+type Session = { send: Transport["send"]; last: Screen | null; path: string | null }
 let currentSession: Session | undefined
 // Opens the tag frame for every page view. There is no consent step: the site measures with Google Analytics.
 export function bindAnalytics(id: unknown, open: (id: string) => Transport) {
   if (!validId(id)) return
   try {
     const channel = open(id)
-    const session: Session = { send: channel.send, last: null }
+    const session: Session = { send: channel.send, last: null, path: null }
     currentSession = session
-    const screen =
-      document.querySelector<HTMLElement>("[data-analytics-screen]")?.dataset.analyticsScreen
-    if (screen === "market" || screen === "profile" || screen === "trade_demo") view(screen)
+    const marker = document.querySelector<HTMLElement>("[data-analytics-screen]")?.dataset
+    const screen = marker?.analyticsScreen
+    if (screen === "market" || screen === "profile" || screen === "trade_demo")
+      view(screen, marker?.analyticsPath)
     return () => {
       if (currentSession === session) currentSession = undefined
       channel.close()
@@ -30,11 +31,12 @@ export function bindAnalytics(id: unknown, open: (id: string) => Transport) {
     currentSession = undefined
   }
 }
-export function view(screen: Screen | null) {
+export function view(screen: Screen | null, path: string | null = null) {
   try {
     const session = currentSession
-    if (!session || session.last === screen) return
+    if (!session || (session.last === screen && session.path === path)) return
     session.last = screen
+    session.path = path
     if (screen) emit("page_view", { screen_name: screen })
   } catch {
     /* Measurement cannot interrupt navigation. */

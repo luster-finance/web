@@ -10,7 +10,9 @@ test.use({ isMobile: true, hasTouch: true })
 // Header parts sit side by side without one covering another (a covered pill would hand its taps to its neighbour).
 async function expectNoOverlap(page: Page) {
   const overlaps = await page
-    .locator(".bar :is(.brand, nav a, .network, .pref-trigger, .account > *)")
+    .locator(
+      ".bar :is(.brand, .network, .pref-trigger, .wallet-trigger, .menu-toggle, .account > *)",
+    )
     .evaluateAll((els) =>
       els
         .map((el) => ({ label: el.className || el.textContent, box: el.getBoundingClientRect() }))
@@ -26,17 +28,20 @@ async function expectNoOverlap(page: Page) {
 // Mobile navigation stays off the header row until the LP-style menu opens.
 async function expectHeader(page: Page) {
   const menu = page.locator("#menu-toggle"),
-    nav = page.locator("#main-navigation")
-  await expect(nav).toBeHidden()
+    nav = page.locator("#main-navigation"),
+    headerMenu = page.locator("#header-menu")
+  await expect(headerMenu).toBeHidden()
   await expectNoOverlap(page)
   await expect(page.locator(".pref-trigger")).toBeHidden()
   await menu.click()
   await expect(menu).toHaveAttribute("aria-expanded", "true")
-  await expect(nav.locator(".pref-trigger")).toBeVisible()
+  await expect(headerMenu.locator(".pref-trigger")).toBeVisible()
+  await expect(headerMenu.getByRole("link")).toHaveCount(0)
   await expect(nav.getByRole("link")).toHaveCount(3)
   for (const link of await nav.getByRole("link").all()) await expect(link).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(nav).toBeHidden()
+  await expect(headerMenu).toBeHidden()
+  await expect(nav).toBeVisible()
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0)
@@ -55,14 +60,13 @@ for (const width of [360, 390])
       await page.evaluate(() => document.fonts.ready)
       const signIn = page.locator(".account button")
       await expect(signIn).toBeVisible()
-      // Sign in is the filled primary pill at the same 40px height.
-      await expect(signIn).toHaveCSS("background-color", "rgb(22, 20, 15)")
-      await expect(signIn).toHaveCSS("color", "rgb(255, 255, 255)")
+      await expect(signIn).toHaveCSS("background-color", "rgb(255, 255, 255)")
+      await expect(signIn).toHaveCSS("border-top-color", "rgb(22, 20, 15)")
       expect((await signIn.boundingBox())!.height).toBe(40)
       await expectHeader(page)
 
       await signIn.click()
-      await expect(page.locator(".account a")).toBeVisible()
+      await expect(page.locator(".account-trigger")).toBeVisible()
       await expectHeader(page)
     })
 

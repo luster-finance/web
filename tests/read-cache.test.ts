@@ -1,0 +1,37 @@
+import { expect, test } from "bun:test"
+
+import { ReadCache } from "../src/read-cache"
+
+test("shares pending reads and expires fulfilled reads from completion", async () => {
+  let now = 0
+  const cache = new ReadCache<number>(10, () => now)
+  const pending = Promise.withResolvers<number>()
+  const first = cache.read("pool", () => pending.promise)
+  now = 100
+  expect(cache.read("pool", async () => 2)).toBe(first)
+  expect(await cache.read("wallet", async () => 3)).toBe(3)
+  pending.resolve(1)
+  expect(await first).toBe(1)
+  now = 109
+  expect(await cache.read("pool", async () => 2)).toBe(1)
+  now = 110
+  expect(await cache.read("pool", async () => 2)).toBe(2)
+})
+
+test("retries rejection and keeps an invalidated late read out of the next scope", async () => {
+  const cache = new ReadCache<number>(10)
+  const failure = await cache
+    .read("same account", async () => {
+      throw new Error("offline")
+    })
+    .catch((error: unknown) => error)
+  expect(failure).toEqual(new Error("offline"))
+  const pending = Promise.withResolvers<number>()
+  const beforeSignOut = cache.read("same account", () => pending.promise)
+  cache.clear()
+  const afterSignIn = cache.read("same account", async () => 2)
+  pending.resolve(1)
+  expect(await beforeSignOut).toBe(1)
+  expect(await afterSignIn).toBe(2)
+  expect(await cache.read("same account", async () => 3)).toBe(2)
+})

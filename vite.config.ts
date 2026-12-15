@@ -6,6 +6,7 @@ import vinext from "vinext"
 import { defineConfig } from "vite"
 
 import { clientErrorMaps } from "./scripts/client-error-build.ts"
+import { vinextRouteCommit } from "./scripts/vinext-route-commit.ts"
 
 const release = randomUUID()
 export default defineConfig(({ mode }) => ({
@@ -46,6 +47,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     clientErrorMaps(release),
+    vinextRouteCommit(),
     vinext({ react: { compiler: true } }),
     cloudflare({
       configPath: mode === "pr-preview" ? "wrangler.pr-preview.jsonc" : undefined,

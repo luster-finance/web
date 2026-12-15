@@ -643,16 +643,27 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
 test("on a phone the whole footer scrolls clear of the fixed Draw bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/?lang=en")
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   const bar = page.locator("#draw-bar")
-  await expect(bar).toBeVisible()
-  await expect
-    .poll(async () => {
-      const footer = (await page.locator("footer").boundingBox())!
-      const top = (await bar.boundingBox())!.y
-      return footer.y + footer.height - top
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  await expect(async () => {
+    const { remainingScroll, footerTop, overlap } = await bar.evaluate(async (drawBar) => {
+      const scroller = document.scrollingElement!
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior: "instant" })
+      await new Promise(requestAnimationFrame)
+      const footer = document.querySelector("footer")!.getBoundingClientRect()
+      return {
+        remainingScroll: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+        footerTop: footer.top,
+        overlap: footer.bottom - drawBar.getBoundingClientRect().top,
+      }
     })
-    .toBeLessThanOrEqual(0.5)
+    expect(await bar.isVisible(), "fixed Draw bar is visible").toBe(true)
+    expect(remainingScroll, "distance from the bottom of the page").toBeLessThanOrEqual(0.5)
+    expect(footerTop, "top of the footer is in the viewport").toBeGreaterThanOrEqual(0)
+    expect(overlap, "footer overlap with the Draw bar").toBeLessThanOrEqual(0.5)
+  }).toPass({ timeout: 30_000 })
 })
 
 test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {

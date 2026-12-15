@@ -23,6 +23,11 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Install cmark-gfm for PR body tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmark-gfm
+      - run: bun test ./.github/tests/linked-issue.test.ts
       - run: bun run check
       - run: bun run build:analytics-frame && bunx wrangler deploy -c analytics-frame/wrangler.jsonc --dry-run
       - run: bun run deploy:dry

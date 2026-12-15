@@ -1,8 +1,19 @@
 # Web PR previews
 
-Same-repository pull requests build the exact head in GitHub Actions. The announcement runs from
-the default branch when a PR build is requested or completed. It checks the isolated Worker for this PR and updates
-one comment with the current SHA and either a verified fixed URL or an awaiting-upload status.
+Same-repository pull requests build the exact head in GitHub Actions. **Announce Web PR preview**
+runs from the default branch when a PR build is requested or completed. It checks the isolated
+Worker and updates one bot comment with the current SHA and the preview status.
+
+GitHub skips the build's `pull_request` trigger while a PR has merge conflicts. The announcement
+also checks existing bot comments on open same-repository PRs on a five-minute schedule. When the
+head advances, it updates the same comment with the new SHA and removes the previous fixed link.
+The scheduled run also picks up a matching upload. If the SHA, status, and fixed URL stay the same,
+the comment keeps its original workflow run link.
+
+GitHub applies a [default event policy for public repositories](https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)
+that can block `pull_request_target`. The schedule works with the announcement's existing
+permissions and needs no event policy change. The configured interval is five minutes. GitHub can
+delay or drop scheduled runs and gives no update deadline. [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 ## Publish a reviewed head
 
@@ -25,9 +36,29 @@ Run the upload only after the head check and dry run succeed. The upload returns
 Preview URL and a fixed Deployment URL. Keep the fixed URL for evidence and use its
 `/__pr-preview` response to check the SHA. Wrangler stores the tag on the deployment record, and
 the explicit variable makes the same SHA available to the preview runtime.
-Rerun the PR's **Announce Web PR preview** job after
-publication. The job only links the fixed URL when both endpoints report the current PR SHA
-and the same Cloudflare version ID.
+After publication, wait for the scheduled announcement or rerun **Build Web PR preview** to
+trigger an announcement on completion. The announcement links the fixed URL only when both
+endpoints report the current PR SHA and the same Cloudflare version ID.
+
+## Verify conflict recovery after rollout
+
+1. Use two separate same-repository verification PRs. Use a scratch base derived from `main`
+   for one PR and a scratch base derived from the active release for the other. Keep the preview
+   build workflow on the verification branches. Use a change to a documentation line for each PR.
+2. Record the bot comment ID and head SHA after each build. An existing approved fixed deployment
+   for the verification PR can also prove removal of **Ready** and the fixed link.
+3. Edit the same line differently on the verification base. Push two documentation commits to
+   the PR head while GitHub reports a conflict. Verify that the build skips the conflicting
+   heads and a scheduled announcement shows the latest SHA and **Awaiting approved preview
+   upload** in the same comment. Check that the old fixed link is gone.
+4. Resolve the conflict on the PR head. Verify that the build and its `workflow_run` announcement
+   resume and the comment ID stays the same. If a reviewed upload is available, verify that
+   **Ready** links to the fixed endpoint that reports the new SHA. Rerun an older build to check
+   that its completion cannot restore the previous SHA or fixed link.
+
+`bun test tests/pr-preview.test.ts` exercises the comment updates for main and release, including
+delayed build notifications. The GitHub event delivery steps require the workflow on the default
+branch.
 
 ## Isolation and rollout
 

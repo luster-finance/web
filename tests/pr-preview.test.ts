@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 
-import { fixedPreview } from "../scripts/pr-preview/comment"
+import { fixedPreview, reconcilePreviews } from "../scripts/pr-preview/comment"
 
 const head = "a".repeat(40)
 const previous = "b".repeat(40)
@@ -29,3 +29,79 @@ test("a fixed URL is announced only after the immutable endpoint identifies the 
     "https://14f4ba80-luster-web-pr-preview.yamadaasuma.workers.dev",
   )
 })
+
+test.each(["main", "release/testnet"])(
+  "the comment for %s follows the PR head through a conflict and a delayed build",
+  async (base) => {
+    const repo = "luster-finance/web"
+    const pulls = `repos/${repo}/pulls`
+    const comments = `repos/${repo}/issues/41/comments`
+    const commentPath = `repos/${repo}/issues/comments/123`
+    const branch = "test/preview"
+    const run = (id: number) => `https://github.com/${repo}/actions/runs/${id}`
+    const firstFixed = "https://14f4ba80-luster-web-pr-preview.yamadaasuma.workers.dev"
+    const currentVersion = "06cc428e-1e10-4707-a28c-0009229265ce"
+    const currentFixed = "https://06cc428e-luster-web-pr-preview.yamadaasuma.workers.dev"
+    const latest = "c".repeat(40)
+    const comment = {
+      id: 123,
+      body: "<!-- luster-web-pr-preview -->",
+      user: { login: "github-actions[bot]" },
+      html_url: `https://github.com/${repo}/pull/41#issuecomment-123`,
+    }
+    const pr = {
+      number: 41,
+      state: "open",
+      mergeable: true,
+      base: { ref: base },
+      head: { ref: branch, sha: previous, repo: { full_name: repo } },
+    }
+    function api<T>(path: string, ...args: string[]): T {
+      if (path === pulls) return [[pr]] as T
+      if (path === `${pulls}/41`) return pr as T
+      if (path === comments && args[0] === "--paginate") return [[comment]] as T
+      if (path === commentPath && args[1] === "PATCH" && args[3]?.startsWith("body=")) {
+        comment.body = args[3].slice("body=".length)
+        return comment as T
+      }
+      throw new Error(`Unexpected GitHub request: ${path} ${args.join(" ")}`)
+    }
+    let metadata = { sha: previous, version }
+    spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(async () => Response.json(metadata), {
+        preconnect: globalThis.fetch.preconnect,
+      }),
+    )
+
+    await reconcilePreviews(branch, run(1), api)
+    expect(comment.body).toContain("**Ready**")
+    expect(comment.body).toContain(firstFixed)
+
+    pr.mergeable = false
+    pr.head.sha = head
+    await reconcilePreviews(undefined, run(2), api)
+    expect(comment.body).toContain(head)
+    expect(comment.body).toContain("**Awaiting approved preview upload**")
+    expect(comment.body).not.toContain(previous)
+    expect(comment.body).not.toContain(firstFixed)
+
+    pr.head.sha = latest
+    metadata = { sha: head, version }
+    await reconcilePreviews(branch, run(1), api)
+    expect(comment.body).toContain(latest)
+    expect(comment.body).not.toContain(head)
+    expect(comment.body).not.toContain("Open fixed deployment")
+
+    pr.mergeable = true
+    metadata = { sha: latest, version: currentVersion }
+    await reconcilePreviews(branch, run(3), api)
+    expect(comment.body).toContain(latest)
+    expect(comment.body).toContain("**Ready**")
+    expect(comment.body).toContain(currentFixed)
+
+    const ready = comment.body
+    await reconcilePreviews(branch, run(1), api)
+    await reconcilePreviews(undefined, run(4), api)
+    expect(comment.body).toBe(ready)
+  },
+)

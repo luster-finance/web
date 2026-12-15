@@ -30,27 +30,44 @@ function gh<T>(path: string, ...args: string[]): T {
   return JSON.parse(execFileSync("gh", ["api", path, ...args], { encoding: "utf8" })) as T
 }
 
-type Pull = { number: number; state: string; head: { sha: string; repo?: { full_name: string } } }
+type Pull = {
+  number: number
+  state: string
+  head: { ref: string; sha: string; repo?: { full_name: string } }
+}
 type Comment = { id: number; body: string; user: { login: string }; html_url: string }
 
-async function updateComment(number: number, runUrl: string) {
-  const pull = () => gh<Pull>(`repos/${repository}/pulls/${number}`)
-  const eligible = (pr: Pull) =>
-    pr.state === "open" && pr.head.repo?.full_name === repository && shaPattern.test(pr.head.sha)
+function eligible(pr: Pull, branch: string | undefined) {
+  return (
+    pr.state === "open" &&
+    pr.head.repo?.full_name === repository &&
+    (branch === undefined || pr.head.ref === branch) &&
+    shaPattern.test(pr.head.sha)
+  )
+}
+
+async function updateComment(
+  number: number,
+  branch: string | undefined,
+  runUrl: string,
+  api: typeof gh,
+) {
+  const pull = () => api<Pull>(`repos/${repository}/pulls/${number}`)
   const commentsPath = `repos/${repository}/issues/${number}/comments`
   for (let attempt = 0; attempt < 3; attempt++) {
     const pr = pull()
-    if (!eligible(pr)) return
-    const sha = pr.head.sha
-    const fixed = await fixedPreview(number, sha)
-    const comments = gh<Comment[][]>(commentsPath, "--paginate", "--slurp")
+    if (!eligible(pr, branch)) return
+    const comments = api<Comment[][]>(commentsPath, "--paginate", "--slurp")
     const comment = comments
       .flat()
       .find((row) => row.user.login === "github-actions[bot]" && row.body.startsWith(marker))
+    if (branch === undefined && !comment) return
+    const sha = pr.head.sha
+    const fixed = await fixedPreview(number, sha)
     const current = pull()
-    if (!eligible(current)) return
+    if (!eligible(current, branch)) return
     if (current.head.sha !== sha) continue
-    const body = [
+    const status = [
       marker,
       "### Web PR preview",
       "",
@@ -58,44 +75,51 @@ async function updateComment(number: number, runUrl: string) {
       fixed
         ? `Status **Ready** · [Open fixed deployment](${fixed})`
         : "Status **Awaiting approved preview upload**",
-      `[Workflow run](${runUrl})`,
     ].join("\n")
-    if (comment?.body === body) return
+    if (comment?.body.startsWith(status + "\n")) return
+    const body = `${status}\n[Workflow run](${runUrl})`
     const result = comment
-      ? gh<Comment>(
+      ? api<Comment>(
           `repos/${repository}/issues/comments/${comment.id}`,
           "-X",
           "PATCH",
           "-f",
           `body=${body}`,
         )
-      : gh<Comment>(commentsPath, "-X", "POST", "-f", `body=${body}`)
+      : api<Comment>(commentsPath, "-X", "POST", "-f", `body=${body}`)
     console.log(result.html_url)
-    return
+    const updated = pull()
+    if (!eligible(updated, branch) || updated.head.sha === sha) return
   }
   throw new Error("The PR head changed repeatedly while checking its preview.")
 }
 
-if (process.env.PR_HEAD_BRANCH !== undefined) {
-  const branch = process.env.PR_HEAD_BRANCH
-  const runUrl = process.env.RUN_URL
-  if (
-    !branch ||
-    !runUrl ||
-    !/^https:\/\/github\.com\/luster-finance\/web\/actions\/runs\/\d+$/.test(runUrl)
-  ) {
-    throw new Error("Expected a Web PR head branch and workflow run URL.")
-  }
-  const pulls = gh<Pull[][]>(
+export async function reconcilePreviews(branch: string | undefined, runUrl: string, api = gh) {
+  const pulls = api<Pull[][]>(
     `repos/${repository}/pulls`,
     "-X",
     "GET",
     "-f",
     "state=open",
-    "-f",
-    `head=luster-finance:${branch}`,
+    ...(branch === undefined ? [] : ["-f", `head=luster-finance:${branch}`]),
     "--paginate",
     "--slurp",
   )
-  for (const pr of pulls.flat()) await updateComment(pr.number, runUrl)
+  for (const pr of pulls.flat()) {
+    if (eligible(pr, branch)) await updateComment(pr.number, branch, runUrl, api)
+  }
+}
+
+if (import.meta.main) {
+  const scheduled = process.env.GITHUB_EVENT_NAME === "schedule"
+  const branch = scheduled ? undefined : process.env.PR_HEAD_BRANCH
+  const runUrl = process.env.RUN_URL
+  if (
+    (!scheduled && !branch) ||
+    !runUrl ||
+    !/^https:\/\/github\.com\/luster-finance\/web\/actions\/runs\/\d+$/.test(runUrl)
+  ) {
+    throw new Error("Expected a workflow run URL and a Web PR head branch for build events.")
+  }
+  await reconcilePreviews(branch, runUrl)
 }

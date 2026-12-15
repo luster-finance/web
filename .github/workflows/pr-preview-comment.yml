@@ -3,26 +3,31 @@ on:
   workflow_run:
     workflows: [Build Web PR preview]
     types: [requested, completed]
+  schedule:
+    - cron: "3-58/5 * * * *"
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: web-pr-preview-comment-${{ github.event.workflow_run.head_branch }}
+  group: web-pr-preview-comment
+  queue: max
   cancel-in-progress: false
 
 jobs:
   comment:
     if: >-
       github.repository == 'luster-finance/web' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      (github.event_name == 'schedule' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.path == '.github/workflows/pr-preview-build.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          # workflow_run uses a trusted default-branch commit.
+          # Both events use a trusted default-branch commit.
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: scripts/pr-preview/comment.ts

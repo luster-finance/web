@@ -26,7 +26,7 @@ export default {
         version: env.PREVIEW_VERSION?.id ?? null,
       })
     if (/^\/api\/v3\/(?:inventory|events|assets\/\d{1,3})$/.test(pathname)) {
-      const fixture = await designRequest(request)
+      const fixture = await designRequest(request, { includeActivityScenarios: false })
       if (fixture) return fixture
     }
     if (pathname.startsWith("/api/") && pathname !== "/api/pay/config") {

@@ -1,0 +1,79 @@
+# Web PR previews
+
+Same-repository pull requests build the exact head in GitHub Actions. **Announce Web PR preview**
+runs from the default branch when a PR build is requested or completed. It checks the isolated
+Worker and updates one bot comment with the current SHA and the preview status.
+
+GitHub skips the build's `pull_request` trigger while a PR has merge conflicts. The announcement
+also checks existing bot comments on open same-repository PRs on a five-minute schedule. When the
+head advances, it updates the same comment with the new SHA and removes the previous fixed link.
+The scheduled run also picks up a matching upload. If the SHA, status, and fixed URL stay the same,
+the comment keeps its original workflow run link.
+
+GitHub applies a [default event policy for public repositories](https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)
+that can block `pull_request_target`. The schedule works with the announcement's existing
+permissions and needs no event policy change. The configured interval is five minutes. GitHub can
+delay or drop scheduled runs and gives no update deadline. [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+
+## Publish a reviewed head
+
+Use a clean checkout of the reviewed commit. Build and verify it before running Wrangler with
+your existing Cloudflare authorization. The numeric ID is the Web PR number.
+
+```sh
+set -e
+pr=123
+sha=$(git rev-parse HEAD)
+test "$sha" = "$(gh pr view "$pr" -R luster-finance/web --json headRefOid --jq .headRefOid)"
+bun install --frozen-lockfile
+bun run build --mode pr-preview
+bun run wrangler deploy --config dist/server/wrangler.json --dry-run
+bun run wrangler preview --config dist/server/wrangler.json --ignore-base-config \
+  --name "pr-$pr" --tag "$sha" --var "PREVIEW_HEAD_SHA:$sha" --json
+```
+
+Run the upload only after the head check and dry run succeed. The upload returns a PR-scoped
+Preview URL and a fixed Deployment URL. Keep the fixed URL for evidence and use its
+`/__pr-preview` response to check the SHA. Wrangler stores the tag on the deployment record, and
+the explicit variable makes the same SHA available to the preview runtime.
+After publication, wait for the scheduled announcement or rerun **Build Web PR preview** to
+trigger an announcement on completion. The announcement links the fixed URL only when both
+endpoints report the current PR SHA and the same Cloudflare version ID.
+
+## Verify conflict recovery after rollout
+
+1. Use two separate same-repository verification PRs. Use a scratch base derived from `main`
+   for one PR and a scratch base derived from the active release for the other. Keep the preview
+   build workflow on the verification branches. Use a change to a documentation line for each PR.
+2. Record the bot comment ID and head SHA after each build. An existing approved fixed deployment
+   for the verification PR can also prove removal of **Ready** and the fixed link.
+3. Edit the same line differently on the verification base. Push two documentation commits to
+   the PR head while GitHub reports a conflict. Verify that the build skips the conflicting
+   heads and a scheduled announcement shows the latest SHA and **Awaiting approved preview
+   upload** in the same comment. Check that the old fixed link is gone.
+4. Resolve the conflict on the PR head. Verify that the build and its `workflow_run` announcement
+   resume and the comment ID stays the same. If a reviewed upload is available, verify that
+   **Ready** links to the fixed endpoint that reports the new SHA. Rerun an older build to check
+   that its completion cannot restore the previous SHA or fixed link.
+
+`bun test tests/pr-preview.test.ts` exercises the comment updates for main and release, including
+delayed build notifications. The GitHub event delivery steps require the workflow on the default
+branch.
+
+## Isolation and rollout
+
+The public `luster-web-pr-preview` Worker uses bundled static assets and version metadata.
+Wallet login and signing are disabled. Write requests are rejected, and data-dependent inventory
+screens use empty fixtures. Its Wrangler file declares no storage, secrets, routes or cron.
+
+Install the announcement workflow and its script on the default branch. Port the read-only build
+workflow, preview config and build mode to active release branches. The announcement discovers
+open PRs for the build's head branch, including those targeting a release.
+Temporarily disabling the two workflows stops automated checks
+and comments. Previously shared fixed URLs are part of the separate Worker's deployment history.
+
+LP and Docs use Cloudflare's [Workers Builds GitHub integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/).
+Connecting this public repo directly would let arbitrary same-repository branch build commands run
+with a Cloudflare deploy token. Web's build job has source read permissions and no Cloudflare
+credentials. The comment job has PR write permission and only executes code from the default-branch
+commit. It reads GitHub metadata and public preview endpoints without downloading build artifacts.

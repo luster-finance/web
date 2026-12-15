@@ -1388,6 +1388,15 @@ async function checkGachaLoading(
     }).observe({ type: "layout-shift", buffered: true })
   })
   const shifts = () => page.evaluate(() => Reflect.get(window, "gachaShifts"))
+  const expectedValue = page.locator("#m-ev")
+  const expectedValueGeometry = () =>
+    expectedValue.evaluate((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      const text = document.createRange()
+      text.selectNodeContents(node)
+      const { left, right } = text.getBoundingClientRect()
+      return { x, y, width, height, fits: left >= x && right <= x + width }
+    })
   const prices = page.locator("#m-recent .pull-value")
   const pricesFit = () =>
     prices.evaluateAll((nodes) =>
@@ -1422,7 +1431,9 @@ async function checkGachaLoading(
     await expect(prices).toHaveCount(3)
     await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
+    await expect(expectedValue).toHaveText("—")
     const before = await boxes()
+    const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
     for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
       if (release === "fonts") {
@@ -1431,12 +1442,16 @@ async function checkGachaLoading(
       } else {
         inventory.resolve()
         await expect(page.locator("#m-left")).toHaveText(/^3\//)
-        await expect(page.locator("#m-ev")).not.toHaveText("—")
+        if (lang === "zh-CN") await expect(expectedValue).toHaveText("CN¥95.00")
+        else await expect(expectedValue).not.toHaveText("—")
       }
       expect(await boxes(), `rectangles after ${release}`).toEqual(before)
+      expect(await expectedValueGeometry(), `expected value after ${release}`).toEqual({
+        ...expectedValueBefore,
+        fits: true,
+      })
       expect(await pricesFit(), `prices fit after ${release}`).toBe(true)
-      if (release === "fonts" || lang === "en" || lang === "ja")
-        expect(await shifts(), `layout shifts after ${release}`).toEqual([])
+      expect(await shifts(), `layout shifts after ${release}`).toEqual([])
     }
     expect(
       await page.locator(".odds [data-legend]").evaluateAll((nodes) =>
@@ -1468,9 +1483,8 @@ async function checkGachaLoading(
 }
 
 for (const lang of locales) {
-  const existingCases = lang === "ja" || lang === "en"
-  for (const width of existingCases ? [390, 1440] : [390]) {
-    for (const first of existingCases ? (["fonts", "inventory"] as const) : (["fonts"] as const)) {
+  for (const width of lang === "zh-CN" ? [360, 390, 1440] : [390, 1440]) {
+    for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,
         page,

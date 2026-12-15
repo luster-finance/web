@@ -763,6 +763,9 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .market .coin-filters [data-filter=""]:lang(ja,zh,ko) {font-family:ui-monospace,monospace}
 .gacha-stats dt {white-space:nowrap}
 .gacha-stats dd {margin:0}
+.gacha-stats div:has(#m-ev) {container-type:inline-size}
+/* CN¥ and cents need 4.8em in Geist Mono, wider than the column below 100px; scale to fit one 23px line. */
+#m-ev:lang(zh) {font-size:min(20px,20cqi);line-height:23px;white-space:nowrap}
 #m-left small {font:400 12px/1 var(--mono);color:var(--secondary)}
 .stock-meter {height:3px;border-radius:2px;overflow:hidden;background:var(--outline)}
 .stock-meter::before {content:"";display:block;height:100%;width:var(--remaining,0);background:var(--primary)}

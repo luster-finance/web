@@ -1,5 +1,7 @@
 # LUS-113 pack opening
 
+[日本語の計測プレビュー修正とタッチ確認](measurement-review.md)
+
 [Classic scrollbar and handoff follow-up](handoff-review.md)
 
 [Review follow-up and current fixed preview](review-followup.md)

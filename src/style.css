@@ -702,7 +702,7 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .machine-foot:empty {display:none}
 .machine .status {min-height:0}
 .machine .action {position:relative}
-.odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px}
+.odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
 .deposit-copy {width:100%;height:56px;margin-block:12px;white-space:normal}
@@ -755,6 +755,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .pref-trigger {width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center}
 #menu-pref-slot {display:none}
 .btn-draw:not(.loading)::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
+#m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
 .gacha-stats,.market .coin-filters .chip {--mono:"Geist Mono","Geist Mono fallback",ui-monospace,monospace}
 .gacha-stats dt,.prize>.tier-label,.coin-filters .chip {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}

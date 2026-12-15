@@ -1204,6 +1204,7 @@ test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ pag
   try {
     await page.goto("/?lang=ja", { waitUntil: "commit" })
     await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
+    await expect(page.locator("#m-action .btn-draw")).toBeVisible()
     await expect(page.locator("#m-recent .pull-value").first()).toBeInViewport()
     await expect(page.locator("#m-left")).toHaveText("—")
     const before = await boxes()

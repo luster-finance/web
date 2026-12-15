@@ -363,7 +363,7 @@ export default async function market(signal: AbortSignal) {
       paid,
       h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
     ])
-    if (payMounted || import.meta.env.MODE === "design-review") return
+    if (payMounted) return
     payMounted = true
     try {
       const m = await import("../live-paid.ts")

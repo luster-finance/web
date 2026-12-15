@@ -590,7 +590,7 @@ test.describe("submitted pack opening", () => {
           await page.evaluate(() =>
             document.dispatchEvent(new Event("design-review:switch-wallet")),
           )
-          await expect(page.getByRole("link", { name: "Your profile" })).toContainText("cGf")
+          await expect(page.getByRole("button", { name: /^Account menu, cGf/ })).toBeVisible()
         }
         await expect(result(page)).toHaveCount(0)
         const response = page.waitForResponse((value) => value.url().endsWith("/laureate.webp"))

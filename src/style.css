@@ -180,8 +180,11 @@ button.pull:hover { border-color: var(--primary) }
 .pull-text small { display: flex; align-items: center; gap: 4px; contain: inline-size; font-size: 12px; line-height: 18px; color: var(--secondary); white-space: nowrap; overflow: hidden }
 .pull-text .tier-label { flex: 0 0 56px }
 .pull-text .tier-label[data-tier=common] { flex-basis: 68px }
-.pull-value { flex: 0 0 52px; font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
-.pull-value:lang(en) { flex-basis: 42px }
+/* Reserve space for the full localized price using a local font with room for wider Geist glyphs. */
+.pull-price { display: grid; flex: none; min-inline-size: 52px; font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
+.pull-price:lang(en) { min-inline-size: 42px }
+.pull-price > span { grid-area: 1 / 1 }
+.pull-price > [aria-hidden] { visibility: hidden; font-family: Arial, sans-serif; letter-spacing: .1em }
 .pull-note { display: flex; align-items: center; height: 52px; font-size: 13px; color: var(--secondary) }
 
 /* Market: the machine */

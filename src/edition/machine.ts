@@ -27,7 +27,9 @@ export interface RecentDraw {
 export function pullItem(draw: RecentDraw, open: (serial: number) => void, now = Date.now()) {
   const coin = asset(draw.serial),
     prize = prizeOf(draw.serial),
-    name = coinDisplayName(coin)
+    name = coinDisplayName(coin),
+    price = yen(prize.valueJpy),
+    jpy = String(prize.valueJpy)
   return h(
     "li",
     { dataset: { signature: draw.signature } },
@@ -48,8 +50,9 @@ export function pullItem(draw: RecentDraw, open: (serial: number) => void, now =
       ),
       h(
         "span",
-        { className: "pull-value", dataset: { jpy: String(prize.valueJpy) } },
-        yen(prize.valueJpy),
+        { className: "pull-price" },
+        h("span", { className: "pull-value", dataset: { jpy } }, price),
+        h("span", { ariaHidden: "true", dataset: { jpy } }, price),
       ),
     ),
   )

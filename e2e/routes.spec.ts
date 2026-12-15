@@ -511,6 +511,42 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
 
+// LUS-82: an inventory response that lands between pointer-down and pointer-up must not swallow the first press.
+test("signed out, an inventory response during a press keeps Draw now opening Privy", async ({
+  page,
+}) => {
+  let release!: () => void
+  const inventoryGate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    "**/api/v3/inventory?**",
+    async (route) => {
+      await inventoryGate
+      await route.fulfill({
+        json: {
+          index: {
+            indexedAt: Date.now(),
+            ageMs: 0,
+            running: true,
+            pool: { pending: 0, availableSerials: [7, 29, 41] },
+          },
+        },
+      })
+    },
+    { times: 1 },
+  )
+  await page.goto("/?lang=en")
+  const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+  await expect(draw).toBeEnabled()
+  await draw.hover()
+  await page.mouse.down()
+  release()
+  await expect(page.locator("#m-left")).toHaveText("3/100")
+  await page.mouse.up()
+  await expect(page.locator("#privy-modal-content")).toBeVisible()
+})
+
 test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
   await page.goto("/?lang=en")
   const machine = page.locator(".machine")
@@ -647,16 +683,27 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
 test("on a phone the whole footer scrolls clear of the fixed Draw bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/?lang=en")
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   const bar = page.locator("#draw-bar")
-  await expect(bar).toBeVisible()
-  await expect
-    .poll(async () => {
-      const footer = (await page.locator("footer").boundingBox())!
-      const top = (await bar.boundingBox())!.y
-      return footer.y + footer.height - top
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  await expect(async () => {
+    const { remainingScroll, footerTop, overlap } = await bar.evaluate(async (drawBar) => {
+      const scroller = document.scrollingElement!
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior: "instant" })
+      await new Promise(requestAnimationFrame)
+      const footer = document.querySelector("footer")!.getBoundingClientRect()
+      return {
+        remainingScroll: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+        footerTop: footer.top,
+        overlap: footer.bottom - drawBar.getBoundingClientRect().top,
+      }
     })
-    .toBeLessThanOrEqual(0.5)
+    expect(await bar.isVisible(), "fixed Draw bar is visible").toBe(true)
+    expect(remainingScroll, "distance from the bottom of the page").toBeLessThanOrEqual(0.5)
+    expect(footerTop, "top of the footer is in the viewport").toBeGreaterThanOrEqual(0)
+    expect(overlap, "footer overlap with the Draw bar").toBeLessThanOrEqual(0.5)
+  }).toPass({ timeout: 30_000 })
 })
 
 test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
@@ -1008,6 +1055,131 @@ test("a restored draw records the recipient even after the coin changes hands", 
     "href",
     new RegExp(holder),
   )
+})
+
+test("a whole Profile pull row opens its result and Proof from one keyboard target", async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  const wallet = Keypair.generate()
+  const address = wallet.publicKey.toBase58()
+  await injectWallet(page, wallet, {
+    beforeSign: () => {
+      throw new Error("Read-only test")
+    },
+  })
+  await page.addInitScript(
+    ({ key, draws }) => localStorage.setItem(key, JSON.stringify({ draws })),
+    {
+      key: ["luster-v3", poolAddress.toBase58(), address].join(":"),
+      draws: [
+        { ...recordedDraw, owner: address, indexedSlot: recordedDraw.indexed.slot },
+        { serial: 62, at: Date.UTC(2026, 10, 20, 10, 30) },
+      ],
+    },
+  )
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON().id,
+        result: { context: { slot: 1 }, value: 100000000 },
+      },
+    }),
+  )
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  const rows = page.locator("#p-pulls .rows li")
+  await expect(rows).toHaveCount(2)
+  const [receipt, plain] = [rows.nth(0), rows.nth(1)]
+  const sheet = page.locator("dialog[open]")
+  const result = page.getByRole("dialog", { name: "Draw result" })
+  const openProof = async () => {
+    await expect(result).toBeVisible({ timeout: 5000 })
+    await expect(result.getByRole("heading", { name: "Korvia Owl", exact: true })).toBeVisible()
+    await result.getByText("Proof", { exact: true }).click()
+    const proofReceipt = result
+      .locator(".facts dt")
+      .filter({ hasText: /^Receipt$/ })
+      .locator("+ dd a")
+    await expect(proofReceipt).toBeVisible()
+    await expect(proofReceipt).toHaveAttribute(
+      "href",
+      `https://explorer.solana.com/address/${recordedDraw.receipt}?cluster=devnet`,
+    )
+  }
+  // Tap on a phone, click on a desktop: the blank middle of the row, well clear of the title and the Tx link,
+  // then the tier label under the title.
+  const pressRow = async (row: typeof receipt, part: "blank" | "tier") => {
+    const r = (await row.boundingBox())!
+    const t = (await row.locator(".tier-label").boundingBox())!
+    const position =
+      part === "blank"
+        ? { x: r.width * 0.7, y: r.height / 2 }
+        : { x: t.x - r.x + t.width / 2, y: t.y - r.y + t.height / 2 }
+    if (isMobile) await row.tap({ position })
+    else await row.click({ position })
+  }
+
+  for (const part of ["blank", "tier"] as const) {
+    await pressRow(receipt, part)
+    await openProof()
+    if (part === "blank") {
+      await testInfo.attach("draw-result-and-proof", {
+        body: await page.screenshot({ scale: "css" }),
+        contentType: "image/png",
+      })
+    }
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+  }
+  // A pull without a recorded result keeps opening its coin.
+  await pressRow(plain, "blank")
+  await expect(page.getByRole("dialog", { name: "Wrenford Dragon Rider" })).toBeVisible({
+    timeout: 5000,
+  })
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+
+  // One keyboard target per receipt; Enter and Space both open the result.
+  const target = receipt.getByRole("button")
+  await expect(target).toHaveCount(1)
+  await expect(plain.getByRole("button")).toHaveCount(1)
+  for (const key of ["Enter", "Space"]) {
+    await target.focus()
+    await page.keyboard.press(key)
+    await openProof()
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+  }
+  // The row's top and bottom edges hit that target, at least 44px apart; the Tx link stays its own target.
+  const hits = await receipt.evaluate((row) => {
+    const r = row.getBoundingClientRect()
+    const button = row.querySelector("button")
+    const at = (y: number) => document.elementFromPoint(r.left + r.width / 2, y)?.closest("button")
+    const link = row.querySelector("a")!
+    const tx = link.getBoundingClientRect()
+    return {
+      height: r.bottom - r.top,
+      top: at(r.top + 2) === button,
+      bottom: at(r.bottom - 2) === button,
+      tx: document.elementFromPoint(tx.left + tx.width / 2, tx.top + tx.height / 2) === link,
+    }
+  })
+  expect(hits.height).toBeGreaterThanOrEqual(44)
+  expect(hits).toMatchObject({ top: true, bottom: true, tx: true })
+  const tx = receipt.getByRole("link", { name: "Tx" })
+  const txUrl = `https://explorer.solana.com/tx/${recordedDraw.settleSig}?cluster=devnet`
+  await expect(tx).toHaveAttribute("href", txUrl)
+  await page.context().route(txUrl, (route) => route.fulfill({ body: "Transaction fixture" }))
+  const popup = page.waitForEvent("popup", { timeout: 10_000 })
+  if (isMobile) await tx.tap()
+  else await tx.click()
+  const transaction = await popup
+  await expect(transaction).toHaveURL(txUrl)
+  await expect(sheet).toHaveCount(0)
+  await transaction.close()
 })
 
 test("Profile asks a signed-out visitor to sign in", async ({ page }) => {

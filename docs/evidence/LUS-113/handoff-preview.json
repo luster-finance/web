@@ -1,0 +1,235 @@
+{
+  "origin": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev",
+  "chromium": "159.0.8154.58",
+  "owner": {
+    "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+    "status": 200,
+    "panelVisible": true
+  },
+  "reports": [
+    {
+      "device": "pc",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "routes": [
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=funded&lang=en",
+          "status": 200,
+          "body": "Luster Coin Pack"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/market?review=funded&lang=en",
+          "status": 200,
+          "body": "Market"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/coins/10?review=funded&lang=en",
+          "status": 200,
+          "body": "Korvia Owl"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/coins/10?review=funded&lang=en",
+          "body": "Holder\nUS51…ELFx\n(opens in a new tab)\n ↗\nAsset\n29mf…4hxP\n(opens in a new tab)\n ↗\nCollection\n—\nPrize pool\nEUr2…svsr\n(opens in a new tab)\n ↗\nMetadata\n—\nSelection\nORAO VRF, replayable"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/profile?review=history&lang=en",
+          "status": 200,
+          "body": "Profile"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/profile?review=history&lang=en",
+          "body": "Korvia Owl"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "status": 200,
+          "body": "Rialva Mandorla Ducat"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/design-review",
+          "status": 200,
+          "body": "Design review"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+          "status": 200,
+          "body": "封を右へ半分弱まで約1秒かけて引き、離してください。3回繰り返します。\n\n0 / 3 回\n\n機種: 機種未取得 ｜ Google Chrome 159.0.8154.58 ｜ 未取得"
+        }
+      ],
+      "draws": [
+        {
+          "tier": "grail",
+          "coin": "Pontia Dolphin Nymph",
+          "art": "/inventory/v3/images/nymph.webp",
+          "proof": "✓ Selection replayed from ORAO: #55",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU?cluster=devnet"
+        },
+        {
+          "tier": "rare",
+          "coin": "Tiberra Laureate",
+          "art": "/inventory/v3/images/laureate.webp",
+          "proof": "✓ Selection replayed from ORAO: #15",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet"
+        },
+        {
+          "tier": "scarce",
+          "coin": "Korvia Owl",
+          "art": "/inventory/v3/images/owl.webp",
+          "proof": "✓ Selection replayed from ORAO: #10",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa?cluster=devnet"
+        },
+        {
+          "tier": "common",
+          "coin": "Costa Ornia Twin Pillars",
+          "art": "/inventory/v3/images/pillars.webp",
+          "proof": "✓ Selection replayed from ORAO: #35",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur?cluster=devnet"
+        }
+      ],
+      "measurement": {
+        "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+        "count": "3 / 3 回",
+        "reportGenerated": true,
+        "clipboardMatches": true
+      },
+      "errors": [],
+      "httpErrors": [],
+      "origins": ["https://76755962-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": [["/api/design-rpc", "getBalance"]]
+    },
+    {
+      "device": "sp",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "routes": [
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=funded&lang=en",
+          "status": 200,
+          "body": "Luster Coin Pack"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/market?review=funded&lang=en",
+          "status": 200,
+          "body": "Market"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/coins/10?review=funded&lang=en",
+          "status": 200,
+          "body": "Korvia Owl"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/coins/10?review=funded&lang=en",
+          "body": "Holder\nUS51…ELFx\n(opens in a new tab)\n ↗\nAsset\n29mf…4hxP\n(opens in a new tab)\n ↗\nCollection\n—\nPrize pool\nEUr2…svsr\n(opens in a new tab)\n ↗\nMetadata\n—\nSelection\nORAO VRF, replayable"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/profile?review=history&lang=en",
+          "status": 200,
+          "body": "Profile"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/profile?review=history&lang=en",
+          "body": "Korvia Owl"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "status": 200,
+          "body": "Rialva Mandorla Ducat"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/design-review",
+          "status": 200,
+          "body": "Design review"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+          "status": 200,
+          "body": "Swipe right to open\n\nSkip\nOpen"
+        },
+        {
+          "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+          "status": 200,
+          "body": "封を右へ半分弱まで約1秒かけて引き、離してください。3回繰り返します。\n\n0 / 3 回\n\n機種: 機種未取得 ｜ Google Chrome 159.0.8154.58 ｜ iOS 16_0"
+        }
+      ],
+      "draws": [
+        {
+          "tier": "grail",
+          "coin": "Pontia Dolphin Nymph",
+          "art": "/inventory/v3/images/nymph.webp",
+          "proof": "✓ Selection replayed from ORAO: #55",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU?cluster=devnet"
+        },
+        {
+          "tier": "rare",
+          "coin": "Tiberra Laureate",
+          "art": "/inventory/v3/images/laureate.webp",
+          "proof": "✓ Selection replayed from ORAO: #15",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet"
+        },
+        {
+          "tier": "scarce",
+          "coin": "Korvia Owl",
+          "art": "/inventory/v3/images/owl.webp",
+          "proof": "✓ Selection replayed from ORAO: #10",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa?cluster=devnet"
+        },
+        {
+          "tier": "common",
+          "coin": "Costa Ornia Twin Pillars",
+          "art": "/inventory/v3/images/pillars.webp",
+          "proof": "✓ Selection replayed from ORAO: #35",
+          "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur?cluster=devnet"
+        }
+      ],
+      "measurement": {
+        "url": "https://76755962-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+        "count": "3 / 3 回",
+        "reportGenerated": true,
+        "clipboardMatches": true
+      },
+      "errors": [],
+      "httpErrors": [],
+      "origins": ["https://76755962-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": [["/api/design-rpc", "getBalance"]]
+    }
+  ]
+}

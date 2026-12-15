@@ -13,7 +13,7 @@ export const requestDisplay = cache(async (): Promise<Display> => {
   const h = await headers()
   const linked = locales.find((l) => l === h.get("x-luster-url-language"))
   const prefs = preferences(h.get("accept-language") ?? "", linked ?? null, h.get("cookie") ?? "")
-  const snapshot = await displayRates()
+  const snapshot = import.meta.env.MODE === "design-review" ? null : await displayRates()
   return {
     ...prefs,
     linkedLocale: !!linked,

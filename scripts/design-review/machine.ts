@@ -20,13 +20,10 @@ export function reviewDraw(
     status("Sealing your draw in the queue…")
     // Hold the approved receipt until the reload test reaches the resumed document.
     if (!sealed && new URLSearchParams(location.search).get("review") === "pending-reload") return
-    setTimeout(async () => {
-      status(null)
-      await open()
-      history.replaceState({ ...history.state, designReceiptConfirmed: true }, "")
-      waitingForReceipt = false
-      sessionStorage.removeItem(pendingKey)
-    }, 1200)
+    void open()
+    history.replaceState({ ...history.state, designReceiptConfirmed: true }, "")
+    waitingForReceipt = false
+    sessionStorage.removeItem(pendingKey)
   }
   if (sealed) return pack()
   let approved = false
@@ -66,7 +63,14 @@ export function startReview(actions: Actions) {
       return
   }
   if (state === "approval" || state === "sealed") actions.draw(state === "sealed")
-  if (state === "opening" || state === "opening-alt") void actions.open()
+  if (state?.startsWith("pack-") || state === "opening" || state === "opening-alt") {
+    if (state === "pack-measure")
+      void import("./pack-measure").then(({ installPackMeasurement }) => {
+        installPackMeasurement()
+        void actions.open()
+      })
+    else void actions.open()
+  }
   if (state === "result") actions.result()
   if (state === "deposit" || state === "arrival") {
     openDeposit()

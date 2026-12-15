@@ -18,7 +18,24 @@ execFileSync("tar", [
 ])
 
 const release = randomUUID()
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  resolve: {
+    alias:
+      mode === "pr-preview"
+        ? [
+            {
+              find: /^(?:\.{1,2}\/)+privy(?:\.ts)?$/,
+              replacement: fileURLToPath(
+                new URL("./scripts/pr-preview/session.ts", import.meta.url),
+              ),
+            },
+            {
+              find: /^(?:\.{1,2}\/)+worker\/display-rates$/,
+              replacement: fileURLToPath(new URL("./scripts/pr-preview/rates.ts", import.meta.url)),
+            },
+          ]
+        : [],
+  },
   define: { "import.meta.env.VITE_CLIENT_ERROR_RELEASE": JSON.stringify(release) },
   environments: {
     client: {
@@ -38,6 +55,9 @@ export default defineConfig({
     },
     clientErrorMaps(release),
     vinext(),
-    cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } }),
+    cloudflare({
+      configPath: mode === "pr-preview" ? "wrangler.pr-preview.jsonc" : undefined,
+      viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
+    }),
   ],
-})
+}))

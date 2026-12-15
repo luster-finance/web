@@ -543,12 +543,17 @@ async function mockPulls(page: Page, serials: number[]) {
 async function expectTickerOnce(page: Page, names: string[]) {
   const ticker = page.locator(".ticker")
   await expect(ticker.getByRole("button")).toHaveCount(names.length)
+  const originals = page.locator("#m-recent > li:not([aria-hidden]) button")
+  await expect(async () => {
+    await originals.first().focus()
+    await expect(originals.first()).toBeFocused({ timeout: 1000 })
+  }).toPass()
+  const renderedNames = await originals.locator(".pull-text b").allTextContents()
+  expect(renderedNames).toEqual(expect.arrayContaining(names))
   for (const repeat of await page.locator("#m-recent > li[aria-hidden]").all()) {
     await expect(repeat).toHaveAttribute("aria-hidden", "true")
     await expect(repeat.locator("button")).toHaveAttribute("tabindex", "-1")
   }
-  const originals = page.locator("#m-recent > li:not([aria-hidden]) button")
-  await originals.first().focus()
   const stops: string[] = []
   for (let i = 0; i < names.length + 1; i++) {
     stops.push(
@@ -560,7 +565,7 @@ async function expectTickerOnce(page: Page, names: string[]) {
     )
     await page.keyboard.press("Tab")
   }
-  expect(stops).toEqual([...names, "outside"])
+  expect(stops).toEqual([...renderedNames, "outside"])
   await page.locator("body").focus()
 }
 const offset = (page: Page) =>
@@ -578,7 +583,7 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(3)
   await expectTickerOnce(page, ["Wrenford Dragon Rider", "Tiberra Laureate", "Korvia Owl"])
   // Each card shows the whole name, and the value never sits on the time.
-  const card = page.locator("#m-recent > li:not([aria-hidden]) .pull").first()
+  const card = ticker.getByRole("button", { name: /Wrenford Dragon Rider/ })
   await expect(card.locator(".pull-text b")).toHaveText("Wrenford Dragon Rider")
   expect(
     await card.evaluate((el) => {
@@ -1138,13 +1143,22 @@ for (const path of ["/", "/?coin=62"]) {
   })
 }
 
-// Layout shifts while a page loads on a slow phone-class connection and CPU. Shifts caused by input are excluded,
-// as in Core Web Vitals.
-test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 })
+async function checkGachaLoading(
+  page: Page,
+  lang: string,
+  width: number,
+  first: "fonts" | "inventory",
+) {
+  await page.setViewportSize({ width, height: 900 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await mockPulls(page, [62, 29, 41])
   const fonts = Promise.withResolvers<void>()
   const inventory = Promise.withResolvers<void>()
+  const errors: string[] = []
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text())
+  })
+  page.on("pageerror", (error) => errors.push(error.message))
   await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
     await fonts.promise
     await route.continue()
@@ -1190,7 +1204,9 @@ test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ pag
   const boxes = () =>
     page
       .locator(
-        ".site-header, #main-navigation, #content, .gacha-stats, .coin-filters .chip, .odds [data-legend]",
+        ".site-header, #main-navigation, #content, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
+          ".odds [data-legend], .ticker, #m-recent > li, #m-recent .pull, .pull-text b, .pull-text small, .pull-value" +
+          (lang === "ja" ? ", .coin-filters .chip" : ""),
       )
       .evaluateAll(async (nodes) => {
         await new Promise<void>((resolve) =>
@@ -1202,27 +1218,92 @@ test("Japanese Gacha stays in place as fonts and inventory arrive", async ({ pag
         })
       })
   try {
-    await page.goto("/?lang=ja", { waitUntil: "commit" })
+    await page.goto(`/?lang=${lang}`, { waitUntil: "commit" })
     await expect(page.locator(".coin-filters .chip").first()).toBeVisible()
     await expect(page.locator("#m-action .btn-draw")).toBeVisible()
-    await expect(page.locator("#m-recent .pull-value").first()).toBeInViewport()
+    await expect(page.locator("#m-recent .pull-value")).toHaveCount(3)
     await expect(page.locator("#m-left")).toHaveText("—")
     const before = await boxes()
-    fonts.resolve()
-    await page.evaluate(() => document.fonts.ready)
-    const withFont = await boxes()
-    expect(await shifts(), "before inventory arrives").toEqual([])
-    expect(withFont).toEqual(before)
-    inventory.resolve()
-    await expect(page.locator("#m-left")).toHaveText(/^3\//)
-    await expect(page.locator("#m-ev")).toHaveText(/^￥/)
-    const withInventory = await boxes()
-    expect(await shifts(), "after inventory arrives").toEqual([])
-    expect(withInventory).toEqual(before)
+    for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
+      if (release === "fonts") {
+        fonts.resolve()
+        await page.evaluate(() => document.fonts.ready)
+      } else {
+        inventory.resolve()
+        await expect(page.locator("#m-left")).toHaveText(/^3\//)
+        await expect(page.locator("#m-ev")).not.toHaveText("—")
+      }
+      expect(await boxes(), `rectangles after ${release}`).toEqual(before)
+      expect(await shifts(), `layout shifts after ${release}`).toEqual([])
+    }
+    expect(
+      await page.locator(".odds [data-legend]").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { width, height } = node.getBoundingClientRect()
+          return [width, height]
+        }),
+      ),
+    ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("DOM.enable")
+    await cdp.send("CSS.enable")
+    const { root } = await cdp.send("DOM.getDocument")
+    for (const selector of [".pull-text b", ".pull-text small", ".pull-value"]) {
+      const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector })
+      expect(nodeIds).toHaveLength(3)
+      for (const nodeId of nodeIds) {
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+        expect(fonts, selector).toContainEqual(
+          expect.objectContaining({ familyName: "Geist", isCustomFont: true }),
+        )
+      }
+    }
+    expect(errors).toEqual([])
   } finally {
     fonts.resolve()
     inventory.resolve()
   }
+}
+
+for (const lang of ["ja", "en"]) {
+  for (const width of [390, 1440]) {
+    for (const first of ["fonts", "inventory"] as const) {
+      test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
+        browserName,
+        page,
+      }) => {
+        test.skip(
+          browserName !== "chromium",
+          "Requires Chromium layout-shift entries and font data",
+        )
+        await checkGachaLoading(page, lang, width, first)
+      })
+    }
+  }
+}
+
+test("a long recent pull remains readable when Geist fails to load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await mockPulls(page, [77])
+  await page.route(/\/fonts\/Geist(?:-latin)?\.woff2$/, (route) => route.fulfill({ status: 204 }))
+  await page.goto("/?lang=en")
+  const card = page.locator("#m-recent .pull")
+  await expect(card.locator("b")).toHaveText("Canareggia Mandorla Ducat")
+  await expect(card.locator("small")).toContainText("10 min ago")
+  await expect(card.locator(".pull-value")).toBeVisible()
+  expect(
+    await card.evaluate((el) => {
+      const name = el.querySelector<HTMLElement>("b")!
+      const time = el.querySelector("small")!.getBoundingClientRect()
+      const value = el.querySelector(".pull-value")!.getBoundingClientRect()
+      return (
+        name.scrollWidth <= name.clientWidth &&
+        name.getBoundingClientRect().bottom <= time.top &&
+        time.right <= value.left
+      )
+    }),
+  ).toBe(true)
 })
 
 test("the mobile Profile tabs stay in place when the Japanese guest session resolves", async ({

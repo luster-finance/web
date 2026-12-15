@@ -7,7 +7,8 @@ export * from "../../worker/entry"
 
 type PreviewEnv = {
   ASSETS?: { fetch(request: Request): Promise<Response> }
-  PREVIEW_VERSION?: { id: string; tag: string }
+  PREVIEW_VERSION?: { id: string }
+  PREVIEW_HEAD_SHA?: string
 }
 
 const pool = poolAddress.toBase58()
@@ -42,7 +43,7 @@ export default {
     }
     if (pathname === "/__pr-preview")
       return json({
-        sha: env.PREVIEW_VERSION?.tag ?? null,
+        sha: env.PREVIEW_HEAD_SHA ?? null,
         version: env.PREVIEW_VERSION?.id ?? null,
       })
     if (pathname === "/api/inventory") return json(inventory)

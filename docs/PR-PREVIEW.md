@@ -18,12 +18,14 @@ bun install --frozen-lockfile
 bun run build --mode pr-preview
 bun run wrangler deploy --config dist/server/wrangler.json --dry-run
 bun run wrangler preview --config dist/server/wrangler.json --ignore-base-config \
-  --name "pr-$pr" --tag "$sha" --json
+  --name "pr-$pr" --tag "$sha" --var "PREVIEW_HEAD_SHA:$sha" --json
 ```
 
 Run the upload only after the head check and dry run succeed. The upload returns a PR-scoped
 Preview URL and a fixed Deployment URL. Keep the fixed URL for evidence and use its
-`/__pr-preview` response to check the SHA. Rerun the PR's **Announce Web PR preview** job after
+`/__pr-preview` response to check the SHA. Wrangler stores the tag on the deployment record, and
+the explicit variable makes the same SHA available to the preview runtime.
+Rerun the PR's **Announce Web PR preview** job after
 publication. The job only links the fixed URL when both endpoints report the current PR SHA
 and the same Cloudflare version ID.
 

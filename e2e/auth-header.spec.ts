@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type BrowserContext, type Page } from "@playwright/test"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")
@@ -8,17 +8,24 @@ const visit = (page: Page, state: string, lang: "en" | "ja", path = "/") =>
     waitUntil: "commit",
   })
 
+function fixturePages(context: BrowserContext) {
+  let activePage: Page | undefined
+  return async () => {
+    // Review states are independent fixtures. Avoid replacing a running document in WebKit.
+    await activePage?.close()
+    activePage = await context.newPage()
+    return activePage
+  }
+}
+
 for (const lang of ["en", "ja"] as const) {
   test(`shared header and wallet entry keep their geometry in ${lang}`, async ({
     context,
     isMobile,
   }) => {
-    let activePage: Page | undefined
+    const newPage = fixturePages(context)
     const openState = async (state: string, width: number) => {
-      // Review states are independent fixtures. Avoid replacing a running document in WebKit.
-      await activePage?.close()
-      const page = await context.newPage()
-      activePage = page
+      const page = await newPage()
       await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
       await visit(page, state, lang)
       return page
@@ -92,13 +99,25 @@ for (const lang of ["en", "ja"] as const) {
   })
 
   test(`operation failures show once and remain operable in a sheet in ${lang}`, async ({
-    page,
+    context,
   }) => {
-    const toast = page.locator(".operation-toast")
+    const newPage = fixturePages(context)
+    let page = await newPage()
+    const openPayment = async (
+      state: "quote-error" | "payment-error",
+      failure?: "balance" | "unconfirmed",
+    ) => {
+      const url = new URL("/", review)
+      url.search = new URLSearchParams({ pay: "1", review: state, lang }).toString()
+      if (failure) url.searchParams.set("failure", failure)
+      page = await newPage()
+      await page.goto(url.href)
+    }
+    const toast = () => page.locator(".operation-toast")
     const failure = (en: string, ja: string) =>
-      expect(toast.getByRole("alert")).toHaveText(lang === "en" ? en : ja)
-    const retry = toast.getByRole("button", { name: lang === "en" ? "Retry" : "もう一度" })
-    const close = toast.getByRole("button", { name: lang === "en" ? "Close" : "閉じる" })
+      expect(toast().getByRole("alert")).toHaveText(lang === "en" ? en : ja)
+    const retry = () => toast().getByRole("button", { name: lang === "en" ? "Retry" : "もう一度" })
+    const close = () => toast().getByRole("button", { name: lang === "en" ? "Close" : "閉じる" })
     await visit(page, "auth-error", lang)
     const wallet = page.locator("#header-deposit")
     await expect(wallet).toBeEnabled()
@@ -106,66 +125,63 @@ for (const lang of ["en", "ja"] as const) {
     await expect(wallet).toBeFocused()
     await page.keyboard.press("Enter")
     await failure("Couldn’t sign in.", "ログインできませんでした")
-    await expect(toast).toHaveCount(1)
+    await expect(toast()).toHaveCount(1)
     await expect(wallet).toBeFocused()
-    await retry.click()
+    await retry().click()
     await expect(
       page.getByRole("dialog", { name: lang === "en" ? "Add SOL" : "SOL を入れる" }),
     ).toBeVisible()
-    await expect(toast).toHaveCount(0)
+    await expect(toast()).toHaveCount(0)
 
+    page = await newPage()
     await visit(page, "logout-error", lang)
     const member = page.locator(".account-trigger")
     await member.click()
     await page.getByRole("menuitem", { name: lang === "en" ? "Sign out" : "ログアウト" }).click()
     await failure("Couldn’t sign out.", "ログアウトできませんでした")
     await expect(member).toBeVisible()
-    await retry.click()
+    await retry().click()
     await expect(page.locator(".account .sign-in")).toBeVisible()
-    await expect(toast).toHaveCount(0)
+    await expect(toast()).toHaveCount(0)
 
-    await page.goto(new URL(`/?pay=1&review=quote-error&lang=${lang}`, review).href)
-    const sheet = page.locator("dialog[open]")
-    await expect(toast).toHaveCount(0)
-    await sheet.locator(".quote button").click()
+    await openPayment("quote-error")
+    const sheet = () => page.locator("dialog[open]")
+    await expect(toast()).toHaveCount(0)
+    await sheet().locator(".quote button").click()
     await failure("Couldn’t get a quote.", "見積もりを取得できませんでした")
-    await expect(sheet.locator(".operation-toast")).toBeVisible()
-    await retry.focus()
+    await expect(sheet().locator(".operation-toast")).toBeVisible()
+    await retry().focus()
     await page.keyboard.press("Enter")
     await failure("Couldn’t get a quote.", "見積もりを取得できませんでした")
-    await expect(toast).toHaveCount(1)
-    await close.click()
-    await expect(toast).toHaveCount(0)
-    await expect(sheet).toBeVisible()
+    await expect(toast()).toHaveCount(1)
+    await close().click()
+    await expect(toast()).toHaveCount(0)
+    await expect(sheet()).toBeVisible()
 
-    await page.goto(new URL(`/?pay=1&review=payment-error&lang=${lang}`, review).href)
-    await sheet.getByRole("button", { name: "Simulate payment" }).click()
+    await openPayment("payment-error")
+    await sheet().getByRole("button", { name: "Simulate payment" }).click()
     await failure("Payment didn’t go through.", "支払いを完了できませんでした")
-    await expect(sheet.locator(".operation-toast")).toBeVisible()
-    await expect(sheet.locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
-    await retry.click()
+    await expect(sheet().locator(".operation-toast")).toBeVisible()
+    await expect(sheet().locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
+    await retry().click()
     await failure("Payment didn’t go through.", "支払いを完了できませんでした")
-    await expect(toast).toHaveCount(1)
-    await expect(sheet.locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
-    await close.focus()
+    await expect(toast()).toHaveCount(1)
+    await expect(sheet().locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
+    await close().focus()
     await page.keyboard.press("Enter")
-    await expect(toast).toHaveCount(0)
+    await expect(toast()).toHaveCount(0)
 
-    await page.goto(
-      new URL(`/?pay=1&review=payment-error&failure=balance&lang=${lang}`, review).href,
-    )
-    await sheet.getByRole("button", { name: "Simulate payment" }).click()
-    await expect(sheet.locator(".wallet-status")).toHaveText(
+    await openPayment("payment-error", "balance")
+    await sheet().getByRole("button", { name: "Simulate payment" }).click()
+    await expect(sheet().locator(".wallet-status")).toHaveText(
       lang === "en"
         ? "Your balance is too low, so no payment or draw happened."
         : "残高が不足しています。支払いも抽選も行われていません。",
     )
-    await expect(toast).toHaveCount(0)
+    await expect(toast()).toHaveCount(0)
 
-    await page.goto(
-      new URL(`/?pay=1&review=payment-error&failure=unconfirmed&lang=${lang}`, review).href,
-    )
-    const check = sheet.getByRole("button", {
+    await openPayment("payment-error", "unconfirmed")
+    const check = sheet().getByRole("button", {
       name: lang === "en" ? "Check payment status" : "支払い状況を確認",
     })
     await check.click()
@@ -173,21 +189,22 @@ for (const lang of ["en", "ja"] as const) {
       "We couldn’t confirm the payment. Check payment status.",
       "支払い結果を確認できませんでした。支払い状況を確認してください。",
     )
-    await expect(retry).toHaveCount(0)
+    await expect(retry()).toHaveCount(0)
     await expect(check).toBeEnabled()
-    await expect(sheet.locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
+    await expect(sheet().locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
 
+    page = await newPage()
     await visit(page, "draw-error", lang)
     const draw = page.locator("#m-action button")
     await draw.click()
     await page.getByRole("button", { name: /Cancel|キャンセル/ }).click()
-    await expect(toast).toHaveCount(0)
+    await expect(toast()).toHaveCount(0)
     await draw.click()
     await page.getByRole("button", { name: /Approve|承認/ }).click()
     await failure("Couldn’t complete the draw.", "ガチャを引けませんでした")
-    await expect(toast).toHaveCount(1)
+    await expect(toast()).toHaveCount(1)
     await page.locator('#main-navigation a[data-locale-path="/market"]').click()
     await expect(page).toHaveURL(/\/market/)
-    await expect(toast).toHaveCount(1)
+    await expect(toast()).toHaveCount(1)
   })
 }

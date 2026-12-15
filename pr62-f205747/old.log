@@ -1,0 +1,111 @@
+
+Running 3 tests using 1 worker
+
+  ✘  1 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (32.3s)
+  ✘  2 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (32.6s)
+  ✘  3 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (32.6s)
+
+
+  1) [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.5
+    Received:    0.96875
+
+    Call Log:
+    - Timeout 30000ms exceeded while waiting on the predicate
+
+      617 |       return footer.y + footer.height - top
+      618 |     })
+    > 619 |     .toBeLessThanOrEqual(0.5)
+          |      ^
+      620 | })
+      621 |
+      622 | test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
+        at /tmp/pr62/e2e/routes.spec.ts:619:6
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.5
+    Received:    0.96875
+
+    Call Log:
+    - Timeout 30000ms exceeded while waiting on the predicate
+
+      617 |       return footer.y + footer.height - top
+      618 |     })
+    > 619 |     .toBeLessThanOrEqual(0.5)
+          |      ^
+      620 | })
+      621 |
+      622 | test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
+        at /tmp/pr62/e2e/routes.spec.ts:619:6
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat1/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat1/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat1/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.5
+    Received:    0.96875
+
+    Call Log:
+    - Timeout 30000ms exceeded while waiting on the predicate
+
+      617 |       return footer.y + footer.height - top
+      618 |     })
+    > 619 |     .toBeLessThanOrEqual(0.5)
+          |      ^
+      620 | })
+      621 |
+      622 | test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
+        at /tmp/pr62/e2e/routes.spec.ts:619:6
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat2/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat2/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat2/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../evidence/old-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium-repeat2/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar
+    [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar
+    [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar

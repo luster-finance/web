@@ -1,0 +1,6 @@
+(pass) formats numeric prices exactly and preserves unavailable values [0.13ms]
+
+ 117 pass
+ 0 fail
+ 1256 expect() calls
+Ran 117 tests across 15 files. [2.24s]

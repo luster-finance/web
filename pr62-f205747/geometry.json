@@ -1,0 +1,43 @@
+{
+  "engine": "159.0.8154.6",
+  "first": {
+    "scrollY": 13429,
+    "scrollHeight": 14273,
+    "clientHeight": 844,
+    "maxFromLayout": 13429,
+    "footerTop": 656.46875,
+    "footerBottom": 771.96875,
+    "barTop": 772,
+    "overlap": -0.03125
+  },
+  "onePixelShort": {
+    "scrollY": 13428,
+    "scrollHeight": 14273,
+    "clientHeight": 844,
+    "maxFromLayout": 13429,
+    "footerTop": 657.46875,
+    "footerBottom": 772.96875,
+    "barTop": 772,
+    "overlap": 0.96875
+  },
+  "keyboardEnd": {
+    "scrollY": 13429,
+    "scrollHeight": 14273,
+    "clientHeight": 844,
+    "maxFromLayout": 13429,
+    "footerTop": 656.46875,
+    "footerBottom": 771.96875,
+    "barTop": 772,
+    "overlap": -0.03125
+  },
+  "covered": {
+    "scrollY": 13357,
+    "scrollHeight": 14201,
+    "clientHeight": 844,
+    "maxFromLayout": 13357,
+    "footerTop": 728.46875,
+    "footerBottom": 843.96875,
+    "barTop": 772,
+    "overlap": 71.96875
+  }
+}

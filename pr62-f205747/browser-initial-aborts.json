@@ -1,0 +1,28 @@
+[
+  {
+    "width": 1440,
+    "failedRequests": [
+      [
+        "https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/square-320.webp",
+        "net::ERR_ABORTED"
+      ]
+    ]
+  },
+  {
+    "width": 1440,
+    "failedRequests": [
+      [
+        "https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/lion-320.webp",
+        "net::ERR_ABORTED"
+      ],
+      [
+        "https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/kaiyuan-320.webp",
+        "net::ERR_ABORTED"
+      ],
+      [
+        "https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/square-320.webp",
+        "net::ERR_ABORTED"
+      ]
+    ]
+  }
+]

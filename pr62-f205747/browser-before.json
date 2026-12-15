@@ -1,0 +1,142 @@
+{
+  "engine": "159.0.8154.6",
+  "reports": [
+    {
+      "width": 1440,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "origins": [
+        "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev"
+      ],
+      "visits": [
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+          "heading": "Luster Coin Pack",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+          "heading": "Market",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+          "heading": "Korvia Owl",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+          "heading": "Profile",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "heading": "Rialva Mandorla Ducat",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/coins/58?lang=en",
+          "heading": "Galenia Dolphin Nymph",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/coins/59?lang=en",
+          "heading": "Ismara Dolphin Nymph",
+          "http": 200
+        }
+      ],
+      "captures": [
+        "1440-gacha.png",
+        "1440-market.png",
+        "1440-proof.png",
+        "1440-profile.png",
+        "1440-trade-demo.png",
+        "1440-coin-58.png",
+        "1440-coin-59.png"
+      ],
+      "issues": {
+        "console": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "httpErrors": [],
+        "crossOrigin": [],
+        "writes": []
+      }
+    },
+    {
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "origins": [
+        "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev"
+      ],
+      "visits": [
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+          "heading": "Luster Coin Pack",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+          "heading": "Market",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/coins/10?lang=en",
+          "heading": "Korvia Owl",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+          "heading": "Profile",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+          "heading": "Rialva Mandorla Ducat",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/coins/58?lang=en",
+          "heading": "Galenia Dolphin Nymph",
+          "http": 200
+        },
+        {
+          "url": "https://87efd8a2-luster-web-pr-preview.yamadaasuma.workers.dev/coins/59?lang=en",
+          "heading": "Ismara Dolphin Nymph",
+          "http": 200
+        }
+      ],
+      "captures": [
+        "390-gacha.png",
+        "390-footer.png",
+        "390-market.png",
+        "390-proof.png",
+        "390-profile.png",
+        "390-trade-demo.png",
+        "390-coin-58.png",
+        "390-coin-59.png"
+      ],
+      "issues": {
+        "console": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "httpErrors": [],
+        "crossOrigin": [],
+        "writes": []
+      },
+      "footer": {
+        "scrollY": 13805,
+        "maxScroll": 13805,
+        "footerTop": 656.46875,
+        "footerBottom": 771.96875,
+        "barTop": 772,
+        "overlap": -0.03125
+      }
+    }
+  ]
+}

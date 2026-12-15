@@ -1,0 +1,130 @@
+$ playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts coin-activity.spec.ts pack-production.spec.ts --project=desktop-chromium
+
+Running 95 tests using 1 worker
+
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   1 [desktop-chromium] › e2e/analytics.spec.ts:23:1 › empty ID makes no tag or collect request after a saved demo listing (4.7s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   2 [desktop-chromium] › e2e/analytics.spec.ts:37:3 › isolated tag captures demo actions and fixed pages without a consent step (6.2s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  -   3 [desktop-chromium] › e2e/analytics.spec.ts:37:3 › real offline tag captures demo actions and fixed pages without a consent step
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   4 [desktop-chromium] › e2e/analytics.spec.ts:111:1 › every page view measures from the first visit, once per screen, with no consent UI (6.8s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   5 [desktop-chromium] › e2e/analytics.spec.ts:162:1 › wallet login emits the explicit start and confirmed connection once (4.3s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   6 [desktop-chromium] › e2e/analytics.spec.ts:194:1 › an invalid ID loads no tag (3.4s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   7 [desktop-chromium] › e2e/analytics.spec.ts:202:1 › guest ticket shows a quote, a quote-only token and a retry after an unavailable quote (5.3s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓   8 [desktop-chromium] › e2e/analytics.spec.ts:247:1 › the demo still saves a listing when the frame cannot load (3.8s)
+RangeError 7affeda2353549859535a2e5154479dc e797f584-668e-4f0e-8715-124fae8cf8f3
+SyntaxError 2989387144994a029e59268fdf67112c e797f584-668e-4f0e-8715-124fae8cf8f3
+TypeError 1b69e3b9573b45cbb01cf073193caa46 e797f584-668e-4f0e-8715-124fae8cf8f3
+  ✓   9 [desktop-chromium] › e2e/client-errors.spec.ts:12:1 › report an uncaught error, a rejection and a React boundary through the same Worker (3.0s)
+  ✓  10 [desktop-chromium] › e2e/coin-activity.spec.ts:20:1 › shows the indexed mint, destination and transaction for the selected coin (2.1s)
+  ✓  11 [desktop-chromium] › e2e/coin-activity.spec.ts:42:1 › the coin sheet keeps Activity filters operable and clears the overlay when closed (3.4s)
+  ✓  12 [desktop-chromium] › e2e/coin-activity.spec.ts:61:3 › Escape closes the Activity filter before the coin sheet at 1440px (3.9s)
+  ✓  13 [desktop-chromium] › e2e/coin-activity.spec.ts:61:3 › Escape closes the Activity filter before the coin sheet at 390px (3.9s)
+  ✓  14 [desktop-chromium] › e2e/coin-activity.spec.ts:85:1 › shows the available activity rows when the index has a partial history (2.1s)
+  ✓  15 [desktop-chromium] › e2e/coin-activity.spec.ts:102:1 › distinguishes an index error from an empty history and retries in Activity (2.1s)
+  -  16 [desktop-chromium] › e2e/coin-activity.spec.ts:129:3 › isolated Activity design review › shows recorded kinds and exact prices in four languages without horizontal scrolling
+  -  17 [desktop-chromium] › e2e/coin-activity.spec.ts:152:3 › isolated Activity design review › paginates history and keeps missing price, parties and time empty
+  -  18 [desktop-chromium] › e2e/coin-activity.spec.ts:174:3 › isolated Activity design review › emphasizes mobile prices, identifies one-way parties and centers empty history
+  -  19 [desktop-chromium] › e2e/coin-activity.spec.ts:214:3 › isolated Activity design review › applies multiple activity kinds and oldest order only on confirmation
+  ✓  20 [desktop-chromium] › e2e/controls.spec.ts:7:1 › selects compute to a pill with the chevron clear of the text (2.2s)
+  ✓  21 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 360px in en (7.6s)
+  ✓  22 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 360px in ja (6.4s)
+  ✓  23 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 360px in zh-CN (4.3s)
+  ✓  24 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 360px in ko (3.8s)
+  ✓  25 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 390px in en (4.1s)
+  ✓  26 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 390px in ja (5.1s)
+  ✓  27 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 390px in zh-CN (3.6s)
+  ✓  28 [desktop-chromium] › e2e/header.spec.ts:47:5 › mobile header menu fits at 390px in ko (3.6s)
+  ✓  29 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 320px in en (2.6s)
+  ✓  30 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 320px in ja (2.7s)
+  ✓  31 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 320px in zh-CN (3.1s)
+  ✓  32 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 320px in ko (2.5s)
+  ✓  33 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 480px in en (3.0s)
+  ✓  34 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 480px in ja (2.4s)
+  ✓  35 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 480px in zh-CN (2.6s)
+  ✓  36 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 480px in ko (2.4s)
+  ✓  37 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 497px in en (2.3s)
+  ✓  38 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 497px in ja (2.8s)
+  ✓  39 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 497px in zh-CN (2.5s)
+  ✓  40 [desktop-chromium] › e2e/header.spec.ts:73:5 › mobile header parts do not overlap at 497px in ko (2.8s)
+  ✓  41 [desktop-chromium] › e2e/pack-production.spec.ts:77:1 › production ignores review selectors and opens only the verified receipt returned by RPC (4.9s)
+  ✓  42 [desktop-chromium] › e2e/pack-production.spec.ts:178:3 › expired V3 request makes the wallet reachable and preserves its ID on Approve (5.9s)
+  ✓  43 [desktop-chromium] › e2e/pack-production.spec.ts:178:3 › expired V3 request makes the wallet reachable and preserves its ID on Cancel (4.2s)
+  ✓  44 [desktop-chromium] › e2e/pack-production.spec.ts:331:3 › V2 Connect opens a stored receipt with no additional wallet signature or broadcast (4.5s)
+  ✓  45 [desktop-chromium] › e2e/pack-production.spec.ts:331:3 › V2 Retry opens a stored receipt with no additional wallet signature or broadcast (4.4s)
+  ✓  46 [desktop-chromium] › e2e/preferences.spec.ts:14:1 › a modified Market card click uses the selected language in a new tab (3.0s)
+  ✓  47 [desktop-chromium] › e2e/preferences.spec.ts:34:1 › localized URLs serve a translated document, canonical and alternates without JavaScript (118ms)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  48 [desktop-chromium] › e2e/preferences.spec.ts:59:1 › first visits use the browser language for the struck per-draw price and prize prices (11.5s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  49 [desktop-chromium] › e2e/preferences.spec.ts:93:1 › the globe opens only the four languages and a choice sets the page and its currency (7.3s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  50 [desktop-chromium] › e2e/preferences.spec.ts:155:1 › on a desktop the language menu opens under the globe (4.2s)
+  ✓  51 [desktop-chromium] › e2e/preferences.spec.ts:175:1 › changing the language reformats an existing Profile pull timestamp (2.4s)
+  ✓  52 [desktop-chromium] › e2e/preferences.spec.ts:208:1 › each alternate leads to a self-canonical document in the advertised language (4.1s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  53 [desktop-chromium] › e2e/preferences.spec.ts:235:3 › ECB outage › shows the original yen price (4.0s)
+  ✓  54 [desktop-chromium] › e2e/preferences.spec.ts:243:1 › retired links retain the explicit language and signer when opening their sheets (2.8s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  55 [desktop-chromium] › e2e/preferences.spec.ts:259:1 › fiat range text clears the odds bars on narrow screens (6.5s)
+  ✓  56 [desktop-chromium] › e2e/preferences.spec.ts:287:3 › mobile header labels fit their links without crowding the other controls (5.1s)
+  ✓  57 [desktop-chromium] › e2e/preferences.spec.ts:309:1 › each Japanese chart range keeps space around its full label (5.0s)
+  ✓  58 [desktop-chromium] › e2e/preferences.spec.ts:338:1 › the coin sheet keeps both mobile gutters in every language (10.3s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  59 [desktop-chromium] › e2e/preferences.spec.ts:400:3 › inventory before the first successful index run › a failed scheduled read reports an exception and leaves the index uninitialized (1.7s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  60 [desktop-chromium] › e2e/preferences.spec.ts:413:3 › inventory before the first successful index run › the built Worker reaches the authenticated RPC and preserves its failed read (1.7s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  61 [desktop-chromium] › e2e/preferences.spec.ts:425:3 › inventory before the first successful index run › unread stock fits the card and coin 79 has no action gap (6.2s)
+  ✓  62 [desktop-chromium] › e2e/preferences.spec.ts:474:1 › coin 79's recorded mint to the pool reads as one localized event (4.8s)
+  ✓  63 [desktop-chromium] › e2e/routes.spec.ts:13:1 › the site is Gacha, Market and Profile, and retired addresses redirect to them (2.2s)
+  ✓  64 [desktop-chromium] › e2e/routes.spec.ts:52:1 › public metadata, images and uncached payment responses share one origin (120ms)
+  ✓  65 [desktop-chromium] › e2e/routes.spec.ts:86:1 › Market shows the prize pool, the odds, the struck price and one draw action (5.7s)
+  ✓  66 [desktop-chromium] › e2e/routes.spec.ts:187:1 › coin detail keeps its first painted geometry through script and image loading (2.2s)
+  ✓  67 [desktop-chromium] › e2e/routes.spec.ts:224:1 › standalone coin reveals its photo without requesting an external helper (2.2s)
+  ✓  68 [desktop-chromium] › e2e/routes.spec.ts:265:1 › coin detail keeps the skeleton and accessible name when its photo fails (1.9s)
+  ✓  69 [desktop-chromium] › e2e/routes.spec.ts:293:1 › coin detail sheet keeps its geometry through ownership and a failed image (2.6s)
+  ✓  70 [desktop-chromium] › e2e/routes.spec.ts:341:1 › standalone coin tab and share titles use the individual name (2.0s)
+  ✓  71 [desktop-chromium] › e2e/routes.spec.ts:365:1 › each Owl keeps its name, language and Proof across Market and both detail URLs (15.8s)
+  ✓  72 [desktop-chromium] › e2e/routes.spec.ts:430:1 › Proof hides the metadata loading text from assistive technology (3.0s)
+  ✓  73 [desktop-chromium] › e2e/routes.spec.ts:469:1 › signed out, Draw now opens Privy on the panel and on the phone's fixed bar (4.9s)
+  ✓  74 [desktop-chromium] › e2e/routes.spec.ts:486:1 › the gacha panel has no guide and no draw-rule entry, only Draw now (2.2s)
+  ✓  75 [desktop-chromium] › e2e/routes.spec.ts:541:1 › recent pulls run right to left as a ticker and pause under the pointer or focus (10.0s)
+  ✓  76 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.2s)
+  ✓  77 [desktop-chromium] › e2e/routes.spec.ts:633:1 › with reduced motion the recent pulls stay still and scroll by hand (3.2s)
+  ✓  78 [desktop-chromium] › e2e/routes.spec.ts:645:1 › deep links open the coin sheet and the token ticket on Market (2.4s)
+  ✓  79 [desktop-chromium] › e2e/routes.spec.ts:656:1 › Market shows the actual pool odds on available coins (3.7s)
+  ✓  80 [desktop-chromium] › e2e/routes.spec.ts:715:1 › changing Market to English keeps the draw in English (5.3s)
+  ✓  81 [desktop-chromium] › e2e/routes.spec.ts:750:3 › a failed reservation reports sold out without submitting again (3.1s)
+  ✓  82 [desktop-chromium] › e2e/routes.spec.ts:750:3 › a failed reservation reports insufficient funds without submitting again (3.2s)
+  ✓  83 [desktop-chromium] › e2e/routes.spec.ts:856:1 › a restored draw records the recipient even after the coin changes hands (4.1s)
+  ✓  84 [desktop-chromium] › e2e/routes.spec.ts:946:1 › Profile asks a signed-out visitor to sign in (1.8s)
+  ✓  85 [desktop-chromium] › e2e/routes.spec.ts:954:1 › both pages expose their main heading and canonical URL before JavaScript runs (2.4s)
+CLS / 390px: 0.0019
+  ✓  86 [desktop-chromium] › e2e/routes.spec.ts:1031:5 › / loads without layout shift on a phone (13.1s)
+CLS /profile 390px: 0.0000
+  ✓  87 [desktop-chromium] › e2e/routes.spec.ts:1031:5 › /profile loads without layout shift on a phone (8.5s)
+CLS /?coin=62 390px: 0.0019
+  ✓  88 [desktop-chromium] › e2e/routes.spec.ts:1031:5 › /?coin=62 loads without layout shift on a phone (13.3s)
+CLS / 1440px: 0.0007
+  ✓  89 [desktop-chromium] › e2e/routes.spec.ts:1031:5 › / loads without layout shift on a desktop (13.6s)
+CLS /profile 1440px: 0.0004
+  ✓  90 [desktop-chromium] › e2e/routes.spec.ts:1031:5 › /profile loads without layout shift on a desktop (9.3s)
+CLS /?coin=62 1440px: 0.0007
+  ✓  91 [desktop-chromium] › e2e/routes.spec.ts:1031:5 › /?coin=62 loads without layout shift on a desktop (14.0s)
+  ✓  92 [desktop-chromium] › e2e/routes.spec.ts:1203:1 › Recent pulls reports its own failure while the prize pool is still loading (2.3s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  93 [desktop-chromium] › e2e/trade-demo.spec.ts:18:3 › list, switch collectors and buy the same coin at 1440px (12.1s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  94 [desktop-chromium] › e2e/trade-demo.spec.ts:18:3 › list, switch collectors and buy the same coin at 390px (13.2s)
+[wrangler:info] ✨ Parsed 5 valid header rules.
+  ✓  95 [desktop-chromium] › e2e/trade-demo.spec.ts:18:3 › list, switch collectors and buy the same coin at 360px (12.9s)
+
+  5 skipped
+  90 passed (7.3m)

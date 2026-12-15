@@ -1,0 +1,15 @@
+
+Running 10 tests using 1 worker
+
+  ✓   1 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (3.1s)
+  ✓   2 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.6s)
+  ✓   3 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.6s)
+  ✓   4 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.5s)
+  ✓   5 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.5s)
+  ✓   6 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.5s)
+  ✓   7 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.6s)
+  ✓   8 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.5s)
+  ✓   9 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.5s)
+  ✓  10 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (2.5s)
+
+  10 passed (43.2s)

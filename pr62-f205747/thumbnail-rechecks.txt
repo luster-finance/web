@@ -1,0 +1,3 @@
+200 image/webp https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/kaiyuan-320.webp
+200 image/webp https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/lion-320.webp
+200 image/webp https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/square-320.webp

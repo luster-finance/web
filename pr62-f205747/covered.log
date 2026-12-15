@@ -1,0 +1,43 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar (31.8s)
+
+
+  1) [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar
+
+    Error: footer overlap with the Draw bar
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.5
+    Received:    71.96875
+
+    Call Log:
+    - Timeout 30000ms exceeded while waiting on the predicate
+
+      629 |     expect(footerTop, "top of the footer is in the viewport").toBeGreaterThanOrEqual(0)
+      630 |     expect(overlap, "footer overlap with the Draw bar").toBeLessThanOrEqual(0.5)
+    > 631 |   }).toPass({ timeout: 30_000 })
+          |      ^
+      632 | })
+      633 |
+      634 | test("with reduced motion the recent pulls stay still and scroll by hand", async ({ page }) => {
+        at /tmp/pr62/e2e/routes.spec.ts:631:6
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../evidence/covered-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../evidence/covered-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../evidence/covered-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../evidence/covered-results/routes-on-a-phone-the-whol-0648f-clear-of-the-fixed-Draw-bar-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [desktop-chromium] › e2e/routes.spec.ts:607:1 › on a phone the whole footer scrolls clear of the fixed Draw bar

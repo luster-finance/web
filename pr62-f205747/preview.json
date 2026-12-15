@@ -1,0 +1,11 @@
+{
+  "sha": "f205747fc78f79f307e0f41357ca445bf31d13c1",
+  "version": "397bf0c9-8014-43b0-89c4-bb29f4b33e6d",
+  "fixed": "https://397bf0c9-luster-web-pr-preview.yamadaasuma.workers.dev",
+  "alias": "https://pr-62-luster-web-pr-preview.yamadaasuma.workers.dev",
+  "bindings": {
+    "ASSETS": "assets",
+    "PREVIEW_HEAD_SHA": "plain_text",
+    "PREVIEW_VERSION": "version_metadata"
+  }
+}

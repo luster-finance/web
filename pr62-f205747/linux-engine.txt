@@ -1,0 +1,7 @@
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="26.04"
+x86_64
+v24.22.3
+1.4.4
+Google Chrome for Testing 159.0.8154.6

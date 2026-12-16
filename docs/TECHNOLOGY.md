@@ -16,7 +16,7 @@ Privy は共有レイアウト直下の同じ要素に一度だけマウント�
 
 Gacha、Market、Profile の RSC は URL、言語、為替レート、チケットの値段だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
 
-メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターが全体を確定すると同じ位置で入れ替わる。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。
+メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターはそのフレームの後に動き出し、全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。
 
 `src/v3/api.ts` の `latestPool`・`latestPulls` は、最後に受け取った公開の在庫と抽選履歴を返す。表示だけに使い、裏で新しい値を読む。抽選の記録と送信前の確認には使わない。所有コインと残高はウォレットごとに読み、この経路には入れない。抽選の完了時に破棄する。
 
@@ -28,11 +28,11 @@ Gacha、Market、Profile の RSC は URL、言語、為替レート、チケッ�
 
 V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
 
-テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。`bun run dev` と `bun run start` は、起動前に同じ SQL をローカルの D1 に適用する（`scripts/local-index.ts`）。適用に失敗すると起動しない。
+テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
-- 配信: `bun run deploy` が `db:migrate --remote`、`db:check --remote`、`wrangler deploy` の順に実行する。前の手順が失敗すると配信に進まず、公開中の Worker はそのまま動く。バージョンのアップロードから手動で配信するときも、先に `bun run db:migrate --remote && bun run db:check --remote` を成功させる。
-- 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、同じ2つのコマンドを実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
-- 確認: `db:check` は Worker が使う全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
+- 配信: `bun run deploy` が `db:prepare --remote` に成功してから `wrangler deploy` を実行する。準備が失敗すると配信に進まず、公開中の Worker はそのまま動く。バージョンのアップロードから手動で配信するときも、先に `bun run db:prepare --remote` を成功させる。
+- 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
+- 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
 - 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
 
 列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。

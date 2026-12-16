@@ -814,7 +814,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .btn-primary:hover::after { opacity: 0 }
 }
 
-#content[data-pending] > :not([data-route-skeleton]) { display: none !important }
+#content[data-pending] > :not([data-route-skeleton]) { content-visibility: hidden; contain-intrinsic-size: none; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important }
 #content .sk { animation-delay: 300ms }
 .rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
 

@@ -71,7 +71,8 @@ export function CoinGrid({
           </button>
         ))}
       </div>
-      {market && (
+      {/* Hidden until its controls load, so the opening screen leaves it out. */}
+      {market && first === undefined && (
         <div id="market-filter-fields" className="market-filters" hidden>
           <fieldset>
             <legend>{copy("Sort")}</legend>

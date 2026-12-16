@@ -43,6 +43,35 @@ export function ShellControls() {
   const path = usePathname()
   useEffect(mountShellControls, [])
   useEffect(() => {
+    // A menu press paints its page first and starts the router after that frame, so the router's work cannot
+    // hold the frame back. Another press before then replaces it; the first press's scroll position is kept.
+    let queued: { scroll: number; cancel: () => void } | null = null
+    // Whether a press in this burst has reached the router. Cleared when a page commits.
+    let started = false
+    const committed = () => {
+      started = false
+    }
+    const queue = (target: string, scroll: number) => {
+      queued?.cancel()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const frame = requestAnimationFrame(() => {
+        timer = setTimeout(() => {
+          queued = null
+          started = true
+          router.push(target)
+          // Vinext 1.4.4 records the scroll position in push, after the page moved to the top. Its entry for the
+          // page being left is still current here, so give it back the position the visitor left from.
+          history.replaceState({ ...history.state, __vinext_scrollY: scroll }, "")
+        })
+      })
+      queued = {
+        scroll,
+        cancel: () => {
+          cancelAnimationFrame(frame)
+          clearTimeout(timer)
+        },
+      }
+    }
     const navigate = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
@@ -68,8 +97,14 @@ export function ShellControls() {
       if (here && pressedMenu()) {
         // The visitor takes back a press whose page has not arrived.
         event.preventDefault()
-        router.replace(to.pathname + to.search)
         pressMenu(null)
+        if (queued) {
+          queued.cancel()
+          scrollTo(0, queued.scroll)
+          queued = null
+        }
+        // An earlier press may already be loading; this navigation supersedes it.
+        if (started) router.replace(to.pathname + to.search)
         return
       }
       if (here) {
@@ -77,10 +112,19 @@ export function ShellControls() {
         if (to.hash || !location.hash) return
       }
       event.preventDefault()
-      // The router saves the scroll position of this page before the pressed one takes its place.
-      router.push(to.pathname + to.search + to.hash)
-      pressMenu(menuPathOf(link))
-      if (pressedMenu()) scrollTo(0, 0)
+      const target = to.pathname + to.search + to.hash
+      const menu = menuPathOf(link)
+      if (!menu) {
+        queued?.cancel()
+        queued = null
+        started = true
+        router.push(target)
+        return
+      }
+      const scroll = queued?.scroll ?? scrollY
+      pressMenu(menu)
+      scrollTo(0, 0)
+      queue(target, scroll)
     }
     // Public markup only: the payload depends on the URL, its language and the exchange rate.
     const warm = () => {
@@ -94,18 +138,25 @@ export function ShellControls() {
       if (document.visibilityState === "visible") warm()
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
-    const release = () => pressMenu(null)
+    const release = () => {
+      queued?.cancel()
+      queued = null
+      pressMenu(null)
+    }
     const rest = whenIdle(() => {
       for (const src of openingImages) new Image().src = src
       warm()
     })
     document.addEventListener("click", navigate)
+    document.addEventListener("luster-route", committed)
     document.addEventListener("luster-display", warm)
     document.addEventListener("visibilitychange", renew)
     window.addEventListener("popstate", release)
     return () => {
+      queued?.cancel()
       rest()
       document.removeEventListener("click", navigate)
+      document.removeEventListener("luster-route", committed)
       document.removeEventListener("luster-display", warm)
       document.removeEventListener("visibilitychange", renew)
       window.removeEventListener("popstate", release)

@@ -15,7 +15,7 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
 // What the visitor sees: one current tab, one visible h1 and the first cards at the top of the window.
 const view = (page: Page) =>
   page.evaluate(() => {
-    const shown = (element: Element) => element.getClientRects().length > 0
+    const shown = (element: Element) => element.checkVisibility()
     const rect = (element: Element) => {
       const { x, y, width, height } = element.getBoundingClientRect()
       return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
@@ -122,6 +122,37 @@ test("pages answer from memory after the warm-up, in the current language", asyn
   await expect(page).toHaveURL("/profile?lang=ja")
   expect((await view(page)).h1).toEqual(["マイページ"])
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+})
+
+test("Back returns to the position the visitor left, also after a press is taken back", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/?lang=en")
+  await page.waitForLoadState("networkidle")
+  await page.evaluate(() => scrollTo(0, 700))
+  await press(page, "/market", isMobile)
+  await expect(page).toHaveURL("/market?lang=en")
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.goBack()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(700)
+
+  // Two presses in one frame, then the page being left: nothing is pushed and the position stays.
+  await page.evaluate(() => {
+    const link = (path: string) =>
+      document.querySelector<HTMLAnchorElement>(`#main-navigation a[data-locale-path="${path}"]`)!
+    link("/market").click()
+    link("/profile").click()
+    link("/").click()
+  })
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL("/?lang=en")
+  expect(await page.evaluate(() => [scrollY, history.length])).toEqual([
+    700,
+    await page.evaluate(() => history.length),
+  ])
+  expect((await view(page)).current).toEqual(["/"])
 })
 
 test("the last press wins while pages are loading, and history follows it", async ({

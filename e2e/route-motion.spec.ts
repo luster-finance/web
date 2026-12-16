@@ -105,6 +105,28 @@ test.describe("menu presses", () => {
     }
   })
 
+  test("a page visited before fades again from memory, with no request after the warm-up", async ({
+    page,
+    isMobile,
+  }) => {
+    let payloads = 0
+    page.on("request", (request) => {
+      if (new URL(request.url()).searchParams.has("_rsc")) payloads++
+    })
+    await open(page, "/?lang=en")
+    expect(payloads).toBe(2)
+    for (const to of ["/market", "/", "/market", "/profile", "/market", "/"] as const) {
+      const result = await record(page, () => press(page, to, isMobile))
+      await expect(page).toHaveURL(to + "?lang=en")
+      expect(result.fades).toEqual([120])
+      expectFade(result.frames, h1[to])
+      // Idle time after the commit, where the menu is warmed again.
+      await page.waitForTimeout(500)
+    }
+    await page.waitForTimeout(1_500)
+    expect(payloads).toBe(2)
+  })
+
   test("before the warm-up the opening screen and the page that replaces it never fade", async ({
     page,
     isMobile,

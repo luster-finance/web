@@ -43,29 +43,43 @@ export function ShellControls() {
   const path = usePathname()
   useEffect(mountShellControls, [])
   useEffect(() => {
-    // A menu press paints its page first and starts the router after that frame, so the router's work cannot
-    // hold the frame back. Another press before then replaces it; the first press's scroll position is kept.
-    let queued: { cancel: () => void } | null = null
-    // A burst of presses lasts until a page commits. `scroll` is where the visitor left; `started` says whether a
+    // A burst of presses lasts until a page commits. `from` is where the visitor left; `started` says whether a
     // press of the burst has reached the router.
-    let burst: { scroll: number; started: boolean } | null = null
+    let from: number | null = null
+    let started = false
     const committed = () => {
-      burst = null
+      from = null
+      started = false
     }
-    const queue = (target: string, scroll: number) => {
-      queued?.cancel()
+    // React draws the pressed page's opening screen at the end of the click and renders the router's page in
+    // slices after it, so the opening screen still reaches the next frame. The router's first navigation runs its
+    // code for the first time and would hold that frame back, so it starts after the frame; a later press or a
+    // return cancels it.
+    let routerWarm = false
+    let deferred: { cancel: () => void } | null = null
+    const cancelDeferred = () => {
+      deferred?.cancel()
+      deferred = null
+    }
+    const go = (target: string, scroll: number) => {
+      cancelDeferred()
+      const push = () => {
+        deferred = null
+        started = true
+        // The press already moved to the top. Vinext's own scroll check would lay the whole new page out inside
+        // the commit, before the frame can show it.
+        router.push(target, { scroll: false })
+        // Vinext 1.4.4 records the scroll position in push, after the page moved to the top. Its entry for the
+        // page being left is still current here, so give it back the position the visitor left from.
+        history.replaceState({ ...history.state, __vinext_scrollY: scroll }, "")
+      }
+      if (routerWarm) return push()
+      routerWarm = true
       let timer: ReturnType<typeof setTimeout> | undefined
       const frame = requestAnimationFrame(() => {
-        timer = setTimeout(() => {
-          queued = null
-          if (burst) burst.started = true
-          router.push(target)
-          // Vinext 1.4.4 records the scroll position in push, after the page moved to the top. Its entry for the
-          // page being left is still current here, so give it back the position the visitor left from.
-          history.replaceState({ ...history.state, __vinext_scrollY: scroll }, "")
-        })
+        timer = setTimeout(push)
       })
-      queued = {
+      deferred = {
         cancel: () => {
           cancelAnimationFrame(frame)
           clearTimeout(timer)
@@ -98,12 +112,11 @@ export function ShellControls() {
         // The visitor takes back a press whose page has not arrived.
         event.preventDefault()
         pressMenu(null)
-        queued?.cancel()
-        queued = null
-        // An earlier press may already be loading; this navigation supersedes it.
-        if (burst?.started) router.replace(to.pathname + to.search)
-        if (burst) scrollTo(0, burst.scroll)
-        burst = null
+        cancelDeferred()
+        // The pressed page may already be loading; this navigation supersedes it.
+        if (started) router.replace(to.pathname + to.search, { scroll: false })
+        if (from !== null) scrollTo(0, from)
+        committed()
         return
       }
       if (here) {
@@ -114,16 +127,15 @@ export function ShellControls() {
       const target = to.pathname + to.search + to.hash
       const menu = menuPathOf(link)
       if (!menu) {
-        queued?.cancel()
-        queued = null
-        burst = null
+        cancelDeferred()
+        committed()
         router.push(target)
         return
       }
-      burst ??= { scroll: scrollY, started: false }
+      from ??= scrollY
       pressMenu(menu)
       scrollTo(0, 0)
-      queue(target, burst.scroll)
+      go(target, from)
     }
     // Public markup only: the payload depends on the URL, its language and the exchange rate.
     const warm = () => {
@@ -138,9 +150,8 @@ export function ShellControls() {
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
     const release = () => {
-      queued?.cancel()
-      queued = null
-      burst = null
+      cancelDeferred()
+      committed()
       pressMenu(null)
     }
     let rest = () => {}
@@ -158,7 +169,7 @@ export function ShellControls() {
     document.addEventListener("visibilitychange", renew)
     window.addEventListener("popstate", release)
     return () => {
-      queued?.cancel()
+      cancelDeferred()
       gone = true
       rest()
       document.removeEventListener("click", navigate)
@@ -175,6 +186,8 @@ export function ShellControls() {
 }
 
 let currentPath: PagePath | null | undefined
+// Whether the page on screen arrived by a client-side commit rather than with the document.
+let committed = false
 
 export function LiveControls({
   page,
@@ -191,17 +204,29 @@ export function LiveControls({
       const photo = frame?.querySelector("img")
       if (frame && photo && !frame.dataset.photo) revealCoinPhoto(frame, photo)
     }
-    if (currentPath !== undefined && currentPath !== path) {
-      const target = document.getElementById("content")
-      target?.focus({ preventScroll: true })
-    }
+    // Focus lays the new page out at once. In the next frame that layout is the frame's own, not an extra one
+    // inside the commit that holds the frame back.
+    if (currentPath !== undefined && currentPath !== path)
+      requestAnimationFrame(() =>
+        document.getElementById("content")?.focus({ preventScroll: true }),
+      )
+    const first = currentPath === undefined
+    committed = !first
     currentPath = path
     pressMenu(null)
     document.dispatchEvent(new Event("luster-route"))
     const root = document.documentElement
+    const rates = JSON.stringify(display.rates)
+    // The new page was rendered for this display. When the document already shows it, relabelling every
+    // text and price again would only rewrite the page inside the commit.
+    const same =
+      root.lang === display.locale &&
+      root.dataset.currency === display.currency &&
+      root.dataset.rates === rates &&
+      root.dataset.rateDate === (display.rateDate ?? undefined)
     root.lang = display.locale
     root.dataset.currency = display.currency
-    root.dataset.rates = JSON.stringify(display.rates)
+    root.dataset.rates = rates
     if (display.rateDate) root.dataset.rateDate = display.rateDate
     else delete root.dataset.rateDate
     for (const link of document.querySelectorAll<HTMLAnchorElement>(
@@ -212,8 +237,8 @@ export function LiveControls({
       else next.searchParams.delete("lang")
       link.href = next.href
     }
-    updateDisplay()
+    if (first || !same) updateDisplay()
   }, [display, page, path])
-  useLayoutEffect(() => mountWalletControls(page), [page, path])
+  useLayoutEffect(() => mountWalletControls(page, committed), [page, path])
   return null
 }

@@ -64,7 +64,16 @@ export function mountShellControls() {
   }
 }
 
-export function mountWalletControls(page: PageId | null) {
+// After the page's next frame. A module reads layout as it starts; once the frame has laid the new page out,
+// those reads cost nothing, where before it they would lay the whole page out and hold the frame back.
+const painted = () =>
+  document.visibilityState === "hidden"
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+
+/** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
+ * loaded page is already on screen. */
+export function mountWalletControls(page: PageId | null, committed = false) {
   const load =
     page === "gacha"
       ? import("./edition/market")
@@ -88,9 +97,11 @@ export function mountWalletControls(page: PageId | null) {
       settled()
       if (lifetime.signal.aborted) return
       startPage()
-      return noPress(lifetime.signal).then(() => {
-        if (!lifetime.signal.aborted) return m.default(lifetime.signal)
-      })
+      return noPress(lifetime.signal)
+        .then(() => (committed ? painted() : undefined))
+        .then(() => {
+          if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+        })
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return

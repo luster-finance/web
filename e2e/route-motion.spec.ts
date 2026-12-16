@@ -1,0 +1,375 @@
+// How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
+// Each test records every frame from the action until the motion is over and judges what those frames show.
+import { expect, test, type Page } from "@playwright/test"
+
+import { installRecorder, record, type Frame } from "./motion-recorder"
+
+type MenuPath = "/" | "/market" | "/profile"
+const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
+const lists = { "/": ".market", "/market": ".market-catalog" } as const
+
+async function press(page: Page, path: MenuPath, isMobile: boolean) {
+  const link = page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  const { x, y, width, height } = (await link.boundingBox())!
+  if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+  else await page.mouse.click(x + width / 2, y + height / 2)
+}
+
+// Opens the page and waits for the menu's warm-up, so a press answers from memory.
+async function open(page: Page, path: string) {
+  await page.addInitScript(installRecorder)
+  await page.goto(path)
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await page.waitForLoadState("networkidle")
+  await page.waitForTimeout(300)
+}
+
+// The x offset of a computed transform, `none` or `matrix(a, b, c, d, x, y)`.
+const translateX = (transform: string) =>
+  transform === "none" ? 0 : Number(/matrix\(([^)]+)\)/.exec(transform)![1]!.split(",")[4])
+const narrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640
+
+// What every page change must keep: one page on screen in every frame, and the header and the tabs untouched.
+function expectCleanFrames(frames: Frame[], destination: string) {
+  expect(frames.length).toBeGreaterThan(5)
+  for (const frame of frames) {
+    expect(frame.heads, `frame at ${frame.t} ms shows exactly one page`).toHaveLength(1)
+    if (frame.snapshot) expect(frame.snapshot.old, `old body at ${frame.t} ms`).toBe(false)
+    expect(frame.chrome).toBe(1)
+    expect(frame.header).toEqual(frames[0]!.header)
+    expect(frame.tabs).toEqual(frames[0]!.tabs)
+  }
+  expect(frames.at(-1)!.heads).toEqual([destination])
+}
+
+// The new body is readable from its first frame at 40% and reaches full strength without moving.
+function expectFade(frames: Frame[], destination: string) {
+  const arrived = frames.filter((frame) => frame.heads[0] === destination)
+  const first = arrived[0]!
+  expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  expect(first.opacity).toBeLessThan(1)
+  const full = arrived.find((frame) => frame.opacity === 1)
+  expect(full, "reaches full opacity").toBeDefined()
+  // The fade lasts 120 ms (its declared duration is checked separately); headless WebKit spaces frames unevenly.
+  expect(full!.t - first.t).toBeLessThanOrEqual(400)
+  for (const [index, frame] of arrived.entries()) {
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+    if (index)
+      expect(
+        frame.opacity,
+        JSON.stringify(arrived.map((f) => [f.t, f.opacity, f.opening])),
+      ).toBeGreaterThanOrEqual(arrived[index - 1]!.opacity)
+  }
+}
+
+function expectStill(frames: Frame[]) {
+  for (const frame of frames) {
+    expect(frame.opacity, `opacity at ${frame.t} ms`).toBe(1)
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+  }
+}
+
+// On a phone a coin and its list slide 24 px in the direction of travel while fading from 40%, over 200 ms.
+function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | -1) {
+  expect(result.transitions).toBe(1)
+  expect(result.durations).toEqual([200])
+  const moving = result.frames.filter((frame) => frame.snapshot)
+  // Headless WebKit can paint as few as two frames in 200 ms.
+  expect(moving.length).toBeGreaterThan(0)
+  const first = moving[0]!.snapshot!
+  expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  expect(first.opacity).toBeLessThan(1)
+  expect(translateX(first.transform) * direction).toBeGreaterThan(0)
+  expect(Math.abs(translateX(first.transform))).toBeLessThanOrEqual(24)
+  for (const frame of moving) expect(frame.snapshot!.old).toBe(false)
+  expect(result.frames.at(-1)!.snapshot).toBeNull()
+}
+
+test.describe("menu presses", () => {
+  test("after the warm-up show only the new page, from 40% to full in 120 ms", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/?lang=en")
+    for (const to of ["/market", "/profile", "/"] as const) {
+      const result = await record(page, () => press(page, to, isMobile))
+      await expect(page).toHaveURL(to + "?lang=en")
+      expect(result.transitions).toBe(0)
+      expect(result.fades).toEqual([120])
+      expectCleanFrames(result.frames, h1[to])
+      // The page replaces its opening screen under the same fade.
+      expectFade(result.frames, h1[to])
+      expect(result.frames.at(-1)!.opening).toBe(false)
+    }
+  })
+
+  test("before the warm-up the opening screen and the page that replaces it never fade", async ({
+    page,
+    isMobile,
+  }) => {
+    const gate = Promise.withResolvers<void>()
+    await page.route(
+      (url) => url.searchParams.has("_rsc"),
+      async (route) => {
+        await gate.promise
+        await route.continue().catch(() => {})
+      },
+    )
+    await page.addInitScript(installRecorder)
+    await page.goto("/?lang=en")
+    await expect(page.locator(".account .sign-in")).toBeEnabled()
+    const result = await record(page, async () => {
+      await press(page, "/market", isMobile)
+      await page.waitForTimeout(300)
+      gate.resolve()
+      await expect(page).toHaveURL("/market?lang=en")
+    })
+    expect(result.frames[0]!.opening || result.frames[0]!.heads[0] === h1["/"]).toBe(true)
+    expect(result.frames.some((frame) => frame.opening)).toBe(true)
+    expectCleanFrames(result.frames, h1["/market"])
+    expectStill(result.frames)
+    expect(result.fades).toEqual([])
+  })
+
+  test("the last of rapid presses wins and cuts the running fade short", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/?lang=en")
+    const result = await record(page, async () => {
+      for (const to of ["/market", "/profile", "/market", "/"] as const) {
+        await press(page, to, isMobile)
+        await page.waitForTimeout(60)
+      }
+    })
+    await expect(page).toHaveURL("/?lang=en")
+    expect(result.transitions).toBe(0)
+    for (const frame of result.frames) expect(frame.heads).toHaveLength(1)
+    expect(result.frames.at(-1)).toMatchObject({ heads: [h1["/"]], opacity: 1 })
+    const last = result.frames.map((frame) => frame.heads[0] !== h1["/"]).lastIndexOf(true)
+    const settled = result.frames.slice(last + 1).find((frame) => frame.opacity === 1)
+    expect(settled!.t - result.frames[last + 1]!.t).toBeLessThanOrEqual(200)
+  })
+})
+
+for (const from of ["/", "/market"] as const)
+  test.describe(`${from === "/" ? "Gacha" : "Market"} and a coin`, () => {
+    test("open, Back, Forward and the back link move in the direction of travel", async ({
+      page,
+    }) => {
+      await open(page, from + "?lang=en")
+      const card = page.locator(`${lists[from]} .prize`).nth(4)
+      const href = (await card.getAttribute("href"))!
+      const scroll = await card.evaluate((link) => {
+        link.scrollIntoView({ block: "center" })
+        return Math.round(scrollY)
+      })
+      const coin = new URL(href, page.url()).href
+      const listHead = h1[from]
+
+      const opened = await record(page, () => card.click())
+      await expect(page).toHaveURL(coin)
+      const coinHead = opened.frames.at(-1)!.heads[0]!
+      expectCleanFrames(opened.frames, coinHead)
+      if (narrow(page)) expectSlide(opened, 1)
+      else {
+        expect(opened.transitions).toBe(0)
+        expectFade(opened.frames, coinHead)
+      }
+
+      const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+      await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
+      expectCleanFrames(back.frames, listHead)
+      if (narrow(page)) expectSlide(back, -1)
+      else expectFade(back.frames, listHead)
+      expect(Math.round(await page.evaluate(() => scrollY))).toBe(scroll)
+
+      const forward = await record(page, () => page.goForward({ waitUntil: "commit" }))
+      await expect(page).toHaveURL(coin)
+      expectCleanFrames(forward.frames, coinHead)
+      if (narrow(page)) expectSlide(forward, 1)
+      else expectFade(forward.frames, coinHead)
+
+      const link = await record(page, () => page.locator("#content .back-link").click())
+      await expect(page).toHaveURL(/\/market\?lang=en$/)
+      expectCleanFrames(link.frames, h1["/market"])
+      if (narrow(page)) expectSlide(link, -1)
+      else expectFade(link.frames, h1["/market"])
+    })
+  })
+
+test("a press from a coin to a menu page fades like any menu press", async ({ page, isMobile }) => {
+  await open(page, "/market?lang=en")
+  await page.locator(".market-catalog .prize").first().click()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(400)
+  const result = await record(page, () => press(page, "/profile", isMobile))
+  await expect(page).toHaveURL("/profile?lang=en")
+  expect(result.transitions).toBe(0)
+  expectCleanFrames(result.frames, h1["/profile"])
+  expectFade(result.frames, h1["/profile"])
+  expect(result.fades).toEqual([120])
+})
+
+test("the coin photo shows at the body's strength from its first frame, with no fade of its own", async ({
+  page,
+}) => {
+  await open(page, "/market?lang=en")
+  const card = page.locator(".market-catalog .prize").first()
+  const result = await record(page, () => card.click())
+  await expect(page.locator("#coin-page .coin-photo")).toHaveAttribute("data-photo", "ready")
+  for (const frame of result.frames)
+    if (frame.photo !== null)
+      expect([0, 1], `photo opacity at ${frame.t} ms`).toContain(frame.photo)
+})
+
+for (const native of [false, true])
+  test(`Back during the coin's motion shows only the list${native ? " the browser animated" : ""}`, async ({
+    page,
+  }) => {
+    await open(page, "/market?lang=en")
+    if (native)
+      await page.evaluate(() =>
+        Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+          get: () => true,
+        }),
+      )
+    const card = page.locator(".market-catalog .prize").first()
+    const result = await record(page, async () => {
+      await card.click()
+      await page.waitForURL((url) => url.pathname.startsWith("/coins/"))
+      await page.waitForTimeout(60)
+      await page.evaluate(() => history.back())
+      await page.waitForURL("**/market?lang=en")
+    })
+    for (const frame of result.frames) {
+      expect(frame.heads).toHaveLength(1)
+      if (frame.snapshot) expect(frame.snapshot.old).toBe(false)
+    }
+    const last = result.frames.at(-1)!
+    expect(last).toMatchObject({ heads: [h1["/market"]], opacity: 1, snapshot: null })
+    // Nothing of the coin's motion runs on once the list is back.
+    const returned = result.frames.findIndex(
+      (frame) => frame.heads[0] === h1["/market"] && frame.t > 60,
+    )
+    const still = result.frames
+      .slice(returned)
+      .filter((frame) => frame.opacity === 1 && !frame.snapshot)
+    expect(still[0]!.t - result.frames[returned]!.t).toBeLessThanOrEqual(native ? 0 : 220)
+  })
+
+test.describe("no motion", () => {
+  test("with reduced motion, menus and coins change at once", async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await open(page, "/market?lang=en")
+    const menu = await record(page, () => press(page, "/", isMobile))
+    await expect(page).toHaveURL("/?lang=en")
+    expect(menu.transitions).toBe(0)
+    expectStill(menu.frames)
+    expect(menu.fades).toEqual([])
+    const opened = await record(page, () => page.locator(".market .prize").first().click())
+    await expect(page.locator("#coin-page")).toBeVisible()
+    expect(opened.transitions).toBe(0)
+    expectStill(opened.frames)
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/?lang=en")
+    expect(back.transitions).toBe(0)
+    expectStill(back.frames)
+  })
+
+  test("a phone Back the browser already animated changes at once", async ({ page }) => {
+    test.skip(!narrow(page), "The swipe back is a phone gesture")
+    await open(page, "/market?lang=en")
+    await page.locator(".market-catalog .prize").first().click()
+    await expect(page.locator("#coin-page")).toBeVisible()
+    await page.waitForTimeout(400)
+    // iOS reports its own swipe animation on the popstate event.
+    await page.evaluate(() =>
+      Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { get: () => true }),
+    )
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/market?lang=en")
+    expect(back.transitions).toBe(0)
+    expectCleanFrames(back.frames, h1["/market"])
+    expectStill(back.frames)
+  })
+
+  test("without View Transitions, menus and coins change at once", async ({ page, isMobile }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Document.prototype, "startViewTransition", { value: undefined })
+    })
+    await open(page, "/market?lang=en")
+    const menu = await record(page, () => press(page, "/", isMobile))
+    await expect(page).toHaveURL("/?lang=en")
+    expectCleanFrames(menu.frames, h1["/"])
+    expectStill(menu.frames)
+    expect(menu.fades).toEqual([])
+    const opened = await record(page, () => page.locator(".market .prize").first().click())
+    await expect(page.locator("#coin-page")).toBeVisible()
+    expectCleanFrames(opened.frames, opened.frames.at(-1)!.heads[0]!)
+    expectStill(opened.frames)
+    expect(opened.fades).toEqual([])
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/?lang=en")
+    expectStill(back.frames)
+    expect(back.fades).toEqual([])
+  })
+})
+
+test("every move stays in one document without Privy requests or layout shifts", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/?lang=en")
+  const origin = await page.evaluate(() => performance.timeOrigin)
+  const privy: string[] = []
+  page.on("request", (request) => {
+    if (/privy/i.test(request.url())) privy.push(request.url())
+  })
+  const measured = await page.evaluate(() => {
+    const shifts: number[] = []
+    Object.assign(window, { shifts })
+    const supported = PerformanceObserver.supportedEntryTypes.includes("layout-shift")
+    if (supported)
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          if (!(entry as PerformanceEntry & { hadRecentInput: boolean }).hadRecentInput)
+            shifts.push((entry as PerformanceEntry & { value: number }).value)
+      }).observe({ type: "layout-shift" })
+    return supported
+  })
+  // WebKit has no layout-shift entries; its positions are measured frame by frame in the tests above.
+  if (!measured)
+    test.info().annotations.push({ type: "CLS", description: "not measured: no layout-shift API" })
+  const chrome = () =>
+    page.evaluate(() =>
+      [".site-header .bar", "#main-navigation"].map((selector) => {
+        const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
+        return [x, y, width, height]
+      }),
+    )
+  const before = await chrome()
+  for (const to of ["/market", "/profile", "/"] as const) {
+    await press(page, to, isMobile)
+    await expect(page).toHaveURL(to + "?lang=en")
+    await page.waitForTimeout(300)
+    expect(await chrome()).toEqual(before)
+  }
+  await page.locator(".market .prize").first().click()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.goBack()
+  await expect(page).toHaveURL("/?lang=en")
+  await page.waitForTimeout(300)
+  await page.goForward()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
+  expect(privy).toEqual([])
+  if (measured)
+    expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(
+      [],
+    )
+})

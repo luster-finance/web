@@ -1,0 +1,138 @@
+// Records every frame from an action until its motion is over: the visible page, the body's opacity and offset,
+// the View Transition snapshot and the header and tab boxes. Shared by route-motion.spec.ts and capture-motion.ts.
+import type { Page } from "@playwright/test"
+
+export type Frame = {
+  t: number
+  heads: string[]
+  opening: boolean
+  opacity: number
+  transform: string
+  // While a transition shows its snapshots the page itself is hidden behind them.
+  snapshot: { opacity: number; transform: string; old: boolean } | null
+  header: number[]
+  tabs: number[]
+  chrome: number
+  photo: number | null
+}
+export type Recorder = {
+  motion: {
+    frames: Frame[]
+    transitions: number
+    durations: number[]
+    fades: number[]
+    busy: boolean
+    arm: () => void
+    stop: () => Frame[]
+  }
+}
+
+export function installRecorder() {
+  const motion: Recorder["motion"] = {
+    frames: [],
+    transitions: 0,
+    durations: [],
+    fades: [],
+    busy: false,
+    arm: () => {
+      motion.frames = []
+      motion.transitions = 0
+      motion.durations = []
+      motion.fades = []
+      seen.clear()
+      at = performance.now()
+    },
+    stop: () => {
+      at = null
+      return motion.frames
+    },
+  }
+  Object.assign(window, { motion })
+  let at: number | null = null
+  let shown: ViewTransition | null = null
+  const seen = new Set<Animation>()
+  const start = document.startViewTransition?.bind(document)
+  if (start)
+    document.startViewTransition = ((update: never) => {
+      motion.transitions++
+      motion.busy = true
+      const transition = start(update)
+      void transition.ready.then(
+        () => {
+          shown = transition
+          for (const animation of document.getAnimations()) {
+            const effect = animation.effect
+            if (effect instanceof KeyframeEffect && effect.pseudoElement?.includes("route-content"))
+              motion.durations.push(Number(effect.getTiming().duration))
+          }
+        },
+        () => {},
+      )
+      void transition.finished.finally(() => {
+        if (shown === transition) shown = null
+        motion.busy = false
+      })
+      return transition
+    }) as typeof document.startViewTransition
+  const box = (element: Element | null) => {
+    if (!element) return []
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
+  }
+  const pseudo = (name: string) => getComputedStyle(document.documentElement, name)
+  const frame = () => {
+    requestAnimationFrame(frame)
+    if (at === null) return
+    const content = document.getElementById("content")!
+    for (const animation of content.getAnimations())
+      if (!seen.has(animation)) {
+        seen.add(animation)
+        motion.fades.push(Number(animation.effect?.getTiming().duration))
+      }
+    const style = getComputedStyle(content)
+    const photo = content.querySelector("#coin-page .coin-photo img")
+    let chrome = 1
+    for (
+      let node: Element | null = document.querySelector(".site-header");
+      node;
+      node = node.parentElement
+    )
+      chrome *= Number(getComputedStyle(node).opacity)
+    motion.frames.push({
+      t: Math.round(performance.now() - at),
+      heads: [...content.querySelectorAll("h1")]
+        .filter((head) => head.checkVisibility())
+        .map((head) => head.textContent ?? ""),
+      opening: !!content.querySelector("[data-route-skeleton]"),
+      opacity: Number(style.opacity),
+      transform: style.transform,
+      snapshot: shown && {
+        opacity: Number(pseudo("::view-transition-new(route-content)").opacity),
+        transform: pseudo("::view-transition-new(route-content)").transform,
+        old: pseudo("::view-transition-old(route-content)").display !== "none",
+      },
+      header: box(document.querySelector(".site-header .bar")),
+      tabs: box(document.getElementById("main-navigation")),
+      chrome,
+      photo: photo ? Number(getComputedStyle(photo).opacity) : null,
+    })
+  }
+  requestAnimationFrame(frame)
+}
+
+export async function record(page: Page, act: () => Promise<unknown>, settle = 600) {
+  await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+  await act()
+  await page.waitForTimeout(settle)
+  await page.waitForFunction(() => !(window as unknown as Recorder).motion.busy)
+  await page.waitForTimeout(100)
+  return page.evaluate(() => {
+    const { motion } = window as unknown as Recorder
+    return {
+      frames: motion.stop(),
+      transitions: motion.transitions,
+      durations: motion.durations,
+      fades: motion.fades,
+    }
+  })
+}

@@ -129,6 +129,8 @@ bunx playwright install chromium
 bun run test:e2e       # build and start a local Worker for headless checks
 BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
+bun run db:migrate --remote  # apply migrations/ to the index database; `deploy` runs it first
+bun run db:check --remote    # exit 1 when a table or column the Worker uses is missing
 bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.finance
 ```
 

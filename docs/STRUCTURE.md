@@ -26,6 +26,7 @@
 | [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                      |
 | [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                |
 | [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                           |
+| [migrations](../migrations)                                                                        | インデックス用 D1 のテーブル定義。配信前とローカル起動時に適用する                                   |
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 

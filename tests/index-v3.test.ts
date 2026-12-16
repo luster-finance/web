@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 
 import { Keypair } from "@solana/web3.js"
 import bs58 from "bs58"
@@ -15,9 +16,16 @@ import {
   POOL_DISCRIMINATOR,
   readTransaction,
 } from "../worker/v3/decode.ts"
-import { addresses, ensureSchema, rpcClient, runIndex, SCHEMA } from "../worker/v3/indexer.ts"
+import { addresses, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
-import type { ChainTransaction, Instruction, IndexEnv, Rpc } from "../worker/v3/types"
+import type {
+  ChainTransaction,
+  IndexDb,
+  IndexEnv,
+  Instruction,
+  Rpc,
+  Statement,
+} from "../worker/v3/types"
 
 const config = { programId: "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf" }
 const addr = await addresses(config)
@@ -178,8 +186,15 @@ const fetchMetadata = async (uri: string) => ({
   name: "Coin " + uri.match(/(\d+)\.json$/)![1],
   attributes: [{ trait_type: "Serial", value: Number(uri.match(/(\d+)\.json$/)![1]) }],
 })
+// The same file that `wrangler d1 migrations apply` runs before a deploy and before a local Worker starts.
+const schema = readFileSync("migrations/0001_index.sql", "utf8")
+const indexed = () => {
+  const sqlite = new Database(":memory:")
+  sqlite.exec(schema)
+  return sqlite
+}
 const setup = () => {
-  const db = d1FromSqlite(new Database(":memory:"))
+  const db = d1FromSqlite(indexed())
   const chain = fakeChain()
   let t = 1_000_000
   const run = () =>
@@ -247,11 +262,85 @@ describe("decoders", () => {
   })
 })
 
+describe("index schema", () => {
+  for (const path of [
+    "/inventory?limit=1",
+    "/events?limit=50",
+    "/assets/10",
+    "/inventory?limit=20&owner=" + buyer,
+  ])
+    test(`${path.split("=" + buyer)[0]} takes one D1 round trip and never prepares the schema`, async () => {
+      const { db, run } = setup()
+      await run()
+      let trips = 0
+      const sent: string[] = []
+      const count =
+        <A extends unknown[], T>(call: (...args: A) => T) =>
+        (...args: A) => {
+          trips++
+          return call(...args)
+        }
+      const bound = new WeakMap<object, Statement>()
+      const prepare = (sql: string) => {
+        sent.push(sql)
+        const wrap = (statement: Statement): Statement => {
+          const wrapped: Statement = {
+            bind: (...values) => wrap(statement.bind(...values)),
+            all: count(() => statement.all()),
+            first: count(() => statement.first()),
+            run: count(() => statement.run()),
+          }
+          bound.set(wrapped, statement)
+          return wrapped
+        }
+        return wrap(db.prepare(sql))
+      }
+      const counted: IndexDb = {
+        prepare,
+        batch: count((list) => db.batch(list.map((statement) => bound.get(statement)!))),
+      }
+      await Promise.all([api({ INDEX_DB: counted }, path), api({ INDEX_DB: counted }, path)])
+      expect(trips).toBe(2)
+      expect(sent.filter((sql) => !/^\s*SELECT/i.test(sql))).toEqual([])
+    })
+
+  test("preparing a database again keeps every row and the index keeps running", async () => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    chain.seed()
+    const run = () => runIndex({ db, rpc: chain.rpc, config, fetchMetadata, pause: async () => {} })
+    await run()
+    const rows = () =>
+      ["v3_meta", "v3_assets", "v3_events", "v3_transfers", "v3_queue"].map((table) =>
+        sqlite.query(`SELECT * FROM ${table} ORDER BY 1, 2`).all(),
+      )
+    const before = rows()
+    expect(before[1]).toHaveLength(100)
+    sqlite.exec(schema)
+    expect(rows()).toEqual(before)
+    chain.slot += 10
+    expect((await run()).indexedSlot).toBe(chain.slot)
+  })
+
+  test("an unprepared database fails the read and the run instead of answering empty", async () => {
+    const db = d1FromSqlite(new Database(":memory:"))
+    const chain = fakeChain()
+    const failure = (task: Promise<unknown>) => task.catch((error: Error) => error.message)
+    expect(
+      await failure(handleV3(new Request("http://x/api/v3/inventory"), { INDEX_DB: db }, null)),
+    ).toContain("no such table")
+    expect(await failure(runIndex({ db, rpc: chain.rpc, config, fetchMetadata }))).toContain(
+      "no such table",
+    )
+    expect(chain.calls).toBe(0)
+  })
+})
+
 describe("index runs", () => {
   for (const missing of [[], ["metadata_retry_at"], ["misses"], ["metadata_retry_at", "misses"]]) {
     test(`concurrent index writers migrate only missing columns (${missing.join(", ") || "current schema"})`, async () => {
-      const sqlite = new Database(":memory:")
-      sqlite.exec(SCHEMA.join(";"))
+      const sqlite = indexed()
       if (missing.includes("metadata_retry_at"))
         sqlite.exec("ALTER TABLE v3_assets DROP COLUMN metadata_retry_at")
       if (missing.includes("misses")) sqlite.exec("ALTER TABLE v3_queue DROP COLUMN misses")
@@ -269,7 +358,6 @@ describe("index runs", () => {
       }
       const chain = fakeChain()
       const run = () => runIndex({ db: connection(), rpc: chain.rpc, config, fetchMetadata })
-      await ensureSchema(connection()) // a simultaneous reader has its own D1 binding
       const results = await Promise.all([run(), run()])
       expect(results.filter((r) => r.skipped)).toHaveLength(1)
       expect(results.find((r) => !r.skipped)?.indexedSlot).toBe(chain.slot)
@@ -283,8 +371,7 @@ describe("index runs", () => {
   }
 
   test("a failed legacy migration reports its cause before indexing and retries after repair", async () => {
-    const sqlite = new Database(":memory:")
-    sqlite.exec(SCHEMA.join(";"))
+    const sqlite = indexed()
     sqlite.exec("ALTER TABLE v3_queue DROP COLUMN misses")
     const base = d1FromSqlite(sqlite)
     let broken = true
@@ -492,7 +579,7 @@ describe("index runs", () => {
     expect((await api(env, "/inventory")).index.indexedSlot).toBe(indexedSlot)
   })
   test("failing metadata is retried later and does not block other assets", async () => {
-    const db = d1FromSqlite(new Database(":memory:"))
+    const db = d1FromSqlite(indexed())
     const chain = fakeChain()
     chain.seed()
     let t = 1_000_000

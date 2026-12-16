@@ -33,6 +33,7 @@ export const displayTest = base.extend<{
       config.main = "test-entry.js"
       if (emptyIndex) config.vars.V3_RPC_URLS = "https://offline.quiknode.pro/test-token"
       config.assets.directory = resolve("dist/client")
+      config.d1_databases[0].migrations_dir = resolve("migrations")
       await writeFile(configPath, JSON.stringify(config))
       await writeFile(
         join(dir, "test-entry.js"),
@@ -59,6 +60,7 @@ globalThis.fetch=async(target,init)=>{
 }`,
       )
       const { url } = await server.listen()
+      await server.getWorker().applyD1Migrations("INDEX_DB")
       await use({ url: url.origin, harness: server })
     } finally {
       await server.close()

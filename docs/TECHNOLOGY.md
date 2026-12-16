@@ -28,6 +28,15 @@ Gacha、Market、Profile の RSC は URL、言語、為替レート、チケッ�
 
 V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
 
+テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。`bun run dev` と `bun run start` は、起動前に同じ SQL をローカルの D1 に適用する（`scripts/local-index.ts`）。適用に失敗すると起動しない。
+
+- 配信: `bun run deploy` が `db:migrate --remote`、`db:check --remote`、`wrangler deploy` の順に実行する。前の手順が失敗すると配信に進まず、公開中の Worker はそのまま動く。バージョンのアップロードから手動で配信するときも、先に `bun run db:migrate --remote && bun run db:check --remote` を成功させる。
+- 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、同じ2つのコマンドを実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
+- 確認: `db:check` は Worker が使う全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
+- 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
+
+列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。
+
 V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
 
 ```sh

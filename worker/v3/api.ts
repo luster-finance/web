@@ -1,6 +1,6 @@
 // Read API over the Edition V3 index. Every answer carries the index status, so the page can show lag,
 // pending runs and failures instead of presenting stale data as current.
-import { addresses, ensureSchema, rpcClient, runIndex, SIZE } from "./indexer.ts"
+import { addresses, rpcClient, runIndex, SIZE } from "./indexer.ts"
 import type { IndexDb, IndexEnv, IndexContext, Statement, IndexRow } from "./types"
 
 const STALE_MS = 15_000
@@ -148,7 +148,6 @@ export async function handleV3(
   const db = env.INDEX_DB
   if (!db)
     return { status: 503, body: { error: "The index database is not configured.", code: "config" } }
-  await ensureSchema(db)
   const route = url.pathname.replace(/^\/api\/v3/, "")
   const { program, pool, collection, assets } = await addresses(v3Config(env))
   const base = { edition: "V3", network: "devnet", program, pool, collection }

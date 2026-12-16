@@ -1,38 +1,39 @@
-import { env } from "cloudflare:workers"
-
-import { ticketPriceJpy } from "../worker/quote"
 import { CoinGrid } from "./coin-grid"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
-import { requestDisplay } from "./i18n/server"
+import type { Display } from "./i18n/server"
 import { assets, PACK_NAME } from "./inventory/v3"
 
 // Designs, tiers and demo values are fixed, so the whole prize pool is in the first HTML. Only what the chain
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
-export async function MarketPage() {
-  const display = await requestDisplay()
+export function MarketPage({
+  display,
+  ticket,
+  first,
+}: {
+  display: Display
+  ticket: number | null
+  first?: number
+}) {
   const { copy, attrs, price } = labels(display)
-  let ticket: number | null = null
-  try {
-    ticket = ticketPriceJpy(env)
-  } catch {
-    /* Pay config explains an invalid ticket. */
-  }
   return (
     <div className="market">
       <div className="market-grid">
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">
             <img src="/gacha/pack.webp" alt="" width="800" height="1067" fetchPriority="high" />
-            <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
-              <source
-                media="(prefers-reduced-motion: no-preference)"
-                src="/gacha/idle-loop-4x5.mp4"
-                type="video/mp4"
-              />
-            </video>
+            {/* The opening screen shows the still pack only; the page brings its loop. */}
+            {first === undefined && (
+              <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
+                <source
+                  media="(prefers-reduced-motion: no-preference)"
+                  src="/gacha/idle-loop-4x5.mp4"
+                  type="video/mp4"
+                />
+              </video>
+            )}
           </div>
           <h1 id="machine-title">{PACK_NAME}</h1>
           <dl className="gacha-stats">
@@ -67,7 +68,10 @@ export async function MarketPage() {
             </div>
           </dl>
           <div id="m-action" className="action">
-            <span className="sk sk-button" />
+            {/* The settled button, which draws nothing until the page's module takes over. */}
+            <button type="button" className="btn btn-primary btn-draw" aria-disabled="true">
+              {copy("Draw now")}
+            </button>
             <div className="status" />
           </div>
           <details className="odds">
@@ -118,7 +122,7 @@ export async function MarketPage() {
               ))}
             </ul>
           </section>
-          <CoinGrid display={display} />
+          <CoinGrid display={display} first={first} />
           <p className="fine">{copy("Prize values are for demo purposes")}</p>
         </section>
       </div>

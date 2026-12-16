@@ -38,15 +38,18 @@ export function ticker(
       li.querySelector("button")!.tabIndex = repeat ? -1 : 0
     }
   }
+  // While another page opens this row is hidden. Measuring it then would lay out the page being left.
+  const shown = () => view.checkVisibility()
   const append = () => track.append(item(pulls[next++ % pulls.length]))
   // Keeps more than one view of cards queued past the right edge.
   const fill = () => {
+    if (!shown()) return
     while (track.offsetWidth < view.clientWidth * 2 + 400 && track.children.length < 64) append()
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
   const recycle = () => {
-    if (!animation) return
+    if (!animation || !shown()) return
     const time = Number(animation.currentTime ?? 0)
     const gap = parseFloat(getComputedStyle(track).columnGap) || 0
     let shift = 0

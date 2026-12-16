@@ -58,25 +58,20 @@ const TX_PAUSE_MS = 1000
 const METADATA_PER_RUN = 15
 const METADATA_RETRY_MS = 10 * 60_000
 
-export const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS v3_meta (key TEXT PRIMARY KEY, value TEXT)`,
-  `CREATE TABLE IF NOT EXISTS v3_assets (serial INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, minted INTEGER NOT NULL DEFAULT 0,
-     owner TEXT, in_escrow INTEGER NOT NULL DEFAULT 0, name TEXT, uri TEXT, collection TEXT, metadata TEXT, metadata_uri TEXT,
-     metadata_error TEXT, updated_slot INTEGER, last_signature TEXT, metadata_retry_at INTEGER)`,
-  `CREATE INDEX IF NOT EXISTS v3_assets_owner ON v3_assets (owner)`,
-  `CREATE TABLE IF NOT EXISTS v3_events (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, block_time INTEGER, ok INTEGER NOT NULL,
-     kind TEXT NOT NULL, assets TEXT NOT NULL DEFAULT '[]', indexed_at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS v3_events_slot ON v3_events (slot DESC)`,
-  `CREATE TABLE IF NOT EXISTS v3_transfers (signature TEXT NOT NULL, asset TEXT NOT NULL, serial INTEGER NOT NULL, from_owner TEXT,
-     to_owner TEXT, kind TEXT NOT NULL, slot INTEGER NOT NULL, block_time INTEGER, PRIMARY KEY (signature, asset))`,
-  `CREATE INDEX IF NOT EXISTS v3_transfers_asset ON v3_transfers (asset, slot DESC)`,
-  `CREATE TABLE IF NOT EXISTS v3_queue (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, address TEXT NOT NULL, misses INTEGER NOT NULL DEFAULT 0)`,
-]
-// These columns are only used by the index writer. Older databases may lack either one.
-const MIGRATIONS = [
+// The tables come from migrations/, applied before a Worker that reads them is deployed. Databases the Worker
+// created before LUS-111 lack these two columns, and SQLite cannot add a column only when it is missing, so the
+// deploy step (scripts/prepare-index.ts) and the writer both add exactly the ones a database lacks.
+export const ADDED_COLUMNS = [
   ["v3_assets", "metadata_retry_at", "INTEGER"],
   ["v3_queue", "misses", "INTEGER NOT NULL DEFAULT 0"],
-]
+] as const
+export const addedTables = [...new Set(ADDED_COLUMNS.map(([table]) => table))]
+/** The ALTER statements a table still needs, given the column names it has. */
+export function missingColumns(table: string, present: readonly string[]) {
+  return ADDED_COLUMNS.filter(([name, column]) => name === table && !present.includes(column)).map(
+    ([name, column, definition]) => `ALTER TABLE ${name} ADD COLUMN ${column} ${definition}`,
+  )
+}
 
 export async function addresses(config: { programId: string }) {
   const programAddress = address(config.programId)
@@ -225,18 +220,17 @@ const setMeta = (db: IndexDb, key: string, value: Binding) =>
     )
     .bind(key, value == null ? null : String(value))
 
-export async function ensureSchema(db: IndexDb) {
-  await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
-}
-
 const migrated = new WeakSet<IndexDb>()
 async function migrateWriter(db: IndexDb, lease: string) {
   if (migrated.has(db)) return
   const changes = []
-  for (const [table, column, definition] of MIGRATIONS) {
+  for (const table of addedTables) {
     const { results } = await db.prepare(`PRAGMA table_info(${table})`).all()
-    if (!results.some((r) => r.name === column))
-      changes.push(db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`))
+    for (const sql of missingColumns(
+      table,
+      results.map((r) => String(r.name)),
+    ))
+      changes.push(db.prepare(sql))
   }
   if (changes.length) await fenced(db, lease, changes)
   migrated.add(db)
@@ -317,7 +311,6 @@ export async function runIndex({
   pause = (ms) => new Promise<void>((r) => setTimeout(r, ms)),
 }: IndexOptions) {
   const at = clock()
-  await ensureSchema(db)
   const lease = await takeLease(db, owner, at)
   if (!lease) return { skipped: true }
   const release = () =>

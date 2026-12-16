@@ -10,13 +10,36 @@ Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラ�
 
 Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `runRouteTransition` に渡す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
-Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠はセッション確認中・ゲスト・認証済みで共通の寸法を使う。遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠はセッション確認中・ゲスト・認証済みで共通の寸法を使う。コイン詳細と一覧（Gacha・Market）の間の遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+
+### メニューの切り替え
+
+Gacha、Market、Profile の RSC は URL、言語、為替レート、チケットの値段だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
+
+メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターも同じ押下で動き出す。React は最初の部分をそのクリックの終わりに描き、ルーターの画面は分割して描くため、最初の部分が次のフレームに出る。ルーターの最初の移動だけは、そのコードを初めて実行してフレームを遅らせるため、フレームの後に始める。全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。押下中に読み込みが終わった元の画面のモジュールは、文書全体から要素を探すため最初の画面にも作用してしまう。そこで押下が取り消されるまで待ち、画面が確定した場合は実行しない。先読みはページのモジュールが動き始めてから始める（モジュールのない画面では起動時から）。
+
+確定のコミットでは新しい画面全体のレイアウトを強制しない。押した時点で先頭に移っているため Vinext のスクロール確認（`scroll: false`）を使わず、`#content` へのフォーカスは次のフレームで、ページのモジュールの起動はそのフレームの後に行う。言語・通貨・レートが表示中と同じなら、全文の書き換え（`updateDisplay`）もしない。
+
+最初の部分は確定後と同じ見た目で描く。Gacha の「今すぐ引く」と Market のチップは `aria-disabled` で、モジュールが引き継ぐまで何も起動しない。Profile の本文はセッションを含まないため、未ログインの案内と骨組みの両方を持つ。共通シェル（`src/wallet-controls.ts`）がセッションの状態を `html[data-session]`（`unknown`・`in`・`out`）に書き、未ログインと分かっている場合だけ案内を出す。
+
+`src/v3/api.ts` の `latestPool`・`latestPulls` は、最後に受け取った公開の在庫と抽選履歴を返す。表示だけに使い、裏で新しい値を読む。抽選の記録と送信前の確認には使わない。所有コインと残高はウォレットごとに読み、この経路には入れない。抽選の完了時に破棄する。
+
+`bun e2e/measure-navigation.ts <URL> <名前>` は、押してから選択表示、最初の画面、全体の描画までを段階別に測る。`--wallet` は署名できないテスト用ウォレット、`--cdp` はログイン済みの Chrome を使う。
 
 ## 設定とデータ
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
 V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
+
+テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
+
+- 配信: バージョンをアップロードする前に `bun run db:prepare --remote` を成功させる（[段階配信](DEPLOYMENT.md)の最初の手順）。準備が失敗したら配信に進まない。公開中の Worker はそのまま動く。
+- 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
+- 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
+- 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
+
+列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。
 
 V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
 

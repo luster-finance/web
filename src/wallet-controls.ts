@@ -1,12 +1,20 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
-import { mountPrivy } from "./privy"
+import { startPage } from "./idle"
+import { noPress } from "./menu-press"
+import { mountPrivy, onSession } from "./privy"
 import type { PageId } from "./routes"
 import { h } from "./ui"
+import { warmIndex } from "./v3/api"
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
+  const stopSession = onSession(({ ready, authenticated }) => {
+    document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+  })
+  warmIndex()
   const toggle = document.getElementById("menu-toggle")
   const closeMenu = () => toggle?.setAttribute("aria-expanded", "false")
   if (toggle)
@@ -54,13 +62,23 @@ export function mountShellControls() {
   const lifetime = new AbortController()
   if (account && mobileSlot) mountAccountMenu(account, mobileSlot, lifetime.signal)
   return () => {
+    stopSession()
     lifetime.abort()
     document.removeEventListener("click", requestDraw)
     document.removeEventListener("keydown", dismiss)
   }
 }
 
-export function mountWalletControls(page: PageId | null) {
+// After the page's next frame. A module reads layout as it starts; once the frame has laid the new page out,
+// those reads cost nothing, where before it they would lay the whole page out and hold the frame back.
+const painted = () =>
+  document.visibilityState === "hidden"
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+
+/** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
+ * loaded page is already on screen. */
+export function mountWalletControls(page: PageId | null, committed = false) {
   const load =
     page === "gacha"
       ? import("./edition/market")
@@ -78,10 +96,18 @@ export function mountWalletControls(page: PageId | null) {
   }
   const settled = () => window.removeEventListener("beforeunload", beforeUnload)
   if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
+  else startPage()
   load
     ?.then((m) => {
       settled()
-      if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+      if (lifetime.signal.aborted) return
+      startPage()
+      // A press made while the module waits for the frame is pending too, so the press check comes last.
+      return (committed ? painted() : Promise.resolve())
+        .then(() => noPress(lifetime.signal))
+        .then(() => {
+          if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+        })
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return

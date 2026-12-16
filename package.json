@@ -14,6 +14,7 @@
     "build:analytics-frame": "bun scripts/build-analytics-frame.ts",
     "start": "vite preview",
     "deploy": "bun scripts/stage-deploy.ts",
+    "db:prepare": "bun scripts/prepare-index.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --type-aware --deny-warnings . && bun scripts/check-source.ts",

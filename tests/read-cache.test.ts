@@ -35,3 +35,25 @@ test("retries rejection and keeps an invalidated late read out of the next scope
   expect(await afterSignIn).toBe(2)
   expect(await cache.read("same account", async () => 3)).toBe(2)
 })
+
+test("keeps the last answer for display until the cache is cleared", async () => {
+  let now = 0
+  const cache = new ReadCache<number>(10, () => now, true)
+  expect(cache.latest("pool")).toBeUndefined()
+  await cache.read("pool", async () => 1)
+  now = 100
+  const pending = Promise.withResolvers<number>()
+  const next = cache.read("pool", () => pending.promise)
+  expect(cache.latest("pool")).toBe(1)
+  cache.clear()
+  expect(cache.latest("pool")).toBeUndefined()
+  pending.resolve(2)
+  await next
+  expect(cache.latest("pool")).toBeUndefined()
+})
+
+test("keeps no answers unless asked to", async () => {
+  const cache = new ReadCache<number>(10)
+  await cache.read("coin 1", async () => 1)
+  expect(cache.latest("coin 1")).toBeUndefined()
+})

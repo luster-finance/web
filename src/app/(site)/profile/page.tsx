@@ -8,7 +8,7 @@ export async function generateMetadata() {
 export default async function Page() {
   return (
     <Screen path="/profile">
-      <ProfilePage />
+      <ProfilePage display={await requestDisplay()} />
     </Screen>
   )
 }

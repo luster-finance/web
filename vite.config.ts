@@ -6,6 +6,7 @@ import vinext from "vinext"
 import { defineConfig } from "vite"
 
 import { clientErrorMaps } from "./scripts/client-error-build.ts"
+import { localIndex } from "./scripts/local-index.ts"
 import { vinextRouteCommit } from "./scripts/vinext-route-commit.ts"
 
 const release = randomUUID()
@@ -46,6 +47,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
+    localIndex(),
     clientErrorMaps(release),
     vinextRouteCommit(),
     vinext({ react: { compiler: true } }),

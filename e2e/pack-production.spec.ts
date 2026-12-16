@@ -142,9 +142,22 @@ test("production ignores review selectors and opens only the verified receipt re
     },
   ])
   await page.setExtraHTTPHeaders({ "x-luster-review": "pack-grail", "x-luster-result": "55" })
+  let left = 100
+  let answer = Promise.resolve()
+  await page.route("**/api/v3/inventory?*", async (route) => {
+    await answer
+    const availableSerials = Array.from({ length: left }, (_, index) => index + 1)
+    await route.fulfill({
+      json: {
+        index: { indexedAt: 1, pool: { pending: 0, availableSerials } },
+        counts: { inEscrow: left },
+      },
+    })
+  })
   await page.goto(
     "/?signer=injected&review=pack-measure&preview=reveal&tier=grail&serial=55&lang=en",
   )
+  await expect(page.locator("#m-left")).toHaveText("100/100")
   const opening = page.getByRole("dialog", { name: "Open your pack" })
   const result = page.getByRole("region", { name: "Draw result" })
   try {
@@ -161,6 +174,8 @@ test("production ignores review selectors and opens only the verified receipt re
   } finally {
     held.resolve()
   }
+  const indexed = Promise.withResolvers<void>()
+  answer = indexed.promise
   await expect(result).toHaveAttribute("data-tier", "rare")
   await expect(result.getByRole("img")).toHaveAttribute("src", /\/laureate\.webp$/)
   await expect(result.getByRole("heading")).toBeFocused()
@@ -172,6 +187,17 @@ test("production ignores review selectors and opens only the verified receipt re
   )
   expect(methods.filter((method) => /sign|send/i.test(method))).toEqual([])
   expect(signAttempts).toBe(0)
+
+  // The confirmed draw took a coin, so no page may show the count from before it.
+  await page.keyboard.press("Escape")
+  await expect(result).toBeHidden()
+  await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+  await expect(page).toHaveURL(/\/market\?/)
+  await expect(page.locator('.market-catalog button[data-filter="pool"]')).toBeEnabled()
+  await expect(page.locator("#market-left")).toHaveText("—")
+  left = 99
+  indexed.resolve()
+  await expect(page.locator("#market-left")).toHaveText("99 of 100 coins left")
 })
 
 for (const action of ["Approve", "Cancel"]) {

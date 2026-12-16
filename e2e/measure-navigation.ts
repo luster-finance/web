@@ -273,7 +273,7 @@ async function press(page: Page, to: Path, condition: string, visit: Row["visit"
         condition,
         to,
         visit,
-        signedIn: !!document.querySelector(".account .dot-ok"),
+        signedIn: !!document.querySelector(".account-trigger"),
         rsc: rsc.length,
         marks: {
           rscStart: since(own?.startTime),
@@ -302,10 +302,10 @@ async function open(page: Page, condition: (typeof conditions)[number]) {
   await page.goto(origin + "/?lang=ja" + (values.wallet ? "&signer=injected" : ""), {
     waitUntil: "load",
   })
-  await page.locator(".account .sign-in, .account .dot-ok").first().waitFor()
+  await page.locator(".account .sign-in, .account-trigger").first().waitFor()
   if (values.wallet) {
     await page.locator(".account .sign-in").click()
-    await page.locator(".account .dot-ok").waitFor()
+    await page.locator(".account-trigger").waitFor()
   }
   await throttle(page, condition.rtt, condition.cpu)
   // Long enough for a warm-up to finish on the slowest condition; the cold press has its own E2E.

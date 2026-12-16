@@ -1,0 +1,16 @@
+
+Running 12 tests using 1 worker
+
+[1/12] [desktop-chromium] › e2e/navigation.spec.ts:56:3 › a press before the warm-up shows /profile at once and keeps every position
+[2/12] [desktop-chromium] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+[3/12] [desktop-chromium] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+[4/12] [desktop-chromium] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+[5/12] [desktop-chromium] › e2e/navigation.spec.ts:435:1 › a page's module waits for a press made in the frame after its page committed
+[6/12] [desktop-chromium] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame
+[7/12] [mobile-webkit] › e2e/navigation.spec.ts:56:3 › a press before the warm-up shows /profile at once and keeps every position
+[8/12] [mobile-webkit] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+[9/12] [mobile-webkit] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+[10/12] [mobile-webkit] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+[11/12] [mobile-webkit] › e2e/navigation.spec.ts:435:1 › a page's module waits for a press made in the frame after its page committed
+[12/12] [mobile-webkit] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame
+  12 passed (19.4s)

@@ -1,0 +1,82 @@
+[1/10] [desktop-chromium] › e2e/navigation.spec.ts:162:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet
+  1) [desktop-chromium] › e2e/navigation.spec.ts:162:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet 
+    Error: expect(received).toHaveLength(expected)
+    Expected length: 1
+    Received length: 0
+    Received array:  []
+    test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-desktop-chromium/test-failed-1.png
+[2/10] [desktop-chromium] › e2e/navigation.spec.ts:201:1 › before the warm-up, Market's chips look as they do once the page settles
+  2) [desktop-chromium] › e2e/navigation.spec.ts:201:1 › before the warm-up, Market's chips look as they do once the page settles 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 3
+    + Received  + 3
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+    test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-desktop-chromium/test-failed-1.png
+[3/10] [desktop-chromium] › e2e/navigation.spec.ts:256:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+  3) [desktop-chromium] › e2e/navigation.spec.ts:256:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 3
+    + Received  + 9
+    -     "text": "0000…0000 · 0.0000 SOL",
+    +     "text": "Not signed in
+    + Sign in with email or a Solana wallet.
+    + Sign in",
+    -       393.2,
+    +       199,
+    -     "text": "",
+    +     "text": "Sign in to see your coins
+    + Sign in",
+    test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-desktop-chromium/test-failed-1.png
+[4/10] [desktop-chromium] › e2e/navigation.spec.ts:277:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+  4) [desktop-chromium] › e2e/navigation.spec.ts:277:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes 
+    Error: expect(locator).toBeVisible() failed
+    Expected: visible
+    Error: element(s) not found
+      - Expect "toBeVisible" locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img') with timeout 30000ms
+      - waiting for locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img')
+    test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-desktop-chromium/test-failed-1.png
+[5/10] [desktop-chromium] › e2e/navigation.spec.ts:300:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+  5) [desktop-chromium] › e2e/navigation.spec.ts:300:1 › before the warm-up, Profile does not claim signed out while the session is unknown 
+    Error: expect(locator).toBeVisible() failed
+    Expected: visible
+    Error: element(s) not found
+      - Expect "toBeVisible" locator('[data-route-skeleton] #p-coins li .prize .prize-img').first() with timeout 30000ms
+      - waiting for locator('[data-route-skeleton] #p-coins li .prize .prize-img').first()
+    test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-desktop-chromium/test-failed-1.png
+[6/10] [mobile-webkit] › e2e/navigation.spec.ts:162:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet
+  6) [mobile-webkit] › e2e/navigation.spec.ts:162:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet 
+    Error: expect(received).toHaveLength(expected)
+    Expected length: 1
+    Received length: 0
+    Received array:  []
+    test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-mobile-webkit/test-failed-1.png
+[7/10] [mobile-webkit] › e2e/navigation.spec.ts:201:1 › before the warm-up, Market's chips look as they do once the page settles
+  7) [mobile-webkit] › e2e/navigation.spec.ts:201:1 › before the warm-up, Market's chips look as they do once the page settles 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 3
+    + Received  + 3
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+    test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-mobile-webkit/test-failed-1.png
+[8/10] [mobile-webkit] › e2e/navigation.spec.ts:256:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+  8) [mobile-webkit] › e2e/navigation.spec.ts:256:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 3
+    + Received  + 9
+    -     "text": "0000…0000 · 0.0000 SOL",
+    +     "text": "Not signed in
+    + Sign in with email or a Solana wallet.
+    + Sign in",
+    -       479.6,
+    +       199,
+
+[exited with code 0]

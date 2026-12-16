@@ -1,0 +1,60 @@
+{
+ "base": "https://09e38352-luster-web-pr-preview.yamadaasuma.workers.dev",
+ "engine": "webkit",
+ "width": 390,
+ "steps": [
+  {
+   "label": "open Market",
+   "url": "/market?lang=ja",
+   "h1": "マーケット",
+   "current": "/market",
+   "body": "マーケット Luster Coin Pack 残り99/100枚 今すぐ引く すべて ガチャ内 抽選済み GRAIL Arethe Dolphin Nymph ",
+   "chars": 4167
+  },
+  {
+   "label": "menu → Profile",
+   "url": "/profile?lang=ja",
+   "h1": "マイページ",
+   "current": "/profile",
+   "body": "マイページ 未ログイン メールまたは Solana ウォレットでログインしてください。 ログイン コイン 抽選履歴 ログインすると、自分のコインが表示さ",
+   "chars": 89
+  },
+  {
+   "label": "menu → Gacha",
+   "url": "/?lang=ja",
+   "h1": "Luster Coin Pack",
+   "current": "/",
+   "body": "Luster Coin Pack 1回あたり 通常価格 ￥500, 現在 ￥0 ￥500 ￥0 残り — EV期待値 — 今すぐ引く ———— 景品一覧 すべて",
+   "chars": 3258
+  },
+  {
+   "label": "menu → Market",
+   "url": "/market?lang=ja",
+   "h1": "マーケット",
+   "current": "/market",
+   "body": "マーケット Luster Coin Pack — 今すぐ引く すべて ガチャ内 抽選済み GRAIL Arethe Dolphin Nymph — GRAIL ",
+   "chars": 2869
+  },
+  {
+   "label": "coin detail",
+   "url": "/coins/51?lang=ja",
+   "h1": "Arethe Dolphin Nymph",
+   "current": "/market",
+   "body": "← マーケット Grail Arethe Dolphin Nymph 銀 デカドラクマ ￥2,000 ガチャの参考価格（デモ） Luster Coin",
+   "chars": 91
+  },
+  {
+   "label": "back",
+   "url": "/market?lang=ja",
+   "h1": "マーケット",
+   "current": "/market",
+   "body": "マーケット Luster Coin Pack — 今すぐ引く すべて ガチャ内 抽選済み GRAIL Arethe Dolphin Nymph — GRAIL ",
+   "chars": 2869
+  }
+ ],
+ "documentsAfterOpen": 0,
+ "origins": {
+  "https://09e38352-luster-web-pr-preview.yamadaasuma.workers.dev": 58
+ },
+ "consoleErrors": []
+}

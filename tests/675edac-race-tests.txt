@@ -1,0 +1,105 @@
+
+Running 4 tests using 1 worker
+
+[1/4] [desktop-chromium] › e2e/navigation.spec.ts:435:1 › a page's module waits for a press made in the frame after its page committed
+[2/4] [desktop-chromium] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame
+  1) [desktop-chromium] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "frame"
+    Received: "history"
+
+      514 |   await expect(page).toHaveURL("/profile?lang=en")
+      515 |   const marks = await page.evaluate(() => (window as unknown as { marks: string[] }).marks)
+    > 516 |   expect(marks[0]).toBe("frame")
+          |                    ^
+      517 |   expect(marks).toContain("history")
+      518 | })
+      519 |
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/e2e/navigation.spec.ts:516:20
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[3/4] [mobile-webkit] › e2e/navigation.spec.ts:435:1 › a page's module waits for a press made in the frame after its page committed
+  2) [mobile-webkit] › e2e/navigation.spec.ts:435:1 › a page's module waits for a press made in the frame after its page committed 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: false
+    Received: true
+
+      471 |   await expect(page.locator('[data-route-skeleton="/market"]')).toBeAttached()
+      472 |   await page.waitForTimeout(500)
+    > 473 |   expect(await bound()).toBe(false)
+          |                         ^
+      474 |   // Taking Market back leaves Gacha, which now gets its controls.
+      475 |   await press(page, "/", isMobile)
+      476 |   await expect(page.locator("[data-route-skeleton]")).not.toBeAttached()
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/e2e/navigation.spec.ts:473:25
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-a-page-s-module-8b395-me-after-its-page-committed-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-a-page-s-module-8b395-me-after-its-page-committed-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-a-page-s-module-8b395-me-after-its-page-committed-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-a-page-s-module-8b395-me-after-its-page-committed-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[4/4] [mobile-webkit] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame
+  3) [mobile-webkit] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "frame"
+    Received: "history"
+
+      514 |   await expect(page).toHaveURL("/profile?lang=en")
+      515 |   const marks = await page.evaluate(() => (window as unknown as { marks: string[] }).marks)
+    > 516 |   expect(marks[0]).toBe("frame")
+          |                    ^
+      517 |   expect(marks).toContain("history")
+      518 | })
+      519 |
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/e2e/navigation.spec.ts:516:20
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-a-first-press-t-2c4b6--the-router-after-its-frame-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  3 failed
+    [desktop-chromium] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame 
+    [mobile-webkit] › e2e/navigation.spec.ts:435:1 › a page's module waits for a press made in the frame after its page committed 
+    [mobile-webkit] › e2e/navigation.spec.ts:481:1 › a first press taken back before its frame leaves the next press to start the router after its frame 
+  1 passed (7.1s)

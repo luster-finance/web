@@ -1,0 +1,503 @@
+
+Running 10 tests using 1 worker
+
+[1/10] [desktop-chromium] › e2e/navigation.spec.ts:146:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet
+  1) [desktop-chromium] › e2e/navigation.spec.ts:146:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet 
+
+    Error: expect(received).toHaveLength(expected)
+
+    Expected length: 1
+    Received length: 0
+    Received array:  []
+
+      160 |   await expect.poll(() => firstFrame(page)).toBeDefined()
+      161 |   const opening = await looks(page, button)
+    > 162 |   expect(opening).toHaveLength(1)
+          |                   ^
+      163 |   expect(await page.locator(button).getAttribute("aria-disabled")).toBe("true")
+      164 |   // A press on it before the page arrives starts no sign-in or draw, now or once the page settles.
+      165 |   const { x, y, width, height } = (await page.locator(button).boundingBox())!
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:162:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[2/10] [desktop-chromium] › e2e/navigation.spec.ts:185:1 › before the warm-up, Market's chips look as they do once the page settles
+  2) [desktop-chromium] › e2e/navigation.spec.ts:185:1 › before the warm-up, Market's chips look as they do once the page settles 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 3
+
+    @@ -9,11 +9,11 @@
+          "colors": Array [
+            "rgb(22, 20, 15)",
+            "rgb(255, 255, 255)",
+            "rgb(22, 20, 15)",
+          ],
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+          "pressed": "true",
+          "text": "ALL COINS",
+        },
+        Object {
+          "box": Array [
+    @@ -25,11 +25,11 @@
+          "colors": Array [
+            "rgb(255, 255, 255)",
+            "rgb(22, 20, 15)",
+            "rgb(227, 223, 212)",
+          ],
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+          "pressed": "false",
+          "text": "IN GACHA",
+        },
+        Object {
+          "box": Array [
+    @@ -41,10 +41,10 @@
+          "colors": Array [
+            "rgb(255, 255, 255)",
+            "rgb(22, 20, 15)",
+            "rgb(227, 223, 212)",
+          ],
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+          "pressed": "false",
+          "text": "DRAWN",
+        },
+      ]
+
+      205 |   await expect(page.locator(chips).first()).not.toHaveAttribute("aria-disabled")
+      206 |   const settled = await looks(page, chips)
+    > 207 |   expect(settled).toEqual(opening)
+          |                   ^
+      208 |   expect(await firstFrame(page)).toEqual(settled)
+      209 | })
+      210 |
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:207:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[3/10] [desktop-chromium] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+  3) [desktop-chromium] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 9
+
+    @@ -11,24 +11,30 @@
+            "rgb(22, 20, 15)",
+            "rgb(227, 223, 212)",
+          ],
+          "opacity": 1,
+          "pressed": null,
+    -     "text": "0000…0000 · 0.0000 SOL",
+    +     "text": "Not signed in
+    +
+    + Sign in with email or a Solana wallet.
+    +
+    + Sign in",
+        },
+        Object {
+          "box": Array [
+            120,
+            327,
+            1200,
+    -       393.2,
+    +       199,
+          ],
+          "colors": Array [
+            "rgba(0, 0, 0, 0)",
+            "rgb(22, 20, 15)",
+            "rgb(22, 20, 15)",
+          ],
+          "opacity": 1,
+          "pressed": null,
+    -     "text": "",
+    +     "text": "Sign in to see your coins
+    +
+    + Sign in",
+        },
+      ]
+
+      254 |   await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+      255 |   await expect(page.locator("#p-coins button")).not.toHaveAttribute("aria-disabled")
+    > 256 |   expect(await looks(page, "#content #p-wallet, #content #p-coins")).toEqual(opening)
+          |                                                                      ^
+      257 |   await page.waitForTimeout(2600)
+      258 |   const frames = await profileFrames(page)
+      259 |   expect([...new Set(frames)]).toEqual(["Not signed in / Sign in to see your coins\n\nSign in"])
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:256:70
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[4/10] [desktop-chromium] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+  4) [desktop-chromium] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img')
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img') with timeout 30000ms
+      - waiting for locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img')
+
+
+      281 |   await expect.poll(async () => (await profileFrames(page)).length).toBeGreaterThan(2)
+      282 |   const card = page.locator("[data-route-skeleton] #p-coins li").first()
+    > 283 |   await expect(card.locator(".prize .prize-img")).toBeVisible()
+          |                                                   ^
+      284 |   await expect(card.locator(".prize .tier-label .sk")).toBeVisible()
+      285 |   await expect(card.locator(".prize .prize-name .sk")).toBeVisible()
+      286 |   await expect(card.locator(".prize .prize-row .sk")).toBeVisible()
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:283:51
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[5/10] [desktop-chromium] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+  5) [desktop-chromium] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('[data-route-skeleton] #p-coins li .prize .prize-img').first()
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('[data-route-skeleton] #p-coins li .prize .prize-img').first() with timeout 30000ms
+      - waiting for locator('[data-route-skeleton] #p-coins li .prize .prize-img').first()
+
+
+      319 |   await expect(
+      320 |     page.locator("[data-route-skeleton] #p-coins li .prize .prize-img").first(),
+    > 321 |   ).toBeVisible()
+          |     ^
+      322 |   expect((await profileFrames(page)).join()).not.toContain("Sign in")
+      323 |   release()
+      324 |   await expect(page).toHaveURL("/profile?lang=en")
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:321:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[6/10] [mobile-webkit] › e2e/navigation.spec.ts:146:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet
+  6) [mobile-webkit] › e2e/navigation.spec.ts:146:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet 
+
+    Error: expect(received).toHaveLength(expected)
+
+    Expected length: 1
+    Received length: 0
+    Received array:  []
+
+      160 |   await expect.poll(() => firstFrame(page)).toBeDefined()
+      161 |   const opening = await looks(page, button)
+    > 162 |   expect(opening).toHaveLength(1)
+          |                   ^
+      163 |   expect(await page.locator(button).getAttribute("aria-disabled")).toBe("true")
+      164 |   // A press on it before the page arrives starts no sign-in or draw, now or once the page settles.
+      165 |   const { x, y, width, height } = (await page.locator(button).boundingBox())!
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:162:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-85ee0-on-which-starts-nothing-yet-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[7/10] [mobile-webkit] › e2e/navigation.spec.ts:185:1 › before the warm-up, Market's chips look as they do once the page settles
+  7) [mobile-webkit] › e2e/navigation.spec.ts:185:1 › before the warm-up, Market's chips look as they do once the page settles 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 3
+
+    @@ -9,11 +9,11 @@
+          "colors": Array [
+            "rgb(22, 20, 15)",
+            "rgb(255, 255, 255)",
+            "rgb(22, 20, 15)",
+          ],
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+          "pressed": "true",
+          "text": "ALL COINS",
+        },
+        Object {
+          "box": Array [
+    @@ -25,11 +25,11 @@
+          "colors": Array [
+            "rgb(255, 255, 255)",
+            "rgb(22, 20, 15)",
+            "rgb(227, 223, 212)",
+          ],
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+          "pressed": "false",
+          "text": "IN GACHA",
+        },
+        Object {
+          "box": Array [
+    @@ -41,10 +41,10 @@
+          "colors": Array [
+            "rgb(255, 255, 255)",
+            "rgb(22, 20, 15)",
+            "rgb(227, 223, 212)",
+          ],
+    -     "opacity": 0.55,
+    +     "opacity": 1,
+          "pressed": "false",
+          "text": "DRAWN",
+        },
+      ]
+
+      205 |   await expect(page.locator(chips).first()).not.toHaveAttribute("aria-disabled")
+      206 |   const settled = await looks(page, chips)
+    > 207 |   expect(settled).toEqual(opening)
+          |                   ^
+      208 |   expect(await firstFrame(page)).toEqual(settled)
+      209 | })
+      210 |
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:207:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-0075e-ey-do-once-the-page-settles-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[8/10] [mobile-webkit] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+  8) [mobile-webkit] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 9
+
+    @@ -11,24 +11,30 @@
+            "rgb(22, 20, 15)",
+            "rgb(227, 223, 212)",
+          ],
+          "opacity": 1,
+          "pressed": null,
+    -     "text": "0000…0000 · 0.0000 SOL",
+    +     "text": "Not signed in
+    +
+    + Sign in with email or a Solana wallet.
+    +
+    + Sign in",
+        },
+        Object {
+          "box": Array [
+            16,
+            393,
+            358,
+    -       479.6,
+    +       199,
+          ],
+          "colors": Array [
+            "rgba(0, 0, 0, 0)",
+            "rgb(22, 20, 15)",
+            "rgb(22, 20, 15)",
+          ],
+          "opacity": 1,
+          "pressed": null,
+    -     "text": "",
+    +     "text": "Sign in to see your coins
+    +
+    + Sign in",
+        },
+      ]
+
+      254 |   await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+      255 |   await expect(page.locator("#p-coins button")).not.toHaveAttribute("aria-disabled")
+    > 256 |   expect(await looks(page, "#content #p-wallet, #content #p-coins")).toEqual(opening)
+          |                                                                      ^
+      257 |   await page.waitForTimeout(2600)
+      258 |   const frames = await profileFrames(page)
+      259 |   expect([...new Set(frames)]).toEqual(["Not signed in / Sign in to see your coins\n\nSign in"])
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:256:70
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-3a415--notes-from-the-first-frame-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[9/10] [mobile-webkit] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+  9) [mobile-webkit] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img')
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img') with timeout 30000ms
+      - waiting for locator('[data-route-skeleton] #p-coins li').first().locator('.prize .prize-img')
+
+
+      281 |   await expect.poll(async () => (await profileFrames(page)).length).toBeGreaterThan(2)
+      282 |   const card = page.locator("[data-route-skeleton] #p-coins li").first()
+    > 283 |   await expect(card.locator(".prize .prize-img")).toBeVisible()
+          |                                                   ^
+      284 |   await expect(card.locator(".prize .tier-label .sk")).toBeVisible()
+      285 |   await expect(card.locator(".prize .prize-name .sk")).toBeVisible()
+      286 |   await expect(card.locator(".prize .prize-row .sk")).toBeVisible()
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:283:51
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-a7603-olders-and-no-sign-in-notes-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[10/10] [mobile-webkit] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+  10) [mobile-webkit] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: page.goto: Test timeout of 120000ms exceeded.
+    Call log:
+      - navigating to "http://127.0.0.1:5192/?lang=en", waiting until "load"
+
+
+      312 |   await page.route("**" + sdk, () => {})
+      313 |   const release = await holdPayloads(page)
+    > 314 |   await page.goto("/?lang=en")
+          |              ^
+      315 |   await expect(page.locator(".account .sk-pill")).toBeVisible()
+      316 |   await watchProfile(page)
+      317 |   await press(page, "/profile", isMobile)
+        at /Users/asumayamada/orca/workspaces/web/lus-115-view-transitions/.local/e91/e2e/navigation.spec.ts:314:14
+
+    Error Context: test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-mobile-webkit/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/navigation-before-the-warm-160d6-hile-the-session-is-unknown-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  10 failed
+    [desktop-chromium] › e2e/navigation.spec.ts:146:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet 
+    [desktop-chromium] › e2e/navigation.spec.ts:185:1 › before the warm-up, Market's chips look as they do once the page settles 
+    [desktop-chromium] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame 
+    [desktop-chromium] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes 
+    [desktop-chromium] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown 
+    [mobile-webkit] › e2e/navigation.spec.ts:146:1 › before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet 
+    [mobile-webkit] › e2e/navigation.spec.ts:185:1 › before the warm-up, Market's chips look as they do once the page settles 
+    [mobile-webkit] › e2e/navigation.spec.ts:240:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame 
+    [mobile-webkit] › e2e/navigation.spec.ts:262:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes 
+    [mobile-webkit] › e2e/navigation.spec.ts:305:1 › before the warm-up, Profile does not claim signed out while the session is unknown 

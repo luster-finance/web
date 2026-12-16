@@ -1,0 +1,23 @@
+== test:e2e
+[76/139] [desktop-chromium] › e2e/preferences.spec.ts:399:3 › inventory before the first successful index run › a failed scheduled read reports an exception and leaves the index uninitialized
+[desktop-chromium] › e2e/preferences.spec.ts:399:3 › inventory before the first successful index run › a failed scheduled read reports an exception and leaves the index uninitialized
+[77/139] [desktop-chromium] › e2e/preferences.spec.ts:412:3 › inventory before the first successful index run › the built Worker reaches the authenticated RPC and preserves its failed read
+[desktop-chromium] › e2e/preferences.spec.ts:412:3 › inventory before the first successful index run › the built Worker reaches the authenticated RPC and preserves its failed read
+[87/139] [desktop-chromium] › e2e/routes.spec.ts:321:1 › coin detail sheet keeps its geometry through ownership and a failed image
+[101/139] [desktop-chromium] › e2e/routes.spec.ts:864:3 › a failed reservation reports sold out without submitting again
+[102/139] [desktop-chromium] › e2e/routes.spec.ts:864:3 › a failed reservation reports insufficient funds without submitting again
+  21 skipped
+  118 passed (3.3m)
+== page-module webkit
+[2/3] [mobile-webkit] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+  3 passed (4.4s)
+== sort-filter
+  5 skipped
+  40 passed (1.1m)
+== wallet-shell navigation
+[18/50] [desktop-chromium] › e2e/wallet-shell.spec.ts:15:1 › a failed sign-in gives one localized error and supports a new attempt
+[43/50] [mobile-webkit] › e2e/wallet-shell.spec.ts:15:1 › a failed sign-in gives one localized error and supports a new attempt
+  1 skipped
+  49 passed (1.2m)
+== pack-production webkit
+  5 passed (13.6s)

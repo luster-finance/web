@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Page } from "@playwright/test"
+import type { Manifest } from "vite"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
@@ -140,6 +143,62 @@ test("a missing page warms the menu too, although it has no page module", async 
   await expect(page).toHaveURL((url) => url.pathname === "/market")
   expect((await view(page)).h1).toEqual([h1["/market"]])
   expect(payloads).toBe(3)
+})
+
+test("a page module that arrives during a press waits, and runs if the press is taken back", async ({
+  page,
+  isMobile,
+}) => {
+  const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
+  const file = "/" + manifest["src/edition/market.ts"]!.file
+  const module = Promise.withResolvers<void>()
+  await page.route(
+    "**" + file,
+    async (route) => {
+      await module.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const release = await holdPayloads(page)
+  await Promise.all([
+    page.waitForRequest((request) => new URL(request.url()).pathname === file),
+    page.goto("/?lang=en", { waitUntil: "domcontentloaded" }),
+  ])
+  const bound = () =>
+    page.evaluate(() => !!document.querySelector<HTMLButtonElement>("#draw-bar button")?.onclick)
+  await press(page, "/market", isMobile)
+  await expect(page.locator("[data-route-skeleton]")).toBeAttached()
+  const cards = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("[data-route-skeleton] .prize")].slice(0, 6).map((card) => {
+        const { height } = card.getBoundingClientRect()
+        return [card.querySelector(".prize-left")?.textContent, Math.round(height * 10) / 10]
+      }),
+    )
+  const drawn = await cards()
+  expect(drawn).toHaveLength(6)
+
+  // Gacha's module arrives behind Market's opening screen. It must not bind to those cards.
+  const arrived = page.waitForResponse((response) => new URL(response.url()).pathname === file)
+  module.resolve()
+  await (await arrived).finished()
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  expect(await cards()).toEqual(drawn)
+  expect(await bound()).toBe(false)
+
+  // Taking the press back keeps Gacha, which now gets its controls.
+  await press(page, "/", isMobile)
+  await expect(page.locator("[data-route-skeleton]")).not.toBeAttached()
+  await expect.poll(bound).toBe(true)
+  expect((await view(page)).h1).toEqual([h1["/"]])
+
+  await press(page, "/market", isMobile)
+  release()
+  await expect(page).toHaveURL("/market?lang=en")
+  expect((await view(page)).h1).toEqual([h1["/market"]])
 })
 
 test("Back returns to the position the visitor left, also after a press is taken back", async ({

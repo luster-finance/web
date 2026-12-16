@@ -1,5 +1,5 @@
 {
- "base": "https://09e38352-luster-web-pr-preview.yamadaasuma.workers.dev",
+ "base": "https://c1fe7332-luster-web-pr-preview.yamadaasuma.workers.dev",
  "engine": "webkit",
  "width": 390,
  "steps": [
@@ -54,7 +54,7 @@
  ],
  "documentsAfterOpen": 0,
  "origins": {
-  "https://09e38352-luster-web-pr-preview.yamadaasuma.workers.dev": 58
+  "https://c1fe7332-luster-web-pr-preview.yamadaasuma.workers.dev": 56
  },
  "consoleErrors": []
 }

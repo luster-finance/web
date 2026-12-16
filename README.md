@@ -1,6 +1,6 @@
-# LUS-117 の証跡（head `0df7f50`）
+# LUS-117 の証跡（head `173cd5d`）
 
-固定プレビュー: https://09e38352-luster-web-pr-preview.yamadaasuma.workers.dev （`/__pr-preview` の sha が `0df7f50`、version `09e38352`）。比較の基準は e91ddc2 の固定プレビュー https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev です。
+固定プレビュー: https://c1fe7332-luster-web-pr-preview.yamadaasuma.workers.dev （`/__pr-preview` の sha が `173cd5d`、version `c1fe7332`）。0df7f50 以降はテストだけの変更で、画像と PM の手順の2回は同じアプリの 0df7f50 の固定プレビュー（https://09e38352-luster-web-pr-preview.yamadaasuma.workers.dev）で撮りました。比較の基準は e91ddc2 の固定プレビュー https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev です。
 
 ## 先読み前の最初の画面（item 488 e7920 の3点）
 
@@ -28,7 +28,7 @@ PM の run-code（`measure-pm.js`）の採時をそのまま使い、bases だ�
 | 公開版（testnet） | 参考 | rtt150_cpu4 | **242/284** | 246/270 | 260/317 | 213/231 | RSC 30・Privy 0・再読込 0・CLS 0・エラー 0 |
 | 公開版（testnet） | 参考 | rtt400_cpu4 | **493/519** | 495/516 | 497/548 | 464/480 | RSC 30・Privy 0・再読込 0・CLS 0・エラー 0 |
 
-同じ方法で 675edac と c5719e0 も測りました（[pm/](pm/)）。675edac は RTT150 31/44・30/34、RTT400 28/34・29/47。c5719e0 は RTT150 30/57・30/48・27/47、RTT400 29/47・30/37・25/36 です。c5719e0 の 57 を記録した回は、同じセッションの e91ddc2 も p95 120 で、ほかの回（76）より遅い時間帯でした。e91ddc2 を最初に測ったセッションは 59/76・60/80 です。
+173cd5d の固定プレビューでも1回測り、RTT150 27/39、RTT400 28/39 でした（遷移中の RSC・Privy・再読込・CLS・エラーは 0）。同じ方法で 675edac と c5719e0 も測りました（[pm/](pm/)）。675edac は RTT150 31/44・30/34、RTT400 28/34・29/47。c5719e0 は RTT150 30/57・30/48・27/47、RTT400 29/47・30/37・25/36 です。c5719e0 の 57 を記録した回は、同じセッションの e91ddc2 も p95 120 で、ほかの回（76）より遅い時間帯でした。e91ddc2 を最初に測ったセッションは 59/76・60/80 です。
 
 ## 製品ビルドの計測（`e2e/measure-navigation.ts`）
 
@@ -72,7 +72,7 @@ e91ddc2 では、確定のコミットが新しい画面全体（カード100枚
 
 `scripts/probe.ts`・`trace.ts`・`trace2.ts`・`first.ts` が各段階の採時とトレースです。
 
-## 実ブラウザでの主要導線（固定プレビュー）
+## 実ブラウザでの主要導線（173cd5d の固定プレビュー）
 
 Market → Profile → Gacha → Market → コイン詳細 → 戻る（`scripts/journey.ts`、[journey-chromium-1440.json](journey-chromium-1440.json)・[journey-webkit-390.json](journey-webkit-390.json)）。各段階で見出しと選択中のタブが一致、文書の再読込 0、通信先は固定プレビューのオリジンだけ、console のエラー 0 でした（PC1440 Chromium と SP390 WebKit）。
 

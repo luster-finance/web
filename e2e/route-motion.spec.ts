@@ -443,6 +443,30 @@ for (const native of [false, true])
     else expectFade(again.frames, h1["/market"])
   })
 
+test("Back during a coin's motion after a language change still shows the list at once", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/market?lang=en")
+  // The language switch replaces the history entry without the router's state, so Back cannot restore a snapshot
+  // and the router plans the page a second time.
+  if (isMobile) await page.locator("#menu-toggle").tap()
+  await page.locator(".pref-trigger").click()
+  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL("/market?lang=ja")
+  await page.waitForTimeout(400)
+  const list = (await page.locator("#content h1").first().textContent())!
+  const back = await record(page, async () => {
+    await page.locator(".market-catalog .prize").first().click()
+    await whileMoving(page, "back", "/coins/")
+    await page.waitForURL("**/market?lang=ja")
+  })
+  const returned = back.frames.map(({ heads }) => heads[0] !== list).lastIndexOf(true) + 1
+  expect(back.frames.length - returned).toBeGreaterThan(3)
+  expectStill(back.frames.slice(returned))
+})
+
 test.describe("no motion", () => {
   test("with reduced motion, menus and coins change at once", async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })

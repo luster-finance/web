@@ -143,12 +143,9 @@ export function stopRouteMotion() {
   active?.skipTransition()
 }
 
-/** Whether the page about to commit belongs to an action that cut a motion short. Reading it clears it. */
-export function takeInterruption() {
-  const was = interrupted
-  interrupted = false
-  return was
-}
+/** Whether the latest action cut a motion short. It holds until the next action, however often the router plans
+ * that action's page (a Back whose snapshot cannot be restored is planned twice). */
+export const cutShort = () => interrupted
 
 /** Records the motion for the page the router is about to commit at `path`. */
 export function planRouteMotion(path: string, motion: RouteMotion) {

@@ -5,7 +5,7 @@ import {
   planRouteMotion,
   stopRouteMotion,
   runRouteTransition,
-  takeInterruption,
+  cutShort,
   type Travel,
 } from "./route-motion"
 import { asPagePath } from "./routes"
@@ -42,7 +42,7 @@ export function siteRouteTransition(source: string, destination: string, travers
   // Only the page the menu press asked for; another link pressed meanwhile moves as itself.
   const menu = path !== null && pressedMenu() === path
   const travel: Travel = traversal ? traverse : { kind: menu ? "menu" : "push" }
-  const quiet = takeInterruption()
+  const quiet = cutShort()
   const motion =
     quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
   planRouteMotion(path ?? to.pathname, motion)

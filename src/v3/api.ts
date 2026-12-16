@@ -33,9 +33,9 @@ async function get<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const maxAge = 9000
-const poolReads = new ReadCache<Inventory>(maxAge)
+const poolReads = new ReadCache<Inventory>(maxAge, undefined, true)
 const detailReads = new ReadCache<Detail>(maxAge)
-const eventReads = new ReadCache<Events>(maxAge)
+const eventReads = new ReadCache<Events>(maxAge, undefined, true)
 const ownerReads = new WeakMap<NonNullable<ReturnType<typeof walletScope>>, ReadCache<Inventory>>()
 
 type InventoryQuery = { page?: number; limit?: number; status?: string; owner?: string }

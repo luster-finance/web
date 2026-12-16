@@ -45,11 +45,12 @@ export function ShellControls() {
   useEffect(() => {
     // A menu press paints its page first and starts the router after that frame, so the router's work cannot
     // hold the frame back. Another press before then replaces it; the first press's scroll position is kept.
-    let queued: { scroll: number; cancel: () => void } | null = null
-    // Whether a press in this burst has reached the router. Cleared when a page commits.
-    let started = false
+    let queued: { cancel: () => void } | null = null
+    // A burst of presses lasts until a page commits. `scroll` is where the visitor left; `started` says whether a
+    // press of the burst has reached the router.
+    let burst: { scroll: number; started: boolean } | null = null
     const committed = () => {
-      started = false
+      burst = null
     }
     const queue = (target: string, scroll: number) => {
       queued?.cancel()
@@ -57,7 +58,7 @@ export function ShellControls() {
       const frame = requestAnimationFrame(() => {
         timer = setTimeout(() => {
           queued = null
-          started = true
+          if (burst) burst.started = true
           router.push(target)
           // Vinext 1.4.4 records the scroll position in push, after the page moved to the top. Its entry for the
           // page being left is still current here, so give it back the position the visitor left from.
@@ -65,7 +66,6 @@ export function ShellControls() {
         })
       })
       queued = {
-        scroll,
         cancel: () => {
           cancelAnimationFrame(frame)
           clearTimeout(timer)
@@ -98,13 +98,12 @@ export function ShellControls() {
         // The visitor takes back a press whose page has not arrived.
         event.preventDefault()
         pressMenu(null)
-        if (queued) {
-          queued.cancel()
-          scrollTo(0, queued.scroll)
-          queued = null
-        }
+        queued?.cancel()
+        queued = null
         // An earlier press may already be loading; this navigation supersedes it.
-        if (started) router.replace(to.pathname + to.search)
+        if (burst?.started) router.replace(to.pathname + to.search)
+        if (burst) scrollTo(0, burst.scroll)
+        burst = null
         return
       }
       if (here) {
@@ -117,14 +116,14 @@ export function ShellControls() {
       if (!menu) {
         queued?.cancel()
         queued = null
-        started = true
+        burst = null
         router.push(target)
         return
       }
-      const scroll = queued?.scroll ?? scrollY
+      burst ??= { scroll: scrollY, started: false }
       pressMenu(menu)
       scrollTo(0, 0)
-      queue(target, scroll)
+      queue(target, burst.scroll)
     }
     // Public markup only: the payload depends on the URL, its language and the exchange rate.
     const warm = () => {
@@ -141,6 +140,7 @@ export function ShellControls() {
     const release = () => {
       queued?.cancel()
       queued = null
+      burst = null
       pressMenu(null)
     }
     const rest = whenIdle(() => {

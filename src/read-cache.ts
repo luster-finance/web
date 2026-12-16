@@ -5,9 +5,11 @@ export class ReadCache<T> {
   private reads = new Map<string, Read<T>>()
   private answers = new Map<string, T>()
 
+  /** `remember` keeps the last answer per key for `latest()`, for a fixed set of keys only. */
   constructor(
     private readonly maxAge: number,
     private readonly now = Date.now,
+    private readonly remember = false,
   ) {}
 
   read(key: string, fetch: () => Promise<T>, reuse = true): Promise<T> {
@@ -24,7 +26,7 @@ export class ReadCache<T> {
     void read.promise.then(
       (answer) => {
         read.expiresAt = this.now() + this.maxAge
-        if (this.reads.get(key) === read) this.answers.set(key, answer)
+        if (this.remember && this.reads.get(key) === read) this.answers.set(key, answer)
       },
       () => {
         if (this.reads.get(key) === read) this.reads.delete(key)

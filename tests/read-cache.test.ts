@@ -38,7 +38,7 @@ test("retries rejection and keeps an invalidated late read out of the next scope
 
 test("keeps the last answer for display until the cache is cleared", async () => {
   let now = 0
-  const cache = new ReadCache<number>(10, () => now)
+  const cache = new ReadCache<number>(10, () => now, true)
   expect(cache.latest("pool")).toBeUndefined()
   await cache.read("pool", async () => 1)
   now = 100
@@ -50,4 +50,10 @@ test("keeps the last answer for display until the cache is cleared", async () =>
   pending.resolve(2)
   await next
   expect(cache.latest("pool")).toBeUndefined()
+})
+
+test("keeps no answers unless asked to", async () => {
+  const cache = new ReadCache<number>(10)
+  await cache.read("coin 1", async () => 1)
+  expect(cache.latest("coin 1")).toBeUndefined()
 })

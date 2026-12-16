@@ -139,6 +139,7 @@ test("Back returns to the position the visitor left, also after a press is taken
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(700)
 
   // Two presses in one frame, then the page being left: nothing is pushed and the position stays.
+  const entries = await page.evaluate(() => history.length)
   await page.evaluate(() => {
     const link = (path: string) =>
       document.querySelector<HTMLAnchorElement>(`#main-navigation a[data-locale-path="${path}"]`)!
@@ -148,11 +149,22 @@ test("Back returns to the position the visitor left, also after a press is taken
   })
   await page.waitForTimeout(500)
   await expect(page).toHaveURL("/?lang=en")
-  expect(await page.evaluate(() => [scrollY, history.length])).toEqual([
-    700,
-    await page.evaluate(() => history.length),
-  ])
+  expect(await page.evaluate(() => [scrollY, history.length])).toEqual([700, entries])
   expect((await view(page)).current).toEqual(["/"])
+
+  // A second press after the first one reached the router still keeps the position for Back.
+  const release = await holdPayloads(page)
+  await press(page, "/market", isMobile)
+  await page.waitForTimeout(300)
+  await press(page, "/profile", isMobile)
+  await page.waitForTimeout(300)
+  release()
+  await expect(page).toHaveURL("/profile?lang=en")
+  await page.goBack()
+  await expect(page).toHaveURL(/\/(market)?\?lang=en$/)
+  if (new URL(page.url()).pathname === "/market") await page.goBack()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(700)
 })
 
 test("the last press wins while pages are loading, and history follows it", async ({

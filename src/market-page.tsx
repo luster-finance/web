@@ -24,13 +24,16 @@ export function MarketPage({
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">
             <img src="/gacha/pack.webp" alt="" width="800" height="1067" fetchPriority="high" />
-            <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
-              <source
-                media="(prefers-reduced-motion: no-preference)"
-                src="/gacha/idle-loop-4x5.mp4"
-                type="video/mp4"
-              />
-            </video>
+            {/* The opening screen shows the still pack only; the page brings its loop. */}
+            {first === undefined && (
+              <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
+                <source
+                  media="(prefers-reduced-motion: no-preference)"
+                  src="/gacha/idle-loop-4x5.mp4"
+                  type="video/mp4"
+                />
+              </video>
+            )}
           </div>
           <h1 id="machine-title">{PACK_NAME}</h1>
           <dl className="gacha-stats">

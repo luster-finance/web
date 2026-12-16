@@ -40,6 +40,7 @@ function summarize(step: string, at: number, result: Awaited<ReturnType<typeof r
     chromeOpacity: Math.min(...frames.map((frame) => frame.chrome)),
     lowestOpacity: Math.min(...frames.map((frame) => frame.snapshot?.opacity ?? frame.opacity)),
     transitions: result.transitions,
+    keyframes: result.keyframes,
     fades: result.fades,
     timeline: frames.slice(0, 16).map((frame) => ({
       t: frame.t,

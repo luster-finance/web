@@ -20,6 +20,8 @@ export type Recorder = {
     frames: Frame[]
     transitions: number
     durations: number[]
+    // The keyframes of the new body's snapshot, read when the transition starts.
+    keyframes: { offset: number | null; opacity?: string; transform?: string }[][]
     fades: number[]
     busy: boolean
     arm: () => void
@@ -32,12 +34,14 @@ export function installRecorder() {
     frames: [],
     transitions: 0,
     durations: [],
+    keyframes: [],
     fades: [],
     busy: false,
     arm: () => {
       motion.frames = []
       motion.transitions = 0
       motion.durations = []
+      motion.keyframes = []
       motion.fades = []
       seen.clear()
       at = performance.now()
@@ -62,8 +66,19 @@ export function installRecorder() {
           shown = transition
           for (const animation of document.getAnimations()) {
             const effect = animation.effect
-            if (effect instanceof KeyframeEffect && effect.pseudoElement?.includes("route-content"))
+            if (
+              effect instanceof KeyframeEffect &&
+              effect.pseudoElement?.includes("route-content")
+            ) {
               motion.durations.push(Number(effect.getTiming().duration))
+              motion.keyframes.push(
+                effect.getKeyframes().map(({ offset, opacity, transform }) => ({
+                  offset,
+                  opacity: opacity as string | undefined,
+                  transform: transform as string | undefined,
+                })),
+              )
+            }
           }
         },
         () => {},
@@ -132,6 +147,7 @@ export async function record(page: Page, act: () => Promise<unknown>, settle = 6
       frames: motion.stop(),
       transitions: motion.transitions,
       durations: motion.durations,
+      keyframes: motion.keyframes,
       fades: motion.fades,
     }
   })

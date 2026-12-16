@@ -89,9 +89,22 @@ export const currentScreen = (): Screen => ({
 // Two names for the same fade: switching the name restarts it without laying the page out. The name alternates
 // here, not by reading the attribute, so a stop and a start in one task still change it.
 let fadeName: "a" | "b" = "b"
+// The fade on screen, by its animation name, until that animation ends or is cancelled. Kept here so a press never
+// asks the page for its animations.
+let fading: string | null = null
+const watched = new WeakSet<HTMLElement>()
 function fade(content: HTMLElement) {
+  if (!watched.has(content)) {
+    watched.add(content)
+    const settle = (event: AnimationEvent) => {
+      if (event.target === content && event.animationName === fading) fading = null
+    }
+    content.addEventListener("animationend", settle)
+    content.addEventListener("animationcancel", settle)
+  }
   fadeName = fadeName === "a" ? "b" : "a"
   content.dataset.routeEnter = fadeName
+  fading = "route-enter-" + fadeName
 }
 
 let settledPrefetch: (href: string) => boolean = () => false
@@ -107,16 +120,34 @@ export function fadeMenuPress(from: URL, to: URL) {
   const content = document.getElementById("content")
   if (
     content &&
+    !interrupted &&
     chooseRouteMotion(from, to, { kind: "menu" }, currentScreen()) === "fade" &&
     settledPrefetch(to.href)
   )
     fade(content)
 }
 
+// Whether the latest action cut a motion short. Its page then shows at once, with no motion of its own. So does
+// every action that follows a still one within the longest motion (200 ms): a burst of presses stays still to its
+// end, and the next action on its own moves as usual.
+let interrupted = false
+let stillAt = -Infinity
+
 /** Cuts the running motion short, so the next page shows at once. */
 export function stopRouteMotion() {
-  document.getElementById("content")?.removeAttribute("data-route-enter")
+  const now = performance.now()
+  interrupted = !!active || fading !== null || now - stillAt < 200
+  if (interrupted) stillAt = now
+  if (fading) document.getElementById("content")?.removeAttribute("data-route-enter")
+  fading = null
   active?.skipTransition()
+}
+
+/** Whether the page about to commit belongs to an action that cut a motion short. Reading it clears it. */
+export function takeInterruption() {
+  const was = interrupted
+  interrupted = false
+  return was
 }
 
 /** Records the motion for the page the router is about to commit at `path`. */

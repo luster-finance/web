@@ -27,6 +27,43 @@ async function open(page: Page, path: string) {
 // The x offset of a computed transform, `none` or `matrix(a, b, c, d, x, y)`.
 const translateX = (transform: string) =>
   transform === "none" ? 0 : Number(/matrix\(([^)]+)\)/.exec(transform)![1]!.split(",")[4])
+// Waits in the page until a page motion is on screen (the body's fade or a View Transition), then acts in that
+// same frame, so the action certainly lands while the motion runs.
+const whileMoving = (
+  page: Page,
+  action: { press: MenuPath } | "back" | "forward",
+  at = "/",
+  first?: "back",
+) =>
+  page.evaluate(
+    ([action, at, first]) =>
+      new Promise<void>((resolve) => {
+        // Starting the first move here watches its motion from its first frame.
+        if (first === "back") history.back()
+        const check = () => {
+          // The router has published the page whose motion this is.
+          const running =
+            location.pathname.startsWith(at) &&
+            (document.documentElement.dataset.routeMotion !== undefined ||
+              document
+                .getElementById("content")!
+                .getAnimations()
+                .some(({ playState }) => playState === "running"))
+          if (!running) return requestAnimationFrame(check)
+          if (action === "back") history.back()
+          else if (action === "forward") history.forward()
+          else
+            document
+              .querySelector<HTMLAnchorElement>(
+                `#main-navigation a[data-locale-path="${action.press}"]`,
+              )!
+              .click()
+          resolve()
+        }
+        requestAnimationFrame(check)
+      }),
+    [action, at, first] as const,
+  )
 const narrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640
 
 // What every page change must keep: one page on screen in every frame, and the header and the tabs untouched.
@@ -75,6 +112,10 @@ function expectStill(frames: Frame[]) {
 function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | -1) {
   expect(result.transitions).toBe(1)
   expect(result.durations).toEqual([200])
+  // The declared start, which headless WebKit may not paint: 40% and 24 px in the direction of travel.
+  const [start] = result.keyframes[0]!
+  expect(Number(start!.opacity)).toBe(0.4)
+  expect(start!.transform).toMatch(new RegExp(`^translateX?\\(${24 * direction}px\\)$`))
   const moving = result.frames.filter((frame) => frame.snapshot)
   // Headless WebKit can paint as few as two frames in 200 ms.
   expect(moving.length).toBeGreaterThan(0)
@@ -155,10 +196,56 @@ test.describe("menu presses", () => {
     expect(result.fades).toEqual([])
   })
 
-  test("the last of rapid presses wins and cuts the running fade short", async ({
+  test("a press during a fade shows its page at full strength at once, and the next press fades", async ({
     page,
     isMobile,
   }) => {
+    await open(page, "/?lang=en")
+    const cut = await record(page, async () => {
+      await press(page, "/market", isMobile)
+      await whileMoving(page, { press: "/profile" }, "/market")
+    })
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(cut.transitions).toBe(0)
+    expect(cut.fades).toEqual([120])
+    for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
+    expectStill(cut.frames.filter((frame) => frame.heads[0] === h1["/profile"]))
+    const next = await record(page, () => press(page, "/", isMobile))
+    await expect(page).toHaveURL("/?lang=en")
+    expect(next.fades).toEqual([120])
+    expectFade(next.frames, h1["/"])
+  })
+
+  test("a burst after a cut stays still to its end, and the next press on its own fades", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/profile?lang=en")
+    const burst = await record(page, async () => {
+      await press(page, "/", isMobile)
+      await whileMoving(page, { press: "/market" })
+      await page.waitForTimeout(50)
+      await press(page, "/profile", isMobile)
+      await page.waitForTimeout(50)
+      await press(page, "/market", isMobile)
+    })
+    await expect(page).toHaveURL("/market?lang=en")
+    expect(burst.fades).toEqual([120])
+    for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
+    const last = burst.frames.findIndex(
+      (frame, index) =>
+        index > 0 &&
+        frame.heads[0] === h1["/market"] &&
+        burst.frames.slice(index).every(({ heads }) => heads[0] === h1["/market"]),
+    )
+    expectStill(burst.frames.slice(last))
+    await page.waitForTimeout(300)
+    const next = await record(page, () => press(page, "/", isMobile))
+    expect(next.fades).toEqual([120])
+    expectFade(next.frames, h1["/"])
+  })
+
+  test("the last of rapid presses wins", async ({ page, isMobile }) => {
     await open(page, "/?lang=en")
     const result = await record(page, async () => {
       for (const to of ["/market", "/profile", "/market", "/"] as const) {
@@ -170,9 +257,6 @@ test.describe("menu presses", () => {
     expect(result.transitions).toBe(0)
     for (const frame of result.frames) expect(frame.heads).toHaveLength(1)
     expect(result.frames.at(-1)).toMatchObject({ heads: [h1["/"]], opacity: 1 })
-    const last = result.frames.map((frame) => frame.heads[0] !== h1["/"]).lastIndexOf(true)
-    const settled = result.frames.slice(last + 1).find((frame) => frame.opacity === 1)
-    expect(settled!.t - result.frames[last + 1]!.t).toBeLessThanOrEqual(200)
   })
 })
 
@@ -248,38 +332,58 @@ test("the coin photo shows at the body's strength from its first frame, with no 
 })
 
 for (const native of [false, true])
-  test(`Back during the coin's motion shows only the list${native ? " the browser animated" : ""}`, async ({
+  test(`Back or Forward during a coin's motion shows its page at once${native ? ", also after a swipe" : ""}`, async ({
     page,
   }) => {
     await open(page, "/market?lang=en")
+    const card = page.locator(".market-catalog .prize").first()
+    const coin = new URL((await card.getAttribute("href"))!, page.url()).href
     if (native)
       await page.evaluate(() =>
         Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
           get: () => true,
         }),
       )
-    const card = page.locator(".market-catalog .prize").first()
-    const result = await record(page, async () => {
+    const back = await record(page, async () => {
       await card.click()
-      await page.waitForURL((url) => url.pathname.startsWith("/coins/"))
-      await page.waitForTimeout(60)
-      await page.evaluate(() => history.back())
+      await whileMoving(page, "back", "/coins/")
       await page.waitForURL("**/market?lang=en")
     })
-    for (const frame of result.frames) {
+    for (const frame of back.frames) {
       expect(frame.heads).toHaveLength(1)
       if (frame.snapshot) expect(frame.snapshot.old).toBe(false)
     }
-    const last = result.frames.at(-1)!
-    expect(last).toMatchObject({ heads: [h1["/market"]], opacity: 1, snapshot: null })
-    // Nothing of the coin's motion runs on once the list is back.
-    const returned = result.frames.findIndex(
-      (frame) => frame.heads[0] === h1["/market"] && frame.t > 60,
-    )
-    const still = result.frames
-      .slice(returned)
-      .filter((frame) => frame.opacity === 1 && !frame.snapshot)
-    expect(still[0]!.t - result.frames[returned]!.t).toBeLessThanOrEqual(native ? 0 : 220)
+    // From the frame after the coin was last on screen, if it ever was.
+    const returned =
+      back.frames.map(({ heads }) => heads[0] !== h1["/market"]).lastIndexOf(true) + 1
+    expect(back.frames.length - returned).toBeGreaterThan(3)
+    expectStill(back.frames.slice(returned))
+
+    // Forward while the next Back still moves.
+    if (native)
+      await page.evaluate(() =>
+        Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+          get: () => false,
+        }),
+      )
+    await page.evaluate(() => history.forward())
+    await page.waitForURL(coin)
+    await expect(page.locator("#coin-page")).toBeVisible()
+    await page.waitForTimeout(400)
+    const forward = await record(page, async () => {
+      await whileMoving(page, "forward", "/market", "back")
+      await page.waitForURL(coin)
+    })
+    const arrived =
+      forward.frames.map(({ heads }) => heads[0] === h1["/market"]).lastIndexOf(true) + 1
+    expect(forward.frames.length - arrived).toBeGreaterThan(3)
+    expectStill(forward.frames.slice(arrived))
+
+    // The next action moves as usual.
+    const again = await record(page, () => page.locator("#content .back-link").click())
+    await expect(page).toHaveURL(/\/market\?lang=en$/)
+    if (narrow(page)) expectSlide(again, -1)
+    else expectFade(again.frames, h1["/market"])
   })
 
 test.describe("no motion", () => {

@@ -5,6 +5,7 @@ import {
   planRouteMotion,
   stopRouteMotion,
   runRouteTransition,
+  takeInterruption,
   type Travel,
 } from "./route-motion"
 import { asPagePath } from "./routes"
@@ -33,13 +34,14 @@ window.addEventListener("popstate", (event) => {
 
 // Plans how the page at `destination` arrives. A slide on a phone returns the View Transition that wraps the
 // commit; a fade runs in the new page's layout effect, after the router has committed it as before. A menu press
-// started its own fade, or none, when it was pressed.
+// started its own fade, or none, when it was pressed. A page whose action cut a motion short arrives still.
 export function siteRouteTransition(source: string, destination: string, traversal = false) {
   const from = new URL(source, location.href)
   const to = new URL(destination, location.href)
   const travel: Travel = traversal ? traverse : { kind: pressedMenu() ? "menu" : "push" }
+  const quiet = takeInterruption()
   const motion =
-    travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
+    quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
   planRouteMotion(asPagePath(to.pathname) ?? to.pathname, motion)
   if (motion !== "open" && motion !== "back") return null
   return (commit: () => void | Promise<void>) => runRouteTransition(motion, commit)

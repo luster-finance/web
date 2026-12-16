@@ -452,18 +452,17 @@ test("a page's module waits for a press made in the frame after its page committ
   await expect(page).toHaveURL("/profile?lang=en")
   const bound = () =>
     page.evaluate(() => !!document.querySelector<HTMLButtonElement>("#draw-bar button")?.onclick)
-  // Market is pressed in the task right after Gacha commits, before Gacha's module has started.
+  // Market is pressed in the first frame after Gacha commits. This frame callback is requested during the commit,
+  // before Gacha's module asks for the frame it starts after, so the press always lands first.
   await page.evaluate(() =>
     document.addEventListener(
       "luster-route",
-      () => {
-        const { port1, port2 } = new MessageChannel()
-        port1.onmessage = () =>
+      () =>
+        requestAnimationFrame(() =>
           document
             .querySelector<HTMLAnchorElement>('#main-navigation a[data-locale-path="/market"]')!
-            .click()
-        port2.postMessage(null)
-      },
+            .click(),
+        ),
       { once: true },
     ),
   )

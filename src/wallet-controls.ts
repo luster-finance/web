@@ -2,7 +2,7 @@ import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
 import { startPage } from "./idle"
 import { noPress } from "./menu-press"
-import { mountPrivy } from "./privy"
+import { mountPrivy, onSession } from "./privy"
 import type { PageId } from "./routes"
 import { h } from "./ui"
 import { warmIndex } from "./v3/api"
@@ -10,6 +10,10 @@ import { warmIndex } from "./v3/api"
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
+  const stopSession = onSession(({ ready, authenticated }) => {
+    document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+  })
   warmIndex()
   const toggle = document.getElementById("menu-toggle")
   const closeMenu = () => toggle?.setAttribute("aria-expanded", "false")
@@ -58,6 +62,7 @@ export function mountShellControls() {
   const lifetime = new AbortController()
   if (account && mobileSlot) mountAccountMenu(account, mobileSlot, lifetime.signal)
   return () => {
+    stopSession()
     lifetime.abort()
     document.removeEventListener("click", requestDraw)
     document.removeEventListener("keydown", dismiss)

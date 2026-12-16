@@ -1,0 +1,2270 @@
+{
+ "origin": "http://127.0.0.1:5179",
+ "label": "base",
+ "browser": "webkit",
+ "width": 390,
+ "at": "2026-12-16T22:06:59.634Z",
+ "documentReloads": 0,
+ "privyRequests": 0,
+ "consoleErrors": [],
+ "steps": [
+  {
+   "step": "Gacha → Market",
+   "videoAt": 2656,
+   "frames": 46,
+   "blank": 0,
+   "double": 0,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 1,
+   "transitions": 0,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 2,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 23,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 24,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 39,
+     "heads": [
+      "Market"
+     ],
+     "opening": true,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 79,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 133,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 191,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 201,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 217,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 234,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 251,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 269,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 284,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 301,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 317,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 334,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "Market → Profile",
+   "videoAt": 3910,
+   "frames": 51,
+   "blank": 0,
+   "double": 0,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 1,
+   "transitions": 0,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 10,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 32,
+     "heads": [
+      "Profile"
+     ],
+     "opening": true,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 40,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 48,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 64,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 79,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 106,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 115,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 130,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 147,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 163,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 182,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 197,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 216,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 230,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 247,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "Profile → Gacha",
+   "videoAt": 5178,
+   "frames": 45,
+   "blank": 0,
+   "double": 0,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 1,
+   "transitions": 0,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 3,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 33,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 91,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 140,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 146,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 163,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 180,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 195,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 213,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 231,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 246,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 264,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 278,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 296,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 314,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 329,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "Gacha → coin",
+   "videoAt": 6409,
+   "frames": 15,
+   "blank": 0,
+   "double": 3,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 16,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 32,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 34,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 37,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 50,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 70,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 610,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 763,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.999984,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 937,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 977,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 990,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1007,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1056,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1057,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1075,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 1
+  },
+  {
+   "step": "coin → Market (menu)",
+   "videoAt": 7891,
+   "frames": 45,
+   "blank": 0,
+   "double": 0,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 1,
+   "transitions": 0,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 7,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 9,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 31,
+     "heads": [
+      "Market"
+     ],
+     "opening": true,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 77,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 134,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 189,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 190,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 207,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 223,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 242,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 256,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 275,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 296,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 306,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 323,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 340,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "Market → coin",
+   "videoAt": 9140,
+   "frames": 20,
+   "blank": 0,
+   "double": 6,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 8,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 25,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 26,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 41,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 498,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 519,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.520216,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 571,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.953921,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 593,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.985877,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 651,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.999994,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 670,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 694,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 699,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 722,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 734,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 749,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 773,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 1
+  },
+  {
+   "step": "coin → Market (Back)",
+   "videoAt": 10382,
+   "frames": 40,
+   "blank": 0,
+   "double": 7,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 9,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 53,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 89,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.743695,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 163,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.994669,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 175,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.997975,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 192,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.999728,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 208,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.999998,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 224,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 295,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 319,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 325,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 343,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 358,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 375,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 393,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 408,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "Market → coin (Forward)",
+   "videoAt": 11635,
+   "frames": 14,
+   "blank": 0,
+   "double": 6,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 7,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 493,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 528,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.708022,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 564,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.946575,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 606,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.995396,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 651,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 685,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 710,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 729,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 742,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 758,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 775,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 794,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 808,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "coin → Market (back link)",
+   "videoAt": 12854,
+   "frames": 50,
+   "blank": 0,
+   "double": 11,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 19,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 27,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 43,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 44,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 45,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 60,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 79,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 94,
+     "heads": [
+      "Pontia Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 120,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 145,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.591215,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 165,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.828172,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 192,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.95158,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 193,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.953921,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 209,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.980076,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 227,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.993414,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 248,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 0.998877,
+     "transform": "none",
+     "old": true
+    }
+   ],
+   "payloads": 1
+  },
+  {
+   "step": "Market → Gacha",
+   "videoAt": 14135,
+   "frames": 44,
+   "blank": 0,
+   "double": 0,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 1,
+   "transitions": 0,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 14,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 17,
+     "heads": [
+      "Market"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 55,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": true,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 104,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 159,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 207,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 213,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 230,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 249,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 263,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 281,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 297,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 315,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 335,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 347,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 365,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 1
+  },
+  {
+   "step": "Gacha → coin (2)",
+   "videoAt": 15380,
+   "frames": 16,
+   "blank": 0,
+   "double": 3,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 5,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 19,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 34,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 36,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 50,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 73,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 652,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 790,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 0.999631,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 977,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 1018,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1035,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1053,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1084,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1085,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1102,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 1120,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 1
+  },
+  {
+   "step": "coin → Gacha (Back)",
+   "videoAt": 16906,
+   "frames": 42,
+   "blank": 0,
+   "double": 9,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 0,
+   "transitions": 1,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 1,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 20,
+     "heads": [
+      "Kymara Dolphin Nymph"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 78,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 122,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0.812022,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 165,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0.976502,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 176,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0.987468,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 185,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0.992949,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 203,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0.998319,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 227,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 0.999958,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 236,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 254,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": true
+    },
+    {
+     "t": 327,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 337,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 352,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 369,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 389,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 0
+  },
+  {
+   "step": "Gacha → Profile (after Back)",
+   "videoAt": 18150,
+   "frames": 52,
+   "blank": 0,
+   "double": 0,
+   "headerDiff": 0,
+   "tabsDiff": 0,
+   "chromeOpacity": 1,
+   "lowestOpacity": 1,
+   "transitions": 0,
+   "fades": [],
+   "timeline": [
+    {
+     "t": 13,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 14,
+     "heads": [
+      "Luster Coin Pack"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 40,
+     "heads": [
+      "Profile"
+     ],
+     "opening": true,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 49,
+     "heads": [
+      "Profile"
+     ],
+     "opening": true,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 64,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 81,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 104,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 113,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 131,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 149,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 164,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 183,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 197,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 214,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 231,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    },
+    {
+     "t": 248,
+     "heads": [
+      "Profile"
+     ],
+     "opening": false,
+     "opacity": 1,
+     "transform": "none",
+     "old": false
+    }
+   ],
+   "payloads": 1
+  }
+ ]
+}

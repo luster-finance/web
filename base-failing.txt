@@ -1,0 +1,6 @@
+BASE_URL=<8817296 local build> bunx playwright test route-motion.spec.ts  (first version of the spec, 2885bb1's predecessor run on 12/17 06:30 JST)
+16 failed:
+desktop-chromium: menu presses fade (fades 0); Gacha and a coin (old body at 123 ms); Market and a coin (old body at 104 ms); coin photo (opacity 0.028)
+desktop-webkit:   menu presses (opacity 1, expected < 1); Gacha and a coin (old body at 224 ms); Market and a coin (old body at 234 ms); coin photo (opacity 0.0074)
+mobile-chromium:  menu presses (fades 0); Gacha and a coin (old body at 126 ms); Market and a coin (old body at 97 ms); coin photo (opacity 0.028); phone Back the browser animated (1 View Transition, expected 0)
+mobile-webkit:    menu presses (opacity 1, expected < 1); Gacha and a coin (old body at 632 ms); Market and a coin (old body at 491 ms)

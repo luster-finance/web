@@ -1,0 +1,75 @@
+[
+ {
+  "name": "pc1440-chromium",
+  "sameDocument": true,
+  "steps": [
+   {
+    "url": "http://127.0.0.1:5181/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "http://127.0.0.1:5181/profile?lang=ja",
+    "h1": "マイページ",
+    "current": "/profile"
+   },
+   {
+    "url": "http://127.0.0.1:5181/?lang=ja",
+    "h1": "Luster Coin Pack",
+    "current": "/"
+   },
+   {
+    "url": "http://127.0.0.1:5181/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "http://127.0.0.1:5181/coins/51?lang=ja",
+    "h1": "Arethe Dolphin Nymph"
+   },
+   {
+    "url": "http://127.0.0.1:5181/market?lang=ja",
+    "scroll": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-webkit",
+  "sameDocument": true,
+  "steps": [
+   {
+    "url": "http://127.0.0.1:5181/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "http://127.0.0.1:5181/profile?lang=ja",
+    "h1": "マイページ",
+    "current": "/profile"
+   },
+   {
+    "url": "http://127.0.0.1:5181/?lang=ja",
+    "h1": "Luster Coin Pack",
+    "current": "/"
+   },
+   {
+    "url": "http://127.0.0.1:5181/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "http://127.0.0.1:5181/coins/51?lang=ja",
+    "h1": "Arethe Dolphin Nymph"
+   },
+   {
+    "url": "http://127.0.0.1:5181/market?lang=ja",
+    "scroll": 0
+   }
+  ],
+  "errors": [
+   "warning: The resource http://127.0.0.1:5181/fonts/Newsreader-latin.woff2 was preloaded using link preload but not used within a few seconds from the window's load event.",
+   "warning: The resource http://127.0.0.1:5181/fonts/Geist-latin.woff2 was preloaded using link preload but not used within a few seconds from the window's load event. Plea"
+  ]
+ }
+]

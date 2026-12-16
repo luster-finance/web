@@ -1,0 +1,132 @@
+{
+  "origin": "http://127.0.0.1:5190",
+  "build": null,
+  "wallet": "real Privy SDK, signed out",
+  "browser": "sp390-chromium",
+  "initial": {
+    "label": "initial load (outside the four transitions)",
+    "document": 1,
+    "privy": 0,
+    "rsc": 0,
+    "api": 0
+  },
+  "rows": [
+    {
+      "label": "Profile → Gacha",
+      "path": "/",
+      "h1": "Luster Coin Pack",
+      "window": [
+        2079,
+        3071
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 1,
+      "api": 2,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": [
+        {
+          "ready": 71,
+          "finished": 265
+        }
+      ]
+    },
+    {
+      "label": "Gacha → Market",
+      "path": "/market",
+      "h1": "マーケット",
+      "window": [
+        3076,
+        4067
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 1,
+      "api": 0,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": [
+        {
+          "ready": 48,
+          "finished": 248
+        }
+      ]
+    },
+    {
+      "label": "Market → coin",
+      "path": "/coins/51",
+      "h1": "Arethe Dolphin Nymph",
+      "window": [
+        4071,
+        5048
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 1,
+      "api": 1,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": [
+        {
+          "ready": 27,
+          "finished": 216
+        }
+      ]
+    },
+    {
+      "label": "coin → Profile",
+      "path": "/profile",
+      "h1": "マイページ",
+      "window": [
+        5054,
+        6024
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 1,
+      "api": 0,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": [
+        {
+          "ready": 22,
+          "finished": 199
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

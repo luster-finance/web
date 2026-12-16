@@ -7,15 +7,15 @@ import { onSession, signIn, signOut } from "./privy"
 import { h, short } from "./ui"
 import { walletScope } from "./wallet-scope"
 
-function chevron() {
+function lineIcon(size: number, d: string) {
   const ns = "http://www.w3.org/2000/svg"
   const icon = document.createElementNS(ns, "svg")
   icon.setAttribute("aria-hidden", "true")
   icon.setAttribute("width", "16")
   icon.setAttribute("height", "16")
-  icon.setAttribute("viewBox", "0 0 16 16")
+  icon.setAttribute("viewBox", `0 0 ${size} ${size}`)
   const path = document.createElementNS(ns, "path")
-  path.setAttribute("d", "m4.5 6 3.5 3.5L11.5 6")
+  path.setAttribute("d", d)
   path.setAttribute("fill", "none")
   path.setAttribute("stroke", "currentColor")
   path.setAttribute("stroke-width", "1.5")
@@ -24,6 +24,13 @@ function chevron() {
   icon.append(path)
   return icon
 }
+
+const chevron = () => lineIcon(16, "m4.5 6 3.5 3.5L11.5 6")
+const wallet = () =>
+  lineIcon(
+    24,
+    "M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3h-4a2 2 0 0 0 0 4h4v3a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6m18 6v4",
+  )
 
 export function mountAccountMenu(account: Element, mobileSlot: Element, signal: AbortSignal) {
   const phone = matchMedia("(max-width: 639px)")
@@ -266,11 +273,11 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
             }
           },
         },
-        h("span", { className: "dot-ok", ariaHidden: "true" }),
+        wallet(),
         h(
           "span",
           {
-            className: "data",
+            className: scope ? "data" : "data account-pending",
           },
           badgeAddress() ?? "Signed in",
         ),

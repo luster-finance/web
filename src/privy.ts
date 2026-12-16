@@ -120,9 +120,9 @@ async function attemptSignIn(retry: () => void) {
   }
 }
 
-export async function signIn(afterLogin?: () => void, retry?: () => void) {
+export async function signIn(afterLogin?: () => void) {
   if (!state.authenticated) {
-    loginPending ??= attemptSignIn(retry ?? (() => void signIn(afterLogin))).finally(() => {
+    loginPending ??= attemptSignIn(() => void signIn(afterLogin)).finally(() => {
       loginPending = undefined
     })
     if (!(await loginPending)) return false

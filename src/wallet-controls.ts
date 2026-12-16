@@ -1,52 +1,9 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
-import { openDeposit } from "./edition/deposit"
-import { mountPrivy, onSession, session, signIn } from "./privy"
+import { mountPrivy } from "./privy"
 import type { PageId } from "./routes"
 import { h } from "./ui"
 import { warmIndex } from "./v3/api"
-import { walletScope } from "./wallet-scope"
-
-function mountHeaderDeposit(button: HTMLButtonElement, signal: AbortSignal) {
-  let intent:
-    | { event: MouseEvent; login: "none" | "pending" | "confirmed"; wasAuthenticated: boolean }
-    | undefined
-  const forget = () => {
-    intent = undefined
-  }
-  const advance = () => {
-    const pending = intent
-    const active = session()
-    if (!pending || !active.ready) return
-    if (active.authenticated) pending.wasAuthenticated = true
-    if (pending.login === "pending") return
-    if (!active.authenticated) {
-      if (pending.wasAuthenticated) return forget()
-      if (pending.login === "confirmed") return
-      pending.login = "pending"
-      void signIn(undefined, () => launch(pending.event)).then((signedIn) => {
-        if (intent !== pending) return
-        if (!signedIn) return forget()
-        pending.login = "confirmed"
-        advance()
-      })
-      return
-    }
-    if (!walletScope()) return
-    forget()
-    openDeposit(pending.event, button)
-  }
-  function launch(event: MouseEvent) {
-    if (intent || signal.aborted) return
-    intent = { event, login: "none", wasAuthenticated: session().authenticated }
-    advance()
-  }
-  const stop = onSession(advance)
-  button.disabled = false
-  button.addEventListener("click", launch, { signal })
-  document.addEventListener("luster-route", forget, { signal })
-  signal.addEventListener("abort", stop, { once: true })
-}
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
@@ -97,8 +54,6 @@ export function mountShellControls() {
   const account = document.querySelector(".account")
   const mobileSlot = document.getElementById("menu-account-slot")
   const lifetime = new AbortController()
-  const deposit = document.querySelector<HTMLButtonElement>("#header-deposit")
-  if (deposit) mountHeaderDeposit(deposit, lifetime.signal)
   if (account && mobileSlot) mountAccountMenu(account, mobileSlot, lifetime.signal)
   return () => {
     lifetime.abort()

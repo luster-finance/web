@@ -9,9 +9,9 @@ if (new URL(origin).hostname !== "127.0.0.1")
 const folder = "shots/lus-105/" + name
 await mkdir(folder, { recursive: true })
 const redaction = `
-  .account .dot-ok ~ .data, .hamburger-account > .data,
+  .account-trigger > .data, .hamburger-account > .data,
   #p-wallet .wallet-address a, .deposit-copy code { font-size: 0 !important }
-  .account .dot-ok ~ .data::after, .hamburger-account > .data::after,
+  .account-trigger > .data::after, .hamburger-account > .data::after,
   #p-wallet .wallet-address a::after, .deposit-copy code::after {
     content: "TEST…DEMO"; font-size: 13px;
   }
@@ -50,7 +50,7 @@ for (const [engine, browserType, profile] of [
         Object.assign(window, { walletFrame: frame })
         const sample = () => {
           const header = document.querySelector(".site-header")
-          const signedIn = header?.querySelector(".dot-ok")
+          const signedIn = header?.querySelector(".account-trigger")
           if (signedIn && !walletSeen) {
             walletSeen = true
             frame.header = header
@@ -94,7 +94,7 @@ for (const [engine, browserType, profile] of [
     }[] = []
     async function settle(path: string) {
       await page.waitForURL((here) => here.origin === origin && here.pathname === path)
-      await page.locator(".account .dot-ok").waitFor()
+      await page.locator(".account-trigger").waitFor()
       await page.waitForTimeout(450) // fixed observation window for both builds
       observed.push(
         await page.evaluate(() => {

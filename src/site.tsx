@@ -83,35 +83,7 @@ export async function Site({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="header-controls">
-            <span
-              className="network"
-              {...attrs({ title: "Every transaction uses Solana Devnet test tokens" })}
-            >
-              <i aria-hidden="true" />
-              Devnet
-            </span>
             <Switcher initial={d} />
-            <button
-              id="header-deposit"
-              className="wallet-trigger"
-              type="button"
-              disabled
-              {...attrs({ "aria-label": "Add SOL" })}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3h-4a2 2 0 0 0 0 4h4v3a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6m18 6v4" />
-              </svg>
-            </button>
             <div className="account" aria-busy="true">
               <span className="sk sk-pill" aria-hidden="true" />
             </div>

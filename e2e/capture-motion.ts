@@ -81,10 +81,16 @@ for (const { browser, width } of configs) {
   await page.waitForTimeout(1_500)
   const document = await page.evaluate(() => performance.timeOrigin)
   const privyBefore = privy.length
-  const steps: ReturnType<typeof summarize>[] = []
+  const steps: (ReturnType<typeof summarize> & { payloads: number })[] = []
+  let payloads = 0
+  page.on("request", (request) => {
+    if (new URL(request.url()).searchParams.has("_rsc")) payloads++
+  })
   const step = async (name: string, act: () => Promise<unknown>) => {
     const at = Date.now() - started
-    steps.push(summarize(name, at, await record(page, act, 700)))
+    const before = payloads
+    const result = await record(page, act, 700)
+    steps.push({ ...summarize(name, at, result), payloads: payloads - before })
     await page.waitForTimeout(400)
   }
   const press = async (path: string) => {
@@ -98,11 +104,17 @@ for (const { browser, width } of configs) {
   await step("Market → Profile", () => press("/profile"))
   await step("Profile → Gacha", () => press("/"))
   await step("Gacha → coin", () => page.locator(".market .prize").nth(2).click())
-  await step("coin → Gacha (Back)", () => page.goBack({ waitUntil: "commit" }))
-  await step("Gacha → coin (Forward)", () => page.goForward({ waitUntil: "commit" }))
+  // Before any Back or Forward, so the router still keeps Market's response from the first step.
   await step("coin → Market (menu)", () => press("/market"))
   await step("Market → coin", () => page.locator(".market-catalog .prize").nth(4).click())
   await step("coin → Market (Back)", () => page.goBack({ waitUntil: "commit" }))
+  await step("Market → coin (Forward)", () => page.goForward({ waitUntil: "commit" }))
+  await step("coin → Market (back link)", () => page.locator("#content .back-link").click())
+  await step("Market → Gacha", () => press("/"))
+  await step("Gacha → coin (2)", () => page.locator(".market .prize").nth(2).click())
+  await step("coin → Gacha (Back)", () => page.goBack({ waitUntil: "commit" }))
+  // A history restore ends the router's reuse of earlier visits; the next press may wait for the server.
+  await step("Gacha → Profile (after Back)", () => press("/profile"))
   const summary = {
     origin,
     label,
@@ -120,16 +132,19 @@ for (const { browser, width } of configs) {
   if (video) await rename(await video.path(), `${dir}/video.webm`)
   await writeFile(`${dir}/steps.json`, JSON.stringify(summary, null, 1) + "\n")
   console.table(
-    steps.map(({ step, blank, double, headerDiff, tabsDiff, lowestOpacity, transitions }) => ({
-      config: `${browser}-${width}`,
-      step,
-      blank,
-      double,
-      headerDiff,
-      tabsDiff,
-      lowestOpacity,
-      transitions,
-    })),
+    steps.map(
+      ({ step, blank, double, headerDiff, tabsDiff, lowestOpacity, transitions, payloads }) => ({
+        config: `${browser}-${width}`,
+        step,
+        blank,
+        double,
+        headerDiff,
+        tabsDiff,
+        lowestOpacity,
+        transitions,
+        payloads,
+      }),
+    ),
   )
   console.log(
     `${browser}-${width}: reloads ${summary.documentReloads}, privy ${summary.privyRequests}, errors ${errors.length}`,

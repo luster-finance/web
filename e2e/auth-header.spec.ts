@@ -1,9 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test"
 
+import { message } from "../src/i18n/messages"
+import { locales, type Locale } from "../src/i18n/preferences"
+
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")
 
-const visit = (page: Page, state: string, lang: "en" | "ja", path = "/") =>
+const visit = (page: Page, state: string, lang: Locale, path = "/") =>
   page.goto(new URL(path + `?lang=${lang}&review=${state}`, review).href, {
     waitUntil: "commit",
   })
@@ -18,6 +21,220 @@ function fixturePages(context: BrowserContext) {
   }
 }
 
+const trigger = (page: Page) => page.locator(".account-trigger")
+const depositSheet = (page: Page, lang: Locale) =>
+  page.getByRole("dialog", { name: message("Add SOL", lang), exact: true })
+
+/** Opens the deposit sheet from the address menu, the header's only route to it. */
+async function openDeposit(page: Page, lang: Locale, input: "pointer" | "keyboard", touch = false) {
+  const add = page.getByRole("menuitem", { name: message("Add SOL", lang), exact: true })
+  if (input === "keyboard") {
+    await trigger(page).focus()
+    await page.keyboard.press("Enter")
+    await expect(
+      page.getByRole("menuitem", { name: message("Copy address", lang), exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("ArrowDown")
+    await expect(add).toBeFocused()
+    await page.keyboard.press("Enter")
+  } else {
+    if (touch) await trigger(page).tap()
+    else await trigger(page).click()
+    // Playwright scrolls the page when it clicks a row that is still moving.
+    await page
+      .locator("#account-menu")
+      .evaluate((menu) =>
+        Promise.all(
+          [menu, menu.closest("dialog")].flatMap(
+            (element) => element?.getAnimations().map((motion) => motion.finished) ?? [],
+          ),
+        ),
+      )
+    if (touch) await add.tap()
+    else await add.click()
+  }
+  await expect(depositSheet(page, lang)).toBeVisible()
+  await expect(depositSheet(page, lang)).toHaveCount(1)
+}
+
+/** Largest channel difference between two same-size PNGs. Glyph edges can round by 1 of 255. */
+const pixelDifference = (page: Page, images: Buffer[]) =>
+  page.evaluate(
+    async (sources) => {
+      const [before, after] = await Promise.all(
+        sources.map(async (source) => {
+          const image = new Image()
+          image.src = "data:image/png;base64," + source
+          await image.decode()
+          const canvas = new OffscreenCanvas(image.width, image.height)
+          const context = canvas.getContext("2d")!
+          context.drawImage(image, 0, 0)
+          return context.getImageData(0, 0, image.width, image.height).data
+        }),
+      )
+      return before!.reduce((most, value, i) => Math.max(most, Math.abs(value - after![i]!)), 0)
+    },
+    images.map((image) => image.toString("base64")),
+  )
+
+async function closeDeposit(page: Page, lang: Locale) {
+  await page.keyboard.press("Escape")
+  await expect(depositSheet(page, lang)).toBeHidden()
+  await expect(trigger(page)).toBeFocused()
+}
+
+for (const lang of locales) {
+  test(`header keeps one wallet button without status dots in ${lang}`, async ({
+    context,
+    isMobile,
+  }) => {
+    const newPage = fixturePages(context)
+    for (const width of isMobile ? [390, 360] : [1440]) {
+      const layouts: number[][][] = []
+      for (const state of ["auth-loading", "auth-out", "signed-in", "auth-no-wallet"]) {
+        const page = await newPage()
+        await page.addInitScript(() => {
+          const shifts: number[] = []
+          Object.assign(window, { shifts })
+          if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                const shift = entry as PerformanceEntry & {
+                  value: number
+                  sources: { node: Node | null }[]
+                }
+                const header = document.querySelector(".site-header")
+                if (shift.sources.some(({ node }) => header?.contains(node)))
+                  shifts.push(shift.value)
+              }
+            }).observe({ type: "layout-shift", buffered: true })
+        })
+        await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
+        await visit(page, state, lang)
+        const account = page.locator(".account")
+        const slot =
+          state === "auth-loading"
+            ? ".sk-pill"
+            : state === "auth-out"
+              ? ".sign-in"
+              : ".account-trigger"
+        await expect(account.locator(slot)).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        await expect.soft(page.locator("#header-deposit")).toHaveCount(0)
+        await expect
+          .soft(page.locator(".header-controls button:visible"))
+          .toHaveCount(state === "auth-loading" ? 1 : 2)
+        await expect.soft(page.locator(".site-header")).not.toContainText("Devnet")
+        await expect(page.locator("footer")).toContainText("Devnet")
+
+        const header = await page.locator(".site-header").evaluate((element) => {
+          const box = (selector: string) => {
+            const { x, y, width, height } = element.querySelector(selector)!.getBoundingClientRect()
+            return [x, y, width, height]
+          }
+          const button = element.querySelector<HTMLElement>(".account > *")!
+          const content = document.createRange()
+          content.selectNodeContents(button)
+          const inner = content.getBoundingClientRect()
+          const outer = button.getBoundingClientRect()
+          return {
+            layout: [
+              ".brand",
+              "#main-navigation",
+              ".header-controls",
+              ".pref-trigger",
+              ".account",
+              ".account > *",
+            ].map(box),
+            green: [...element.querySelectorAll("*")].filter(
+              (node) => getComputedStyle(node).backgroundColor === "rgb(47, 111, 85)", // --positive
+            ).length,
+            looping: element
+              .getAnimations({ subtree: true })
+              .filter((motion) => motion.effect?.getTiming().iterations === Infinity).length,
+            fits:
+              !button.childNodes.length || (inner.left >= outer.left && inner.right <= outer.right),
+            overflow: document.documentElement.scrollWidth - innerWidth,
+          }
+        })
+        expect.soft(header.green).toBe(0)
+        expect.soft(header.looping).toBe(0)
+        expect(header.fits).toBe(true)
+        expect(header.overflow).toBeLessThanOrEqual(0)
+        layouts.push(header.layout)
+
+        if (slot === ".account-trigger") {
+          const icon = trigger(page).locator("svg").first()
+          await expect(icon).toHaveAttribute("aria-hidden", "true")
+          await expect(icon).toHaveCSS("width", "16px")
+          const address = trigger(page).locator(".data")
+          if (state === "auth-no-wallet" && isMobile) await expect(address).toBeHidden()
+          else {
+            const [iconBox, addressBox] = [await icon.boundingBox(), await address.boundingBox()]
+            expect(iconBox!.x + iconBox!.width).toBeLessThan(addressBox!.x)
+          }
+          await expect(
+            page.getByRole("button", {
+              name: message("Account menu, {address}", lang).replace(
+                "{address}",
+                (await address.textContent())!,
+              ),
+              exact: true,
+            }),
+          ).toBeVisible()
+        }
+        expect(
+          await page.evaluate(() => (window as Window & { shifts?: number[] }).shifts),
+        ).toEqual([])
+      }
+      for (const layout of layouts) expect(layout).toEqual(layouts[0])
+      const controls = layouts[0]![2]!
+      expect([controls[0], controls[2]]).toEqual(isMobile ? [width - 180, 164] : [1128, 192])
+    }
+  })
+
+  test(`the tab bar hides the page scrolling behind it in ${lang}`, async ({
+    context,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "The bottom tab bar is a phone layout")
+    const page = await fixturePages(context)()
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 })
+      await visit(page, "signed-in", lang)
+      await expect(trigger(page)).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const nav = page.locator("#main-navigation")
+      const atTop = await nav.screenshot()
+      for (const y of [400, 900, 1400]) {
+        await page.evaluate((top) => scrollTo(0, top), y)
+        expect(
+          await pixelDifference(page, [atTop, await nav.screenshot()]),
+          `tab bar at scroll ${y}`,
+        ).toBeLessThanOrEqual(1)
+      }
+      for (const link of await nav.getByRole("link").all()) {
+        const box = (await link.boundingBox())!
+        expect(box.width).toBeGreaterThanOrEqual(width / 3 - 1)
+        expect(box.height).toBeGreaterThanOrEqual(44)
+      }
+    }
+  })
+
+  test(`the address menu opens and closes the deposit sheet in ${lang}`, async ({
+    context,
+    isMobile,
+  }) => {
+    const page = await fixturePages(context)()
+    await visit(page, "signed-in", lang)
+    await openDeposit(page, lang, "pointer", isMobile)
+    await closeDeposit(page, lang)
+    await openDeposit(page, lang, "keyboard")
+    await closeDeposit(page, lang)
+  })
+}
+
 for (const lang of ["en", "ja"] as const) {
   test(`shared header and wallet entry keep their geometry in ${lang}`, async ({
     context,
@@ -30,56 +247,43 @@ for (const lang of ["en", "ja"] as const) {
       await visit(page, state, lang)
       return page
     }
-    const wallet = (page: Page) => page.locator("#header-deposit")
-    const sheet = (page: Page) =>
-      page.getByRole("dialog", { name: lang === "en" ? "Add SOL" : "SOL を入れる" })
-    const buttons = async (page: Page) =>
-      page
-        .locator(
-          ".bar .brand, #header-deposit, .account, .account > :is(button,.sk-pill), #main-navigation, main",
-        )
-        .evaluateAll((nodes) =>
-          nodes.map((element) => {
-            const { x, y, width } = element.getBoundingClientRect()
-            return [
-              x,
-              y,
-              width,
-              element.matches("main") ? 0 : element.getBoundingClientRect().height,
-            ]
-          }),
-        )
+    // Read in one step: the account slot is replaced when the client mounts.
+    const buttons = (page: Page) =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            ".bar .brand, .header-controls, .account, .account > :is(button,.sk-pill), #main-navigation, main",
+          ),
+        ].map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return [x, y, width, element.matches("main") ? 0 : height]
+        }),
+      )
     for (const width of isMobile ? [390, 360] : [1440]) {
       const signedOut = await openState("auth-out", width)
       await expect(signedOut.locator(".account .sign-in")).toHaveText(
         lang === "en" ? "SIGN IN" : "ログイン",
       )
-      await expect(wallet(signedOut)).toBeEnabled()
+      await expect(signedOut.locator(".account .sign-in")).toBeEnabled()
       const guest = await buttons(signedOut)
       const loading = await openState("auth-loading", width)
       const account = loading.locator(".account")
-      await expect(wallet(loading)).toBeEnabled()
       await expect(account).toHaveAttribute("aria-busy", "true")
       await expect(account.locator(".sk-pill")).toHaveAttribute("aria-hidden", "true")
       expect(await buttons(loading)).toEqual(guest)
       const restoring = await openState("restoring", width)
-      await expect(wallet(restoring)).toBeEnabled()
-      await wallet(restoring).click()
-      await expect(sheet(restoring)).toBeVisible()
+      await expect(restoring.locator(".account")).toHaveAttribute("aria-busy", "true")
       await expect(restoring.locator(".account-trigger .data")).toHaveText(
         isMobile ? /^.{3}….{3}$/ : /^.{4}….{4}$/,
       )
       expect(await buttons(restoring)).toEqual(guest)
-      await restoring.keyboard.press("Escape")
-      await expect(sheet(restoring)).toBeHidden()
-      await expect(wallet(restoring)).toBeFocused()
+      await openDeposit(restoring, lang, "pointer", isMobile)
+      expect(await buttons(restoring)).toEqual(guest)
+      await closeDeposit(restoring, lang)
       const page = await openState("auth-bridge-late", width)
-      await wallet(page).click()
-      await expect(sheet(page)).toBeVisible()
-      await expect(sheet(page)).toHaveCount(1)
-      await page.keyboard.press("Escape")
-      await expect(sheet(page)).toBeHidden()
-      await expect(wallet(page)).toBeFocused()
+      await page.locator(".account .sign-in").click()
+      await openDeposit(page, lang, "pointer", isMobile)
+      await closeDeposit(page, lang)
       if (isMobile) {
         const nav = page.locator("#main-navigation")
         await expect(nav).toBeVisible()
@@ -119,19 +323,19 @@ for (const lang of ["en", "ja"] as const) {
     const retry = () => toast().getByRole("button", { name: lang === "en" ? "Retry" : "もう一度" })
     const close = () => toast().getByRole("button", { name: lang === "en" ? "Close" : "閉じる" })
     await visit(page, "auth-error", lang)
-    const wallet = page.locator("#header-deposit")
-    await expect(wallet).toBeEnabled()
-    await wallet.focus()
-    await expect(wallet).toBeFocused()
+    const signIn = page.locator(".account .sign-in")
+    await expect(signIn).toBeEnabled()
+    await signIn.focus()
+    await expect(signIn).toBeFocused()
     await page.keyboard.press("Enter")
     await failure("Couldn’t sign in.", "ログインできませんでした")
     await expect(toast()).toHaveCount(1)
-    await expect(wallet).toBeFocused()
+    await expect(signIn).toBeFocused()
     await retry().click()
-    await expect(
-      page.getByRole("dialog", { name: lang === "en" ? "Add SOL" : "SOL を入れる" }),
-    ).toBeVisible()
+    await expect(trigger(page)).toBeVisible()
     await expect(toast()).toHaveCount(0)
+    await openDeposit(page, lang, "keyboard")
+    await closeDeposit(page, lang)
 
     page = await newPage()
     await visit(page, "logout-error", lang)

@@ -19,13 +19,13 @@ let failLogin = false
 let failLogout = false
 let lateLogin = false
 export const session = () => current
-function connected(active: boolean, account = wallet) {
+function connected(active: boolean, account: typeof wallet | null = wallet) {
   current = {
     ...current,
     ready: true,
     authenticated: active,
     wallet: active ? account : null,
-    wallets: active ? [account] : [],
+    wallets: active && account ? [account] : [],
   }
   for (const fn of listeners) fn(current)
 }
@@ -36,10 +36,10 @@ export function onSession(fn: (s: Session) => void) {
     listeners.delete(fn)
   }
 }
-export async function signIn(done?: () => void, retry?: () => void) {
+export async function signIn(done?: () => void) {
   if (failLogin) {
     failLogin = false
-    showOperationFailure("login", retry ?? (() => void signIn(done)))
+    showOperationFailure("login", () => void signIn(done))
     return false
   }
   if (lateLogin) {
@@ -98,5 +98,6 @@ export function mountPrivy() {
     current = { ...current, ready: false }
     for (const fn of listeners) fn(current)
     if (state === "restoring") setTimeout(() => connected(true), 1800)
-  } else connected(state !== "guest" && state !== "auth-out" && !failLogin && !lateLogin)
+  } else if (state === "auth-no-wallet") connected(true, null)
+  else connected(state !== "guest" && state !== "auth-out" && !failLogin && !lateLogin)
 }

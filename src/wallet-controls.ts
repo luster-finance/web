@@ -1,5 +1,6 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
+import { startPage } from "./idle"
 import { mountPrivy } from "./privy"
 import type { PageId } from "./routes"
 import { h } from "./ui"
@@ -83,7 +84,9 @@ export function mountWalletControls(page: PageId | null) {
   load
     ?.then((m) => {
       settled()
-      if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+      if (lifetime.signal.aborted) return
+      startPage()
+      return m.default(lifetime.signal)
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return

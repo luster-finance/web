@@ -8,7 +8,7 @@ import { openingImages } from "./coin-grid"
 import { revealCoinPhoto } from "./edition/coin-photo"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
-import { whenIdle } from "./idle"
+import { pageStarted, whenIdle } from "./idle"
 import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
@@ -143,9 +143,14 @@ export function ShellControls() {
       burst = null
       pressMenu(null)
     }
-    const rest = whenIdle(() => {
-      for (const src of openingImages) new Image().src = src
-      warm()
+    let rest = () => {}
+    let gone = false
+    void pageStarted.then(() => {
+      if (gone) return
+      rest = whenIdle(() => {
+        for (const src of openingImages) new Image().src = src
+        warm()
+      })
     })
     document.addEventListener("click", navigate)
     document.addEventListener("luster-route", committed)
@@ -154,6 +159,7 @@ export function ShellControls() {
     window.addEventListener("popstate", release)
     return () => {
       queued?.cancel()
+      gone = true
       rest()
       document.removeEventListener("click", navigate)
       document.removeEventListener("luster-route", committed)

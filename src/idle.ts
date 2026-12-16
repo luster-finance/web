@@ -14,3 +14,9 @@ export function whenIdle(task: () => void) {
   else window.addEventListener("load", start, { once: true, signal: scope.signal })
   return () => scope.abort()
 }
+
+const started = Promise.withResolvers<void>()
+/** Settles once a page's own module has started. Prefetching waits for it: a visitor who leaves a page sooner
+ * would cancel the router's module imports, and WebKit reports each cancelled import as an error. */
+export const pageStarted = started.promise
+export const startPage = () => started.resolve()

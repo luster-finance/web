@@ -38,11 +38,14 @@ window.addEventListener("popstate", (event) => {
 export function siteRouteTransition(source: string, destination: string, traversal = false) {
   const from = new URL(source, location.href)
   const to = new URL(destination, location.href)
-  const travel: Travel = traversal ? traverse : { kind: pressedMenu() ? "menu" : "push" }
+  const path = asPagePath(to.pathname)
+  // Only the page the menu press asked for; another link pressed meanwhile moves as itself.
+  const menu = path !== null && pressedMenu() === path
+  const travel: Travel = traversal ? traverse : { kind: menu ? "menu" : "push" }
   const quiet = takeInterruption()
   const motion =
     quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
-  planRouteMotion(asPagePath(to.pathname) ?? to.pathname, motion)
+  planRouteMotion(path ?? to.pathname, motion)
   if (motion !== "open" && motion !== "back") return null
   return (commit: () => void | Promise<void>) => runRouteTransition(motion, commit)
 }

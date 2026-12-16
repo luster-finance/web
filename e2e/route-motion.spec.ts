@@ -71,7 +71,14 @@ function expectCleanFrames(frames: Frame[], destination: string) {
   expect(frames.length).toBeGreaterThan(5)
   for (const frame of frames) {
     expect(frame.heads, `frame at ${frame.t} ms shows exactly one page`).toHaveLength(1)
-    if (frame.snapshot) expect(frame.snapshot.old, `old body at ${frame.t} ms`).toBe(false)
+    if (frame.snapshot) {
+      expect(frame.snapshot.old, `old body at ${frame.t} ms`).toBe(false)
+      // The header and the tabs the transition shows stay where they were, fully opaque, as one image each.
+      const first = frames.find(({ snapshot }) => snapshot)!.snapshot!
+      expect(frame.snapshot.chrome).toEqual(first.chrome)
+      for (const part of frame.snapshot.chrome.filter((entry) => /^(old|new) /.test(entry)))
+        expect(part).toMatch(/^(old|new) 1 none$/)
+    }
     expect(frame.chrome).toBe(1)
     expect(frame.header).toEqual(frames[0]!.header)
     expect(frame.tabs).toEqual(frames[0]!.tabs)
@@ -306,6 +313,45 @@ for (const from of ["/", "/market"] as const)
     })
   })
 
+test("a coin pressed on a menu page's opening screen moves as a coin, not as the menu press", async ({
+  page,
+}) => {
+  const gate = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await gate.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  await page.addInitScript(installRecorder)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+  const card = page.locator("[data-route-skeleton] .market-catalog .prize").first()
+  const coin = new URL((await card.getAttribute("href"))!, page.url()).href
+  const result = await record(page, async () => {
+    await card.click()
+    await page.waitForTimeout(200)
+    gate.resolve()
+    await page.waitForURL(coin)
+    await expect(page.locator("#coin-page")).toBeVisible()
+  })
+  const coinHead = result.frames.at(-1)!.heads[0]!
+  // From the opening screen straight to the coin: Gacha, the page left, never comes back.
+  for (const frame of result.frames) {
+    expect(frame.heads).toHaveLength(1)
+    expect([h1["/market"], coinHead]).toContain(frame.heads[0])
+  }
+  expect(result.frames[0]!.opening).toBe(true)
+  if (narrow(page)) expectSlide(result, 1)
+  else {
+    expect(result.transitions).toBe(0)
+    expect(result.fades).toEqual([120])
+    expectFade(result.frames, coinHead)
+  }
+})
+
 test("a press from a coin to a menu page fades like any menu press", async ({ page, isMobile }) => {
   await open(page, "/market?lang=en")
   await page.locator(".market-catalog .prize").first().click()
@@ -324,11 +370,22 @@ test("the coin photo shows at the body's strength from its first frame, with no 
 }) => {
   await open(page, "/market?lang=en")
   const card = page.locator(".market-catalog .prize").first()
-  const result = await record(page, () => card.click())
-  await expect(page.locator("#coin-page .coin-photo")).toHaveAttribute("data-photo", "ready")
-  for (const frame of result.frames)
-    if (frame.photo !== null)
-      expect([0, 1], `photo opacity at ${frame.t} ms`).toContain(frame.photo)
+  const frame = page.locator("#coin-page .coin-photo")
+  // A picture still loading keeps its placeholder, then appears at once.
+  const first = await record(page, () => card.click())
+  await expect(frame).toHaveAttribute("data-photo", "ready")
+  const loading = first.frames.filter(({ photo }) => photo !== null)
+  for (const { t, photo } of loading) expect([0, 1], `photo opacity at ${t} ms`).toContain(photo)
+  expect(loading.at(-1)!.photo).toBe(1)
+  // A picture already decoded shows with the body from the coin's first frame.
+  await page.goBack()
+  await expect(card).toBeVisible()
+  await page.waitForTimeout(400)
+  const again = await record(page, () => card.click())
+  await expect(frame).toHaveAttribute("data-photo", "ready")
+  const shown = again.frames.filter(({ photo }) => photo !== null)
+  expect(shown.length).toBeGreaterThan(0)
+  for (const { t, photo } of shown) expect(photo, `photo opacity at ${t} ms`).toBe(1)
 })
 
 for (const native of [false, true])

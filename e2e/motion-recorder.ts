@@ -9,7 +9,13 @@ export type Frame = {
   opacity: number
   transform: string
   // While a transition shows its snapshots the page itself is hidden behind them.
-  snapshot: { opacity: number; transform: string; old: boolean } | null
+  snapshot: {
+    opacity: number
+    transform: string
+    old: boolean
+    // What the transition shows of the header and the tabs: each group's position and its images' opacity.
+    chrome: string[]
+  } | null
   header: number[]
   tabs: number[]
   chrome: number
@@ -125,6 +131,16 @@ export function installRecorder() {
         opacity: Number(pseudo("::view-transition-new(route-content)").opacity),
         transform: pseudo("::view-transition-new(route-content)").transform,
         old: pseudo("::view-transition-old(route-content)").display !== "none",
+        chrome: ["site-header", "bottom-tabs"].flatMap((name) => {
+          const group = pseudo(`::view-transition-group(${name})`)
+          const shown = (part: "old" | "new") => {
+            const style = pseudo(`::view-transition-${part}(${name})`)
+            return style.display === "none"
+              ? "hidden"
+              : `${part} ${style.opacity} ${style.transform}`
+          }
+          return [`${name} ${group.transform}`, shown("old"), shown("new")]
+        }),
       },
       header: box(document.querySelector(".site-header .bar")),
       tabs: box(document.getElementById("main-navigation")),

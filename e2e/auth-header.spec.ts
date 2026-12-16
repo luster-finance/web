@@ -93,6 +93,8 @@ for (const lang of locales) {
     const newPage = fixturePages(context)
     for (const width of isMobile ? [390, 360] : [1440]) {
       const layouts: number[][][] = []
+      let viewport = 0
+      let main: number[] = []
       for (const state of ["auth-loading", "auth-out", "signed-in", "auth-no-wallet"]) {
         const page = await newPage()
         await page.addInitScript(() => {
@@ -144,8 +146,10 @@ for (const lang of locales) {
           const inset = (side: "left" | "right") =>
             parseFloat(style.getPropertyValue(`border-${side}-width`)) +
             parseFloat(style.getPropertyValue(`padding-${side}`))
+          const main = document.querySelector("main")!.getBoundingClientRect()
           return {
             layout: [
+              ".bar",
               ".brand",
               "#main-navigation",
               ".header-controls",
@@ -164,6 +168,10 @@ for (const lang of locales) {
               (inner.left >= outer.left + inset("left") - 0.5 &&
                 inner.right <= outer.right - inset("right") + 0.5),
             overflow: document.documentElement.scrollWidth - innerWidth,
+            // Width left for the page once a classic scrollbar (Linux CI) takes its gutter. With
+            // scrollbar-gutter: stable, documentElement.clientWidth still reports the full 1440 there.
+            viewport: element.getBoundingClientRect().width,
+            main: [main.x, main.width],
           }
         })
         expect.soft(header.green).toBe(0)
@@ -171,6 +179,8 @@ for (const lang of locales) {
         expect(header.fits, `${state} content inside the button padding`).toBe(true)
         expect(header.overflow).toBeLessThanOrEqual(0)
         layouts.push(header.layout)
+        viewport = header.viewport
+        main = header.main
 
         if (slot === ".account-trigger") {
           const icon = trigger(page).locator("svg").first()
@@ -206,8 +216,20 @@ for (const lang of locales) {
         }
       }
       for (const layout of layouts) expect(layout).toEqual(layouts[0])
-      const controls = layouts[0]![2]!
-      expect([controls[0], controls[2]]).toEqual(isMobile ? [width - 180, 164] : [1128, 192])
+      // Positions follow the bar, which centres in the width the scrollbar leaves.
+      const [bar, , , controls, pref, account] = layouts[0]!
+      const right = (box: number[]) => box[0]! + box[2]!
+      if (isMobile) expect([bar![0], bar![2]]).toEqual([16, viewport - 32])
+      else {
+        expect(bar![2]).toBe(1200)
+        expect(bar![0]).toBe((viewport - 1200) / 2)
+        expect(main).toEqual([bar![0], bar![2]])
+      }
+      expect(controls![2]).toBe(isMobile ? 164 : 192)
+      expect(account![2]).toBe(isMobile ? 116 : 144)
+      expect(right(controls!)).toBe(right(bar!))
+      expect(right(account!)).toBe(isMobile ? right(controls!) - 48 : right(bar!))
+      if (!isMobile) expect(pref![0]).toBe(controls![0])
     }
   })
 

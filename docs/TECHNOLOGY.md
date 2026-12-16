@@ -30,7 +30,7 @@ V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts
 
 テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
-- 配信: `bun run deploy` が `db:prepare --remote` に成功してから `wrangler deploy` を実行する。準備が失敗すると配信に進まず、公開中の Worker はそのまま動く。バージョンのアップロードから手動で配信するときも、先に `bun run db:prepare --remote` を成功させる。
+- 配信: バージョンをアップロードする前に `bun run db:prepare --remote` を成功させる（[段階配信](DEPLOYMENT.md)の最初の手順）。準備が失敗したら配信に進まない。公開中の Worker はそのまま動く。
 - 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
 - 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
 - 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
@@ -77,7 +77,7 @@ bunx wrangler r2 bucket lifecycle add luster-client-sourcemaps expire-client-err
 bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 ```
 
-本番の `bun run deploy` はビルド、全 map の登録、Worker の配信を順に行う。固定プレビューや手動のバージョン配信でも、同一ビルドで `bun run maps:upload --remote` が成功してから既存のプレビュー用設定で `wrangler versions upload` を実行する。途中でビルドし直すと release が変わる。失敗時は同じ成果物で登録を再実行できる。`bun run deploy:dry` はリモートに書き込まない。
+`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから登録してから Worker のバージョンをアップロードする。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
 
 ### 確認
 

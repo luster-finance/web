@@ -20,8 +20,9 @@ export default {
     } else if (path === "/design-review" || path === "/api/design-rpc") {
       return new Response(null, { status: 404 })
     }
-    if (path.startsWith("/_next/static/") && path.endsWith(".map"))
-      return new Response(null, { status: 404 })
+    // The assets router serves matches before invoking this Worker.
+    if (path.startsWith("/_next/static/"))
+      return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } })
     if (
       path === "/" ||
       /^\/coins\/\d{1,3}\/?$/.test(path) ||

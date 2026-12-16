@@ -10,9 +10,7 @@ test.use({ isMobile: true, hasTouch: true })
 // Header parts sit side by side without one covering another (a covered pill would hand its taps to its neighbour).
 async function expectNoOverlap(page: Page) {
   const overlaps = await page
-    .locator(
-      ".bar :is(.brand, .network, .pref-trigger, .wallet-trigger, .menu-toggle, .account > *)",
-    )
+    .locator(".bar :is(.brand, .pref-trigger, .menu-toggle, .account > *)")
     .evaluateAll((els) =>
       els
         .map((el) => ({ label: el.className || el.textContent, box: el.getBoundingClientRect() }))
@@ -70,7 +68,7 @@ for (const width of [360, 390])
       await expectHeader(page)
     })
 
-// Narrower than the target phones, and just above the 480px step where the lockup and Devnet badge come back: the
+// Narrower than the target phones, and just above the 480px step where the lockup comes back: the
 // pills may lose their side room but must never slide under the next control.
 for (const width of [320, 480, 497])
   for (const locale of ["en", "ja", "zh-CN", "ko"])

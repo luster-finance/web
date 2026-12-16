@@ -577,11 +577,6 @@ const messages = {
       "这是 Solana Devnet 上的虚构硬币演示。仅使用测试代币，不涉及实际支付或实物，代币无实际价值。",
       "Solana Devnet에서 가상의 코인을 사용하는 데모입니다. 테스트 토큰만 사용하며 실제 결제나 실물 코인, 금전적 가치는 없습니다.",
     ],
-  "Every transaction uses Solana Devnet test tokens": [
-    "すべての取引に Solana Devnet のテストトークンを使用します",
-    "所有交易均使用 Solana Devnet 测试代币",
-    "모든 거래는 Solana Devnet 테스트 토큰을 사용합니다",
-  ],
   "Illustrative photo of the fictional Owl coin": [
     "架空のコイン Owl の画像",
     "虚构 Owl 硬币的示意图",

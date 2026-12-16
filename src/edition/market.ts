@@ -195,7 +195,8 @@ export default async function market(signal: AbortSignal) {
     if (button?.onclick === openDeposit) openDeposit(event)
     else button?.click()
   }
-  const observer = new IntersectionObserver(([entry]) => {
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1)! // A busy page can deliver several frames at once. The last one is current.
     drawBar.hidden = entry.isIntersecting || entry.boundingClientRect.bottom >= 0
   })
   observer.observe(machine)

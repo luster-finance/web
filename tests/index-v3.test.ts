@@ -2,186 +2,20 @@ import { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
-import { Keypair } from "@solana/web3.js"
-import bs58 from "bs58"
-
 import type { Inventory, Transfer, Detail } from "../src/v3/types"
 import { handleV3 } from "../worker/v3/api.ts"
 import {
-  CORE_PROGRAM,
   availableSerials,
   decodeAsset,
   decodePool,
   eventKind,
-  POOL_DISCRIMINATOR,
   readTransaction,
 } from "../worker/v3/decode.ts"
-import { addresses, rpcClient, runIndex } from "../worker/v3/indexer.ts"
+import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
-import type {
-  ChainTransaction,
-  IndexDb,
-  IndexEnv,
-  Instruction,
-  Rpc,
-  Statement,
-} from "../worker/v3/types"
+import type { IndexDb, IndexEnv, Statement } from "../worker/v3/types"
+import { ALL, addr, assetBytes, buyer, config, fakeChain, poolBytes } from "./v3-chain"
 
-const config = { programId: "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf" }
-const addr = await addresses(config)
-const buyer = Keypair.generate().publicKey.toBase58()
-const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64")
-const str = (s: string) => {
-  const b = Buffer.from(s)
-  const n = Buffer.alloc(4)
-  n.writeUInt32LE(b.length)
-  return Buffer.concat([n, b])
-}
-
-function assetBytes(owner: string, serial: number) {
-  return Buffer.concat([
-    Buffer.from([1]),
-    bs58.decode(owner),
-    Buffer.from([2]),
-    bs58.decode(addr.collection),
-    str(`Coin #${serial}`),
-    str(`https://testnet.luster.finance/inventory/v3/${String(serial).padStart(2, "0")}.json`),
-    Buffer.from([0]),
-  ])
-}
-function poolBytes(available: bigint, queue: string[], settled: number) {
-  const avail = Buffer.alloc(16)
-  avail.writeBigUInt64LE(available & ((1n << 64n) - 1n))
-  avail.writeBigUInt64LE(available >> 64n, 8)
-  const len = Buffer.alloc(4)
-  len.writeUInt32LE(queue.length)
-  return Buffer.concat([
-    Buffer.from(POOL_DISCRIMINATOR),
-    Buffer.alloc(32),
-    Buffer.from([100, settled]),
-    Buffer.alloc(32),
-    avail,
-    len,
-    ...queue.map((q) => bs58.decode(q)),
-  ])
-}
-const ALL = (1n << 100n) - 1n
-const fakeSig = (tag: string) =>
-  bs58.encode(Buffer.concat([Buffer.from(tag), Buffer.alloc(64 - tag.length, 7)]))
-
-// A chain the test controls: owners per serial, a pool, and transactions per address.
-function fakeChain() {
-  const owners = Array.from({ length: 100 }, () => addr.pool)
-  const chain = {
-    owners,
-    available: ALL,
-    settled: 0,
-    slot: 1000,
-    txs: [] as { signature: string; slot: number; json: ChainTransaction }[],
-    calls: 0,
-  }
-  const tx = (
-    signature: string,
-    slot: number,
-    logs: string[],
-    instructions: Instruction[],
-    keys: string[],
-  ) => ({
-    signature,
-    slot,
-    json: {
-      slot,
-      blockTime: 1_800_000_000 + slot,
-      meta: {
-        err: null,
-        logMessages: logs,
-        innerInstructions: [{ index: 0, instructions }],
-        loadedAddresses: { writable: [], readonly: [] },
-      },
-      transaction: { message: { accountKeys: keys, instructions: [] } },
-    },
-  })
-  const seed = () => {
-    const keys = [addr.pool, addr.collection, CORE_PROGRAM, ...addr.assets]
-    chain.txs.push(
-      tx(
-        fakeSig("seed"),
-        900,
-        ["Program log: Instruction: Seed"],
-        addr.assets.map((_, i) => ({
-          programIdIndex: 2,
-          accounts: [i + 3, 1, 0, 0, 0],
-          data: bs58.encode(Buffer.from([20])),
-        })),
-        keys,
-      ),
-    )
-  }
-  // Transactions that touch the collection but move no asset (for paging tests).
-  const noise = (n: number) => {
-    for (let i = 0; i < n; i++)
-      chain.txs.push(tx(fakeSig("noise" + i), ++chain.slot, [], [], [addr.collection, addr.pool]))
-  }
-  const settle = (serial: number) => {
-    chain.slot += 10
-    owners[serial - 1] = buyer
-    chain.available &= ~(1n << BigInt(serial - 1))
-    chain.settled++
-    const keys = [buyer, addr.pool, addr.collection, CORE_PROGRAM, addr.assets[serial - 1]]
-    chain.txs.push(
-      tx(
-        fakeSig("settle" + serial),
-        chain.slot,
-        ["Program log: Instruction: Settle"],
-        [{ programIdIndex: 3, accounts: [4, 2, 0, 1, 0], data: bs58.encode(Buffer.from([14])) }],
-        keys,
-      ),
-    )
-    return chain.txs.at(-1)!.signature
-  }
-  const handlers: Record<string, (params: unknown[]) => unknown> = {
-    getSignaturesForAddress: (params: unknown[]) => {
-      const [address, { until, before, limit = 1000 }] = params as [
-        string,
-        { until?: string; before?: string; limit?: number },
-      ]
-      let list = chain.txs
-        .filter((t) => t.json.transaction.message.accountKeys.includes(address))
-        .sort((a, b) => b.slot - a.slot || (a.signature < b.signature ? 1 : -1))
-      if (before) list = list.slice(list.findIndex((t) => t.signature === before) + 1)
-      const stop = until ? list.findIndex((t) => t.signature === until) : -1
-      return (stop >= 0 ? list.slice(0, stop) : list)
-        .slice(0, limit)
-        .map((t) => ({ signature: t.signature, slot: t.slot, err: null }))
-    },
-    getTransaction: ([sig]: unknown[]) => chain.txs.find((t) => t.signature === sig)?.json ?? null,
-    getMultipleAccounts: () => ({
-      context: { slot: chain.slot },
-      value: owners.map((o, i) => ({ data: [b64(assetBytes(o, i + 1)), "base64"] })),
-    }),
-    getAccountInfo: () => ({
-      context: { slot: chain.slot },
-      value: {
-        data: [
-          b64(poolBytes(chain.available, Array(chain.settled).fill(buyer), chain.settled)),
-          "base64",
-        ],
-      },
-    }),
-    getSlot: () => chain.slot + 3,
-  }
-  const rpc: Rpc = {
-    call: async (method, params) => {
-      chain.calls++
-      return handlers[method](params)
-    },
-    batch: async (calls) => {
-      chain.calls++
-      return calls.map(([m, p]) => handlers[m](p))
-    },
-  }
-  return Object.assign(chain, { seed, noise, settle, rpc })
-}
 const fetchMetadata = async (uri: string) => ({
   name: "Coin " + uri.match(/(\d+)\.json$/)![1],
   attributes: [{ trait_type: "Serial", value: Number(uri.match(/(\d+)\.json$/)![1]) }],
@@ -322,6 +156,72 @@ describe("index schema", () => {
     chain.slot += 10
     expect((await run()).indexedSlot).toBe(chain.slot)
   })
+
+  // What `bun run db:prepare` does, on a SQLite copy: migrations, the columns a database lacks, then the check.
+  const prepare = (sqlite: Database) => {
+    sqlite.exec(schema)
+    for (const table of addedTables) {
+      const present = sqlite.query<{ name: string }, []>(
+        `SELECT name FROM pragma_table_info('${table}')`,
+      )
+      for (const sql of missingColumns(
+        table,
+        present.all().map(({ name }) => name),
+      ))
+        sqlite.exec(sql)
+    }
+    sqlite.exec(readFileSync("worker/v3/schema-check.sql", "utf8"))
+  }
+  const shapes: [string, string[] | null][] = [
+    ["an empty database", null],
+    ["a current database", []],
+    ["a database without metadata_retry_at", ["metadata_retry_at"]],
+    ["a database without misses", ["misses"]],
+    ["a database from before LUS-111", ["metadata_retry_at", "misses"]],
+  ]
+  for (const [shape, missing] of shapes)
+    test(`${shape} is prepared twice with its rows, and the old and new Worker keep indexing`, async () => {
+      const sqlite = new Database(":memory:")
+      if (missing) {
+        sqlite.exec(schema)
+        if (missing.includes("metadata_retry_at"))
+          sqlite.exec("ALTER TABLE v3_assets DROP COLUMN metadata_retry_at")
+        if (missing.includes("misses")) sqlite.exec("ALTER TABLE v3_queue DROP COLUMN misses")
+        sqlite.exec("INSERT INTO v3_meta VALUES ('seed', '42')")
+      }
+      prepare(sqlite)
+      prepare(sqlite)
+      if (missing)
+        expect(sqlite.query("SELECT value FROM v3_meta WHERE key = 'seed'").get()).toEqual({
+          value: "42",
+        })
+      const db = d1FromSqlite(sqlite)
+      const chain = fakeChain()
+      chain.seed()
+      let t = 1_000_000
+      const run = () =>
+        runIndex({
+          db,
+          rpc: chain.rpc,
+          config,
+          fetchMetadata,
+          clock: () => (t += 1000),
+          pause: async () => {},
+        })
+      expect((await run()).indexedSlot).toBe(chain.slot)
+      // The Worker before this change ran migrations/0001 itself before every read and run.
+      chain.settle(10)
+      chain.slot += 10
+      sqlite.exec(schema)
+      expect((await run()).indexedSlot).toBe(chain.slot)
+      sqlite.exec(schema)
+      expect(await api({ INDEX_DB: db }, "/inventory?limit=1")).toMatchObject({
+        index: { indexedSlot: chain.slot, lastError: null },
+        counts: { minted: 100, claimed: 1 },
+      })
+      chain.slot += 10
+      expect((await run()).indexedSlot).toBe(chain.slot)
+    })
 
   test("an unprepared database fails the read and the run instead of answering empty", async () => {
     const db = d1FromSqlite(new Database(":memory:"))

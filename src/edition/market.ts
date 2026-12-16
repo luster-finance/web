@@ -63,13 +63,16 @@ import {
   refresh as refreshIndex,
   indexPoll,
   invalidateIndex,
+  latestPool,
+  latestPulls,
 } from "../v3/api.ts"
+import type { Events } from "../v3/types.ts"
 import { loading, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
-import { pullItem, resultCard } from "./machine.ts"
+import { pullItem, resultCard, type RecentDraw } from "./machine.ts"
 import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
@@ -106,6 +109,11 @@ const fill = (node: Element | null | undefined, text: string) => {
 }
 
 const activeDraws = new Map<string, Promise<void>>()
+
+const settlements = ({ items }: Events): RecentDraw[] =>
+  items
+    .filter(({ kind, ok, serials }) => kind === "settle" && ok && serials.length === 1)
+    .map(({ signature, serials, blockTime }) => ({ signature, serial: serials[0], blockTime }))
 
 export default async function market(signal: AbortSignal) {
   const machine = slot("m-action"),
@@ -160,7 +168,12 @@ export default async function market(signal: AbortSignal) {
   let coinSheet: Sheet | null = null
   let paySheet: Sheet | undefined
   let disposePaid: (() => void) | undefined
-  const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
+  // The last answer fills the page until the new one arrives. A draw records `snapshot`, never this.
+  let known = latestPool() ?? null
+  const live = () => {
+    const pool = (snapshot ?? known)?.index.pool
+    return pool ? new Set(pool.availableSerials) : null
+  }
   const showCoin = (serial: number) => {
     coinSheet = openCoin(
       serial,
@@ -207,6 +220,12 @@ export default async function market(signal: AbortSignal) {
   // No control opens the token ticket any more; the retired /pay address and the Devnet payment test still do.
   else if (params.has("pay")) void openPay()
 
+  if (known) {
+    odds = known.index.pool ? poolOdds(known.index.pool.availableSerials) : null
+    paint()
+  }
+  const recent = latestPulls()
+  if (recent) pulls.show(settlements(recent).slice(0, 8))
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
   // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
@@ -313,6 +332,7 @@ export default async function market(signal: AbortSignal) {
     } catch {
       if (signal.aborted) return
       snapshot = null
+      known = null
       odds = null
       fresh.replaceChildren(
         h("span", {}, "Pool unavailable "),
@@ -333,14 +353,12 @@ export default async function market(signal: AbortSignal) {
   async function loadRecent() {
     const current = recentLoad()
     try {
-      const draws = []
+      const draws: RecentDraw[] = []
       for (let page = 1, pages = 1; page <= Math.min(pages, 3) && draws.length < 8; page++) {
         const batch = await events({ page, limit: 50 })
         if (signal.aborted || !current()) return
         pages = batch.pages
-        for (const e of batch.items)
-          if (e.kind === "settle" && e.ok && e.serials.length === 1)
-            draws.push({ signature: e.signature, serial: e.serials[0], blockTime: e.blockTime })
+        draws.push(...settlements(batch))
       }
       if (current()) pulls.show(draws.slice(0, 8))
     } catch {

@@ -4,9 +4,12 @@ import { type ReactNode, useEffect, useLayoutEffect } from "react"
 
 import { mountShellControls, mountWalletControls } from "#wallet-controls"
 
+import { openingImages } from "./coin-grid"
 import { revealCoinPhoto } from "./edition/coin-photo"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
+import { whenIdle } from "./idle"
+import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
 export function SiteNavLink({
@@ -18,7 +21,8 @@ export function SiteNavLink({
   path: string
   children: ReactNode
 }) {
-  const current = asPagePath(usePathname() ?? "")
+  const committed = asPagePath(usePathname() ?? "")
+  const current = usePressedMenu() ?? committed
   return (
     <a
       href={href}
@@ -60,15 +64,52 @@ export function ShellControls() {
         return
       const to = new URL(link.href)
       if (to.origin !== location.origin || !asPagePath(to.pathname)) return
-      if (to.pathname === location.pathname && to.search === location.search) {
+      const here = to.pathname === location.pathname && to.search === location.search
+      if (here && pressedMenu()) {
+        // The visitor takes back a press whose page has not arrived.
+        event.preventDefault()
+        router.replace(to.pathname + to.search)
+        pressMenu(null)
+        return
+      }
+      if (here) {
         if (!to.hash && !location.hash) event.preventDefault()
         if (to.hash || !location.hash) return
       }
       event.preventDefault()
+      // The router saves the scroll position of this page before the pressed one takes its place.
       router.push(to.pathname + to.search + to.hash)
+      pressMenu(menuPathOf(link))
+      if (pressedMenu()) scrollTo(0, 0)
     }
+    // Public markup only: the payload depends on the URL, its language and the exchange rate.
+    const warm = () => {
+      for (const { pathname, search } of document.querySelectorAll<HTMLAnchorElement>(
+        "#main-navigation a",
+      ))
+        router.prefetch(pathname + search, options)
+    }
+    // A payload lasts five minutes. A hidden tab waits until the visitor returns.
+    const renew = () => {
+      if (document.visibilityState === "visible") warm()
+    }
+    const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
+    const release = () => pressMenu(null)
+    const rest = whenIdle(() => {
+      for (const src of openingImages) new Image().src = src
+      warm()
+    })
     document.addEventListener("click", navigate)
-    return () => document.removeEventListener("click", navigate)
+    document.addEventListener("luster-display", warm)
+    document.addEventListener("visibilitychange", renew)
+    window.addEventListener("popstate", release)
+    return () => {
+      rest()
+      document.removeEventListener("click", navigate)
+      document.removeEventListener("luster-display", warm)
+      document.removeEventListener("visibilitychange", renew)
+      window.removeEventListener("popstate", release)
+    }
   }, [router])
   useLayoutEffect(() => {
     document.getElementById("menu-toggle")?.setAttribute("aria-expanded", "false")
@@ -98,6 +139,7 @@ export function LiveControls({
       target?.focus({ preventScroll: true })
     }
     currentPath = path
+    pressMenu(null)
     document.dispatchEvent(new Event("luster-route"))
     const root = document.documentElement
     root.lang = display.locale

@@ -1,0 +1,232 @@
+import { expect, test, type Page } from "@playwright/test"
+
+type MenuPath = "/" | "/market" | "/profile"
+const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
+const link = (page: Page, path: MenuPath) =>
+  page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+const isPayload = (url: URL) => url.searchParams.has("_rsc")
+
+async function press(page: Page, path: MenuPath, isMobile: boolean) {
+  const { x, y, width, height } = (await link(page, path).boundingBox())!
+  if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+  else await page.mouse.click(x + width / 2, y + height / 2)
+}
+
+// What the visitor sees: one current tab, one visible h1 and the first cards at the top of the window.
+const view = (page: Page) =>
+  page.evaluate(() => {
+    const shown = (element: Element) => element.getClientRects().length > 0
+    const rect = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
+    }
+    const heads = [...document.querySelectorAll("#content h1")].filter(shown)
+    return {
+      current: [...document.querySelectorAll("#main-navigation [aria-current]")].map((tab) =>
+        tab.getAttribute("data-locale-path"),
+      ),
+      h1: heads.map((head) => head.textContent),
+      top: heads.map(rect),
+      cards: [...document.querySelectorAll("#content .prize:not(.sk)")]
+        .filter(shown)
+        .slice(0, 6)
+        .map((card) => [card.querySelector(".prize-name")?.textContent, rect(card)]),
+    }
+  })
+
+async function holdPayloads(page: Page) {
+  const gate = Promise.withResolvers<void>()
+  await page.route(isPayload, async (route) => {
+    await gate.promise
+    await route.continue().catch(() => {})
+  })
+  return gate.resolve
+}
+
+for (const [from, to] of [
+  ["/profile", "/"],
+  ["/", "/market"],
+  ["/market", "/profile"],
+] as const)
+  test(`a press before the warm-up shows ${to} at once and keeps every position`, async ({
+    page,
+    isMobile,
+  }) => {
+    const release = await holdPayloads(page)
+    await page.goto(from + "?lang=en")
+    await expect(page.locator(".account .sign-in")).toBeEnabled()
+    await page.evaluate(() => scrollTo(0, 200))
+    await page.evaluate(() => {
+      const shifts: number[] = []
+      Object.assign(window, { shifts })
+      if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries())
+            shifts.push((entry as PerformanceEntry & { value: number }).value)
+        }).observe({ type: "layout-shift" })
+      // The state one frame after the press, before any answer.
+      document.addEventListener(
+        "click",
+        () =>
+          requestAnimationFrame(() => {
+            const tab = document.querySelector("#main-navigation [aria-current]")
+            document.documentElement.dataset.nextFrame = tab?.getAttribute("data-locale-path") ?? ""
+          }),
+        { capture: true, once: true },
+      )
+    })
+    await press(page, to, isMobile)
+    await expect(page.locator("html")).toHaveAttribute("data-next-frame", to)
+    const before = await view(page)
+    expect(before.current).toEqual([to])
+    expect(before.h1).toEqual([h1[to]])
+    if (to !== "/profile") expect(before.cards).toHaveLength(6)
+    await expect(page).toHaveURL(from + "?lang=en")
+    release()
+    await expect(page).toHaveURL(to + "?lang=en")
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+    expect(await view(page)).toEqual(before)
+    expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(
+      [],
+    )
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+  })
+
+test("pages answer from memory after the warm-up, in the current language", async ({
+  page,
+  isMobile,
+}) => {
+  let payloads = 0
+  page.on("request", (request) => {
+    if (isPayload(new URL(request.url()))) payloads++
+  })
+  await page.goto("/?lang=en")
+  await expect.poll(() => payloads).toBe(2)
+  await page.waitForLoadState("networkidle")
+  for (const path of ["/market", "/profile", "/", "/market", "/"] as const) {
+    await press(page, path, isMobile)
+    await expect(page).toHaveURL(path + "?lang=en")
+    expect((await view(page)).h1).toEqual([h1[path]])
+  }
+  await page.goBack()
+  await expect(page).toHaveURL("/market?lang=en")
+  await page.goForward()
+  await expect(page).toHaveURL("/?lang=en")
+  expect(payloads).toBe(2)
+
+  if (isMobile) await page.locator("#menu-toggle").tap()
+  await page.locator(".pref-trigger").click()
+  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.keyboard.press("Escape")
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=ja")
+  expect((await view(page)).h1).toEqual(["マイページ"])
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+})
+
+test("the last press wins while pages are loading, and history follows it", async ({
+  page,
+  isMobile,
+}) => {
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await press(page, "/market", isMobile)
+  await press(page, "/profile", isMobile)
+  expect((await view(page)).h1).toEqual([h1["/profile"]])
+  // Pressing the page the visitor is still on takes the pending one back.
+  await press(page, "/", isMobile)
+  expect(await view(page)).toMatchObject({ current: ["/"], h1: [h1["/"]] })
+  release()
+  await page.waitForLoadState("networkidle")
+  await expect(page).toHaveURL("/?lang=en")
+  expect(await view(page)).toMatchObject({ current: ["/"], h1: [h1["/"]] })
+
+  await press(page, "/market", isMobile)
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/(market)?\?lang=en$/)
+  const { pathname } = new URL(page.url())
+  expect(await view(page)).toMatchObject({ current: [pathname], h1: [h1[pathname as MenuPath]] })
+})
+
+const pool = (left: number) => ({
+  index: {
+    indexedAt: 1,
+    running: false,
+    pool: { pending: 0, availableSerials: Array.from({ length: left }, (_, i) => i + 1) },
+  },
+  items: [],
+  pages: 1,
+  total: 100,
+})
+const settled = (signature: string, serial: number) => ({
+  kind: "settle",
+  ok: true,
+  serials: [serial],
+  signature,
+  blockTime: 1_797_000_000,
+})
+
+test("a return shows the last public numbers at once and replaces them with the new answer", async ({
+  page,
+  isMobile,
+}) => {
+  let left = 40
+  let gate = Promise.resolve()
+  await page.route("**/api/v3/inventory?*", async (route) => {
+    const body = pool(left)
+    await gate
+    await route.fulfill({ json: body })
+  })
+  await page.route("**/api/v3/events?*", (route) =>
+    route.fulfill({ json: { index: {}, items: [settled("a", 1)], pages: 1, total: 1 } }),
+  )
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await expect(page.locator("#m-left")).toHaveText("40/100")
+  await press(page, "/market", isMobile)
+  await expect(page.locator("#market-left")).toHaveText("40 of 100 coins left")
+  await page.clock.fastForward(30_000)
+  left = 39
+  const answer = Promise.withResolvers<void>()
+  gate = answer.promise
+  await press(page, "/", isMobile)
+  await expect(page).toHaveURL("/?lang=en")
+  await expect(page.locator("#m-left")).toHaveText("40/100", { timeout: 2_000 })
+  await expect(page.locator("#m-recent .sk")).toHaveCount(0)
+  answer.resolve()
+  await expect(page.locator("#m-left")).toHaveText("39/100")
+})
+
+test("leaving Gacha adds no pulls to the row the visitor no longer sees", async ({
+  page,
+  isMobile,
+}) => {
+  await page.route("**/api/v3/events?*", (route) =>
+    route.fulfill({
+      json: {
+        index: {},
+        items: Array.from({ length: 8 }, (_, i) => settled("s" + i, i + 1)),
+        pages: 1,
+        total: 8,
+      },
+    }),
+  )
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  const row = page.locator("#m-recent > li:not(.sk)")
+  await expect(row.first()).toBeVisible()
+  const before = await row.count()
+  await press(page, "/market", isMobile)
+  await expect(page.locator("[data-route-skeleton]")).toBeVisible()
+  // Two frames: a resize observer answers in the first one.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+  expect(await row.count()).toBeLessThanOrEqual(before)
+  release()
+})

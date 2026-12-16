@@ -215,6 +215,64 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
   }
 })
 
+test("Profile never shows the last wallet's coins after sign-out or a wallet switch", async ({
+  page,
+}) => {
+  await useTestWallet(page)
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({ json: { result: { value: 42000000 } } }),
+  )
+  const second = Promise.withResolvers<void>()
+  const coins = { [firstWallet]: "Ismara Dolphin Nymph", [secondWallet]: "Theron Owl" }
+  await page.route("**/api/v3/inventory?*", async (route) => {
+    const owner = new URL(route.request().url()).searchParams.get("owner")
+    if (owner === secondWallet) await second.promise
+    const serial = owner === firstWallet ? 59 : owner === secondWallet ? 1 : null
+    const items = serial ? [{ serial }] : []
+    await route.fulfill({ json: { index: {}, items, pages: 1, total: items.length } })
+  })
+  // Every name the list shows in any frame, including one that is replaced before the next step.
+  await page.addInitScript(() => {
+    const names: string[] = []
+    Object.assign(window, { shownNames: names })
+    const sample = () => {
+      for (const name of document.querySelectorAll("#p-coins .prize-name"))
+        if (name.getClientRects().length) names.push(name.textContent)
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  const shown = () =>
+    page.evaluate(() => (window as unknown as { shownNames: string[] }).shownNames.splice(0))
+  await page.goto("/profile?lang=en&signer=injected")
+  const signIn = page.locator(".account .sign-in")
+  await signIn.click()
+  await expect(page.locator("#p-coins")).toContainText(coins[firstWallet])
+  await navigate(page, "/market")
+  await navigate(page, "/profile")
+  await expect(page.locator("#p-coins")).toContainText(coins[firstWallet])
+
+  await navigate(page, "/market")
+  await expect(page).toHaveURL(/\/market\?/)
+  await page.locator(".account-trigger").click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(signIn).toBeVisible()
+  await shown()
+  await navigate(page, "/profile")
+  await expect(page.locator("#p-wallet")).toContainText("Not signed in")
+  expect(await shown()).toEqual([])
+
+  await navigate(page, "/market")
+  await page.evaluate((next) => sessionStorage.setItem("shell-test-wallet", next), secondWallet)
+  await signIn.click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await navigate(page, "/profile")
+  await expect(page.locator("#p-wallet")).toContainText(secondWallet.slice(0, 4))
+  second.resolve()
+  await expect(page.locator("#p-coins")).toContainText(coins[secondWallet])
+  expect(await shown()).not.toContain(coins[firstWallet])
+})
+
 test("history restores the chosen locale, canonical URL and internal links", async ({ page }) => {
   await page.goto("/?lang=en")
   const documentStart = await page.evaluate(() => performance.timeOrigin)

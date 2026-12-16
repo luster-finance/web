@@ -10,7 +10,17 @@ Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラ�
 
 Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `runRouteTransition` に渡す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
-Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠はセッション確認中・ゲスト・認証済みで共通の寸法を使う。遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠はセッション確認中・ゲスト・認証済みで共通の寸法を使う。コイン詳細と一覧（Gacha・Market）の間の遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+
+### メニューの切り替え
+
+Gacha、Market、Profile の RSC は URL、言語、為替レート、チケットの値段だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
+
+メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターが全体を確定すると同じ位置で入れ替わる。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。
+
+`src/v3/api.ts` の `latestPool`・`latestPulls` は、最後に受け取った公開の在庫と抽選履歴を返す。表示だけに使い、裏で新しい値を読む。抽選の記録と送信前の確認には使わない。所有コインと残高はウォレットごとに読み、この経路には入れない。抽選の完了時に破棄する。
+
+`bun e2e/measure-navigation.ts <URL> <名前>` は、押してから選択表示、最初の画面、全体の描画までを段階別に測る。`--wallet` は署名できないテスト用ウォレット、`--cdp` はログイン済みの Chrome を使う。
 
 ## 設定とデータ
 

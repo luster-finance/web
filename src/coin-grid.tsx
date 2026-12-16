@@ -3,9 +3,18 @@ import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 import { assets, coinDisplayName, coinPath } from "./inventory/v3"
 
+const cardImage = (design: string) => `/images/coins/${design}-320.webp`
 const coins = assets
   .map((coin) => ({ coin, prize: prizeOf(coin.serial) }))
   .sort((a, b) => b.prize.valueJpy - a.prize.valueJpy || a.coin.serial - b.coin.serial)
+
+/** Cards that fill the first screen of a desktop window: three rows of Market's five columns at 1440×1000.
+ * Their pictures must not blink when the full list replaces them. */
+export const OPENING = 15
+export const openingImages = [
+  "/gacha/pack.webp",
+  ...new Set(coins.slice(0, OPENING).map(({ coin }) => cardImage(coin.design))),
+]
 
 export function MarketSortFilterTrigger({ display }: { display: Display }) {
   const { copy, attrs } = labels(display)
@@ -28,7 +37,16 @@ export function MarketSortFilterTrigger({ display }: { display: Display }) {
   )
 }
 
-export function CoinGrid({ display, market = false }: { display: Display; market?: boolean }) {
+// `first` limits the list to the opening screen, for the page shown before the router has the full one.
+export function CoinGrid({
+  display,
+  market = false,
+  first,
+}: {
+  display: Display
+  market?: boolean
+  first?: number
+}) {
   const { copy, price } = labels(display)
   return (
     <>
@@ -91,7 +109,7 @@ export function CoinGrid({ display, market = false }: { display: Display; market
         </div>
       )}
       <ul className="prizes">
-        {coins.map(({ coin, prize }) => (
+        {coins.slice(0, first).map(({ coin, prize }, index) => (
           <li key={coin.serial}>
             <a
               href={coinPath(coin.serial) + (display.linkedLocale ? "?lang=" + display.locale : "")}
@@ -107,12 +125,12 @@ export function CoinGrid({ display, market = false }: { display: Display; market
             >
               <span className="prize-img">
                 <img
-                  src={`/images/coins/${coin.design}-320.webp`}
+                  src={cardImage(coin.design)}
                   alt=""
                   width="320"
                   height="320"
-                  loading="lazy"
-                  decoding="async"
+                  loading={index < OPENING ? "eager" : "lazy"}
+                  decoding={index < OPENING ? "sync" : "async"}
                 />
               </span>
               <span className="tier-label">{copy(prize.tierName)}</span>

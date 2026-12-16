@@ -1,7 +1,7 @@
 import { requestDisplay } from "../../i18n/server"
 import { MarketPage } from "../../market-page"
 import { metadataFor } from "../../routes"
-import { Screen } from "../../site"
+import { Screen, ticketPrice } from "../../site"
 export async function generateMetadata() {
   return metadataFor("/", (await requestDisplay()).locale)
 }
@@ -17,7 +17,7 @@ export default async function Page() {
           inLanguage: (await requestDisplay()).locale,
         })}
       </script>
-      <MarketPage />
+      <MarketPage display={await requestDisplay()} ticket={ticketPrice()} />
     </Screen>
   )
 }

@@ -4,6 +4,7 @@ import { openDeposit } from "./edition/deposit"
 import { mountPrivy, onSession, session, signIn } from "./privy"
 import type { PageId } from "./routes"
 import { h } from "./ui"
+import { warmIndex } from "./v3/api"
 import { walletScope } from "./wallet-scope"
 
 function mountHeaderDeposit(button: HTMLButtonElement, signal: AbortSignal) {
@@ -50,6 +51,7 @@ function mountHeaderDeposit(button: HTMLButtonElement, signal: AbortSignal) {
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  warmIndex()
   const toggle = document.getElementById("menu-toggle")
   const closeMenu = () => toggle?.setAttribute("aria-expanded", "false")
   if (toggle)

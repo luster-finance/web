@@ -1,9 +1,9 @@
 import { labels } from "./i18n/labels"
-import { requestDisplay } from "./i18n/server"
+import type { Display } from "./i18n/server"
 // The signed-in user's wallet, coins and pulls. The wallet card and one row of coins are placeholders of the
 // final size until the session and the index answer.
-export async function ProfilePage() {
-  const { copy, attrs } = labels(await requestDisplay())
+export function ProfilePage({ display }: { display: Display }) {
+  const { copy, attrs } = labels(display)
   return (
     <div className="profile">
       <h1>{copy("Profile")}</h1>

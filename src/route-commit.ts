@@ -1,3 +1,4 @@
+import { pressedMenu } from "./menu-press"
 import { runRouteTransition } from "./route-motion"
 import { asPagePath } from "./routes"
 
@@ -9,11 +10,16 @@ export function sameRouteLocale(source: string, destination: string) {
 export function siteRouteTransition(source: string, destination: string) {
   const from = new URL(source, location.href)
   const to = new URL(destination, location.href)
+  const coin = (url: URL) => url.pathname.startsWith("/coins/")
+  // Capturing the page holds the first frame back, so only a coin and its list use a transition.
   if (
+    pressedMenu() ||
+    coin(from) === coin(to) ||
+    from.pathname === "/profile" ||
+    to.pathname === "/profile" ||
     !document.startViewTransition ||
     matchMedia("(prefers-reduced-motion: reduce)").matches ||
     from.origin !== to.origin ||
-    from.pathname === to.pathname ||
     !asPagePath(from.pathname) ||
     !asPagePath(to.pathname)
   )

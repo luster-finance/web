@@ -462,6 +462,10 @@ test("Market status chips accept their first tap before inventory and keep the l
       json: { index: { indexedAt: 1, pool: { availableSerials: [7, 29, 41] } } },
     })
   })
+  // The shell reads the pool ahead of the page's own module, so listen before either can ask.
+  const inventoryRequested = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith("/api/v3/inventory"),
+  )
   await Promise.all([
     page.waitForRequest((request) => new URL(request.url()).pathname === chunk),
     page.goto("/market?lang=en", { waitUntil: "domcontentloaded" }),
@@ -473,9 +477,6 @@ test("Market status chips accept their first tap before inventory and keep the l
   await expect(all).toBeDisabled()
   await expect(drawn).toBeDisabled()
   await expect(pool).toHaveAttribute("aria-pressed", "false")
-  const inventoryRequested = page.waitForRequest((request) =>
-    new URL(request.url()).pathname.endsWith("/api/v3/inventory"),
-  )
   releaseControls()
   if ((page.viewportSize()?.width ?? 1440) <= 639) await pool.tap()
   else await pool.click()
@@ -530,13 +531,15 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
+  // A menu move shows the page at once; only a coin and its list use a captured transition.
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   const supported = await page.evaluate(() => typeof document.startViewTransition === "function")
-  if (supported)
-    await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
   const coin = page.locator(".market-catalog .prize").first()
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
+  if (supported)
+    await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
   await page.goBack({ waitUntil: "commit" })

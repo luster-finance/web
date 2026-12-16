@@ -1,25 +1,23 @@
-import { env } from "cloudflare:workers"
-
-import { ticketPriceJpy } from "../worker/quote"
 import { CoinGrid } from "./coin-grid"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
-import { requestDisplay } from "./i18n/server"
+import type { Display } from "./i18n/server"
 import { assets, PACK_NAME } from "./inventory/v3"
 
 // Designs, tiers and demo values are fixed, so the whole prize pool is in the first HTML. Only what the chain
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
-export async function MarketPage() {
-  const display = await requestDisplay()
+export function MarketPage({
+  display,
+  ticket,
+  first,
+}: {
+  display: Display
+  ticket: number | null
+  first?: number
+}) {
   const { copy, attrs, price } = labels(display)
-  let ticket: number | null = null
-  try {
-    ticket = ticketPriceJpy(env)
-  } catch {
-    /* Pay config explains an invalid ticket. */
-  }
   return (
     <div className="market">
       <div className="market-grid">
@@ -118,7 +116,7 @@ export async function MarketPage() {
               ))}
             </ul>
           </section>
-          <CoinGrid display={display} />
+          <CoinGrid display={display} first={first} />
           <p className="fine">{copy("Prize values are for demo purposes")}</p>
         </section>
       </div>

@@ -38,13 +38,12 @@ const detailReads = new ReadCache<Detail>(maxAge)
 const eventReads = new ReadCache<Events>(maxAge)
 const ownerReads = new WeakMap<NonNullable<ReturnType<typeof walletScope>>, ReadCache<Inventory>>()
 
-export const inventory = ({
-  page = 1,
-  limit = 20,
-  status = "all",
-  owner,
-}: { page?: number; limit?: number; status?: string; owner?: string } = {}) => {
-  const path = `/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`
+type InventoryQuery = { page?: number; limit?: number; status?: string; owner?: string }
+const inventoryPath = ({ page = 1, limit = 20, status = "all", owner }: InventoryQuery) =>
+  `/inventory?${new URLSearchParams({ page: String(page), limit: String(limit), status, ...(owner ? { owner } : {}) })}`
+export const inventory = (query: InventoryQuery = {}) => {
+  const { owner } = query
+  const path = inventoryPath(query)
   if (!owner) return poolReads.read(path, () => get(path))
   const scope = walletScope()
   if (scope?.address !== owner) return Promise.reject(new Error("Wallet changed"))
@@ -52,12 +51,22 @@ export const inventory = ({
   if (!cache) ownerReads.set(scope, (cache = new ReadCache<Inventory>(maxAge)))
   return cache.read(path, () => get(path))
 }
+const POOL = { limit: 1 }
+const PULLS = { page: 1, limit: 50 }
+export const latestPool = () => poolReads.latest(inventoryPath(POOL))
+export const latestPulls = () => eventReads.latest(eventsPath(PULLS))
+/** Reads what Gacha and Market show first, so a press finds it in memory. Public data only. */
+export function warmIndex() {
+  for (const read of [inventory(POOL), events(PULLS)]) read.catch(() => {}) // The page reports its own failure.
+}
 export const assetBySerial = (serial: number, reuse = true) => {
   const path = `/assets/${serial}`
   return detailReads.read(path, () => get(path), reuse)
 }
-export const events = ({ page = 1, limit = 20 } = {}) => {
-  const path = `/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`
+const eventsPath = ({ page = 1, limit = 20 }) =>
+  `/events?${new URLSearchParams({ page: String(page), limit: String(limit) })}`
+export const events = (query: { page?: number; limit?: number } = {}) => {
+  const path = eventsPath(query)
   return eventReads.read(path, () => get(path))
 }
 export function invalidateIndex() {

@@ -41,6 +41,7 @@ export function ticker(
   const append = () => track.append(item(pulls[next++ % pulls.length]))
   // Keeps more than one view of cards queued past the right edge.
   const fill = () => {
+    if (!view.clientWidth) return // Hidden while another page opens: no width to fill.
     while (track.offsetWidth < view.clientWidth * 2 + 400 && track.children.length < 64) append()
     mark()
   }

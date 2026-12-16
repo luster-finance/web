@@ -1,7 +1,8 @@
 import { display, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { h } from "../ui"
-import { indexPoll, inventory } from "../v3/api"
+import { indexPoll, inventory, latestPool } from "../v3/api"
+import type { Inventory } from "../v3/types"
 import { bindSortFilter } from "./sort-filter"
 
 function restoreResultsPosition(list: HTMLElement) {
@@ -153,16 +154,21 @@ export default function marketGrid(signal: AbortSignal) {
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!
+  const show = ({ index }: Inventory) => {
+    const available = index.indexedAt ? index.pool?.availableSerials : null
+    paint(available ? new Set(available) : null)
+    setText(left, available ? `${available.length} of 100 coins left` : "—")
+  }
+  const known = latestPool()
+  if (known) show(known)
   const read = async () => {
     if (signal.aborted || !status.isConnected) return
     try {
-      const { index } = await inventory({ limit: 1 })
+      const data = await inventory({ limit: 1 })
       if (signal.aborted) return
-      const available = index.indexedAt ? index.pool?.availableSerials : null
-      paint(available ? new Set(available) : null)
+      show(data)
       status.replaceChildren()
-      setText(left, available ? `${available.length} of 100 coins left` : "—")
-      schedule(index)
+      schedule(data.index)
     } catch {
       if (signal.aborted) return
       paint(null)

@@ -815,6 +815,10 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .btn-primary:hover::after { opacity: 0 }
 }
 
+#content[data-pending] > :not([data-route-skeleton]) { display: none !important }
+#content .sk { animation-delay: 300ms }
+.rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
+
 .site-header { view-transition-name: site-header }
 #content { view-transition-name: route-content }
 @media (max-width:639px) { #main-navigation { view-transition-name: bottom-tabs } }

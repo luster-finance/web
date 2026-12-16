@@ -3,6 +3,7 @@ type Read<T> = { promise: Promise<T>; expiresAt: number }
 /** A browser read can be reused until it expires. Concurrent callers share the same in-flight result. */
 export class ReadCache<T> {
   private reads = new Map<string, Read<T>>()
+  private answers = new Map<string, T>()
 
   constructor(
     private readonly maxAge: number,
@@ -21,8 +22,9 @@ export class ReadCache<T> {
     }
     this.reads.set(key, read)
     void read.promise.then(
-      () => {
+      (answer) => {
         read.expiresAt = this.now() + this.maxAge
+        if (this.reads.get(key) === read) this.answers.set(key, answer)
       },
       () => {
         if (this.reads.get(key) === read) this.reads.delete(key)
@@ -31,7 +33,13 @@ export class ReadCache<T> {
     return read.promise
   }
 
+  /** The last answer however old, to show while a new read is on its way. Never a basis for a transaction. */
+  latest(key: string) {
+    return this.answers.get(key)
+  }
+
   clear() {
     this.reads.clear()
+    this.answers.clear()
   }
 }

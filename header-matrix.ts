@@ -8,15 +8,14 @@ for (const name of engines.split(",")) {
   const browser = await (name === "webkit" ? webkit : chromium).launch()
   for (const width of [1440, 390, 360])
     for (const lang of ["ja", "en", "zh-CN", "ko"])
-      for (const state of ["auth-loading", "auth-out", "signed-in"]) {
+      for (const state of (process.env.STATES ?? "auth-loading,auth-out,signed-in,auth-no-wallet").split(",")) {
         const ctx = await browser.newContext({ viewport: { width, height: width > 700 ? 1000 : 844 }, isMobile: width < 700, hasTouch: width < 700, deviceScaleFactor: width < 700 ? 2 : 1 })
         const page = await ctx.newPage()
         const errors: string[] = []
         page.on("pageerror", (e) => errors.push(e.message))
         page.on("console", (m) => m.type() === "error" && errors.push(m.text()))
         await page.addInitScript(() => {
-          ;(window as any).cls = 0
-          try { new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) (window as any).cls += e.value }).observe({ type: "layout-shift", buffered: true }) } catch {}
+                    ;(window as any).cls = null; if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) { ;(window as any).cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) (window as any).cls += e.value }).observe({ type: "layout-shift", buffered: true }) }
         })
         await page.goto(`${origin}/?lang=${lang}&review=${state}`)
         await page.evaluate(() => document.fonts.ready)
@@ -30,7 +29,7 @@ for (const name of engines.split(",")) {
           const nr = document.createRange(); const net = document.querySelector(".network"); if (net) nr.selectNodeContents(net)
           return {
             rects: { brand: r(".bar .brand"), nav: r("#main-navigation"), controls: r(".header-controls"), network: r(".network"), networkText: +nr.getBoundingClientRect().width.toFixed(2), pref: r(".bar .pref-trigger"), deposit: r("#header-deposit"), account: r(".account"), accountButton: r(".account > *"), toggle: r("#menu-toggle") },
-            inset: t.width ? [+(t.left - b.left).toFixed(2), +(b.right - t.right).toFixed(2)] : [99],
+            inset: t.width ? [+(t.left - b.left).toFixed(2), +(b.right - t.right).toFixed(2)] : null, padding: [parseFloat(getComputedStyle(btn).paddingLeft) + 1, parseFloat(getComputedStyle(btn).paddingRight) + 1],
             clipped: btn.scrollWidth > btn.clientWidth, overflowX: document.documentElement.scrollWidth - innerWidth,
             navClipped: [...document.querySelectorAll<HTMLElement>("#main-navigation a")].some((a) => a.scrollWidth > a.clientWidth + 1),
             cls: (window as any).cls, navBg: getComputedStyle(document.querySelector("#main-navigation")!).backgroundColor,
@@ -50,7 +49,7 @@ let bad = 0
 for (const e of new Set(rows.map((r) => r.engine))) for (const w of [1440, 390, 360]) {
   const g = rows.filter((r) => r.engine === e && r.width === w)
   const layouts = new Set(g.map((r) => JSON.stringify({ ...r.rects, networkText: 0 })))
-  const s = { e, w, n: g.length, layouts: layouts.size, clipped: g.filter((r) => r.clipped || r.navClipped || Math.min(...r.inset) < 0).length, overflow: Math.max(...g.map((r) => r.overflowX)), cls: Math.max(...g.map((r) => r.cls)), minInset: Math.min(...g.flatMap((r) => r.inset)), errors: g.flatMap((r) => r.errors).length }
+  const s = { e, w, n: g.length, layouts: layouts.size, clipped: g.filter((r) => r.clipped || r.navClipped || (r.inset && (r.inset[0] < r.padding[0] - 0.5 || r.inset[1] < r.padding[1] - 0.5))).length, overflow: Math.max(...g.map((r) => r.overflowX)), cls: g.every((r) => r.cls === null) ? null : Math.max(...g.map((r) => r.cls)), minInset: Math.min(...g.flatMap((r) => r.inset ?? [])), errors: g.flatMap((r) => r.errors).length }
   if (s.layouts > 1 || s.clipped || s.overflow > 0 || s.cls > 0 || s.errors) bad++
   console.log(JSON.stringify(s)); console.log(JSON.stringify(g.find((r) => r.state === "signed-in" && r.lang === "ja").rects))
 }

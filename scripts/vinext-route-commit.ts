@@ -42,7 +42,7 @@ function navigationController(code: string) {
     code,
     `dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, options.visibleCommitMode ?? "transition", shouldRepublishPendingRouterState(options));`,
     `const from = createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot);
-			const transition = options.actionType === "traverse" ? null : siteRouteTransition(from, options.targetHref);
+			const transition = siteRouteTransition(from, options.targetHref, options.actionType === "traverse");
 			const publish = (mode) => dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, mode, shouldRepublishPendingRouterState(options));
 			if (transition) {
 				let published = false;
@@ -66,6 +66,20 @@ function navigationController(code: string) {
 }
 
 function browserEntry(code: string) {
+  // The router's own test for a payload it would use without asking the server: settled, fresh, same request.
+  code +=
+    "\nregisterSettledPrefetch((href) => {" +
+    "\n\tif (!hasBrowserRouterState()) return false;" +
+    "\n\tconst url = new URL(href, window.location.origin);" +
+    "\n\treturn peekSettledPrefetchResponseForNavigation({" +
+    "\n\t\tadditionalRscUrls: []," +
+    "\n\t\tbypassNavigationCache: false," +
+    '\n\t\tinterceptionContext: getRequestState("navigate", url.pathname).interceptionContext,' +
+    "\n\t\tmountedSlotsHeader: getMountedSlotIdsHeader(getBrowserRouterState().elements)," +
+    '\n\t\tnavigationKind: "navigate",' +
+    "\n\t\ttargetPathAndSearch: formatRscRequestPath(url)" +
+    "\n\t}) !== null;" +
+    "\n});\n"
   code = replaceOnce(
     code,
     "function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false) {",
@@ -108,7 +122,7 @@ function browserEntry(code: string) {
 			notifyAppRouterTransitionStart(href, "traverse");
 		}, isExternalHistoryEntry)) {`,
     `const transition = hasBrowserRouterState() && siteRouteTransition(
-			createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot), href);
+			createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot), href, true);
 		const finish = () => {`,
   )
   return replaceOnce(
@@ -155,7 +169,7 @@ export function vinextRouteCommit(): Plugin {
       handler(code, id) {
         const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
         return (
-          `import { sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
+          `import { registerSettledPrefetch, sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
           adapt(code)
         )
       },

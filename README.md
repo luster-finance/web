@@ -128,6 +128,7 @@ bun run start          # preview the built Worker (default http://localhost:4173
 bunx playwright install chromium
 bun run test:e2e       # build and start a local Worker for headless checks
 BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
+bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: videos and per-frame checks
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
 bun run db:prepare --remote  # migrate the index database and check it, before any version upload
 bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally

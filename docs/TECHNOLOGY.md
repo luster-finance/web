@@ -8,7 +8,7 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
-Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `runRouteTransition` に渡す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に渡し、SP のコイン詳細の往復だけを `runRouteTransition` の View Transition で包む。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
 Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠はセッション確認中・ゲスト・認証済みで共通の寸法を使う。コイン詳細と一覧（Gacha・Market）の間の遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
 

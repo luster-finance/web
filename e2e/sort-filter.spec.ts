@@ -531,15 +531,17 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  // A menu move shows the page at once; only a coin and its list use a captured transition.
+  // A menu move shows the page at once; only a phone's coin and its list use a captured transition.
   await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
-  const supported = await page.evaluate(() => typeof document.startViewTransition === "function")
+  const captures = await page.evaluate(
+    () => typeof document.startViewTransition === "function" && innerWidth < 640,
+  )
   const coin = page.locator(".market-catalog .prize").first()
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
-  if (supported)
-    await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+  if (captures) await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+  else await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
   await page.goBack({ waitUntil: "commit" })
@@ -603,6 +605,9 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
       native,
     )
     if (!supported) continue
+    // Inside the document (LUS-115) a phone slides only the new body 24 px; a wider window fades it without a
+    // captured transition. A full document load keeps the cross-fade. None of them moves or scales the coin alone.
+    const phone = await page.evaluate(() => innerWidth < 640)
     const market = page.locator(".market-catalog .prize").first()
     const expected = await market.getAttribute("href")
     const header = await page.locator(".account").boundingBox()
@@ -613,19 +618,31 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
     if (native) await market.evaluate((link) => link.setAttribute("target", "_self"))
     const html = page.locator("html")
     const assertFade = async (expectedScroll?: number) => {
+      if (!native && !phone) {
+        await page.waitForTimeout(400)
+        await expect(html).not.toHaveAttribute("data-route-proof")
+        expect(await page.locator(".account").boundingBox()).toEqual(header)
+        return
+      }
       await expect(html).toHaveAttribute("data-route-proof", /opacity/, { timeout: 3_000 })
       const { motions, scroll } = JSON.parse((await html.getAttribute("data-route-proof"))!)
       expect(
         motions
           .map(({ pseudo, duration }: { pseudo: string; duration: number }) => [pseudo, duration])
           .sort(),
-      ).toEqual([
-        ["::view-transition-new(route-content)", 160],
-        ["::view-transition-old(route-content)", 120],
-      ])
+      ).toEqual(
+        native
+          ? [
+              ["::view-transition-new(route-content)", 160],
+              ["::view-transition-old(route-content)", 120],
+            ]
+          : [["::view-transition-new(route-content)", 200]],
+      )
       if (expectedScroll !== undefined) expect(scroll).toBe(expectedScroll)
       for (const sample of motions) {
-        expect(sample.middle.transform).toBe("none")
+        // The whole body slides on a phone; nothing scales.
+        if (native) expect(sample.middle.transform).toBe("none")
+        else expect(sample.middle.transform).toMatch(/^matrix\(1, 0, 0, 1, -?[\d.]+, 0\)$/)
         expect(sample.middle.opacity).toBeGreaterThan(0)
         expect(sample.middle.opacity).toBeLessThan(1)
       }
@@ -641,6 +658,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
     await expect(page).toHaveURL(/\/market\?lang=en$/)
     await expect(market).toBeVisible()
     await assertFade(native ? undefined : scroll)
+    if (!native && !phone) expect(await page.evaluate(() => scrollY)).toBe(scroll)
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" })

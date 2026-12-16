@@ -432,6 +432,91 @@ test("a page module that arrives during a press waits, and runs if the press is 
   expect((await view(page)).h1).toEqual([h1["/market"]])
 })
 
+test("a page's module waits for a press made in the frame after its page committed", async ({
+  page,
+  isMobile,
+}) => {
+  // Market's page never arrives, so a press on it stays pending.
+  await page.route(
+    (url) => url.searchParams.has("_rsc") && url.pathname === "/market",
+    () => {},
+  )
+  const warmed = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.searchParams.has("_rsc") && url.pathname === "/profile"
+  })
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await warmed
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  const bound = () =>
+    page.evaluate(() => !!document.querySelector<HTMLButtonElement>("#draw-bar button")?.onclick)
+  // Market is pressed in the task right after Gacha commits, before Gacha's module has started.
+  await page.evaluate(() =>
+    document.addEventListener(
+      "luster-route",
+      () => {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () =>
+          document
+            .querySelector<HTMLAnchorElement>('#main-navigation a[data-locale-path="/market"]')!
+            .click()
+        port2.postMessage(null)
+      },
+      { once: true },
+    ),
+  )
+  await press(page, "/", isMobile)
+  await expect(page.locator('[data-route-skeleton="/market"]')).toBeAttached()
+  await page.waitForTimeout(500)
+  expect(await bound()).toBe(false)
+  // Taking Market back leaves Gacha, which now gets its controls.
+  await press(page, "/", isMobile)
+  await expect(page.locator("[data-route-skeleton]")).not.toBeAttached()
+  await expect.poll(bound).toBe(true)
+  await expect(page).toHaveURL("/?lang=en")
+})
+
+test("a first press taken back before its frame leaves the next press to start the router after its frame", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await page.waitForLoadState("networkidle")
+  const entries = await page.evaluate(() => history.length)
+  // Market is pressed and taken back in one task, so the router never ran.
+  await page.evaluate(() => {
+    const link = (path: string) =>
+      document.querySelector<HTMLAnchorElement>(`#main-navigation a[data-locale-path="${path}"]`)!
+    link("/market").click()
+    link("/").click()
+  })
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => history.length)).toBe(entries)
+  await expect(page).toHaveURL("/?lang=en")
+  // The next press is still the router's first: the opening screen is painted before the router writes history.
+  await page.evaluate(() => {
+    const marks: string[] = []
+    Object.assign(window, { marks })
+    const replace = history.replaceState.bind(history)
+    history.replaceState = (...args: Parameters<History["replaceState"]>) => {
+      marks.push("history")
+      replace(...args)
+    }
+    document.addEventListener("click", () => requestAnimationFrame(() => marks.push("frame")), {
+      capture: true,
+      once: true,
+    })
+  })
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  const marks = await page.evaluate(() => (window as unknown as { marks: string[] }).marks)
+  expect(marks[0]).toBe("frame")
+  expect(marks).toContain("history")
+})
+
 test("Back returns to the position the visitor left, also after a press is taken back", async ({
   page,
   isMobile,

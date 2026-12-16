@@ -1026,7 +1026,8 @@ test("a restored draw records the recipient even after the coin changes hands", 
   await expectIdlePack(page)
   await page.goto("/profile?lang=en&signer=injected")
   await page.locator(".account button").click()
-  const card = page.locator("#p-coins .prize")
+  // The coin's card, not the placeholders of the same shape shown while the coins load.
+  const card = page.locator("#p-coins button.prize")
   await expect(card.locator(".prize-name")).toHaveText("Rialva Mandorla Ducat")
   await expect(card.locator(".prize-row")).not.toContainText("#79")
   await card.click()

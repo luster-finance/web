@@ -97,8 +97,9 @@ export function mountWalletControls(page: PageId | null, committed = false) {
       settled()
       if (lifetime.signal.aborted) return
       startPage()
-      return noPress(lifetime.signal)
-        .then(() => (committed ? painted() : undefined))
+      // A press made while the module waits for the frame is pending too, so the press check comes last.
+      return (committed ? painted() : Promise.resolve())
+        .then(() => noPress(lifetime.signal))
         .then(() => {
           if (!lifetime.signal.aborted) return m.default(lifetime.signal)
         })

@@ -69,12 +69,12 @@ export function ShellControls() {
         // The press already moved to the top. Vinext's own scroll check would lay the whole new page out inside
         // the commit, before the frame can show it.
         router.push(target, { scroll: false })
+        routerWarm = true
         // Vinext 1.4.4 records the scroll position in push, after the page moved to the top. Its entry for the
         // page being left is still current here, so give it back the position the visitor left from.
         history.replaceState({ ...history.state, __vinext_scrollY: scroll }, "")
       }
       if (routerWarm) return push()
-      routerWarm = true
       let timer: ReturnType<typeof setTimeout> | undefined
       const frame = requestAnimationFrame(() => {
         timer = setTimeout(push)

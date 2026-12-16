@@ -1,0 +1,117 @@
+{
+  "origin": "http://127.0.0.1:5181",
+  "build": null,
+  "wallet": "real Privy SDK, signed out",
+  "browser": "sp390-chromium",
+  "initial": {
+    "label": "initial load (outside the four transitions)",
+    "document": 1,
+    "privy": 0,
+    "rsc": 2,
+    "api": 2
+  },
+  "rows": [
+    {
+      "label": "Profile → Gacha",
+      "path": "/",
+      "h1": "Luster Coin Pack",
+      "window": [
+        2130,
+        3106
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 0,
+      "api": 0,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": []
+    },
+    {
+      "label": "Gacha → Market",
+      "path": "/market",
+      "h1": "マーケット",
+      "window": [
+        3110,
+        4065
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 0,
+      "api": 0,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": []
+    },
+    {
+      "label": "Market → coin",
+      "path": "/coins/51",
+      "h1": "Arethe Dolphin Nymph",
+      "window": [
+        4069,
+        5051
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 1,
+      "api": 1,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": [
+        {
+          "ready": 28,
+          "finished": 199
+        }
+      ]
+    },
+    {
+      "label": "coin → Profile",
+      "path": "/profile",
+      "h1": "マイページ",
+      "window": [
+        5055,
+        6009
+      ],
+      "document": 0,
+      "privy": 0,
+      "rsc": 0,
+      "api": 0,
+      "sameDocument": true,
+      "cls": 0,
+      "clsWithinInput": 0,
+      "headerKept": true,
+      "headerRects": [
+        "0.0,0.0,390.0,65.0"
+      ],
+      "tabRects": [
+        "0.0,788.0,390.0,56.0"
+      ],
+      "transitions": []
+    }
+  ],
+  "errors": []
+}

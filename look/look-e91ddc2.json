@@ -1,0 +1,72 @@
+[
+ {
+  "name": "pc1440-chromium",
+  "sameDocument": true,
+  "steps": [
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+    "h1": "マイページ",
+    "current": "/profile"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+    "h1": "Luster Coin Pack",
+    "current": "/"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/coins/51?lang=ja",
+    "h1": "Arethe Dolphin Nymph"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+    "scroll": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-webkit",
+  "sameDocument": true,
+  "steps": [
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+    "h1": "マイページ",
+    "current": "/profile"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+    "h1": "Luster Coin Pack",
+    "current": "/"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+    "h1": "マーケット",
+    "current": "/market"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/coins/51?lang=ja",
+    "h1": "Arethe Dolphin Nymph"
+   },
+   {
+    "url": "https://069d97fd-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+    "scroll": 0
+   }
+  ],
+  "errors": []
+ }
+]

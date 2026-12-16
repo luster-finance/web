@@ -1,0 +1,11 @@
+0 inputDelay 25.7 | busyBefore 20.4 | script 4.5 | style 2.0 | layout 2.4 | paint 3.6 | commit 0.1 | toCommit 38.6
+1 inputDelay 21.0 | busyBefore 17.4 | script 3.7 | style 2.7 | layout 2.1 | paint 3.1 | commit 0.4 | toCommit 33.1
+2 inputDelay 17.5 | busyBefore 18.5 | script 4.7 | style 2.1 | layout 2.6 | paint 2.2 | commit 0.6 | toCommit 30.7
+3 inputDelay 16.0 | busyBefore 19.2 | script 4.3 | style 2.5 | layout 2.1 | paint 2.7 | commit 0.6 | toCommit 29.4
+4 inputDelay 10.5 | busyBefore 16.7 | script 4.0 | style 2.4 | layout 2.5 | paint 2.6 | commit 0.8 | toCommit 24.5
+5 inputDelay 18.0 | busyBefore 17.6 | script 4.0 | style 2.1 | layout 2.3 | paint 1.9 | commit 0.1 | toCommit 29.8
+6 inputDelay 9.8 | busyBefore 18.1 | script 4.0 | style 2.2 | layout 2.4 | paint 2.4 | commit 0.6 | toCommit 26.9
+7 inputDelay 13.0 | busyBefore 17.1 | script 3.6 | style 2.1 | layout 1.8 | paint 3.3 | commit 0.8 | toCommit 25.5
+8 inputDelay 15.7 | busyBefore 24.9 | script 4.6 | style 2.1 | layout 1.6 | paint 3.2 | commit 0.9 | toCommit 29.1
+9 inputDelay 17.5 | busyBefore 17.5 | script 3.4 | style 2.4 | layout 2.7 | paint 2.5 | commit 0.1 | toCommit 29.4
+p50/p95 n=10 inputDelay 16.0/25.7 | busyBefore 17.6/24.9 | script 4.0/4.7 | style 2.1/2.7 | layout 2.3/2.7 | paint 2.6/3.6 | commit 0.6/0.9 | toCommit 29.4/38.6

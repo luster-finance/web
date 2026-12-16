@@ -1,0 +1,944 @@
+{
+ "static": [
+  [
+   501.04099999999994,
+   "1",
+   ""
+  ],
+  [
+   64.44500000000001,
+   "0",
+   ""
+  ],
+  [
+   42.871,
+   "0",
+   ""
+  ],
+  [
+   30.267,
+   "0",
+   ""
+  ],
+  [
+   28.866,
+   "0",
+   ""
+  ],
+  [
+   21.948,
+   "0",
+   ""
+  ],
+  [
+   21.508,
+   "0",
+   ""
+  ],
+  [
+   29.311,
+   "0",
+   ""
+  ],
+  [
+   87.41799999999999,
+   "0",
+   ""
+  ],
+  [
+   35.662,
+   "0",
+   ""
+  ],
+  [
+   31.219,
+   "0",
+   ""
+  ],
+  [
+   25.836000000000002,
+   "0",
+   ""
+  ],
+  [
+   28.145,
+   "0",
+   ""
+  ],
+  [
+   24.043,
+   "0",
+   ""
+  ],
+  [
+   28.811,
+   "0",
+   ""
+  ],
+  [
+   22.519000000000002,
+   "0",
+   ""
+  ],
+  [
+   27.907999999999998,
+   "0",
+   ""
+  ],
+  [
+   27.452,
+   "0",
+   ""
+  ],
+  [
+   24.38,
+   "0",
+   ""
+  ],
+  [
+   23.222,
+   "0",
+   ""
+  ],
+  [
+   22.439,
+   "0",
+   ""
+  ],
+  [
+   22.806,
+   "0",
+   ""
+  ],
+  [
+   26.259,
+   "0",
+   ""
+  ],
+  [
+   37.782000000000004,
+   "0",
+   ""
+  ],
+  [
+   24.722,
+   "0",
+   ""
+  ],
+  [
+   23.543000000000003,
+   "0",
+   ""
+  ],
+  [
+   24.663999999999998,
+   "0",
+   ""
+  ],
+  [
+   25.726,
+   "0",
+   ""
+  ],
+  [
+   26.386,
+   "0",
+   ""
+  ],
+  [
+   23.209,
+   "0",
+   ""
+  ],
+  [
+   30.596999999999998,
+   "0",
+   ""
+  ]
+ ],
+ "inventory": [
+  [
+   267.34599999999995,
+   "0",
+   "d1_batch;dur=62.00;desc=\"sql=0.0779 rows=0 region=APAC;sql=0.0297 rows=0 region=APAC;sql=0.0197 rows=0 region=APAC;sql=0.0198 rows=0 region=APAC;sql=0.0419 rows=0 region=APAC;sql=0.0201 rows=0 region=APAC;sql=0.0155 rows=0 region=APAC;sql=0.0146 rows=0 region=APAC\", d1_batch;dur=64.00;desc=\"sql=0.1884 rows=23 region=APAC;sql=0.0779 rows=100 region=APAC;sql=0.0225 rows=100 region=APAC;sql=0.0746 rows=1 region=APAC\", api_total;dur=126.00"
+  ],
+  [
+   209.184,
+   "0",
+   "d1_batch;dur=61.00;desc=\"sql=0.1041 rows=0 region=APAC;sql=0.0376 rows=0 region=APAC;sql=0.056 rows=0 region=APAC;sql=0.0504 rows=0 region=APAC;sql=0.0268 rows=0 region=APAC;sql=0.0247 rows=0 region=APAC;sql=0.0332 rows=0 region=APAC;sql=0.0244 rows=0 region=APAC\", d1_batch;dur=69.00;desc=\"sql=0.1573 rows=23 region=APAC;sql=0.0919 rows=100 region=APAC;sql=0.0312 rows=100 region=APAC;sql=0.0789 rows=1 region=APAC\", api_total;dur=130.00"
+  ],
+  [
+   193.60399999999998,
+   "0",
+   "d1_batch;dur=66.00;desc=\"sql=0.0747 rows=0 region=APAC;sql=0.0249 rows=0 region=APAC;sql=0.0218 rows=0 region=APAC;sql=0.0248 rows=0 region=APAC;sql=0.0246 rows=0 region=APAC;sql=0.019 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC;sql=0.017 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.1694 rows=23 region=APAC;sql=0.0966 rows=100 region=APAC;sql=0.0252 rows=100 region=APAC;sql=0.074 rows=1 region=APAC\", api_total;dur=131.00"
+  ],
+  [
+   206.031,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0876 rows=0 region=APAC;sql=0.0335 rows=0 region=APAC;sql=0.0387 rows=0 region=APAC;sql=0.0664 rows=0 region=APAC;sql=0.0519 rows=0 region=APAC;sql=0.0272 rows=0 region=APAC;sql=0.048 rows=0 region=APAC;sql=0.0646 rows=0 region=APAC\", d1_batch;dur=67.00;desc=\"sql=0.1964 rows=23 region=APAC;sql=0.0914 rows=100 region=APAC;sql=0.0294 rows=100 region=APAC;sql=0.0839 rows=1 region=APAC\", api_total;dur=126.00"
+  ],
+  [
+   164.566,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0849 rows=0 region=APAC;sql=0.0264 rows=0 region=APAC;sql=0.025 rows=0 region=APAC;sql=0.0176 rows=0 region=APAC;sql=0.0173 rows=0 region=APAC;sql=0.0179 rows=0 region=APAC;sql=0.0178 rows=0 region=APAC;sql=0.0225 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1606 rows=23 region=APAC;sql=0.1339 rows=100 region=APAC;sql=0.0657 rows=100 region=APAC;sql=0.0882 rows=1 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   175.82500000000002,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0784 rows=0 region=APAC;sql=0.0231 rows=0 region=APAC;sql=0.0193 rows=0 region=APAC;sql=0.0233 rows=0 region=APAC;sql=0.0166 rows=0 region=APAC;sql=0.0195 rows=0 region=APAC;sql=0.0155 rows=0 region=APAC;sql=0.0248 rows=0 region=APAC\", d1_batch;dur=68.00;desc=\"sql=0.2115 rows=23 region=APAC;sql=0.0736 rows=100 region=APAC;sql=0.0467 rows=100 region=APAC;sql=0.07 rows=1 region=APAC\", api_total;dur=128.00"
+  ],
+  [
+   174.00199999999998,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0837 rows=0 region=APAC;sql=0.0355 rows=0 region=APAC;sql=0.03 rows=0 region=APAC;sql=0.0469 rows=0 region=APAC;sql=0.0227 rows=0 region=APAC;sql=0.0241 rows=0 region=APAC;sql=0.0241 rows=0 region=APAC;sql=0.0381 rows=0 region=APAC\", d1_batch;dur=71.00;desc=\"sql=0.1589 rows=23 region=APAC;sql=0.2938 rows=100 region=APAC;sql=0.0442 rows=100 region=APAC;sql=0.0971 rows=1 region=APAC\", api_total;dur=130.00"
+  ],
+  [
+   192.62699999999998,
+   "0",
+   "d1_batch;dur=62.00;desc=\"sql=0.0792 rows=0 region=APAC;sql=0.0324 rows=0 region=APAC;sql=0.0211 rows=0 region=APAC;sql=0.019 rows=0 region=APAC;sql=0.0262 rows=0 region=APAC;sql=0.0195 rows=0 region=APAC;sql=0.0223 rows=0 region=APAC;sql=0.0256 rows=0 region=APAC\", d1_batch;dur=71.00;desc=\"sql=0.1532 rows=23 region=APAC;sql=0.0761 rows=100 region=APAC;sql=0.029 rows=100 region=APAC;sql=0.0617 rows=1 region=APAC\", api_total;dur=133.00"
+  ],
+  [
+   170.65800000000002,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0709 rows=0 region=APAC;sql=0.0422 rows=0 region=APAC;sql=0.0784 rows=0 region=APAC;sql=0.027 rows=0 region=APAC;sql=0.0179 rows=0 region=APAC;sql=0.0177 rows=0 region=APAC;sql=0.0211 rows=0 region=APAC;sql=0.017 rows=0 region=APAC\", d1_batch;dur=67.00;desc=\"sql=0.1455 rows=23 region=APAC;sql=0.0729 rows=100 region=APAC;sql=0.0226 rows=100 region=APAC;sql=0.0615 rows=1 region=APAC\", api_total;dur=125.00"
+  ],
+  [
+   161.36800000000002,
+   "0",
+   "d1_batch;dur=57.00;desc=\"sql=0.0902 rows=0 region=APAC;sql=0.0272 rows=0 region=APAC;sql=0.0205 rows=0 region=APAC;sql=0.0258 rows=0 region=APAC;sql=0.0172 rows=0 region=APAC;sql=0.0219 rows=0 region=APAC;sql=0.0243 rows=0 region=APAC;sql=0.029 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.114 rows=23 region=APAC;sql=0.0675 rows=100 region=APAC;sql=0.0215 rows=100 region=APAC;sql=0.0522 rows=1 region=APAC\", api_total;dur=119.00"
+  ],
+  [
+   183.75,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.1232 rows=0 region=APAC;sql=0.0247 rows=0 region=APAC;sql=0.022 rows=0 region=APAC;sql=0.0195 rows=0 region=APAC;sql=0.017 rows=0 region=APAC;sql=0.0197 rows=0 region=APAC;sql=0.0167 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1436 rows=23 region=APAC;sql=0.077 rows=100 region=APAC;sql=0.0503 rows=100 region=APAC;sql=0.0708 rows=1 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   172.92499999999998,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.1342 rows=0 region=APAC;sql=0.0309 rows=0 region=APAC;sql=0.0195 rows=0 region=APAC;sql=0.0204 rows=0 region=APAC;sql=0.0192 rows=0 region=APAC;sql=0.0196 rows=0 region=APAC;sql=0.0161 rows=0 region=APAC;sql=0.0201 rows=0 region=APAC\", d1_batch;dur=69.00;desc=\"sql=0.1351 rows=23 region=APAC;sql=0.0828 rows=100 region=APAC;sql=0.0268 rows=100 region=APAC;sql=0.0634 rows=1 region=APAC\", api_total;dur=127.00"
+  ],
+  [
+   170.56099999999998,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.1334 rows=0 region=APAC;sql=0.042 rows=0 region=APAC;sql=0.0438 rows=0 region=APAC;sql=0.0614 rows=0 region=APAC;sql=0.0278 rows=0 region=APAC;sql=0.0584 rows=0 region=APAC;sql=0.0346 rows=0 region=APAC;sql=0.0341 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.1383 rows=23 region=APAC;sql=0.0798 rows=100 region=APAC;sql=0.0246 rows=100 region=APAC;sql=0.0572 rows=1 region=APAC\", api_total;dur=124.00"
+  ],
+  [
+   210.901,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.095 rows=0 region=APAC;sql=0.0374 rows=0 region=APAC;sql=0.0386 rows=0 region=APAC;sql=0.0196 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC;sql=0.0174 rows=0 region=APAC;sql=0.0149 rows=0 region=APAC;sql=0.0155 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.1992 rows=23 region=APAC;sql=0.0788 rows=100 region=APAC;sql=0.0393 rows=100 region=APAC;sql=0.0798 rows=1 region=APAC\", api_total;dur=125.00"
+  ],
+  [
+   159.65099999999998,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0696 rows=0 region=APAC;sql=0.0222 rows=0 region=APAC;sql=0.0201 rows=0 region=APAC;sql=0.0176 rows=0 region=APAC;sql=0.0338 rows=0 region=APAC;sql=0.0225 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC;sql=0.0146 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1575 rows=23 region=APAC;sql=0.0733 rows=100 region=APAC;sql=0.0231 rows=100 region=APAC;sql=0.0685 rows=1 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   166.45,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.087 rows=0 region=APAC;sql=0.0339 rows=0 region=APAC;sql=0.0287 rows=0 region=APAC;sql=0.023 rows=0 region=APAC;sql=0.0248 rows=0 region=APAC;sql=0.0227 rows=0 region=APAC;sql=0.0213 rows=0 region=APAC;sql=0.0212 rows=0 region=APAC\", d1_batch;dur=64.00;desc=\"sql=0.1626 rows=23 region=APAC;sql=0.0839 rows=100 region=APAC;sql=0.0282 rows=100 region=APAC;sql=0.0629 rows=1 region=APAC\", api_total;dur=123.00"
+  ],
+  [
+   185.964,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0995 rows=0 region=APAC;sql=0.0223 rows=0 region=APAC;sql=0.0183 rows=0 region=APAC;sql=0.019 rows=0 region=APAC;sql=0.0167 rows=0 region=APAC;sql=0.0168 rows=0 region=APAC;sql=0.0152 rows=0 region=APAC;sql=0.015 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.1374 rows=23 region=APAC;sql=0.0751 rows=100 region=APAC;sql=0.0223 rows=100 region=APAC;sql=0.0584 rows=1 region=APAC\", api_total;dur=123.00"
+  ],
+  [
+   160.48299999999998,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0943 rows=0 region=APAC;sql=0.0371 rows=0 region=APAC;sql=0.0312 rows=0 region=APAC;sql=0.0285 rows=0 region=APAC;sql=0.0255 rows=0 region=APAC;sql=0.0284 rows=0 region=APAC;sql=0.024 rows=0 region=APAC;sql=0.0182 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.1973 rows=23 region=APAC;sql=0.0904 rows=100 region=APAC;sql=0.0243 rows=100 region=APAC;sql=0.0675 rows=1 region=APAC\", api_total;dur=123.00"
+  ],
+  [
+   181.543,
+   "0",
+   "d1_batch;dur=62.00;desc=\"sql=0.1306 rows=0 region=APAC;sql=0.0354 rows=0 region=APAC;sql=0.0616 rows=0 region=APAC;sql=0.0209 rows=0 region=APAC;sql=0.0234 rows=0 region=APAC;sql=0.0734 rows=0 region=APAC;sql=0.0265 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC\", d1_batch;dur=67.00;desc=\"sql=0.2006 rows=23 region=APAC;sql=0.1137 rows=100 region=APAC;sql=0.0401 rows=100 region=APAC;sql=0.0943 rows=1 region=APAC\", api_total;dur=129.00"
+  ],
+  [
+   164.311,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0733 rows=0 region=APAC;sql=0.0269 rows=0 region=APAC;sql=0.0287 rows=0 region=APAC;sql=0.0245 rows=0 region=APAC;sql=0.0192 rows=0 region=APAC;sql=0.019 rows=0 region=APAC;sql=0.016 rows=0 region=APAC;sql=0.0251 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1834 rows=23 region=APAC;sql=0.0874 rows=100 region=APAC;sql=0.0233 rows=100 region=APAC;sql=0.0559 rows=1 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   181.63299999999998,
+   "0",
+   "d1_batch;dur=57.00;desc=\"sql=0.0802 rows=0 region=APAC;sql=0.0344 rows=0 region=APAC;sql=0.0292 rows=0 region=APAC;sql=0.0518 rows=0 region=APAC;sql=0.0281 rows=0 region=APAC;sql=0.019 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC;sql=0.0163 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.2387 rows=23 region=APAC;sql=0.0928 rows=100 region=APAC;sql=0.0547 rows=100 region=APAC;sql=0.1883 rows=1 region=APAC\", api_total;dur=119.00"
+  ],
+  [
+   183.522,
+   "0",
+   "d1_batch;dur=62.00;desc=\"sql=0.0696 rows=0 region=APAC;sql=0.0248 rows=0 region=APAC;sql=0.0192 rows=0 region=APAC;sql=0.0192 rows=0 region=APAC;sql=0.0245 rows=0 region=APAC;sql=0.0242 rows=0 region=APAC;sql=0.0318 rows=0 region=APAC;sql=0.0167 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1218 rows=23 region=APAC;sql=0.07 rows=100 region=APAC;sql=0.0367 rows=100 region=APAC;sql=0.0544 rows=1 region=APAC\", api_total;dur=124.00"
+  ],
+  [
+   166.222,
+   "0",
+   "d1_batch;dur=61.00;desc=\"sql=0.0892 rows=0 region=APAC;sql=0.0301 rows=0 region=APAC;sql=0.03 rows=0 region=APAC;sql=0.0221 rows=0 region=APAC;sql=0.0226 rows=0 region=APAC;sql=0.0772 rows=0 region=APAC;sql=0.0245 rows=0 region=APAC;sql=0.0424 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.1594 rows=23 region=APAC;sql=0.096 rows=100 region=APAC;sql=0.0309 rows=100 region=APAC;sql=0.0777 rows=1 region=APAC\", api_total;dur=124.00"
+  ],
+  [
+   152.721,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0826 rows=0 region=APAC;sql=0.039 rows=0 region=APAC;sql=0.0362 rows=0 region=APAC;sql=0.018 rows=0 region=APAC;sql=0.0225 rows=0 region=APAC;sql=0.0176 rows=0 region=APAC;sql=0.0334 rows=0 region=APAC;sql=0.0258 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1601 rows=23 region=APAC;sql=0.0788 rows=100 region=APAC;sql=0.0206 rows=100 region=APAC;sql=0.0726 rows=1 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   175.204,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0955 rows=0 region=APAC;sql=0.0237 rows=0 region=APAC;sql=0.0206 rows=0 region=APAC;sql=0.0249 rows=0 region=APAC;sql=0.0529 rows=0 region=APAC;sql=0.0721 rows=0 region=APAC;sql=0.0265 rows=0 region=APAC;sql=0.0154 rows=0 region=APAC\", d1_batch;dur=66.00;desc=\"sql=0.1598 rows=23 region=APAC;sql=0.0908 rows=100 region=APAC;sql=0.0239 rows=100 region=APAC;sql=0.1133 rows=1 region=APAC\", api_total;dur=125.00"
+  ],
+  [
+   179.012,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.1015 rows=0 region=APAC;sql=0.0241 rows=0 region=APAC;sql=0.0292 rows=0 region=APAC;sql=0.0184 rows=0 region=APAC;sql=0.0205 rows=0 region=APAC;sql=0.0544 rows=0 region=APAC;sql=0.0186 rows=0 region=APAC;sql=0.0696 rows=0 region=APAC\", d1_batch;dur=64.00;desc=\"sql=0.1314 rows=23 region=APAC;sql=0.0779 rows=100 region=APAC;sql=0.0211 rows=100 region=APAC;sql=0.0568 rows=1 region=APAC\", api_total;dur=124.00"
+  ],
+  [
+   169.623,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.1268 rows=0 region=APAC;sql=0.0338 rows=0 region=APAC;sql=0.0865 rows=0 region=APAC;sql=0.0178 rows=0 region=APAC;sql=0.0216 rows=0 region=APAC;sql=0.0184 rows=0 region=APAC;sql=0.0314 rows=0 region=APAC;sql=0.0274 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.1676 rows=23 region=APAC;sql=0.0905 rows=100 region=APAC;sql=0.0332 rows=100 region=APAC;sql=0.0847 rows=1 region=APAC\", api_total;dur=125.00"
+  ],
+  [
+   183.18,
+   "0",
+   "d1_batch;dur=61.00;desc=\"sql=0.154 rows=0 region=APAC;sql=0.0371 rows=0 region=APAC;sql=0.0278 rows=0 region=APAC;sql=0.0166 rows=0 region=APAC;sql=0.0198 rows=0 region=APAC;sql=0.0237 rows=0 region=APAC;sql=0.02 rows=0 region=APAC;sql=0.0206 rows=0 region=APAC\", d1_batch;dur=70.00;desc=\"sql=0.1446 rows=23 region=APAC;sql=0.081 rows=100 region=APAC;sql=0.0237 rows=100 region=APAC;sql=0.0617 rows=1 region=APAC\", api_total;dur=131.00"
+  ],
+  [
+   188.266,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0912 rows=0 region=APAC;sql=0.0344 rows=0 region=APAC;sql=0.0318 rows=0 region=APAC;sql=0.0223 rows=0 region=APAC;sql=0.0253 rows=0 region=APAC;sql=0.1 rows=0 region=APAC;sql=0.0428 rows=0 region=APAC;sql=0.0308 rows=0 region=APAC\", d1_batch;dur=66.00;desc=\"sql=0.2243 rows=23 region=APAC;sql=0.1125 rows=100 region=APAC;sql=0.0332 rows=100 region=APAC;sql=0.089 rows=1 region=APAC\", api_total;dur=125.00"
+  ],
+  [
+   181.15,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0696 rows=0 region=APAC;sql=0.0228 rows=0 region=APAC;sql=0.02 rows=0 region=APAC;sql=0.0229 rows=0 region=APAC;sql=0.0218 rows=0 region=APAC;sql=0.0254 rows=0 region=APAC;sql=0.0231 rows=0 region=APAC;sql=0.0168 rows=0 region=APAC\", d1_batch;dur=68.00;desc=\"sql=0.1595 rows=23 region=APAC;sql=0.1202 rows=100 region=APAC;sql=0.0351 rows=100 region=APAC;sql=0.0819 rows=1 region=APAC\", api_total;dur=127.00"
+  ],
+  [
+   178.899,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.1179 rows=0 region=APAC;sql=0.034 rows=0 region=APAC;sql=0.0306 rows=0 region=APAC;sql=0.0308 rows=0 region=APAC;sql=0.0724 rows=0 region=APAC;sql=0.0316 rows=0 region=APAC;sql=0.0284 rows=0 region=APAC;sql=0.0283 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.388 rows=23 region=APAC;sql=0.1187 rows=100 region=APAC;sql=0.0256 rows=100 region=APAC;sql=0.0727 rows=1 region=APAC\", api_total;dur=123.00"
+  ]
+ ],
+ "events": [
+  [
+   266.46,
+   "0",
+   "d1_batch;dur=109.00;desc=\"sql=0.0901 rows=0 region=APAC;sql=0.0281 rows=0 region=APAC;sql=0.021 rows=0 region=APAC;sql=0.02 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC;sql=0.0169 rows=0 region=APAC;sql=0.0162 rows=0 region=APAC;sql=0.0154 rows=0 region=APAC\", d1_batch;dur=68.00;desc=\"sql=0.282 rows=23 region=APAC;sql=0.1224 rows=100 region=APAC;sql=0.037 rows=20 region=APAC;sql=0.1294 rows=40 region=APAC\", api_total;dur=177.00"
+  ],
+  [
+   173.90900000000002,
+   "0",
+   "d1_batch;dur=63.00;desc=\"sql=0.0952 rows=0 region=APAC;sql=0.0929 rows=0 region=APAC;sql=0.0759 rows=0 region=APAC;sql=0.0396 rows=0 region=APAC;sql=0.0261 rows=0 region=APAC;sql=0.0238 rows=0 region=APAC;sql=0.0226 rows=0 region=APAC;sql=0.0387 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.1865 rows=23 region=APAC;sql=0.0893 rows=100 region=APAC;sql=0.0271 rows=20 region=APAC;sql=0.1402 rows=40 region=APAC\", api_total;dur=126.00"
+  ],
+  [
+   171.91,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0877 rows=0 region=APAC;sql=0.0288 rows=0 region=APAC;sql=0.0252 rows=0 region=APAC;sql=0.0227 rows=0 region=APAC;sql=0.0232 rows=0 region=APAC;sql=0.0439 rows=0 region=APAC;sql=0.0266 rows=0 region=APAC;sql=0.0253 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1611 rows=23 region=APAC;sql=0.0806 rows=100 region=APAC;sql=0.0299 rows=20 region=APAC;sql=0.0904 rows=40 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   160.14800000000002,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0955 rows=0 region=APAC;sql=0.038 rows=0 region=APAC;sql=0.0301 rows=0 region=APAC;sql=0.034 rows=0 region=APAC;sql=0.0268 rows=0 region=APAC;sql=0.0265 rows=0 region=APAC;sql=0.0242 rows=0 region=APAC;sql=0.0242 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1719 rows=23 region=APAC;sql=0.1471 rows=100 region=APAC;sql=0.0369 rows=20 region=APAC;sql=0.1153 rows=40 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   155.1,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0894 rows=0 region=APAC;sql=0.0312 rows=0 region=APAC;sql=0.0269 rows=0 region=APAC;sql=0.026 rows=0 region=APAC;sql=0.029 rows=0 region=APAC;sql=0.025 rows=0 region=APAC;sql=0.0238 rows=0 region=APAC;sql=0.0218 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1594 rows=23 region=APAC;sql=0.0848 rows=100 region=APAC;sql=0.0317 rows=20 region=APAC;sql=0.0892 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   157.92600000000002,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0674 rows=0 region=APAC;sql=0.0246 rows=0 region=APAC;sql=0.0215 rows=0 region=APAC;sql=0.0211 rows=0 region=APAC;sql=0.0193 rows=0 region=APAC;sql=0.0247 rows=0 region=APAC;sql=0.0317 rows=0 region=APAC;sql=0.0251 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.1869 rows=23 region=APAC;sql=0.1191 rows=100 region=APAC;sql=0.0431 rows=20 region=APAC;sql=0.1439 rows=40 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   161.765,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.071 rows=0 region=APAC;sql=0.0226 rows=0 region=APAC;sql=0.0196 rows=0 region=APAC;sql=0.0172 rows=0 region=APAC;sql=0.0158 rows=0 region=APAC;sql=0.0181 rows=0 region=APAC;sql=0.0181 rows=0 region=APAC;sql=0.035 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.1719 rows=23 region=APAC;sql=0.1277 rows=100 region=APAC;sql=0.0263 rows=20 region=APAC;sql=0.1287 rows=40 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   163.227,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0792 rows=0 region=APAC;sql=0.0251 rows=0 region=APAC;sql=0.0275 rows=0 region=APAC;sql=0.0226 rows=0 region=APAC;sql=0.0175 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC;sql=0.0159 rows=0 region=APAC;sql=0.0207 rows=0 region=APAC\", d1_batch;dur=60.00;desc=\"sql=0.1459 rows=23 region=APAC;sql=0.0914 rows=100 region=APAC;sql=0.0605 rows=20 region=APAC;sql=0.1196 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   158.355,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0871 rows=0 region=APAC;sql=0.0573 rows=0 region=APAC;sql=0.0296 rows=0 region=APAC;sql=0.026 rows=0 region=APAC;sql=0.017 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC;sql=0.0169 rows=0 region=APAC;sql=0.0152 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1483 rows=23 region=APAC;sql=0.0973 rows=100 region=APAC;sql=0.033 rows=20 region=APAC;sql=0.1132 rows=40 region=APAC\", api_total;dur=119.00"
+  ],
+  [
+   154.772,
+   "0",
+   "d1_batch;dur=57.00;desc=\"sql=0.074 rows=0 region=APAC;sql=0.0232 rows=0 region=APAC;sql=0.0274 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC;sql=0.0164 rows=0 region=APAC;sql=0.0189 rows=0 region=APAC;sql=0.0189 rows=0 region=APAC;sql=0.0179 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.2104 rows=23 region=APAC;sql=0.0916 rows=100 region=APAC;sql=0.0288 rows=20 region=APAC;sql=0.1097 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   168.647,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0795 rows=0 region=APAC;sql=0.0262 rows=0 region=APAC;sql=0.0258 rows=0 region=APAC;sql=0.0258 rows=0 region=APAC;sql=0.0237 rows=0 region=APAC;sql=0.026 rows=0 region=APAC;sql=0.0193 rows=0 region=APAC;sql=0.0269 rows=0 region=APAC\", d1_batch;dur=63.00;desc=\"sql=0.1276 rows=23 region=APAC;sql=0.0692 rows=100 region=APAC;sql=0.0224 rows=20 region=APAC;sql=0.0795 rows=40 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   156.87300000000002,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0883 rows=0 region=APAC;sql=0.03 rows=0 region=APAC;sql=0.0265 rows=0 region=APAC;sql=0.0322 rows=0 region=APAC;sql=0.0272 rows=0 region=APAC;sql=0.0254 rows=0 region=APAC;sql=0.0206 rows=0 region=APAC;sql=0.0614 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1918 rows=23 region=APAC;sql=0.0997 rows=100 region=APAC;sql=0.0263 rows=20 region=APAC;sql=0.1295 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   168.745,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0686 rows=0 region=APAC;sql=0.0221 rows=0 region=APAC;sql=0.0198 rows=0 region=APAC;sql=0.0201 rows=0 region=APAC;sql=0.0166 rows=0 region=APAC;sql=0.0168 rows=0 region=APAC;sql=0.0152 rows=0 region=APAC;sql=0.0149 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1708 rows=23 region=APAC;sql=0.1086 rows=100 region=APAC;sql=0.0328 rows=20 region=APAC;sql=0.1282 rows=40 region=APAC\", api_total;dur=119.00"
+  ],
+  [
+   154.592,
+   "0",
+   "d1_batch;dur=57.00;desc=\"sql=0.0834 rows=0 region=APAC;sql=0.0352 rows=0 region=APAC;sql=0.0291 rows=0 region=APAC;sql=0.0208 rows=0 region=APAC;sql=0.0159 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC;sql=0.0163 rows=0 region=APAC;sql=0.0217 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.183 rows=23 region=APAC;sql=0.0755 rows=100 region=APAC;sql=0.0208 rows=20 region=APAC;sql=0.0858 rows=40 region=APAC\", api_total;dur=119.00"
+  ],
+  [
+   158.28300000000002,
+   "0",
+   "d1_batch;dur=57.00;desc=\"sql=0.0767 rows=0 region=APAC;sql=0.0239 rows=0 region=APAC;sql=0.0253 rows=0 region=APAC;sql=0.0253 rows=0 region=APAC;sql=0.0287 rows=0 region=APAC;sql=0.0243 rows=0 region=APAC;sql=0.0158 rows=0 region=APAC;sql=0.0371 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1741 rows=23 region=APAC;sql=0.0923 rows=100 region=APAC;sql=0.0241 rows=20 region=APAC;sql=0.1227 rows=40 region=APAC\", api_total;dur=118.00"
+  ],
+  [
+   505.902,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0692 rows=0 region=APAC;sql=0.0234 rows=0 region=APAC;sql=0.0207 rows=0 region=APAC;sql=0.0167 rows=0 region=APAC;sql=0.0159 rows=0 region=APAC;sql=0.0167 rows=0 region=APAC;sql=0.0156 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC\", d1_batch;dur=65.00;desc=\"sql=0.1878 rows=23 region=APAC;sql=0.1223 rows=100 region=APAC;sql=0.0319 rows=20 region=APAC;sql=0.1203 rows=40 region=APAC\", api_total;dur=124.00"
+  ],
+  [
+   406.494,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.1012 rows=0 region=APAC;sql=0.0607 rows=0 region=APAC;sql=0.0275 rows=0 region=APAC;sql=0.0243 rows=0 region=APAC;sql=0.0266 rows=0 region=APAC;sql=0.0268 rows=0 region=APAC;sql=0.0248 rows=0 region=APAC;sql=0.0229 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.2655 rows=23 region=APAC;sql=0.2178 rows=100 region=APAC;sql=0.2231 rows=20 region=APAC;sql=0.1493 rows=40 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   152.258,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0908 rows=0 region=APAC;sql=0.0337 rows=0 region=APAC;sql=0.0303 rows=0 region=APAC;sql=0.0512 rows=0 region=APAC;sql=0.0278 rows=0 region=APAC;sql=0.0268 rows=0 region=APAC;sql=0.0238 rows=0 region=APAC;sql=0.0305 rows=0 region=APAC\", d1_batch;dur=60.00;desc=\"sql=0.1325 rows=23 region=APAC;sql=0.0712 rows=100 region=APAC;sql=0.0272 rows=20 region=APAC;sql=0.0847 rows=40 region=APAC\", api_total;dur=118.00"
+  ],
+  [
+   174.725,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0824 rows=0 region=APAC;sql=0.0251 rows=0 region=APAC;sql=0.0247 rows=0 region=APAC;sql=0.0179 rows=0 region=APAC;sql=0.0153 rows=0 region=APAC;sql=0.018 rows=0 region=APAC;sql=0.0208 rows=0 region=APAC;sql=0.0213 rows=0 region=APAC\", d1_batch;dur=60.00;desc=\"sql=0.1413 rows=23 region=APAC;sql=0.0912 rows=100 region=APAC;sql=0.0239 rows=20 region=APAC;sql=0.093 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   159.728,
+   "0",
+   "d1_batch;dur=60.00;desc=\"sql=0.0979 rows=0 region=APAC;sql=0.0457 rows=0 region=APAC;sql=0.0303 rows=0 region=APAC;sql=0.0208 rows=0 region=APAC;sql=0.0157 rows=0 region=APAC;sql=0.0162 rows=0 region=APAC;sql=0.0161 rows=0 region=APAC;sql=0.0222 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1932 rows=23 region=APAC;sql=0.0988 rows=100 region=APAC;sql=0.0404 rows=20 region=APAC;sql=0.0971 rows=40 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   160.183,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0753 rows=0 region=APAC;sql=0.0224 rows=0 region=APAC;sql=0.0187 rows=0 region=APAC;sql=0.0168 rows=0 region=APAC;sql=0.0167 rows=0 region=APAC;sql=0.0197 rows=0 region=APAC;sql=0.0326 rows=0 region=APAC;sql=0.0229 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1366 rows=23 region=APAC;sql=0.0949 rows=100 region=APAC;sql=0.0258 rows=20 region=APAC;sql=0.133 rows=40 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   163.25,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.1004 rows=0 region=APAC;sql=0.1117 rows=0 region=APAC;sql=0.0544 rows=0 region=APAC;sql=0.0189 rows=0 region=APAC;sql=0.016 rows=0 region=APAC;sql=0.0235 rows=0 region=APAC;sql=0.0354 rows=0 region=APAC;sql=0.0184 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1309 rows=23 region=APAC;sql=0.0694 rows=100 region=APAC;sql=0.0214 rows=20 region=APAC;sql=0.0785 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   160.225,
+   "0",
+   "d1_batch;dur=61.00;desc=\"sql=0.5817 rows=0 region=APAC;sql=0.0298 rows=0 region=APAC;sql=0.0186 rows=0 region=APAC;sql=0.0198 rows=0 region=APAC;sql=0.0153 rows=0 region=APAC;sql=0.0175 rows=0 region=APAC;sql=0.0145 rows=0 region=APAC;sql=0.0168 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1903 rows=23 region=APAC;sql=0.0849 rows=100 region=APAC;sql=0.0297 rows=20 region=APAC;sql=0.1176 rows=40 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   543.9040000000001,
+   "0",
+   "d1_batch;dur=57.00;desc=\"sql=0.0811 rows=0 region=APAC;sql=0.0244 rows=0 region=APAC;sql=0.0184 rows=0 region=APAC;sql=0.0156 rows=0 region=APAC;sql=0.017 rows=0 region=APAC;sql=0.018 rows=0 region=APAC;sql=0.0144 rows=0 region=APAC;sql=0.0158 rows=0 region=APAC\", d1_batch;dur=60.00;desc=\"sql=0.1273 rows=23 region=APAC;sql=0.0892 rows=100 region=APAC;sql=0.0243 rows=20 region=APAC;sql=0.0823 rows=40 region=APAC\", api_total;dur=117.00"
+  ],
+  [
+   163.903,
+   "0",
+   "d1_batch;dur=62.00;desc=\"sql=0.0656 rows=0 region=APAC;sql=0.0293 rows=0 region=APAC;sql=0.0238 rows=0 region=APAC;sql=0.0209 rows=0 region=APAC;sql=0.0222 rows=0 region=APAC;sql=0.0221 rows=0 region=APAC;sql=0.0207 rows=0 region=APAC;sql=0.0268 rows=0 region=APAC\", d1_batch;dur=60.00;desc=\"sql=0.1542 rows=23 region=APAC;sql=0.0928 rows=100 region=APAC;sql=0.0498 rows=20 region=APAC;sql=0.1139 rows=40 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   180.518,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.0549 rows=0 region=APAC;sql=0.0316 rows=0 region=APAC;sql=0.0221 rows=0 region=APAC;sql=0.0171 rows=0 region=APAC;sql=0.0155 rows=0 region=APAC;sql=0.0174 rows=0 region=APAC;sql=0.0169 rows=0 region=APAC;sql=0.0217 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1516 rows=23 region=APAC;sql=0.0724 rows=100 region=APAC;sql=0.0217 rows=20 region=APAC;sql=0.0804 rows=40 region=APAC\", api_total;dur=121.00"
+  ],
+  [
+   163.383,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0681 rows=0 region=APAC;sql=0.0235 rows=0 region=APAC;sql=0.0186 rows=0 region=APAC;sql=0.016 rows=0 region=APAC;sql=0.0197 rows=0 region=APAC;sql=0.0252 rows=0 region=APAC;sql=0.0538 rows=0 region=APAC;sql=0.0506 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1396 rows=23 region=APAC;sql=0.0926 rows=100 region=APAC;sql=0.0429 rows=20 region=APAC;sql=0.12 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   158.449,
+   "0",
+   "d1_batch;dur=59.00;desc=\"sql=0.1051 rows=0 region=APAC;sql=0.0664 rows=0 region=APAC;sql=0.0382 rows=0 region=APAC;sql=0.1051 rows=0 region=APAC;sql=0.0528 rows=0 region=APAC;sql=0.0494 rows=0 region=APAC;sql=0.0338 rows=0 region=APAC;sql=0.0211 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.1446 rows=23 region=APAC;sql=0.0844 rows=100 region=APAC;sql=0.0263 rows=20 region=APAC;sql=0.1232 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   156.805,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0743 rows=0 region=APAC;sql=0.0229 rows=0 region=APAC;sql=0.0349 rows=0 region=APAC;sql=0.0263 rows=0 region=APAC;sql=0.0245 rows=0 region=APAC;sql=0.0284 rows=0 region=APAC;sql=0.0195 rows=0 region=APAC;sql=0.0168 rows=0 region=APAC\", d1_batch;dur=64.00;desc=\"sql=0.214 rows=23 region=APAC;sql=0.1511 rows=100 region=APAC;sql=0.0564 rows=20 region=APAC;sql=0.2111 rows=40 region=APAC\", api_total;dur=122.00"
+  ],
+  [
+   177.137,
+   "0",
+   "d1_batch;dur=58.00;desc=\"sql=0.0685 rows=0 region=APAC;sql=0.0249 rows=0 region=APAC;sql=0.028 rows=0 region=APAC;sql=0.0305 rows=0 region=APAC;sql=0.0248 rows=0 region=APAC;sql=0.0292 rows=0 region=APAC;sql=0.0278 rows=0 region=APAC;sql=0.026 rows=0 region=APAC\", d1_batch;dur=62.00;desc=\"sql=0.1294 rows=23 region=APAC;sql=0.0746 rows=100 region=APAC;sql=0.034 rows=20 region=APAC;sql=0.0926 rows=40 region=APAC\", api_total;dur=120.00"
+  ],
+  [
+   263.848,
+   "0",
+   "d1_batch;dur=61.00;desc=\"sql=0.0832 rows=0 region=APAC;sql=0.0679 rows=0 region=APAC;sql=0.0296 rows=0 region=APAC;sql=0.0328 rows=0 region=APAC;sql=0.0177 rows=0 region=APAC;sql=0.083 rows=0 region=APAC;sql=0.0233 rows=0 region=APAC;sql=0.0748 rows=0 region=APAC\", d1_batch;dur=61.00;desc=\"sql=0.243 rows=23 region=APAC;sql=0.158 rows=100 region=APAC;sql=0.11 rows=20 region=APAC;sql=0.0941 rows=40 region=APAC\", api_total;dur=122.00"
+  ]
+ ],
+ "html market": [
+  [
+   232.33200000000002,
+   "0",
+   "render_head;dur=11.00, render_body;dur=11.00"
+  ],
+  [
+   142.231,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   72.238,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   82.032,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   53.969,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   43.003,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   154.57299999999998,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   50.04,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   106.257,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   50.183,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   50.407000000000004,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   41.199,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   44.482,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   37.015,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   44.21,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   38.451,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   46.123999999999995,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   38.334,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   43.74,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   183.964,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   103.407,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   43.976,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   147.65300000000002,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   67.873,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   41.226,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   68.553,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   41.796,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   45.981,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   55.932,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   39.050000000000004,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   39.334,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ]
+ ],
+ "html gacha": [
+  [
+   96.203,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   118.65199999999999,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   73.536,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   63.662,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   60.879999999999995,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   58.434,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   404.089,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   38.144,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   51.37,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   39.074,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   47.198,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   46.934,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   54.454,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   61.449999999999996,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   164.316,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   50.462,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   62.184999999999995,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   40.909,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   44.623000000000005,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   63.391000000000005,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   65.753,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   66.614,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   47.038999999999994,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   60.245,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   55.689,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   56.5,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   45.717,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   50.544,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   52.39,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   65.665,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   79.774,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ]
+ ],
+ "html profile": [
+  [
+   53.861,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   62.79,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   81.981,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   40.168,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   35.649,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   31.691999999999997,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   31.794999999999998,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   31.864000000000004,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   32.342000000000006,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   46.096,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   41.086999999999996,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   75.46799999999999,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   30.109,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   45.413000000000004,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   27.286,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   39.454,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   27.459,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   25.813,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   27.486,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   45.57,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   35.909000000000006,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   28.655,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   43.498000000000005,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   41.236000000000004,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   30.104,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   32.422,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   33.169,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   30.544,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   43.772,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   29.957,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ],
+  [
+   32.574,
+   "0",
+   "render_head;dur=0.00, render_body;dur=0.00"
+  ]
+ ]
+}

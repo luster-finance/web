@@ -1,0 +1,4697 @@
+[
+ {
+  "name": "pc1440-chromium",
+  "from": "/profile",
+  "to": "/",
+  "sameRects": true,
+  "framesFromPress": 50,
+  "blankFrames": 0,
+  "before": {
+   "url": "/profile",
+   "skeleton": true,
+   "current": "/",
+   "h1": [
+    "Luster Coin Pack",
+    [
+     961,
+     550.5,
+     338,
+     33
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     120,
+     209,
+     186,
+     276
+    ],
+    [
+     318,
+     209,
+     186,
+     276
+    ],
+    [
+     516,
+     209,
+     186,
+     276
+    ],
+    [
+     714,
+     209,
+     186,
+     276
+    ],
+    [
+     120,
+     497,
+     186,
+     276
+    ],
+    [
+     318,
+     497,
+     186,
+     276
+    ],
+    [
+     516,
+     497,
+     186,
+     276
+    ],
+    [
+     714,
+     497,
+     186,
+     276
+    ],
+    [
+     120,
+     785,
+     186,
+     276
+    ],
+    [
+     318,
+     785,
+     186,
+     276
+    ],
+    [
+     516,
+     785,
+     186,
+     276
+    ],
+    [
+     714,
+     785,
+     186,
+     276
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/",
+   "skeleton": false,
+   "current": "/",
+   "h1": [
+    "Luster Coin Pack",
+    [
+     961,
+     550.5,
+     338,
+     33
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     120,
+     209,
+     186,
+     276
+    ],
+    [
+     318,
+     209,
+     186,
+     276
+    ],
+    [
+     516,
+     209,
+     186,
+     276
+    ],
+    [
+     714,
+     209,
+     186,
+     276
+    ],
+    [
+     120,
+     497,
+     186,
+     276
+    ],
+    [
+     318,
+     497,
+     186,
+     276
+    ],
+    [
+     516,
+     497,
+     186,
+     276
+    ],
+    [
+     714,
+     497,
+     186,
+     276
+    ],
+    [
+     120,
+     785,
+     186,
+     276
+    ],
+    [
+     318,
+     785,
+     186,
+     276
+    ],
+    [
+     516,
+     785,
+     186,
+     276
+    ],
+    [
+     714,
+     785,
+     186,
+     276
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 520,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 537,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 554,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 570,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 587,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 604,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 620,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 637,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 654,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 670,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 687,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 704,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 720,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 737,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 754,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 770,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 787,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 804,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 820,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 837,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 854,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 870,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 887,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 904,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 920,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 937,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 954,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 970,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 987,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1004,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1020,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1037,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1054,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1070,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1087,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1104,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1120,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1137,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1154,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1170,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1187,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1204,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1220,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1237,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1254,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1270,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1287,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1304,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1320,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   },
+   {
+    "t": 1337,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 12,
+    "panels": 0,
+    "firstCard": 276
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "pc1440-chromium",
+  "from": "/",
+  "to": "/market",
+  "sameRects": true,
+  "framesFromPress": 45,
+  "blankFrames": 0,
+  "before": {
+   "url": "/",
+   "skeleton": true,
+   "current": "/market",
+   "h1": [
+    "マーケット",
+    [
+     120,
+     108,
+     198.4,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     120,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     362.4,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     604.8,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     847.2,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     1089.6,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     120,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     362.4,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     604.8,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     847.2,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     1089.6,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     120,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     362.4,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     604.8,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     847.2,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     1089.6,
+     984.4,
+     230.4,
+     340.2
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/market",
+   "skeleton": false,
+   "current": "/market",
+   "h1": [
+    "マーケット",
+    [
+     120,
+     108,
+     198.4,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     120,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     362.4,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     604.8,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     847.2,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     1089.6,
+     280,
+     230.4,
+     340.2
+    ],
+    [
+     120,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     362.4,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     604.8,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     847.2,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     1089.6,
+     632.2,
+     230.4,
+     340.2
+    ],
+    [
+     120,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     362.4,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     604.8,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     847.2,
+     984.4,
+     230.4,
+     340.2
+    ],
+    [
+     1089.6,
+     984.4,
+     230.4,
+     340.2
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 433,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 450,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 467,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 483,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 500,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 517,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 533,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 550,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 567,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 583,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 600,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 617,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 633,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 650,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 667,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 683,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 700,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 717,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 733,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 750,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 767,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 783,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 800,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 817,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 833,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 850,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 867,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 883,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 900,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 917,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 933,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 950,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 967,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 983,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1000,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1017,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1033,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1050,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1067,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1083,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1100,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1117,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1133,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1150,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   },
+   {
+    "t": 1167,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 15,
+    "panels": 0,
+    "firstCard": 340.2
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "pc1440-chromium",
+  "from": "/market",
+  "to": "/profile",
+  "sameRects": false,
+  "framesFromPress": 50,
+  "blankFrames": 0,
+  "before": {
+   "url": "/market",
+   "skeleton": true,
+   "current": "/profile",
+   "h1": [
+    "マイページ",
+    [
+     120,
+     89,
+     1200,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     120,
+     327,
+     291,
+     393.2
+    ],
+    [
+     423,
+     327,
+     291,
+     393.2
+    ],
+    [
+     726,
+     327,
+     291,
+     393.2
+    ],
+    [
+     1029,
+     327,
+     291,
+     393.2
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/profile",
+   "skeleton": false,
+   "current": "/profile",
+   "h1": [
+    "マイページ",
+    [
+     120,
+     89,
+     1200,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 398,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 415,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 431,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 448,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 465,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 481,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 498,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 515,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 531,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 548,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 565,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 581,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 598,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 615,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 631,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 393.2
+   },
+   {
+    "t": 648,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 665,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 681,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 698,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 715,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 731,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 748,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 765,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 781,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 798,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 815,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 831,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 848,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 865,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 881,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 898,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 915,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 931,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 948,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 965,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 981,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 998,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1015,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1031,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1048,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1065,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1081,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1098,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1115,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1131,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1148,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1165,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1181,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1198,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1215,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-chromium",
+  "from": "/profile",
+  "to": "/",
+  "sameRects": true,
+  "framesFromPress": 55,
+  "blankFrames": 0,
+  "before": {
+   "url": "/profile",
+   "skeleton": true,
+   "current": "/",
+   "h1": [
+    "Luster Coin Pack",
+    [
+     31,
+     295,
+     328,
+     33
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     688.4,
+     174,
+     264
+    ],
+    [
+     200,
+     688.4,
+     174,
+     264
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/",
+   "skeleton": false,
+   "current": "/",
+   "h1": [
+    "Luster Coin Pack",
+    [
+     31,
+     295,
+     328,
+     33
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     688.4,
+     174,
+     264
+    ],
+    [
+     200,
+     688.4,
+     174,
+     264
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 453,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 469,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 486,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 503,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 519,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 536,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 553,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 569,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 586,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 603,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 619,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 636,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 653,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 669,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 686,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 703,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 719,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 736,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 753,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 803,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 819,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 836,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 853,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 869,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 886,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 903,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 919,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 936,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 953,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 969,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 986,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1003,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1019,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1036,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1053,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1069,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1086,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1103,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1119,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1136,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1153,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1169,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1186,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1203,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1219,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1236,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1253,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1269,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1286,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1303,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1319,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1336,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1353,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1369,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1386,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-chromium",
+  "from": "/",
+  "to": "/market",
+  "sameRects": true,
+  "framesFromPress": 45,
+  "blankFrames": 0,
+  "before": {
+   "url": "/",
+   "skeleton": true,
+   "current": "/market",
+   "h1": [
+    "マーケット",
+    [
+     16,
+     93,
+     198.4,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     332,
+     174,
+     283.8
+    ],
+    [
+     200,
+     332,
+     174,
+     283.8
+    ],
+    [
+     16,
+     625.8,
+     174,
+     283.8
+    ],
+    [
+     200,
+     625.8,
+     174,
+     283.8
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/market",
+   "skeleton": false,
+   "current": "/market",
+   "h1": [
+    "マーケット",
+    [
+     16,
+     93,
+     198.4,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     332,
+     174,
+     283.8
+    ],
+    [
+     200,
+     332,
+     174,
+     283.8
+    ],
+    [
+     16,
+     625.8,
+     174,
+     283.8
+    ],
+    [
+     200,
+     625.8,
+     174,
+     283.8
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 556,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 573,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 589,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 606,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 623,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 640,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 656,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 673,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 690,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 706,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 723,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 740,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 756,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 773,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 790,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 806,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 823,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 840,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 856,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 873,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 890,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 906,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 923,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 939,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 956,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 973,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 990,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1006,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1023,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1039,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1056,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1073,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1089,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1106,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1123,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1139,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1156,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1173,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1190,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1206,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1223,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1239,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1256,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1273,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1289,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-chromium",
+  "from": "/market",
+  "to": "/profile",
+  "sameRects": false,
+  "framesFromPress": 46,
+  "blankFrames": 0,
+  "before": {
+   "url": "/market",
+   "skeleton": true,
+   "current": "/profile",
+   "h1": [
+    "マイページ",
+    [
+     16,
+     89,
+     358,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     393,
+     173,
+     233.8
+    ],
+    [
+     201,
+     393,
+     173,
+     233.8
+    ],
+    [
+     16,
+     638.8,
+     173,
+     233.8
+    ],
+    [
+     201,
+     638.8,
+     173,
+     233.8
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/profile",
+   "skeleton": false,
+   "current": "/profile",
+   "h1": [
+    "マイページ",
+    [
+     16,
+     89,
+     358,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 621,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 638,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 655,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 671,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 688,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 705,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 721,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 738,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 755,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 771,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 788,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 805,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 821,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 838,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 855,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 871,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 888,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 905,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 921,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 938,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 955,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 971,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 988,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1005,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1021,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1038,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1055,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1071,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1088,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1105,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1121,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1138,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1154,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1171,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1188,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1205,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1221,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1238,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1255,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1271,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1288,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1304,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1321,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1338,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1355,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1371,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-webkit",
+  "from": "/profile",
+  "to": "/",
+  "sameRects": true,
+  "framesFromPress": 44,
+  "blankFrames": 0,
+  "before": {
+   "url": "/profile",
+   "skeleton": true,
+   "current": "/",
+   "h1": [
+    "Luster Coin Pack",
+    [
+     31,
+     295,
+     328,
+     33
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     688.4,
+     174,
+     264
+    ],
+    [
+     200,
+     688.4,
+     174,
+     264
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/",
+   "skeleton": false,
+   "current": "/",
+   "h1": [
+    "Luster Coin Pack",
+    [
+     31,
+     295,
+     328,
+     33
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     688.4,
+     174,
+     264
+    ],
+    [
+     200,
+     688.4,
+     174,
+     264
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 398,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 416,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 454,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 460,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 464,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 480,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 497,
+    "url": "/profile",
+    "opening": true,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 545,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 556,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 564,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 581,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 597,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 614,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 630,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 647,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 664,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 683,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 697,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 714,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 731,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 746,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 764,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 781,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 797,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 814,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 832,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 847,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 889,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 897,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 913,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 930,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 949,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 963,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 981,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 997,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1013,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1031,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1047,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1065,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1081,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1098,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1114,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1132,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   },
+   {
+    "t": 1146,
+    "url": "/",
+    "opening": false,
+    "h1": "Luster Coin Pack",
+    "cards": 2,
+    "panels": 0,
+    "firstCard": 264
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-webkit",
+  "from": "/",
+  "to": "/market",
+  "sameRects": true,
+  "framesFromPress": 38,
+  "blankFrames": 0,
+  "before": {
+   "url": "/",
+   "skeleton": true,
+   "current": "/market",
+   "h1": [
+    "マーケット",
+    [
+     16,
+     93,
+     200,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     332,
+     174,
+     283.8
+    ],
+    [
+     200,
+     332,
+     174,
+     283.8
+    ],
+    [
+     16,
+     625.8,
+     174,
+     283.8
+    ],
+    [
+     200,
+     625.8,
+     174,
+     283.8
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/market",
+   "skeleton": false,
+   "current": "/market",
+   "h1": [
+    "マーケット",
+    [
+     16,
+     93,
+     200,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     332,
+     174,
+     283.8
+    ],
+    [
+     200,
+     332,
+     174,
+     283.8
+    ],
+    [
+     16,
+     625.8,
+     174,
+     283.8
+    ],
+    [
+     200,
+     625.8,
+     174,
+     283.8
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 499,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 559,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 578,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 580,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 598,
+    "url": "/",
+    "opening": true,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 619,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 638,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 654,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 673,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 680,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 696,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 715,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 730,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 746,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 763,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 780,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 796,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 813,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 830,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 846,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 864,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 894,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 896,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 913,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 930,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 947,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1002,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1013,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1030,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1046,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1065,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1080,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1140,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1146,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1163,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1180,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1196,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   },
+   {
+    "t": 1213,
+    "url": "/market",
+    "opening": false,
+    "h1": "マーケット",
+    "cards": 4,
+    "panels": 0,
+    "firstCard": 283.8
+   }
+  ],
+  "errors": []
+ },
+ {
+  "name": "sp390-webkit",
+  "from": "/market",
+  "to": "/profile",
+  "sameRects": false,
+  "framesFromPress": 42,
+  "blankFrames": 0,
+  "before": {
+   "url": "/market",
+   "skeleton": true,
+   "current": "/profile",
+   "h1": [
+    "マイページ",
+    [
+     16,
+     89,
+     358,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [
+    [
+     16,
+     393,
+     173,
+     233.8
+    ],
+    [
+     201,
+     393,
+     173,
+     233.8
+    ],
+    [
+     16,
+     638.8,
+     173,
+     233.8
+    ],
+    [
+     201,
+     638.8,
+     173,
+     233.8
+    ]
+   ],
+   "rowsWhole": true
+  },
+  "after": {
+   "url": "/profile",
+   "skeleton": false,
+   "current": "/profile",
+   "h1": [
+    "マイページ",
+    [
+     16,
+     89,
+     358,
+     44
+    ]
+   ],
+   "scroll": 0,
+   "cardsInWindow": [],
+   "rowsWhole": true
+  },
+  "frames": [
+   {
+    "t": 693,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 726,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 728,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 743,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 762,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 777,
+    "url": "/market",
+    "opening": true,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 793,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 810,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 4,
+    "panels": 2,
+    "firstCard": 233.8
+   },
+   {
+    "t": 827,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 843,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 862,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 877,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 893,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 911,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 927,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 943,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 960,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 977,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 993,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1011,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1034,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1042,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1061,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1076,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1095,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1115,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1127,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1146,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1160,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1177,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1192,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1210,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1229,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1275,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1280,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1293,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1310,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1327,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1345,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1360,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1377,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   },
+   {
+    "t": 1394,
+    "url": "/profile",
+    "opening": false,
+    "h1": "マイページ",
+    "cards": 0,
+    "panels": 2,
+    "firstCard": null
+   }
+  ],
+  "errors": []
+ }
+]

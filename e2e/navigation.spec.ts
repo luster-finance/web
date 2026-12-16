@@ -124,6 +124,24 @@ test("pages answer from memory after the warm-up, in the current language", asyn
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
 })
 
+test("a missing page warms the menu too, although it has no page module", async ({
+  page,
+  isMobile,
+}) => {
+  let payloads = 0
+  page.on("request", (request) => {
+    if (isPayload(new URL(request.url()))) payloads++
+  })
+  await page.goto("/no-such-page?lang=en")
+  await expect(page.locator("#content h1")).toHaveText("Page not found")
+  await expect.poll(() => payloads).toBe(3)
+  await page.waitForLoadState("networkidle")
+  await press(page, "/market", isMobile)
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  expect((await view(page)).h1).toEqual([h1["/market"]])
+  expect(payloads).toBe(3)
+})
+
 test("Back returns to the position the visitor left, also after a press is taken back", async ({
   page,
   isMobile,

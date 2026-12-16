@@ -81,6 +81,7 @@ export function mountWalletControls(page: PageId | null) {
   }
   const settled = () => window.removeEventListener("beforeunload", beforeUnload)
   if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
+  else startPage()
   load
     ?.then((m) => {
       settled()

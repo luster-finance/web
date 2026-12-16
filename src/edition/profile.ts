@@ -82,6 +82,8 @@ export default function profile(signal: AbortSignal) {
     coinsBox = document.getElementById("p-coins"),
     pullsBox = document.getElementById("p-pulls")
   if (!walletBox || !coinsBox || !pullsBox) return
+  // The server's coin cards with their words still to come, shown while a wallet's coins load.
+  const placeholders = coinsBox.querySelector(".session-other .prizes")
   let historySheet: Sheet | null = null,
     address: string | null = null,
     page = 1
@@ -291,7 +293,10 @@ export default function profile(signal: AbortSignal) {
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
     showWallet(wallet)
-    coinsBox.replaceChildren(h("p", { className: "muted", role: "status" }, "Loading…"))
+    coinsBox.replaceChildren(
+      h("p", { className: "sr-only", role: "status" }, "Loading…"),
+      placeholders?.cloneNode(true) ?? "",
+    )
     showPulls(wallet.address)
     void load()
     void readBalance(wallet.address).catch(() => {

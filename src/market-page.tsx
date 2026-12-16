@@ -68,7 +68,10 @@ export function MarketPage({
             </div>
           </dl>
           <div id="m-action" className="action">
-            <span className="sk sk-button" />
+            {/* The settled button, which draws nothing until the page's module takes over. */}
+            <button type="button" className="btn btn-primary btn-draw" aria-disabled="true">
+              {copy("Draw now")}
+            </button>
             <div className="status" />
           </div>
           <details className="odds">

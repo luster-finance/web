@@ -122,7 +122,7 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
       apply()
       settings?.refresh()
     }
-    if (market) button.disabled = false
+    button.removeAttribute("aria-disabled")
   }
   return (available: ReadonlySet<number> | null) => {
     for (const card of cards) {

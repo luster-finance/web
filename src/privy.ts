@@ -215,6 +215,10 @@ async function connectInjected() {
 // Restore an existing session or finish a redirected login before showing account controls.
 export function mountPrivy(rpcUrl: string) {
   rpc = rpcUrl
+  // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
+  onSession(({ ready, authenticated }) => {
+    document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+  })
   if (!injected) {
     let restore = [...new URLSearchParams(location.search).keys()].some((key) =>
       key.startsWith("privy_"),

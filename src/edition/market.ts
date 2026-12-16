@@ -405,7 +405,8 @@ export default async function market(signal: AbortSignal) {
       h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
     const lines: (Node | string)[] = []
     let button
-    if (!s.ready) button = cta("Draw now", { disabled: true })
+    // Until the session is known the button looks settled but starts nothing, as on the server-rendered page.
+    if (!s.ready) button = cta("Draw now", { ariaDisabled: "true" })
     else if (!s.authenticated) {
       // Signed out, the draw opens Privy, and the draw continues by itself once a wallet is ready.
       button = cta("Draw now", {
@@ -467,6 +468,7 @@ export default async function market(signal: AbortSignal) {
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
     if (reveal?.playing) button.disabled = true
     stickyButton.disabled = button.disabled
+    stickyButton.ariaDisabled = button.ariaDisabled
     stickyButton.replaceChildren(...[...button.childNodes].map((node) => node.cloneNode(true)))
     // A balance or inventory read can finish between pointer-down and pointer-up.
     const current = machine.firstElementChild

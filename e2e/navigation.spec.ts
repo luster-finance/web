@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs"
 import { expect, test, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
+import { useTestWallet } from "./read-only-wallet"
+
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
 const link = (page: Page, path: MenuPath) =>
@@ -94,6 +96,235 @@ for (const [from, to] of [
     )
     expect(await page.evaluate(() => scrollY)).toBe(0)
   })
+
+// How an element looks: its words, colours, effective opacity and box. The first screen and the settled page
+// must agree on all of them, so both are read by the same function in the page.
+type Look = {
+  text: string
+  pressed: string | null
+  colors: string[]
+  opacity: number
+  box: number[]
+}
+type Reader = { readLooks: (selector: string) => Look[]; firstFrame?: Look[] }
+const installLooks = (page: Page) =>
+  page.evaluate(() => {
+    const look = (element: Element): Look => {
+      let opacity = 1
+      for (let node: Element | null = element; node; node = node.parentElement)
+        opacity *= Number(getComputedStyle(node).opacity)
+      const style = getComputedStyle(element)
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return {
+        text: (element as HTMLElement).innerText.trim(),
+        pressed: element.getAttribute("aria-pressed"),
+        colors: [style.backgroundColor, style.color, style.borderTopColor],
+        opacity: Math.round(opacity * 100) / 100,
+        box: [x, y, width, height].map((value) => Math.round(value * 10) / 10),
+      }
+    }
+    const readLooks = (selector: string) =>
+      [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility()).map(look)
+    Object.assign(window, { readLooks })
+  })
+const looks = (page: Page, selector: string) =>
+  page.evaluate((selector) => (window as unknown as Reader).readLooks(selector), selector)
+// Records `selector`'s look in the first frame after the next click, before any answer can arrive.
+async function recordFirstFrame(page: Page, selector: string) {
+  await installLooks(page)
+  await page.evaluate((selector) => {
+    const reader = window as unknown as Reader
+    document.addEventListener(
+      "click",
+      () => requestAnimationFrame(() => (reader.firstFrame = reader.readLooks(selector))),
+      { capture: true, once: true },
+    )
+  }, selector)
+}
+const firstFrame = (page: Page) => page.evaluate(() => (window as unknown as Reader).firstFrame)
+
+test("before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet", async ({
+  page,
+  isMobile,
+}) => {
+  const started: string[] = []
+  page.on("request", (request) => {
+    if (/privy/i.test(request.url())) started.push(request.url())
+  })
+  const release = await holdPayloads(page)
+  await page.goto("/profile?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  const button = "#content #m-action > button"
+  await recordFirstFrame(page, button)
+  await press(page, "/", isMobile)
+  await expect.poll(() => firstFrame(page)).toBeDefined()
+  const opening = await looks(page, button)
+  expect(opening).toHaveLength(1)
+  expect(await page.locator(button).getAttribute("aria-disabled")).toBe("true")
+  // A press on it before the page arrives starts no sign-in or draw, now or once the page settles.
+  const { x, y, width, height } = (await page.locator(button).boundingBox())!
+  if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+  else await page.mouse.click(x + width / 2, y + height / 2)
+  release()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect(page.locator(button)).not.toHaveAttribute("aria-disabled")
+  await expect(page.locator(button)).toBeEnabled()
+  const settled = await looks(page, button)
+  expect(settled).toEqual(opening)
+  expect(await firstFrame(page)).toEqual(settled)
+  expect(settled[0]).toMatchObject({
+    text: "Draw now",
+    colors: ["rgb(22, 20, 15)", expect.any(String), expect.any(String)],
+    opacity: 1,
+  })
+  await page.waitForTimeout(500)
+  expect(started).toEqual([])
+  await expect(page.locator("dialog[open], .sheet[open]")).toHaveCount(0)
+})
+
+test("before the warm-up, Market's chips look as they do once the page settles", async ({
+  page,
+  isMobile,
+}) => {
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  const chips = "#content .market-catalog .coin-filters .chip"
+  await recordFirstFrame(page, chips)
+  await press(page, "/market", isMobile)
+  await expect.poll(() => firstFrame(page)).toBeDefined()
+  const opening = await looks(page, chips)
+  expect(opening.map(({ text, pressed }) => [text, pressed])).toEqual([
+    ["ALL COINS", "true"],
+    ["IN GACHA", "false"],
+    ["DRAWN", "false"],
+  ])
+  release()
+  await expect(page).toHaveURL("/market?lang=en")
+  await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+  await expect(page.locator(chips).first()).not.toHaveAttribute("aria-disabled")
+  const settled = await looks(page, chips)
+  expect(settled).toEqual(opening)
+  expect(await firstFrame(page)).toEqual(settled)
+})
+
+// Every frame from the press until the page settles: what the wallet card and the coin list show.
+const watchProfile = (page: Page) =>
+  page.evaluate(() => {
+    const frames: string[] = []
+    Object.assign(window, { profileFrames: frames })
+    document.addEventListener(
+      "click",
+      () => {
+        const start = performance.now()
+        const tick = () => {
+          const shown = (selector: string) =>
+            [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility())
+          const coins = shown("#content #p-coins")
+          const text = coins.map((node) => (node as HTMLElement).innerText.trim()).join("|")
+          const skeleton = shown("#content #p-coins .sk").length
+          const wallet = shown("#content #p-wallet")
+            .map((node) => (node as HTMLElement).innerText.trim().split("\n")[0])
+            .join("|")
+          frames.push(`${wallet} / ${skeleton ? "skeleton" : text}`)
+          if (performance.now() - start < 2500) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      },
+      { capture: true, once: true },
+    )
+  })
+const profileFrames = (page: Page) =>
+  page.evaluate(() => (window as unknown as { profileFrames: string[] }).profileFrames)
+
+test("before the warm-up, a signed-out Profile shows its sign-in notes from the first frame", async ({
+  page,
+  isMobile,
+}) => {
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await watchProfile(page)
+  await installLooks(page)
+  await press(page, "/profile", isMobile)
+  await expect.poll(async () => (await profileFrames(page)).length).toBeGreaterThan(2)
+  const opening = await looks(page, "#content #p-wallet, #content #p-coins")
+  release()
+  await expect(page).toHaveURL("/profile?lang=en")
+  await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+  await expect(page.locator("#p-coins button")).not.toHaveAttribute("aria-disabled")
+  expect(await looks(page, "#content #p-wallet, #content #p-coins")).toEqual(opening)
+  await page.waitForTimeout(2600)
+  const frames = await profileFrames(page)
+  expect([...new Set(frames)]).toEqual(["Not signed in / Sign in to see your coins\n\nSign in"])
+})
+
+test("before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes", async ({
+  page,
+  isMobile,
+}) => {
+  await useTestWallet(page)
+  // The wallet's coins answer only when the test says so; until then the placeholders stay.
+  const owned = Promise.withResolvers<void>()
+  await page.route("**/api/v3/inventory?*", async (route) => {
+    if (!new URL(route.request().url()).searchParams.has("owner"))
+      return route.fulfill({ json: pool(40) })
+    await owned.promise
+    await route.fulfill({ json: { ...pool(40), items: [{ serial: 1 }], total: 1 } })
+  })
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account .sign-in").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await watchProfile(page)
+  await press(page, "/profile", isMobile)
+  await expect.poll(async () => (await profileFrames(page)).length).toBeGreaterThan(2)
+  const card = page.locator("[data-route-skeleton] #p-coins li").first()
+  await expect(card.locator(".prize .prize-img")).toBeVisible()
+  await expect(card.locator(".prize .tier-label .sk")).toBeVisible()
+  await expect(card.locator(".prize .prize-name .sk")).toBeVisible()
+  await expect(card.locator(".prize .prize-row .sk")).toBeVisible()
+  expect((await profileFrames(page))[0]).toMatch(/ \/ skeleton$/)
+  expect((await profileFrames(page)).join()).not.toContain("Sign in")
+  const box = async (selector: string) => {
+    const { x, y, width, height } = (await page.locator(selector).first().boundingBox())!
+    return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
+  }
+  const placeholder = await box("[data-route-skeleton] #p-coins li")
+  release()
+  await expect(page).toHaveURL("/profile?lang=en")
+  await expect(page.locator("#p-wallet .wallet-actions")).toBeVisible()
+  // While the coins load, the page keeps the same cards; the first coin then takes the first card's box.
+  expect(await box("#content #p-coins li")).toEqual(placeholder)
+  owned.resolve()
+  await expect(page.locator("#p-coins button.prize")).toHaveCount(1)
+  expect(await box("#p-coins li")).toEqual(placeholder)
+  expect((await profileFrames(page)).join()).not.toContain("Sign in")
+})
+
+test("before the warm-up, Profile does not claim signed out while the session is unknown", async ({
+  page,
+  isMobile,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("privy:token", "restoring"))
+  const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
+  const sdk = "/" + manifest["src/privy-provider.ts"]!.file
+  await page.route("**" + sdk, () => {})
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sk-pill")).toBeVisible()
+  await watchProfile(page)
+  await press(page, "/profile", isMobile)
+  await expect.poll(async () => (await profileFrames(page)).length).toBeGreaterThan(2)
+  await expect(
+    page.locator("[data-route-skeleton] #p-coins li .prize .prize-img").first(),
+  ).toBeVisible()
+  expect((await profileFrames(page)).join()).not.toContain("Sign in")
+  release()
+  await expect(page).toHaveURL("/profile?lang=en")
+  await page.waitForTimeout(500)
+  expect((await profileFrames(page)).join()).not.toContain("Sign in")
+})
 
 test("pages answer from memory after the warm-up, in the current language", async ({
   page,

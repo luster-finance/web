@@ -65,7 +65,7 @@ export function CoinGrid({
             className="chip"
             data-filter={id}
             aria-pressed={!id}
-            disabled={market}
+            aria-disabled={market || undefined}
           >
             {copy(name)}
           </button>

@@ -1,6 +1,7 @@
 import renderer from "vinext/server/fetch-handler"
 export * from "vinext/server/fetch-handler"
 import { json } from "./index"
+import { staticAssetMiss, staticAssetPrefix } from "./static-assets"
 import { handleV3, Invalid, NotFound, indexRun } from "./v3/api"
 import type { IndexEnv } from "./v3/types"
 
@@ -21,8 +22,7 @@ export default {
       return new Response(null, { status: 404 })
     }
     // The assets router serves matches before invoking this Worker.
-    if (path.startsWith("/_next/static/"))
-      return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } })
+    if (path.startsWith(staticAssetPrefix)) return new Response(null, staticAssetMiss)
     if (
       path === "/" ||
       /^\/coins\/\d{1,3}\/?$/.test(path) ||

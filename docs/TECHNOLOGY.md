@@ -58,7 +58,7 @@ bunx wrangler r2 bucket lifecycle add luster-client-sourcemaps expire-client-err
 bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 ```
 
-本番の `bun run deploy` はビルド、全 map の登録、Worker の配信を順に行う。固定プレビューや手動のバージョン配信でも、同一ビルドで `bun run maps:upload --remote` が成功してから既存のプレビュー用設定で `wrangler versions upload` を実行する。途中でビルドし直すと release が変わる。失敗時は同じ成果物で登録を再実行できる。`bun run deploy:dry` はリモートに書き込まない。
+`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから登録してから Worker のバージョンをアップロードする。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
 
 ### 確認
 

@@ -13,7 +13,7 @@
     "build": "vite build",
     "build:analytics-frame": "bun scripts/build-analytics-frame.ts",
     "start": "vite preview",
-    "deploy": "vite build && bun run maps:upload --remote && wrangler deploy",
+    "deploy": "bun scripts/stage-deploy.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --type-aware --deny-warnings . && bun scripts/check-source.ts",

@@ -88,6 +88,7 @@ for (const lang of locales) {
   test(`header keeps one wallet button without status dots in ${lang}`, async ({
     context,
     isMobile,
+    browserName,
   }) => {
     const newPage = fixturePages(context)
     for (const width of isMobile ? [390, 360] : [1440]) {
@@ -95,9 +96,10 @@ for (const lang of locales) {
       for (const state of ["auth-loading", "auth-out", "signed-in", "auth-no-wallet"]) {
         const page = await newPage()
         await page.addInitScript(() => {
+          const measured = PerformanceObserver.supportedEntryTypes.includes("layout-shift")
           const shifts: number[] = []
-          Object.assign(window, { shifts })
-          if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+          Object.assign(window, { shifts: measured ? shifts : null })
+          if (measured)
             new PerformanceObserver((list) => {
               for (const entry of list.getEntries()) {
                 const shift = entry as PerformanceEntry & {
@@ -138,6 +140,10 @@ for (const lang of locales) {
           content.selectNodeContents(button)
           const inner = content.getBoundingClientRect()
           const outer = button.getBoundingClientRect()
+          const style = getComputedStyle(button)
+          const inset = (side: "left" | "right") =>
+            parseFloat(style.getPropertyValue(`border-${side}-width`)) +
+            parseFloat(style.getPropertyValue(`padding-${side}`))
           return {
             layout: [
               ".brand",
@@ -154,13 +160,15 @@ for (const lang of locales) {
               .getAnimations({ subtree: true })
               .filter((motion) => motion.effect?.getTiming().iterations === Infinity).length,
             fits:
-              !button.childNodes.length || (inner.left >= outer.left && inner.right <= outer.right),
+              !button.childNodes.length ||
+              (inner.left >= outer.left + inset("left") - 0.5 &&
+                inner.right <= outer.right - inset("right") + 0.5),
             overflow: document.documentElement.scrollWidth - innerWidth,
           }
         })
         expect.soft(header.green).toBe(0)
         expect.soft(header.looping).toBe(0)
-        expect(header.fits).toBe(true)
+        expect(header.fits, `${state} content inside the button padding`).toBe(true)
         expect(header.overflow).toBeLessThanOrEqual(0)
         layouts.push(header.layout)
 
@@ -184,9 +192,18 @@ for (const lang of locales) {
             }),
           ).toBeVisible()
         }
-        expect(
-          await page.evaluate(() => (window as Window & { shifts?: number[] }).shifts),
-        ).toEqual([])
+        const shifts = await page.evaluate(
+          () => (window as Window & { shifts?: number[] | null }).shifts,
+        )
+        // Only Chromium reports layout shifts. Elsewhere the rectangles below cover movement between states.
+        if (browserName === "chromium") expect(shifts).toEqual([])
+        else {
+          expect(shifts).toBeNull()
+          test.info().annotations.push({
+            type: "CLS",
+            description: `${width}px ${state}: not measured in ${browserName}`,
+          })
+        }
       }
       for (const layout of layouts) expect(layout).toEqual(layouts[0])
       const controls = layouts[0]![2]!

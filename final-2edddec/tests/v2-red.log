@@ -1,0 +1,41 @@
+
+Running 1 test using 1 worker
+
+(node:65629) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 [mobile-chromium] › e2e/route-motion.spec.ts:288:3 › menu presses › after warm-up each menu press blurs the outgoing and incoming bodies independently (1.3s)
+
+
+  1) [mobile-chromium] › e2e/route-motion.spec.ts:288:3 › menu presses › after warm-up each menu press blurs the outgoing and incoming bodies independently 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1
+    Received: 0
+
+      279 |
+      280 | function expectMenuEntry(result: Awaited<ReturnType<typeof record>>, path: MenuPath) {
+    > 281 |   expect(result.transitions).toBe(1)
+          |                              ^
+      282 |   expect(result.fades).toEqual([])
+      283 |   expect(result.durations.slice().sort((a, b) => a - b)).toEqual([400, 600])
+      284 |   expect(result.frames.at(-1)).toMatchObject({ heads: [h1[path]], opacity: 1, transform: "none", opening: false })
+        at expectMenuEntry (/Users/asumayamada/orca/workspaces/web/lus-121-menu-motion/e2e/route-motion.spec.ts:281:30)
+        at /Users/asumayamada/orca/workspaces/web/lus-121-menu-motion/e2e/route-motion.spec.ts:296:7
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus121-motion.eZfZlU/v2-red/route-motion-menu-presses--70085-coming-bodies-independently-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/lus121-motion.eZfZlU/v2-red/route-motion-menu-presses--70085-coming-bodies-independently-mobile-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus121-motion.eZfZlU/v2-red/route-motion-menu-presses--70085-coming-bodies-independently-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../../tmp/lus121-motion.eZfZlU/v2-red/route-motion-menu-presses--70085-coming-bodies-independently-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [mobile-chromium] › e2e/route-motion.spec.ts:288:3 › menu presses › after warm-up each menu press blurs the outgoing and incoming bodies independently 

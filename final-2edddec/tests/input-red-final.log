@@ -1,0 +1,49 @@
+
+Running 1 test using 1 worker
+
+(node:59394) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/1] [desktop-chromium] › e2e/navigation.spec.ts:622:1 › only an ordinary tap on the same menu link is recovered during snapshot capture
+  1) [desktop-chromium] › e2e/navigation.spec.ts:622:1 › only an ordinary tap on the same menu link is recovered during snapshot capture 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  locator('#main-navigation a[data-locale-path="/profile"]')
+    Expected: "page"
+    Received: ""
+    Timeout:  30000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('#main-navigation a[data-locale-path="/profile"]') with timeout 30000ms
+      - waiting for locator('#main-navigation a[data-locale-path="/profile"]')
+        64 × locator resolved to <a data-locale-path="/profile" href="http://127.0.0.1:5196/profile?lang=en">…</a>
+           - unexpected value "null"
+
+
+      708 |   expect(await page.locator("html").getAttribute("data-captured-clicks")).not.toBeNull()
+      709 |   await click()
+    > 710 |   await expect(anchor).toHaveAttribute("aria-current", "page")
+          |                        ^
+      711 |   await page.evaluate(() => (window as unknown as { finishCapture: () => void }).finishCapture())
+      712 |   release()
+      713 |   await expect(page).toHaveURL("/profile?lang=en")
+        at /Users/asumayamada/orca/workspaces/web/lus-121-menu-motion/e2e/navigation.spec.ts:710:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus121-motion.eZfZlU/input-red-final/navigation-only-an-ordinar-ad79d-red-during-snapshot-capture-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/lus121-motion.eZfZlU/input-red-final/navigation-only-an-ordinar-ad79d-red-during-snapshot-capture-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus121-motion.eZfZlU/input-red-final/navigation-only-an-ordinar-ad79d-red-during-snapshot-capture-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../../tmp/lus121-motion.eZfZlU/input-red-final/navigation-only-an-ordinar-ad79d-red-during-snapshot-capture-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [desktop-chromium] › e2e/navigation.spec.ts:622:1 › only an ordinary tap on the same menu link is recovered during snapshot capture 

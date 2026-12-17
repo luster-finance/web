@@ -1,0 +1,45 @@
+
+Running 2 tests using 1 worker
+
+(node:59748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] [mobile-chromium] › e2e/route-motion.spec.ts:314:1 › the new body stays hidden through the delay and becomes visible during the fade
+(node:59813) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/2] [mobile-webkit] › e2e/route-motion.spec.ts:314:1 › the new body stays hidden through the delay and becomes visible during the fade
+  1) [mobile-webkit] › e2e/route-motion.spec.ts:314:1 › the new body stays hidden through the delay and becomes visible during the fade 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 20
+    Received:   255
+
+      382 |     const middle = await strength(450)
+      383 |     const late = await strength(780)
+    > 384 |     expect(early).toBeLessThan(20)
+          |                   ^
+      385 |     expect(middle).toBeGreaterThan(early + 40)
+      386 |     expect(middle).toBeLessThan(late - 15)
+      387 |     expect(late).toBeGreaterThan(230)
+        at /Users/asumayamada/orca/workspaces/web/lus-121-menu-motion/e2e/route-motion.spec.ts:384:19
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus121-motion.eZfZlU/webkit-pixel-red/route-motion-the-new-body--8defb-mes-visible-during-the-fade-mobile-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../../tmp/lus121-motion.eZfZlU/webkit-pixel-red/route-motion-the-new-body--8defb-mes-visible-during-the-fade-mobile-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../../tmp/lus121-motion.eZfZlU/webkit-pixel-red/route-motion-the-new-body--8defb-mes-visible-during-the-fade-mobile-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../../tmp/lus121-motion.eZfZlU/webkit-pixel-red/route-motion-the-new-body--8defb-mes-visible-during-the-fade-mobile-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [mobile-webkit] › e2e/route-motion.spec.ts:314:1 › the new body stays hidden through the delay and becomes visible during the fade 
+  1 passed (5.3s)

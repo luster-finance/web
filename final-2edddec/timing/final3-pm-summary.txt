@@ -1,0 +1,12 @@
+baseline none n 30 p50 3.9 p95 15.5 max 16.7 missing 0 first 12.5 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+candidate none n 30 p50 31 p95 44.4 max 45.7 missing 0 first 43.1 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+css none n 30 p50 4.7 p95 13.5 max 14.6 missing 0 first 13.1 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+original none n 30 p50 36 p95 48.6 max 56.8 missing 0 first 48 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+baseline rtt150_cpu4 n 30 p50 8.2 p95 21.8 max 23.2 missing 0 first 5.4 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+candidate rtt150_cpu4 n 30 p50 84.8 p95 106.6 max 107 missing 0 first 116.5 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+css rtt150_cpu4 n 30 p50 9.1 p95 17.3 max 19.9 missing 0 first 19 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+original rtt150_cpu4 n 30 p50 81.4 p95 95.7 max 99.6 missing 0 first 106.2 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+baseline rtt400_cpu4 n 30 p50 8.1 p95 14.4 max 23 missing 0 first 5.5 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+candidate rtt400_cpu4 n 30 p50 83.1 p95 111.1 max 112.6 missing 0 first 132.5 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+css rtt400_cpu4 n 30 p50 9.5 p95 16.3 max 17.5 missing 0 first 6.2 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0
+original rtt400_cpu4 n 30 p50 80.4 p95 94.8 max 96.4 missing 0 first 125.4 {'document': 0, 'rsc': 0, 'privy': 0} CLS 0 errors 0 badRoute 0

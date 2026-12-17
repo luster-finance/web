@@ -1,0 +1,689 @@
+diff --git a/e2e/motion-recorder.ts b/e2e/motion-recorder.ts
+index 84bdc78..46ad6d7 100644
+--- a/e2e/motion-recorder.ts
++++ b/e2e/motion-recorder.ts
+@@ -39,6 +39,7 @@ export type Recorder = {
+     starts: Start[]
+     // A stable id for an animation, shared with the test's own page scripts.
+     idOf: (animation: Animation) => number
++    ready: boolean
+     busy: boolean
+     arm: () => void
+     stop: () => Frame[]
+@@ -58,6 +59,7 @@ export function installRecorder() {
+       if (!ids.has(animation)) ids.set(animation, ids.size + 1)
+       return ids.get(animation)!
+     },
++    ready: false,
+     busy: false,
+     arm: () => {
+       motion.frames = []
+@@ -96,6 +98,7 @@ export function installRecorder() {
+       void transition.ready.then(
+         () => {
+           shown = transition
++          motion.ready = true
+           for (const animation of document.getAnimations()) {
+             const effect = animation.effect
+             if (
+@@ -112,10 +115,17 @@ export function installRecorder() {
+               )
+             }
+           }
++          document.dispatchEvent(new Event("recorded-transition-ready"))
+         },
+         () => {},
+       )
++      const skip = transition.skipTransition.bind(transition)
++      transition.skipTransition = () => {
++        motion.ready = false
++        skip()
++      }
+       void transition.finished.finally(() => {
++        motion.ready = false
+         if (shown === transition) shown = null
+         motion.busy = false
+       })
+diff --git a/e2e/route-motion.spec.ts b/e2e/route-motion.spec.ts
+index 2ec0ea1..37effb9 100644
+--- a/e2e/route-motion.spec.ts
++++ b/e2e/route-motion.spec.ts
+@@ -1,6 +1,6 @@
+ // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
+ // Each test records every frame from the action until the motion is over and judges what those frames show.
+-import { expect, test, type Page, type Response } from "@playwright/test"
++import { expect, test, type Page, type Request } from "@playwright/test"
+ 
+ import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
+ 
+@@ -20,18 +20,17 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
+ async function open(page: Page, path: string) {
+   await page.addInitScript(installRecorder)
+   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
+-  let warmed = 0
+-  const count = (response: Response) => {
+-    if (new URL(response.url()).searchParams.has("_rsc") && response.ok()) warmed++
++  const warmed = new Set<string>()
++  const count = (request: Request) => {
++    const url = new URL(request.url())
++    if (url.searchParams.has("_rsc")) warmed.add(url.pathname)
+   }
+-  page.on("response", count)
++  page.on("requestfinished", count)
+   await page.goto(path)
+   await expect(page.locator(".account .sign-in")).toBeEnabled()
+-  await expect.poll(() => warmed, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
+-  page.off("response", count)
++  await expect.poll(() => warmed.size).toBeGreaterThanOrEqual(2)
++  page.off("requestfinished", count)
+   await page.waitForLoadState("networkidle")
+-  // Let the router finish storing the payloads it just received.
+-  await page.waitForTimeout(300)
+ }
+ 
+ // The x offset of a computed transform, `none` or `matrix(a, b, c, d, x, y)`.
+@@ -42,27 +41,26 @@ const translateX = (transform: string) =>
+ // frame. Fails after five seconds with what the page showed.
+ function onMotion(at: string, act: () => void, fail: (reason: string) => void) {
+   const content = document.getElementById("content")!
+-  const deadline = performance.now() + 5_000
+-  let done = false
+-  const running = () =>
+-    location.pathname.startsWith(at) &&
+-    (document.documentElement.dataset.routeMotion !== undefined ||
+-      content.getAnimations().some(({ playState }) => playState === "running"))
++  const events = ["recorded-transition-ready", "animationstart", "luster-route"]
++  const cleanup = () => {
++    clearTimeout(timeout)
++    for (const event of events) document.removeEventListener(event, check, true)
++  }
+   const check = () => {
+-    if (done) return
+-    if (running()) {
+-      done = true
+-      document.removeEventListener("animationstart", check, true)
+-      return act()
+-    }
+-    if (performance.now() < deadline) return void setTimeout(check, 1)
+-    done = true
+-    fail(
+-      `no motion at ${at}: url ${location.pathname}, enter ${content.dataset.routeEnter}, ` +
+-        `transition ${document.documentElement.dataset.routeMotion}`,
++    if (!location.pathname.startsWith(at)) return
++    if (
++      !(window as unknown as Recorder).motion.ready &&
++      !content.getAnimations().some((animation) => animation.playState === "running")
+     )
++      return
++    cleanup()
++    act()
+   }
+-  document.addEventListener("animationstart", check, true)
++  const timeout = setTimeout(() => {
++    cleanup()
++    fail(`no motion at ${at}: url ${location.pathname}`)
++  }, 5000)
++  for (const event of events) document.addEventListener(event, check, true)
+   check()
+ }
+ 
+@@ -127,7 +125,7 @@ const pressInPage = (
+                 .getAnimations()
+                 .filter(({ playState }) => playState === "running")
+                 .map((animation) => Number(animation.effect?.getTiming().duration)),
+-              ...(document.documentElement.dataset.routeMotion ? ["transition"] : []),
++              ...((window as unknown as Recorder).motion.ready ? ["transition"] : []),
+             ]
+             const { motion } = window as unknown as Recorder
+             clicks.push({
+@@ -197,12 +195,12 @@ async function expectMotionAgain(page: Page) {
+ const narrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640
+ 
+ // What every page change must keep: one page on screen in every frame, and the header and the tabs untouched.
+-function expectCleanFrames(frames: Frame[], destination: string) {
++function expectCleanFrames(frames: Frame[], destination: string, menu = false) {
+   // Headless WebKit on Linux can paint as few as four frames in the recording.
+   expect(frames.length).toBeGreaterThan(2)
+   for (const frame of frames) {
+     expect(frame.heads, `frame at ${frame.t} ms shows exactly one page`).toHaveLength(1)
+-    if (frame.snapshot) {
++    if (frame.snapshot && !menu) {
+       expect(frame.snapshot.old, `old body at ${frame.t} ms`).toBe(false)
+       // The header and the tabs the transition shows stay where they were, fully opaque, as one image each.
+       const first = frames.find(({ snapshot }) => snapshot)!.snapshot!
+@@ -278,8 +276,16 @@ function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 |
+   expect(result.frames.at(-1)!.snapshot).toBeNull()
+ }
+ 
++function expectTabTransition(result: Awaited<ReturnType<typeof record>>, to: MenuPath) {
++  expect(result.transitions).toBe(1)
++  expect(result.fades).toEqual([])
++  expect(result.durations.slice().sort((a, b) => a - b)).toEqual([100, 200])
++  expectCleanFrames(result.frames, h1[to], true)
++  expect(result.frames.at(-1)).toMatchObject({ opening: false, snapshot: null })
++}
++
+ test.describe("menu presses", () => {
+-  test("after the warm-up show only the new page, from 40% to full in 120 ms", async ({
++  test("after the warm-up each menu press runs one native body transition", async ({
+     page,
+     isMobile,
+   }) => {
+@@ -287,16 +293,11 @@ test.describe("menu presses", () => {
+     for (const to of ["/market", "/profile", "/"] as const) {
+       const result = await record(page, () => press(page, to, isMobile))
+       await expect(page).toHaveURL(to + "?lang=en")
+-      expect(result.transitions).toBe(0)
+-      expect(result.fades).toEqual([120])
+-      expectCleanFrames(result.frames, h1[to])
+-      // The page replaces its opening screen under the same fade.
+-      expectFade(result, h1[to])
+-      expect(result.frames.at(-1)!.opening).toBe(false)
++      expectTabTransition(result, to)
+     }
+   })
+ 
+-  test("a page visited before fades again from memory, with no request after the warm-up", async ({
++  test("a page visited before transitions again from memory, with no request after the warm-up", async ({
+     page,
+     isMobile,
+   }) => {
+@@ -312,8 +313,7 @@ test.describe("menu presses", () => {
+       await expect(page).toHaveURL(to + "?lang=en")
+       // A press that had to ask the server is the cold path, not this one.
+       expect(payloads - before, `payload requests for ${to}`).toBe(0)
+-      expect(result.fades).toEqual([120])
+-      expectFade(result, h1[to])
++      expectTabTransition(result, to)
+       // Idle time after the commit, where the menu is warmed again.
+       await page.waitForTimeout(500)
+     }
+@@ -321,7 +321,7 @@ test.describe("menu presses", () => {
+     expect(payloads).toBe(2)
+   })
+ 
+-  test("before the warm-up the opening screen and the page that replaces it never fade", async ({
++  test("before warm-up the opening screen enters once and the page replaces it without another transition", async ({
+     page,
+     isMobile,
+   }) => {
+@@ -338,18 +338,17 @@ test.describe("menu presses", () => {
+     await expect(page.locator(".account .sign-in")).toBeEnabled()
+     const result = await record(page, async () => {
+       await press(page, "/market", isMobile)
+-      await page.waitForTimeout(300)
++      await expect(page.locator('[data-route-skeleton="/market"]')).toBeVisible()
++      await page.waitForFunction(() => !(window as unknown as Recorder).motion.busy)
+       gate.resolve()
+       await expect(page).toHaveURL("/market?lang=en")
+     })
+     expect(result.frames[0]!.opening || result.frames[0]!.heads[0] === h1["/"]).toBe(true)
+     expect(result.frames.some((frame) => frame.opening)).toBe(true)
+-    expectCleanFrames(result.frames, h1["/market"])
+-    expectStill(result.frames)
+-    expect(result.fades).toEqual([])
++    expectTabTransition(result, "/market")
+   })
+ 
+-  test("a press during a fade shows its page at full strength at once, and the next action moves", async ({
++  test("a press during a transition shows its page at full strength at once, and the next action moves", async ({
+     page,
+   }) => {
+     await open(page, "/?lang=en")
+@@ -362,9 +361,9 @@ test.describe("menu presses", () => {
+       await page.waitForURL("**/market?lang=en")
+     })
+     // The second press landed on the first press's running 120 ms fade and started none of its own.
+-    expect(clicks.map(({ running }) => running)).toEqual([[], [120]])
++    expect(clicks.map(({ running }) => running)).toEqual([[], ["transition"]])
+     expect(startedAfter(cut.starts, clicks[1]!)).toEqual([])
+-    expect(cut.transitions).toBe(0)
++    expect(cut.transitions).toBe(1)
+     for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
+     expectStill(finalFrames(cut.frames, h1["/market"]))
+     await expectMotionAgain(page)
+@@ -385,7 +384,7 @@ test.describe("menu presses", () => {
+       ])
+       await page.waitForURL("**/market?lang=en")
+     })
+-    expect(clicks.map(({ running }) => running)).toEqual([[], [120], [], []])
++    expect(clicks.map(({ running }) => running)).toEqual([[], ["transition"], [], []])
+     for (const [index, click] of clicks.slice(2).entries())
+       expect(click.at - clicks[index + 1]!.at).toBeLessThan(200)
+     // Nothing after the cut started a fade of its own, painted or not.
+@@ -422,7 +421,7 @@ test.describe("menu presses", () => {
+         { type: "payload requests", description: payloads.join(", ") || "none" },
+         { type: "fade starts", description: JSON.stringify(burst.starts) },
+       )
+-    expect(clicks[1]!.running).toEqual([120])
++    expect(clicks[1]!.running).toEqual(["transition"])
+     for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
+     const shown = finalFrames(burst.frames, h1["/market"])
+     // A runner that stalls past 200 ms between presses makes the last one an action on its own. Market's payload
+@@ -435,16 +434,17 @@ test.describe("menu presses", () => {
+     await expectMotionAgain(page)
+   })
+ 
+-  test("the last of rapid presses wins", async ({ page, isMobile }) => {
++  test("the last of rapid presses wins", async ({ page }) => {
+     await open(page, "/?lang=en")
+     const result = await record(page, async () => {
+-      for (const to of ["/market", "/profile", "/market", "/"] as const) {
+-        await press(page, to, isMobile)
+-        await page.waitForTimeout(60)
+-      }
++      await pressInPage(page, [
++        { press: "/market" },
++        { press: "/profile", after: "motion" },
++        { press: "/", after: "same" },
++      ])
++      await expect(page).toHaveURL("/?lang=en")
+     })
+-    await expect(page).toHaveURL("/?lang=en")
+-    expect(result.transitions).toBe(0)
++    expect(result.transitions).toBe(1)
+     for (const frame of result.frames) expect(frame.heads).toHaveLength(1)
+     expect(result.frames.at(-1)).toMatchObject({ heads: [h1["/"]], opacity: 1 })
+   })
+@@ -535,17 +535,14 @@ test("a coin pressed on a menu page's opening screen moves as a coin, not as the
+   }
+ })
+ 
+-test("a press from a coin to a menu page fades like any menu press", async ({ page, isMobile }) => {
++test("a press from a coin to a menu page follows tab order", async ({ page, isMobile }) => {
+   await open(page, "/market?lang=en")
+   await page.locator(".market-catalog .prize").first().click()
+   await expect(page.locator("#coin-page")).toBeVisible()
+   await page.waitForTimeout(400)
+   const result = await record(page, () => press(page, "/profile", isMobile))
+   await expect(page).toHaveURL("/profile?lang=en")
+-  expect(result.transitions).toBe(0)
+-  expectCleanFrames(result.frames, h1["/profile"])
+-  expectFade(result, h1["/profile"])
+-  expect(result.fades).toEqual([120])
++  expectTabTransition(result, "/profile")
+ })
+ 
+ test("the coin photo shows at the body's strength from its first frame, with no fade of its own", async ({
+@@ -686,7 +683,10 @@ test.describe("no motion", () => {
+     expectStill(back.frames)
+   })
+ 
+-  test("without View Transitions, menus and coins change at once", async ({ page, isMobile }) => {
++  test("without View Transitions, menus fade and coin details change at once", async ({
++    page,
++    isMobile,
++  }) => {
+     await page.addInitScript(() => {
+       Object.defineProperty(Document.prototype, "startViewTransition", { value: undefined })
+     })
+@@ -694,8 +694,7 @@ test.describe("no motion", () => {
+     const menu = await record(page, () => press(page, "/", isMobile))
+     await expect(page).toHaveURL("/?lang=en")
+     expectCleanFrames(menu.frames, h1["/"])
+-    expectStill(menu.frames)
+-    expect(menu.fades).toEqual([])
++    expectFade(menu, h1["/"])
+     const opened = await record(page, () => page.locator(".market .prize").first().click())
+     await expect(page.locator("#coin-page")).toBeVisible()
+     expectCleanFrames(opened.frames, opened.frames.at(-1)!.heads[0]!)
+diff --git a/src/live-controls.tsx b/src/live-controls.tsx
+index 25f9341..8900c52 100644
+--- a/src/live-controls.tsx
++++ b/src/live-controls.tsx
+@@ -1,6 +1,7 @@
+ "use client"
+ import { usePathname, useRouter } from "next/navigation"
+ import { type ReactNode, useEffect, useLayoutEffect } from "react"
++import { flushSync } from "react-dom"
+ 
+ import { mountShellControls, mountWalletControls } from "#wallet-controls"
+ 
+@@ -10,7 +11,16 @@ import { updateDisplay } from "./i18n/browser"
+ import type { Display } from "./i18n/server"
+ import { pageStarted, whenIdle } from "./idle"
+ import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+-import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
++import {
++  chooseRouteMotion,
++  currentScreen,
++  cutShort,
++  fadeMenuPress,
++  isTabMotion,
++  routeArrived,
++  startMenuCapture,
++  stopRouteMotion,
++} from "./route-motion"
+ import { asPagePath, type PageId, type PagePath } from "./routes"
+ 
+ export function SiteNavLink({
+@@ -62,7 +72,7 @@ export function ShellControls() {
+       deferred?.cancel()
+       deferred = null
+     }
+-    const go = (target: string, scroll: number) => {
++    const go = (target: string, scroll: number, immediate = false) => {
+       cancelDeferred()
+       const push = () => {
+         deferred = null
+@@ -75,7 +85,7 @@ export function ShellControls() {
+         // page being left is still current here, so give it back the position the visitor left from.
+         history.replaceState({ ...history.state, __vinext_scrollY: scroll }, "")
+       }
+-      if (routerWarm) return push()
++      if (immediate || routerWarm) return push()
+       let timer: ReturnType<typeof setTimeout> | undefined
+       const frame = requestAnimationFrame(() => {
+         timer = setTimeout(push)
+@@ -136,10 +146,26 @@ export function ShellControls() {
+         return
+       }
+       from ??= scrollY
+-      pressMenu(menu)
+-      fadeMenuPress(new URL(location.href), to)
+-      scrollTo(0, 0)
+-      go(target, from)
++      const motion = cutShort()
++        ? "none"
++        : chooseRouteMotion(
++            new URL(location.href),
++            to,
++            { kind: "menu", origin: history.state?.lusterCoinOrigin },
++            currentScreen(),
++          )
++      if (isTabMotion(motion)) {
++        pressMenu(menu, false)
++        startMenuCapture(motion, () => {
++          flushSync(() => pressMenu(menu))
++        })
++        go(target, from, true)
++      } else {
++        pressMenu(menu)
++        if (motion === "fade") fadeMenuPress(to)
++        scrollTo(0, 0)
++        go(target, from)
++      }
+     }
+     // Public markup only: the payload depends on the URL, its language and the exchange rate.
+     const warm = () => {
+diff --git a/src/menu-press.ts b/src/menu-press.ts
+index b678342..54fa53b 100644
+--- a/src/menu-press.ts
++++ b/src/menu-press.ts
+@@ -6,11 +6,14 @@ export type MenuPath = keyof typeof pages
+ 
+ // The page pressed in the main navigation. It counts as the current page before the router commits it.
+ let pressed: MenuPath | null = null
++let opening: MenuPath | null = null
+ const listeners = new Set<() => void>()
+ 
+-export function pressMenu(next: MenuPath | null) {
+-  if (pressed === next) return
++export function pressMenu(next: MenuPath | null, showOpening = true) {
++  const body = showOpening ? next : null
++  if (pressed === next && opening === body) return
+   pressed = next
++  opening = body
+   for (const listener of listeners) listener()
+ }
+ export const pressedMenu = () => pressed
+@@ -18,6 +21,12 @@ function subscribe(listener: () => void) {
+   listeners.add(listener)
+   return () => listeners.delete(listener)
+ }
++export const useOpeningMenu = () =>
++  useSyncExternalStore(
++    subscribe,
++    () => opening,
++    () => null,
++  )
+ export const usePressedMenu = () => useSyncExternalStore(subscribe, pressedMenu, () => null)
+ 
+ /** Resolves when no press is pending. A page module that arrives while another page is on its way waits here,
+diff --git a/src/page-frame.tsx b/src/page-frame.tsx
+index 94a2771..b1b5e4d 100644
+--- a/src/page-frame.tsx
++++ b/src/page-frame.tsx
+@@ -9,7 +9,7 @@ import { display as currentDisplay } from "./i18n/browser"
+ import { whenIdle } from "./idle"
+ import { MarketCatalog } from "./market-catalog"
+ import { MarketPage } from "./market-page"
+-import { usePressedMenu, type MenuPath } from "./menu-press"
++import { useOpeningMenu, type MenuPath } from "./menu-press"
+ import { ProfilePage } from "./profile-page"
+ import { asPagePath, pages } from "./routes"
+ 
+@@ -20,7 +20,7 @@ const openingCards = () => (matchMedia("(max-width: 639px)").matches ? 6 : OPENI
+ // rendered from the same components as the Worker, so the swap moves nothing.
+ export function PageFrame({ ticket, children }: { ticket: number | null; children: ReactNode }) {
+   const path = asPagePath(usePathname() ?? "")
+-  const pressed = usePressedMenu()
++  const pressed = useOpeningMenu()
+   const pending = pressed === path ? null : pressed
+   useEffect(() => rehearse(ticket), [ticket])
+   return (
+diff --git a/src/route-commit.ts b/src/route-commit.ts
+index 65f970d..cc906e1 100644
+--- a/src/route-commit.ts
++++ b/src/route-commit.ts
+@@ -2,6 +2,8 @@ import { pressedMenu } from "./menu-press"
+ import {
+   chooseRouteMotion,
+   currentScreen,
++  isTabMotion,
++  scheduleCapturedMenuCommit,
+   planRouteMotion,
+   stopRouteMotion,
+   runRouteTransition,
+@@ -45,7 +47,13 @@ export function siteRouteTransition(source: string, destination: string, travers
+   const quiet = cutShort()
+   const motion =
+     quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
+-  planRouteMotion(path ?? to.pathname, motion)
+-  if (motion !== "open" && motion !== "back") return null
++  const sourceList = pressedMenu() ?? from.pathname
++  const coinOrigin =
++    !traversal && path?.startsWith("/coins/") && (sourceList === "/" || sourceList === "/market")
++      ? sourceList
++      : undefined
++  planRouteMotion(path ?? to.pathname, motion, coinOrigin)
++  if (travel.kind === "menu" && !quiet) return scheduleCapturedMenuCommit()
++  if (!isTabMotion(motion) && motion !== "open" && motion !== "back") return null
+   return (commit: () => void | Promise<void>) => runRouteTransition(motion, commit)
+ }
+diff --git a/src/route-motion.ts b/src/route-motion.ts
+index a93b242..0c1c756 100644
+--- a/src/route-motion.ts
++++ b/src/route-motion.ts
+@@ -52,23 +52,30 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
+ // Register in the document head so pagereveal is covered even when the body streams later.
+ export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
+ 
+-/** How a page arrives inside the document. Only the new body moves; the old one leaves at once. */
+-export type RouteMotion = "none" | "fade" | "open" | "back"
++type TabMotion = "tab-forward" | "tab-back" | "tab-fade"
++export type RouteMotion = "none" | "fade" | "open" | "back" | TabMotion
+ export type Travel =
+-  | { kind: "push" | "menu" }
++  | { kind: "push" }
++  | { kind: "menu"; origin?: "/" | "/market" }
+   | { kind: "traverse"; back: boolean | null; native: boolean }
+ export type Screen = { narrow: boolean; reduced: boolean; viewTransitions: boolean }
+ 
+ const isCoin = (url: URL) => url.pathname.startsWith("/coins/")
+ const isList = (url: URL) => url.pathname === "/" || url.pathname === "/market"
+ 
+-// docs/DESIGN.md「オーバーレイと画面遷移」. A menu press and every other move fade the new body in place. On a
+-// phone a coin and its Gacha or Market list slide in the direction of travel. A browser without View Transitions
+-// gets no motion at all.
++const tabOrder = (path: string) => ["/", "/market", "/profile"].indexOf(path)
+ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Screen): RouteMotion {
+-  if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
+-  // iOS already animated its swipe back.
++  if (screen.reduced || skipIfIneligible(from, to)) return "none"
+   if (travel.kind === "traverse" && travel.native) return "none"
++  const source =
++    isCoin(from) && travel.kind === "menu" ? (travel.origin ?? "/market") : from.pathname
++  const left = tabOrder(source)
++  const right = tabOrder(to.pathname)
++  if (left >= 0 && right >= 0) {
++    if (!screen.viewTransitions) return "fade"
++    return right > left ? "tab-forward" : right < left ? "tab-back" : "tab-fade"
++  }
++  if (!screen.viewTransitions) return "none"
+   const detail =
+     travel.kind !== "menu" && isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
+   if (!detail || !screen.narrow) return "fade"
+@@ -78,7 +85,8 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
+ 
+ let active: ViewTransition | undefined
+ let latest = 0
+-let planned: { path: string; motion: RouteMotion } | null = null
++type CoinOrigin = "/" | "/market"
++let planned: { path: string; motion: RouteMotion; coinOrigin?: CoinOrigin } | null = null
+ 
+ export const currentScreen = (): Screen => ({
+   narrow: matchMedia("(max-width: 639px)").matches,
+@@ -113,18 +121,38 @@ export function registerSettledPrefetch(probe: (href: string) => boolean) {
+   settledPrefetch = probe
+ }
+ 
+-/** A press on a menu page whose payload has arrived: the page follows its opening screen within a frame or two,
+- * so the fade starts with the press and the page swaps in under it. A press that has to wait shows its opening
+- * screen at full strength. */
+-export function fadeMenuPress(from: URL, to: URL) {
++type Commit = () => void | Promise<void>
++type MenuCapture = { commit?: Commit; updated: Promise<void> }
++let capturing: MenuCapture | undefined
++
++// The router can prepare the destination while the browser captures the old body. If its approved commit is
++// already here, put the real page in the new snapshot. Otherwise show the opening screen without waiting for I/O.
++export function startMenuCapture(motion: TabMotion, open: () => void) {
++  const capture: MenuCapture = { updated: Promise.resolve() }
++  capturing = capture
++  capture.updated = runRouteTransition(motion, () => {
++    if (capturing !== capture) return
++    capturing = undefined
++    scrollTo(0, 0)
++    return capture.commit ? capture.commit() : open()
++  })
++}
++
++export function scheduleCapturedMenuCommit() {
++  const capture = capturing
++  if (!capture) return null
++  return (commit: Commit) => {
++    capture.commit = commit
++    return capture.updated
++  }
++}
++
++export const isTabMotion = (motion: RouteMotion): motion is TabMotion =>
++  motion === "tab-forward" || motion === "tab-back" || motion === "tab-fade"
++
++export function fadeMenuPress(to: URL) {
+   const content = document.getElementById("content")
+-  if (
+-    content &&
+-    !interrupted &&
+-    chooseRouteMotion(from, to, { kind: "menu" }, currentScreen()) === "fade" &&
+-    settledPrefetch(to.href)
+-  )
+-    fade(content)
++  if (content && settledPrefetch(to.href)) fade(content)
+ }
+ 
+ // Whether the latest action cut a motion short. Its page then shows at once, with no motion of its own. So does
+@@ -140,6 +168,7 @@ export function stopRouteMotion() {
+   if (interrupted) stillAt = now
+   if (fading) document.getElementById("content")?.removeAttribute("data-route-enter")
+   fading = null
++  capturing = undefined
+   active?.skipTransition()
+ }
+ 
+@@ -148,20 +177,23 @@ export function stopRouteMotion() {
+ export const cutShort = () => interrupted
+ 
+ /** Records the motion for the page the router is about to commit at `path`. */
+-export function planRouteMotion(path: string, motion: RouteMotion) {
+-  planned = { path, motion }
++export function planRouteMotion(path: string, motion: RouteMotion, coinOrigin?: CoinOrigin) {
++  planned = { path, motion, coinOrigin }
+ }
+ 
+ /** Called in the layout effect of a page the router committed at `path`. */
+ export function routeArrived(path: string | null, content: HTMLElement | null) {
+   const plan = planned
+   planned = null
+-  if (content && plan?.path === path && plan.motion === "fade") fade(content)
++  if (!plan || plan.path !== path) return
++  if (plan.coinOrigin)
++    history.replaceState({ ...history.state, lusterCoinOrigin: plan.coinOrigin }, "")
++  if (content && plan.motion === "fade") fade(content)
+ }
+ 
+ // Call after the router has resolved data. The callback commits DOM, focus and scroll together.
+ export async function runRouteTransition(
+-  motion: "open" | "back",
++  motion: "open" | "back" | TabMotion,
+   commit: () => void | Promise<void>,
+ ): Promise<void> {
+   const attempt = ++latest
+diff --git a/src/style.css b/src/style.css
+index 9899a48..852ab95 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -843,6 +843,15 @@ html[data-route-motion]::view-transition-old(route-content), html[data-route-mot
+ html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
+ html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }
+ html[data-route-motion=back]::view-transition-new(route-content) { animation: route-back 200ms var(--ease-out) both }
++/* With root capture disabled the persistent navigation stays live throughout a menu transition. */
++html[data-route-motion^=tab-], html[data-route-motion^=tab-] :is(.site-header, #main-navigation) { view-transition-name: none }
++html[data-route-motion^=tab-] { --tab-offset: 0px }
++html[data-route-motion=tab-forward] { --tab-offset: 16px }
++html[data-route-motion=tab-back] { --tab-offset: -16px }
++html[data-route-motion^=tab-]::view-transition-old(route-content) { display: block; animation: tab-out 100ms var(--ease-out) both }
++html[data-route-motion^=tab-]::view-transition-new(route-content) { animation: tab-in 200ms var(--ease-out) both }
++@keyframes tab-out { to { opacity: 0; transform: translateX(calc(-1 * var(--tab-offset))) } }
++@keyframes tab-in { from { opacity: 0; transform: translateX(var(--tab-offset)) } }
+ @keyframes route-open { from { opacity: .4; transform: translateX(24px) } }
+ @keyframes route-back { from { opacity: .4; transform: translateX(-24px) } }
+ @media (prefers-reduced-motion: reduce) {
+diff --git a/tests/route-motion.test.ts b/tests/route-motion.test.ts
+index a05bdce..214c127 100644
+--- a/tests/route-motion.test.ts
++++ b/tests/route-motion.test.ts
+@@ -17,11 +17,15 @@ const motion = (from: string, to: string, travel: Travel, screen: Screen) =>
+   )
+ 
+ describe("route motion", () => {
+-  test("menu presses fade at every width, also from a coin", () => {
++  test("menu presses and history follow tab order at every width", () => {
+     for (const screen of [phone, desktop]) {
+-      expect(motion("/", "/market", menu, screen)).toBe("fade")
+-      expect(motion("/market", "/profile", menu, screen)).toBe("fade")
+-      expect(motion("/coins/5", "/market", menu, screen)).toBe("fade")
++      expect(motion("/", "/market", menu, screen)).toBe("tab-forward")
++      expect(motion("/market", "/profile", back, screen)).toBe("tab-forward")
++      expect(motion("/profile", "/", forward, screen)).toBe("tab-back")
++      expect(motion("/coins/5", "/market", menu, screen)).toBe("tab-fade")
++      expect(motion("/coins/5", "/market", { kind: "menu", origin: "/" }, screen)).toBe(
++        "tab-forward",
++      )
+     }
+   })
+ 
+@@ -45,10 +49,10 @@ describe("route motion", () => {
+     expect(motion("/coins/5", "/coins/6", push, phone)).toBe("fade")
+   })
+ 
+-  test("nothing moves for reduced motion, a browser without View Transitions or iOS's own swipe", () => {
++  test("reduced motion and native swipes stay still; unsupported browsers fade menu moves", () => {
+     expect(motion("/", "/market", menu, { ...desktop, reduced: true })).toBe("none")
+     expect(motion("/market", "/coins/5", push, { ...phone, reduced: true })).toBe("none")
+-    expect(motion("/", "/market", menu, { ...desktop, viewTransitions: false })).toBe("none")
++    expect(motion("/", "/market", menu, { ...desktop, viewTransitions: false })).toBe("fade")
+     expect(motion("/market", "/coins/5", push, { ...phone, viewTransitions: false })).toBe("none")
+     const swipe: Travel = { kind: "traverse", back: true, native: true }
+     expect(motion("/coins/5", "/market", swipe, phone)).toBe("none")

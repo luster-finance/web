@@ -1,0 +1,78 @@
+[
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "rtt": 0,
+    "i": 0,
+    "mode": "document",
+    "target": "/market",
+    "start": 1,
+    "update": 19.5,
+    "ready": 26,
+    "shell": 41.79999998211861,
+    "commitEvent": 51.89999997615814,
+    "pm": 58.89999997615814,
+    "committedFrame": 58.89999997615814,
+    "visibleAny": 67.2999999821186,
+    "visibleReal": 67.2999999821186,
+    "finished": 258.7999999821186,
+    "cls": 0,
+    "requests": {
+      "docs": 0,
+      "privy": 0,
+      "rsc": 0
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "rtt": 0,
+    "i": 1,
+    "mode": "document",
+    "target": "/profile",
+    "start": 0.09999999403953552,
+    "update": 4.799999982118607,
+    "ready": 8.299999982118607,
+    "commitEvent": 10.599999994039536,
+    "pm": 11.799999982118607,
+    "committedFrame": 11.799999982118607,
+    "visibleAny": 29.799999982118607,
+    "visibleReal": 29.799999982118607,
+    "finished": 229.7999999821186,
+    "cls": 0,
+    "requests": {
+      "docs": 0,
+      "privy": 0,
+      "rsc": 0
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "rtt": 0,
+    "i": 2,
+    "mode": "document",
+    "target": "/",
+    "start": 0.09999999403953552,
+    "update": 1.5,
+    "ready": 5.899999976158142,
+    "commitEvent": 9.299999982118607,
+    "pm": 11.699999988079071,
+    "committedFrame": 11.699999988079071,
+    "visibleAny": 32.19999998807907,
+    "visibleReal": 32.19999998807907,
+    "finished": 214,
+    "cls": 0,
+    "requests": {
+      "docs": 0,
+      "privy": 0,
+      "rsc": 0
+    },
+    "errors": []
+  }
+]

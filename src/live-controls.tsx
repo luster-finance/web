@@ -152,6 +152,9 @@ export function ShellControls() {
     const renew = () => {
       if (document.visibilityState === "visible") warm()
     }
+    const warmAfterHistory = () => {
+      if (!pressedMenu()) renew()
+    }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
     const release = () => {
       cancelDeferred()
@@ -170,6 +173,7 @@ export function ShellControls() {
     document.addEventListener("click", navigate)
     document.addEventListener("luster-route", committed)
     document.addEventListener("luster-display", warm)
+    document.addEventListener("luster-history-restored", warmAfterHistory)
     document.addEventListener("visibilitychange", renew)
     window.addEventListener("popstate", release)
     return () => {
@@ -179,6 +183,7 @@ export function ShellControls() {
       document.removeEventListener("click", navigate)
       document.removeEventListener("luster-route", committed)
       document.removeEventListener("luster-display", warm)
+      document.removeEventListener("luster-history-restored", warmAfterHistory)
       document.removeEventListener("visibilitychange", renew)
       window.removeEventListener("popstate", release)
     }

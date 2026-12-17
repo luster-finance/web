@@ -345,11 +345,11 @@ test("pages answer from memory after the warm-up, in the current language", asyn
     await expect(page).toHaveURL(path + "?lang=en")
     expect((await view(page)).h1).toEqual([h1[path]])
   }
+  expect(payloads).toBe(2)
   await page.goBack()
   await expect(page).toHaveURL("/market?lang=en")
   await page.goForward()
   await expect(page).toHaveURL("/?lang=en")
-  expect(payloads).toBe(2)
 
   if (isMobile) await page.locator("#menu-toggle").tap()
   await page.locator(".pref-trigger").click()

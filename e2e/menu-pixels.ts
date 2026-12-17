@@ -6,7 +6,7 @@ import type { Frame, Recorder } from "./motion-recorder"
 
 export async function captureMenuPaints(page: Page) {
   const pictures: Buffer[] = []
-  await page.evaluate(() => {
+  const viewport = await page.evaluate(() => {
     const marker = document.createElement("canvas")
     marker.width = 120
     marker.height = 10
@@ -27,6 +27,7 @@ export async function captureMenuPaints(page: Page) {
       delete motion.markFrame
       delete motion.removeMarker
     }
+    return { width: innerWidth, height: innerHeight }
   })
   await page.screencast.start({
     size: page.viewportSize()!,
@@ -37,7 +38,7 @@ export async function captureMenuPaints(page: Page) {
   return async () => {
     try {
       await page.screencast.stop()
-      return pictures
+      return Object.assign(pictures, { viewport })
     } finally {
       await page.evaluate(() => (window as unknown as Recorder).motion.removeMarker?.())
     }
@@ -48,10 +49,12 @@ export async function verifyTerminalPaint(
   page: Page,
   frames: Frame[],
   heading: string,
-  pictures: Buffer[],
+  pictures: Buffer[] & { viewport?: { width: number; height: number } },
 ): Promise<Frame | undefined> {
   const last = frames.length - 1
-  if (!pictures.length || last >= 4095) return
+  const viewport = pictures.viewport
+  if (!pictures.length || !viewport || viewport.width < 120 || viewport.height < 10 || last >= 4095)
+    return
   const dip = frames.findIndex(
     (f, i) =>
       i > 0 &&
@@ -83,7 +86,7 @@ export async function verifyTerminalPaint(
     return
 
   const matches = await page.evaluate(
-    async ({ sources, peak, dip, last }) => {
+    async ({ sources, viewport, peak, dip, last }) => {
       const canvas = document.createElement("canvas")
       const context = canvas.getContext("2d", { willReadFrequently: true })!
       const seen = new Set<number>()
@@ -103,9 +106,29 @@ export async function verifyTerminalPaint(
           canvas.height = image.height
         }
         context.drawImage(image, 0, 0)
-        const label = context.getImageData(0, 5, 120, 1).data
+        // The trace and the recorder can share a downscaled, edge-to-edge JPEG.
+        const scaleX = width / viewport.width
+        const scaleY = height / viewport.height
+        // Allow integer dimension rounding, but reject a different aspect ratio or unreadable bits.
+        const scale = Math.max(scaleX, scaleY)
+        if (
+          Math.abs(width - viewport.width * scale) > 2 ||
+          Math.abs(height - viewport.height * scale) > 2 ||
+          Math.min(scaleX, scaleY) * 10 < 2
+        )
+          return false
+        const markerWidth = 120 * scaleX
+        const label = context.getImageData(
+          0,
+          Math.floor(5 * scaleY),
+          Math.ceil(markerWidth),
+          1,
+        ).data
         let frame = 0
-        for (let bit = 0; bit < 12; bit++) if (label[(bit * 10 + 5) * 4]! > 128) frame |= 1 << bit
+        for (let bit = 0; bit < 12; bit++) {
+          const x = Math.floor((bit * 10 + 5) * scaleX)
+          if (label[x * 4]! > 128) frame |= 1 << bit
+        }
         if (frame < peak || frame > last) {
           if (seen.size) return false
           continue
@@ -114,7 +137,12 @@ export async function verifyTerminalPaint(
         previous = frame
         seen.add(frame)
         // Omit only the JPEG blocks occupied by the frame number in the fixed header.
-        context.clearRect(0, 0, 128, 16)
+        context.clearRect(
+          0,
+          0,
+          Math.ceil(markerWidth / 16) * 16,
+          Math.ceil((10 * scaleY) / 16) * 16,
+        )
         const pixels = new Uint32Array(
           context.getImageData(0, 0, image.width, image.height).data.buffer,
         )
@@ -124,6 +152,7 @@ export async function verifyTerminalPaint(
       return seen.size === last - peak + 1
     },
     {
+      viewport,
       sources: pictures.map((p) => p.toString("base64")),
       peak: peak + 1,
       dip: dip + 1,

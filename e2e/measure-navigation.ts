@@ -4,6 +4,7 @@
 //   bun e2e/measure-navigation.ts <url> <name> --cdp http://127.0.0.1:9222
 //
 // --wallet signs in with a Wallet Standard fixture that cannot sign ("direct, not Privy"). Its address owns nothing.
+// The new body's fade counts toward bodyHalf and bodyFull.
 // --cdp attaches to a Chrome the operator already signed in to; its "first" rows are the first presses after a
 // reload. Nothing here signs, sends or records an address. Rows go to shots/lus-117/<name>.json.
 import { mkdir, writeFile } from "node:fs/promises"
@@ -161,10 +162,12 @@ function install() {
       run.seen.add("viewport")
     const body = document.querySelector(`#content ${run.body}:not([data-route-skeleton] *)`)
     if (body?.querySelector("h1")?.textContent) {
-      const shown = active ? opacity("::view-transition-new(route-content)") : 1
+      // The new body's own fade (LUS-115) or, during a transition, its snapshot.
+      const fade = Number(getComputedStyle(document.getElementById("content")!).opacity)
+      const shown = active ? opacity("::view-transition-new(route-content)") : fade
       if (shown > 0) run.seen.add("bodyFirst")
       if (shown >= 0.5) run.seen.add("bodyHalf")
-      if (!active) run.seen.add("bodyFull")
+      if (!active && fade === 1) run.seen.add("bodyFull")
       const text = document.querySelector(run.data)
       if (shown > 0 && text && !text.querySelector(".sk") && !/^—?$/.test(text.textContent.trim()))
         run.seen.add("data")

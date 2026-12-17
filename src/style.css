@@ -263,9 +263,6 @@ dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 .coin-photo img { width: 240px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
 .coin-photo:is([data-photo="pending"], [data-photo="failed"]) { background: var(--sk) }
 .coin-photo:is([data-photo="pending"], [data-photo="failed"]) img { opacity: 0 }
-@media (prefers-reduced-motion: no-preference) {
-  .coin-photo[data-photo="ready"] img { transition: opacity 160ms var(--ease) }
-}
 .chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
 .chip:enabled:not([aria-disabled=true]):hover { border-color: var(--primary) }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
@@ -837,6 +834,17 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 ::view-transition-new(route-content) { animation: route-in 160ms var(--ease-out) both }
 @keyframes route-out { to { opacity: 0 } }
 @keyframes route-in { from { opacity: 0 } }
+/* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
+#content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
+#content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
+@keyframes route-enter-a { from { opacity: .4 } }
+@keyframes route-enter-b { from { opacity: .4 } }
+html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
+html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
+html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }
+html[data-route-motion=back]::view-transition-new(route-content) { animation: route-back 200ms var(--ease-out) both }
+@keyframes route-open { from { opacity: .4; transform: translateX(24px) } }
+@keyframes route-back { from { opacity: .4; transform: translateX(-24px) } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(route-content), ::view-transition-new(route-content) { animation: none }
   ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }

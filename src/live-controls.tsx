@@ -10,6 +10,7 @@ import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
 import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
 export function SiteNavLink({
@@ -111,6 +112,7 @@ export function ShellControls() {
       if (here && pressedMenu()) {
         // The visitor takes back a press whose page has not arrived.
         event.preventDefault()
+        stopRouteMotion()
         pressMenu(null)
         cancelDeferred()
         // The pressed page may already be loading; this navigation supersedes it.
@@ -124,6 +126,7 @@ export function ShellControls() {
         if (to.hash || !location.hash) return
       }
       event.preventDefault()
+      stopRouteMotion()
       const target = to.pathname + to.search + to.hash
       const menu = menuPathOf(link)
       if (!menu) {
@@ -134,6 +137,7 @@ export function ShellControls() {
       }
       from ??= scrollY
       pressMenu(menu)
+      fadeMenuPress(new URL(location.href), to)
       scrollTo(0, 0)
       go(target, from)
     }
@@ -206,10 +210,12 @@ export function LiveControls({
     }
     // Focus lays the new page out at once. In the next frame that layout is the frame's own, not an extra one
     // inside the commit that holds the frame back.
-    if (currentPath !== undefined && currentPath !== path)
+    if (currentPath !== undefined && currentPath !== path) {
+      routeArrived(path, document.getElementById("content"))
       requestAnimationFrame(() =>
         document.getElementById("content")?.focus({ preventScroll: true }),
       )
+    }
     const first = currentPath === undefined
     committed = !first
     currentPath = path

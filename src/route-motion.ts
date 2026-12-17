@@ -53,7 +53,7 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
 export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
 
 /** How a page arrives inside the document. Only the new body moves; the old one leaves at once. */
-export type RouteMotion = "none" | "fade" | "open" | "back"
+export type RouteMotion = "none" | "fade" | "menu-fade" | "open" | "back"
 export type Travel =
   | { kind: "push" | "menu" }
   | { kind: "traverse"; back: boolean | null; native: boolean }
@@ -69,8 +69,8 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
   if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
   // iOS already animated its swipe back.
   if (travel.kind === "traverse" && travel.native) return "none"
-  const detail =
-    travel.kind !== "menu" && isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
+  if (travel.kind === "menu" || (!isCoin(from) && !isCoin(to))) return "menu-fade"
+  const detail = isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
   if (!detail || !screen.narrow) return "fade"
   const opens = travel.kind === "traverse" && travel.back !== null ? !travel.back : isCoin(to)
   return opens ? "open" : "back"
@@ -93,7 +93,7 @@ let fadeName: "a" | "b" = "b"
 // asks the page for its animations.
 let fading: string | null = null
 const watched = new WeakSet<HTMLElement>()
-function fade(content: HTMLElement) {
+function fade(content: HTMLElement, motion: "fade" | "menu-fade") {
   if (!watched.has(content)) {
     watched.add(content)
     const settle = (event: AnimationEvent) => {
@@ -103,8 +103,9 @@ function fade(content: HTMLElement) {
     content.addEventListener("animationcancel", settle)
   }
   fadeName = fadeName === "a" ? "b" : "a"
-  content.dataset.routeEnter = fadeName
-  fading = "route-enter-" + fadeName
+  const name = motion === "menu-fade" ? "menu-" + fadeName : fadeName
+  content.dataset.routeEnter = name
+  fading = "route-enter-" + name
 }
 
 let settledPrefetch: (href: string) => boolean = () => false
@@ -121,10 +122,10 @@ export function fadeMenuPress(from: URL, to: URL) {
   if (
     content &&
     !interrupted &&
-    chooseRouteMotion(from, to, { kind: "menu" }, currentScreen()) === "fade" &&
+    chooseRouteMotion(from, to, { kind: "menu" }, currentScreen()) === "menu-fade" &&
     settledPrefetch(to.href)
   )
-    fade(content)
+    fade(content, "menu-fade")
 }
 
 // Whether the latest action cut a motion short. Its page then shows at once, with no motion of its own. So does
@@ -156,7 +157,8 @@ export function planRouteMotion(path: string, motion: RouteMotion) {
 export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
-  if (content && plan?.path === path && plan.motion === "fade") fade(content)
+  if (content && plan?.path === path && (plan.motion === "fade" || plan.motion === "menu-fade"))
+    fade(content, plan.motion)
 }
 
 // Call after the router has resolved data. The callback commits DOM, focus and scroll together.

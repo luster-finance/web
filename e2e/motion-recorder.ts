@@ -6,6 +6,7 @@ export type Frame = {
   t: number
   heads: string[]
   opening: boolean
+  filter: string
   opacity: number
   transform: string
   // While a transition shows its snapshots the page itself is hidden behind them.
@@ -18,6 +19,7 @@ export type Frame = {
   } | null
   header: number[]
   tabs: number[]
+  drawBar: number[]
   chrome: number
   photo: number | null
   // The body's own CSS animation as computed: name, duration and timing function.
@@ -187,12 +189,14 @@ export function installRecorder() {
       },
       header: box(document.querySelector(".site-header .bar")),
       tabs: box(document.getElementById("main-navigation")),
+      drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
       chrome,
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
       fadeTime: (() => {
         const running = content.getAnimations().find(({ playState }) => playState === "running")
         return running ? Math.round(Number(running.currentTime)) : null
       })(),
+      filter: style.filter,
       animation:
         style.animationName === "none"
           ? ""

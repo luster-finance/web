@@ -218,9 +218,12 @@ function expectCleanFrames(frames: Frame[], destination: string) {
 }
 
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
-function expectFade({ frames, fades }: { frames: Frame[]; fades: number[] }, destination: string) {
-  // A new 120 ms fade started during the recording.
-  expect(fades).toContain(120)
+function expectFade(
+  { frames, fades }: { frames: Frame[]; fades: number[] },
+  destination: string,
+  menu = false,
+) {
+  expect(fades).toContain(menu ? 600 : 120)
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
@@ -230,7 +233,13 @@ function expectFade({ frames, fades }: { frames: Frame[]; fades: number[] }, des
   for (const frame of arrived)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
-  expect(first.animation).toMatch(/^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/)
+  expect(first.animation).toMatch(
+    menu
+      ? /^route-enter-menu-[ab] 0\.6s ease$/
+      : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
+  )
+  expect(arrived.at(-1)!.filter).toBe("none")
+  if (!menu) for (const frame of arrived) expect(frame.filter).toBe("none")
   expect(
     arrived.find((frame) => frame.opacity === 1),
     "reaches full opacity",
@@ -279,7 +288,7 @@ function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | 
 }
 
 test.describe("menu presses", () => {
-  test("after the warm-up show only the new page, from 40% to full in 120 ms", async ({
+  test("after the warm-up show only the new page, from 40% to full in 600 ms", async ({
     page,
     isMobile,
   }) => {
@@ -288,10 +297,10 @@ test.describe("menu presses", () => {
       const result = await record(page, () => press(page, to, isMobile))
       await expect(page).toHaveURL(to + "?lang=en")
       expect(result.transitions).toBe(0)
-      expect(result.fades).toEqual([120])
+      expect(result.fades).toEqual([600])
       expectCleanFrames(result.frames, h1[to])
       // The page replaces its opening screen under the same fade.
-      expectFade(result, h1[to])
+      expectFade(result, h1[to], true)
       expect(result.frames.at(-1)!.opening).toBe(false)
     }
   })
@@ -312,8 +321,8 @@ test.describe("menu presses", () => {
       await expect(page).toHaveURL(to + "?lang=en")
       // A press that had to ask the server is the cold path, not this one.
       expect(payloads - before, `payload requests for ${to}`).toBe(0)
-      expect(result.fades).toEqual([120])
-      expectFade(result, h1[to])
+      expect(result.fades).toEqual([600])
+      expectFade(result, h1[to], true)
       // Idle time after the commit, where the menu is warmed again.
       await page.waitForTimeout(500)
     }
@@ -361,8 +370,8 @@ test.describe("menu presses", () => {
       ])
       await page.waitForURL("**/market?lang=en")
     })
-    // The second press landed on the first press's running 120 ms fade and started none of its own.
-    expect(clicks.map(({ running }) => running)).toEqual([[], [120]])
+    // The second press landed on the first press's running 600 ms fade and started none of its own.
+    expect(clicks.map(({ running }) => running)).toEqual([[], [600]])
     expect(startedAfter(cut.starts, clicks[1]!)).toEqual([])
     expect(cut.transitions).toBe(0)
     for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
@@ -385,7 +394,7 @@ test.describe("menu presses", () => {
       ])
       await page.waitForURL("**/market?lang=en")
     })
-    expect(clicks.map(({ running }) => running)).toEqual([[], [120], [], []])
+    expect(clicks.map(({ running }) => running)).toEqual([[], [600], [], []])
     for (const [index, click] of clicks.slice(2).entries())
       expect(click.at - clicks[index + 1]!.at).toBeLessThan(200)
     // Nothing after the cut started a fade of its own, painted or not.
@@ -422,7 +431,7 @@ test.describe("menu presses", () => {
         { type: "payload requests", description: payloads.join(", ") || "none" },
         { type: "fade starts", description: JSON.stringify(burst.starts) },
       )
-    expect(clicks[1]!.running).toEqual([120])
+    expect(clicks[1]!.running).toEqual([600])
     for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
     const shown = finalFrames(burst.frames, h1["/market"])
     // A runner that stalls past 200 ms between presses makes the last one an action on its own. Market's payload
@@ -496,6 +505,31 @@ for (const from of ["/", "/market"] as const)
     })
   })
 
+test("the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile)
+  await open(page, "/?lang=en")
+  await page.evaluate(() => scrollTo(0, 900))
+  const bar = page.locator("#draw-bar")
+  await expect(bar).toBeVisible()
+  const bounds = (await bar.boundingBox())!
+  await record(page, () => press(page, "/market", true))
+  const restored = await record(page, () => page.goBack())
+  await expect(page).toHaveURL("/?lang=en")
+  expect(await page.evaluate(() => scrollY)).toBe(900)
+  const visible = restored.frames.filter(
+    (frame) => frame.heads[0] === h1["/"] && frame.drawBar.length,
+  )
+  expect(visible.length).toBeGreaterThan(0)
+  for (const frame of visible) {
+    expect(frame.drawBar).toEqual([bounds.x, bounds.y, bounds.width, bounds.height])
+    expect(frame.drawBar[1]! + frame.drawBar[3]!).toBe(frame.tabs[1])
+  }
+  await expect(bar).toBeVisible()
+})
+
 test("a coin pressed on a menu page's opening screen moves as a coin, not as the menu press", async ({
   page,
 }) => {
@@ -544,8 +578,8 @@ test("a press from a coin to a menu page fades like any menu press", async ({ pa
   await expect(page).toHaveURL("/profile?lang=en")
   expect(result.transitions).toBe(0)
   expectCleanFrames(result.frames, h1["/profile"])
-  expectFade(result, h1["/profile"])
-  expect(result.fades).toEqual([120])
+  expectFade(result, h1["/profile"], true)
+  expect(result.fades).toEqual([600])
 })
 
 test("the coin photo shows at the body's strength from its first frame, with no fade of its own", async ({

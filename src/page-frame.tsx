@@ -18,16 +18,27 @@ const openingCards = () => (matchMedia("(max-width: 639px)").matches ? 6 : OPENI
 
 // The main region. From the press until the router commits, it shows the pressed page's opening screen,
 // rendered from the same components as the Worker, so the swap moves nothing.
-export function PageFrame({ ticket, children }: { ticket: number | null; children: ReactNode }) {
+export function PageFrame({
+  ticket,
+  drawBar,
+  children,
+}: {
+  ticket: number | null
+  drawBar: ReactNode
+  children: ReactNode
+}) {
   const path = asPagePath(usePathname() ?? "")
   const pressed = usePressedMenu()
   const pending = pressed === path ? null : pressed
   useEffect(() => rehearse(ticket), [ticket])
   return (
-    <main id="content" tabIndex={-1} data-pending={pending ?? undefined}>
-      {children}
-      {pending && <OpeningScreen path={pending} ticket={ticket} />}
-    </main>
+    <>
+      <main id="content" tabIndex={-1} data-pending={pending ?? undefined}>
+        {children}
+        {pending && <OpeningScreen path={pending} ticket={ticket} />}
+      </main>
+      {(path === "/" || pending === "/") && drawBar}
+    </>
   )
 }
 

@@ -19,10 +19,16 @@ const motion = (from: string, to: string, travel: Travel, screen: Screen) =>
 describe("route motion", () => {
   test("menu presses fade at every width, also from a coin", () => {
     for (const screen of [phone, desktop]) {
-      expect(motion("/", "/market", menu, screen)).toBe("fade")
-      expect(motion("/market", "/profile", menu, screen)).toBe("fade")
-      expect(motion("/coins/5", "/market", menu, screen)).toBe("fade")
+      expect(motion("/", "/market", menu, screen)).toBe("menu-fade")
+      expect(motion("/market", "/profile", menu, screen)).toBe("menu-fade")
+      expect(motion("/coins/5", "/market", menu, screen)).toBe("menu-fade")
     }
+  })
+
+  test("history between menu pages uses the menu entrance while coin history keeps its detail motion", () => {
+    expect(motion("/profile", "/", back, phone)).toBe("menu-fade")
+    expect(motion("/", "/market", forward, desktop)).toBe("menu-fade")
+    expect(motion("/coins/5", "/market", back, desktop)).toBe("fade")
   })
 
   test("a phone slides a coin and its Gacha or Market list in the direction of travel", () => {

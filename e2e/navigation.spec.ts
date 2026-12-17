@@ -625,10 +625,23 @@ test("the last press wins while pages are loading, and history follows it", asyn
   await press(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=en")
   await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+  // Back changes the URL before the browser captures Profile. Observe the router's
+  // restored page, then check it again after the outgoing snapshot disappears.
+  const restoration = await page.evaluateHandle(() => ({
+    committed: new Promise<string>((resolve) =>
+      document.addEventListener("luster-route", () => resolve(location.pathname), { once: true }),
+    ),
+  }))
   await page.goBack()
+  const restored = await restoration.evaluate(({ committed }) => committed)
+  await restoration.dispose()
   await expect(page).toHaveURL(/\/(market)?\?lang=en$/)
   const { pathname } = new URL(page.url())
-  expect(await view(page)).toMatchObject({ current: [pathname], h1: [h1[pathname as MenuPath]] })
+  expect(restored).toBe(pathname)
+  const expected = { current: [pathname], h1: [h1[pathname as MenuPath]] }
+  expect(await view(page)).toMatchObject(expected)
+  await finishEntry(page)
+  expect(await view(page)).toMatchObject(expected)
 })
 
 test("only an ordinary tap on the same menu link is recovered during snapshot capture", async ({

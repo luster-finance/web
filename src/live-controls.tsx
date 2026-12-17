@@ -10,6 +10,7 @@ import { revealCoinPhoto } from "./edition/coin-photo"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
+import { trackCapturedMenuPress } from "./menu-capture-input"
 import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
 import {
   captureMenu,
@@ -95,6 +96,7 @@ export function ShellControls() {
         },
       }
     }
+    const capturedPress = trackCapturedMenuPress()
     const navigate = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
@@ -106,7 +108,8 @@ export function ShellControls() {
         !(event.target instanceof Element)
       )
         return
-      const link = event.target.closest<HTMLAnchorElement>("a[href]")
+      const link =
+        event.target.closest<HTMLAnchorElement>("a[href]") ?? capturedPress.linkFor(event)
       if (
         !link ||
         link.target ||
@@ -195,6 +198,7 @@ export function ShellControls() {
       cancelDeferred()
       gone = true
       rest()
+      capturedPress.dispose()
       document.removeEventListener("click", navigate)
       document.removeEventListener("luster-route", committed)
       document.removeEventListener("luster-display", warm)

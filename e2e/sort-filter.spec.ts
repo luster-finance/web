@@ -521,6 +521,9 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
     if (!start) return
     document.startViewTransition = (update) => {
       const transition = start(update)
+      void transition.finished.then(() =>
+        document.documentElement.setAttribute("data-route-transition", "finished"),
+      )
       void transition.ready.then(
         () => document.documentElement.setAttribute("data-route-transition", "ready"),
         () => {},
@@ -531,8 +534,11 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  // A menu move shows the page at once; only a phone's coin and its list use a captured transition.
-  await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
+  const html = page.locator("html")
+  if (await page.evaluate(() => !!document.startViewTransition)) {
+    await expect(html).toHaveAttribute("data-route-transition", "finished")
+    await html.evaluate((node) => node.removeAttribute("data-route-transition"))
+  }
   const captures = await page.evaluate(
     () => typeof document.startViewTransition === "function" && innerWidth < 640,
   )
@@ -540,7 +546,7 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
-  if (captures) await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+  if (captures) await expect(html).toHaveAttribute("data-route-transition", "finished")
   else await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)

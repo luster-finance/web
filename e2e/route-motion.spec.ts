@@ -124,7 +124,12 @@ const pressInPage = (
             const now = [
               ...content
                 .getAnimations()
-                .filter(({ playState }) => playState === "running")
+                .filter(
+                  (animation) =>
+                    animation.playState === "running" &&
+                    animation instanceof CSSAnimation &&
+                    /^route-enter-[ab]$/.test(animation.animationName),
+                )
                 .map((animation) => Number(animation.effect?.getTiming().duration)),
               ...((window as unknown as Recorder).motion.ready ? ["transition"] : []),
             ]
@@ -308,6 +313,87 @@ function expectMenuEntry(result: Awaited<ReturnType<typeof record>>, path: MenuP
     opening: false,
   })
 }
+
+// Sample the rendered destination, including anything painted underneath a snapshot.
+// Holding the real effects at a known phase makes this independent of a runner's frame rate.
+test("the new body stays hidden through the delay and becomes visible during the fade", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/market?lang=en")
+  await page.addStyleTag({
+    content: `
+    .profile { position: relative }
+    .profile::before { content: ""; position: absolute; z-index: 9; top: 40px; left: 150px;
+      width: 36px; height: 36px; background: rgb(0 255 0) }
+  `,
+  })
+  await page.evaluate(() => {
+    document.addEventListener(
+      "recorded-transition-ready",
+      () => {
+        for (const animation of document.getAnimations()) {
+          if (
+            animation instanceof CSSAnimation &&
+            ["menu-enter", "menu-exit"].includes(animation.animationName)
+          ) {
+            animation.pause()
+            animation.currentTime = 100
+          }
+        }
+      },
+      { once: true },
+    )
+  })
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  await page.waitForFunction(() => (window as unknown as Recorder).motion.ready)
+  const profile = (await page.locator(".profile").boundingBox())!
+  const probe = await page.context().newPage()
+  const strength = async (time: number) => {
+    await page.evaluate(async (t) => {
+      for (const animation of document.getAnimations()) {
+        if (
+          animation instanceof CSSAnimation &&
+          ["menu-enter", "menu-exit"].includes(animation.animationName)
+        ) {
+          animation.pause()
+          animation.currentTime = t
+        }
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    }, time)
+    const png = await page.screenshot({ scale: "css" })
+    return probe.evaluate(
+      async ({ data, x, y }) => {
+        const img = new Image()
+        img.src = "data:image/png;base64," + data
+        await img.decode()
+        const canvas = document.createElement("canvas")
+        const ctx = canvas.getContext("2d")!
+        ctx.drawImage(img, x, y, 1, 1, 0, 0, 1, 1)
+        const [red, green] = ctx.getImageData(0, 0, 1, 1).data
+        return green! - red!
+      },
+      {
+        data: png.toString("base64"),
+        x: Math.floor(profile.x + 168),
+        y: Math.floor(profile.y + 58),
+      },
+    )
+  }
+  try {
+    const early = await strength(100)
+    const middle = await strength(450)
+    const late = await strength(780)
+    expect(early).toBeLessThan(20)
+    expect(middle).toBeGreaterThan(early + 40)
+    expect(middle).toBeLessThan(late - 15)
+    expect(late).toBeGreaterThan(230)
+  } finally {
+    await probe.close()
+  }
+})
 
 test.describe("menu presses", () => {
   test("after warm-up each menu press blurs the outgoing and incoming bodies independently", async ({

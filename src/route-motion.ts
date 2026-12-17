@@ -73,6 +73,8 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
 }
 
 let active: ViewTransition | undefined
+let pendingSnapshot: ViewTransition | undefined
+export const waitingForSnapshot = () => pendingSnapshot !== undefined
 let latest = 0
 let planned: { path: string; motion: RouteMotion } | null = null
 
@@ -148,7 +150,10 @@ export function stopRouteMotion() {
   if (fading) document.getElementById("content")?.removeAttribute("data-route-enter")
   fading = null
   capture = undefined
-  active?.skipTransition()
+  if (active) {
+    active.skipTransition()
+    delete document.documentElement.dataset.menuIncoming
+  }
 }
 
 /** Whether the latest action cut a motion short. It holds until the next action, however often the router plans
@@ -186,14 +191,18 @@ export async function runRouteTransition(
   const transition = document.startViewTransition(() => {
     if (attempt !== latest) return
     if (motion === "menu") {
-      root.dataset.menuIncoming = ""
+      if (!interrupted) root.dataset.menuIncoming = ""
       completion = Promise.resolve(commit())
       return
     }
     return commit()
   })
   active = transition
-  void transition.ready.catch(() => {})
+  pendingSnapshot = transition
+  const captured = () => {
+    if (pendingSnapshot === transition) pendingSnapshot = undefined
+  }
+  void transition.ready.then(captured, captured)
   const settle = () => {
     if (active !== transition) return
     active = undefined

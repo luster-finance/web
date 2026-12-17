@@ -619,6 +619,100 @@ test("the last press wins while pages are loading, and history follows it", asyn
   expect(await view(page)).toMatchObject({ current: [pathname], h1: [h1[pathname as MenuPath]] })
 })
 
+test("only an ordinary tap on the same menu link is recovered during snapshot capture", async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  test.skip(
+    browserName !== "chromium" || isMobile,
+    "Chromium retargets mouse events to html while capturing",
+  )
+  await page.addInitScript(() => {
+    const held = Promise.withResolvers<void>()
+    Object.assign(window, { captureHeld: held.promise })
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = ((update: () => void) =>
+      start(async () => {
+        // Hold this real transition at its update boundary until the test has sent trusted pointer input.
+        await new Promise<void>((resolve) => {
+          Object.assign(window, { finishCapture: resolve })
+          held.resolve()
+        })
+        return update()
+      })) as typeof document.startViewTransition
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.isTrusted && event.target === document.documentElement)
+          document.documentElement.dataset.capturedClicks = String(
+            Number(document.documentElement.dataset.capturedClicks ?? 0) + 1,
+          )
+      },
+      true,
+    )
+  })
+  const release = await holdPayloads(page)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  const anchor = link(page, "/profile")
+  const box = (await anchor.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await press(page, "/market", false)
+  await page.evaluate(() => (window as unknown as { captureHeld: Promise<void> }).captureHeld)
+  const cdp = await page.context().newCDPSession(page)
+  const input = (
+    type: "mousePressed" | "mouseReleased",
+    at = y,
+    button: "left" | "middle" = "left",
+    modifiers = 0,
+  ) => cdp.send("Input.dispatchMouseEvent", { type, x, y: at, button, clickCount: 1, modifiers })
+  const click = async (at = y, button: "left" | "middle" = "left", modifiers = 0) => {
+    await input("mousePressed", at, button, modifiers)
+    await input("mouseReleased", at, button, modifiers)
+  }
+  await click(y, "middle")
+  await click(y, "left", 8)
+  await input("mousePressed")
+  await page.waitForTimeout(550)
+  await input("mouseReleased")
+  await click(y + 140)
+  for (const event of ["pointermove", "pointercancel", "scroll", "contextmenu", "pointerup"]) {
+    await input("mousePressed")
+    await page.evaluate(
+      ({ event, x, y }) => {
+        const e = event.startsWith("pointer")
+          ? new PointerEvent(event, {
+              pointerId: event === "pointerup" ? 999 : 1,
+              clientX: x + 20,
+              clientY: y,
+            })
+          : new Event(event)
+        document.documentElement.dispatchEvent(e)
+      },
+      { event, x, y },
+    )
+    await input("mouseReleased")
+  }
+  await input("mousePressed")
+  await page.evaluate(() => {
+    const a = document.querySelector<HTMLAnchorElement>('nav a[data-locale-path="/profile"]')!
+    a.hash = "changed"
+  })
+  await input("mouseReleased")
+  await page.evaluate(() => {
+    document.querySelector<HTMLAnchorElement>('nav a[data-locale-path="/profile"]')!.hash = ""
+  })
+  await expect(link(page, "/market")).toHaveAttribute("aria-current", "page")
+  expect(await page.locator("html").getAttribute("data-captured-clicks")).not.toBeNull()
+  await click()
+  await expect(anchor).toHaveAttribute("aria-current", "page")
+  await page.evaluate(() => (window as unknown as { finishCapture: () => void }).finishCapture())
+  release()
+  await expect(page).toHaveURL("/profile?lang=en")
+})
+
 const pool = (left: number) => ({
   index: {
     indexedAt: 1,

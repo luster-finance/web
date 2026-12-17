@@ -94,7 +94,11 @@ export function installRecorder() {
   const count = (content: Element) => {
     if (at === null) return
     for (const animation of content.getAnimations())
-      if (!seen.has(animation)) {
+      if (
+        animation instanceof CSSAnimation &&
+        /^route-enter-[ab]$/.test(animation.animationName) &&
+        !seen.has(animation)
+      ) {
         seen.add(animation)
         const duration = Number(animation.effect?.getTiming().duration)
         motion.fades.push(duration)
@@ -111,6 +115,8 @@ export function installRecorder() {
           shown = transition
           motion.ready = true
           for (const animation of document.getAnimations()) {
+            // WebKit retains finished, filled pseudo animations from an earlier coin transition.
+            if (animation.playState === "finished") continue
             const effect = animation.effect
             if (
               effect instanceof KeyframeEffect &&
@@ -163,7 +169,13 @@ export function installRecorder() {
   // Counted when each fade starts, so a runner that paints after it ended still records it.
   document.addEventListener("animationstart", (event) => {
     const content = document.getElementById("content")
-    if (!content || event.target !== content || at === null) return
+    if (
+      !content ||
+      event.target !== content ||
+      at === null ||
+      !/^route-enter-[ab]$/.test(event.animationName)
+    )
+      return
     const animation = content
       .getAnimations()
       .find((running) => (running as CSSAnimation).animationName === event.animationName)

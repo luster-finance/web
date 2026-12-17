@@ -845,6 +845,13 @@ html[data-route-motion=menu][data-menu-incoming] #content { view-transition-name
 ::view-transition-new(menu-incoming) { animation: menu-enter 600ms ease 200ms both; mix-blend-mode: normal }
 @keyframes menu-exit { from { opacity: 1; filter: blur(0) } to { opacity: 0; filter: blur(4px) } }
 @keyframes menu-enter { from { opacity: 0; filter: blur(4px) } to { opacity: 1; filter: blur(0) } }
+/* WebKit paints the new named surface live beneath the old snapshot. Animate that surface
+   on the same clock so it stays hidden during the delay and clears its filter on interruption. */
+@supports (-webkit-nbsp-mode: space) {
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-route-motion=menu][data-menu-incoming] #content { animation: menu-enter 600ms ease 200ms both }
+  }
+}
 html[data-route-motion=menu]::view-transition { clip-path: inset(calc(var(--header) + 1px) 0 var(--menu-bottom, 0px)) }
 @media (max-width: 639px) {
   html[data-route-motion=menu] { --menu-bottom: calc(56px + env(safe-area-inset-bottom)) }

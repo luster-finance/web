@@ -1,0 +1,377 @@
+{
+  "label": "sp390-webkit",
+  "engine": "27.2",
+  "errors": [],
+  "network": [
+    {
+      "type": "document",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/"
+    },
+    {
+      "type": "font",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/fonts/Newsreader-latin.woff2"
+    },
+    {
+      "type": "font",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/fonts/Geist-latin.woff2"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/brand/lockup-ink.svg"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/brand/mark-ink.svg"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp"
+    },
+    {
+      "type": "stylesheet",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/css/BF8Rckx_.css"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DXFEayFL.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BN4PjqzS.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CkMLaWs0.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/COSx3Xff.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DQRDFzEx.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BpRJwtaK.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/4wk_Mrp7.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CFKjDXnx.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Cu20_mNQ.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DtaBX1cr.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Ci7eT8oe.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DjSMM32w.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BCptT1-W.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DVtE_tYu.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Tzbi7F48.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Bdn_vKyb.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BuyCqQC7.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Cg1K5eBp.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DjU1gbJ7.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CceAi0pB.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BHcjphD-.js"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/brand/mark-ink.svg"
+    },
+    {
+      "type": "font",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/fonts/GeistMono-latin.woff2"
+    },
+    {
+      "type": "other",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/idle-loop-4x5.mp4"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DbVc7dkw.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CMa4vCil.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DhvlA6gG.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BwB5I-Ho.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/7FYS9chj.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B9h45PZS.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/api/v3/inventory"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/api/v3/events"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/VTO56qNx.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CbME5ZiJ.js"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/profile"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/market"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BfjFH5_A.js"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/coins/51"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/inventory/v3/images/nymph.webp"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CLcmnIw4.js"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/api/v3/assets/51"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DwDMdDi_.js"
+    },
+    {
+      "type": "fetch",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/market"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/square-320.webp"
+    },
+    {
+      "type": "document",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/trade-demo"
+    },
+    {
+      "type": "font",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/fonts/Newsreader-latin.woff2"
+    },
+    {
+      "type": "font",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/fonts/Geist-latin.woff2"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/brand/lockup-ink.svg"
+    },
+    {
+      "type": "image",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/inventory/v3/images/ducat.webp"
+    },
+    {
+      "type": "stylesheet",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/css/BF8Rckx_.css"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DXFEayFL.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BN4PjqzS.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CkMLaWs0.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/COSx3Xff.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DQRDFzEx.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BpRJwtaK.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/4wk_Mrp7.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CFKjDXnx.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Cu20_mNQ.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DtaBX1cr.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/Ci7eT8oe.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DjSMM32w.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BCptT1-W.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DVtE_tYu.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B0Fwum8O.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/CceAi0pB.js"
+    },
+    {
+      "type": "script",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js"
+    },
+    {
+      "type": "font",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/fonts/Geist.woff2"
+    }
+  ],
+  "screens": [
+    {
+      "name": "gacha",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+      "heading": "Luster Coin Pack",
+      "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEVEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize"
+    },
+    {
+      "name": "market",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+      "heading": "Market",
+      "body": "Market\nLuster Coin Pack\n99 of 100 coins left\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\nIn gacha\nDraw odds: 1/99"
+    },
+    {
+      "name": "coin",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/coins/51?lang=en",
+      "heading": "Arethe Dolphin Nymph",
+      "body": "← Market\nGrail\n\nIn the pool\n\nArethe Dolphin Nymph\n\nSilver decadrachm\n\n¥2,000\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n¥2,263\n"
+    },
+    {
+      "name": "back",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+      "heading": "Market",
+      "body": "Market\nLuster Coin Pack\n99 of 100 coins left\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\nIn gacha\nDraw odds: 1/99"
+    },
+    {
+      "name": "profile",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+      "heading": "Profile",
+      "body": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nCoins\nPulls\n\nSign in to see your coins\n\nSign in"
+    },
+    {
+      "name": "trade-demo",
+      "url": "https://a3f6a367-luster-web-pr-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+      "heading": "Rialva Mandorla Ducat",
+      "body": "DEMO\nRialva Mandorla Ducat\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nMira\nLast sale\n0.25 demo SOL\nDemo partici"
+    }
+  ]
+}

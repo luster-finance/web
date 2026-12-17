@@ -1,0 +1,2608 @@
+[
+  {
+    "events": [
+      {
+        "t": 189.5,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.69999998807907,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.80000001192093,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.90000000596046,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 190,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 190.30000001192093,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 214.30000001192093,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 221.09999999403954,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 221.80000001192093,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 221.80000001192093,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 221.90000000596046,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 221.90000000596046,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 222.09999999403954,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 224.80000001192093,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 152.89999997615814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 153,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 153.09999999403954,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 153.09999999403954,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 153.2999999821186,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 153.5,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 180.39999997615814,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 187.69999998807907,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 188.2999999821186,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 188.2999999821186,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 188.5,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 188.5,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 188.59999999403954,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 191.5,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 120.7000000178814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 120.7000000178814,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 120.80000001192093,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 120.80000001192093,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 121,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 121.10000002384186,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 127.30000001192093,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 127.30000001192093,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 129.80000001192093,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 129.80000001192093,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 129.90000000596046,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 161.7000000178814,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 171.7000000178814,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 166.30000001192093,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 166.30000001192093,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 166.5,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 166.5,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 166.59999999403954,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 166.80000001192093,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 192.90000000596046,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 198.80000001192093,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.30000001192093,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.30000001192093,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.40000000596046,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.40000000596046,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.5,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 201.90000000596046,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 117.80000001192093,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 117.90000000596046,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 118,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 118,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 118.30000001192093,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 118.5,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 147.09999999403954,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 151.80000001192093,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 166.69999998807907,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 166.69999998807907,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 166.90000000596046,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 166.90000000596046,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 167,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 169.90000000596046,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 129.80000001192093,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 129.90000000596046,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 130,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 130.10000002384186,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 130.2000000178814,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 130.40000000596046,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 158.80000001192093,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 164.90000000596046,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 164.90000000596046,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 165.2000000178814,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 165.30000001192093,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 165.30000001192093,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 165.80000001192093,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 205.5,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 205.5,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 205.69999998807907,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 205.69999998807907,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 205.90000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 206.19999998807907,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 218.69999998807907,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 218.80000001192093,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 219.19999998807907,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 219.19999998807907,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 219.30000001192093,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 247.5,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 258.09999999403954,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 167.90000000596046,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.09999999403954,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.09999999403954,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.40000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.5,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 196.5,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 204.19999998807907,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 207.09999999403954,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 207.19999998807907,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 207.2999999821186,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 207.2999999821186,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 207.40000000596046,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 210,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 138,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 138,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 138.19999998807907,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 138.2999999821186,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 138.5,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 138.7999999821186,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 149.09999999403954,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 149.09999999403954,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 149.5,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 149.5,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 149.59999999403954,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 180.5,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 187.59999999403954,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 153.89999997615814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 153.89999997615814,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 154.09999999403954,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 154.09999999403954,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 154.2999999821186,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 154.5,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 163.2999999821186,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 163.39999997615814,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 163.69999998807907,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 163.69999998807907,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 163.89999997615814,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 192.5,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.7999999821186,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 209.90000000596046,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 209.90000000596046,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 210,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 210,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 210.30000001192093,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 210.40000000596046,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 241.7000000178814,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 241.7000000178814,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 242.10000002384186,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 242.10000002384186,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 242.2000000178814,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 245.10000002384186,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 250.5,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 171.60000002384186,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 171.60000002384186,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 171.80000001192093,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 171.80000001192093,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 171.90000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 172.2000000178814,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 179.2000000178814,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 179.2000000178814,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 179.60000002384186,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 179.60000002384186,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 179.60000002384186,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 201.10000002384186,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 208,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 160.90000000596046,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 161,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 161.09999999403954,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 161.09999999403954,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 161.2999999821186,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 161.59999999403954,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 169.69999998807907,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 169.69999998807907,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170.2999999821186,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170.2999999821186,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170.5,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 193.19999998807907,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.5,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 135.90000000596046,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 136,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 136.19999998807907,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 136.19999998807907,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 136.40000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 136.59999999403954,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 161.59999999403954,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 167.69999998807907,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 169.90000000596046,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170.09999999403954,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170.09999999403954,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 170.30000001192093,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 172.80000001192093,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 208.2000000178814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 208.30000001192093,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 208.5,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 208.5,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 208.7000000178814,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 208.90000000596046,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 217.90000000596046,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 217.90000000596046,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 218.30000001192093,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 218.40000000596046,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 218.40000000596046,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 249.7000000178814,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 257.90000000596046,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 183.40000000596046,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 183.5,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 183.69999998807907,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 183.69999998807907,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 183.90000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 184.09999999403954,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 194.90000000596046,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 194.90000000596046,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 195.30000001192093,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 195.30000001192093,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 195.40000000596046,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 219.80000001192093,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 226.80000001192093,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 171.89999997615814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 172,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 172.09999999403954,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 172.09999999403954,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 172.2999999821186,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 172.39999997615814,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 201,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 208.89999997615814,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.19999998807907,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.19999998807907,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.39999997615814,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.39999997615814,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.5,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 214.69999998807907,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 215.30000001192093,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 215.40000000596046,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 215.60000002384186,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 215.7000000178814,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 215.90000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 216.10000002384186,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 227.40000000596046,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 233.10000002384186,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 237.30000001192093,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 237.40000000596046,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 237.5,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 237.5,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 237.60000002384186,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 240.2000000178814,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 165.19999998807907,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 165.30000001192093,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 165.30000001192093,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 165.30000001192093,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 165.5,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 165.80000001192093,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 173.69999998807907,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 173.69999998807907,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 174.09999999403954,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 174.09999999403954,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 174.09999999403954,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 193.90000000596046,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 202.5,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 114.59999999403954,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 114.59999999403954,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 114.69999998807907,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 114.69999998807907,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 114.90000000596046,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 115.09999999403954,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 137.09999999403954,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 143.59999999403954,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 144.5,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 144.5,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 144.69999998807907,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 144.69999998807907,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 144.7999999821186,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 147.09999999403954,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 189,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.09999999403954,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.19999998807907,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.19999998807907,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.39999997615814,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 189.69999998807907,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 197.2999999821186,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 197.2999999821186,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 197.69999998807907,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 197.69999998807907,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 197.7999999821186,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 225.59999999403954,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 233.2999999821186,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 168.59999999403954,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.69999998807907,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.80000001192093,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 168.80000001192093,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 169,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 169.09999999403954,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 199.5,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.5,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.90000000596046,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 199.90000000596046,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 200.09999999403954,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 204.40000000596046,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 209.40000000596046,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  },
+  {
+    "events": [
+      {
+        "t": 175.2000000178814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 175.2000000178814,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 175.40000000596046,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 175.40000000596046,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 175.59999999403954,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 175.80000001192093,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 204.09999999403954,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 210.90000000596046,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.5,
+        "kind": "pointerdown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.5,
+        "kind": "mousedown",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.59999999403954,
+        "kind": "pointerup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.7000000178814,
+        "kind": "mouseup",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 211.80000001192093,
+        "kind": "click",
+        "path": "/profile",
+        "node": "SPAN",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 214.30000001192093,
+        "kind": "finish",
+        "current": "/profile",
+        "route": "menu"
+      }
+    ],
+    "current": "/profile",
+    "pending": "/profile"
+  },
+  {
+    "events": [
+      {
+        "t": 266.39999997615814,
+        "kind": "pointerdown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 266.5,
+        "kind": "mousedown",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 266.59999999403954,
+        "kind": "pointerup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 266.59999999403954,
+        "kind": "mouseup",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 266.7999999821186,
+        "kind": "click",
+        "path": "/market",
+        "node": "SPAN",
+        "x": 404,
+        "current": "/"
+      },
+      {
+        "t": 267,
+        "kind": "start",
+        "current": "/",
+        "route": "menu"
+      },
+      {
+        "t": 303.09999999403954,
+        "kind": "update",
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 308.5,
+        "kind": "pointerdown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 308.59999999403954,
+        "kind": "mousedown",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 308.7999999821186,
+        "kind": "pointerup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 308.7999999821186,
+        "kind": "mouseup",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 308.89999997615814,
+        "kind": "click",
+        "node": "HTML",
+        "x": 504,
+        "current": "/market",
+        "route": "menu"
+      },
+      {
+        "t": 309.5,
+        "kind": "ready",
+        "current": "/market",
+        "route": "menu"
+      }
+    ],
+    "current": "/market",
+    "pending": "/market"
+  }
+]

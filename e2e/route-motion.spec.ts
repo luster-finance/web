@@ -768,3 +768,86 @@ test("every move stays in one document without Privy requests or layout shifts",
       [],
     )
 })
+
+for (const traversal of ["Back", "Forward", "coin Back"] as const) {
+  test(`after ${traversal}, a warmed menu press animates without fetching its page`, async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/?lang=en")
+    const content = page.locator("#content")
+    const settle = async () => {
+      await expect(content).toBeFocused()
+      await page.waitForFunction(() => !document.documentElement.dataset.routeMotion)
+      await content.evaluate(async (body) => {
+        await Promise.allSettled(body.getAnimations().map((animation) => animation.finished))
+      })
+    }
+    await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+    for (const target of ["/market", "/profile", "/", "/market"] as const) {
+      await press(page, target, isMobile)
+      await expect(page).toHaveURL(target + "?lang=en")
+      await settle()
+    }
+    const initial = await page.evaluate(() => (window as unknown as Recorder).motion.fades[0])
+    expect(initial).toBeGreaterThan(0)
+    if (traversal === "coin Back") {
+      await page.locator(".market-catalog .prize").first().click()
+      await expect(page).toHaveURL(/\/coins\//)
+      await settle()
+    }
+    const background: string[] = []
+    page.on("request", (req) => {
+      const url = new URL(req.url())
+      if (url.searchParams.has("_rsc")) background.push(url.pathname)
+    })
+    await page.evaluate(() => {
+      document.addEventListener("luster-route", () => performance.mark("restored"), { once: true })
+    })
+    await page.goBack()
+    await expect(content.locator("h1:visible")).toHaveText(
+      traversal === "coin Back" ? "Market" : h1["/"],
+    )
+    await settle()
+    // The destination of Back is Gacha or Market. A completed Profile response that
+    // started after that commit is a new background prefetch, before the next press.
+    await page.waitForFunction(() => {
+      const commit = performance.getEntriesByName("restored")[0]
+      return (
+        commit &&
+        performance.getEntriesByType("resource").some((entry) => {
+          const url = new URL(entry.name)
+          return (
+            url.pathname === "/profile" &&
+            url.searchParams.has("_rsc") &&
+            entry.startTime >= commit.startTime &&
+            (entry as PerformanceResourceTiming).responseEnd > commit.startTime
+          )
+        })
+      )
+    })
+    await page.waitForLoadState("networkidle")
+    expect(new Set(background).size).toBe(background.length)
+    expect(background.length).toBeLessThanOrEqual(3)
+    if (traversal === "Forward") {
+      await page.goForward()
+      await expect(content.locator("h1:visible")).toHaveText("Market")
+    }
+    await settle()
+    await page.waitForLoadState("networkidle")
+    const requests: string[] = []
+    page.on("request", (request) => {
+      const url = new URL(request.url())
+      if (url.searchParams.has("_rsc") || request.isNavigationRequest()) requests.push(url.pathname)
+    })
+    await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+    await press(page, "/profile", isMobile)
+    await expect(content.locator("h1:visible")).toHaveText("Profile")
+    await expect(page).toHaveURL("/profile?lang=en")
+    await settle()
+    expect(requests).toEqual([])
+    expect(await page.evaluate(() => (window as unknown as Recorder).motion.fades)).toEqual([
+      initial,
+    ])
+  })
+}

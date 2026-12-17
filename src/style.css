@@ -835,10 +835,12 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @keyframes route-out { to { opacity: 0 } }
 @keyframes route-in { from { opacity: 0 } }
 /* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
-#content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
-#content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
-@keyframes route-enter-a { from { opacity: .4 } }
-@keyframes route-enter-b { from { opacity: .4 } }
+@media (prefers-reduced-motion: no-preference) {
+  #content[data-route-enter=a] { animation: route-enter-a 600ms ease }
+  #content[data-route-enter=b] { animation: route-enter-b 600ms ease }
+  @keyframes route-enter-a { from { opacity: .4; filter: blur(4px) } }
+  @keyframes route-enter-b { from { opacity: .4; filter: blur(4px) } }
+}
 html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
 html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
 html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }

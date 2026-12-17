@@ -15,6 +15,44 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
   else await page.mouse.click(x + width / 2, y + height / 2)
 }
 
+// A menu press can commit before WebKit advances the 600 ms entrance. Keep recording through
+// that entrance's own completion and the next frame, even when the runner paints infrequently.
+async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean) {
+  return record(
+    page,
+    async () => {
+      const observer = await page.evaluateHandle(() => {
+        const content = document.getElementById("content")!
+        const finished = new Promise<ComputedKeyframe | undefined>((resolve, reject) => {
+          const start = (event: AnimationEvent) => {
+            if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName))
+              return
+            content.removeEventListener("animationstart", start)
+            const animation = content
+              .getAnimations()
+              .find(
+                (item) =>
+                  item instanceof CSSAnimation && item.animationName === event.animationName,
+              )
+            if (!(animation?.effect instanceof KeyframeEffect))
+              return reject(new Error("Menu entrance has no keyframes"))
+            const first = animation.effect.getKeyframes()[0]
+            void animation.finished.then(() => requestAnimationFrame(() => resolve(first)), reject)
+          }
+          content.addEventListener("animationstart", start)
+        })
+        return { finished }
+      })
+      await press(page, path, isMobile)
+      const first = await observer.evaluate(({ finished }) => finished)
+      expect(Number(first?.opacity)).toBe(0.4)
+      expect(first?.filter).toBe("blur(4px)")
+      await observer.dispose()
+    },
+    0,
+  )
+}
+
 // Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
 // memory. The warm-up runs in idle time, which a slow runner reaches late.
 async function open(page: Page, path: string) {
@@ -239,6 +277,7 @@ function expectFade(
       : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
   expect(arrived.at(-1)!.filter).toBe("none")
+  if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
   if (!menu) for (const frame of arrived) expect(frame.filter).toBe("none")
   expect(
     arrived.find((frame) => frame.opacity === 1),
@@ -294,7 +333,7 @@ test.describe("menu presses", () => {
   }) => {
     await open(page, "/?lang=en")
     for (const to of ["/market", "/profile", "/"] as const) {
-      const result = await record(page, () => press(page, to, isMobile))
+      const result = await recordMenuPress(page, to, isMobile)
       await expect(page).toHaveURL(to + "?lang=en")
       expect(result.transitions).toBe(0)
       expect(result.fades).toEqual([600])
@@ -317,7 +356,7 @@ test.describe("menu presses", () => {
     expect(payloads).toBe(2)
     for (const to of ["/market", "/", "/market", "/profile", "/market", "/"] as const) {
       const before = payloads
-      const result = await record(page, () => press(page, to, isMobile))
+      const result = await recordMenuPress(page, to, isMobile)
       await expect(page).toHaveURL(to + "?lang=en")
       // A press that had to ask the server is the cold path, not this one.
       expect(payloads - before, `payload requests for ${to}`).toBe(0)
@@ -575,7 +614,7 @@ test("a press from a coin to a menu page fades like any menu press", async ({ pa
   await page.locator(".market-catalog .prize").first().click()
   await expect(page.locator("#coin-page")).toBeVisible()
   await page.waitForTimeout(400)
-  const result = await record(page, () => press(page, "/profile", isMobile))
+  const result = await recordMenuPress(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=en")
   expect(result.transitions).toBe(0)
   expectCleanFrames(result.frames, h1["/profile"])
@@ -802,4 +841,56 @@ test("every move stays in one document without Privy requests or layout shifts",
     expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(
       [],
     )
+})
+
+test("a warmed press after the first 120 ms starts one new menu entrance", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/?lang=en")
+  const payloads: string[] = []
+  page.on("request", (request) => {
+    if (new URL(request.url()).searchParams.has("_rsc")) payloads.push(request.url())
+  })
+  const observation = await page.evaluateHandle(() => {
+    const content = document.getElementById("content")!
+    const state = {
+      starts: [] as string[],
+      pausedAt: null as number | null,
+      finished: [] as number[],
+    }
+    content.addEventListener("animationstart", (event) => {
+      if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName)) return
+      state.starts.push(
+        document.querySelector<HTMLElement>("#main-navigation [aria-current]")!.dataset.localePath!,
+      )
+      if (state.starts.length === 1) {
+        // Hold the real entrance inside the repeat window until the second mouse or touch input lands.
+        const first = content
+          .getAnimations()
+          .find(
+            (item) => item instanceof CSSAnimation && item.animationName === event.animationName,
+          )!
+        first.pause()
+        first.currentTime = 300
+        state.pausedAt = Number(first.currentTime)
+      }
+    })
+    content.addEventListener("animationend", (event) => {
+      if (event.target === content && /^route-enter-menu-[ab]$/.test(event.animationName))
+        state.finished.push(event.elapsedTime)
+    })
+    return state
+  })
+  await press(page, "/market", isMobile)
+  await expect(page.locator("#content h1:visible")).toHaveText("Market")
+  await expect.poll(() => observation.evaluate((sample) => sample.pausedAt)).toBe(300)
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  await expect(page.locator("#content h1:visible")).toHaveText("Profile")
+  await expect(page.locator("#content")).toBeFocused()
+  await expect.poll(() => observation.evaluate((sample) => sample.finished)).toEqual([0.6])
+  expect(await observation.evaluate((sample) => sample.starts)).toEqual(["/market", "/profile"])
+  expect(payloads).toEqual([])
+  await observation.dispose()
 })

@@ -86,6 +86,31 @@ function browserEntry(code: string) {
     "\n\tconst visited = findVisitedResponseForFullPrefetch(visitedResponseCache, [targetPathAndSearch], interceptionContext, mountedSlotsHeader);" +
     "\n\treturn (visited?.navigationFreshUntil ?? 0) > Date.now();" +
     "\n});\n"
+  // Vinext's full prefetch can promote a previously visited payload for another five
+  // minutes. Keep history-only entries available for traversal, but not for this seed.
+  code = replaceOnce(
+    code,
+    "=> findVisitedResponseForFullPrefetch(visitedResponseCache, rscUrls, interceptionContext, mountedSlotsHeader),",
+    `=> findVisitedResponseForFullPrefetch(visitedResponseCache,
+      rscUrls.filter(url => !findVisitedResponseCacheEntry(visitedResponseCache, url, interceptionContext)?.entry.navigationReuseRevoked),
+      interceptionContext, mountedSlotsHeader),`,
+  )
+  // Both restore paths know which navigation committed. Reuse the shell's prefetch after
+  // invalidation and outside the commit, unless another navigation has superseded it.
+  code += `
+function scheduleHistoryMenuPrefetch(navId) {
+	if (document.visibilityState !== "visible") return;
+	requestAnimationFrame(() => {
+		if (browserNavigationController.isCurrentNavigation(navId))
+			document.dispatchEvent(new Event("luster-history-restored"));
+	});
+}
+`
+  code = replaceOnce(
+    code,
+    'if (renderOutcome !== "committed") return;',
+    'if (renderOutcome !== "committed") return;\n\t\t\t\tif (navigationKind === "traverse") scheduleHistoryMenuPrefetch(navId);',
+  )
   code = replaceOnce(
     code,
     "function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false) {",
@@ -96,6 +121,7 @@ function browserEntry(code: string) {
 		disableNavigationResponsePrefetchCacheReuse();
 		if (restoreCopiedExternalHistoryEntry) commitClientNavigationState(navId, { releaseSnapshot: false });
 		else flushPendingHistoryRestoreCommit();
+		scheduleHistoryMenuPrefetch(navId);
 	};`,
   )
   code = replaceOnce(

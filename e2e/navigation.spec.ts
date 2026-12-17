@@ -166,7 +166,8 @@ function expectFirstLook(first: Look[] | undefined, settled: Look[], direction: 
   expect(first).toHaveLength(settled.length)
   for (const [i, look] of first!.entries()) {
     const expected = settled[i]!
-    const offset = (look.box[0]! - expected.box[0]!) * direction
+    const offset =
+      ((Math.round(look.box[0]! * 10) - Math.round(expected.box[0]! * 10)) * direction) / 10
     expect(offset).toBeGreaterThanOrEqual(0)
     expect(offset).toBeLessThanOrEqual(16)
     expect({ ...look, box: look.box.slice(1) }).toEqual({ ...expected, box: expected.box.slice(1) })

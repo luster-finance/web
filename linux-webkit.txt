@@ -1,0 +1,16 @@
+
+Running 12 tests using 1 worker
+
+[1/12] [desktop-webkit] › e2e/route-motion.spec.ts:354:3 › menu presses › after the warm-up show only the new page, from 40% to full in 600 ms
+[2/12] [desktop-webkit] › e2e/route-motion.spec.ts:371:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[3/12] [desktop-webkit] › e2e/route-motion.spec.ts:636:1 › a press from a coin to a menu page fades like any menu press
+[4/12] [desktop-webkit] › e2e/route-motion.spec.ts:923:3 › after Back, a warmed menu press animates without fetching its page
+[5/12] [desktop-webkit] › e2e/route-motion.spec.ts:923:3 › after Forward, a warmed menu press animates without fetching its page
+[6/12] [desktop-webkit] › e2e/route-motion.spec.ts:923:3 › after coin Back, a warmed menu press animates without fetching its page
+[7/12] [mobile-webkit] › e2e/route-motion.spec.ts:354:3 › menu presses › after the warm-up show only the new page, from 40% to full in 600 ms
+[8/12] [mobile-webkit] › e2e/route-motion.spec.ts:371:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[9/12] [mobile-webkit] › e2e/route-motion.spec.ts:636:1 › a press from a coin to a menu page fades like any menu press
+[10/12] [mobile-webkit] › e2e/route-motion.spec.ts:923:3 › after Back, a warmed menu press animates without fetching its page
+[11/12] [mobile-webkit] › e2e/route-motion.spec.ts:923:3 › after Forward, a warmed menu press animates without fetching its page
+[12/12] [mobile-webkit] › e2e/route-motion.spec.ts:923:3 › after coin Back, a warmed menu press animates without fetching its page
+  12 passed (3.7m)

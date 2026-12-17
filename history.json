@@ -1,0 +1,2146 @@
+[
+  {
+    "port": 5242,
+    "mode": "ordinary",
+    "events": [
+      {
+        "reason": "replaceState",
+        "t": 1257.2000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1600,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1744.300000011921,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1766.7000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1770.2000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1827.4000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 270.7999999821186,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 338.19999998807907,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 340.69999998807907,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 343.69999998807907,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 344.09999999403954,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 475.7999999821186,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 481.09999999403954,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 568,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 578.5999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 581.1999999880791,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 730,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1045,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1049.5,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1050.8999999761581,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1056.8999999761581,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "ja-committed",
+        "t": 1112.2999999821186,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "popstate",
+        "t": 1122.199999988079,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1147.2999999821186,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1148.5999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1151,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "back",
+        "t": 1214.0999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "popstate",
+        "t": 1218.699999988079,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "forward",
+        "t": 1230,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      }
+    ],
+    "requests": [
+      "/coins/51",
+      "/",
+      "/profile",
+      "/",
+      "/market",
+      "/profile",
+      "/coins/51"
+    ],
+    "back": "/market"
+  },
+  {
+    "port": 5241,
+    "mode": "ordinary",
+    "events": [
+      {
+        "reason": "replaceState",
+        "t": 1214.699999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1675.7999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1754,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1763.3999999761581,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1768.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1830.699999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1906.3999999761581,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1911,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2026.2999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2030.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2059.7999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2067.899999976158,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 2295.899999976158,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2316.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2327.0999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2482.899999976158,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2681.199999988079,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2685.5999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2686.7999999821186,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2693.0999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "ja-committed",
+        "t": 2743.899999976158,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "popstate",
+        "t": 2750.7999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2783.399999976158,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2784.199999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2788.899999976158,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2791.899999976158,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2795.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "back",
+        "t": 2850.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "popstate",
+        "t": 2857.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "forward",
+        "t": 2902.7999999821186,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      }
+    ],
+    "requests": [
+      "/market",
+      "/coins/51",
+      "/profile",
+      "/",
+      "/market",
+      "/profile",
+      "/coins/51"
+    ],
+    "back": "/"
+  },
+  {
+    "port": 5242,
+    "mode": "held",
+    "events": [
+      {
+        "reason": "replaceState",
+        "t": 935.6999999880791,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1226,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1373.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1400,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1408.199999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1533.9000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1590.4000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1594.7999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1703.699999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1707.9000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 1807.5,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1819.7999999821186,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1822.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1937.5999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2231.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2236.0999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2237.4000000059605,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2244.0999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "ja-committed",
+        "t": 2299,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "popstate",
+        "t": 2308.7999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2336.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2339.7999999821186,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2345,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "back",
+        "t": 2404.199999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "popstate",
+        "t": 2413.7999999821186,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "forward",
+        "t": 2420.5,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      }
+    ],
+    "requests": [
+      "/market",
+      "/market",
+      "/profile",
+      "/coins/51",
+      "/",
+      "/market",
+      "/profile",
+      "/coins/51"
+    ],
+    "back": "/"
+  },
+  {
+    "port": 5241,
+    "mode": "held",
+    "events": [
+      {
+        "reason": "replaceState",
+        "t": 930.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1371.9000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1449.9000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1459.300000011921,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1462.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1526.4000000059605,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1597.800000011921,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1602,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1722.800000011921,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1732.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 1858.5,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1874.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1880.300000011921,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2010.300000011921,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2307.300000011921,
+        "index": 1,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2311.9000000059605,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2313.0999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2319.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "ja-committed",
+        "t": 2375.699999988079,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "popstate",
+        "t": 2384,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2412.199999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2415.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2420.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "back",
+        "t": 2518.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "popstate",
+        "t": 2533,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "forward",
+        "t": 2548.5999999940395,
+        "index": 1,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      }
+    ],
+    "requests": [
+      "/market",
+      "/coins/51",
+      "/profile",
+      "/market",
+      "/",
+      "/market",
+      "/profile",
+      "/coins/51"
+    ],
+    "back": "/"
+  },
+  {
+    "port": 5242,
+    "mode": "committed",
+    "events": [
+      {
+        "reason": "replaceState",
+        "t": 950.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1241.199999988079,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1383.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1407.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1412.0999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1529.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1588.300000011921,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1592.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 1711.199999988079,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1730.9000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1738.4000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1869.9000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1873.4000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 1925.9000000059605,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1931.5999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1933.5999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2040.199999988079,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2332,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2336.300000011921,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2337.699999988079,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2345,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "ja-committed",
+        "t": 2390.199999988079,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "popstate",
+        "t": 2397.5999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2419.4000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2420.5999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2424.9000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "back",
+        "t": 2646.5999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "popstate",
+        "t": 2662.300000011921,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "forward",
+        "t": 2686.800000011921,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      }
+    ],
+    "requests": [
+      "/market",
+      "/profile",
+      "/coins/51",
+      "/",
+      "/market",
+      "/profile",
+      "/coins/51"
+    ],
+    "back": "/market"
+  },
+  {
+    "port": 5241,
+    "mode": "committed",
+    "events": [
+      {
+        "reason": "replaceState",
+        "t": 922.3000000119209,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1245.7000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 1387.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1411.7000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1416.5,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1511.2000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1569.2000000178814,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1573.5999999940395,
+        "index": 0,
+        "href": "/?lang=en",
+        "entries": [
+          "/?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 1691.5999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Luster Coin Pack",
+        "opening": "/market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1711.800000011921,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1719.7000000178814,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 1849.0999999940395,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1852.800000011921,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "pushState",
+        "t": 1912.0999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-route",
+        "t": 1917.7000000178814,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 1920,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2007.0999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "click",
+        "t": 2297.300000011921,
+        "index": 2,
+        "href": "/coins/51?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=en"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2301.5999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2303,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "en"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2310.800000011921,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "ja-committed",
+        "t": 2358.4000000059605,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "popstate",
+        "t": 2365.5,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Arethe Dolphin Nymph",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-route",
+        "t": 2385.4000000059605,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "ja"
+      },
+      {
+        "reason": "luster-display",
+        "t": 2387,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "replaceState",
+        "t": 2391,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "back",
+        "t": 2612.2000000178814,
+        "index": 1,
+        "href": "/market?lang=en",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "popstate",
+        "t": 2623.0999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      },
+      {
+        "reason": "forward",
+        "t": 2629.0999999940395,
+        "index": 2,
+        "href": "/coins/51?lang=ja",
+        "entries": [
+          "/?lang=en",
+          "/market?lang=en",
+          "/coins/51?lang=ja"
+        ],
+        "head": "Market",
+        "lang": "en"
+      }
+    ],
+    "requests": [
+      "/market",
+      "/profile",
+      "/coins/51",
+      "/",
+      "/market",
+      "/profile",
+      "/coins/51"
+    ],
+    "back": "/market"
+  }
+]

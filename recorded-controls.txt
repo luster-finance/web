@@ -1,0 +1,9 @@
+
+Running 5 tests using 1 worker
+
+[1/5] [mobile-webkit] › e2e/route-motion.spec.ts:5:2 › fast-amd/6 null
+[2/5] [mobile-webkit] › e2e/route-motion.spec.ts:5:2 › verified-order-amd/5 null
+[3/5] [mobile-webkit] › e2e/route-motion.spec.ts:5:2 › fast-amd/6 25.jpg
+[4/5] [mobile-webkit] › e2e/route-motion.spec.ts:5:2 › reverse-pixels/0 null
+[5/5] [mobile-webkit] › e2e/route-motion.spec.ts:14:1 › a valid timestamp and label cannot excuse a changed picture
+  5 passed (4.4s)

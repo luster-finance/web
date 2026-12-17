@@ -1,0 +1,6 @@
+
+Running 2 tests using 1 worker
+
+[1/2] [desktop-chromium] › e2e/wallet-shell.spec.ts:231:1 › history restores the chosen locale, canonical URL and internal links
+[2/2] [desktop-chromium] › e2e/wallet-shell.spec.ts:231:1 › history restores the chosen locale, canonical URL and internal links
+  2 passed (16.8s)

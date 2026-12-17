@@ -10,8 +10,6 @@ import {
 } from "./route-motion"
 import { asPagePath } from "./routes"
 
-export { registerSettledPrefetch } from "./route-motion"
-
 export function sameRouteLocale(source: string, destination: string) {
   const language = (href: string) => new URL(href, location.href).searchParams.get("lang")
   return language(source) === language(destination)
@@ -45,7 +43,12 @@ export function siteRouteTransition(source: string, destination: string, travers
   const quiet = cutShort()
   const motion =
     quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
-  planRouteMotion(path ?? to.pathname, motion)
+  const sourceList = pressedMenu() ?? from.pathname
+  const coinOrigin =
+    !traversal && path?.startsWith("/coins/") && (sourceList === "/" || sourceList === "/market")
+      ? sourceList
+      : undefined
+  planRouteMotion(path ?? to.pathname, motion, coinOrigin)
   if (motion !== "open" && motion !== "back") return null
   return (commit: () => void | Promise<void>) => runRouteTransition(motion, commit)
 }

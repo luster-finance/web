@@ -53,22 +53,31 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
 export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
 
 /** How a page arrives inside the document. Only the new body moves; the old one leaves at once. */
-export type RouteMotion = "none" | "fade" | "open" | "back"
+type TabMotion = "tab-forward" | "tab-back" | "tab-fade"
+export type RouteMotion = "none" | "fade" | "open" | "back" | TabMotion
+type CoinOrigin = "/" | "/market"
 export type Travel =
-  | { kind: "push" | "menu" }
+  | { kind: "push" }
+  | { kind: "menu"; origin?: CoinOrigin }
   | { kind: "traverse"; back: boolean | null; native: boolean }
 export type Screen = { narrow: boolean; reduced: boolean; viewTransitions: boolean }
 
 const isCoin = (url: URL) => url.pathname.startsWith("/coins/")
 const isList = (url: URL) => url.pathname === "/" || url.pathname === "/market"
 
-// docs/DESIGN.md「オーバーレイと画面遷移」. A menu press and every other move fade the new body in place. On a
-// phone a coin and its Gacha or Market list slide in the direction of travel. A browser without View Transitions
-// gets no motion at all.
+const tabOrder = (path: string) => ["/", "/market", "/profile"].indexOf(path)
 export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Screen): RouteMotion {
-  if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
-  // iOS already animated its swipe back.
+  if (screen.reduced || skipIfIneligible(from, to)) return "none"
   if (travel.kind === "traverse" && travel.native) return "none"
+  const source =
+    isCoin(from) && travel.kind === "menu" ? (travel.origin ?? "/market") : from.pathname
+  const left = tabOrder(source)
+  const right = tabOrder(to.pathname)
+  if (left >= 0 && right >= 0 && travel.kind !== "push") {
+    if (!screen.viewTransitions) return "fade"
+    return right > left ? "tab-forward" : right < left ? "tab-back" : "tab-fade"
+  }
+  if (!screen.viewTransitions) return "none"
   const detail =
     travel.kind !== "menu" && isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
   if (!detail || !screen.narrow) return "fade"
@@ -78,7 +87,7 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
 
 let active: ViewTransition | undefined
 let latest = 0
-let planned: { path: string; motion: RouteMotion } | null = null
+let planned: { path: string; motion: RouteMotion; coinOrigin?: CoinOrigin } | null = null
 
 export const currentScreen = (): Screen => ({
   narrow: matchMedia("(max-width: 639px)").matches,
@@ -93,7 +102,7 @@ let fadeName: "a" | "b" = "b"
 // asks the page for its animations.
 let fading: string | null = null
 const watched = new WeakSet<HTMLElement>()
-function fade(content: HTMLElement) {
+function enter(content: HTMLElement, motion: "fade" | TabMotion) {
   if (!watched.has(content)) {
     watched.add(content)
     const settle = (event: AnimationEvent) => {
@@ -103,28 +112,22 @@ function fade(content: HTMLElement) {
     content.addEventListener("animationcancel", settle)
   }
   fadeName = fadeName === "a" ? "b" : "a"
+  content.dataset.routeEntry = motion
   content.dataset.routeEnter = fadeName
   fading = "route-enter-" + fadeName
 }
 
-let settledPrefetch: (href: string) => boolean = () => false
-/** The router reports whether the payload for a page has arrived and is still fresh. */
-export function registerSettledPrefetch(probe: (href: string) => boolean) {
-  settledPrefetch = probe
-}
-
-/** A press on a menu page whose payload has arrived: the page follows its opening screen within a frame or two,
- * so the fade starts with the press and the page swaps in under it. A press that has to wait shows its opening
- * screen at full strength. */
-export function fadeMenuPress(from: URL, to: URL) {
+/** Start on the press so the opening screen and the committed page share one animation clock. */
+export function enterMenu(from: URL, to: URL) {
   const content = document.getElementById("content")
-  if (
-    content &&
-    !interrupted &&
-    chooseRouteMotion(from, to, { kind: "menu" }, currentScreen()) === "fade" &&
-    settledPrefetch(to.href)
+  if (!content || interrupted) return
+  const motion = chooseRouteMotion(
+    from,
+    to,
+    { kind: "menu", origin: history.state?.lusterCoinOrigin },
+    currentScreen(),
   )
-    fade(content)
+  if (motion !== "none" && motion !== "open" && motion !== "back") enter(content, motion)
 }
 
 // Whether the latest action cut a motion short. Its page then shows at once, with no motion of its own. So does
@@ -148,15 +151,19 @@ export function stopRouteMotion() {
 export const cutShort = () => interrupted
 
 /** Records the motion for the page the router is about to commit at `path`. */
-export function planRouteMotion(path: string, motion: RouteMotion) {
-  planned = { path, motion }
+export function planRouteMotion(path: string, motion: RouteMotion, coinOrigin?: CoinOrigin) {
+  planned = { path, motion, coinOrigin }
 }
 
 /** Called in the layout effect of a page the router committed at `path`. */
 export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
-  if (content && plan?.path === path && plan.motion === "fade") fade(content)
+  if (!plan || plan.path !== path) return
+  if (plan.coinOrigin)
+    history.replaceState({ ...history.state, lusterCoinOrigin: plan.coinOrigin }, "")
+  const { motion } = plan
+  if (content && motion !== "none" && motion !== "open" && motion !== "back") enter(content, motion)
 }
 
 // Call after the router has resolved data. The callback commits DOM, focus and scroll together.

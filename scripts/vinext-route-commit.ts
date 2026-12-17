@@ -66,26 +66,6 @@ function navigationController(code: string) {
 }
 
 function browserEntry(code: string) {
-  // The router's own tests for a payload it would use without asking the server: a settled, fresh prefetch for the
-  // same request, or the fresh response of an earlier visit.
-  code +=
-    "\nregisterSettledPrefetch((href) => {" +
-    "\n\tif (!hasBrowserRouterState()) return false;" +
-    "\n\tconst url = new URL(href, window.location.origin);" +
-    "\n\tconst targetPathAndSearch = formatRscRequestPath(url);" +
-    '\n\tconst interceptionContext = getRequestState("navigate", url.pathname).interceptionContext;' +
-    "\n\tconst mountedSlotsHeader = getMountedSlotIdsHeader(getBrowserRouterState().elements);" +
-    "\n\tif (peekSettledPrefetchResponseForNavigation({" +
-    "\n\t\tadditionalRscUrls: []," +
-    "\n\t\tbypassNavigationCache: false," +
-    "\n\t\tinterceptionContext," +
-    "\n\t\tmountedSlotsHeader," +
-    '\n\t\tnavigationKind: "navigate",' +
-    "\n\t\ttargetPathAndSearch" +
-    "\n\t}) !== null) return true;" +
-    "\n\tconst visited = findVisitedResponseForFullPrefetch(visitedResponseCache, [targetPathAndSearch], interceptionContext, mountedSlotsHeader);" +
-    "\n\treturn (visited?.navigationFreshUntil ?? 0) > Date.now();" +
-    "\n});\n"
   code = replaceOnce(
     code,
     "function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false) {",
@@ -175,7 +155,7 @@ export function vinextRouteCommit(): Plugin {
       handler(code, id) {
         const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
         return (
-          `import { registerSettledPrefetch, sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
+          `import { sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
           adapt(code)
         )
       },

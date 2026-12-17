@@ -816,6 +816,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .btn-primary:hover::after { opacity: 0 }
 }
 
+#content[data-pending] + .draw-bar { display: none }
 #content[data-pending] > :not([data-route-skeleton]) { content-visibility: hidden; contain-intrinsic-size: none; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important }
 #content .sk { animation-delay: 300ms }
 .rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
@@ -835,10 +836,13 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @keyframes route-out { to { opacity: 0 } }
 @keyframes route-in { from { opacity: 0 } }
 /* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
-#content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
-#content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
-@keyframes route-enter-a { from { opacity: .4 } }
-@keyframes route-enter-b { from { opacity: .4 } }
+#content[data-route-entry^=tab-] { --entry-duration: 200ms; --entry-transform: translateX(var(--entry-offset)); --entry-opacity: .2; --entry-offset: 0px }
+#content[data-route-entry=tab-forward] { --entry-offset: 16px }
+#content[data-route-entry=tab-back] { --entry-offset: -16px }
+#content[data-route-enter=a] { animation: route-enter-a var(--entry-duration, 120ms) var(--ease-out) }
+#content[data-route-enter=b] { animation: route-enter-b var(--entry-duration, 120ms) var(--ease-out) }
+@keyframes route-enter-a { from { opacity: var(--entry-opacity, .4); transform: var(--entry-transform, none) } }
+@keyframes route-enter-b { from { opacity: var(--entry-opacity, .4); transform: var(--entry-transform, none) } }
 html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
 html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
 html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }

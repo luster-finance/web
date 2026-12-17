@@ -10,7 +10,7 @@ import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
 import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
-import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
+import { enterMenu, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
 export function SiteNavLink({
@@ -137,7 +137,7 @@ export function ShellControls() {
       }
       from ??= scrollY
       pressMenu(menu)
-      fadeMenuPress(new URL(location.href), to)
+      enterMenu(new URL(location.href), to)
       scrollTo(0, 0)
       go(target, from)
     }

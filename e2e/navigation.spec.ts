@@ -17,6 +17,17 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
   else await page.mouse.click(x + width / 2, y + height / 2)
 }
 
+// Read settled layout while the test still holds the RSC response. The first-frame checks below run during entry.
+const finishEntry = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getElementById("content")!
+        .getAnimations()
+        .map((animation) => animation.finished.then(() => {})),
+    ),
+  )
+
 // What the visitor sees: one current tab, one visible h1 and the first cards at the top of the window.
 const view = (page: Page) =>
   page.evaluate(() => {
@@ -82,6 +93,9 @@ for (const [from, to] of [
     })
     await press(page, to, isMobile)
     await expect(page.locator("html")).toHaveAttribute("data-next-frame", to)
+    const first = await view(page)
+    expect(first.h1).toEqual([h1[to]])
+    await finishEntry(page)
     const before = await view(page)
     expect(before.current).toEqual([to])
     expect(before.h1).toEqual([h1[to]])
@@ -111,7 +125,11 @@ const installLooks = (page: Page) =>
   page.evaluate(() => {
     const look = (element: Element): Look => {
       let opacity = 1
-      for (let node: Element | null = element; node; node = node.parentElement)
+      for (
+        let node: Element | null = element;
+        node && node.id !== "content";
+        node = node.parentElement
+      )
         opacity *= Number(getComputedStyle(node).opacity)
       const style = getComputedStyle(element)
       const { x, y, width, height } = element.getBoundingClientRect()
@@ -143,6 +161,18 @@ async function recordFirstFrame(page: Page, selector: string) {
 }
 const firstFrame = (page: Page) => page.evaluate(() => (window as unknown as Reader).firstFrame)
 
+// The control's own appearance and layout stay fixed inside the body. Its viewport x follows the one body entry.
+function expectFirstLook(first: Look[] | undefined, settled: Look[], direction: 1 | -1) {
+  expect(first).toHaveLength(settled.length)
+  for (const [i, look] of first!.entries()) {
+    const expected = settled[i]!
+    const offset = (look.box[0]! - expected.box[0]!) * direction
+    expect(offset).toBeGreaterThanOrEqual(0)
+    expect(offset).toBeLessThanOrEqual(16)
+    expect({ ...look, box: look.box.slice(1) }).toEqual({ ...expected, box: expected.box.slice(1) })
+  }
+}
+
 test("before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet", async ({
   page,
   isMobile,
@@ -158,6 +188,7 @@ test("before the warm-up, Gacha shows the settled Draw now button, which starts 
   await recordFirstFrame(page, button)
   await press(page, "/", isMobile)
   await expect.poll(() => firstFrame(page)).toBeDefined()
+  await finishEntry(page)
   const opening = await looks(page, button)
   expect(opening).toHaveLength(1)
   expect(await page.locator(button).getAttribute("aria-disabled")).toBe("true")
@@ -171,7 +202,7 @@ test("before the warm-up, Gacha shows the settled Draw now button, which starts 
   await expect(page.locator(button)).toBeEnabled()
   const settled = await looks(page, button)
   expect(settled).toEqual(opening)
-  expect(await firstFrame(page)).toEqual(settled)
+  expectFirstLook(await firstFrame(page), settled, -1)
   expect(settled[0]).toMatchObject({
     text: "Draw now",
     colors: ["rgb(22, 20, 15)", expect.any(String), expect.any(String)],
@@ -193,6 +224,7 @@ test("before the warm-up, Market's chips look as they do once the page settles",
   await recordFirstFrame(page, chips)
   await press(page, "/market", isMobile)
   await expect.poll(() => firstFrame(page)).toBeDefined()
+  await finishEntry(page)
   const opening = await looks(page, chips)
   expect(opening.map(({ text, pressed }) => [text, pressed])).toEqual([
     ["ALL COINS", "true"],
@@ -205,7 +237,7 @@ test("before the warm-up, Market's chips look as they do once the page settles",
   await expect(page.locator(chips).first()).not.toHaveAttribute("aria-disabled")
   const settled = await looks(page, chips)
   expect(settled).toEqual(opening)
-  expect(await firstFrame(page)).toEqual(settled)
+  expectFirstLook(await firstFrame(page), settled, 1)
 })
 
 // Every frame from the press until the page settles: what the wallet card and the coin list show.
@@ -248,6 +280,7 @@ test("before the warm-up, a signed-out Profile shows its sign-in notes from the 
   await installLooks(page)
   await press(page, "/profile", isMobile)
   await expect.poll(async () => (await profileFrames(page)).length).toBeGreaterThan(2)
+  await finishEntry(page)
   const opening = await looks(page, "#content #p-wallet, #content #p-coins")
   release()
   await expect(page).toHaveURL("/profile?lang=en")
@@ -290,6 +323,7 @@ test("before the warm-up, a signed-in Profile keeps card-shaped placeholders and
     const { x, y, width, height } = (await page.locator(selector).first().boundingBox())!
     return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
   }
+  await finishEntry(page)
   const placeholder = await box("[data-route-skeleton] #p-coins li")
   release()
   await expect(page).toHaveURL("/profile?lang=en")

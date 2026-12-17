@@ -42,6 +42,8 @@ export type Recorder = {
     starts: Start[]
     // A stable id for an animation, shared with the test's own page scripts.
     idOf: (animation: Animation) => number
+    markFrame?: (number: number) => void
+    removeMarker?: () => void
     busy: boolean
     arm: () => void
     stop: () => Frame[]
@@ -206,6 +208,7 @@ export function installRecorder() {
           ? ""
           : `${style.animationName} ${style.animationDuration} ${style.animationTimingFunction}`,
     })
+    motion.markFrame?.(motion.frames.length)
   }
   requestAnimationFrame(frame)
 }

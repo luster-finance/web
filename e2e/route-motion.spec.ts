@@ -2,6 +2,7 @@
 // Each test records every frame from the action until the motion is over and judges what those frames show.
 import { expect, test, type Page, type Response } from "@playwright/test"
 
+import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
 import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
 
 type MenuPath = "/" | "/market" | "/profile"
@@ -17,7 +18,7 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
 
 // A menu press can commit before WebKit advances the 600 ms entrance. Keep recording through
 // that entrance's own completion and the next frame, even when the runner paints infrequently.
-async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean) {
+async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean) {
   return record(
     page,
     async () => {
@@ -51,6 +52,20 @@ async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean) {
     },
     0,
   )
+}
+
+async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean) {
+  if (page.context().browser()?.browserType().name() !== "webkit")
+    return recordMenuAnimation(page, path, isMobile)
+  const stop = await captureMenuPaints(page)
+  let pictures: Buffer[] = []
+  const result = await recordMenuAnimation(page, path, isMobile).finally(async () => {
+    pictures = await stop()
+  })
+  return {
+    ...result,
+    unchangedPaint: await verifyTerminalPaint(page, result.frames, h1[path], pictures),
+  }
 }
 
 // Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
@@ -257,7 +272,7 @@ function expectCleanFrames(frames: Frame[], destination: string) {
 
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
 function expectFade(
-  { frames, fades }: { frames: Frame[]; fades: number[] },
+  { frames, fades, unchangedPaint }: { frames: Frame[]; fades: number[]; unchangedPaint?: Frame },
   destination: string,
   menu = false,
 ) {
@@ -288,7 +303,7 @@ function expectFade(
     expect(frame.snapshot).toBeNull()
     // Never below the strongest frame so far, within half an 8-bit step: WebKit's computed opacity wobbles by up
     // to 0.00024 near the end, while a second fade drops back toward 0.4.
-    if (index)
+    if (index && frame !== unchangedPaint)
       expect(
         frame.opacity,
         JSON.stringify(

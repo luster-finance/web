@@ -7,6 +7,7 @@ import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { Switcher } from "./i18n/switcher"
 import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
+import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
 import { routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
@@ -106,7 +107,7 @@ export async function Site({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <PageFrame ticket={ticketPrice()}>
+      <PageFrame ticket={ticketPrice()} drawBar={<DrawBar display={d} />}>
         {import.meta.env.MODE === "design-review" && (
           <a className="review-note" href="/design-review">
             Design review · Simulated · 状態一覧

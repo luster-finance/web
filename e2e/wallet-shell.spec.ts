@@ -232,7 +232,9 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await page.goto("/?lang=en")
   const documentStart = await page.evaluate(() => performance.timeOrigin)
   await navigate(page, "/market")
-  await page.locator(".market-catalog a.prize").first().click()
+  // Back restores Market only after the router has committed its history entry.
+  await expect(page).toHaveURL("/market?lang=en")
+  await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
   await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
   const coinPath = new URL(page.url()).pathname
   const mobile = page.locator("#menu-toggle")

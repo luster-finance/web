@@ -126,13 +126,19 @@ export function MarketPage({
           <p className="fine">{copy("Prize values are for demo purposes")}</p>
         </section>
       </div>
-      <div className="draw-bar" id="draw-bar" hidden>
-        <img src="/gacha/pack.webp" width="40" height="54" alt="" />
-        <b>{PACK_NAME}</b>
-        <button type="button" className="btn btn-primary" disabled>
-          {copy("Draw now")}
-        </button>
-      </div>
+    </div>
+  )
+}
+
+export function DrawBar({ display }: { display: Display }) {
+  const { copy } = labels(display)
+  return (
+    <div className="draw-bar" id="draw-bar" hidden>
+      <img src="/gacha/pack.webp" width="40" height="54" alt="" />
+      <b>{PACK_NAME}</b>
+      <button type="button" className="btn btn-primary" disabled>
+        {copy("Draw now")}
+      </button>
     </div>
   )
 }

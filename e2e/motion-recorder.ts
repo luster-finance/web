@@ -6,6 +6,7 @@ export type Frame = {
   t: number
   heads: string[]
   opening: boolean
+  filter: string
   opacity: number
   transform: string
   // While a transition shows its snapshots the page itself is hidden behind them.
@@ -18,6 +19,8 @@ export type Frame = {
   } | null
   header: number[]
   tabs: number[]
+  barOpacity: number
+  drawBar: number[]
   chrome: number
   photo: number | null
   // The body's own CSS animation as computed: name, duration and timing function.
@@ -39,6 +42,8 @@ export type Recorder = {
     starts: Start[]
     // A stable id for an animation, shared with the test's own page scripts.
     idOf: (animation: Animation) => number
+    markFrame?: (number: number) => void
+    removeMarker?: () => void
     busy: boolean
     arm: () => void
     stop: () => Frame[]
@@ -153,7 +158,12 @@ export function installRecorder() {
       })
     }
     count(content)
+    // Sample the animation clock and both body styles together, before measuring layout.
+    const running = content.getAnimations().find(({ playState }) => playState === "running")
+    const fadeTime = running ? Math.round(Number(running.currentTime)) : null
     const style = getComputedStyle(content)
+    const opacity = Number(style.opacity)
+    const filter = style.filter
     const photo = content.querySelector("#coin-page .coin-photo img")
     let chrome = 1
     for (
@@ -168,7 +178,7 @@ export function installRecorder() {
         .filter((head) => head.checkVisibility())
         .map((head) => head.textContent ?? ""),
       opening: !!content.querySelector("[data-route-skeleton]"),
-      opacity: Number(style.opacity),
+      opacity,
       transform: style.transform,
       snapshot: shown && {
         opacity: Number(pseudo("::view-transition-new(route-content)").opacity),
@@ -187,17 +197,18 @@ export function installRecorder() {
       },
       header: box(document.querySelector(".site-header .bar")),
       tabs: box(document.getElementById("main-navigation")),
+      barOpacity: Number(getComputedStyle(document.querySelector(".draw-bar-motion")!).opacity),
+      drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
       chrome,
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
-      fadeTime: (() => {
-        const running = content.getAnimations().find(({ playState }) => playState === "running")
-        return running ? Math.round(Number(running.currentTime)) : null
-      })(),
+      fadeTime,
+      filter,
       animation:
         style.animationName === "none"
           ? ""
           : `${style.animationName} ${style.animationDuration} ${style.animationTimingFunction}`,
     })
+    motion.markFrame?.(motion.frames.length)
   }
   requestAnimationFrame(frame)
 }

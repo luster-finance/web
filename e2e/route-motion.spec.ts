@@ -64,11 +64,87 @@ const whileMoving = (
       }),
     [action, at, first] as const,
   )
+type Click = { path: string; at: number; cut: boolean }
+// Presses menu tabs inside the page: the first at once, each next one when a motion is on screen, in the same task as
+// the one before, or after a delay.
+// Returns when each press landed and whether a motion was running then, so the test judges the gaps that happened.
+const pressInPage = (
+  page: Page,
+  steps: { press: MenuPath; after?: "motion" | "same" | number }[],
+) =>
+  page.evaluate(
+    (steps) =>
+      new Promise<Click[]>((resolve) => {
+        const clicks: Click[] = []
+        const running = () =>
+          document.documentElement.dataset.routeMotion !== undefined ||
+          document
+            .getElementById("content")!
+            .getAnimations()
+            .some(({ playState }) => playState === "running")
+        const run = (index: number) => {
+          const step = steps[index]
+          if (!step) return resolve(clicks)
+          const go = () => {
+            clicks.push({ path: step.press, at: performance.now(), cut: running() })
+            document
+              .querySelector<HTMLAnchorElement>(
+                `#main-navigation a[data-locale-path="${step.press}"]`,
+              )!
+              .click()
+            run(index + 1)
+          }
+          if (step.after === "same") go()
+          else if (step.after === "motion") {
+            const poll = () => (running() ? go() : requestAnimationFrame(poll))
+            requestAnimationFrame(poll)
+          } else if (step.after) setTimeout(go, step.after)
+          else go()
+        }
+        run(0)
+      }),
+    steps,
+  )
+// Docs/DESIGN.md: a press that cuts a motion short is still, and so is one within 200 ms of a still press.
+const stillPresses = (clicks: Click[]) =>
+  clicks.reduce<boolean[]>((still, click, index) => {
+    const previous = clicks[index - 1]
+    still.push(click.cut || (!!previous && still[index - 1]! && click.at - previous.at < 200))
+    return still
+  }, [])
+
+// The frames from where the final page took over to the end: at least a few, all of it showing that page.
+function finalFrames(frames: Frame[], head: string) {
+  const from = frames.map(({ heads }) => heads[0] !== head).lastIndexOf(true) + 1
+  const shown = frames.slice(from)
+  expect(shown.length, `frames of ${head}`).toBeGreaterThan(3)
+  expect(shown.at(-1)!.heads).toEqual([head])
+  return shown
+}
+
+// After a cut, an action on its own moves again: a coin opens with its motion and a menu press fades.
+async function expectMotionAgain(page: Page, isMobile: boolean) {
+  await page.waitForTimeout(300)
+  const card = page.locator(".market-catalog .prize").first()
+  const opened = await record(page, () => card.click())
+  await expect(page.locator("#coin-page")).toBeVisible()
+  if (narrow(page)) expectSlide(opened, 1)
+  else {
+    expect(opened.fades).toEqual([120])
+    expectFade(opened, opened.frames.at(-1)!.heads[0]!)
+  }
+  const menu = await record(page, () => press(page, "/market", isMobile))
+  await expect(page).toHaveURL("/market?lang=en")
+  expect(menu.fades).toEqual([120])
+  expectFade(menu, h1["/market"])
+}
+
 const narrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640
 
 // What every page change must keep: one page on screen in every frame, and the header and the tabs untouched.
 function expectCleanFrames(frames: Frame[], destination: string) {
-  expect(frames.length).toBeGreaterThan(5)
+  // Headless WebKit on Linux can paint as few as four frames in the recording.
+  expect(frames.length).toBeGreaterThan(2)
   for (const frame of frames) {
     expect(frame.heads, `frame at ${frame.t} ms shows exactly one page`).toHaveLength(1)
     if (frame.snapshot) {
@@ -87,15 +163,23 @@ function expectCleanFrames(frames: Frame[], destination: string) {
 }
 
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
-function expectFade(frames: Frame[], destination: string) {
+function expectFade({ frames, fades }: { frames: Frame[]; fades: number[] }, destination: string) {
+  // A new 120 ms fade started during the recording.
+  expect(fades).toContain(120)
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
-  expect(first.opacity).toBeLessThan(1)
-  const full = arrived.find((frame) => frame.opacity === 1)
-  expect(full, "reaches full opacity").toBeDefined()
-  // The fade lasts 120 ms (its declared duration is checked separately); headless WebKit spaces frames unevenly.
-  expect(full!.t - first.t).toBeLessThanOrEqual(400)
+  // Painted inside the fade, the page is not yet at full strength. Linux WebKit can paint its first frame after
+  // the 120 ms are over; the computed animation below still shows the fade ran.
+  if (first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
+  for (const frame of arrived)
+    if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
+  // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
+  expect(first.animation).toMatch(/^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/)
+  expect(
+    arrived.find((frame) => frame.opacity === 1),
+    "reaches full opacity",
+  ).toBeDefined()
   for (const [index, frame] of arrived.entries()) {
     expect(frame.transform).toBe("none")
     expect(frame.snapshot).toBeNull()
@@ -148,7 +232,7 @@ test.describe("menu presses", () => {
       expect(result.fades).toEqual([120])
       expectCleanFrames(result.frames, h1[to])
       // The page replaces its opening screen under the same fade.
-      expectFade(result.frames, h1[to])
+      expectFade(result, h1[to])
       expect(result.frames.at(-1)!.opening).toBe(false)
     }
   })
@@ -167,7 +251,7 @@ test.describe("menu presses", () => {
       const result = await record(page, () => press(page, to, isMobile))
       await expect(page).toHaveURL(to + "?lang=en")
       expect(result.fades).toEqual([120])
-      expectFade(result.frames, h1[to])
+      expectFade(result, h1[to])
       // Idle time after the commit, where the menu is warmed again.
       await page.waitForTimeout(500)
     }
@@ -203,53 +287,76 @@ test.describe("menu presses", () => {
     expect(result.fades).toEqual([])
   })
 
-  test("a press during a fade shows its page at full strength at once, and the next press fades", async ({
+  test("a press during a fade shows its page at full strength at once, and the next action moves", async ({
     page,
     isMobile,
   }) => {
     await open(page, "/?lang=en")
+    let clicks: Click[] = []
     const cut = await record(page, async () => {
-      await press(page, "/market", isMobile)
-      await whileMoving(page, { press: "/profile" }, "/market")
+      clicks = await pressInPage(page, [
+        { press: "/profile" },
+        { press: "/market", after: "motion" },
+      ])
+      await page.waitForURL("**/market?lang=en")
     })
-    await expect(page).toHaveURL("/profile?lang=en")
+    expect(clicks.map(({ cut }) => cut)).toEqual([false, true])
     expect(cut.transitions).toBe(0)
     expect(cut.fades).toEqual([120])
     for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
-    expectStill(cut.frames.filter((frame) => frame.heads[0] === h1["/profile"]))
-    const next = await record(page, () => press(page, "/", isMobile))
-    await expect(page).toHaveURL("/?lang=en")
-    expect(next.fades).toEqual([120])
-    expectFade(next.frames, h1["/"])
+    expectStill(finalFrames(cut.frames, h1["/market"]))
+    await expectMotionAgain(page, isMobile)
   })
 
-  test("a burst after a cut stays still to its end, and the next press on its own fades", async ({
+  test("a burst after a cut stays still to its end, and the next action moves", async ({
     page,
     isMobile,
   }) => {
     await open(page, "/profile?lang=en")
+    let clicks: Click[] = []
     const burst = await record(page, async () => {
-      await press(page, "/", isMobile)
-      await whileMoving(page, { press: "/market" })
-      await page.waitForTimeout(50)
-      await press(page, "/profile", isMobile)
-      await page.waitForTimeout(50)
-      await press(page, "/market", isMobile)
+      // The cut, then two more presses in the same task: every gap is far under 200 ms on any runner.
+      clicks = await pressInPage(page, [
+        { press: "/" },
+        { press: "/market", after: "motion" },
+        { press: "/profile", after: "same" },
+        { press: "/market", after: "same" },
+      ])
+      await page.waitForURL("**/market?lang=en")
     })
-    await expect(page).toHaveURL("/market?lang=en")
+    expect(clicks.map(({ cut }) => cut)).toEqual([false, true, false, false])
+    for (const [index, click] of clicks.slice(2).entries())
+      expect(click.at - clicks[index + 1]!.at).toBeLessThan(200)
     expect(burst.fades).toEqual([120])
     for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
-    const last = burst.frames.findIndex(
-      (frame, index) =>
-        index > 0 &&
-        frame.heads[0] === h1["/market"] &&
-        burst.frames.slice(index).every(({ heads }) => heads[0] === h1["/market"]),
-    )
-    expectStill(burst.frames.slice(last))
-    await page.waitForTimeout(300)
-    const next = await record(page, () => press(page, "/", isMobile))
-    expect(next.fades).toEqual([120])
-    expectFade(next.frames, h1["/"])
+    expectStill(finalFrames(burst.frames, h1["/market"]))
+    await expectMotionAgain(page, isMobile)
+  })
+
+  test("presses 50 ms apart after a cut stay still while the gaps stay under 200 ms", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/profile?lang=en")
+    let clicks: Click[] = []
+    const burst = await record(page, async () => {
+      clicks = await pressInPage(page, [
+        { press: "/" },
+        { press: "/market", after: "motion" },
+        { press: "/profile", after: 50 },
+        { press: "/market", after: 50 },
+      ])
+      await page.waitForURL("**/market?lang=en")
+    })
+    const gaps = clicks.slice(1).map((click, index) => Math.round(click.at - clicks[index]!.at))
+    test.info().annotations.push({ type: "press gaps (ms)", description: gaps.join(", ") })
+    expect(clicks[1]!.cut).toBe(true)
+    for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
+    const shown = finalFrames(burst.frames, h1["/market"])
+    // A runner that stalls past 200 ms between presses makes the last one an action on its own, which fades.
+    if (stillPresses(clicks).at(-1)) expectStill(shown)
+    else expectFade({ frames: shown, fades: burst.fades }, h1["/market"])
+    await expectMotionAgain(page, isMobile)
   })
 
   test("the last of rapid presses wins", async ({ page, isMobile }) => {
@@ -289,27 +396,27 @@ for (const from of ["/", "/market"] as const)
       if (narrow(page)) expectSlide(opened, 1)
       else {
         expect(opened.transitions).toBe(0)
-        expectFade(opened.frames, coinHead)
+        expectFade(opened, coinHead)
       }
 
       const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
       await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
       expectCleanFrames(back.frames, listHead)
       if (narrow(page)) expectSlide(back, -1)
-      else expectFade(back.frames, listHead)
+      else expectFade(back, listHead)
       expect(Math.round(await page.evaluate(() => scrollY))).toBe(scroll)
 
       const forward = await record(page, () => page.goForward({ waitUntil: "commit" }))
       await expect(page).toHaveURL(coin)
       expectCleanFrames(forward.frames, coinHead)
       if (narrow(page)) expectSlide(forward, 1)
-      else expectFade(forward.frames, coinHead)
+      else expectFade(forward, coinHead)
 
       const link = await record(page, () => page.locator("#content .back-link").click())
       await expect(page).toHaveURL(/\/market\?lang=en$/)
       expectCleanFrames(link.frames, h1["/market"])
       if (narrow(page)) expectSlide(link, -1)
-      else expectFade(link.frames, h1["/market"])
+      else expectFade(link, h1["/market"])
     })
   })
 
@@ -348,7 +455,7 @@ test("a coin pressed on a menu page's opening screen moves as a coin, not as the
   else {
     expect(result.transitions).toBe(0)
     expect(result.fades).toEqual([120])
-    expectFade(result.frames, coinHead)
+    expectFade(result, coinHead)
   }
 })
 
@@ -361,7 +468,7 @@ test("a press from a coin to a menu page fades like any menu press", async ({ pa
   await expect(page).toHaveURL("/profile?lang=en")
   expect(result.transitions).toBe(0)
   expectCleanFrames(result.frames, h1["/profile"])
-  expectFade(result.frames, h1["/profile"])
+  expectFade(result, h1["/profile"])
   expect(result.fades).toEqual([120])
 })
 
@@ -440,7 +547,7 @@ for (const native of [false, true])
     const again = await record(page, () => page.locator("#content .back-link").click())
     await expect(page).toHaveURL(/\/market\?lang=en$/)
     if (narrow(page)) expectSlide(again, -1)
-    else expectFade(again.frames, h1["/market"])
+    else expectFade(again, h1["/market"])
   })
 
 test("Back during a coin's motion after a language change still shows the list at once", async ({

@@ -20,6 +20,10 @@ export type Frame = {
   tabs: number[]
   chrome: number
   photo: number | null
+  // The body's own CSS animation as computed: name, duration and timing function.
+  animation: string
+  // How far the body's running fade is, in ms, or null when none runs.
+  fadeTime: number | null
 }
 export type Recorder = {
   motion: {
@@ -146,6 +150,14 @@ export function installRecorder() {
       tabs: box(document.getElementById("main-navigation")),
       chrome,
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
+      fadeTime: (() => {
+        const running = content.getAnimations().find(({ playState }) => playState === "running")
+        return running ? Math.round(Number(running.currentTime)) : null
+      })(),
+      animation:
+        style.animationName === "none"
+          ? ""
+          : `${style.animationName} ${style.animationDuration} ${style.animationTimingFunction}`,
     })
   }
   requestAnimationFrame(frame)

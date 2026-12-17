@@ -156,7 +156,12 @@ export function installRecorder() {
       })
     }
     count(content)
+    // Sample the animation clock and both body styles together, before measuring layout.
+    const running = content.getAnimations().find(({ playState }) => playState === "running")
+    const fadeTime = running ? Math.round(Number(running.currentTime)) : null
     const style = getComputedStyle(content)
+    const opacity = Number(style.opacity)
+    const filter = style.filter
     const photo = content.querySelector("#coin-page .coin-photo img")
     let chrome = 1
     for (
@@ -171,7 +176,7 @@ export function installRecorder() {
         .filter((head) => head.checkVisibility())
         .map((head) => head.textContent ?? ""),
       opening: !!content.querySelector("[data-route-skeleton]"),
-      opacity: Number(style.opacity),
+      opacity,
       transform: style.transform,
       snapshot: shown && {
         opacity: Number(pseudo("::view-transition-new(route-content)").opacity),
@@ -194,11 +199,8 @@ export function installRecorder() {
       drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
       chrome,
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
-      fadeTime: (() => {
-        const running = content.getAnimations().find(({ playState }) => playState === "running")
-        return running ? Math.round(Number(running.currentTime)) : null
-      })(),
-      filter: style.filter,
+      fadeTime,
+      filter,
       animation:
         style.animationName === "none"
           ? ""

@@ -291,7 +291,15 @@ function expectFade(
     if (index)
       expect(
         frame.opacity,
-        JSON.stringify(arrived.map((f) => [f.t, f.opacity, f.opening])),
+        JSON.stringify(
+          arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
+            t,
+            opacity,
+            filter,
+            fadeTime,
+            opening,
+          })),
+        ),
       ).toBeGreaterThanOrEqual(
         Math.max(...arrived.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
       )

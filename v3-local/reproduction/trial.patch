@@ -1,0 +1,181 @@
+--- /dev/null
++++ b/src/menu-display.ts
+@@ -0,0 +1,72 @@
++type Bounds = {left:number;top:number;right:number;bottom:number}
++const intersect=(a:Bounds,b:Bounds)=>({left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)})
++const px=(n:number)=>n+'px'
++const oldFrames=[{opacity:1,filter:"blur(0px)"},{opacity:0,filter:"blur(4px)"}]
++const newFrames=[{opacity:0,filter:"blur(4px)"},{opacity:1,filter:"blur(0px)"}]
++let running:{layer:HTMLElement;old:Animation;body:HTMLElement;entry?:Animation;hold:number;start:number}|undefined
++function paint(source:Element,parent:HTMLElement,origin:Bounds,clip:Bounds) {
++  const rect=source.getBoundingClientRect(), visible=intersect(rect,clip)
++  if(visible.right<=visible.left||visible.bottom<=visible.top)return
++  const css=getComputedStyle(source)
++  if(css.visibility==="hidden"||css.display==="none"||css.opacity==="0")return
++  const node=document.createElement("div"),style=node.style
++  // Only read source nodes. The visual copy has no IDs, control semantics or handlers.
++  Object.assign(style,{position:"absolute",margin:"0",boxSizing:"border-box",pointerEvents:"none",left:px(rect.x-origin.left),top:px(rect.y-origin.top),width:px(rect.width),height:px(rect.height),backgroundColor:css.backgroundColor,borderRadius:css.borderRadius,border:css.border,boxShadow:css.boxShadow,opacity:css.opacity,overflow:css.overflow,filter:css.filter})
++  if(css.backgroundImage.includes('gradient(')&&!css.backgroundImage.includes('url('))style.backgroundImage=css.backgroundImage
++  parent.append(node)
++  const inner={left:rect.left+parseFloat(css.borderLeftWidth),top:rect.top+parseFloat(css.borderTopWidth),right:rect.right,bottom:rect.bottom}
++  if(source instanceof HTMLImageElement||source instanceof HTMLVideoElement||source instanceof HTMLCanvasElement||source instanceof HTMLIFrameElement){
++    const url=source instanceof HTMLImageElement&&source.complete&&source.naturalWidth?source.currentSrc:source instanceof HTMLVideoElement&&source.poster&&document.images.length&&Array.from(document.images).some(i=>i.complete&&i.naturalWidth&&i.currentSrc===source.poster)?source.poster:null
++    let backing=source.parentElement
++    while(backing){const color=getComputedStyle(backing).backgroundColor;if(color!=="rgba(0, 0, 0, 0)"&&color!=="transparent"){node.style.backgroundColor=color;break}backing=backing.parentElement}
++    if(url){const image=new Image();image.alt="";image.src=url;if(image.complete&&image.naturalWidth){Object.assign(image.style,{width:"100%",height:"100%",objectFit:css.objectFit,objectPosition:css.objectPosition,maxWidth:"none",display:"block"});node.style.backgroundColor=css.backgroundColor;node.append(image)}}
++    return
++  }
++  if(source instanceof SVGSVGElement) {
++    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg")
++    for(const k of ["viewBox","fill","stroke","stroke-width","stroke-linecap","stroke-linejoin"])if(source.hasAttribute(k))svg.setAttribute(k,source.getAttribute(k)!)
++    svg.setAttribute("width","100%");svg.setAttribute("height","100%");svg.style.color=css.color
++    for(const shape of source.querySelectorAll("path,circle,line,rect")){const d=document.createElementNS(svg.namespaceURI,shape.localName);for(const k of ["d","x","y","width","height","cx","cy","r","x1","x2","y1","y2"])if(shape.hasAttribute(k))d.setAttribute(k,shape.getAttribute(k)!);const paint=getComputedStyle(shape);for(const k of ["stroke","stroke-width","stroke-linecap","stroke-linejoin","fill"])d.setAttribute(k,paint.getPropertyValue(k));svg.append(d)}
++    node.append(svg);return
++  }
++  const childClip=css.overflow==="visible"?clip:visible
++  for(const child of source.childNodes) {
++    if(source instanceof HTMLDetailsElement&&!source.open&&child!==source.querySelector(":scope > summary"))continue
++    if(child instanceof Element){paint(child,node,inner,childClip);continue}
++    if(!(child instanceof Text)||!child.textContent?.trim())continue
++    const range=new Range();range.selectNodeContents(child);const boxes=range.getClientRects()
++    if(!boxes.length)continue
++    const text=document.createElement("span"),br=boxes[0]!
++    Object.assign(text.style,{position:"absolute",left:px(br.x-inner.left),top:px(br.y-inner.top),width:px(boxes.length===1?br.width+.5:rect.width),lineHeight:px(boxes.length===1?br.height:parseFloat(css.lineHeight)||br.height),fontFamily:css.fontFamily,fontSize:css.fontSize,fontWeight:css.fontWeight,fontStyle:css.fontStyle,letterSpacing:css.letterSpacing,textTransform:css.textTransform,textDecoration:css.textDecoration,color:css.color,whiteSpace:boxes.length===1?"pre":"normal"})
++    text.textContent=child.textContent;node.append(text)
++  }
++}
++export function stopMenuDisplay(){
++  const s=running;if(!s)return false
++  clearTimeout(s.hold);s.old.cancel();s.entry?.cancel();s.layer.remove();s.body.style.removeProperty("opacity");running=undefined
++  return true
++}
++export function beginMenuDisplay(){
++  stopMenuDisplay()
++  const body=document.getElementById("content");if(!body)return
++  const header=document.querySelector(".site-header")!,nav=document.getElementById("main-navigation")!
++  const top=Math.max(0,header.getBoundingClientRect().bottom),bar=document.getElementById("draw-bar")
++  const bottom=matchMedia("(max-width:639px)").matches?Math.min(nav.getBoundingClientRect().top,bar&&!bar.hidden?bar.getBoundingClientRect().top:innerHeight):innerHeight
++  const clip={left:0,top,right:innerWidth,bottom}
++  const layer=document.createElement("div");layer.dataset.menuGhost="";layer.inert=true;layer.setAttribute("aria-hidden","true")
++  Object.assign(layer.style,{position:"fixed",top:px(top),left:"0",right:"0",height:px(Math.max(0,bottom-top)),pointerEvents:"none",zIndex:"25",overflow:"hidden",backgroundColor:getComputedStyle(document.body).backgroundColor})
++  for(const child of body.children)paint(child,layer,clip,clip)
++  document.body.append(layer);body.style.opacity="0"
++  const old=layer.animate(oldFrames,{duration:400,easing:"cubic-bezier(.6,0,.8,1)",fill:"both"})
++  const s={layer,old,body,hold:0,start:performance.now()} as NonNullable<typeof running>;running=s
++  s.hold=window.setTimeout(()=>{if(running===s&&!s.entry){old.pause();old.currentTime=200}},200)
++  old.onfinish=()=>{if(running===s)layer.remove()}
++}
++export function showMenuDestination(){
++  const s=running;if(!s||s.entry)return
++  clearTimeout(s.hold)
++  const elapsed=Number(s.old.currentTime??0)
++  if(s.old.playState==="paused"){s.old.currentTime=200;s.old.play()}
++  s.entry=s.body.animate(newFrames,{duration:600,delay:Math.max(0,200-elapsed),easing:"ease",fill:"both"})
++  s.entry.onfinish=()=>{if(running===s)stopMenuDisplay()}
++}
+--- a/src/live-controls.tsx
++++ b/src/live-controls.tsx
+@@ -154,8 +154,9 @@
+         currentScreen(),
+       )
+       if (!cutShort() && motion === "menu") {
+-        captureMenu(() => flushSync(() => pressMenu(menu)))
+-        pressMenu(menu, false)
++        captureMenu()
++        pressMenu(menu)
++        scrollTo(0, 0)
+         go(target, from)
+       } else {
+         pressMenu(menu)
+--- a/src/route-motion.ts
++++ b/src/route-motion.ts
+@@ -1,3 +1,4 @@
++import { beginMenuDisplay, showMenuDestination, stopMenuDisplay } from "./menu-display"
+ export const routeMotionCSS = "@view-transition { navigation: auto }"
+ 
+ function skipIfIneligible(from: URL, to: URL) {
+@@ -105,37 +106,10 @@
+   fading = "route-enter-" + fadeName
+ }
+ 
+-type Commit = () => void | Promise<void>
+-let capture: { publish?: () => void; updated: Promise<void> } | undefined
+-
+-// Start capturing on the press. The router prepares its ordinary commit in parallel.
+-export function captureMenu(open: () => void) {
+-  const pending: NonNullable<typeof capture> = { updated: Promise.resolve() }
+-  capture = pending
+-  pending.updated = runRouteTransition("menu", () => {
+-    if (capture !== pending) return
+-    capture = undefined
+-    scrollTo(0, 0)
+-    if (pending.publish) pending.publish()
+-    else open()
+-  })
++export function captureMenu() { beginMenuDisplay() }
++export function scheduleMenuCommit() {
++  return (commit: () => void | Promise<void>) => commit()
+ }
+-
+-// If data is ready during capture, publish it synchronously in the update callback.
+-// After that boundary the router replaces the opening screen in its normal commit.
+-export function scheduleMenuCommit() {
+-  const pending = capture
+-  if (!pending) return null
+-  return async (commit: Commit) => {
+-    let completion = Promise.resolve()
+-    pending.publish = () => {
+-      completion = Promise.resolve(commit())
+-    }
+-    await pending.updated
+-    await completion
+-  }
+-}
+-
+ // Whether the latest action cut a motion short. Its page then shows at once, with no motion of its own. So does
+ // every action that follows a still one within the 200 ms interruption window: a burst of presses stays still to its
+ // end, and the next action on its own moves as usual.
+@@ -145,13 +119,13 @@
+ /** Cuts the running motion short, so the next page shows at once. */
+ export function stopRouteMotion() {
+   const now = performance.now()
+-  interrupted = !!active || fading !== null || now - stillAt < 200
++  const display = stopMenuDisplay()
++  interrupted = display || !!active || fading !== null || now - stillAt < 200
+   if (interrupted) stillAt = now
+   // An ended detail fade still has its CSS name. Uncovering that rule after
+   // WebKit's live menu animation would start the detail fade a second time.
+   document.getElementById("content")?.removeAttribute("data-route-enter")
+   fading = null
+-  capture = undefined
+   if (active) {
+     active.skipTransition()
+     delete document.documentElement.dataset.menuIncoming
+@@ -169,6 +143,7 @@
+ 
+ /** Called in the layout effect of a page the router committed at `path`. */
+ export function routeArrived(path: string | null, content: HTMLElement | null) {
++  showMenuDestination()
+   const plan = planned
+   planned = null
+   if (!plan || plan.path !== path) return
+@@ -180,6 +155,7 @@
+   motion: "open" | "back" | "menu",
+   commit: () => void | Promise<void>,
+ ): Promise<void> {
++  if (motion === "menu") { beginMenuDisplay(); await commit(); return }
+   const attempt = ++latest
+   if (active || !document.startViewTransition) {
+     // A move during a slide shows its page at once.
+@@ -192,11 +168,6 @@
+   let completion = Promise.resolve()
+   const transition = document.startViewTransition(() => {
+     if (attempt !== latest) return
+-    if (motion === "menu") {
+-      if (!interrupted) root.dataset.menuIncoming = ""
+-      completion = Promise.resolve(commit())
+-      return
+-    }
+     return commit()
+   })
+   active = transition

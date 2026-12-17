@@ -1,0 +1,8603 @@
+[
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.255",
+        "ts": 201272.434073,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "id": "73018.256",
+        "ts": 201272.434122,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.257",
+        "ts": 201272.434141,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "id": "73018.316",
+        "ts": 201272.488828,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "id": "73018.326",
+        "ts": 201272.547499,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": -3,
+    "path": "/market",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      22.19189453125,
+      27.1044921875,
+      36.68603515625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503061106,
+    "syncClick": 12.900000005960464,
+    "pixelFrames": [
+      [
+        -121.704,
+        0,
+        0,
+        0
+      ],
+      [
+        -105.038,
+        0,
+        0,
+        0
+      ],
+      [
+        94.955,
+        0,
+        0,
+        0
+      ],
+      [
+        128.288,
+        1,
+        1,
+        1
+      ],
+      [
+        144.954,
+        16,
+        16,
+        16
+      ],
+      [
+        161.619,
+        22,
+        22,
+        21
+      ],
+      [
+        178.286,
+        29,
+        29,
+        28
+      ],
+      [
+        194.952,
+        38,
+        37,
+        36
+      ],
+      [
+        211.618,
+        47,
+        47,
+        46
+      ],
+      [
+        228.284,
+        58,
+        57,
+        56
+      ],
+      [
+        244.95,
+        69,
+        69,
+        67
+      ],
+      [
+        261.616,
+        82,
+        81,
+        79
+      ],
+      [
+        278.282,
+        94,
+        93,
+        91
+      ],
+      [
+        294.948,
+        106,
+        106,
+        103
+      ],
+      [
+        311.614,
+        117,
+        116,
+        113
+      ],
+      [
+        328.279,
+        126,
+        126,
+        122
+      ],
+      [
+        344.946,
+        133.33,
+        132,
+        128
+      ],
+      [
+        361.612,
+        138.67,
+        136.67,
+        132.67
+      ],
+      [
+        378.279,
+        139,
+        137,
+        133
+      ],
+      [
+        394.945,
+        139,
+        136,
+        131
+      ],
+      [
+        411.611,
+        134,
+        132,
+        127
+      ],
+      [
+        428.277,
+        127,
+        126,
+        120
+      ],
+      [
+        444.943,
+        117,
+        115,
+        110
+      ],
+      [
+        461.609,
+        107,
+        105,
+        100
+      ],
+      [
+        478.274,
+        97,
+        95,
+        89
+      ],
+      [
+        494.94,
+        88,
+        87,
+        81
+      ],
+      [
+        511.607,
+        81,
+        78,
+        74
+      ],
+      [
+        528.273,
+        73,
+        70,
+        65
+      ],
+      [
+        544.94,
+        66,
+        65,
+        60
+      ],
+      [
+        561.606,
+        60,
+        58,
+        53
+      ],
+      [
+        578.272,
+        55,
+        53,
+        47
+      ],
+      [
+        594.937,
+        51,
+        49,
+        44
+      ],
+      [
+        611.604,
+        46,
+        44,
+        39
+      ],
+      [
+        628.27,
+        42,
+        41,
+        35
+      ],
+      [
+        644.936,
+        39,
+        37,
+        32
+      ],
+      [
+        661.603,
+        35,
+        33,
+        29
+      ],
+      [
+        678.268,
+        33,
+        30,
+        26
+      ],
+      [
+        694.934,
+        32,
+        30,
+        24
+      ],
+      [
+        711.6,
+        29,
+        27,
+        21
+      ],
+      [
+        728.266,
+        27,
+        25,
+        20
+      ],
+      [
+        744.932,
+        26,
+        24,
+        19
+      ],
+      [
+        761.599,
+        24,
+        22,
+        17
+      ],
+      [
+        778.264,
+        23,
+        21,
+        16
+      ],
+      [
+        794.931,
+        22,
+        20,
+        15
+      ],
+      [
+        811.596,
+        22,
+        20,
+        15
+      ],
+      [
+        828.263,
+        22,
+        20,
+        15
+      ],
+      [
+        844.929,
+        22,
+        20,
+        15
+      ],
+      [
+        861.596,
+        22,
+        20,
+        15
+      ]
+    ],
+    "probe": {
+      "x": 43,
+      "y": 307
+    },
+    "actualPixel": 128.288,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/market",
+      "h": "Market",
+      "focus": "content",
+      "selected": "/market",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/rider-320.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "id": "72992.257",
+        "ts": 201273.912578,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 520
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "id": "72992.258",
+        "ts": 201273.912954,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "id": "72992.268",
+        "ts": 201273.91299,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "id": "72992.278",
+        "ts": 201274.154409,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": -3,
+    "path": "/market",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      22.19189453125,
+      27.1044921875,
+      36.68603515625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503062516.2,
+    "syncClick": 5.4000000059604645,
+    "pixelFrames": [
+      [
+        -105.411,
+        246,
+        244,
+        238
+      ],
+      [
+        77.915,
+        0,
+        0,
+        0
+      ],
+      [
+        94.582,
+        0,
+        0,
+        0
+      ],
+      [
+        161.246,
+        0,
+        0,
+        0
+      ],
+      [
+        177.912,
+        1,
+        1,
+        1
+      ],
+      [
+        194.578,
+        2,
+        2,
+        2
+      ],
+      [
+        211.245,
+        4,
+        4,
+        4
+      ],
+      [
+        227.911,
+        7,
+        7,
+        7
+      ],
+      [
+        244.577,
+        12,
+        11,
+        11
+      ],
+      [
+        261.243,
+        16,
+        16,
+        16
+      ],
+      [
+        277.909,
+        22,
+        22,
+        21
+      ],
+      [
+        294.575,
+        29,
+        29,
+        28
+      ],
+      [
+        311.241,
+        38,
+        37,
+        36
+      ],
+      [
+        327.908,
+        47,
+        47,
+        46
+      ],
+      [
+        344.573,
+        58,
+        57,
+        56
+      ],
+      [
+        361.239,
+        69,
+        69,
+        67
+      ],
+      [
+        394.572,
+        82,
+        81,
+        79
+      ],
+      [
+        411.237,
+        94,
+        94,
+        91
+      ],
+      [
+        427.904,
+        107,
+        106,
+        103
+      ],
+      [
+        444.569,
+        118,
+        117,
+        113
+      ],
+      [
+        461.236,
+        128,
+        126,
+        123
+      ],
+      [
+        477.902,
+        134.33,
+        134,
+        129
+      ],
+      [
+        494.569,
+        139,
+        137.67,
+        132.67
+      ],
+      [
+        511.234,
+        141,
+        138,
+        134
+      ],
+      [
+        527.9,
+        139,
+        137,
+        132
+      ],
+      [
+        544.566,
+        134,
+        133,
+        128
+      ],
+      [
+        561.233,
+        127,
+        125,
+        119
+      ],
+      [
+        577.898,
+        117,
+        115,
+        110
+      ],
+      [
+        594.564,
+        107,
+        105,
+        100
+      ],
+      [
+        611.231,
+        97,
+        95,
+        89
+      ],
+      [
+        627.897,
+        88,
+        87,
+        81
+      ],
+      [
+        644.563,
+        81,
+        78,
+        74
+      ],
+      [
+        661.229,
+        73,
+        70,
+        65
+      ],
+      [
+        677.895,
+        66,
+        65,
+        60
+      ],
+      [
+        694.561,
+        60,
+        58,
+        53
+      ],
+      [
+        711.227,
+        55,
+        53,
+        47
+      ],
+      [
+        727.893,
+        51,
+        49,
+        44
+      ],
+      [
+        744.56,
+        46,
+        44,
+        39
+      ],
+      [
+        761.226,
+        42,
+        41,
+        35
+      ],
+      [
+        777.892,
+        39,
+        37,
+        32
+      ],
+      [
+        794.558,
+        35,
+        33,
+        29
+      ],
+      [
+        811.224,
+        33,
+        30,
+        26
+      ],
+      [
+        827.889,
+        32,
+        30,
+        24
+      ],
+      [
+        844.556,
+        29,
+        27,
+        21
+      ],
+      [
+        861.223,
+        27,
+        25,
+        20
+      ],
+      [
+        877.888,
+        26,
+        24,
+        19
+      ],
+      [
+        894.555,
+        24,
+        22,
+        17
+      ],
+      [
+        911.221,
+        23,
+        21,
+        16
+      ],
+      [
+        927.886,
+        22,
+        20,
+        15
+      ],
+      [
+        944.553,
+        22,
+        20,
+        15
+      ],
+      [
+        961.219,
+        22,
+        20,
+        15
+      ],
+      [
+        977.884,
+        22,
+        20,
+        15
+      ],
+      [
+        994.551,
+        22,
+        20,
+        15
+      ]
+    ],
+    "probe": {
+      "x": 43,
+      "y": 307
+    },
+    "actualPixel": 177.912,
+    "preBlack": false,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/market",
+      "h": "Market",
+      "focus": "content",
+      "selected": "/market",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [],
+    "resources": [],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": -2,
+    "path": "/profile",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      22.19189453125,
+      27.1044921875,
+      36.68603515625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503063846.7,
+    "syncClick": 16.900000005960464,
+    "pixelFrames": [
+      [
+        -69.99,
+        122.78,
+        120.67,
+        115.33
+      ],
+      [
+        -52.627,
+        0,
+        0,
+        0
+      ],
+      [
+        47.371,
+        0,
+        0,
+        0
+      ],
+      [
+        97.369,
+        0,
+        0,
+        0
+      ],
+      [
+        114.036,
+        1,
+        1,
+        1
+      ],
+      [
+        130.701,
+        2,
+        2,
+        2
+      ],
+      [
+        147.368,
+        4,
+        4,
+        4
+      ],
+      [
+        164.033,
+        7,
+        7,
+        7
+      ],
+      [
+        180.7,
+        12,
+        11,
+        11
+      ],
+      [
+        197.366,
+        16,
+        16,
+        16
+      ],
+      [
+        214.031,
+        22,
+        22,
+        21
+      ],
+      [
+        230.698,
+        29,
+        29,
+        28
+      ],
+      [
+        247.364,
+        38,
+        37,
+        36
+      ],
+      [
+        264.03,
+        47,
+        47,
+        46
+      ],
+      [
+        280.696,
+        58,
+        57,
+        56
+      ],
+      [
+        297.363,
+        69,
+        69,
+        67
+      ],
+      [
+        314.028,
+        83,
+        82,
+        80
+      ],
+      [
+        330.693,
+        96,
+        96,
+        93
+      ],
+      [
+        347.361,
+        111.44,
+        110.44,
+        107.44
+      ],
+      [
+        364.027,
+        125.44,
+        124.44,
+        121.89
+      ],
+      [
+        380.693,
+        142.44,
+        140.44,
+        137.44
+      ],
+      [
+        397.358,
+        157.33,
+        156.33,
+        151
+      ],
+      [
+        414.025,
+        172.78,
+        171.89,
+        167
+      ],
+      [
+        430.692,
+        187.22,
+        185.11,
+        180
+      ],
+      [
+        447.357,
+        199.11,
+        197,
+        192
+      ],
+      [
+        464.024,
+        207.11,
+        205.89,
+        199.89
+      ],
+      [
+        480.69,
+        213.11,
+        211.11,
+        205.33
+      ],
+      [
+        497.355,
+        214.56,
+        212.56,
+        206.89
+      ],
+      [
+        514.021,
+        211.78,
+        209.89,
+        204
+      ],
+      [
+        530.688,
+        209.44,
+        207.78,
+        201.78
+      ],
+      [
+        547.354,
+        207.78,
+        205.67,
+        199.67
+      ],
+      [
+        564.02,
+        206,
+        203.89,
+        198
+      ],
+      [
+        580.686,
+        203.78,
+        202,
+        196
+      ],
+      [
+        597.352,
+        196.33,
+        194.33,
+        188.44
+      ],
+      [
+        614.018,
+        194.56,
+        192.89,
+        186.89
+      ],
+      [
+        630.685,
+        193.33,
+        191.44,
+        185.56
+      ],
+      [
+        647.35,
+        192.11,
+        190,
+        184.33
+      ],
+      [
+        664.016,
+        191.11,
+        189.11,
+        183.11
+      ],
+      [
+        680.682,
+        189.89,
+        188,
+        182.33
+      ],
+      [
+        697.349,
+        188.89,
+        186.89,
+        181.22
+      ],
+      [
+        714.015,
+        187.78,
+        186.11,
+        180.33
+      ],
+      [
+        730.681,
+        187.33,
+        185.22,
+        179.33
+      ],
+      [
+        747.347,
+        186.89,
+        184.89,
+        178.89
+      ],
+      [
+        764.013,
+        186,
+        184.11,
+        178.33
+      ],
+      [
+        780.679,
+        185.44,
+        183.56,
+        177.67
+      ],
+      [
+        797.345,
+        185.22,
+        183.44,
+        177.56
+      ],
+      [
+        814.011,
+        184.78,
+        182.78,
+        177.11
+      ],
+      [
+        830.678,
+        184.56,
+        182.44,
+        176.78
+      ],
+      [
+        847.343,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        864.01,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        880.676,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        897.34,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        914.008,
+        184.22,
+        182.11,
+        176.44
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 105
+    },
+    "actualPixel": 114.036,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/profile",
+      "h": "Profile",
+      "focus": "content",
+      "selected": "/profile",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.406",
+        "ts": 201276.512077,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.407",
+        "ts": 201276.512122,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": -2,
+    "path": "/profile",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      22.19189453125,
+      27.1044921875,
+      36.68603515625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503065173,
+    "syncClick": 23.900000005960464,
+    "pixelFrames": [
+      [
+        -55.514,
+        0,
+        0,
+        0
+      ],
+      [
+        61.15,
+        1,
+        1,
+        1
+      ],
+      [
+        77.816,
+        2,
+        2,
+        2
+      ],
+      [
+        94.481,
+        4,
+        4,
+        4
+      ],
+      [
+        111.148,
+        7,
+        7,
+        7
+      ],
+      [
+        127.814,
+        12,
+        11,
+        11
+      ],
+      [
+        144.48,
+        16,
+        16,
+        16
+      ],
+      [
+        161.145,
+        22,
+        22,
+        21
+      ],
+      [
+        177.812,
+        29,
+        29,
+        28
+      ],
+      [
+        194.477,
+        38,
+        37,
+        36
+      ],
+      [
+        211.144,
+        47,
+        47,
+        46
+      ],
+      [
+        227.811,
+        58,
+        57,
+        56
+      ],
+      [
+        244.476,
+        69,
+        69,
+        67
+      ],
+      [
+        261.143,
+        83,
+        82,
+        80
+      ],
+      [
+        277.809,
+        96.33,
+        95.33,
+        93
+      ],
+      [
+        294.475,
+        110.67,
+        109.67,
+        106.67
+      ],
+      [
+        311.14,
+        125.78,
+        124.44,
+        121.67
+      ],
+      [
+        327.807,
+        141.22,
+        140.33,
+        136.89
+      ],
+      [
+        344.473,
+        156.78,
+        155.56,
+        151.33
+      ],
+      [
+        361.139,
+        172.78,
+        171.33,
+        166.78
+      ],
+      [
+        377.805,
+        186.67,
+        184.89,
+        180
+      ],
+      [
+        394.471,
+        198.78,
+        197.11,
+        191.89
+      ],
+      [
+        411.138,
+        207.44,
+        205.56,
+        199.89
+      ],
+      [
+        427.804,
+        213.11,
+        211.44,
+        205.78
+      ],
+      [
+        444.469,
+        214.56,
+        212.56,
+        206.89
+      ],
+      [
+        461.136,
+        211.78,
+        209.89,
+        204
+      ],
+      [
+        477.802,
+        209.44,
+        207.78,
+        201.78
+      ],
+      [
+        494.467,
+        207.78,
+        205.67,
+        199.67
+      ],
+      [
+        511.134,
+        206,
+        203.89,
+        198
+      ],
+      [
+        527.8,
+        203.78,
+        202,
+        196
+      ],
+      [
+        544.467,
+        196.33,
+        194.33,
+        188.44
+      ],
+      [
+        561.132,
+        194.56,
+        192.89,
+        186.89
+      ],
+      [
+        577.798,
+        193.33,
+        191.44,
+        185.56
+      ],
+      [
+        594.465,
+        192.11,
+        190,
+        184.33
+      ],
+      [
+        611.131,
+        191.11,
+        189.11,
+        183.11
+      ],
+      [
+        627.797,
+        189.89,
+        188,
+        182.33
+      ],
+      [
+        644.463,
+        188.89,
+        186.89,
+        181.22
+      ],
+      [
+        661.129,
+        187.78,
+        186.11,
+        180.33
+      ],
+      [
+        677.795,
+        187.33,
+        185.22,
+        179.33
+      ],
+      [
+        694.461,
+        186.89,
+        184.89,
+        178.89
+      ],
+      [
+        711.127,
+        186,
+        184.11,
+        178.33
+      ],
+      [
+        727.793,
+        185.44,
+        183.56,
+        177.67
+      ],
+      [
+        744.459,
+        185.22,
+        183.44,
+        177.56
+      ],
+      [
+        761.125,
+        184.78,
+        182.78,
+        177.11
+      ],
+      [
+        777.791,
+        184.56,
+        182.44,
+        176.78
+      ],
+      [
+        794.457,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        811.124,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        827.79,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        844.456,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        861.122,
+        184.22,
+        182.11,
+        176.44
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 105
+    },
+    "actualPixel": 61.15,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/profile",
+      "h": "Profile",
+      "focus": "content",
+      "selected": "/profile",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.411",
+        "ts": 201277.826287,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.412",
+        "ts": 201277.82634,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "id": "73018.422",
+        "ts": 201277.82694,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "id": "73018.432",
+        "ts": 201277.874324,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/owl-320.webp",
+        "id": "73018.462",
+        "ts": 201277.892301,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "http://127.0.0.1:5213/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "http://127.0.0.1:5213/_next/static/chunks/Bg0-qr1B.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "id": "73018.452",
+        "ts": 201277.893932,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "http://127.0.0.1:5213/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "http://127.0.0.1:5213/_next/static/chunks/Bg0-qr1B.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/owl-320.webp",
+        "size": 0,
+        "encoded": 26294,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": -1,
+    "path": "/",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      21.05517578125,
+      26.787109375,
+      36.517578125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503066488.1,
+    "syncClick": 22.200000017881393,
+    "pixelFrames": [
+      [
+        -53.992,
+        0,
+        0,
+        0
+      ],
+      [
+        96.003,
+        1,
+        1,
+        1
+      ],
+      [
+        112.668,
+        2,
+        2,
+        2
+      ],
+      [
+        129.335,
+        4,
+        4,
+        4
+      ],
+      [
+        146.001,
+        7,
+        7,
+        7
+      ],
+      [
+        162.668,
+        12,
+        11,
+        11
+      ],
+      [
+        179.334,
+        16,
+        16,
+        16
+      ],
+      [
+        195.999,
+        22,
+        22,
+        21
+      ],
+      [
+        212.665,
+        29,
+        29,
+        28
+      ],
+      [
+        229.331,
+        38,
+        37,
+        36
+      ],
+      [
+        245.998,
+        47,
+        47,
+        46
+      ],
+      [
+        262.664,
+        58,
+        57,
+        56
+      ],
+      [
+        279.33,
+        69,
+        69,
+        67
+      ],
+      [
+        295.996,
+        83,
+        82,
+        80
+      ],
+      [
+        312.662,
+        97,
+        97,
+        95
+      ],
+      [
+        329.328,
+        114,
+        113,
+        110
+      ],
+      [
+        345.995,
+        130,
+        129,
+        126
+      ],
+      [
+        362.661,
+        149,
+        148,
+        144
+      ],
+      [
+        379.327,
+        167,
+        166,
+        161
+      ],
+      [
+        395.993,
+        186.44,
+        184.44,
+        179.33
+      ],
+      [
+        412.659,
+        204,
+        202,
+        197
+      ],
+      [
+        429.325,
+        220,
+        218,
+        213
+      ],
+      [
+        445.991,
+        233,
+        232,
+        226
+      ],
+      [
+        462.656,
+        243,
+        241,
+        235
+      ],
+      [
+        479.323,
+        246,
+        244,
+        238
+      ],
+      [
+        495.99,
+        246,
+        244,
+        238
+      ],
+      [
+        512.655,
+        246,
+        244,
+        238
+      ],
+      [
+        529.321,
+        245,
+        244,
+        238
+      ],
+      [
+        545.988,
+        246,
+        244,
+        238
+      ],
+      [
+        562.652,
+        246,
+        243,
+        238
+      ],
+      [
+        579.319,
+        245,
+        244,
+        238
+      ],
+      [
+        595.986,
+        245,
+        244,
+        238
+      ],
+      [
+        612.652,
+        246,
+        243,
+        237
+      ],
+      [
+        629.319,
+        246,
+        244,
+        238
+      ],
+      [
+        645.984,
+        246,
+        244,
+        237
+      ],
+      [
+        662.649,
+        245,
+        244,
+        237
+      ],
+      [
+        679.316,
+        245,
+        243,
+        238
+      ],
+      [
+        695.983,
+        245,
+        243,
+        238
+      ],
+      [
+        712.649,
+        246,
+        243,
+        237
+      ],
+      [
+        729.315,
+        246,
+        244,
+        237
+      ],
+      [
+        745.981,
+        246,
+        244,
+        237
+      ],
+      [
+        762.646,
+        246,
+        244,
+        238
+      ],
+      [
+        779.311,
+        246,
+        244,
+        238
+      ],
+      [
+        795.979,
+        246,
+        244,
+        238
+      ],
+      [
+        812.645,
+        246,
+        244,
+        238
+      ],
+      [
+        829.311,
+        246,
+        244,
+        238
+      ],
+      [
+        845.976,
+        246,
+        244,
+        238
+      ],
+      [
+        862.643,
+        246,
+        244,
+        238
+      ],
+      [
+        879.309,
+        246,
+        244,
+        238
+      ],
+      [
+        895.975,
+        246,
+        244,
+        238
+      ],
+      [
+        912.642,
+        246,
+        244,
+        238
+      ],
+      [
+        929.307,
+        246,
+        244,
+        238
+      ],
+      [
+        945.974,
+        246,
+        244,
+        238
+      ],
+      [
+        962.64,
+        246,
+        244,
+        238
+      ],
+      [
+        979.306,
+        246,
+        244,
+        238
+      ],
+      [
+        995.972,
+        246,
+        244,
+        238
+      ],
+      [
+        1012.638,
+        246,
+        244,
+        238
+      ],
+      [
+        1029.304,
+        246,
+        244,
+        238
+      ],
+      [
+        1045.97,
+        246,
+        244,
+        238
+      ],
+      [
+        1062.637,
+        246,
+        244,
+        238
+      ],
+      [
+        1079.303,
+        246,
+        244,
+        238
+      ],
+      [
+        1095.968,
+        246,
+        244,
+        238
+      ],
+      [
+        1112.635,
+        246,
+        244,
+        238
+      ],
+      [
+        1129.301,
+        246,
+        244,
+        238
+      ],
+      [
+        1145.967,
+        246,
+        244,
+        238
+      ],
+      [
+        1162.633,
+        246,
+        244,
+        238
+      ],
+      [
+        1179.3,
+        246,
+        244,
+        238
+      ],
+      [
+        1195.965,
+        246,
+        244,
+        238
+      ],
+      [
+        1212.631,
+        246,
+        244,
+        238
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 101
+    },
+    "actualPixel": 96.003,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/",
+      "h": "Luster Coin Pack",
+      "focus": "content",
+      "selected": "/",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp",
+      "/images/coins/owl-320.webp",
+      "/images/coins/rider-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "id": "72992.368",
+        "ts": 201279.180839,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 526
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "id": "72992.369",
+        "ts": 201279.18089,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "id": "72992.379",
+        "ts": 201279.180929,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp",
+        "id": "72992.419",
+        "ts": 201279.264323,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp",
+        "id": "72992.409",
+        "ts": 201279.267891,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "id": "72992.389",
+        "ts": 201280.094246,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp",
+        "size": 0,
+        "encoded": 26294,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": -1,
+    "path": "/",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      21.05517578125,
+      26.787109375,
+      36.517578125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503067830.5,
+    "syncClick": 6.800000011920929,
+    "pixelFrames": [
+      [
+        -53.229,
+        0,
+        0,
+        0
+      ],
+      [
+        130.097,
+        0,
+        0,
+        0
+      ],
+      [
+        163.43,
+        0,
+        0,
+        0
+      ],
+      [
+        180.096,
+        1,
+        1,
+        1
+      ],
+      [
+        196.762,
+        4,
+        4,
+        4
+      ],
+      [
+        213.428,
+        7,
+        7,
+        7
+      ],
+      [
+        230.094,
+        12,
+        11,
+        11
+      ],
+      [
+        246.76,
+        16,
+        16,
+        16
+      ],
+      [
+        263.426,
+        22,
+        22,
+        21
+      ],
+      [
+        280.093,
+        29,
+        29,
+        28
+      ],
+      [
+        296.759,
+        38,
+        37,
+        36
+      ],
+      [
+        313.425,
+        47,
+        47,
+        46
+      ],
+      [
+        330.091,
+        58,
+        57,
+        56
+      ],
+      [
+        346.756,
+        69,
+        69,
+        67
+      ],
+      [
+        363.423,
+        85,
+        84,
+        82
+      ],
+      [
+        380.089,
+        103,
+        103,
+        100
+      ],
+      [
+        396.755,
+        124,
+        123,
+        119
+      ],
+      [
+        413.422,
+        143,
+        142,
+        138
+      ],
+      [
+        430.086,
+        165,
+        163,
+        160
+      ],
+      [
+        446.754,
+        184,
+        184,
+        178
+      ],
+      [
+        463.42,
+        202.44,
+        201,
+        195.44
+      ],
+      [
+        480.085,
+        219,
+        216,
+        211
+      ],
+      [
+        496.752,
+        230,
+        229,
+        223
+      ],
+      [
+        513.416,
+        239,
+        238,
+        232
+      ],
+      [
+        530.084,
+        244,
+        242,
+        236
+      ],
+      [
+        546.75,
+        246,
+        244,
+        238
+      ],
+      [
+        563.416,
+        246,
+        244,
+        238
+      ],
+      [
+        580.082,
+        246,
+        244,
+        238
+      ],
+      [
+        596.748,
+        245,
+        244,
+        238
+      ],
+      [
+        613.414,
+        246,
+        244,
+        238
+      ],
+      [
+        630.08,
+        246,
+        243,
+        238
+      ],
+      [
+        646.747,
+        245,
+        244,
+        238
+      ],
+      [
+        663.413,
+        245,
+        244,
+        238
+      ],
+      [
+        680.079,
+        246,
+        243,
+        237
+      ],
+      [
+        696.744,
+        246,
+        244,
+        238
+      ],
+      [
+        713.411,
+        246,
+        244,
+        237
+      ],
+      [
+        730.077,
+        245,
+        244,
+        237
+      ],
+      [
+        746.743,
+        245,
+        243,
+        238
+      ],
+      [
+        763.41,
+        245,
+        243,
+        238
+      ],
+      [
+        780.075,
+        246,
+        243,
+        237
+      ],
+      [
+        796.741,
+        246,
+        244,
+        237
+      ],
+      [
+        813.407,
+        246,
+        244,
+        237
+      ],
+      [
+        830.074,
+        246,
+        244,
+        238
+      ],
+      [
+        846.74,
+        246,
+        244,
+        238
+      ],
+      [
+        863.406,
+        246,
+        244,
+        238
+      ],
+      [
+        880.072,
+        246,
+        244,
+        238
+      ],
+      [
+        896.738,
+        246,
+        244,
+        238
+      ],
+      [
+        913.404,
+        246,
+        244,
+        238
+      ],
+      [
+        930.07,
+        246,
+        244,
+        238
+      ],
+      [
+        946.736,
+        246,
+        244,
+        238
+      ],
+      [
+        963.402,
+        246,
+        244,
+        238
+      ],
+      [
+        980.068,
+        246,
+        244,
+        238
+      ],
+      [
+        996.734,
+        246,
+        244,
+        238
+      ],
+      [
+        1013.4,
+        246,
+        244,
+        238
+      ],
+      [
+        1030.067,
+        246,
+        244,
+        238
+      ],
+      [
+        1046.733,
+        246,
+        244,
+        238
+      ],
+      [
+        1063.399,
+        246,
+        244,
+        238
+      ],
+      [
+        1080.065,
+        246,
+        244,
+        238
+      ],
+      [
+        1096.731,
+        246,
+        244,
+        238
+      ],
+      [
+        1113.397,
+        246,
+        244,
+        238
+      ],
+      [
+        1130.063,
+        246,
+        244,
+        238
+      ],
+      [
+        1146.729,
+        246,
+        244,
+        238
+      ],
+      [
+        1163.395,
+        246,
+        244,
+        238
+      ],
+      [
+        1180.061,
+        246,
+        244,
+        238
+      ],
+      [
+        1196.727,
+        246,
+        244,
+        238
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 101
+    },
+    "actualPixel": 180.096,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/",
+      "h": "Luster Coin Pack",
+      "focus": "content",
+      "selected": "/",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/owl-320.webp",
+      "/images/coins/rider-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "id": "72992.487",
+        "ts": 201280.527954,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 523
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "id": "72992.488",
+        "ts": 201280.528011,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "id": "72992.498",
+        "ts": 201280.528651,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "id": "72992.508",
+        "ts": 201281.40967,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": 0,
+    "path": "/market",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      21.05517578125,
+      26.787109375,
+      36.517578125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503069163.3,
+    "syncClick": 13,
+    "pixelFrames": [
+      [
+        -36.076,
+        0,
+        0,
+        0
+      ],
+      [
+        63.92,
+        0,
+        0,
+        0
+      ],
+      [
+        130.586,
+        0,
+        0,
+        0
+      ],
+      [
+        163.917,
+        1,
+        1,
+        1
+      ],
+      [
+        180.583,
+        2,
+        2,
+        2
+      ],
+      [
+        197.25,
+        4,
+        4,
+        4
+      ],
+      [
+        213.916,
+        7,
+        7,
+        7
+      ],
+      [
+        230.582,
+        12,
+        11,
+        11
+      ],
+      [
+        247.248,
+        16,
+        16,
+        16
+      ],
+      [
+        263.914,
+        22,
+        22,
+        21
+      ],
+      [
+        280.58,
+        29,
+        29,
+        28
+      ],
+      [
+        297.246,
+        38,
+        37,
+        36
+      ],
+      [
+        313.912,
+        47,
+        47,
+        46
+      ],
+      [
+        330.578,
+        58,
+        57,
+        56
+      ],
+      [
+        347.244,
+        69,
+        69,
+        67
+      ],
+      [
+        363.91,
+        82,
+        81,
+        79
+      ],
+      [
+        380.577,
+        94,
+        94,
+        91
+      ],
+      [
+        397.242,
+        107,
+        106,
+        103
+      ],
+      [
+        413.909,
+        118,
+        117,
+        113
+      ],
+      [
+        430.574,
+        128,
+        126,
+        123
+      ],
+      [
+        447.24,
+        134.33,
+        134,
+        129
+      ],
+      [
+        463.907,
+        139,
+        137.67,
+        132.67
+      ],
+      [
+        480.573,
+        141,
+        138,
+        134
+      ],
+      [
+        497.239,
+        139,
+        137,
+        132
+      ],
+      [
+        513.905,
+        134,
+        133,
+        128
+      ],
+      [
+        530.571,
+        127,
+        125,
+        119
+      ],
+      [
+        547.238,
+        117,
+        115,
+        110
+      ],
+      [
+        563.904,
+        107,
+        105,
+        100
+      ],
+      [
+        580.569,
+        97,
+        95,
+        89
+      ],
+      [
+        597.236,
+        88,
+        87,
+        81
+      ],
+      [
+        613.902,
+        81,
+        78,
+        74
+      ],
+      [
+        630.568,
+        73,
+        70,
+        65
+      ],
+      [
+        647.234,
+        66,
+        65,
+        60
+      ],
+      [
+        663.901,
+        60,
+        58,
+        53
+      ],
+      [
+        680.567,
+        55,
+        53,
+        47
+      ],
+      [
+        697.231,
+        51,
+        49,
+        44
+      ],
+      [
+        713.898,
+        46,
+        44,
+        39
+      ],
+      [
+        730.564,
+        42,
+        41,
+        35
+      ],
+      [
+        747.231,
+        39,
+        37,
+        32
+      ],
+      [
+        763.897,
+        35,
+        33,
+        29
+      ],
+      [
+        780.562,
+        33,
+        30,
+        26
+      ],
+      [
+        797.229,
+        32,
+        30,
+        24
+      ],
+      [
+        813.895,
+        29,
+        27,
+        21
+      ],
+      [
+        830.561,
+        27,
+        25,
+        20
+      ],
+      [
+        847.228,
+        26,
+        24,
+        19
+      ],
+      [
+        863.893,
+        24,
+        22,
+        17
+      ],
+      [
+        880.56,
+        23,
+        21,
+        16
+      ],
+      [
+        897.226,
+        22,
+        20,
+        15
+      ],
+      [
+        913.891,
+        22,
+        20,
+        15
+      ],
+      [
+        930.557,
+        22,
+        20,
+        15
+      ],
+      [
+        947.224,
+        22,
+        20,
+        15
+      ],
+      [
+        963.89,
+        22,
+        20,
+        15
+      ]
+    ],
+    "probe": {
+      "x": 43,
+      "y": 307
+    },
+    "actualPixel": 163.917,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/market",
+      "h": "Market",
+      "focus": "content",
+      "selected": "/market",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.528",
+        "ts": 201281.818282,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "id": "73018.529",
+        "ts": 201281.818333,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.530",
+        "ts": 201281.818354,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "id": "73018.588",
+        "ts": 201281.846454,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "id": "73018.598",
+        "ts": 201281.894532,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": 0,
+    "path": "/market",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      19.92919921875,
+      26.45849609375,
+      36.34423828125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503070490.9001,
+    "syncClick": 12.199999988079071,
+    "pixelFrames": [
+      [
+        -40.263,
+        0,
+        0,
+        0
+      ],
+      [
+        109.731,
+        7,
+        7,
+        7
+      ],
+      [
+        126.398,
+        12,
+        11,
+        11
+      ],
+      [
+        143.064,
+        16,
+        16,
+        16
+      ],
+      [
+        159.73,
+        22,
+        22,
+        21
+      ],
+      [
+        176.395,
+        29,
+        29,
+        28
+      ],
+      [
+        193.062,
+        38,
+        37,
+        36
+      ],
+      [
+        209.728,
+        47,
+        47,
+        46
+      ],
+      [
+        226.395,
+        58,
+        57,
+        56
+      ],
+      [
+        243.06,
+        69,
+        69,
+        67
+      ],
+      [
+        259.727,
+        82,
+        81,
+        79
+      ],
+      [
+        276.392,
+        94,
+        93,
+        91
+      ],
+      [
+        293.057,
+        106,
+        106,
+        103
+      ],
+      [
+        309.725,
+        117,
+        116,
+        113
+      ],
+      [
+        326.391,
+        126,
+        126,
+        122
+      ],
+      [
+        343.057,
+        133.33,
+        132,
+        128
+      ],
+      [
+        359.723,
+        139.67,
+        136.67,
+        133.67
+      ],
+      [
+        376.389,
+        139,
+        137,
+        133
+      ],
+      [
+        393.055,
+        139,
+        136,
+        131
+      ],
+      [
+        409.721,
+        134,
+        132,
+        127
+      ],
+      [
+        426.387,
+        127,
+        126,
+        120
+      ],
+      [
+        443.053,
+        117,
+        115,
+        110
+      ],
+      [
+        459.719,
+        107,
+        105,
+        100
+      ],
+      [
+        476.386,
+        97,
+        95,
+        89
+      ],
+      [
+        493.052,
+        88,
+        87,
+        81
+      ],
+      [
+        509.718,
+        81,
+        78,
+        74
+      ],
+      [
+        526.384,
+        73,
+        70,
+        65
+      ],
+      [
+        543.05,
+        66,
+        65,
+        60
+      ],
+      [
+        559.716,
+        60,
+        58,
+        53
+      ],
+      [
+        576.383,
+        55,
+        53,
+        47
+      ],
+      [
+        593.049,
+        51,
+        49,
+        44
+      ],
+      [
+        609.715,
+        46,
+        44,
+        39
+      ],
+      [
+        626.381,
+        42,
+        41,
+        35
+      ],
+      [
+        643.046,
+        39,
+        37,
+        32
+      ],
+      [
+        659.713,
+        35,
+        33,
+        29
+      ],
+      [
+        676.379,
+        33,
+        30,
+        26
+      ],
+      [
+        693.044,
+        32,
+        30,
+        24
+      ],
+      [
+        709.711,
+        29,
+        27,
+        21
+      ],
+      [
+        726.377,
+        27,
+        25,
+        20
+      ],
+      [
+        743.043,
+        26,
+        24,
+        19
+      ],
+      [
+        759.709,
+        24,
+        22,
+        17
+      ],
+      [
+        776.375,
+        23,
+        21,
+        16
+      ],
+      [
+        793.041,
+        22,
+        20,
+        15
+      ],
+      [
+        809.707,
+        22,
+        20,
+        15
+      ],
+      [
+        826.373,
+        22,
+        20,
+        15
+      ],
+      [
+        843.04,
+        22,
+        20,
+        15
+      ],
+      [
+        859.704,
+        22,
+        20,
+        15
+      ]
+    ],
+    "probe": {
+      "x": 43,
+      "y": 307
+    },
+    "actualPixel": 109.731,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/market",
+      "h": "Market",
+      "focus": "content",
+      "selected": "/market",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/rider-320.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.678",
+        "ts": 201283.131079,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.679",
+        "ts": 201283.131127,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": 1,
+    "path": "/profile",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      19.92919921875,
+      26.45849609375,
+      36.34423828125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503071806.4001,
+    "syncClick": 9.599999994039536,
+    "pixelFrames": [
+      [
+        -55.808,
+        0,
+        0,
+        0
+      ],
+      [
+        60.855,
+        1,
+        1,
+        1
+      ],
+      [
+        77.52,
+        2,
+        2,
+        2
+      ],
+      [
+        94.187,
+        4,
+        4,
+        4
+      ],
+      [
+        110.852,
+        7,
+        7,
+        7
+      ],
+      [
+        127.519,
+        12,
+        11,
+        11
+      ],
+      [
+        144.184,
+        16,
+        16,
+        16
+      ],
+      [
+        160.851,
+        22,
+        22,
+        21
+      ],
+      [
+        177.517,
+        29,
+        29,
+        28
+      ],
+      [
+        194.183,
+        38,
+        37,
+        36
+      ],
+      [
+        210.85,
+        47,
+        47,
+        46
+      ],
+      [
+        227.516,
+        58,
+        57,
+        56
+      ],
+      [
+        244.182,
+        69,
+        69,
+        67
+      ],
+      [
+        260.848,
+        83,
+        82,
+        80
+      ],
+      [
+        277.513,
+        96.33,
+        95.33,
+        93
+      ],
+      [
+        294.18,
+        111.44,
+        110.44,
+        107.44
+      ],
+      [
+        310.846,
+        125.78,
+        124.44,
+        121.67
+      ],
+      [
+        327.512,
+        141.22,
+        140.33,
+        136.89
+      ],
+      [
+        344.178,
+        156.78,
+        155.56,
+        151.33
+      ],
+      [
+        360.844,
+        172.67,
+        171.11,
+        166.67
+      ],
+      [
+        377.511,
+        186.67,
+        184.89,
+        180
+      ],
+      [
+        394.177,
+        198.78,
+        197.11,
+        191.89
+      ],
+      [
+        410.843,
+        207.44,
+        205.56,
+        199.89
+      ],
+      [
+        427.509,
+        213.11,
+        211.44,
+        205.78
+      ],
+      [
+        444.174,
+        214.56,
+        212.56,
+        206.89
+      ],
+      [
+        460.841,
+        211.78,
+        209.89,
+        204
+      ],
+      [
+        477.507,
+        209.44,
+        207.78,
+        201.78
+      ],
+      [
+        494.173,
+        207.78,
+        205.67,
+        199.67
+      ],
+      [
+        510.839,
+        205.78,
+        203.78,
+        197.78
+      ],
+      [
+        527.506,
+        203.78,
+        202,
+        196
+      ],
+      [
+        544.17,
+        196.33,
+        194.33,
+        188.44
+      ],
+      [
+        560.837,
+        194.56,
+        192.89,
+        186.89
+      ],
+      [
+        577.504,
+        193.33,
+        191.44,
+        185.56
+      ],
+      [
+        594.17,
+        192.11,
+        190,
+        184.33
+      ],
+      [
+        610.836,
+        191.11,
+        189.11,
+        183.11
+      ],
+      [
+        627.502,
+        189.89,
+        188,
+        182.33
+      ],
+      [
+        644.168,
+        188.89,
+        186.89,
+        181.22
+      ],
+      [
+        660.834,
+        187.78,
+        186.11,
+        180.33
+      ],
+      [
+        677.501,
+        187.33,
+        185.22,
+        179.33
+      ],
+      [
+        694.167,
+        186.89,
+        184.89,
+        178.89
+      ],
+      [
+        710.833,
+        186,
+        184.11,
+        178.33
+      ],
+      [
+        727.498,
+        185.44,
+        183.56,
+        177.67
+      ],
+      [
+        744.164,
+        185.22,
+        183.44,
+        177.56
+      ],
+      [
+        760.831,
+        184.78,
+        182.78,
+        177.11
+      ],
+      [
+        777.497,
+        184.56,
+        182.44,
+        176.78
+      ],
+      [
+        794.162,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        810.829,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        827.494,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        844.161,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        860.827,
+        184.22,
+        182.11,
+        176.44
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 105
+    },
+    "actualPixel": 60.855,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/profile",
+      "h": "Profile",
+      "focus": "content",
+      "selected": "/profile",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [],
+    "resources": [],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": 1,
+    "path": "/profile",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      19.92919921875,
+      26.45849609375,
+      36.34423828125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503073116.9,
+    "syncClick": 12.900000005960464,
+    "pixelFrames": [
+      [
+        -58.551,
+        122.78,
+        120.67,
+        115.33
+      ],
+      [
+        -39.812,
+        0,
+        0,
+        0
+      ],
+      [
+        43.518,
+        0,
+        0,
+        0
+      ],
+      [
+        76.85,
+        0,
+        0,
+        0
+      ],
+      [
+        93.517,
+        1,
+        1,
+        1
+      ],
+      [
+        110.183,
+        2,
+        2,
+        2
+      ],
+      [
+        126.85,
+        4,
+        4,
+        4
+      ],
+      [
+        143.515,
+        7,
+        7,
+        7
+      ],
+      [
+        160.181,
+        12,
+        11,
+        11
+      ],
+      [
+        176.848,
+        16,
+        16,
+        16
+      ],
+      [
+        193.514,
+        22,
+        22,
+        21
+      ],
+      [
+        210.18,
+        29,
+        29,
+        28
+      ],
+      [
+        226.846,
+        38,
+        37,
+        36
+      ],
+      [
+        243.512,
+        47,
+        47,
+        46
+      ],
+      [
+        260.178,
+        58,
+        57,
+        56
+      ],
+      [
+        276.844,
+        69,
+        69,
+        67
+      ],
+      [
+        293.51,
+        83,
+        82,
+        80
+      ],
+      [
+        310.176,
+        96,
+        96,
+        93
+      ],
+      [
+        326.842,
+        111.44,
+        110.44,
+        107.44
+      ],
+      [
+        343.509,
+        125.44,
+        124.44,
+        121.89
+      ],
+      [
+        360.175,
+        142.44,
+        140.44,
+        137.44
+      ],
+      [
+        376.841,
+        157.33,
+        156.33,
+        151
+      ],
+      [
+        393.507,
+        172.67,
+        171.78,
+        166.56
+      ],
+      [
+        410.173,
+        187.22,
+        185.11,
+        180
+      ],
+      [
+        426.839,
+        199.11,
+        197,
+        192
+      ],
+      [
+        443.506,
+        207.11,
+        205.89,
+        199.89
+      ],
+      [
+        460.172,
+        213.11,
+        211.11,
+        205.33
+      ],
+      [
+        476.838,
+        214.56,
+        212.56,
+        206.89
+      ],
+      [
+        493.504,
+        211.78,
+        209.89,
+        204
+      ],
+      [
+        510.17,
+        209.44,
+        207.78,
+        201.78
+      ],
+      [
+        526.835,
+        207.78,
+        205.67,
+        199.67
+      ],
+      [
+        543.502,
+        205.78,
+        203.78,
+        197.78
+      ],
+      [
+        560.168,
+        203.78,
+        202,
+        196
+      ],
+      [
+        576.834,
+        196.33,
+        194.33,
+        188.44
+      ],
+      [
+        593.5,
+        194.56,
+        192.89,
+        186.89
+      ],
+      [
+        610.165,
+        193.33,
+        191.44,
+        185.56
+      ],
+      [
+        626.833,
+        192.11,
+        190,
+        184.33
+      ],
+      [
+        643.498,
+        191.11,
+        189.11,
+        183.11
+      ],
+      [
+        660.164,
+        189.89,
+        188,
+        182.33
+      ],
+      [
+        676.829,
+        188.89,
+        186.89,
+        181.22
+      ],
+      [
+        693.497,
+        187.78,
+        186.11,
+        180.33
+      ],
+      [
+        710.162,
+        187.33,
+        185.22,
+        179.33
+      ],
+      [
+        726.829,
+        186.89,
+        184.89,
+        178.89
+      ],
+      [
+        743.495,
+        186,
+        184.11,
+        178.33
+      ],
+      [
+        760.161,
+        185.44,
+        183.56,
+        177.67
+      ],
+      [
+        776.827,
+        185.22,
+        183.44,
+        177.56
+      ],
+      [
+        793.493,
+        184.78,
+        182.78,
+        177.11
+      ],
+      [
+        810.159,
+        184.56,
+        182.44,
+        176.78
+      ],
+      [
+        826.825,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        843.491,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        860.157,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        876.824,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        893.49,
+        184.22,
+        182.11,
+        176.44
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 105
+    },
+    "actualPixel": 93.517,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/profile",
+      "h": "Profile",
+      "focus": "content",
+      "selected": "/profile",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "id": "72992.597",
+        "ts": 201285.776974,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 528
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "id": "72992.598",
+        "ts": 201285.777024,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "id": "72992.608",
+        "ts": 201285.777065,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp",
+        "id": "72992.648",
+        "ts": 201285.878938,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp",
+        "id": "72992.638",
+        "ts": 201285.882745,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "id": "72992.618",
+        "ts": 201286.711941,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp",
+        "size": 0,
+        "encoded": 26294,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": 2,
+    "path": "/",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      19.92919921875,
+      26.45849609375,
+      36.34423828125
+    ],
+    "mode": "pixels",
+    "epoch": 1797503074431.3,
+    "syncClick": 5.399999976158142,
+    "pixelFrames": [
+      [
+        -54.256,
+        0,
+        0,
+        0
+      ],
+      [
+        129.071,
+        0,
+        0,
+        0
+      ],
+      [
+        179.068,
+        0,
+        0,
+        0
+      ],
+      [
+        195.735,
+        4,
+        4,
+        4
+      ],
+      [
+        212.401,
+        7,
+        7,
+        7
+      ],
+      [
+        229.067,
+        12,
+        11,
+        11
+      ],
+      [
+        245.733,
+        16,
+        16,
+        16
+      ],
+      [
+        262.4,
+        22,
+        22,
+        21
+      ],
+      [
+        279.066,
+        29,
+        29,
+        28
+      ],
+      [
+        295.731,
+        38,
+        37,
+        36
+      ],
+      [
+        312.398,
+        47,
+        47,
+        46
+      ],
+      [
+        329.064,
+        58,
+        57,
+        56
+      ],
+      [
+        345.73,
+        69,
+        69,
+        67
+      ],
+      [
+        362.395,
+        85,
+        84,
+        82
+      ],
+      [
+        379.062,
+        103,
+        103,
+        100
+      ],
+      [
+        395.728,
+        124,
+        123,
+        119
+      ],
+      [
+        412.394,
+        143,
+        142,
+        138
+      ],
+      [
+        429.06,
+        165,
+        163,
+        160
+      ],
+      [
+        445.726,
+        184,
+        184,
+        178
+      ],
+      [
+        462.393,
+        203,
+        201.11,
+        195.44
+      ],
+      [
+        479.059,
+        219,
+        216,
+        211
+      ],
+      [
+        495.725,
+        230,
+        229,
+        223
+      ],
+      [
+        512.391,
+        239,
+        238,
+        232
+      ],
+      [
+        529.057,
+        244,
+        242,
+        236
+      ],
+      [
+        545.723,
+        246,
+        244,
+        238
+      ],
+      [
+        562.388,
+        246,
+        244,
+        238
+      ],
+      [
+        579.055,
+        246,
+        244,
+        238
+      ],
+      [
+        595.722,
+        245,
+        244,
+        238
+      ],
+      [
+        612.388,
+        246,
+        244,
+        238
+      ],
+      [
+        629.053,
+        246,
+        243,
+        238
+      ],
+      [
+        645.719,
+        245,
+        244,
+        238
+      ],
+      [
+        662.386,
+        245,
+        244,
+        238
+      ],
+      [
+        679.052,
+        246,
+        243,
+        237
+      ],
+      [
+        695.718,
+        246,
+        244,
+        238
+      ],
+      [
+        712.384,
+        246,
+        244,
+        237
+      ],
+      [
+        729.05,
+        245,
+        244,
+        237
+      ],
+      [
+        745.716,
+        245,
+        243,
+        238
+      ],
+      [
+        762.382,
+        245,
+        243,
+        238
+      ],
+      [
+        779.048,
+        246,
+        243,
+        237
+      ],
+      [
+        795.715,
+        246,
+        244,
+        237
+      ],
+      [
+        812.381,
+        246,
+        244,
+        237
+      ],
+      [
+        829.047,
+        246,
+        244,
+        238
+      ],
+      [
+        845.713,
+        246,
+        244,
+        238
+      ],
+      [
+        862.379,
+        246,
+        244,
+        238
+      ],
+      [
+        879.044,
+        246,
+        244,
+        238
+      ],
+      [
+        895.712,
+        246,
+        244,
+        238
+      ],
+      [
+        912.377,
+        246,
+        244,
+        238
+      ],
+      [
+        929.043,
+        246,
+        244,
+        238
+      ],
+      [
+        945.709,
+        246,
+        244,
+        238
+      ],
+      [
+        962.375,
+        246,
+        244,
+        238
+      ],
+      [
+        979.041,
+        246,
+        244,
+        238
+      ],
+      [
+        995.707,
+        246,
+        244,
+        238
+      ],
+      [
+        1012.374,
+        246,
+        244,
+        238
+      ],
+      [
+        1029.04,
+        246,
+        244,
+        238
+      ],
+      [
+        1045.706,
+        246,
+        244,
+        238
+      ],
+      [
+        1062.372,
+        246,
+        244,
+        238
+      ],
+      [
+        1079.038,
+        246,
+        244,
+        238
+      ],
+      [
+        1095.704,
+        246,
+        244,
+        238
+      ],
+      [
+        1112.371,
+        246,
+        244,
+        238
+      ],
+      [
+        1129.036,
+        246,
+        244,
+        238
+      ],
+      [
+        1145.702,
+        246,
+        244,
+        238
+      ],
+      [
+        1162.368,
+        246,
+        244,
+        238
+      ],
+      [
+        1179.034,
+        246,
+        244,
+        238
+      ],
+      [
+        1195.701,
+        246,
+        244,
+        238
+      ],
+      [
+        1212.367,
+        246,
+        244,
+        238
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 101
+    },
+    "actualPixel": 195.735,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/",
+      "h": "Luster Coin Pack",
+      "focus": "content",
+      "selected": "/",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/owl-320.webp",
+      "/images/coins/rider-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.683",
+        "ts": 201287.096678,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.684",
+        "ts": 201287.096729,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "id": "73018.713",
+        "ts": 201287.11361,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "id": "73018.723",
+        "ts": 201287.1585,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/owl-320.webp",
+        "id": "73018.753",
+        "ts": 201287.192679,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "http://127.0.0.1:5213/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "http://127.0.0.1:5213/_next/static/chunks/Bg0-qr1B.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "id": "73018.743",
+        "ts": 201287.194417,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "http://127.0.0.1:5213/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "http://127.0.0.1:5213/_next/static/chunks/Bg0-qr1B.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/owl-320.webp",
+        "size": 0,
+        "encoded": 26294,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": 2,
+    "path": "/",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.8935546875,
+      26.13525390625,
+      36.171875
+    ],
+    "mode": "pixels",
+    "epoch": 1797503075771,
+    "syncClick": 6.0999999940395355,
+    "pixelFrames": [
+      [
+        -53.877,
+        0,
+        0,
+        0
+      ],
+      [
+        96.117,
+        1,
+        1,
+        1
+      ],
+      [
+        112.783,
+        2,
+        2,
+        2
+      ],
+      [
+        129.449,
+        4,
+        4,
+        4
+      ],
+      [
+        146.116,
+        7,
+        7,
+        7
+      ],
+      [
+        162.781,
+        12,
+        11,
+        11
+      ],
+      [
+        179.447,
+        16,
+        16,
+        16
+      ],
+      [
+        196.113,
+        22,
+        22,
+        21
+      ],
+      [
+        212.779,
+        29,
+        29,
+        28
+      ],
+      [
+        229.446,
+        38,
+        37,
+        36
+      ],
+      [
+        246.112,
+        47,
+        47,
+        46
+      ],
+      [
+        262.778,
+        58,
+        57,
+        56
+      ],
+      [
+        279.444,
+        69,
+        69,
+        67
+      ],
+      [
+        296.11,
+        83,
+        82,
+        80
+      ],
+      [
+        312.777,
+        97,
+        97,
+        95
+      ],
+      [
+        329.443,
+        114,
+        113,
+        110
+      ],
+      [
+        346.107,
+        130,
+        129,
+        126
+      ],
+      [
+        362.774,
+        149,
+        148,
+        144
+      ],
+      [
+        379.441,
+        167,
+        166,
+        161
+      ],
+      [
+        396.107,
+        186.44,
+        184.44,
+        179.33
+      ],
+      [
+        412.773,
+        204,
+        202,
+        197
+      ],
+      [
+        429.439,
+        220,
+        218,
+        213
+      ],
+      [
+        446.105,
+        233,
+        232,
+        226
+      ],
+      [
+        462.771,
+        243,
+        241,
+        235
+      ],
+      [
+        479.437,
+        246,
+        244,
+        238
+      ],
+      [
+        496.103,
+        246,
+        244,
+        238
+      ],
+      [
+        512.769,
+        246,
+        244,
+        238
+      ],
+      [
+        529.434,
+        245,
+        244,
+        238
+      ],
+      [
+        546.102,
+        246,
+        244,
+        238
+      ],
+      [
+        562.768,
+        246,
+        243,
+        238
+      ],
+      [
+        579.433,
+        245,
+        244,
+        238
+      ],
+      [
+        596.1,
+        245,
+        244,
+        238
+      ],
+      [
+        612.765,
+        246,
+        243,
+        237
+      ],
+      [
+        629.432,
+        246,
+        244,
+        238
+      ],
+      [
+        646.098,
+        246,
+        244,
+        237
+      ],
+      [
+        662.764,
+        245,
+        244,
+        237
+      ],
+      [
+        679.43,
+        245,
+        243,
+        238
+      ],
+      [
+        696.097,
+        245,
+        243,
+        238
+      ],
+      [
+        712.763,
+        246,
+        243,
+        237
+      ],
+      [
+        729.428,
+        246,
+        244,
+        237
+      ],
+      [
+        746.095,
+        246,
+        244,
+        237
+      ],
+      [
+        762.761,
+        246,
+        244,
+        238
+      ],
+      [
+        779.427,
+        246,
+        244,
+        238
+      ],
+      [
+        796.093,
+        246,
+        244,
+        238
+      ],
+      [
+        812.759,
+        246,
+        244,
+        238
+      ],
+      [
+        829.426,
+        246,
+        244,
+        238
+      ],
+      [
+        846.092,
+        246,
+        244,
+        238
+      ],
+      [
+        862.757,
+        246,
+        244,
+        238
+      ],
+      [
+        879.423,
+        246,
+        244,
+        238
+      ],
+      [
+        896.09,
+        246,
+        244,
+        238
+      ],
+      [
+        912.756,
+        246,
+        244,
+        238
+      ],
+      [
+        929.422,
+        246,
+        244,
+        238
+      ],
+      [
+        946.088,
+        246,
+        244,
+        238
+      ],
+      [
+        962.754,
+        246,
+        244,
+        238
+      ],
+      [
+        979.42,
+        246,
+        244,
+        238
+      ],
+      [
+        996.086,
+        246,
+        244,
+        238
+      ],
+      [
+        1012.752,
+        246,
+        244,
+        238
+      ],
+      [
+        1029.419,
+        246,
+        244,
+        238
+      ],
+      [
+        1046.084,
+        246,
+        244,
+        238
+      ],
+      [
+        1062.751,
+        246,
+        244,
+        238
+      ],
+      [
+        1079.417,
+        246,
+        244,
+        238
+      ],
+      [
+        1096.083,
+        246,
+        244,
+        238
+      ],
+      [
+        1112.749,
+        246,
+        244,
+        238
+      ],
+      [
+        1129.415,
+        246,
+        244,
+        238
+      ],
+      [
+        1146.081,
+        246,
+        244,
+        238
+      ],
+      [
+        1162.747,
+        246,
+        244,
+        238
+      ],
+      [
+        1179.414,
+        246,
+        244,
+        238
+      ],
+      [
+        1196.079,
+        246,
+        244,
+        238
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 101
+    },
+    "actualPixel": 96.117,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/",
+      "h": "Luster Coin Pack",
+      "focus": "content",
+      "selected": "/",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp",
+      "/images/coins/owl-320.webp",
+      "/images/coins/rider-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.818",
+        "ts": 201288.432397,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "id": "73018.819",
+        "ts": 201288.432677,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.820",
+        "ts": 201288.432805,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "id": "73018.878",
+        "ts": 201288.45389,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "id": "73018.888",
+        "ts": 201288.496983,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": 3,
+    "path": "/market",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.8935546875,
+      26.13525390625,
+      36.171875
+    ],
+    "mode": "pixels",
+    "epoch": 1797503077104.7,
+    "syncClick": 12.099999994039536,
+    "pixelFrames": [
+      [
+        -37.624,
+        0,
+        0,
+        0
+      ],
+      [
+        95.704,
+        4,
+        4,
+        4
+      ],
+      [
+        112.371,
+        7,
+        7,
+        7
+      ],
+      [
+        129.037,
+        12,
+        11,
+        11
+      ],
+      [
+        145.703,
+        16,
+        16,
+        16
+      ],
+      [
+        162.369,
+        22,
+        22,
+        21
+      ],
+      [
+        179.035,
+        29,
+        29,
+        28
+      ],
+      [
+        195.701,
+        38,
+        37,
+        36
+      ],
+      [
+        212.367,
+        47,
+        47,
+        46
+      ],
+      [
+        229.033,
+        58,
+        57,
+        56
+      ],
+      [
+        245.699,
+        69,
+        69,
+        67
+      ],
+      [
+        262.366,
+        82,
+        81,
+        79
+      ],
+      [
+        279.031,
+        94,
+        93,
+        91
+      ],
+      [
+        295.698,
+        106,
+        105,
+        102
+      ],
+      [
+        312.364,
+        117,
+        116,
+        113
+      ],
+      [
+        329.03,
+        126,
+        126,
+        122
+      ],
+      [
+        345.696,
+        133.33,
+        132,
+        128
+      ],
+      [
+        362.362,
+        138.67,
+        136.67,
+        132.67
+      ],
+      [
+        379.028,
+        139,
+        137,
+        133
+      ],
+      [
+        395.693,
+        139,
+        136,
+        131
+      ],
+      [
+        412.359,
+        134,
+        132,
+        127
+      ],
+      [
+        429.026,
+        127,
+        126,
+        120
+      ],
+      [
+        445.693,
+        117,
+        115,
+        110
+      ],
+      [
+        462.358,
+        107,
+        105,
+        100
+      ],
+      [
+        479.025,
+        97,
+        95,
+        89
+      ],
+      [
+        495.691,
+        88,
+        87,
+        81
+      ],
+      [
+        512.356,
+        80,
+        77,
+        73
+      ],
+      [
+        529.023,
+        73,
+        70,
+        65
+      ],
+      [
+        545.689,
+        66,
+        65,
+        60
+      ],
+      [
+        562.355,
+        60,
+        58,
+        53
+      ],
+      [
+        579.022,
+        55,
+        53,
+        47
+      ],
+      [
+        595.687,
+        51,
+        49,
+        44
+      ],
+      [
+        612.353,
+        46,
+        44,
+        39
+      ],
+      [
+        629.019,
+        42,
+        41,
+        35
+      ],
+      [
+        645.686,
+        39,
+        37,
+        32
+      ],
+      [
+        662.352,
+        35,
+        33,
+        29
+      ],
+      [
+        679.018,
+        33,
+        30,
+        26
+      ],
+      [
+        695.684,
+        32,
+        30,
+        24
+      ],
+      [
+        712.351,
+        29,
+        27,
+        21
+      ],
+      [
+        729.016,
+        27,
+        25,
+        20
+      ],
+      [
+        745.683,
+        26,
+        24,
+        19
+      ],
+      [
+        762.349,
+        24,
+        22,
+        17
+      ],
+      [
+        779.015,
+        23,
+        21,
+        16
+      ],
+      [
+        795.681,
+        22,
+        20,
+        15
+      ],
+      [
+        812.345,
+        22,
+        20,
+        15
+      ],
+      [
+        829.013,
+        22,
+        20,
+        15
+      ],
+      [
+        845.678,
+        22,
+        20,
+        15
+      ]
+    ],
+    "probe": {
+      "x": 43,
+      "y": 307
+    },
+    "actualPixel": 95.704,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/market",
+      "h": "Market",
+      "focus": "content",
+      "selected": "/market",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/rider-320.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "id": "72992.713",
+        "ts": 201289.776061,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 520
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "id": "72992.714",
+        "ts": 201289.776113,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "id": "72992.724",
+        "ts": 201289.776553,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "id": "72992.734",
+        "ts": 201289.953058,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": 3,
+    "path": "/market",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.8935546875,
+      26.13525390625,
+      36.171875
+    ],
+    "mode": "pixels",
+    "epoch": 1797503078415.0999,
+    "syncClick": 13.599999994039536,
+    "pixelFrames": [
+      [
+        -38.194,
+        0,
+        0,
+        0
+      ],
+      [
+        61.803,
+        0,
+        0,
+        0
+      ],
+      [
+        128.468,
+        0,
+        0,
+        0
+      ],
+      [
+        161.799,
+        1,
+        1,
+        1
+      ],
+      [
+        178.465,
+        4,
+        4,
+        4
+      ],
+      [
+        195.132,
+        7,
+        7,
+        7
+      ],
+      [
+        211.797,
+        12,
+        11,
+        11
+      ],
+      [
+        228.464,
+        16,
+        16,
+        16
+      ],
+      [
+        245.129,
+        22,
+        22,
+        21
+      ],
+      [
+        261.796,
+        29,
+        29,
+        28
+      ],
+      [
+        278.462,
+        38,
+        37,
+        36
+      ],
+      [
+        295.129,
+        47,
+        47,
+        46
+      ],
+      [
+        311.794,
+        58,
+        57,
+        56
+      ],
+      [
+        328.46,
+        69,
+        69,
+        67
+      ],
+      [
+        345.126,
+        82,
+        81,
+        79
+      ],
+      [
+        361.793,
+        94,
+        94,
+        91
+      ],
+      [
+        378.459,
+        106,
+        106,
+        102.67
+      ],
+      [
+        395.125,
+        118,
+        117,
+        113
+      ],
+      [
+        411.791,
+        128,
+        126,
+        123
+      ],
+      [
+        428.457,
+        134.33,
+        134,
+        129
+      ],
+      [
+        445.123,
+        139.67,
+        138,
+        133.67
+      ],
+      [
+        461.789,
+        141,
+        138,
+        134
+      ],
+      [
+        478.456,
+        139,
+        137,
+        132
+      ],
+      [
+        495.121,
+        134,
+        133,
+        128
+      ],
+      [
+        511.788,
+        127,
+        125,
+        119
+      ],
+      [
+        528.454,
+        117,
+        115,
+        110
+      ],
+      [
+        545.118,
+        107,
+        105,
+        100
+      ],
+      [
+        561.785,
+        97,
+        95,
+        89
+      ],
+      [
+        578.451,
+        88,
+        87,
+        81
+      ],
+      [
+        595.118,
+        81,
+        78,
+        74
+      ],
+      [
+        611.784,
+        73,
+        70,
+        65
+      ],
+      [
+        628.45,
+        66,
+        65,
+        60
+      ],
+      [
+        645.116,
+        60,
+        58,
+        53
+      ],
+      [
+        661.782,
+        55,
+        53,
+        47
+      ],
+      [
+        678.448,
+        51,
+        49,
+        44
+      ],
+      [
+        695.115,
+        46,
+        44,
+        39
+      ],
+      [
+        711.78,
+        42,
+        41,
+        35
+      ],
+      [
+        728.446,
+        39,
+        37,
+        32
+      ],
+      [
+        745.112,
+        35,
+        33,
+        29
+      ],
+      [
+        761.779,
+        33,
+        30,
+        26
+      ],
+      [
+        778.445,
+        32,
+        30,
+        24
+      ],
+      [
+        795.111,
+        29,
+        27,
+        21
+      ],
+      [
+        811.777,
+        27,
+        25,
+        20
+      ],
+      [
+        828.443,
+        26,
+        24,
+        19
+      ],
+      [
+        845.108,
+        24,
+        22,
+        17
+      ],
+      [
+        861.775,
+        23,
+        21,
+        16
+      ],
+      [
+        878.44,
+        22,
+        20,
+        15
+      ],
+      [
+        895.106,
+        22,
+        20,
+        15
+      ],
+      [
+        911.773,
+        22,
+        20,
+        15
+      ],
+      [
+        928.44,
+        22,
+        20,
+        15
+      ],
+      [
+        945.106,
+        22,
+        20,
+        15
+      ],
+      [
+        961.772,
+        22,
+        20,
+        15
+      ]
+    ],
+    "probe": {
+      "x": 43,
+      "y": 307
+    },
+    "actualPixel": 161.799,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/market",
+      "h": "Market",
+      "focus": "content",
+      "selected": "/market",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [],
+    "resources": [],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": 4,
+    "path": "/profile",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.8935546875,
+      26.13525390625,
+      36.171875
+    ],
+    "mode": "pixels",
+    "epoch": 1797503079732,
+    "syncClick": 12.400000005960464,
+    "pixelFrames": [
+      [
+        -55.428,
+        122.78,
+        120.67,
+        115.33
+      ],
+      [
+        -38.473,
+        0,
+        0,
+        0
+      ],
+      [
+        44.858,
+        0,
+        0,
+        0
+      ],
+      [
+        61.524,
+        0,
+        0,
+        0
+      ],
+      [
+        78.19,
+        1,
+        1,
+        1
+      ],
+      [
+        94.856,
+        2,
+        2,
+        2
+      ],
+      [
+        111.522,
+        4,
+        4,
+        4
+      ],
+      [
+        128.189,
+        7,
+        7,
+        7
+      ],
+      [
+        144.855,
+        12,
+        11,
+        11
+      ],
+      [
+        161.52,
+        16,
+        16,
+        16
+      ],
+      [
+        178.186,
+        22,
+        22,
+        21
+      ],
+      [
+        194.853,
+        29,
+        29,
+        28
+      ],
+      [
+        211.519,
+        38,
+        37,
+        36
+      ],
+      [
+        228.186,
+        47,
+        47,
+        46
+      ],
+      [
+        244.85,
+        58,
+        57,
+        56
+      ],
+      [
+        261.518,
+        69,
+        69,
+        67
+      ],
+      [
+        278.183,
+        83,
+        82,
+        80
+      ],
+      [
+        294.849,
+        96,
+        96,
+        93
+      ],
+      [
+        311.515,
+        110.67,
+        109.67,
+        106.67
+      ],
+      [
+        328.182,
+        125.44,
+        124.44,
+        121.89
+      ],
+      [
+        344.848,
+        142.44,
+        140.44,
+        137.44
+      ],
+      [
+        361.514,
+        157.33,
+        156.33,
+        151
+      ],
+      [
+        378.18,
+        172.78,
+        171.89,
+        167
+      ],
+      [
+        394.846,
+        187.22,
+        185.11,
+        180
+      ],
+      [
+        411.513,
+        199.11,
+        197,
+        192
+      ],
+      [
+        428.179,
+        207.11,
+        205.89,
+        199.89
+      ],
+      [
+        444.845,
+        213.11,
+        211.11,
+        205.33
+      ],
+      [
+        461.511,
+        214.56,
+        212.56,
+        206.89
+      ],
+      [
+        478.176,
+        211.78,
+        209.89,
+        204
+      ],
+      [
+        494.843,
+        209.44,
+        207.78,
+        201.78
+      ],
+      [
+        511.508,
+        207.78,
+        205.67,
+        199.67
+      ],
+      [
+        528.174,
+        206,
+        203.89,
+        198
+      ],
+      [
+        544.841,
+        203.78,
+        202,
+        196
+      ],
+      [
+        561.507,
+        196.33,
+        194.33,
+        188.44
+      ],
+      [
+        578.174,
+        194.56,
+        192.89,
+        186.89
+      ],
+      [
+        594.839,
+        193.33,
+        191.44,
+        185.56
+      ],
+      [
+        611.505,
+        192.11,
+        190,
+        184.33
+      ],
+      [
+        628.171,
+        191.11,
+        189.11,
+        183.11
+      ],
+      [
+        644.837,
+        189.89,
+        188,
+        182.33
+      ],
+      [
+        661.504,
+        188.89,
+        186.89,
+        181.22
+      ],
+      [
+        678.17,
+        187.78,
+        186.11,
+        180.33
+      ],
+      [
+        694.836,
+        187.33,
+        185.22,
+        179.33
+      ],
+      [
+        711.502,
+        186.89,
+        184.89,
+        178.89
+      ],
+      [
+        728.168,
+        186,
+        184.11,
+        178.33
+      ],
+      [
+        744.833,
+        185.44,
+        183.56,
+        177.67
+      ],
+      [
+        761.5,
+        185.22,
+        183.44,
+        177.56
+      ],
+      [
+        778.166,
+        184.78,
+        182.78,
+        177.11
+      ],
+      [
+        794.833,
+        184.56,
+        182.44,
+        176.78
+      ],
+      [
+        811.498,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        828.164,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        844.831,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        861.497,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        878.163,
+        184.22,
+        182.11,
+        176.44
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 105
+    },
+    "actualPixel": 78.19,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/profile",
+      "h": "Profile",
+      "focus": "content",
+      "selected": "/profile",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.967",
+        "ts": 201292.378556,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.968",
+        "ts": 201292.379184,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": 4,
+    "path": "/profile",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.18115234375,
+      25.8671875,
+      36.01806640625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503081054.3,
+    "syncClick": 9.099999994039536,
+    "pixelFrames": [
+      [
+        -54.026,
+        0,
+        0,
+        0
+      ],
+      [
+        62.636,
+        1,
+        1,
+        1
+      ],
+      [
+        79.303,
+        2,
+        2,
+        2
+      ],
+      [
+        95.969,
+        4,
+        4,
+        4
+      ],
+      [
+        112.635,
+        7,
+        7,
+        7
+      ],
+      [
+        129.301,
+        12,
+        11,
+        11
+      ],
+      [
+        145.967,
+        16,
+        16,
+        16
+      ],
+      [
+        162.633,
+        22,
+        22,
+        21
+      ],
+      [
+        179.298,
+        29,
+        29,
+        28
+      ],
+      [
+        195.965,
+        38,
+        37,
+        36
+      ],
+      [
+        212.632,
+        47,
+        47,
+        46
+      ],
+      [
+        229.298,
+        58,
+        57,
+        56
+      ],
+      [
+        245.964,
+        69,
+        69,
+        67
+      ],
+      [
+        262.629,
+        83,
+        82,
+        80
+      ],
+      [
+        279.296,
+        96.33,
+        95.33,
+        93
+      ],
+      [
+        295.962,
+        110.67,
+        109.67,
+        106.67
+      ],
+      [
+        312.628,
+        125.78,
+        124.44,
+        121.67
+      ],
+      [
+        329.294,
+        141.22,
+        140.33,
+        136.89
+      ],
+      [
+        345.96,
+        156.78,
+        155.56,
+        151.33
+      ],
+      [
+        362.626,
+        172.78,
+        171.33,
+        166.78
+      ],
+      [
+        379.292,
+        186.67,
+        184.89,
+        180
+      ],
+      [
+        395.959,
+        198.78,
+        197.11,
+        191.89
+      ],
+      [
+        412.625,
+        207.44,
+        205.56,
+        199.89
+      ],
+      [
+        429.29,
+        213.11,
+        211.44,
+        205.78
+      ],
+      [
+        445.957,
+        214.56,
+        212.56,
+        206.89
+      ],
+      [
+        462.623,
+        211.78,
+        209.89,
+        204
+      ],
+      [
+        479.289,
+        209.44,
+        207.78,
+        201.78
+      ],
+      [
+        495.955,
+        207.78,
+        205.67,
+        199.67
+      ],
+      [
+        512.621,
+        206,
+        203.89,
+        198
+      ],
+      [
+        529.286,
+        203.78,
+        202,
+        196
+      ],
+      [
+        545.953,
+        196.33,
+        194.33,
+        188.44
+      ],
+      [
+        562.62,
+        194.56,
+        192.89,
+        186.89
+      ],
+      [
+        579.285,
+        193.33,
+        191.44,
+        185.56
+      ],
+      [
+        595.952,
+        192.11,
+        190,
+        184.33
+      ],
+      [
+        612.618,
+        191.11,
+        189.11,
+        183.11
+      ],
+      [
+        629.284,
+        189.89,
+        188,
+        182.33
+      ],
+      [
+        645.95,
+        188.89,
+        186.89,
+        181.22
+      ],
+      [
+        662.616,
+        187.78,
+        186.11,
+        180.33
+      ],
+      [
+        679.281,
+        187.33,
+        185.22,
+        179.33
+      ],
+      [
+        695.949,
+        186.89,
+        184.89,
+        178.89
+      ],
+      [
+        712.614,
+        186,
+        184.11,
+        178.33
+      ],
+      [
+        729.281,
+        185.44,
+        183.56,
+        177.67
+      ],
+      [
+        745.946,
+        185.22,
+        183.44,
+        177.56
+      ],
+      [
+        762.613,
+        184.78,
+        182.78,
+        177.11
+      ],
+      [
+        779.279,
+        184.56,
+        182.44,
+        176.78
+      ],
+      [
+        795.945,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        812.611,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        829.277,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        845.943,
+        184.22,
+        182.11,
+        176.44
+      ],
+      [
+        862.609,
+        184.22,
+        182.11,
+        176.44
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 105
+    },
+    "actualPixel": 62.636,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/profile",
+      "h": "Profile",
+      "focus": "content",
+      "selected": "/profile",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "id": "73018.972",
+        "ts": 201293.696035,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 170
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "id": "73018.973",
+        "ts": 201293.696313,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "id": "73018.1002",
+        "ts": 201293.713558,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "id": "73018.1012",
+        "ts": 201293.762164,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/owl-320.webp",
+        "id": "73018.1042",
+        "ts": 201293.800892,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "http://127.0.0.1:5213/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "http://127.0.0.1:5213/_next/static/chunks/Bg0-qr1B.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "id": "73018.1032",
+        "ts": 201293.802869,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "http://127.0.0.1:5213/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "http://127.0.0.1:5213/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "http://127.0.0.1:5213/_next/static/chunks/Bg0-qr1B.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "http://127.0.0.1:5213/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/owl-320.webp",
+        "size": 0,
+        "encoded": 26294,
+        "delivery": "cache"
+      },
+      {
+        "url": "http://127.0.0.1:5213/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v3",
+    "origin": "http://127.0.0.1:5213",
+    "i": 5,
+    "path": "/",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.18115234375,
+      25.8671875,
+      36.01806640625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503082370.5,
+    "syncClick": 6.9000000059604645,
+    "pixelFrames": [
+      [
+        -53.604,
+        0,
+        0,
+        0
+      ],
+      [
+        96.389,
+        1,
+        1,
+        1
+      ],
+      [
+        113.057,
+        2,
+        2,
+        2
+      ],
+      [
+        146.389,
+        4,
+        4,
+        4
+      ],
+      [
+        163.055,
+        8,
+        8,
+        7
+      ],
+      [
+        179.721,
+        12,
+        11,
+        11
+      ],
+      [
+        196.387,
+        16,
+        16,
+        16
+      ],
+      [
+        213.052,
+        22,
+        22,
+        21
+      ],
+      [
+        229.72,
+        29,
+        29,
+        28
+      ],
+      [
+        246.385,
+        38,
+        37,
+        36
+      ],
+      [
+        263.051,
+        47,
+        47,
+        46
+      ],
+      [
+        279.718,
+        58,
+        57,
+        56
+      ],
+      [
+        296.383,
+        69,
+        69,
+        67
+      ],
+      [
+        313.05,
+        83,
+        82,
+        80
+      ],
+      [
+        329.716,
+        97,
+        97,
+        95
+      ],
+      [
+        346.381,
+        114,
+        113,
+        110
+      ],
+      [
+        363.047,
+        130,
+        129,
+        126
+      ],
+      [
+        379.714,
+        149,
+        148,
+        144
+      ],
+      [
+        396.38,
+        167,
+        166,
+        161
+      ],
+      [
+        413.046,
+        186.44,
+        184.44,
+        179.33
+      ],
+      [
+        429.711,
+        204,
+        202,
+        197
+      ],
+      [
+        446.378,
+        220,
+        218,
+        213
+      ],
+      [
+        463.045,
+        233,
+        232,
+        226
+      ],
+      [
+        479.71,
+        243,
+        241,
+        235
+      ],
+      [
+        496.377,
+        246,
+        244,
+        238
+      ],
+      [
+        513.043,
+        246,
+        244,
+        238
+      ],
+      [
+        529.709,
+        246,
+        244,
+        238
+      ],
+      [
+        546.375,
+        245,
+        244,
+        238
+      ],
+      [
+        563.041,
+        246,
+        244,
+        238
+      ],
+      [
+        579.707,
+        246,
+        243,
+        238
+      ],
+      [
+        596.373,
+        245,
+        244,
+        238
+      ],
+      [
+        613.039,
+        245,
+        244,
+        238
+      ],
+      [
+        629.705,
+        246,
+        243,
+        237
+      ],
+      [
+        646.37,
+        246,
+        244,
+        238
+      ],
+      [
+        663.037,
+        246,
+        244,
+        237
+      ],
+      [
+        679.703,
+        245,
+        244,
+        237
+      ],
+      [
+        696.37,
+        245,
+        243,
+        238
+      ],
+      [
+        713.036,
+        245,
+        243,
+        238
+      ],
+      [
+        729.702,
+        246,
+        243,
+        237
+      ],
+      [
+        746.368,
+        246,
+        244,
+        237
+      ],
+      [
+        763.034,
+        246,
+        244,
+        237
+      ],
+      [
+        779.699,
+        246,
+        244,
+        238
+      ],
+      [
+        796.366,
+        246,
+        244,
+        238
+      ],
+      [
+        813.032,
+        246,
+        244,
+        238
+      ],
+      [
+        829.699,
+        246,
+        244,
+        238
+      ],
+      [
+        846.364,
+        246,
+        244,
+        238
+      ],
+      [
+        863.031,
+        246,
+        244,
+        238
+      ],
+      [
+        879.697,
+        246,
+        244,
+        238
+      ],
+      [
+        896.363,
+        246,
+        244,
+        238
+      ],
+      [
+        913.029,
+        246,
+        244,
+        238
+      ],
+      [
+        929.695,
+        246,
+        244,
+        238
+      ],
+      [
+        946.362,
+        246,
+        244,
+        238
+      ],
+      [
+        963.027,
+        246,
+        244,
+        238
+      ],
+      [
+        979.694,
+        246,
+        244,
+        238
+      ],
+      [
+        996.359,
+        246,
+        244,
+        238
+      ],
+      [
+        1013.026,
+        246,
+        244,
+        238
+      ],
+      [
+        1029.692,
+        246,
+        244,
+        238
+      ],
+      [
+        1046.356,
+        246,
+        244,
+        238
+      ],
+      [
+        1063.024,
+        246,
+        244,
+        238
+      ],
+      [
+        1079.69,
+        246,
+        244,
+        238
+      ],
+      [
+        1096.356,
+        246,
+        244,
+        238
+      ],
+      [
+        1113.021,
+        246,
+        244,
+        238
+      ],
+      [
+        1129.688,
+        246,
+        244,
+        238
+      ],
+      [
+        1146.354,
+        246,
+        244,
+        238
+      ],
+      [
+        1163.021,
+        246,
+        244,
+        238
+      ],
+      [
+        1179.687,
+        246,
+        244,
+        238
+      ],
+      [
+        1196.352,
+        246,
+        244,
+        238
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 101
+    },
+    "actualPixel": 96.389,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/",
+      "h": "Luster Coin Pack",
+      "focus": "content",
+      "selected": "/",
+      "cls": 0
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/solidus-320.webp",
+      "/images/coins/owl-320.webp",
+      "/images/coins/rider-320.webp"
+    ],
+    "errors": []
+  },
+  {
+    "wire": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "id": "72992.824",
+        "ts": 201295.063529,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": false,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=0, must-revalidate"
+        },
+        "encodedBytes": 523
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "id": "72992.825",
+        "ts": 201295.063575,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "id": "72992.835",
+        "ts": 201295.063611,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp",
+        "id": "72992.875",
+        "ts": 201295.161465,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp",
+        "id": "72992.865",
+        "ts": 201295.164965,
+        "cacheEvent": false,
+        "initiator": "script",
+        "stack": [
+          [
+            "u",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/s4JR95SL.js",
+            0
+          ],
+          [
+            "f",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "p",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/B_ac1ONF.js",
+            0
+          ],
+          [
+            "",
+            "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DmhNAcBx.js",
+            2
+          ]
+        ],
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "id": "72992.845",
+        "ts": 201295.993852,
+        "cacheEvent": false,
+        "initiator": "other",
+        "status": 200,
+        "disk": true,
+        "service": false,
+        "prefetch": false,
+        "headers": {
+          "cache": "public, max-age=86400"
+        },
+        "encodedBytes": 0
+      }
+    ],
+    "resources": [
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/nymph-320.webp",
+        "size": 0,
+        "encoded": 30116,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/laureate-320.webp",
+        "size": 0,
+        "encoded": 25082,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/pack.webp",
+        "size": 300,
+        "encoded": 51096,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/owl-320.webp",
+        "size": 0,
+        "encoded": 26294,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/rider-320.webp",
+        "size": 0,
+        "encoded": 33112,
+        "delivery": "cache"
+      },
+      {
+        "url": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev/images/coins/solidus-320.webp",
+        "size": 0,
+        "encoded": 32816,
+        "delivery": "cache"
+      }
+    ],
+    "key": "v2",
+    "origin": "https://11f80e54-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "i": 5,
+    "path": "/",
+    "rtt": 150,
+    "cpu": 4,
+    "engine": "159.0.8154.6",
+    "load": [
+      18.18115234375,
+      25.8671875,
+      36.01806640625
+    ],
+    "mode": "pixels",
+    "epoch": 1797503083713.3,
+    "syncClick": 5.399999976158142,
+    "pixelFrames": [
+      [
+        -53.242,
+        0,
+        0,
+        0
+      ],
+      [
+        130.085,
+        0,
+        0,
+        0
+      ],
+      [
+        213.416,
+        0,
+        0,
+        0
+      ],
+      [
+        230.082,
+        12,
+        11,
+        11
+      ],
+      [
+        246.748,
+        16,
+        16,
+        16
+      ],
+      [
+        263.413,
+        22,
+        22,
+        21
+      ],
+      [
+        280.08,
+        29,
+        29,
+        28
+      ],
+      [
+        296.746,
+        38,
+        37,
+        36
+      ],
+      [
+        313.412,
+        47,
+        47,
+        46
+      ],
+      [
+        330.078,
+        58,
+        57,
+        56
+      ],
+      [
+        346.745,
+        69,
+        69,
+        67
+      ],
+      [
+        363.41,
+        85,
+        84,
+        82
+      ],
+      [
+        380.077,
+        103,
+        103,
+        100
+      ],
+      [
+        396.743,
+        124,
+        123,
+        119
+      ],
+      [
+        413.409,
+        143,
+        142,
+        138
+      ],
+      [
+        430.075,
+        165,
+        163,
+        160
+      ],
+      [
+        446.741,
+        184,
+        184,
+        178
+      ],
+      [
+        463.406,
+        202.44,
+        201,
+        195.44
+      ],
+      [
+        480.073,
+        219,
+        216,
+        211
+      ],
+      [
+        496.739,
+        230,
+        229,
+        223
+      ],
+      [
+        513.405,
+        239,
+        238,
+        232
+      ],
+      [
+        530.071,
+        244,
+        242,
+        236
+      ],
+      [
+        546.737,
+        246,
+        244,
+        238
+      ],
+      [
+        563.403,
+        246,
+        244,
+        238
+      ],
+      [
+        580.068,
+        246,
+        244,
+        238
+      ],
+      [
+        596.736,
+        245,
+        244,
+        238
+      ],
+      [
+        613.402,
+        246,
+        244,
+        238
+      ],
+      [
+        630.068,
+        246,
+        243,
+        238
+      ],
+      [
+        646.734,
+        245,
+        244,
+        238
+      ],
+      [
+        663.401,
+        245,
+        244,
+        238
+      ],
+      [
+        680.066,
+        246,
+        243,
+        237
+      ],
+      [
+        696.732,
+        246,
+        244,
+        238
+      ],
+      [
+        713.398,
+        246,
+        244,
+        237
+      ],
+      [
+        730.065,
+        245,
+        244,
+        237
+      ],
+      [
+        746.731,
+        245,
+        243,
+        238
+      ],
+      [
+        763.396,
+        245,
+        243,
+        238
+      ],
+      [
+        780.063,
+        246,
+        243,
+        237
+      ],
+      [
+        796.729,
+        246,
+        244,
+        237
+      ],
+      [
+        813.395,
+        246,
+        244,
+        237
+      ],
+      [
+        830.061,
+        246,
+        244,
+        238
+      ],
+      [
+        846.727,
+        246,
+        244,
+        238
+      ],
+      [
+        863.393,
+        246,
+        244,
+        238
+      ],
+      [
+        880.058,
+        246,
+        244,
+        238
+      ],
+      [
+        896.725,
+        246,
+        244,
+        238
+      ],
+      [
+        913.391,
+        246,
+        244,
+        238
+      ],
+      [
+        930.058,
+        246,
+        244,
+        238
+      ],
+      [
+        946.724,
+        246,
+        244,
+        238
+      ],
+      [
+        963.389,
+        246,
+        244,
+        238
+      ],
+      [
+        980.056,
+        246,
+        244,
+        238
+      ],
+      [
+        996.722,
+        246,
+        244,
+        238
+      ],
+      [
+        1013.388,
+        246,
+        244,
+        238
+      ],
+      [
+        1030.054,
+        246,
+        244,
+        238
+      ],
+      [
+        1046.72,
+        246,
+        244,
+        238
+      ],
+      [
+        1063.387,
+        246,
+        244,
+        238
+      ],
+      [
+        1080.052,
+        246,
+        244,
+        238
+      ],
+      [
+        1096.718,
+        246,
+        244,
+        238
+      ],
+      [
+        1113.385,
+        246,
+        244,
+        238
+      ],
+      [
+        1130.049,
+        246,
+        244,
+        238
+      ],
+      [
+        1146.717,
+        246,
+        244,
+        238
+      ],
+      [
+        1163.382,
+        246,
+        244,
+        238
+      ],
+      [
+        1180.049,
+        246,
+        244,
+        238
+      ],
+      [
+        1196.715,
+        246,
+        244,
+        238
+      ]
+    ],
+    "probe": {
+      "x": 28,
+      "y": 101
+    },
+    "actualPixel": 230.082,
+    "preBlack": true,
+    "referenceBlack": true,
+    "reached": true,
+    "end": {
+      "path": "/",
+      "h": "Luster Coin Pack",
+      "focus": "content",
+      "selected": "/",
+      "cls": 0.016886413153343365
+    },
+    "deltaCLS": 0,
+    "doc": 0,
+    "rsc": 0,
+    "privy": 0,
+    "images": [
+      "/gacha/pack.webp",
+      "/images/coins/nymph-320.webp",
+      "/images/coins/laureate-320.webp",
+      "/images/coins/owl-320.webp",
+      "/images/coins/rider-320.webp",
+      "/images/coins/solidus-320.webp"
+    ],
+    "errors": []
+  }
+]

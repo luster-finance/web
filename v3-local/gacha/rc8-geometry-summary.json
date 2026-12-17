@@ -1,0 +1,1402 @@
+[
+  {
+    "engine": "chromium",
+    "width": 390,
+    "locale": "en",
+    "diff": {
+      "top": {
+        "maxCSSpx": 106.546875,
+        "order": true,
+        "height": [
+          14713,
+          14713
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 106.546875,
+        "order": true,
+        "height": [
+          14713,
+          14713
+        ],
+        "scroll": [
+          8000,
+          8000
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14713,
+          14713
+        ],
+        "scroll": [
+          8004,
+          8004
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14713,
+          14713
+        ],
+        "scroll": [
+          7819,
+          7819
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      },
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "width": 390,
+    "locale": "ja",
+    "diff": {
+      "top": {
+        "maxCSSpx": 106.546875,
+        "order": true,
+        "height": [
+          14740,
+          14740
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 106.546875,
+        "order": true,
+        "height": [
+          14740,
+          14740
+        ],
+        "scroll": [
+          8000,
+          8000
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14740,
+          14740
+        ],
+        "scroll": [
+          8004,
+          8004
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14740,
+          14740
+        ],
+        "scroll": [
+          7820,
+          7820
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      },
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "width": 320,
+    "locale": "ja",
+    "diff": {
+      "top": {
+        "maxCSSpx": 71.546875,
+        "order": true,
+        "height": [
+          13048,
+          13048
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 71.546875,
+        "order": true,
+        "height": [
+          13048,
+          13048
+        ],
+        "scroll": [
+          8000,
+          8000
+        ],
+        "first": [
+          "91",
+          "91"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            320,
+            72
+          ],
+          [
+            0,
+            716,
+            320,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          13048,
+          13048
+        ],
+        "scroll": [
+          8005,
+          8005
+        ],
+        "first": [
+          "91",
+          "91"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            320,
+            72
+          ],
+          [
+            0,
+            716,
+            320,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          13048,
+          13048
+        ],
+        "scroll": [
+          7905,
+          7905
+        ],
+        "first": [
+          "91",
+          "91"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            320,
+            72
+          ],
+          [
+            0,
+            716,
+            320,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/91",
+        "focus": "content"
+      },
+      {
+        "path": "/coins/91",
+        "focus": "content"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "width": 1440,
+    "locale": "en",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          6558,
+          6558
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          6558,
+          6558
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          6552,
+          6552
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/49",
+        "focus": ""
+      },
+      {
+        "path": "/coins/49",
+        "focus": ""
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "width": 1440,
+    "locale": "ja",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7561,
+          7561
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7561,
+          7561
+        ],
+        "scroll": [
+          6561,
+          6561
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7561,
+          7561
+        ],
+        "scroll": [
+          6561,
+          6561
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7561,
+          7561
+        ],
+        "scroll": [
+          6559,
+          6559
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/49",
+        "focus": ""
+      },
+      {
+        "path": "/coins/49",
+        "focus": ""
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "width": 390,
+    "locale": "en",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14711,
+          14711
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14711,
+          14711
+        ],
+        "scroll": [
+          8000,
+          8000
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14711,
+          14711
+        ],
+        "scroll": [
+          8003,
+          8003
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14711,
+          14711
+        ],
+        "scroll": [
+          7817,
+          7817
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      },
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "width": 390,
+    "locale": "ja",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14738,
+          14738
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14738,
+          14738
+        ],
+        "scroll": [
+          8000,
+          8000
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14738,
+          14738
+        ],
+        "scroll": [
+          8003,
+          8003
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          14738,
+          14738
+        ],
+        "scroll": [
+          7818,
+          7818
+        ],
+        "first": [
+          "3",
+          "3"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            390,
+            72
+          ],
+          [
+            0,
+            716,
+            390,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      },
+      {
+        "path": "/coins/03",
+        "focus": "content"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "width": 320,
+    "locale": "ja",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          13031,
+          13031
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          13031,
+          13031
+        ],
+        "scroll": [
+          8000,
+          8000
+        ],
+        "first": [
+          "91",
+          "91"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            320,
+            72
+          ],
+          [
+            0,
+            716,
+            320,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 4.0,
+        "order": true,
+        "height": [
+          13031,
+          13031
+        ],
+        "scroll": [
+          8000,
+          8004
+        ],
+        "first": [
+          "91",
+          "91"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            320,
+            72
+          ],
+          [
+            0,
+            716,
+            320,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          13031,
+          13031
+        ],
+        "scroll": [
+          7888,
+          7888
+        ],
+        "first": [
+          "91",
+          "91"
+        ],
+        "bar": [
+          [
+            0,
+            716,
+            320,
+            72
+          ],
+          [
+            0,
+            716,
+            320,
+            72
+          ]
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/91",
+        "focus": "content"
+      },
+      {
+        "path": "/coins/91",
+        "focus": "content"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "width": 1440,
+    "locale": "en",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7555,
+          7555
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7555,
+          7555
+        ],
+        "scroll": [
+          6555,
+          6555
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7555,
+          7555
+        ],
+        "scroll": [
+          6555,
+          6555
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 5,
+        "order": true,
+        "height": [
+          7555,
+          7555
+        ],
+        "scroll": [
+          6549,
+          6554
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/49",
+        "focus": ""
+      },
+      {
+        "path": "/coins/49",
+        "focus": ""
+      }
+    ],
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "width": 1440,
+    "locale": "ja",
+    "diff": {
+      "top": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          0,
+          0
+        ],
+        "first": [
+          "51",
+          "51"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "deep": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          6558,
+          6558
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "",
+          ""
+        ]
+      },
+      "back": {
+        "maxCSSpx": 0,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          6558,
+          6558
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      },
+      "return": {
+        "maxCSSpx": 5,
+        "order": true,
+        "height": [
+          7558,
+          7558
+        ],
+        "scroll": [
+          6550,
+          6555
+        ],
+        "first": [
+          "49",
+          "49"
+        ],
+        "bar": [
+          null,
+          null
+        ],
+        "navEqual": true,
+        "focus": [
+          "content",
+          "content"
+        ]
+      }
+    },
+    "enter": [
+      true,
+      true
+    ],
+    "open": [
+      {
+        "path": "/coins/49",
+        "focus": ""
+      },
+      {
+        "path": "/coins/49",
+        "focus": ""
+      }
+    ],
+    "errors": []
+  }
+]

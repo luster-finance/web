@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+[1/1] [desktop-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+  1) [desktop-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up 
+
+    Error: page.waitForFunction: Target page, context or browser has been closed
+
+       at motion-recorder.ts:266
+
+      264 |   await act()
+      265 |   if (typeof settle === "number") await page.waitForTimeout(settle)
+    > 266 |   await page.waitForFunction(() => {
+          |              ^
+      267 |     const { motion } = window as unknown as Recorder
+      268 |     const content = document.getElementById("content")
+      269 |     return (
+        at record (/app/e2e/motion-recorder.ts:266:14)
+        at /app/e2e/route-motion.spec.ts:424:22
+
+    Error Context: ../evidence/rc7-linux-revisit/route-motion-menu-presses--7af67-o-request-after-the-warm-up-desktop-webkit/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../evidence/rc7-linux-revisit/route-motion-menu-presses--7af67-o-request-after-the-warm-up-desktop-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace ../evidence/rc7-linux-revisit/route-motion-menu-presses--7af67-o-request-after-the-warm-up-desktop-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [desktop-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up 
+
+Running 8 tests using 1 worker
+
+[1/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[2/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[3/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[4/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[5/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[6/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[7/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[8/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+  8 passed (53.5s)

@@ -1,0 +1,36 @@
+
+Running 8 tests using 1 worker
+
+(node:95982) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:96251) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:96692) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[3/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:96881) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[4/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:96942) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[5/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:97018) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[6/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:97079) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[7/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+(node:97116) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[8/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+  8 passed (42.0s)

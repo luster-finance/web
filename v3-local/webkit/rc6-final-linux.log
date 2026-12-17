@@ -1,0 +1,47 @@
+
+Running 8 tests using 1 worker
+
+[1/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[2/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[3/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[4/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[5/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[6/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[7/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[8/8] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+  1) [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it 
+
+    Test timeout of 120000ms exceeded.
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.boundingBox: Page crashed
+    Call log:
+      - waiting for locator('#main-navigation a[data-locale-path="/profile"]')
+        - locator resolved to visible <a data-locale-path="/profile" href="http://127.0.0.1:5196/profile?lang=en">…</a>
+
+
+      13 |
+      14 | async function press(page: Page, path: MenuPath, isMobile: boolean) {
+    > 15 |   const { x, y, width, height } = (await link(page, path).boundingBox())!
+         |                                                           ^
+      16 |   if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+      17 |   else await page.mouse.click(x + width / 2, y + height / 2)
+      18 | }
+        at press (/app/e2e/navigation.spec.ts:15:59)
+        at /app/e2e/navigation.spec.ts:625:9
+
+    Error Context: ../evidence/rc6-final-linux/navigation-the-last-press--5102d-ding-and-history-follows-it-mobile-webkit-repeat7/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../evidence/rc6-final-linux/navigation-the-last-press--5102d-ding-and-history-follows-it-mobile-webkit-repeat7/trace.zip
+    Usage:
+
+        npx playwright show-trace ../evidence/rc6-final-linux/navigation-the-last-press--5102d-ding-and-history-follows-it-mobile-webkit-repeat7/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it 
+  7 passed (8.0m)

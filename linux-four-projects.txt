@@ -1,0 +1,9 @@
+
+Running 4 tests using 1 worker
+
+  ✓  1 [desktop-chromium] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins (4.9s)
+  ✓  2 [desktop-webkit] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins (15.2s)
+  ✓  3 [mobile-chromium] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins (5.5s)
+  ✓  4 [mobile-webkit] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins (11.8s)
+
+  4 passed (43.5s)

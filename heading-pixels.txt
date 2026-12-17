@@ -1,0 +1,6 @@
+observed-after/mobile-webkit/1 6 109 None 0 (218, 39)
+observed-after/mobile-webkit/1 7 109 None 0 (218, 39)
+observed-after/mobile-webkit/1 10 109 None 0 (218, 39)
+natural/mobile-webkit/3 6 41 None 0 (218, 39)
+natural/mobile-webkit/3 7 41 None 0 (218, 39)
+natural/mobile-webkit/3 10 41 None 0 (218, 39)

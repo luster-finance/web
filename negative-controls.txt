@@ -1,0 +1,12 @@
+wrong exit 1
+transparent exit 1
+blur exit 1
+    Expected: "http://host.docker.internal:5243/?lang=en"
+    Received: "http://host.docker.internal:5243/market?lang=en"
+  1 failed
+    -   "opacity": 1,
+    +   "opacity": 0.903611,
+  1 failed
+    -   "filter": "none",
+    +   "filter": "blur(1px)",
+  1 failed

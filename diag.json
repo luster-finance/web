@@ -1,0 +1,2231 @@
+[
+  {
+    "snapshot": {
+      "t": 2564,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 8505,
+        "clock": 8484,
+        "duration": "0s",
+        "name": "none",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 8572,
+        "clock": 8571,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "animationend",
+        "time": 9304,
+        "clock": 9303,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 9624,
+        "clock": 9588,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 10783,
+        "clock": 10773,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 10841,
+        "clock": 10840,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[1/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:291:3 \u203a menu presses \u203a after the warm-up show only the new page, from 40% to full in 600 ms"
+  },
+  {
+    "snapshot": {
+      "t": 92,
+      "heads": [
+        "Profile"
+      ],
+      "opening": true,
+      "opacity": 0.4,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 0.4,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 0,
+      "filter": "blur(4px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 11029,
+        "clock": 11021,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 11061,
+        "clock": 11061,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 11183,
+        "clock": 11182,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 11902,
+        "clock": 11902,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 12054,
+        "clock": 12054,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 12102,
+        "clock": 12102,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[1/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:291:3 \u203a menu presses \u203a after the warm-up show only the new page, from 40% to full in 600 ms"
+  },
+  {
+    "snapshot": {
+      "t": 49,
+      "heads": [
+        "Luster Coin Pack"
+      ],
+      "opening": true,
+      "opacity": 0.4,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 0.4,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 0,
+      "filter": "blur(4px)",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 12190,
+        "clock": 12186,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 12217,
+        "clock": 12216,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 12421,
+        "clock": 12389,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 13118,
+        "clock": 13118,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 13431,
+        "clock": 13429,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 14184,
+        "clock": 14183,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[1/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:291:3 \u203a menu presses \u203a after the warm-up show only the new page, from 40% to full in 600 ms"
+  },
+  {
+    "snapshot": {
+      "t": 2239,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 6301,
+        "clock": 6285,
+        "duration": "0s",
+        "name": "none",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 6346,
+        "clock": 6344,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 6776,
+        "clock": 6762,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 7182,
+        "clock": 7179,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 8352,
+        "clock": 8284,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 8441,
+        "clock": 8441,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[2/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 558,
+      "heads": [
+        "Luster Coin Pack"
+      ],
+      "opening": false,
+      "opacity": 0.983196,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 0.983196,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 471,
+      "filter": "blur(0.112026px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 9064,
+        "clock": 9055,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 9112,
+        "clock": 9112,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 9475,
+        "clock": 9435,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 10133,
+        "clock": 10133,
+        "currentTime": 1021,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.982911",
+        "filter": "blur(0.113924px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 10207,
+        "clock": 10206,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 10779,
+        "clock": 10778,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[2/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 1418,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 11784,
+        "clock": 11778,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 11819,
+        "clock": 11818,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 12148,
+        "clock": 12139,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 12633,
+        "clock": 12633,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 13135,
+        "clock": 13135,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 13253,
+        "clock": 13252,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[2/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 193,
+      "heads": [
+        "Profile"
+      ],
+      "opening": false,
+      "opacity": 0.627265,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 0.629513,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 142,
+      "filter": "blur(2.469913px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 13819,
+        "clock": 13815,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 13846,
+        "clock": 13846,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 13958,
+        "clock": 13956,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 14759,
+        "clock": 14759,
+        "currentTime": 913,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.627265",
+        "filter": "blur(2.4849px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 14773,
+        "clock": 14773,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 14866,
+        "clock": 14866,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[2/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 1226,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 15424,
+        "clock": 15420,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 15444,
+        "clock": 15444,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 15634,
+        "clock": 15625,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 16284,
+        "clock": 16283,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 17006,
+        "clock": 17006,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 17136,
+        "clock": 17136,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[2/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 1028,
+      "heads": [
+        "Luster Coin Pack"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 17778,
+        "clock": 17772,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 17810,
+        "clock": 17810,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 18192,
+        "clock": 18113,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 18770,
+        "clock": 18769,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 19300,
+        "clock": 19300,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 19599,
+        "clock": 19598,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[2/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 151,
+      "heads": [
+        "Profile"
+      ],
+      "opening": true,
+      "opacity": 0.525948,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        120,
+        0,
+        1200,
+        64
+      ],
+      "tabs": [
+        256,
+        14.5,
+        296,
+        35
+      ],
+      "barOpacity": 0.525948,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": 1,
+      "fadeTime": 93,
+      "filter": "blur(3.146067px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 6233,
+        "clock": 6233,
+        "duration": "0.12s",
+        "name": "route-enter-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/coins/51",
+        "head": "Arethe Dolphin Nymph",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 6327,
+        "clock": 6326,
+        "currentTime": 93,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.517491",
+        "filter": "blur(3.216727px)",
+        "path": "/coins/51",
+        "head": "Arethe Dolphin Nymph",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 6386,
+        "clock": 6386,
+        "currentTime": 153,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.651702",
+        "filter": "blur(2.307417px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 6994,
+        "clock": 6994,
+        "currentTime": 761,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.517491",
+        "filter": "blur(3.216727px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 8148,
+        "clock": 8147,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 8204,
+        "clock": 8204,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[3/6] [desktop-webkit] \u203a e2e/route-motion.spec.ts:573:1 \u203a a press from a coin to a menu page fades like any menu press"
+  },
+  {
+    "snapshot": {
+      "t": 337,
+      "heads": [
+        "Market"
+      ],
+      "opening": true,
+      "opacity": 0.738312,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 0.738312,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 195,
+      "filter": "blur(1.74459px)",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 5132,
+        "clock": 5092,
+        "duration": "0s",
+        "name": "none",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 5173,
+        "clock": 5171,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 5545,
+        "clock": 5536,
+        "currentTime": 365,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.940205",
+        "filter": "blur(0.339962px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 6305,
+        "clock": 6305,
+        "currentTime": 1134,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.934474",
+        "filter": "blur(0.436838px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 6477,
+        "clock": 6476,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 6947,
+        "clock": 6947,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[4/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:291:3 \u203a menu presses \u203a after the warm-up show only the new page, from 40% to full in 600 ms"
+  },
+  {
+    "snapshot": {
+      "t": 754,
+      "heads": [
+        "Profile"
+      ],
+      "opening": false,
+      "opacity": 0.997256,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 0.547785,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "blur(0.018293px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 7266,
+        "clock": 7230,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 7340,
+        "clock": 7337,
+        "currentTime": 107,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.547785",
+        "filter": "blur(3.014764px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 7824,
+        "clock": 7776,
+        "currentTime": 546,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.999968",
+        "filter": "blur(0.018293px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 8418,
+        "clock": 8418,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 8948,
+        "clock": 8947,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 9024,
+        "clock": 9024,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[4/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:291:3 \u203a menu presses \u203a after the warm-up show only the new page, from 40% to full in 600 ms"
+  },
+  {
+    "snapshot": {
+      "t": 1010,
+      "heads": [
+        "Luster Coin Pack"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 9167,
+        "clock": 9155,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 9192,
+        "clock": 9192,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 9309,
+        "clock": 9271,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 10138,
+        "clock": 10137,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 10305,
+        "clock": 10305,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 10456,
+        "clock": 10455,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[4/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:291:3 \u203a menu presses \u203a after the warm-up show only the new page, from 40% to full in 600 ms"
+  },
+  {
+    "snapshot": {
+      "t": 1648,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 4971,
+        "clock": 4931,
+        "duration": "0s",
+        "name": "none",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 5015,
+        "clock": 5013,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 5562,
+        "clock": 5552,
+        "currentTime": 539,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.997561",
+        "filter": "blur(0.007529px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 6235,
+        "clock": 6234,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 6673,
+        "clock": 6492,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 6707,
+        "clock": 6707,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[5/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 262,
+      "heads": [
+        "Luster Coin Pack"
+      ],
+      "opening": true,
+      "opacity": 0.651702,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 0.651702,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 152,
+      "filter": "blur(2.321988px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 7353,
+        "clock": 7341,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 7396,
+        "clock": 7395,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 7736,
+        "clock": 7701,
+        "currentTime": 306,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.917407",
+        "filter": "blur(0.550621px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 8290,
+        "clock": 8290,
+        "currentTime": 895,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.887298",
+        "filter": "blur(0.751348px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 8795,
+        "clock": 8794,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 9211,
+        "clock": 9210,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[5/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 1458,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 9841,
+        "clock": 9829,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 9871,
+        "clock": 9870,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 10304,
+        "clock": 10294,
+        "currentTime": 424,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.970333",
+        "filter": "blur(0.158164px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 10783,
+        "clock": 10782,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 11266,
+        "clock": 11253,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 11302,
+        "clock": 11302,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[5/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 339,
+      "heads": [
+        "Profile"
+      ],
+      "opening": false,
+      "opacity": 0.86363,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 0.86363,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 283,
+      "filter": "blur(0.901802px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 11889,
+        "clock": 11880,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 11916,
+        "clock": 11915,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 12014,
+        "clock": 12014,
+        "currentTime": 99,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.530242",
+        "filter": "blur(3.117305px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 12725,
+        "clock": 12725,
+        "currentTime": 810,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.681635",
+        "filter": "blur(2.122431px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 13634,
+        "clock": 13634,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 13669,
+        "clock": 13669,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[5/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 195,
+      "heads": [
+        "Market"
+      ],
+      "opening": false,
+      "opacity": 0.660403,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 0.662561,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 157,
+      "filter": "blur(2.249596px)",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 14220,
+        "clock": 14215,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 14239,
+        "clock": 14239,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 14322,
+        "clock": 14313,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 15056,
+        "clock": 15056,
+        "currentTime": 817,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.660403",
+        "filter": "blur(2.26398px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 15192,
+        "clock": 15191,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 15495,
+        "clock": 15495,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[5/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 334,
+      "heads": [
+        "Luster Coin Pack"
+      ],
+      "opening": false,
+      "opacity": 0.832583,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 0.833868,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": 252,
+      "filter": "blur(1.107546px)",
+      "animation": "route-enter-menu-b 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 16168,
+        "clock": 16158,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/market",
+        "head": "Market",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 16210,
+        "clock": 16209,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/market",
+        "head": "Market",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 16435,
+        "clock": 16375,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 17102,
+        "clock": 17102,
+        "currentTime": 893,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "0.826039",
+        "filter": "blur(1.159741px)",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 17399,
+        "clock": 17397,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 17827,
+        "clock": 17826,
+        "duration": "0.6s",
+        "name": "route-enter-menu-b",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/",
+        "head": "Luster Coin Pack",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[5/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:308:3 \u203a menu presses \u203a a page visited before fades again from memory, with no request after the warm-up"
+  },
+  {
+    "snapshot": {
+      "t": 900,
+      "heads": [
+        "Profile"
+      ],
+      "opening": false,
+      "opacity": 1,
+      "transform": "none",
+      "snapshot": null,
+      "header": [
+        16,
+        0,
+        358,
+        64
+      ],
+      "tabs": [
+        0,
+        608,
+        390,
+        56
+      ],
+      "barOpacity": 1,
+      "drawBar": [],
+      "chrome": 1,
+      "photo": null,
+      "fadeTime": null,
+      "filter": "none",
+      "animation": "route-enter-menu-a 0.6s ease"
+    },
+    "evidence": [
+      {
+        "reason": "click",
+        "time": 9630,
+        "clock": 9608,
+        "duration": "0s",
+        "name": "none",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/coins/51",
+        "head": "Arethe Dolphin Nymph",
+        "opening": false
+      },
+      {
+        "reason": "animationstart",
+        "time": 9648,
+        "clock": 9648,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0,
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/coins/51",
+        "head": "Arethe Dolphin Nymph",
+        "opening": true
+      },
+      {
+        "reason": "luster-route",
+        "time": 9783,
+        "clock": 9783,
+        "currentTime": 0,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "0.4",
+        "filter": "blur(4px)",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "animationend",
+        "time": 10309,
+        "clock": 10308,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "elapsed": 0.6,
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "original-stop",
+        "time": 10446,
+        "clock": 10439,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      },
+      {
+        "reason": "post-end-frame",
+        "time": 10487,
+        "clock": 10487,
+        "duration": "0.6s",
+        "name": "route-enter-menu-a",
+        "opacity": "1",
+        "filter": "none",
+        "path": "/profile",
+        "head": "Profile",
+        "opening": false
+      }
+    ],
+    "rsc": [],
+    "case": "[6/6] [mobile-webkit] \u203a e2e/route-motion.spec.ts:573:1 \u203a a press from a coin to a menu page fades like any menu press"
+  }
+]

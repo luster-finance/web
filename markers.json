@@ -1,0 +1,12 @@
+{
+  "alias": {
+    "url": "https://pr-69-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "sha": "6fb12f48f827ae0db0a79ddda40e67e11cb42621",
+    "version": "3a506a3b-898b-4b9f-a122-c7702239ec99"
+  },
+  "fixed": {
+    "url": "https://3a506a3b-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "sha": "6fb12f48f827ae0db0a79ddda40e67e11cb42621",
+    "version": "3a506a3b-898b-4b9f-a122-c7702239ec99"
+  }
+}

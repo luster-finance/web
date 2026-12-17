@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+(node:83363) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/1] [mobile-chromium] › e2e/route-motion.spec.ts:282:3 › menu presses › after warm-up each menu press moves just the new body in tab order
+  1) [mobile-chromium] › e2e/route-motion.spec.ts:282:3 › menu presses › after warm-up each menu press moves just the new body in tab order 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+    -   200,
+    +   120,
+      ]
+
+      289 |       await expect(page).toHaveURL(to + "?lang=en")
+      290 |       expect(result.transitions).toBe(0)
+    > 291 |       expect(result.fades).toEqual([200])
+          |                            ^
+      292 |       expectCleanFrames(result.frames, h1[to])
+      293 |       expect(result.frames.at(-1)!.opening).toBe(false)
+      294 |     }
+        at e2e/route-motion.spec.ts:291:28
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/route-motion-menu-presses--28786-t-the-new-body-in-tab-order-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/route-motion-menu-presses--28786-t-the-new-body-in-tab-order-mobile-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/route-motion-menu-presses--28786-t-the-new-body-in-tab-order-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/route-motion-menu-presses--28786-t-the-new-body-in-tab-order-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [mobile-chromium] › e2e/route-motion.spec.ts:282:3 › menu presses › after warm-up each menu press moves just the new body in tab order 

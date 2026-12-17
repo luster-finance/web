@@ -1,0 +1,381 @@
+{
+  "label": "pc1440-chromium",
+  "engine": "159.0.8154.6",
+  "errors": [],
+  "network": [
+    {
+      "type": "document",
+      "url": "http://127.0.0.1:5197/"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/Newsreader-latin.woff2"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/Geist-latin.woff2"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/brand/lockup-ink.svg"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/brand/mark-ink.svg"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/gacha/pack.webp"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/images/coins/nymph-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/images/coins/laureate-320.webp"
+    },
+    {
+      "type": "stylesheet",
+      "url": "http://127.0.0.1:5197/_next/static/css/BRhCKgbO.css"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DlHAyJlw.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BN4PjqzS.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CkMLaWs0.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BKoNgtzv.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DQRDFzEx.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BpRJwtaK.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/4wk_Mrp7.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CFKjDXnx.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/Cu20_mNQ.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DtaBX1cr.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/Ci7eT8oe.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DjSMM32w.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BCptT1-W.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DVtE_tYu.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BZat2PJv.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/s4JR95SL.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/Bdn_vKyb.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BuyCqQC7.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/Cg1K5eBp.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DjU1gbJ7.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CceAi0pB.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BHcjphD-.js"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/brand/mark-ink.svg"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/GeistMono-latin.woff2"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/images/coins/solidus-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/images/coins/ducat-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/images/coins/rider-320.webp"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/images/coins/owl-320.webp"
+    },
+    {
+      "type": "media",
+      "url": "http://127.0.0.1:5197/gacha/idle-loop-4x5.mp4"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DmhNAcBx.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DbVc7dkw.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CMa4vCil.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DhvlA6gG.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BwB5I-Ho.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/7FYS9chj.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/B9h45PZS.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/B_ac1ONF.js"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/api/v3/inventory"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/api/v3/events"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/VTO56qNx.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CbME5ZiJ.js"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/profile"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/market"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BfjFH5_A.js"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/coins/51"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/inventory/v3/images/nymph.webp"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CLcmnIw4.js"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/api/v3/assets/51"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DwDMdDi_.js"
+    },
+    {
+      "type": "fetch",
+      "url": "http://127.0.0.1:5197/market"
+    },
+    {
+      "type": "document",
+      "url": "http://127.0.0.1:5197/trade-demo"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/Newsreader-latin.woff2"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/Geist-latin.woff2"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/brand/lockup-ink.svg"
+    },
+    {
+      "type": "image",
+      "url": "http://127.0.0.1:5197/inventory/v3/images/ducat.webp"
+    },
+    {
+      "type": "stylesheet",
+      "url": "http://127.0.0.1:5197/_next/static/css/BRhCKgbO.css"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DlHAyJlw.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BN4PjqzS.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CkMLaWs0.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BKoNgtzv.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DQRDFzEx.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BpRJwtaK.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/4wk_Mrp7.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CFKjDXnx.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/Cu20_mNQ.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DtaBX1cr.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/Ci7eT8oe.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DjSMM32w.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/BCptT1-W.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/DVtE_tYu.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/B0Fwum8O.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/CceAi0pB.js"
+    },
+    {
+      "type": "script",
+      "url": "http://127.0.0.1:5197/_next/static/chunks/s4JR95SL.js"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/GeistMono-latin.woff2"
+    },
+    {
+      "type": "font",
+      "url": "http://127.0.0.1:5197/fonts/Geist.woff2"
+    }
+  ],
+  "screens": [
+    {
+      "name": "gacha",
+      "url": "http://127.0.0.1:5197/?lang=en",
+      "heading": "Luster Coin Pack",
+      "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEV\nEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPriz"
+    },
+    {
+      "name": "market",
+      "url": "http://127.0.0.1:5197/market?lang=en",
+      "heading": "Market",
+      "body": "Market\nSort & filter\nLuster Coin Pack\n99 of 100 coins left\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\nIn gacha\nD"
+    },
+    {
+      "name": "coin",
+      "url": "http://127.0.0.1:5197/coins/51?lang=en",
+      "heading": "Arethe Dolphin Nymph",
+      "body": "← Market\nGrail\n\nIn the pool\n\nArethe Dolphin Nymph\n\nSilver decadrachm\n\n¥2,000\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n¥2,263\n"
+    },
+    {
+      "name": "back",
+      "url": "http://127.0.0.1:5197/market?lang=en",
+      "heading": "Market",
+      "body": "Market\nSort & filter\nLuster Coin Pack\n99 of 100 coins left\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\nIn gacha\nD"
+    },
+    {
+      "name": "profile",
+      "url": "http://127.0.0.1:5197/profile?lang=en",
+      "heading": "Profile",
+      "body": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nShow\nCoins\nPulls\n\nSign in to see your coins\n\nSign in"
+    },
+    {
+      "name": "trade-demo",
+      "url": "http://127.0.0.1:5197/trade-demo?lang=en",
+      "heading": "Rialva Mandorla Ducat",
+      "body": "DEMO\nRialva Mandorla Ducat\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nMira\nLast sale\n0.25 demo SOL\nDemo partici"
+    }
+  ]
+}

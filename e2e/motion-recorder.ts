@@ -144,7 +144,12 @@ export function installRecorder() {
           at: performance.now(),
           id: animation ? motion.idOf(animation) : null,
         })
-        count(content)
+        if (animation) return count(content)
+        // A runner that paints rarely can start and finish a 120 ms fade in one update, so the animation is gone
+        // by now. Its computed duration still says what ran.
+        const style = getComputedStyle(content)
+        if (style.animationName === event.animationName)
+          motion.fades.push(Math.round(Number.parseFloat(style.animationDuration) * 1000))
       })
     }
     count(content)

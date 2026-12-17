@@ -1,6 +1,6 @@
 // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
 // Each test records every frame from the action until the motion is over and judges what those frames show.
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
 
@@ -15,13 +15,22 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
   else await page.mouse.click(x + width / 2, y + height / 2)
 }
 
-// Opens the page and waits for the menu's warm-up, so a press answers from memory.
+// Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
+// memory. The warm-up runs in idle time, which a slow runner reaches late.
 async function open(page: Page, path: string) {
   await page.addInitScript(installRecorder)
   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
+  let warmed = 0
+  const count = (response: Response) => {
+    if (new URL(response.url()).searchParams.has("_rsc") && response.ok()) warmed++
+  }
+  page.on("response", count)
   await page.goto(path)
   await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await expect.poll(() => warmed, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
+  page.off("response", count)
   await page.waitForLoadState("networkidle")
+  // Let the router finish storing the payloads it just received.
   await page.waitForTimeout(300)
 }
 
@@ -390,6 +399,11 @@ test.describe("menu presses", () => {
     page,
   }) => {
     await open(page, "/profile?lang=en")
+    const payloads: string[] = []
+    page.on("request", (request) => {
+      const url = new URL(request.url())
+      if (url.searchParams.has("_rsc")) payloads.push(url.pathname)
+    })
     let clicks: Click[] = []
     const burst = await record(page, async () => {
       clicks = await pressInPage(page, [
@@ -401,15 +415,23 @@ test.describe("menu presses", () => {
       await page.waitForURL("**/market?lang=en")
     })
     const gaps = clicks.slice(1).map((click, index) => Math.round(click.at - clicks[index]!.at))
-    test.info().annotations.push({ type: "press gaps (ms)", description: gaps.join(", ") })
+    test
+      .info()
+      .annotations.push(
+        { type: "press gaps (ms)", description: gaps.join(", ") },
+        { type: "payload requests", description: payloads.join(", ") || "none" },
+        { type: "fade starts", description: JSON.stringify(burst.starts) },
+      )
     expect(clicks[1]!.running).toEqual([120])
     for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
     const shown = finalFrames(burst.frames, h1["/market"])
-    // A runner that stalls past 200 ms between presses makes the last one an action on its own, which fades.
+    // A runner that stalls past 200 ms between presses makes the last one an action on its own. Market's payload
+    // went to the cut press, so that press waits for the server and shows the opening screen without a fade; only
+    // its final state is checked then. The burst test above holds the strict case.
     if (stillPresses(clicks).at(-1)) {
       expect(startedAfter(burst.starts, clicks[1]!)).toEqual([])
       expectStill(shown)
-    } else expectFade({ frames: shown, fades: burst.fades }, h1["/market"])
+    } else expect(shown.at(-1)).toMatchObject({ opacity: 1, transform: "none", snapshot: null })
     await expectMotionAgain(page)
   })
 

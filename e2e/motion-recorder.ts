@@ -25,6 +25,8 @@ export type Frame = {
   // How far the body's running fade is, in ms, or null when none runs.
   fadeTime: number | null
 }
+// A fade's start: its name, the page clock and the animation's id, or null when it was already gone.
+export type Start = { name: string; at: number; id: number | null }
 export type Recorder = {
   motion: {
     frames: Frame[]
@@ -33,6 +35,10 @@ export type Recorder = {
     // The keyframes of the new body's snapshot, read when the transition starts.
     keyframes: { offset: number | null; opacity?: string; transform?: string }[][]
     fades: number[]
+    // Every fade the body started, painted or not.
+    starts: Start[]
+    // A stable id for an animation, shared with the test's own page scripts.
+    idOf: (animation: Animation) => number
     busy: boolean
     arm: () => void
     stop: () => Frame[]
@@ -40,12 +46,18 @@ export type Recorder = {
 }
 
 export function installRecorder() {
+  const ids = new Map<Animation, number>()
   const motion: Recorder["motion"] = {
     frames: [],
     transitions: 0,
     durations: [],
     keyframes: [],
     fades: [],
+    starts: [],
+    idOf: (animation) => {
+      if (!ids.has(animation)) ids.set(animation, ids.size + 1)
+      return ids.get(animation)!
+    },
     busy: false,
     arm: () => {
       motion.frames = []
@@ -53,6 +65,7 @@ export function installRecorder() {
       motion.durations = []
       motion.keyframes = []
       motion.fades = []
+      motion.starts = []
       seen.clear()
       at = performance.now()
     },
@@ -65,6 +78,15 @@ export function installRecorder() {
   let at: number | null = null
   let shown: ViewTransition | null = null
   const seen = new Set<Animation>()
+  const hooked = new WeakSet<Element>()
+  const count = (content: Element) => {
+    if (at === null) return
+    for (const animation of content.getAnimations())
+      if (!seen.has(animation)) {
+        seen.add(animation)
+        motion.fades.push(Number(animation.effect?.getTiming().duration))
+      }
+  }
   const start = document.startViewTransition?.bind(document)
   if (start)
     document.startViewTransition = ((update: never) => {
@@ -109,11 +131,23 @@ export function installRecorder() {
     requestAnimationFrame(frame)
     if (at === null) return
     const content = document.getElementById("content")!
-    for (const animation of content.getAnimations())
-      if (!seen.has(animation)) {
-        seen.add(animation)
-        motion.fades.push(Number(animation.effect?.getTiming().duration))
-      }
+    if (!hooked.has(content)) {
+      hooked.add(content)
+      // Counted when each fade starts, so a runner that paints after it ended still records it.
+      content.addEventListener("animationstart", (event) => {
+        if (event.target !== content || at === null) return
+        const animation = content
+          .getAnimations()
+          .find((running) => (running as CSSAnimation).animationName === event.animationName)
+        motion.starts.push({
+          name: event.animationName,
+          at: performance.now(),
+          id: animation ? motion.idOf(animation) : null,
+        })
+        count(content)
+      })
+    }
+    count(content)
     const style = getComputedStyle(content)
     const photo = content.querySelector("#coin-page .coin-photo img")
     let chrome = 1
@@ -177,6 +211,7 @@ export async function record(page: Page, act: () => Promise<unknown>, settle = 6
       durations: motion.durations,
       keyframes: motion.keyframes,
       fades: motion.fades,
+      starts: motion.starts,
     }
   })
 }

@@ -80,7 +80,9 @@ for (const { browser, width } of configs) {
   await page.locator(".account .sign-in").waitFor()
   await page.waitForLoadState("networkidle")
   await page.waitForTimeout(1_500)
-  const document = await page.evaluate(() => performance.timeOrigin)
+  // A mark on this document; a reload starts a document without it.
+  const mark = String(Math.random())
+  await page.evaluate((value) => Object.assign(window, { documentMark: value }), mark)
   const privyBefore = privy.length
   const steps: (ReturnType<typeof summarize> & { payloads: number })[] = []
   let payloads = 0
@@ -122,7 +124,11 @@ for (const { browser, width } of configs) {
     browser,
     width,
     at: new Date().toISOString(),
-    documentReloads: (await page.evaluate(() => performance.timeOrigin)) === document ? 0 : 1,
+    documentReloads:
+      (await page.evaluate(() => (window as unknown as { documentMark?: string }).documentMark)) ===
+      mark
+        ? 0
+        : 1,
     privyRequests: privy.length - privyBefore,
     consoleErrors: errors,
     steps,

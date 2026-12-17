@@ -1,0 +1,51 @@
+{
+  "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev",
+  "mode": "after",
+  "engine": "27.2",
+  "viewport": {
+    "width": 390,
+    "height": 664
+  },
+  "taps": [
+    3.991,
+    5.359,
+    6.617,
+    7.939,
+    9.317,
+    10.592
+  ],
+  "log": [
+    {
+      "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+      "pending": null,
+      "heading": "マーケット"
+    },
+    {
+      "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+      "pending": null,
+      "heading": "マイページ"
+    },
+    {
+      "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+      "pending": null,
+      "heading": "マーケット"
+    },
+    {
+      "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+      "pending": null,
+      "heading": "Luster Coin Pack"
+    },
+    {
+      "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+      "pending": null,
+      "heading": "マイページ"
+    },
+    {
+      "url": "https://90a3cd40-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+      "pending": null,
+      "heading": "Luster Coin Pack"
+    }
+  ],
+  "errors": [],
+  "vts": []
+}

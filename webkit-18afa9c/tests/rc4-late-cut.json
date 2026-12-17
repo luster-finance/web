@@ -1,0 +1,194 @@
+[
+  {
+    "engine": "chromium",
+    "mobile": false,
+    "action": "press",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/",
+      "current": "/",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "mobile": false,
+    "action": "back",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/market",
+      "current": "/market",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "mobile": true,
+    "action": "press",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/",
+      "current": "/",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "mobile": true,
+    "action": "back",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/market",
+      "current": "/market",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "mobile": false,
+    "action": "press",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/",
+      "current": "/",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "mobile": false,
+    "action": "back",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/market",
+      "current": "/market",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "mobile": true,
+    "action": "press",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/",
+      "current": "/",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "mobile": true,
+    "action": "back",
+    "sample": {
+      "atCut": [
+        "0.802403",
+        "blur(0.790386px)",
+        [
+          "paused"
+        ]
+      ],
+      "nativeCount": 1,
+      "subsequentFrames": [
+        "menu-enter"
+      ],
+      "arrived": "/market",
+      "current": "/market",
+      "active": 0,
+      "opacity": "1",
+      "filter": "none"
+    },
+    "errors": []
+  }
+]

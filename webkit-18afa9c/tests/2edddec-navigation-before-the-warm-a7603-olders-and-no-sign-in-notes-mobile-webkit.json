@@ -1,0 +1,451 @@
+{
+  "events": [
+    {
+      "at": 318,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        294.96875,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 3
+    },
+    {
+      "at": 731,
+      "kind": "click",
+      "detail": "<button type=\"button\" class=\"btn btn-secondary sign-in\">SIGN IN</button>",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        294.96875,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 10
+    },
+    {
+      "at": 846,
+      "kind": "click",
+      "detail": "<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m1",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        294.96875,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 17
+    },
+    {
+      "at": 852,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        294.96875,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 17
+    },
+    {
+      "at": 860,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        294.96875,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/profile"
+      ],
+      "frames": 18
+    },
+    {
+      "at": 1846,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        294.96875,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/profile"
+      ],
+      "frames": 18
+    },
+    {
+      "at": 1869,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 18
+    },
+    {
+      "at": 1870,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 18
+    },
+    {
+      "at": 1880,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 18
+    },
+    {
+      "at": 2520,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 19
+    },
+    {
+      "at": 2872,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 20
+    },
+    {
+      "at": 2884,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 20
+    },
+    {
+      "at": 2909,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        "menu",
+        true,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 21
+    },
+    {
+      "at": 2963,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        null,
+        false,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 22
+    },
+    {
+      "at": 3914,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        "/profile",
+        null,
+        false,
+        null,
+        false,
+        294.96875,
+        33,
+        true,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 47
+    },
+    {
+      "at": 3969,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 50
+    },
+    {
+      "at": 4013,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Loading…CommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥0,0",
+        "/profile"
+      ],
+      "frames": 53
+    },
+    {
+      "at": 4043,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "ScarceTheron Owl$1.85",
+        "/profile"
+      ],
+      "frames": 56
+    }
+  ],
+  "profile": [
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton",
+    "0000…0000 · 0.0000 SOL / skeleton"
+  ]
+}

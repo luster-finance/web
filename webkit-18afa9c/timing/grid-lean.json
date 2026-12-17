@@ -1,0 +1,272 @@
+[
+  {
+    "variant": "normal",
+    "i": -3,
+    "path": "/market",
+    "onset": 163.80000001192093
+  },
+  {
+    "variant": "normal",
+    "i": -2,
+    "path": "/profile",
+    "onset": 71.40000000596046
+  },
+  {
+    "variant": "normal",
+    "i": -1,
+    "path": "/",
+    "onset": 124.19999998807907
+  },
+  {
+    "variant": "normal",
+    "i": 0,
+    "path": "/market",
+    "onset": 104.7999999821186
+  },
+  {
+    "variant": "normal",
+    "i": 1,
+    "path": "/profile",
+    "onset": 51.29999998211861
+  },
+  {
+    "variant": "normal",
+    "i": 2,
+    "path": "/",
+    "onset": 84
+  },
+  {
+    "variant": "normal",
+    "i": 3,
+    "path": "/market",
+    "onset": 109.80000001192093
+  },
+  {
+    "variant": "normal",
+    "i": 4,
+    "path": "/profile",
+    "onset": 61.89999997615814
+  },
+  {
+    "variant": "normal",
+    "i": 5,
+    "path": "/",
+    "onset": 76.59999999403954
+  },
+  {
+    "variant": "normal",
+    "i": 6,
+    "path": "/market",
+    "onset": 110.19999998807907
+  },
+  {
+    "variant": "normal",
+    "i": 7,
+    "path": "/profile",
+    "onset": 73.59999999403954
+  },
+  {
+    "variant": "normal",
+    "i": 8,
+    "path": "/",
+    "onset": 72.10000002384186
+  },
+  {
+    "variant": "normal",
+    "i": 9,
+    "path": "/market",
+    "onset": 103.69999998807907
+  },
+  {
+    "variant": "normal",
+    "i": 10,
+    "path": "/profile",
+    "onset": 50.900000005960464
+  },
+  {
+    "variant": "normal",
+    "i": 11,
+    "path": "/",
+    "onset": 69.2999999821186
+  },
+  {
+    "variant": "mobile-cards",
+    "i": -3,
+    "path": "/market",
+    "onset": 85.5
+  },
+  {
+    "variant": "mobile-cards",
+    "i": -2,
+    "path": "/profile",
+    "onset": 51.30000001192093
+  },
+  {
+    "variant": "mobile-cards",
+    "i": -1,
+    "path": "/",
+    "onset": 53.19999998807907
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 0,
+    "path": "/market",
+    "onset": 51.79999998211861
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 1,
+    "path": "/profile",
+    "onset": 34
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 2,
+    "path": "/",
+    "onset": 46.19999998807907
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 3,
+    "path": "/market",
+    "onset": 44.5
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 4,
+    "path": "/profile",
+    "onset": 31.099999994039536
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 5,
+    "path": "/",
+    "onset": 43.900000005960464
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 6,
+    "path": "/market",
+    "onset": 57.599999994039536
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 7,
+    "path": "/profile",
+    "onset": 39.400000005960464
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 8,
+    "path": "/",
+    "onset": 43.400000005960464
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 9,
+    "path": "/market",
+    "onset": 57
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 10,
+    "path": "/profile",
+    "onset": 37.80000001192093
+  },
+  {
+    "variant": "mobile-cards",
+    "i": 11,
+    "path": "/",
+    "onset": 36.29999998211861
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": -3,
+    "path": "/market",
+    "onset": 74.59999999403954
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": -2,
+    "path": "/profile",
+    "onset": 40.70000001788139
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": -1,
+    "path": "/",
+    "onset": 39.900000005960464
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 0,
+    "path": "/market",
+    "onset": 89.19999998807907
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 1,
+    "path": "/profile",
+    "onset": 35.900000005960464
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 2,
+    "path": "/",
+    "onset": 35.70000001788139
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 3,
+    "path": "/market",
+    "onset": 50.89999997615814
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 4,
+    "path": "/profile",
+    "onset": 34.69999998807907
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 5,
+    "path": "/",
+    "onset": 49.39999997615814
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 6,
+    "path": "/market",
+    "onset": 49.30000001192093
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 7,
+    "path": "/profile",
+    "onset": 47.19999998807907
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 8,
+    "path": "/",
+    "onset": 63.599999994039536
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 9,
+    "path": "/market",
+    "onset": 60.5
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 10,
+    "path": "/profile",
+    "onset": 43.900000005960464
+  },
+  {
+    "variant": "mobile-cards-viewport",
+    "i": 11,
+    "path": "/",
+    "onset": 58.599999994039536
+  }
+]

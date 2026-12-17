@@ -1,0 +1,695 @@
+[
+  {
+    "mode": "detached",
+    "i": -3,
+    "path": "/market",
+    "onset": 59.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": -2,
+    "path": "/profile",
+    "onset": 37.099999994039536,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": -1,
+    "path": "/",
+    "onset": 18,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 0,
+    "path": "/market",
+    "onset": 30,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 1,
+    "path": "/profile",
+    "onset": 25.19999998807907,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 2,
+    "path": "/",
+    "onset": 22.100000023841858,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 3,
+    "path": "/market",
+    "onset": 34,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 4,
+    "path": "/profile",
+    "onset": 31.80000001192093,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 5,
+    "path": "/",
+    "onset": 29,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 6,
+    "path": "/market",
+    "onset": 46.400000005960464,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 7,
+    "path": "/profile",
+    "onset": 42,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 8,
+    "path": "/",
+    "onset": 21.30000001192093,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 9,
+    "path": "/market",
+    "onset": 30,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 10,
+    "path": "/profile",
+    "onset": 27.400000005960464,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 11,
+    "path": "/",
+    "onset": 38.5,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 12,
+    "path": "/market",
+    "onset": 35,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 13,
+    "path": "/profile",
+    "onset": 30,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 14,
+    "path": "/",
+    "onset": 26,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 15,
+    "path": "/market",
+    "onset": 24.900000005960464,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 16,
+    "path": "/profile",
+    "onset": 21.200000017881393,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 17,
+    "path": "/",
+    "onset": 15,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 18,
+    "path": "/market",
+    "onset": 29.700000017881393,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 19,
+    "path": "/profile",
+    "onset": 23.399999976158142,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 20,
+    "path": "/",
+    "onset": 23.400000005960464,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 21,
+    "path": "/market",
+    "onset": 36.70000001788139,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 22,
+    "path": "/profile",
+    "onset": 13.699999988079071,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 23,
+    "path": "/",
+    "onset": 28.100000023841858,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 24,
+    "path": "/market",
+    "onset": 38.19999998807907,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 25,
+    "path": "/profile",
+    "onset": 20.100000023841858,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 26,
+    "path": "/",
+    "onset": 15.699999988079071,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "detached",
+    "i": 27,
+    "path": "/market",
+    "onset": 28.900000005960464,
+    "heading": "Market"
+  },
+  {
+    "mode": "detached",
+    "i": 28,
+    "path": "/profile",
+    "onset": 26,
+    "heading": "Profile"
+  },
+  {
+    "mode": "detached",
+    "i": 29,
+    "path": "/",
+    "onset": 21.900000005960464,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": -3,
+    "path": "/market",
+    "onset": 59.39999997615814,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": -2,
+    "path": "/profile",
+    "onset": 33.900000005960464,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": -1,
+    "path": "/",
+    "onset": 30,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 0,
+    "path": "/market",
+    "onset": 26.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 1,
+    "path": "/profile",
+    "onset": 37,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 2,
+    "path": "/",
+    "onset": 33.19999998807907,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 3,
+    "path": "/market",
+    "onset": 28.200000017881393,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 4,
+    "path": "/profile",
+    "onset": 25,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 5,
+    "path": "/",
+    "onset": 35.80000001192093,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 6,
+    "path": "/market",
+    "onset": 30,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 7,
+    "path": "/profile",
+    "onset": 25.599999994039536,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 8,
+    "path": "/",
+    "onset": 36,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 9,
+    "path": "/market",
+    "onset": 32.89999997615814,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 10,
+    "path": "/profile",
+    "onset": 28.400000005960464,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 11,
+    "path": "/",
+    "onset": 23.599999994039536,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 12,
+    "path": "/market",
+    "onset": 34.599999994039536,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 13,
+    "path": "/profile",
+    "onset": 30.200000017881393,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 14,
+    "path": "/",
+    "onset": 27.19999998807907,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 15,
+    "path": "/market",
+    "onset": 38.19999998807907,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 16,
+    "path": "/profile",
+    "onset": 35.20000001788139,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 17,
+    "path": "/",
+    "onset": 35.10000002384186,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 18,
+    "path": "/market",
+    "onset": 27.599999994039536,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 19,
+    "path": "/profile",
+    "onset": 25.599999994039536,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 20,
+    "path": "/",
+    "onset": 23.80000001192093,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 21,
+    "path": "/market",
+    "onset": 33.400000005960464,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 22,
+    "path": "/profile",
+    "onset": 35.10000002384186,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 23,
+    "path": "/",
+    "onset": 24.700000017881393,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 24,
+    "path": "/market",
+    "onset": 37.69999998807907,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 25,
+    "path": "/profile",
+    "onset": 34.5,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 26,
+    "path": "/",
+    "onset": 30.200000017881393,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 27,
+    "path": "/market",
+    "onset": 45.79999998211861,
+    "heading": "Market"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 28,
+    "path": "/profile",
+    "onset": 21.799999982118607,
+    "heading": "Profile"
+  },
+  {
+    "mode": "in-flow-cache",
+    "i": 29,
+    "path": "/",
+    "onset": 36.599999994039536,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": -3,
+    "path": "/market",
+    "onset": 21,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": -2,
+    "path": "/profile",
+    "onset": 15.599999994039536,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": -1,
+    "path": "/",
+    "onset": 8.400000005960464,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 0,
+    "path": "/market",
+    "onset": 24.700000017881393,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 1,
+    "path": "/profile",
+    "onset": 19.600000023841858,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 2,
+    "path": "/",
+    "onset": 31.400000005960464,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 3,
+    "path": "/market",
+    "onset": 9.300000011920929,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 4,
+    "path": "/profile",
+    "onset": 23.399999976158142,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 5,
+    "path": "/",
+    "onset": 21.799999982118607,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 6,
+    "path": "/market",
+    "onset": 17.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 7,
+    "path": "/profile",
+    "onset": 13.700000017881393,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 8,
+    "path": "/",
+    "onset": 9.5,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 9,
+    "path": "/market",
+    "onset": 26,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 10,
+    "path": "/profile",
+    "onset": 22.5,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 11,
+    "path": "/",
+    "onset": 17.799999982118607,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 12,
+    "path": "/market",
+    "onset": 14.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 13,
+    "path": "/profile",
+    "onset": 11.800000011920929,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 14,
+    "path": "/",
+    "onset": 26.299999982118607,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 15,
+    "path": "/market",
+    "onset": 22.799999982118607,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 16,
+    "path": "/profile",
+    "onset": 18.899999976158142,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 17,
+    "path": "/",
+    "onset": 12.599999994039536,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 18,
+    "path": "/market",
+    "onset": 10.400000005960464,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 19,
+    "path": "/profile",
+    "onset": 22.900000005960464,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 20,
+    "path": "/",
+    "onset": 15.5,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 21,
+    "path": "/market",
+    "onset": 17.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 22,
+    "path": "/profile",
+    "onset": 13.699999988079071,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 23,
+    "path": "/",
+    "onset": 9.699999988079071,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 24,
+    "path": "/market",
+    "onset": 23.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 25,
+    "path": "/profile",
+    "onset": 20,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 26,
+    "path": "/",
+    "onset": 14,
+    "heading": "Luster Coin Pack"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 27,
+    "path": "/market",
+    "onset": 10.5,
+    "heading": "Market"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 28,
+    "path": "/profile",
+    "onset": 24.900000005960464,
+    "heading": "Profile"
+  },
+  {
+    "mode": "small-native-control",
+    "i": 29,
+    "path": "/",
+    "onset": 21.799999982118607,
+    "heading": "Luster Coin Pack"
+  }
+]

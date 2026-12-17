@@ -1,0 +1,3384 @@
+[
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "en",
+    "path": "/market",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "en",
+    "path": "/market",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "en",
+    "path": "/",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 14713,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -185.03125,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -185.03125,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 88.96875,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 88.96875,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 362.96875,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 362.96875,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 636.96875,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 636.96875,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8004,
+      "height": 14713,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -189.03125,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -189.03125,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 84.96875,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 84.96875,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 358.96875,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 358.96875,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 632.96875,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 632.96875,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "en",
+    "path": "/",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 14706,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -188.03125,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -188.03125,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 85.96875,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 85.96875,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 359.96875,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 359.96875,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 633.96875,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 633.96875,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 14706,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -188.03125,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -188.03125,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 85.96875,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 85.96875,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 359.96875,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 359.96875,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 633.96875,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 633.96875,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "ja",
+    "path": "/",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 14740,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -183.640625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -183.640625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 90.359375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 90.359375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 364.359375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 364.359375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 638.359375,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 638.359375,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8004,
+      "height": 14740,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -187.640625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -187.640625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 86.359375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 86.359375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 360.359375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 360.359375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 634.359375,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 634.359375,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 390,
+    "locale": "ja",
+    "path": "/",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 14733,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -186.640625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -186.640625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 87.359375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 87.359375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 361.359375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 361.359375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 635.359375,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 635.359375,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 14733,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -186.640625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -186.640625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 87.359375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 87.359375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 361.359375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 361.359375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 635.359375,
+          "h": 265,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 635.359375,
+          "h": 265,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 320,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "wrappedCard": {
+      "scroll": 4693,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "75",
+          "top": 38.5625,
+          "h": 248.796875,
+          "name": "Torcena Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "76",
+          "top": 38.5625,
+          "h": 248.796875,
+          "name": "Brentola Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "77",
+          "top": 297.359375,
+          "h": 248.796875,
+          "name": "Canareggia Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "78",
+          "top": 297.359375,
+          "h": 248.796875,
+          "name": "Fondaco Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "79",
+          "top": 556.15625,
+          "h": 248.796875,
+          "name": "Rialva Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "80",
+          "top": 556.15625,
+          "h": 248.796875,
+          "name": "Dorsena Mandorla Ducat",
+          "lines": 2
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 320,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "wrappedCard": {
+      "scroll": 4693,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "75",
+          "top": 38.5625,
+          "h": 248.796875,
+          "name": "Torcena Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "76",
+          "top": 38.5625,
+          "h": 248.796875,
+          "name": "Brentola Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "77",
+          "top": 297.359375,
+          "h": 248.796875,
+          "name": "Canareggia Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "78",
+          "top": 297.359375,
+          "h": 248.796875,
+          "name": "Fondaco Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "79",
+          "top": 556.15625,
+          "h": 248.796875,
+          "name": "Rialva Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "80",
+          "top": 556.15625,
+          "h": 248.796875,
+          "name": "Dorsena Mandorla Ducat",
+          "lines": 2
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 320,
+    "locale": "ja",
+    "path": "/",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 13048,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -100.15625,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -100.15625,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 138.84375,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 138.84375,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 377.84375,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 377.84375,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 616.84375,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 616.84375,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8005,
+      "height": 13048,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -105.15625,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -105.15625,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 133.84375,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 133.84375,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 372.84375,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 372.84375,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 611.84375,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 611.84375,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "width": 320,
+    "locale": "ja",
+    "path": "/",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 13042,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -104.15625,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -104.15625,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 134.84375,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 134.84375,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 373.84375,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 373.84375,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 612.84375,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 612.84375,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13042,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -104.15625,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -104.15625,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 134.84375,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 134.84375,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 373.84375,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 373.84375,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 612.84375,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 612.84375,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "en",
+    "path": "/market",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "en",
+    "path": "/market",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15311,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "en",
+    "path": "/",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 14711,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -185.6875,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -185.6875,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 88.3125,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 88.3125,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 362.3125,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 362.3125,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 636.3125,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 636.3125,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 14711,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -185.6875,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -185.6875,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 88.3125,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 88.3125,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 362.3125,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 362.3125,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 636.3125,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 636.3125,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "en",
+    "path": "/",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 14705,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -188.5625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -188.5625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 85.4375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 85.4375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 359.4375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 359.4375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 633.4375,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 633.4375,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 14705,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -188.5625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -188.5625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 85.4375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 85.4375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 359.4375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 359.4375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 633.4375,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 633.4375,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 15336,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -29.265625,
+          "h": 283.796875,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 264.53125,
+          "h": 283.796875,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 558.328125,
+          "h": 283.796875,
+          "name": "Doros Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "ja",
+    "path": "/",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 14738,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -184.765625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -184.765625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 89.234375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 89.234375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 363.234375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 363.234375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 637.234375,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 637.234375,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8003,
+      "height": 14738,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -187.765625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -187.765625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 86.234375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 86.234375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 360.234375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 360.234375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 634.234375,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 634.234375,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 390,
+    "locale": "ja",
+    "path": "/",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 14732,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -187.640625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -187.640625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 86.359375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 86.359375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 360.359375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 360.359375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 634.359375,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 634.359375,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 14732,
+      "view": [
+        390,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "3",
+          "top": -187.640625,
+          "h": 264,
+          "name": "Kallira Owl",
+          "lines": 1
+        },
+        {
+          "serial": "4",
+          "top": -187.640625,
+          "h": 264,
+          "name": "Avenor Owl",
+          "lines": 1
+        },
+        {
+          "serial": "5",
+          "top": 86.359375,
+          "h": 264,
+          "name": "Pellos Owl",
+          "lines": 1
+        },
+        {
+          "serial": "6",
+          "top": 86.359375,
+          "h": 264,
+          "name": "Iraklia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "7",
+          "top": 360.359375,
+          "h": 264,
+          "name": "Selymna Owl",
+          "lines": 1
+        },
+        {
+          "serial": "8",
+          "top": 360.359375,
+          "h": 264,
+          "name": "Doros Owl",
+          "lines": 1
+        },
+        {
+          "serial": "9",
+          "top": 634.359375,
+          "h": 264.71875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": 634.359375,
+          "h": 264.71875,
+          "name": "Korvia Owl",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 320,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "wrappedCard": {
+      "scroll": 4693,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "75",
+          "top": 38.5625,
+          "h": 248.796875,
+          "name": "Torcena Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "76",
+          "top": 38.5625,
+          "h": 248.796875,
+          "name": "Brentola Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "77",
+          "top": 297.359375,
+          "h": 248.796875,
+          "name": "Canareggia Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "78",
+          "top": 297.359375,
+          "h": 248.796875,
+          "name": "Fondaco Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "79",
+          "top": 556.15625,
+          "h": 248.796875,
+          "name": "Rialva Mandorla Ducat",
+          "lines": 2
+        },
+        {
+          "serial": "80",
+          "top": 556.15625,
+          "h": 248.796875,
+          "name": "Dorsena Mandorla Ducat",
+          "lines": 2
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 320,
+    "locale": "ja",
+    "path": "/market",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "wrappedCard": {
+      "scroll": 8000,
+      "height": 13607,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "9",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Thaleia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "10",
+          "top": -162.875,
+          "h": 248.796875,
+          "name": "Korvia Owl",
+          "lines": 1
+        },
+        {
+          "serial": "91",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": 95.921875,
+          "h": 248.796875,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 354.71875,
+          "h": 248.796875,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 613.515625,
+          "h": 248.796875,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 320,
+    "locale": "ja",
+    "path": "/",
+    "variant": "natural",
+    "before": {
+      "scroll": 8000,
+      "height": 13031,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -115.65625,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -115.65625,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 123.34375,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 123.34375,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 362.34375,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 362.34375,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 601.34375,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 601.34375,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13031,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -115.65625,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -115.65625,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 123.34375,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 123.34375,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 362.34375,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 362.34375,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 601.34375,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 601.34375,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 320,
+    "locale": "ja",
+    "path": "/",
+    "variant": "candidate",
+    "before": {
+      "scroll": 8000,
+      "height": 13025,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -119.25,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -119.25,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 119.75,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 119.75,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 358.75,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 358.75,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 597.75,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 597.75,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "back": {
+      "scroll": 8000,
+      "height": 13025,
+      "view": [
+        320,
+        844
+      ],
+      "visible": [
+        {
+          "serial": "91",
+          "top": -119.25,
+          "h": 229,
+          "name": "Pellara Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "92",
+          "top": -119.25,
+          "h": 229,
+          "name": "Aigeira Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "93",
+          "top": 119.75,
+          "h": 229,
+          "name": "Amphion Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "94",
+          "top": 119.75,
+          "h": 229,
+          "name": "Beroia Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "95",
+          "top": 358.75,
+          "h": 229,
+          "name": "Dion Lion Helm",
+          "lines": 1
+        },
+        {
+          "serial": "96",
+          "top": 358.75,
+          "h": 229,
+          "name": "Edessara Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "97",
+          "top": 597.75,
+          "h": 229,
+          "name": "Kassope Lion Helm",
+          "lines": 2
+        },
+        {
+          "serial": "98",
+          "top": 597.75,
+          "h": 229,
+          "name": "Lete Lion Helm",
+          "lines": 1
+        }
+      ]
+    },
+    "errors": []
+  }
+]

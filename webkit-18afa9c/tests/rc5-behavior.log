@@ -1,0 +1,115 @@
+
+Running 28 tests using 1 worker
+
+(node:32995) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/28] [desktop-chromium] › e2e/navigation.spec.ts:281:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+[2/28] [desktop-chromium] › e2e/navigation.spec.ts:303:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+[3/28] [desktop-chromium] › e2e/navigation.spec.ts:347:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+[4/28] [desktop-chromium] › e2e/navigation.spec.ts:608:1 › the last press wins while pages are loading, and history follows it
+[5/28] [desktop-chromium] › e2e/route-motion.spec.ts:321:1 › the new body stays hidden through the delay and becomes visible during the fade
+[6/28] [desktop-chromium] › e2e/route-motion.spec.ts:553:3 › menu presses › three tab presses 50 ms apart leave only the final page
+[7/28] [desktop-chromium] › e2e/route-motion.spec.ts:657:1 › Forward during a menu Back ends on the last tab with one entry
+  1) [desktop-chromium] › e2e/route-motion.spec.ts:657:1 › Forward during a menu Back ends on the last tab with one entry 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: page.waitForFunction: Test timeout of 120000ms exceeded.
+
+       at motion-recorder.ts:266
+
+      264 |   await act()
+      265 |   if (typeof settle === "number") await page.waitForTimeout(settle)
+    > 266 |   await page.waitForFunction(() => {
+          |              ^
+      267 |     const { motion } = window as unknown as Recorder
+      268 |     const content = document.getElementById("content")
+      269 |     return (
+        at record (/private/tmp/lus121-motion.eZfZlU/rc5-split/e2e/motion-recorder.ts:266:14)
+        at /private/tmp/lus121-motion.eZfZlU/rc5-split/e2e/route-motion.spec.ts:664:18
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:45077) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[8/28] [desktop-chromium] › e2e/route-motion.spec.ts:677:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry
+[9/28] [desktop-chromium] › e2e/route-motion.spec.ts:826:3 › no motion › with reduced motion, menus and coins change at once
+(node:45298) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[10/28] [desktop-webkit] › e2e/route-motion.spec.ts:321:1 › the new body stays hidden through the delay and becomes visible during the fade
+[11/28] [desktop-webkit] › e2e/route-motion.spec.ts:553:3 › menu presses › three tab presses 50 ms apart leave only the final page
+[12/28] [desktop-webkit] › e2e/route-motion.spec.ts:657:1 › Forward during a menu Back ends on the last tab with one entry
+  2) [desktop-webkit] › e2e/route-motion.spec.ts:657:1 › Forward during a menu Back ends on the last tab with one entry 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: page.waitForFunction: Test timeout of 120000ms exceeded.
+
+       at motion-recorder.ts:266
+
+      264 |   await act()
+      265 |   if (typeof settle === "number") await page.waitForTimeout(settle)
+    > 266 |   await page.waitForFunction(() => {
+          |              ^
+      267 |     const { motion } = window as unknown as Recorder
+      268 |     const content = document.getElementById("content")
+      269 |     return (
+        at record (/private/tmp/lus121-motion.eZfZlU/rc5-split/e2e/motion-recorder.ts:266:14)
+        at /private/tmp/lus121-motion.eZfZlU/rc5-split/e2e/route-motion.spec.ts:664:18
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-webkit/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-webkit/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-Forward-durin-73776-the-last-tab-with-one-entry-desktop-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:59769) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[13/28] [desktop-webkit] › e2e/route-motion.spec.ts:677:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry
+  3) [desktop-webkit] › e2e/route-motion.spec.ts:677:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry 
+
+    Test was interrupted.
+
+    attachment #1: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-a-menu-Back-r-083d5--draw-bar-through-the-entry-desktop-webkit/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/lus121-motion.eZfZlU/rc5-behavior/route-motion-a-menu-Back-r-083d5--draw-bar-through-the-entry-desktop-webkit/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2 failed
+    [desktop-chromium] › e2e/route-motion.spec.ts:657:1 › Forward during a menu Back ends on the last tab with one entry 
+    [desktop-webkit] › e2e/route-motion.spec.ts:657:1 › Forward during a menu Back ends on the last tab with one entry 
+  1 interrupted
+    [desktop-webkit] › e2e/route-motion.spec.ts:677:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry 
+  1 skipped
+  15 did not run
+  9 passed (4.3m)

@@ -1,0 +1,13 @@
+
+Running 9 tests using 1 worker
+
+[1/9] [desktop-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[2/9] [desktop-webkit] › e2e/route-motion.spec.ts:701:1 › a menu press from a Gacha coin animates the menu snapshots
+[3/9] [desktop-webkit] › e2e/route-motion.spec.ts:709:1 › a press from a coin to a menu page blurs both bodies
+[4/9] [mobile-webkit] › e2e/navigation.spec.ts:279:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+[5/9] [mobile-webkit] › e2e/navigation.spec.ts:301:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+[6/9] [mobile-webkit] › e2e/navigation.spec.ts:345:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+[7/9] [mobile-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[8/9] [mobile-webkit] › e2e/route-motion.spec.ts:701:1 › a menu press from a Gacha coin animates the menu snapshots
+[9/9] [mobile-webkit] › e2e/route-motion.spec.ts:709:1 › a press from a coin to a menu page blurs both bodies
+  9 passed (1.8m)

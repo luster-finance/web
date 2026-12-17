@@ -1,0 +1,16 @@
+
+Running 11 tests using 1 worker
+
+[1/11] [desktop-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[2/11] [desktop-webkit] › e2e/route-motion.spec.ts:675:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry
+[3/11] [desktop-webkit] › e2e/route-motion.spec.ts:701:1 › a menu press from a Gacha coin animates the menu snapshots
+[4/11] [desktop-webkit] › e2e/route-motion.spec.ts:709:1 › a press from a coin to a menu page blurs both bodies
+[5/11] [mobile-webkit] › e2e/navigation.spec.ts:279:1 › before the warm-up, a signed-out Profile shows its sign-in notes from the first frame
+[6/11] [mobile-webkit] › e2e/navigation.spec.ts:301:1 › before the warm-up, a signed-in Profile keeps card-shaped placeholders and no sign-in notes
+[7/11] [mobile-webkit] › e2e/navigation.spec.ts:345:1 › before the warm-up, Profile does not claim signed out while the session is unknown
+[8/11] [mobile-webkit] › e2e/route-motion.spec.ts:412:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[9/11] [mobile-webkit] › e2e/route-motion.spec.ts:675:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry
+[10/11] [mobile-webkit] › e2e/route-motion.spec.ts:701:1 › a menu press from a Gacha coin animates the menu snapshots
+[11/11] [mobile-webkit] › e2e/route-motion.spec.ts:709:1 › a press from a coin to a menu page blurs both bodies
+  1 skipped
+  10 passed (1.3m)

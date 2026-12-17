@@ -1,0 +1,959 @@
+[
+  {
+    "sample": "rc6-0.json",
+    "historyPath": "/market",
+    "legacy": [
+      "Profile"
+    ],
+    "settled": [
+      "Market"
+    ],
+    "events": [
+      {
+        "event": "arm",
+        "t": 7863,
+        "url": "/profile",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": -6
+      },
+      {
+        "event": "popstate",
+        "t": 7869,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 0
+      },
+      {
+        "event": "start",
+        "t": 7871,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 2
+      },
+      {
+        "event": "legacy-read",
+        "t": 7883,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 14
+      },
+      {
+        "event": "frame",
+        "t": 8384,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 515
+      },
+      {
+        "event": "before-update",
+        "t": 9069,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1200
+      },
+      {
+        "event": "route",
+        "t": 9091,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1222
+      },
+      {
+        "event": "after-update",
+        "t": 9104,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1235
+      },
+      {
+        "event": "ready",
+        "t": 9126,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1257
+      },
+      {
+        "event": "frame",
+        "t": 9127,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1258
+      },
+      {
+        "event": "frame",
+        "t": 9160,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "0.993093",
+        "dtFromPop": 1291
+      },
+      {
+        "event": "frame",
+        "t": 9779,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0.9569",
+        "old": "0",
+        "dtFromPop": 1910
+      },
+      {
+        "event": "frame",
+        "t": 11157,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "0",
+        "dtFromPop": 3288
+      },
+      {
+        "event": "finished",
+        "t": 11377,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 3508
+      }
+    ]
+  },
+  {
+    "sample": "rc6-1.json",
+    "historyPath": "/market",
+    "legacy": [
+      "Profile"
+    ],
+    "settled": [
+      "Market"
+    ],
+    "events": [
+      {
+        "event": "arm",
+        "t": 7374,
+        "url": "/profile",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": -16
+      },
+      {
+        "event": "popstate",
+        "t": 7390,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 0
+      },
+      {
+        "event": "start",
+        "t": 7393,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 3
+      },
+      {
+        "event": "legacy-read",
+        "t": 7416,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 26
+      },
+      {
+        "event": "frame",
+        "t": 8452,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1062
+      },
+      {
+        "event": "before-update",
+        "t": 8505,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1115
+      },
+      {
+        "event": "route",
+        "t": 8516,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1126
+      },
+      {
+        "event": "after-update",
+        "t": 8525,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1135
+      },
+      {
+        "event": "ready",
+        "t": 8540,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1150
+      },
+      {
+        "event": "frame",
+        "t": 8540,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 1150
+      },
+      {
+        "event": "frame",
+        "t": 8577,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "0.991339",
+        "dtFromPop": 1187
+      },
+      {
+        "event": "frame",
+        "t": 8604,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "0.974807",
+        "dtFromPop": 1214
+      },
+      {
+        "event": "frame",
+        "t": 8788,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": "menu",
+        "live": "0.066413",
+        "old": "0.504159",
+        "dtFromPop": 1398
+      }
+    ]
+  },
+  {
+    "sample": "rc6-2.json",
+    "historyPath": "/market",
+    "legacy": [
+      "Market"
+    ],
+    "settled": [
+      "Market"
+    ],
+    "events": [
+      {
+        "event": "arm",
+        "t": 9315,
+        "url": "/profile",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": -15
+      },
+      {
+        "event": "popstate",
+        "t": 9330,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 0
+      },
+      {
+        "event": "route",
+        "t": 9343,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 13
+      },
+      {
+        "event": "legacy-read",
+        "t": 9404,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 74
+      },
+      {
+        "event": "frame",
+        "t": 9989,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 659
+      },
+      {
+        "event": "frame",
+        "t": 10238,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 908
+      },
+      {
+        "event": "frame",
+        "t": 10496,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1166
+      },
+      {
+        "event": "frame",
+        "t": 10506,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1176
+      },
+      {
+        "event": "frame",
+        "t": 10507,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1177
+      },
+      {
+        "event": "frame",
+        "t": 10531,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1201
+      }
+    ]
+  },
+  {
+    "sample": "rc6-3.json",
+    "historyPath": "/market",
+    "legacy": [
+      "Market"
+    ],
+    "settled": [
+      "Market"
+    ],
+    "events": [
+      {
+        "event": "arm",
+        "t": 9048,
+        "url": "/profile",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": -5
+      },
+      {
+        "event": "popstate",
+        "t": 9053,
+        "url": "/market",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 0
+      },
+      {
+        "event": "route",
+        "t": 9059,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 6
+      },
+      {
+        "event": "frame",
+        "t": 9081,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 28
+      },
+      {
+        "event": "legacy-read",
+        "t": 9205,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 152
+      },
+      {
+        "event": "frame",
+        "t": 9229,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 176
+      },
+      {
+        "event": "frame",
+        "t": 9372,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 319
+      },
+      {
+        "event": "frame",
+        "t": 9405,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 352
+      },
+      {
+        "event": "frame",
+        "t": 9442,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 389
+      },
+      {
+        "event": "frame",
+        "t": 9481,
+        "url": "/market",
+        "selected": "/market",
+        "heads": [
+          "Market"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 428
+      }
+    ]
+  },
+  {
+    "sample": "rc6-4.json",
+    "historyPath": "/",
+    "legacy": [
+      "Luster Coin Pack"
+    ],
+    "settled": [
+      "Luster Coin Pack"
+    ],
+    "events": [
+      {
+        "event": "arm",
+        "t": 9350,
+        "url": "/profile",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": -10
+      },
+      {
+        "event": "frame",
+        "t": 9351,
+        "url": "/profile",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": -9
+      },
+      {
+        "event": "popstate",
+        "t": 9360,
+        "url": "/",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 0
+      },
+      {
+        "event": "start",
+        "t": 9361,
+        "url": "/",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1
+      },
+      {
+        "event": "frame",
+        "t": 9367,
+        "url": "/",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 7
+      },
+      {
+        "event": "before-update",
+        "t": 9440,
+        "url": "/",
+        "selected": "/profile",
+        "heads": [
+          "Profile"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 80
+      },
+      {
+        "event": "route",
+        "t": 9459,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 99
+      },
+      {
+        "event": "after-update",
+        "t": 9498,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 138
+      },
+      {
+        "event": "ready",
+        "t": 9500,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 140
+      },
+      {
+        "event": "frame",
+        "t": 9501,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "1",
+        "dtFromPop": 141
+      },
+      {
+        "event": "frame",
+        "t": 9610,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0",
+        "old": "0.899613",
+        "dtFromPop": 250
+      },
+      {
+        "event": "frame",
+        "t": 9726,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0.025556",
+        "old": "0.568481",
+        "dtFromPop": 366
+      },
+      {
+        "event": "legacy-read",
+        "t": 9784,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "0.025556",
+        "old": "0.387076",
+        "dtFromPop": 424
+      },
+      {
+        "event": "frame",
+        "t": 11119,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "0",
+        "dtFromPop": 1759
+      },
+      {
+        "event": "finished",
+        "t": 11341,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": "menu",
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 1981
+      },
+      {
+        "event": "frame",
+        "t": 11605,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 2245
+      },
+      {
+        "event": "frame",
+        "t": 13215,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 3855
+      },
+      {
+        "event": "frame",
+        "t": 15717,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 6357
+      },
+      {
+        "event": "frame",
+        "t": 27625,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 18265
+      },
+      {
+        "event": "frame",
+        "t": 28476,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 19116
+      },
+      {
+        "event": "frame",
+        "t": 28490,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 19130
+      },
+      {
+        "event": "frame",
+        "t": 28583,
+        "url": "/",
+        "selected": "/",
+        "heads": [
+          "Luster Coin Pack"
+        ],
+        "motion": null,
+        "live": "1",
+        "old": "1",
+        "dtFromPop": 19223
+      }
+    ]
+  }
+]

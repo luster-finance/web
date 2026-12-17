@@ -1,0 +1,3638 @@
+[
+  {
+    "label": "baseline",
+    "origin": "http://127.0.0.1:5192",
+    "condition": {
+      "name": "none",
+      "rtt": 0,
+      "cpu": 1
+    },
+    "samples": [
+      {
+        "sequence": -3,
+        "path": "/market",
+        "onset": 9,
+        "load": [
+          7.91015625,
+          9.8095703125,
+          11.21630859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -2,
+        "path": "/profile",
+        "onset": 1.899999976158142,
+        "load": [
+          7.8369140625,
+          9.7626953125,
+          11.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -1,
+        "path": "/",
+        "onset": 2,
+        "load": [
+          7.8369140625,
+          9.7626953125,
+          11.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 0,
+        "path": "/market",
+        "onset": 12.699999988079071,
+        "load": [
+          7.529296875,
+          9.6669921875,
+          11.14892578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 1,
+        "path": "/profile",
+        "onset": 2.5,
+        "load": [
+          7.529296875,
+          9.6669921875,
+          11.14892578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 2,
+        "path": "/",
+        "onset": 2.5,
+        "load": [
+          7.32666015625,
+          9.58935546875,
+          11.11279296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 3,
+        "path": "/market",
+        "onset": 15.199999988079071,
+        "load": [
+          7.32666015625,
+          9.58935546875,
+          11.11279296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 4,
+        "path": "/profile",
+        "onset": 1.800000011920929,
+        "load": [
+          6.89990234375,
+          9.462890625,
+          11.05908203125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 5,
+        "path": "/",
+        "onset": 2.4000000059604645,
+        "load": [
+          6.89990234375,
+          9.462890625,
+          11.05908203125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 6,
+        "path": "/market",
+        "onset": 6,
+        "load": [
+          22.12255859375,
+          12.576171875,
+          12.1484375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 7,
+        "path": "/profile",
+        "onset": 1.4000000059604645,
+        "load": [
+          22.12255859375,
+          12.576171875,
+          12.1484375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 8,
+        "path": "/",
+        "onset": 2,
+        "load": [
+          22.12255859375,
+          12.576171875,
+          12.1484375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 9,
+        "path": "/market",
+        "onset": 6.0999999940395355,
+        "load": [
+          20.9912109375,
+          12.5,
+          12.1240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 10,
+        "path": "/profile",
+        "onset": 4.899999976158142,
+        "load": [
+          20.9912109375,
+          12.5,
+          12.1240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 11,
+        "path": "/",
+        "onset": 3.9000000059604645,
+        "load": [
+          19.55029296875,
+          12.34228515625,
+          12.0703125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 12,
+        "path": "/market",
+        "onset": 1.5999999940395355,
+        "load": [
+          19.55029296875,
+          12.34228515625,
+          12.0703125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 13,
+        "path": "/profile",
+        "onset": 1.800000011920929,
+        "load": [
+          18.46484375,
+          12.23681640625,
+          12.03466796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 14,
+        "path": "/",
+        "onset": 2,
+        "load": [
+          18.46484375,
+          12.23681640625,
+          12.03466796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 15,
+        "path": "/market",
+        "onset": 8.400000005960464,
+        "load": [
+          17.78662109375,
+          12.19921875,
+          12.0224609375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 16,
+        "path": "/profile",
+        "onset": 4.5,
+        "load": [
+          17.78662109375,
+          12.19921875,
+          12.0224609375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 17,
+        "path": "/",
+        "onset": 2.0999999940395355,
+        "load": [
+          16.68212890625,
+          12.06298828125,
+          11.97509765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 18,
+        "path": "/market",
+        "onset": 5.5,
+        "load": [
+          16.68212890625,
+          12.06298828125,
+          11.97509765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 19,
+        "path": "/profile",
+        "onset": 1.4000000059604645,
+        "load": [
+          16.06689453125,
+          12.01171875,
+          11.95751953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 20,
+        "path": "/",
+        "onset": 2.0999999940395355,
+        "load": [
+          16.06689453125,
+          12.01171875,
+          11.95751953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 21,
+        "path": "/market",
+        "onset": 1.699999988079071,
+        "load": [
+          15.0205078125,
+          11.86181640625,
+          11.90478515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 22,
+        "path": "/profile",
+        "onset": 3.199999988079071,
+        "load": [
+          15.0205078125,
+          11.86181640625,
+          11.90478515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 23,
+        "path": "/",
+        "onset": 4.700000017881393,
+        "load": [
+          14.6982421875,
+          11.84716796875,
+          11.8994140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 24,
+        "path": "/market",
+        "onset": 3.5999999940395355,
+        "load": [
+          14.6982421875,
+          11.84716796875,
+          11.8994140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 25,
+        "path": "/profile",
+        "onset": 3.0999999940395355,
+        "load": [
+          13.68115234375,
+          11.68359375,
+          11.84130859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 26,
+        "path": "/",
+        "onset": 6.5999999940395355,
+        "load": [
+          13.68115234375,
+          11.68359375,
+          11.84130859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 27,
+        "path": "/market",
+        "onset": 12.599999994039536,
+        "load": [
+          12.98583984375,
+          11.572265625,
+          11.80078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 28,
+        "path": "/profile",
+        "onset": 2.9000000059604645,
+        "load": [
+          12.98583984375,
+          11.572265625,
+          11.80078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 29,
+        "path": "/",
+        "onset": 4,
+        "load": [
+          12.18603515625,
+          11.4296875,
+          11.7490234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      }
+    ],
+    "engine": "159.0.8154.6"
+  },
+  {
+    "label": "candidate",
+    "origin": "http://127.0.0.1:5205",
+    "condition": {
+      "name": "none",
+      "rtt": 0,
+      "cpu": 1
+    },
+    "samples": [
+      {
+        "sequence": -3,
+        "path": "/market",
+        "onset": 46.900000005960464,
+        "load": [
+          7.91015625,
+          9.8095703125,
+          11.21630859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -2,
+        "path": "/profile",
+        "onset": 19.600000023841858,
+        "load": [
+          7.8369140625,
+          9.7626953125,
+          11.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -1,
+        "path": "/",
+        "onset": 17.5,
+        "load": [
+          7.8369140625,
+          9.7626953125,
+          11.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 0,
+        "path": "/market",
+        "onset": 26.100000023841858,
+        "load": [
+          7.529296875,
+          9.6669921875,
+          11.14892578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 1,
+        "path": "/profile",
+        "onset": 23.700000017881393,
+        "load": [
+          7.529296875,
+          9.6669921875,
+          11.14892578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 2,
+        "path": "/",
+        "onset": 19.099999994039536,
+        "load": [
+          7.32666015625,
+          9.58935546875,
+          11.11279296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 3,
+        "path": "/market",
+        "onset": 16.30000001192093,
+        "load": [
+          7.32666015625,
+          9.58935546875,
+          11.11279296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 4,
+        "path": "/profile",
+        "onset": 8.199999988079071,
+        "load": [
+          6.89990234375,
+          9.462890625,
+          11.05908203125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 5,
+        "path": "/",
+        "onset": 24.100000023841858,
+        "load": [
+          6.89990234375,
+          9.462890625,
+          11.05908203125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 6,
+        "path": "/market",
+        "onset": 24.100000023841858,
+        "load": [
+          22.12255859375,
+          12.576171875,
+          12.1484375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 7,
+        "path": "/profile",
+        "onset": 21.19999998807907,
+        "load": [
+          22.12255859375,
+          12.576171875,
+          12.1484375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 8,
+        "path": "/",
+        "onset": 14,
+        "load": [
+          20.9912109375,
+          12.5,
+          12.1240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 9,
+        "path": "/market",
+        "onset": 26.299999982118607,
+        "load": [
+          20.9912109375,
+          12.5,
+          12.1240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 10,
+        "path": "/profile",
+        "onset": 28.599999994039536,
+        "load": [
+          19.55029296875,
+          12.34228515625,
+          12.0703125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 11,
+        "path": "/",
+        "onset": 8.800000011920929,
+        "load": [
+          19.55029296875,
+          12.34228515625,
+          12.0703125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 12,
+        "path": "/market",
+        "onset": 28.400000005960464,
+        "load": [
+          18.46484375,
+          12.23681640625,
+          12.03466796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 13,
+        "path": "/profile",
+        "onset": 25.299999982118607,
+        "load": [
+          18.46484375,
+          12.23681640625,
+          12.03466796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 14,
+        "path": "/",
+        "onset": 14.300000011920929,
+        "load": [
+          17.78662109375,
+          12.19921875,
+          12.0224609375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 15,
+        "path": "/market",
+        "onset": 27.600000023841858,
+        "load": [
+          17.78662109375,
+          12.19921875,
+          12.0224609375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 16,
+        "path": "/profile",
+        "onset": 22.900000005960464,
+        "load": [
+          16.68212890625,
+          12.06298828125,
+          11.97509765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 17,
+        "path": "/",
+        "onset": 20.400000005960464,
+        "load": [
+          16.68212890625,
+          12.06298828125,
+          11.97509765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 18,
+        "path": "/market",
+        "onset": 16.900000005960464,
+        "load": [
+          16.06689453125,
+          12.01171875,
+          11.95751953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 19,
+        "path": "/profile",
+        "onset": 18.5,
+        "load": [
+          16.06689453125,
+          12.01171875,
+          11.95751953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 20,
+        "path": "/",
+        "onset": 26.600000023841858,
+        "load": [
+          16.06689453125,
+          12.01171875,
+          11.95751953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 21,
+        "path": "/market",
+        "onset": 22.599999994039536,
+        "load": [
+          15.0205078125,
+          11.86181640625,
+          11.90478515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 22,
+        "path": "/profile",
+        "onset": 10.700000017881393,
+        "load": [
+          15.0205078125,
+          11.86181640625,
+          11.90478515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 23,
+        "path": "/",
+        "onset": 24.799999982118607,
+        "load": [
+          14.6982421875,
+          11.84716796875,
+          11.8994140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 24,
+        "path": "/market",
+        "onset": 25.30000001192093,
+        "load": [
+          14.6982421875,
+          11.84716796875,
+          11.8994140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 25,
+        "path": "/profile",
+        "onset": 37.400000005960464,
+        "load": [
+          13.68115234375,
+          11.68359375,
+          11.84130859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 26,
+        "path": "/",
+        "onset": 24.5,
+        "load": [
+          13.68115234375,
+          11.68359375,
+          11.84130859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 27,
+        "path": "/market",
+        "onset": 37.29999998211861,
+        "load": [
+          12.98583984375,
+          11.572265625,
+          11.80078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 28,
+        "path": "/profile",
+        "onset": 19.700000017881393,
+        "load": [
+          12.98583984375,
+          11.572265625,
+          11.80078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 29,
+        "path": "/",
+        "onset": 34.099999994039536,
+        "load": [
+          12.18603515625,
+          11.4296875,
+          11.7490234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      }
+    ],
+    "engine": "159.0.8154.6"
+  },
+  {
+    "label": "baseline",
+    "origin": "http://127.0.0.1:5192",
+    "condition": {
+      "name": "rtt150_cpu4",
+      "rtt": 150,
+      "cpu": 4
+    },
+    "samples": [
+      {
+        "sequence": -3,
+        "path": "/market",
+        "onset": 7,
+        "load": [
+          20.7392578125,
+          13.21533203125,
+          12.37744140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -2,
+        "path": "/profile",
+        "onset": 7.700000017881393,
+        "load": [
+          20.7392578125,
+          13.21533203125,
+          12.37744140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -1,
+        "path": "/",
+        "onset": 8.400000005960464,
+        "load": [
+          19.478515625,
+          13.07861328125,
+          12.333984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 0,
+        "path": "/market",
+        "onset": 19.200000017881393,
+        "load": [
+          19.478515625,
+          13.07861328125,
+          12.333984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 1,
+        "path": "/profile",
+        "onset": 9.199999988079071,
+        "load": [
+          18.15869140625,
+          12.9111328125,
+          12.27880859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 2,
+        "path": "/",
+        "onset": 8.400000005960464,
+        "load": [
+          18.15869140625,
+          12.9111328125,
+          12.27880859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 3,
+        "path": "/market",
+        "onset": 9.299999982118607,
+        "load": [
+          17.2646484375,
+          12.81298828125,
+          12.24755859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 4,
+        "path": "/profile",
+        "onset": 6.699999988079071,
+        "load": [
+          17.2646484375,
+          12.81298828125,
+          12.24755859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 5,
+        "path": "/",
+        "onset": 9.600000023841858,
+        "load": [
+          16.2021484375,
+          12.66650390625,
+          12.19921875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 6,
+        "path": "/market",
+        "onset": 9.299999982118607,
+        "load": [
+          16.2021484375,
+          12.66650390625,
+          12.19921875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 7,
+        "path": "/profile",
+        "onset": 5.299999982118607,
+        "load": [
+          15.9453125,
+          12.671875,
+          12.20361328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 8,
+        "path": "/",
+        "onset": 8.200000017881393,
+        "load": [
+          15.9453125,
+          12.671875,
+          12.20361328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 9,
+        "path": "/market",
+        "onset": 12.400000005960464,
+        "load": [
+          14.748046875,
+          12.47802734375,
+          12.1376953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 10,
+        "path": "/profile",
+        "onset": 5.300000011920929,
+        "load": [
+          14.748046875,
+          12.47802734375,
+          12.1376953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 11,
+        "path": "/",
+        "onset": 8.199999988079071,
+        "load": [
+          13.80712890625,
+          12.3203125,
+          12.083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 12,
+        "path": "/market",
+        "onset": 11.800000011920929,
+        "load": [
+          13.80712890625,
+          12.3203125,
+          12.083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 13,
+        "path": "/profile",
+        "onset": 6,
+        "load": [
+          12.94140625,
+          12.16552734375,
+          12.0302734375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 14,
+        "path": "/",
+        "onset": 8.400000005960464,
+        "load": [
+          12.94140625,
+          12.16552734375,
+          12.0302734375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 15,
+        "path": "/market",
+        "onset": 6.799999982118607,
+        "load": [
+          12.14501953125,
+          12.01318359375,
+          11.97705078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 16,
+        "path": "/profile",
+        "onset": 5.700000017881393,
+        "load": [
+          12.14501953125,
+          12.01318359375,
+          11.97705078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 17,
+        "path": "/",
+        "onset": 7.699999988079071,
+        "load": [
+          12.05322265625,
+          11.99609375,
+          11.97119140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 18,
+        "path": "/market",
+        "onset": 6.300000011920929,
+        "load": [
+          12.05322265625,
+          11.99609375,
+          11.97119140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 19,
+        "path": "/profile",
+        "onset": 6.0999999940395355,
+        "load": [
+          11.48828125,
+          11.8798828125,
+          11.93017578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 20,
+        "path": "/",
+        "onset": 8.699999988079071,
+        "load": [
+          11.48828125,
+          11.8798828125,
+          11.93017578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 21,
+        "path": "/market",
+        "onset": 8,
+        "load": [
+          12.89013671875,
+          12.1640625,
+          12.02978515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 22,
+        "path": "/profile",
+        "onset": 5.5,
+        "load": [
+          12.89013671875,
+          12.1640625,
+          12.02978515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 23,
+        "path": "/",
+        "onset": 8.900000005960464,
+        "load": [
+          12.57861328125,
+          12.111328125,
+          12.01171875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 24,
+        "path": "/market",
+        "onset": 8.900000005960464,
+        "load": [
+          12.57861328125,
+          12.111328125,
+          12.01171875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 25,
+        "path": "/profile",
+        "onset": 7.700000017881393,
+        "load": [
+          12.1318359375,
+          12.0263671875,
+          11.98193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 26,
+        "path": "/",
+        "onset": 8.900000005960464,
+        "load": [
+          12.1318359375,
+          12.0263671875,
+          11.98193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 27,
+        "path": "/market",
+        "onset": 8.599999994039536,
+        "load": [
+          13.72265625,
+          12.35791015625,
+          12.09912109375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 28,
+        "path": "/profile",
+        "onset": 8.5,
+        "load": [
+          13.72265625,
+          12.35791015625,
+          12.09912109375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 29,
+        "path": "/",
+        "onset": 7.9000000059604645,
+        "load": [
+          12.86376953125,
+          12.2021484375,
+          12.04541015625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      }
+    ],
+    "engine": "159.0.8154.6"
+  },
+  {
+    "label": "candidate",
+    "origin": "http://127.0.0.1:5205",
+    "condition": {
+      "name": "rtt150_cpu4",
+      "rtt": 150,
+      "cpu": 4
+    },
+    "samples": [
+      {
+        "sequence": -3,
+        "path": "/market",
+        "onset": 78.2000000178814,
+        "load": [
+          20.7392578125,
+          13.21533203125,
+          12.37744140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -2,
+        "path": "/profile",
+        "onset": 64,
+        "load": [
+          19.478515625,
+          13.07861328125,
+          12.333984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -1,
+        "path": "/",
+        "onset": 40.099999994039536,
+        "load": [
+          19.478515625,
+          13.07861328125,
+          12.333984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 0,
+        "path": "/market",
+        "onset": 51.5,
+        "load": [
+          18.15869140625,
+          12.9111328125,
+          12.27880859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 1,
+        "path": "/profile",
+        "onset": 33.599999994039536,
+        "load": [
+          18.15869140625,
+          12.9111328125,
+          12.27880859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 2,
+        "path": "/",
+        "onset": 48.599999994039536,
+        "load": [
+          17.2646484375,
+          12.81298828125,
+          12.24755859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 3,
+        "path": "/market",
+        "onset": 57.400000005960464,
+        "load": [
+          17.2646484375,
+          12.81298828125,
+          12.24755859375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 4,
+        "path": "/profile",
+        "onset": 32.599999994039536,
+        "load": [
+          16.2021484375,
+          12.66650390625,
+          12.19921875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 5,
+        "path": "/",
+        "onset": 46.69999998807907,
+        "load": [
+          16.2021484375,
+          12.66650390625,
+          12.19921875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 6,
+        "path": "/market",
+        "onset": 54.89999997615814,
+        "load": [
+          15.9453125,
+          12.671875,
+          12.20361328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 7,
+        "path": "/profile",
+        "onset": 36.900000005960464,
+        "load": [
+          15.9453125,
+          12.671875,
+          12.20361328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 8,
+        "path": "/",
+        "onset": 40.400000005960464,
+        "load": [
+          15.9453125,
+          12.671875,
+          12.20361328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 9,
+        "path": "/market",
+        "onset": 56.400000005960464,
+        "load": [
+          14.748046875,
+          12.47802734375,
+          12.1376953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 10,
+        "path": "/profile",
+        "onset": 33.69999998807907,
+        "load": [
+          14.748046875,
+          12.47802734375,
+          12.1376953125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 11,
+        "path": "/",
+        "onset": 46.5,
+        "load": [
+          13.80712890625,
+          12.3203125,
+          12.083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 12,
+        "path": "/market",
+        "onset": 53.69999998807907,
+        "load": [
+          13.80712890625,
+          12.3203125,
+          12.083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 13,
+        "path": "/profile",
+        "onset": 34.400000005960464,
+        "load": [
+          12.94140625,
+          12.16552734375,
+          12.0302734375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 14,
+        "path": "/",
+        "onset": 42.5,
+        "load": [
+          12.94140625,
+          12.16552734375,
+          12.0302734375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 15,
+        "path": "/market",
+        "onset": 55.599999994039536,
+        "load": [
+          12.14501953125,
+          12.01318359375,
+          11.97705078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 16,
+        "path": "/profile",
+        "onset": 30.599999994039536,
+        "load": [
+          12.14501953125,
+          12.01318359375,
+          11.97705078125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 17,
+        "path": "/",
+        "onset": 43.400000005960464,
+        "load": [
+          12.05322265625,
+          11.99609375,
+          11.97119140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 18,
+        "path": "/market",
+        "onset": 50.400000005960464,
+        "load": [
+          12.05322265625,
+          11.99609375,
+          11.97119140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 19,
+        "path": "/profile",
+        "onset": 31.19999998807907,
+        "load": [
+          11.48828125,
+          11.8798828125,
+          11.93017578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 20,
+        "path": "/",
+        "onset": 40.79999998211861,
+        "load": [
+          11.48828125,
+          11.8798828125,
+          11.93017578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 21,
+        "path": "/market",
+        "onset": 52.099999994039536,
+        "load": [
+          11.48828125,
+          11.8798828125,
+          11.93017578125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 22,
+        "path": "/profile",
+        "onset": 41.79999998211861,
+        "load": [
+          12.89013671875,
+          12.1640625,
+          12.02978515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 23,
+        "path": "/",
+        "onset": 38.30000001192093,
+        "load": [
+          12.89013671875,
+          12.1640625,
+          12.02978515625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 24,
+        "path": "/market",
+        "onset": 80.10000002384186,
+        "load": [
+          12.57861328125,
+          12.111328125,
+          12.01171875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 25,
+        "path": "/profile",
+        "onset": 45.19999998807907,
+        "load": [
+          12.57861328125,
+          12.111328125,
+          12.01171875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 26,
+        "path": "/",
+        "onset": 47.5,
+        "load": [
+          12.1318359375,
+          12.0263671875,
+          11.98193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 27,
+        "path": "/market",
+        "onset": 61.29999998211861,
+        "load": [
+          12.1318359375,
+          12.0263671875,
+          11.98193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 28,
+        "path": "/profile",
+        "onset": 47.099999994039536,
+        "load": [
+          13.72265625,
+          12.35791015625,
+          12.09912109375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 29,
+        "path": "/",
+        "onset": 42.19999998807907,
+        "load": [
+          13.72265625,
+          12.35791015625,
+          12.09912109375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      }
+    ],
+    "engine": "159.0.8154.6"
+  },
+  {
+    "label": "baseline",
+    "origin": "http://127.0.0.1:5192",
+    "condition": {
+      "name": "rtt400_cpu4",
+      "rtt": 400,
+      "cpu": 4
+    },
+    "samples": [
+      {
+        "sequence": -3,
+        "path": "/market",
+        "onset": 10.900000005960464,
+        "load": [
+          14.79638671875,
+          12.61376953125,
+          12.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -2,
+        "path": "/profile",
+        "onset": 12.5,
+        "load": [
+          14.79638671875,
+          12.61376953125,
+          12.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -1,
+        "path": "/",
+        "onset": 9,
+        "load": [
+          14.412109375,
+          12.5703125,
+          12.17822265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 0,
+        "path": "/market",
+        "onset": 13,
+        "load": [
+          14.412109375,
+          12.5703125,
+          12.17822265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 1,
+        "path": "/profile",
+        "onset": 19.900000005960464,
+        "load": [
+          13.337890625,
+          12.3779296875,
+          12.1123046875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 2,
+        "path": "/",
+        "onset": 10.299999982118607,
+        "load": [
+          13.337890625,
+          12.3779296875,
+          12.1123046875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 3,
+        "path": "/market",
+        "onset": 11.900000005960464,
+        "load": [
+          12.58984375,
+          12.23876953125,
+          12.064453125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 4,
+        "path": "/profile",
+        "onset": 6.9000000059604645,
+        "load": [
+          12.58984375,
+          12.23876953125,
+          12.064453125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 5,
+        "path": "/",
+        "onset": 12.799999982118607,
+        "load": [
+          15.34521484375,
+          12.8154296875,
+          12.26904296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 6,
+        "path": "/market",
+        "onset": 11.199999988079071,
+        "load": [
+          15.34521484375,
+          12.8154296875,
+          12.26904296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 7,
+        "path": "/profile",
+        "onset": 8.299999982118607,
+        "load": [
+          14.5966796875,
+          12.7021484375,
+          12.23193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 8,
+        "path": "/",
+        "onset": 8.5,
+        "load": [
+          14.5966796875,
+          12.7021484375,
+          12.23193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 9,
+        "path": "/market",
+        "onset": 13.5,
+        "load": [
+          14.1484375,
+          12.640625,
+          12.212890625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 10,
+        "path": "/profile",
+        "onset": 6,
+        "load": [
+          14.1484375,
+          12.640625,
+          12.212890625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 11,
+        "path": "/",
+        "onset": 10.300000011920929,
+        "load": [
+          13.09521484375,
+          12.447265625,
+          12.14697265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 12,
+        "path": "/market",
+        "onset": 23.099999994039536,
+        "load": [
+          13.09521484375,
+          12.447265625,
+          12.14697265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 13,
+        "path": "/profile",
+        "onset": 5.5,
+        "load": [
+          12.52685546875,
+          12.33984375,
+          12.11083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 14,
+        "path": "/",
+        "onset": 7.899999976158142,
+        "load": [
+          12.52685546875,
+          12.33984375,
+          12.11083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 15,
+        "path": "/market",
+        "onset": 12.099999994039536,
+        "load": [
+          11.923828125,
+          12.2177734375,
+          12.06884765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 16,
+        "path": "/profile",
+        "onset": 5.299999982118607,
+        "load": [
+          11.923828125,
+          12.2177734375,
+          12.06884765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 17,
+        "path": "/",
+        "onset": 9.399999976158142,
+        "load": [
+          11.208984375,
+          12.064453125,
+          12.015625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 18,
+        "path": "/market",
+        "onset": 11.799999982118607,
+        "load": [
+          11.208984375,
+          12.064453125,
+          12.015625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 19,
+        "path": "/profile",
+        "onset": 5.5,
+        "load": [
+          10.55126953125,
+          11.91357421875,
+          11.96240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 20,
+        "path": "/",
+        "onset": 7.699999988079071,
+        "load": [
+          10.55126953125,
+          11.91357421875,
+          11.96240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 21,
+        "path": "/market",
+        "onset": 12,
+        "load": [
+          9.9462890625,
+          11.76513671875,
+          11.90966796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 22,
+        "path": "/profile",
+        "onset": 6.800000011920929,
+        "load": [
+          9.9462890625,
+          11.76513671875,
+          11.90966796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 23,
+        "path": "/",
+        "onset": 9.900000005960464,
+        "load": [
+          9.9462890625,
+          11.76513671875,
+          11.90966796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 24,
+        "path": "/market",
+        "onset": 12.699999988079071,
+        "load": [
+          9.4697265625,
+          11.6357421875,
+          11.86328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 25,
+        "path": "/profile",
+        "onset": 6.100000023841858,
+        "load": [
+          9.4697265625,
+          11.6357421875,
+          11.86328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 26,
+        "path": "/",
+        "onset": 8.200000017881393,
+        "load": [
+          9.111328125,
+          11.525390625,
+          11.82275390625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 27,
+        "path": "/market",
+        "onset": 7.300000011920929,
+        "load": [
+          9.111328125,
+          11.525390625,
+          11.82275390625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 28,
+        "path": "/profile",
+        "onset": 7.800000011920929,
+        "load": [
+          8.86181640625,
+          11.43359375,
+          11.78857421875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 29,
+        "path": "/",
+        "onset": 9.5,
+        "load": [
+          8.86181640625,
+          11.43359375,
+          11.78857421875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      }
+    ],
+    "engine": "159.0.8154.6"
+  },
+  {
+    "label": "candidate",
+    "origin": "http://127.0.0.1:5205",
+    "condition": {
+      "name": "rtt400_cpu4",
+      "rtt": 400,
+      "cpu": 4
+    },
+    "samples": [
+      {
+        "sequence": -3,
+        "path": "/market",
+        "onset": 83,
+        "load": [
+          14.79638671875,
+          12.61376953125,
+          12.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -2,
+        "path": "/profile",
+        "onset": 49.69999998807907,
+        "load": [
+          14.79638671875,
+          12.61376953125,
+          12.19140625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": -1,
+        "path": "/",
+        "onset": 45.79999998211861,
+        "load": [
+          14.412109375,
+          12.5703125,
+          12.17822265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 0,
+        "path": "/market",
+        "onset": 54.79999998211861,
+        "load": [
+          14.412109375,
+          12.5703125,
+          12.17822265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 1,
+        "path": "/profile",
+        "onset": 35.69999998807907,
+        "load": [
+          13.337890625,
+          12.3779296875,
+          12.1123046875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 2,
+        "path": "/",
+        "onset": 43.69999998807907,
+        "load": [
+          13.337890625,
+          12.3779296875,
+          12.1123046875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 3,
+        "path": "/market",
+        "onset": 56.30000001192093,
+        "load": [
+          12.58984375,
+          12.23876953125,
+          12.064453125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 4,
+        "path": "/profile",
+        "onset": 33.400000005960464,
+        "load": [
+          12.58984375,
+          12.23876953125,
+          12.064453125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 5,
+        "path": "/",
+        "onset": 47.5,
+        "load": [
+          15.34521484375,
+          12.8154296875,
+          12.26904296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 6,
+        "path": "/market",
+        "onset": 69.7999999821186,
+        "load": [
+          15.34521484375,
+          12.8154296875,
+          12.26904296875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 7,
+        "path": "/profile",
+        "onset": 45.30000001192093,
+        "load": [
+          14.5966796875,
+          12.7021484375,
+          12.23193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 8,
+        "path": "/",
+        "onset": 50.70000001788139,
+        "load": [
+          14.5966796875,
+          12.7021484375,
+          12.23193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 9,
+        "path": "/market",
+        "onset": 46.900000005960464,
+        "load": [
+          14.5966796875,
+          12.7021484375,
+          12.23193359375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 10,
+        "path": "/profile",
+        "onset": 37,
+        "load": [
+          14.1484375,
+          12.640625,
+          12.212890625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 11,
+        "path": "/",
+        "onset": 51.30000001192093,
+        "load": [
+          14.1484375,
+          12.640625,
+          12.212890625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 12,
+        "path": "/market",
+        "onset": 42.400000005960464,
+        "load": [
+          13.09521484375,
+          12.447265625,
+          12.14697265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 13,
+        "path": "/profile",
+        "onset": 39.29999998211861,
+        "load": [
+          13.09521484375,
+          12.447265625,
+          12.14697265625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 14,
+        "path": "/",
+        "onset": 48.30000001192093,
+        "load": [
+          12.52685546875,
+          12.33984375,
+          12.11083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 15,
+        "path": "/market",
+        "onset": 46.599999994039536,
+        "load": [
+          12.52685546875,
+          12.33984375,
+          12.11083984375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 16,
+        "path": "/profile",
+        "onset": 36.79999998211861,
+        "load": [
+          11.923828125,
+          12.2177734375,
+          12.06884765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 17,
+        "path": "/",
+        "onset": 49.400000005960464,
+        "load": [
+          11.923828125,
+          12.2177734375,
+          12.06884765625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 18,
+        "path": "/market",
+        "onset": 57.19999998807907,
+        "load": [
+          11.208984375,
+          12.064453125,
+          12.015625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 19,
+        "path": "/profile",
+        "onset": 37,
+        "load": [
+          11.208984375,
+          12.064453125,
+          12.015625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 20,
+        "path": "/",
+        "onset": 46.79999998211861,
+        "load": [
+          10.55126953125,
+          11.91357421875,
+          11.96240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 21,
+        "path": "/market",
+        "onset": 44.099999994039536,
+        "load": [
+          10.55126953125,
+          11.91357421875,
+          11.96240234375
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 22,
+        "path": "/profile",
+        "onset": 35.599999994039536,
+        "load": [
+          9.9462890625,
+          11.76513671875,
+          11.90966796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 23,
+        "path": "/",
+        "onset": 34.79999998211861,
+        "load": [
+          9.9462890625,
+          11.76513671875,
+          11.90966796875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 24,
+        "path": "/market",
+        "onset": 55.30000001192093,
+        "load": [
+          9.4697265625,
+          11.6357421875,
+          11.86328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 25,
+        "path": "/profile",
+        "onset": 34.10000002384186,
+        "load": [
+          9.4697265625,
+          11.6357421875,
+          11.86328125
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 26,
+        "path": "/",
+        "onset": 39,
+        "load": [
+          9.111328125,
+          11.525390625,
+          11.82275390625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 27,
+        "path": "/market",
+        "onset": 53.39999997615814,
+        "load": [
+          9.111328125,
+          11.525390625,
+          11.82275390625
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 28,
+        "path": "/profile",
+        "onset": 43.099999994039536,
+        "load": [
+          8.86181640625,
+          11.43359375,
+          11.78857421875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      },
+      {
+        "sequence": 29,
+        "path": "/",
+        "onset": 43.400000005960464,
+        "load": [
+          8.86181640625,
+          11.43359375,
+          11.78857421875
+        ],
+        "reached": true,
+        "requests": {
+          "document": 0,
+          "rsc": 0,
+          "privy": 0
+        },
+        "errors": [],
+        "cls": 0
+      }
+    ],
+    "engine": "159.0.8154.6"
+  }
+]

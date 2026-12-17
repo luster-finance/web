@@ -1,0 +1,33 @@
+
+Running 16 tests using 1 worker
+
+(node:63719) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/16] [desktop-chromium] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[2/16] [desktop-chromium] › e2e/navigation.spec.ts:634:1 › only an ordinary tap on the same menu link is recovered during snapshot capture
+[3/16] [desktop-chromium] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[4/16] [desktop-chromium] › e2e/route-motion.spec.ts:551:3 › menu presses › three tab presses 50 ms apart leave only the final page
+[5/16] [desktop-chromium] › e2e/route-motion.spec.ts:842:3 › no motion › a phone Back the browser already animated changes at once
+(node:64867) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[6/16] [desktop-webkit] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[7/16] [desktop-webkit] › e2e/route-motion.spec.ts:551:3 › menu presses › three tab presses 50 ms apart leave only the final page
+[8/16] [desktop-webkit] › e2e/route-motion.spec.ts:842:3 › no motion › a phone Back the browser already animated changes at once
+(node:65594) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[9/16] [mobile-chromium] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[10/16] [mobile-chromium] › e2e/route-motion.spec.ts:551:3 › menu presses › three tab presses 50 ms apart leave only the final page
+[11/16] [mobile-chromium] › e2e/route-motion.spec.ts:842:3 › no motion › a phone Back the browser already animated changes at once
+(node:65714) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[12/16] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[13/16] [mobile-webkit] › e2e/navigation.spec.ts:634:1 › only an ordinary tap on the same menu link is recovered during snapshot capture
+[14/16] [mobile-webkit] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[15/16] [mobile-webkit] › e2e/route-motion.spec.ts:551:3 › menu presses › three tab presses 50 ms apart leave only the final page
+[16/16] [mobile-webkit] › e2e/route-motion.spec.ts:842:3 › no motion › a phone Back the browser already animated changes at once
+  3 skipped
+  13 passed (24.0s)

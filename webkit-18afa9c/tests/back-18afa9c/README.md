@@ -1,0 +1,7 @@
+# Back のURLと復元本文
+
+18afa9cの必須CIは137合格・6適用外・1失敗。モバイルWebKitがBack後のMarket URLを見た時点では旧Profile本文だった。公式CIの失敗ログと、同じ製品ビルドでのLinux再現を収録した。公式CIには取得可能なtrace artifactがなかった。
+
+Linux再現のsample 0は、popstateの時点でURLが /market、表示中の旧DOMはProfile。その14ms後の旧テストの読み取りでもProfileだった。承認済みのVT update内でMarketの本文と選択タブが一致し、ready後と終了後もMarket。復元を途中で割り込む条件ではnativeアニメーションを開始せず、routeイベントでMarketが確定した。[フレームとイベント](browser-events.json)・[実画面の連続コマ](rc6-back-film.png)
+
+c234957はテストでBackを呼ぶ前にルーター確定イベントの購読を完了する。イベント直後と、旧本文のスナップショットが消えた後に、URL、選択タブ、見出しが一致することを検査する。最初の連打と通信保留中の本文確認は従来どおり。Mac WebKit 8回連続、bun run check（単体140件）が合格。負荷時の別試行ではコンテナ内のブラウザがBackに達する前の615行でTarget crashed。最終状態の不一致とは別の失敗として記録した。

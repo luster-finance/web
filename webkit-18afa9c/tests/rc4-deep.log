@@ -1,0 +1,12 @@
+
+Running 2 tests using 1 worker
+
+(node:90730) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] [mobile-chromium] › e2e/route-motion.spec.ts:675:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry
+(node:90864) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/2] [mobile-webkit] › e2e/route-motion.spec.ts:675:1 › a menu Back restores Gacha's scroll and fixed draw bar through the entry
+  2 passed (8.5s)

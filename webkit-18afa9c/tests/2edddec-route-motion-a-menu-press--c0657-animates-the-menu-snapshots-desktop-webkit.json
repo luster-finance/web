@@ -1,0 +1,533 @@
+{
+  "events": [
+    {
+      "at": 462,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 1
+    },
+    {
+      "at": 2130,
+      "kind": "click",
+      "detail": "<img src=\"/images/coins/nymph-320.webp\" alt=\"\" width=\"320\" height=\"320\" loading=\"eager\" decoding=\"sync\">",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 13
+    },
+    {
+      "at": 2161,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 14
+    },
+    {
+      "at": 2173,
+      "kind": "animationstart",
+      "detail": "route-enter-a",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 14
+    },
+    {
+      "at": 2654,
+      "kind": "animationend",
+      "detail": "route-enter-a",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 16
+    },
+    {
+      "at": 2805,
+      "kind": "click",
+      "detail": "<span data-copy=\"Gacha\">Gacha</span>",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 21
+    },
+    {
+      "at": 2805,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        "menu",
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 21
+    },
+    {
+      "at": 2814,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        "menu",
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 22
+    },
+    {
+      "at": 3458,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        "menu",
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 22
+    },
+    {
+      "at": 3467,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        "/",
+        "menu",
+        true,
+        "a",
+        true,
+        574.484375,
+        33,
+        true,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 22
+    },
+    {
+      "at": 3467,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        "/",
+        "menu",
+        true,
+        "a",
+        true,
+        574.484375,
+        33,
+        true,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 22
+    },
+    {
+      "at": 3470,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        "/",
+        "menu",
+        true,
+        "a",
+        true,
+        574.484375,
+        33,
+        true,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 22
+    },
+    {
+      "at": 3508,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 23
+    },
+    {
+      "at": 3893,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 26
+    },
+    {
+      "at": 4458,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 27
+    },
+    {
+      "at": 5213,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 27
+    },
+    {
+      "at": 5496,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 28
+    },
+    {
+      "at": 5498,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 28
+    },
+    {
+      "at": 5535,
+      "kind": "animationstart",
+      "detail": "route-enter-a",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 28
+    },
+    {
+      "at": 5875,
+      "kind": "animationend",
+      "detail": "route-enter-a",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 29
+    },
+    {
+      "at": 6849,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        "a",
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 36
+    }
+  ],
+  "motion": {
+    "commits": 1,
+    "busy": false,
+    "fades": [
+      120
+    ]
+  }
+}

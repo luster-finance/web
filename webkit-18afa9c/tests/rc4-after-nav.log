@@ -1,0 +1,33 @@
+
+Running 16 tests using 1 worker
+
+(node:89426) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/16] [desktop-chromium] › e2e/navigation.spec.ts:373:1 › pages answer from memory after the warm-up, in the current language
+[2/16] [desktop-chromium] › e2e/navigation.spec.ts:563:1 › Back returns to the position the visitor left, also after a press is taken back
+[3/16] [desktop-chromium] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[4/16] [desktop-chromium] › e2e/navigation.spec.ts:634:1 › only an ordinary tap on the same menu link is recovered during snapshot capture
+[5/16] [desktop-chromium] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[6/16] [desktop-chromium] › e2e/route-motion.spec.ts:655:1 › Forward during a menu Back ends on the last tab with one entry
+(node:89549) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[7/16] [desktop-webkit] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[8/16] [desktop-webkit] › e2e/route-motion.spec.ts:655:1 › Forward during a menu Back ends on the last tab with one entry
+(node:89617) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[9/16] [mobile-chromium] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[10/16] [mobile-chromium] › e2e/route-motion.spec.ts:655:1 › Forward during a menu Back ends on the last tab with one entry
+(node:89633) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[11/16] [mobile-webkit] › e2e/navigation.spec.ts:373:1 › pages answer from memory after the warm-up, in the current language
+[12/16] [mobile-webkit] › e2e/navigation.spec.ts:563:1 › Back returns to the position the visitor left, also after a press is taken back
+[13/16] [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it
+[14/16] [mobile-webkit] › e2e/navigation.spec.ts:634:1 › only an ordinary tap on the same menu link is recovered during snapshot capture
+[15/16] [mobile-webkit] › e2e/route-motion.spec.ts:319:1 › the new body stays hidden through the delay and becomes visible during the fade
+[16/16] [mobile-webkit] › e2e/route-motion.spec.ts:655:1 › Forward during a menu Back ends on the last tab with one entry
+  1 skipped
+  15 passed (33.6s)

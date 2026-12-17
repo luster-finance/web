@@ -1,0 +1,69 @@
+--- /dev/null
++++ b/src/public-menu-surface.tsx
+@@ -0,0 +1,30 @@
++"use client"
++import {useCallback,useState} from "react"
++import {MarketPage} from "./market-page"
++import {MarketCatalog} from "./market-catalog"
++import {whenIdle} from "./idle"
++import type {Display} from "./i18n/server"
++
++type Stamp = {signature:string;template:HTMLTemplateElement;next?:DocumentFragment}
++const prepared = new Map<string,Stamp>()
++
++export function PublicMenuSurface({path,display,ticket=null}:{path:"/"|"/market";display:Display;ticket?:number|null}) {
++ const signature=JSON.stringify([path,display,ticket])
++ const [cached]=useState(()=>{const c=prepared.get(path);return c?.signature===signature?c:undefined})
++ const mount=useCallback((el:HTMLElement|null)=>{
++  if(!el)return
++  let item=cached
++  if(item){
++   el.replaceChildren(item.next??item.template.content.cloneNode(true))
++   item.next=undefined
++  }else{
++   const template=document.createElement("template")
++   for(const node of el.childNodes)template.content.append(template.content.ownerDocument.importNode(node,true))
++   item={signature,template}
++   prepared.set(path,item)
++  }
++  const entry=item
++  whenIdle(()=>{if(prepared.get(path)===entry&&!entry.next)entry.next=entry.template.content.cloneNode(true) as DocumentFragment})
++ },[cached,path,signature])
++ return <div ref={mount}>{cached?null:path==="/"?<MarketPage display={display} ticket={ticket}/>:<MarketCatalog display={display}/>}</div>
++}
+--- a/src/app/(site)/page.tsx
++++ b/src/app/(site)/page.tsx
+@@ -1,5 +1,5 @@
+ import { requestDisplay } from "../../i18n/server"
+-import { MarketPage } from "../../market-page"
++import { PublicMenuSurface } from "../../public-menu-surface"
+ import { metadataFor } from "../../routes"
+ import { Screen, ticketPrice } from "../../site"
+ export async function generateMetadata() {
+@@ -17,7 +17,7 @@
+           inLanguage: (await requestDisplay()).locale,
+         })}
+       </script>
+-      <MarketPage display={await requestDisplay()} ticket={ticketPrice()} />
++      <PublicMenuSurface path="/" display={await requestDisplay()} ticket={ticketPrice()} />
+     </Screen>
+   )
+ }
+--- a/src/app/(site)/market/page.tsx
++++ b/src/app/(site)/market/page.tsx
+@@ -1,5 +1,5 @@
+ import { requestDisplay } from "../../../i18n/server"
+-import { MarketCatalog } from "../../../market-catalog"
++import { PublicMenuSurface } from "../../../public-menu-surface"
+ import { metadataFor } from "../../../routes"
+ import { Screen } from "../../../site"
+ export async function generateMetadata() {
+@@ -8,7 +8,7 @@
+ export default async function Page() {
+   return (
+     <Screen path="/market">
+-      <MarketCatalog display={await requestDisplay()} />
++      <PublicMenuSurface path="/market" display={await requestDisplay()} />
+     </Screen>
+   )
+ }

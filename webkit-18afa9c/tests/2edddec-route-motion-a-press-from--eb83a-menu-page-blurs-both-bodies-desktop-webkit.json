@@ -1,0 +1,484 @@
+{
+  "events": [
+    {
+      "at": 598,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 2
+    },
+    {
+      "at": 2307,
+      "kind": "click",
+      "detail": "<img src=\"/images/coins/nymph-320.webp\" alt=\"\" width=\"320\" height=\"320\" loading=\"eager\" decoding=\"sync\">",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 40
+    },
+    {
+      "at": 2354,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 43
+    },
+    {
+      "at": 2367,
+      "kind": "animationstart",
+      "detail": "route-enter-a",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 43
+    },
+    {
+      "at": 2526,
+      "kind": "animationend",
+      "detail": "route-enter-a",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 46
+    },
+    {
+      "at": 2833,
+      "kind": "click",
+      "detail": "<span data-copy=\"Profile\">Profile</span>",
+      "data": [
+        "/coins/51",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 62
+    },
+    {
+      "at": 2833,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        "menu",
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 62
+    },
+    {
+      "at": 2836,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        "menu",
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/profile"
+      ],
+      "frames": 63
+    },
+    {
+      "at": 2976,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        null,
+        "menu",
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/profile"
+      ],
+      "frames": 63
+    },
+    {
+      "at": 2980,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        "/profile",
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 63
+    },
+    {
+      "at": 2980,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/coins/51",
+        "/profile",
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        true,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 63
+    },
+    {
+      "at": 2989,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 63
+    },
+    {
+      "at": 3066,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 65
+    },
+    {
+      "at": 3252,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 66
+    },
+    {
+      "at": 3952,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 67
+    },
+    {
+      "at": 3958,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 68
+    },
+    {
+      "at": 3976,
+      "kind": "animationstart",
+      "detail": "route-enter-a",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 68
+    },
+    {
+      "at": 4067,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "route-enter-a",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 74
+    },
+    {
+      "at": 4108,
+      "kind": "animationend",
+      "detail": "route-enter-a",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        "a",
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 76
+    }
+  ],
+  "motion": {
+    "commits": 1,
+    "busy": false,
+    "fades": [
+      120
+    ]
+  }
+}

@@ -1,0 +1,306 @@
+[
+  {
+    "port": "5209",
+    "name": "chromium",
+    "width": 390,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5209",
+    "name": "chromium",
+    "width": 1440,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5209",
+    "name": "webkit",
+    "width": 390,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5209",
+    "name": "webkit",
+    "width": 1440,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5209"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5210",
+    "name": "chromium",
+    "width": 390,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5210",
+    "name": "chromium",
+    "width": 1440,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5210",
+    "name": "webkit",
+    "width": 390,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  },
+  {
+    "port": "5210",
+    "name": "webkit",
+    "width": 1440,
+    "startLength": 2,
+    "states": [
+      {
+        "action": "enter",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "back",
+        "path": "/",
+        "focus": "content",
+        "history": 3,
+        "selected": "/",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      },
+      {
+        "action": "forward",
+        "path": "/market",
+        "focus": "content",
+        "history": 3,
+        "selected": "/market",
+        "scroll": 0,
+        "origin": "http://127.0.0.1:5210"
+      }
+    ],
+    "errors": [],
+    "requests": [],
+    "pass": true
+  }
+]

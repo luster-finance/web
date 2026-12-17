@@ -1,0 +1,322 @@
+[
+  {
+    "project": "chromium-1440-plain",
+    "t": 85,
+    "old": [
+      255,
+      2,
+      2
+    ],
+    "new": [
+      255,
+      255,
+      255
+    ],
+    "redStrength": 253,
+    "greenStrength": 0
+  },
+  {
+    "project": "chromium-1440-plain",
+    "t": 160,
+    "old": [
+      254,
+      22,
+      21
+    ],
+    "new": [
+      254,
+      254,
+      253
+    ],
+    "redStrength": 232,
+    "greenStrength": 0
+  },
+  {
+    "project": "chromium-1440-plain",
+    "t": 300,
+    "old": [
+      250,
+      129,
+      126
+    ],
+    "new": [
+      236,
+      250,
+      232
+    ],
+    "redStrength": 121,
+    "greenStrength": 14
+  },
+  {
+    "project": "chromium-1440-plain",
+    "t": 550,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      49,
+      253,
+      48
+    ],
+    "redStrength": 2,
+    "greenStrength": 204
+  },
+  {
+    "project": "chromium-1440-plain",
+    "t": 870,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      0,
+      255,
+      0
+    ],
+    "redStrength": 2,
+    "greenStrength": 255
+  },
+  {
+    "project": "chromium-390-plain",
+    "t": 85,
+    "old": [
+      255,
+      7,
+      7
+    ],
+    "new": [
+      246,
+      244,
+      238
+    ],
+    "redStrength": 248,
+    "greenStrength": -2
+  },
+  {
+    "project": "chromium-390-plain",
+    "t": 160,
+    "old": [
+      254,
+      29,
+      28
+    ],
+    "new": [
+      246,
+      244,
+      238
+    ],
+    "redStrength": 225,
+    "greenStrength": -2
+  },
+  {
+    "project": "chromium-390-plain",
+    "t": 300,
+    "old": [
+      250,
+      147,
+      144
+    ],
+    "new": [
+      206,
+      246,
+      200
+    ],
+    "redStrength": 103,
+    "greenStrength": 40
+  },
+  {
+    "project": "chromium-390-plain",
+    "t": 550,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      42,
+      253,
+      41
+    ],
+    "redStrength": 2,
+    "greenStrength": 211
+  },
+  {
+    "project": "chromium-390-plain",
+    "t": 870,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      0,
+      255,
+      0
+    ],
+    "redStrength": 2,
+    "greenStrength": 255
+  },
+  {
+    "project": "webkit-1440-plain",
+    "t": 85,
+    "old": [
+      255,
+      0,
+      0
+    ],
+    "new": [
+      255,
+      255,
+      255
+    ],
+    "redStrength": 255,
+    "greenStrength": 0
+  },
+  {
+    "project": "webkit-1440-plain",
+    "t": 160,
+    "old": [
+      255,
+      5,
+      5
+    ],
+    "new": [
+      255,
+      255,
+      255
+    ],
+    "redStrength": 250,
+    "greenStrength": 0
+  },
+  {
+    "project": "webkit-1440-plain",
+    "t": 300,
+    "old": [
+      253,
+      63,
+      62
+    ],
+    "new": [
+      253,
+      252,
+      251
+    ],
+    "redStrength": 190,
+    "greenStrength": -1
+  },
+  {
+    "project": "webkit-1440-plain",
+    "t": 550,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      71,
+      252,
+      69
+    ],
+    "redStrength": 2,
+    "greenStrength": 181
+  },
+  {
+    "project": "webkit-1440-plain",
+    "t": 870,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      0,
+      255,
+      0
+    ],
+    "redStrength": 2,
+    "greenStrength": 255
+  },
+  {
+    "project": "webkit-390-plain",
+    "t": 85,
+    "old": [
+      255,
+      3,
+      3
+    ],
+    "new": [
+      246,
+      244,
+      238
+    ],
+    "redStrength": 252,
+    "greenStrength": -2
+  },
+  {
+    "project": "webkit-390-plain",
+    "t": 160,
+    "old": [
+      254,
+      28,
+      27
+    ],
+    "new": [
+      246,
+      244,
+      238
+    ],
+    "redStrength": 226,
+    "greenStrength": -2
+  },
+  {
+    "project": "webkit-390-plain",
+    "t": 300,
+    "old": [
+      250,
+      128,
+      125
+    ],
+    "new": [
+      219,
+      245,
+      212
+    ],
+    "redStrength": 122,
+    "greenStrength": 26
+  },
+  {
+    "project": "webkit-390-plain",
+    "t": 550,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      39,
+      253,
+      37
+    ],
+    "redStrength": 2,
+    "greenStrength": 214
+  },
+  {
+    "project": "webkit-390-plain",
+    "t": 870,
+    "old": [
+      246,
+      244,
+      238
+    ],
+    "new": [
+      0,
+      255,
+      0
+    ],
+    "redStrength": 2,
+    "greenStrength": 255
+  }
+]

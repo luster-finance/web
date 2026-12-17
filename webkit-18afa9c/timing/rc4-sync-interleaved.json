@@ -1,0 +1,7196 @@
+[
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": -3,
+    "first": 92.2999999821186,
+    "actual": 111.5,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 92.2999999821186,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        3.199999988079071
+      ],
+      [
+        "p.update.begin",
+        39.29999998211861
+      ],
+      [
+        "p.publish.begin",
+        39.5
+      ],
+      [
+        "p.mutation.begin",
+        52.5
+      ],
+      [
+        "p.history.written",
+        53.5
+      ],
+      [
+        "p.detach.begin",
+        56.599999994039536
+      ],
+      [
+        "p.detach.end",
+        60.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        61.69999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        61.69999998807907
+      ],
+      [
+        "p.route",
+        61.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        61.69999998807907
+      ],
+      [
+        "p.links.begin",
+        61.69999998807907
+      ],
+      [
+        "p.links.end",
+        62.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        62.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        62.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        64
+      ],
+      [
+        "p.layout.router.begin",
+        64
+      ],
+      [
+        "p.prepaint.begin",
+        64
+      ],
+      [
+        "p.prepaint.end",
+        64
+      ],
+      [
+        "p.layout.router.end",
+        64
+      ],
+      [
+        "p.publish.end",
+        69.5
+      ],
+      [
+        "p.update.end",
+        69.5
+      ],
+      [
+        "p.ready",
+        80.90000000596046
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": -3,
+    "first": 90.59999999403954,
+    "actual": 108.2999999821186,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 90.59999999403954,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.7999999821186066
+      ],
+      [
+        "p.update.begin",
+        32.599999994039536
+      ],
+      [
+        "p.publish.begin",
+        33.19999998807907
+      ],
+      [
+        "p.mutation.begin",
+        46.79999998211861
+      ],
+      [
+        "p.history.written",
+        47.69999998807907
+      ],
+      [
+        "p.detach.begin",
+        50
+      ],
+      [
+        "p.detach.end",
+        53.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        55.5
+      ],
+      [
+        "p.layout.publish.begin",
+        55.5
+      ],
+      [
+        "p.route",
+        56.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        56.099999994039536
+      ],
+      [
+        "p.links.begin",
+        56.19999998807907
+      ],
+      [
+        "p.links.end",
+        56.19999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        56.19999998807907
+      ],
+      [
+        "p.page-module.begin",
+        56.19999998807907
+      ],
+      [
+        "p.page-module.end",
+        58.29999998211861
+      ],
+      [
+        "p.layout.router.begin",
+        58.29999998211861
+      ],
+      [
+        "p.prepaint.begin",
+        58.29999998211861
+      ],
+      [
+        "p.prepaint.end",
+        58.400000005960464
+      ],
+      [
+        "p.layout.router.end",
+        58.400000005960464
+      ],
+      [
+        "p.publish.end",
+        62
+      ],
+      [
+        "p.update.end",
+        62
+      ],
+      [
+        "p.ready",
+        73.5
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": -2,
+    "first": 38.30000001192093,
+    "actual": 55.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 38.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        19.19999998807907
+      ],
+      [
+        "p.publish.begin",
+        19.19999998807907
+      ],
+      [
+        "p.mutation.begin",
+        22.80000001192093
+      ],
+      [
+        "p.history.written",
+        24.19999998807907
+      ],
+      [
+        "p.detach.begin",
+        25.69999998807907
+      ],
+      [
+        "p.detach.end",
+        27.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        27.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        27.099999994039536
+      ],
+      [
+        "p.route",
+        27.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        27.099999994039536
+      ],
+      [
+        "p.links.begin",
+        27.099999994039536
+      ],
+      [
+        "p.links.end",
+        27.19999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        27.19999998807907
+      ],
+      [
+        "p.page-module.begin",
+        27.19999998807907
+      ],
+      [
+        "p.page-module.end",
+        28.5
+      ],
+      [
+        "p.layout.router.begin",
+        28.599999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        28.599999994039536
+      ],
+      [
+        "p.prepaint.end",
+        28.69999998807907
+      ],
+      [
+        "p.layout.router.end",
+        28.69999998807907
+      ],
+      [
+        "p.publish.end",
+        31
+      ],
+      [
+        "p.update.end",
+        31
+      ],
+      [
+        "p.ready",
+        37.400000005960464
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": -2,
+    "first": 38.599999994039536,
+    "actual": 52.69999998807907,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 38.599999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.5
+      ],
+      [
+        "p.update.begin",
+        17.799999982118607
+      ],
+      [
+        "p.publish.begin",
+        17.799999982118607
+      ],
+      [
+        "p.mutation.begin",
+        22
+      ],
+      [
+        "p.history.written",
+        23.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        24.599999994039536
+      ],
+      [
+        "p.detach.end",
+        25.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        25.5
+      ],
+      [
+        "p.layout.publish.begin",
+        25.5
+      ],
+      [
+        "p.route",
+        25.5
+      ],
+      [
+        "p.layout.publish.end",
+        25.5
+      ],
+      [
+        "p.links.begin",
+        25.5
+      ],
+      [
+        "p.links.end",
+        25.5
+      ],
+      [
+        "p.layout.controls.end",
+        25.5
+      ],
+      [
+        "p.page-module.begin",
+        25.5
+      ],
+      [
+        "p.page-module.end",
+        27
+      ],
+      [
+        "p.layout.router.begin",
+        27
+      ],
+      [
+        "p.prepaint.begin",
+        27
+      ],
+      [
+        "p.prepaint.end",
+        27
+      ],
+      [
+        "p.layout.router.end",
+        27.799999982118607
+      ],
+      [
+        "p.publish.end",
+        30.19999998807907
+      ],
+      [
+        "p.update.end",
+        30.19999998807907
+      ],
+      [
+        "p.ready",
+        35.900000005960464
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": -1,
+    "first": 49.400000005960464,
+    "actual": 67.80000001192093,
+    "op": 0.998361,
+    "blur": 0.00655558,
+    "initial": {
+      "t": 49.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        11.700000017881393
+      ],
+      [
+        "p.publish.begin",
+        11.800000011920929
+      ],
+      [
+        "p.mutation.begin",
+        23.900000005960464
+      ],
+      [
+        "p.history.written",
+        25
+      ],
+      [
+        "p.detach.begin",
+        25.400000005960464
+      ],
+      [
+        "p.detach.end",
+        26.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        28
+      ],
+      [
+        "p.layout.publish.begin",
+        28
+      ],
+      [
+        "p.route",
+        28
+      ],
+      [
+        "p.layout.publish.end",
+        28
+      ],
+      [
+        "p.links.begin",
+        28
+      ],
+      [
+        "p.links.end",
+        28
+      ],
+      [
+        "p.layout.controls.end",
+        28
+      ],
+      [
+        "p.page-module.begin",
+        28
+      ],
+      [
+        "p.page-module.end",
+        28.900000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        28.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        28.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        29.200000017881393
+      ],
+      [
+        "p.layout.router.end",
+        29.200000017881393
+      ],
+      [
+        "p.publish.end",
+        31.5
+      ],
+      [
+        "p.update.end",
+        31.5
+      ],
+      [
+        "p.ready",
+        44.20000001788139
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": -1,
+    "first": 63,
+    "actual": 83.59999999403954,
+    "op": 0.998353,
+    "blur": 0.00658807,
+    "initial": {
+      "t": 63,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        15.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        15.900000005960464
+      ],
+      [
+        "p.mutation.begin",
+        28.400000005960464
+      ],
+      [
+        "p.history.written",
+        29.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        30.5
+      ],
+      [
+        "p.detach.end",
+        30.599999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        33.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        34
+      ],
+      [
+        "p.route",
+        34
+      ],
+      [
+        "p.layout.publish.end",
+        34
+      ],
+      [
+        "p.links.begin",
+        34.099999994039536
+      ],
+      [
+        "p.links.end",
+        34.19999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        34.19999998807907
+      ],
+      [
+        "p.page-module.begin",
+        34.19999998807907
+      ],
+      [
+        "p.page-module.end",
+        35.099999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        35.099999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        35.099999994039536
+      ],
+      [
+        "p.prepaint.end",
+        35.19999998807907
+      ],
+      [
+        "p.layout.router.end",
+        35.19999998807907
+      ],
+      [
+        "p.publish.end",
+        37.900000005960464
+      ],
+      [
+        "p.update.end",
+        37.900000005960464
+      ],
+      [
+        "p.ready",
+        52.900000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 0,
+    "first": 62.39999997615814,
+    "actual": 78.7999999821186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 62.39999997615814,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.7999999821186066
+      ],
+      [
+        "p.update.begin",
+        20.5
+      ],
+      [
+        "p.publish.begin",
+        21
+      ],
+      [
+        "p.mutation.begin",
+        31.69999998807907
+      ],
+      [
+        "p.history.written",
+        32.5
+      ],
+      [
+        "p.detach.begin",
+        34
+      ],
+      [
+        "p.detach.end",
+        34.79999998211861
+      ],
+      [
+        "p.layout.controls.begin",
+        36.29999998211861
+      ],
+      [
+        "p.layout.publish.begin",
+        36.29999998211861
+      ],
+      [
+        "p.route",
+        36.29999998211861
+      ],
+      [
+        "p.layout.publish.end",
+        36.29999998211861
+      ],
+      [
+        "p.links.begin",
+        36.29999998211861
+      ],
+      [
+        "p.links.end",
+        36.39999997615814
+      ],
+      [
+        "p.layout.controls.end",
+        36.39999997615814
+      ],
+      [
+        "p.page-module.begin",
+        36.39999997615814
+      ],
+      [
+        "p.page-module.end",
+        37.29999998211861
+      ],
+      [
+        "p.layout.router.begin",
+        37.29999998211861
+      ],
+      [
+        "p.prepaint.begin",
+        37.29999998211861
+      ],
+      [
+        "p.prepaint.end",
+        37.29999998211861
+      ],
+      [
+        "p.layout.router.end",
+        37.29999998211861
+      ],
+      [
+        "p.publish.end",
+        39.39999997615814
+      ],
+      [
+        "p.update.end",
+        39.39999997615814
+      ],
+      [
+        "p.ready",
+        46.89999997615814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 0,
+    "first": 44.099999994039536,
+    "actual": 62.29999998211861,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 44.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        17.599999994039536
+      ],
+      [
+        "p.publish.begin",
+        17.599999994039536
+      ],
+      [
+        "p.mutation.begin",
+        27.399999976158142
+      ],
+      [
+        "p.history.written",
+        28.19999998807907
+      ],
+      [
+        "p.detach.begin",
+        30.5
+      ],
+      [
+        "p.detach.end",
+        30.799999982118607
+      ],
+      [
+        "p.layout.controls.begin",
+        32.5
+      ],
+      [
+        "p.layout.publish.begin",
+        32.5
+      ],
+      [
+        "p.route",
+        32.5
+      ],
+      [
+        "p.layout.publish.end",
+        32.5
+      ],
+      [
+        "p.links.begin",
+        32.5
+      ],
+      [
+        "p.links.end",
+        32.5
+      ],
+      [
+        "p.layout.controls.end",
+        32.5
+      ],
+      [
+        "p.page-module.begin",
+        32.5
+      ],
+      [
+        "p.page-module.end",
+        32.599999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        33.29999998211861
+      ],
+      [
+        "p.prepaint.begin",
+        33.29999998211861
+      ],
+      [
+        "p.prepaint.end",
+        33.29999998211861
+      ],
+      [
+        "p.layout.router.end",
+        33.29999998211861
+      ],
+      [
+        "p.publish.end",
+        35.19999998807907
+      ],
+      [
+        "p.update.end",
+        35.19999998807907
+      ],
+      [
+        "p.ready",
+        43.39999997615814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 1,
+    "first": 41.39999997615814,
+    "actual": 59.39999997615814,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 41.39999997615814,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.7999999821186066
+      ],
+      [
+        "p.update.begin",
+        16.099999994039536
+      ],
+      [
+        "p.publish.begin",
+        16.099999994039536
+      ],
+      [
+        "p.mutation.begin",
+        19.5
+      ],
+      [
+        "p.history.written",
+        20.5
+      ],
+      [
+        "p.detach.begin",
+        21.5
+      ],
+      [
+        "p.detach.end",
+        22.299999982118607
+      ],
+      [
+        "p.layout.controls.begin",
+        22.299999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        22.299999982118607
+      ],
+      [
+        "p.route",
+        22.899999976158142
+      ],
+      [
+        "p.layout.publish.end",
+        22.899999976158142
+      ],
+      [
+        "p.links.begin",
+        22.899999976158142
+      ],
+      [
+        "p.links.end",
+        22.899999976158142
+      ],
+      [
+        "p.layout.controls.end",
+        22.899999976158142
+      ],
+      [
+        "p.page-module.begin",
+        22.899999976158142
+      ],
+      [
+        "p.page-module.end",
+        23
+      ],
+      [
+        "p.layout.router.begin",
+        23
+      ],
+      [
+        "p.prepaint.begin",
+        23
+      ],
+      [
+        "p.prepaint.end",
+        23.099999994039536
+      ],
+      [
+        "p.layout.router.end",
+        23.099999994039536
+      ],
+      [
+        "p.publish.end",
+        25.299999982118607
+      ],
+      [
+        "p.update.end",
+        25.299999982118607
+      ],
+      [
+        "p.ready",
+        29.399999976158142
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 1,
+    "first": 37.099999994039536,
+    "actual": 51.70000001788139,
+    "op": 0.9984,
+    "blur": 0.00639985,
+    "initial": {
+      "t": 37.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.09999999403953552
+      ],
+      [
+        "p.update.begin",
+        15.700000017881393
+      ],
+      [
+        "p.publish.begin",
+        16.099999994039536
+      ],
+      [
+        "p.mutation.begin",
+        18.80000001192093
+      ],
+      [
+        "p.history.written",
+        19.30000001192093
+      ],
+      [
+        "p.detach.begin",
+        20.30000001192093
+      ],
+      [
+        "p.detach.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        21.900000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        22
+      ],
+      [
+        "p.route",
+        22
+      ],
+      [
+        "p.layout.publish.end",
+        22
+      ],
+      [
+        "p.links.begin",
+        22
+      ],
+      [
+        "p.links.end",
+        22
+      ],
+      [
+        "p.layout.controls.end",
+        22
+      ],
+      [
+        "p.page-module.begin",
+        22
+      ],
+      [
+        "p.page-module.end",
+        22.700000017881393
+      ],
+      [
+        "p.layout.router.begin",
+        22.700000017881393
+      ],
+      [
+        "p.prepaint.begin",
+        22.700000017881393
+      ],
+      [
+        "p.prepaint.end",
+        22.80000001192093
+      ],
+      [
+        "p.layout.router.end",
+        22.80000001192093
+      ],
+      [
+        "p.publish.end",
+        24.599999994039536
+      ],
+      [
+        "p.update.end",
+        24.599999994039536
+      ],
+      [
+        "p.ready",
+        28.700000017881393
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 2,
+    "first": 58.69999998807907,
+    "actual": 85.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 58.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        11.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        11.400000005960464
+      ],
+      [
+        "p.mutation.begin",
+        21.099999994039536
+      ],
+      [
+        "p.history.written",
+        21.900000005960464
+      ],
+      [
+        "p.detach.begin",
+        22
+      ],
+      [
+        "p.detach.end",
+        22.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        24
+      ],
+      [
+        "p.layout.publish.begin",
+        24
+      ],
+      [
+        "p.route",
+        24
+      ],
+      [
+        "p.layout.publish.end",
+        24
+      ],
+      [
+        "p.links.begin",
+        24.19999998807907
+      ],
+      [
+        "p.links.end",
+        24.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        24.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        24.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        25.30000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        25.30000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        25.30000001192093
+      ],
+      [
+        "p.prepaint.end",
+        25.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        25.30000001192093
+      ],
+      [
+        "p.publish.end",
+        27.099999994039536
+      ],
+      [
+        "p.update.end",
+        27.099999994039536
+      ],
+      [
+        "p.ready",
+        36.900000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 2,
+    "first": 52.599999994039536,
+    "actual": 68.69999998807907,
+    "op": 0.998367,
+    "blur": 0.00653187,
+    "initial": {
+      "t": 52.599999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        11.099999994039536
+      ],
+      [
+        "p.publish.begin",
+        11.099999994039536
+      ],
+      [
+        "p.mutation.begin",
+        20.69999998807907
+      ],
+      [
+        "p.history.written",
+        20.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        21.69999998807907
+      ],
+      [
+        "p.detach.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        24.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        24.099999994039536
+      ],
+      [
+        "p.route",
+        24.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        24.099999994039536
+      ],
+      [
+        "p.links.begin",
+        24.19999998807907
+      ],
+      [
+        "p.links.end",
+        24.30000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        24.30000001192093
+      ],
+      [
+        "p.page-module.begin",
+        24.30000001192093
+      ],
+      [
+        "p.page-module.end",
+        24.69999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        24.80000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        24.80000001192093
+      ],
+      [
+        "p.prepaint.end",
+        24.80000001192093
+      ],
+      [
+        "p.layout.router.end",
+        24.80000001192093
+      ],
+      [
+        "p.publish.end",
+        25.900000005960464
+      ],
+      [
+        "p.update.end",
+        25.900000005960464
+      ],
+      [
+        "p.ready",
+        35.30000001192093
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 3,
+    "first": 48.30000001192093,
+    "actual": 63.900000005960464,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 48.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        16.80000001192093
+      ],
+      [
+        "p.publish.begin",
+        16.80000001192093
+      ],
+      [
+        "p.mutation.begin",
+        26.099999994039536
+      ],
+      [
+        "p.history.written",
+        27
+      ],
+      [
+        "p.detach.begin",
+        28.599999994039536
+      ],
+      [
+        "p.detach.end",
+        28.80000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        30
+      ],
+      [
+        "p.layout.publish.begin",
+        30
+      ],
+      [
+        "p.route",
+        30.30000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        30.30000001192093
+      ],
+      [
+        "p.links.begin",
+        30.30000001192093
+      ],
+      [
+        "p.links.end",
+        30.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        30.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        30.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        30.400000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        30.400000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        30.400000005960464
+      ],
+      [
+        "p.prepaint.end",
+        30.400000005960464
+      ],
+      [
+        "p.layout.router.end",
+        30.400000005960464
+      ],
+      [
+        "p.publish.end",
+        32.5
+      ],
+      [
+        "p.update.end",
+        32.5
+      ],
+      [
+        "p.ready",
+        39.20000001788139
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 3,
+    "first": 46,
+    "actual": 61.70000001788139,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 46,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        18.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        18.400000005960464
+      ],
+      [
+        "p.mutation.begin",
+        27.80000001192093
+      ],
+      [
+        "p.history.written",
+        28.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        30.200000017881393
+      ],
+      [
+        "p.detach.end",
+        31.200000017881393
+      ],
+      [
+        "p.layout.controls.begin",
+        32.20000001788139
+      ],
+      [
+        "p.layout.publish.begin",
+        32.20000001788139
+      ],
+      [
+        "p.route",
+        32.20000001788139
+      ],
+      [
+        "p.layout.publish.end",
+        32.20000001788139
+      ],
+      [
+        "p.links.begin",
+        32.30000001192093
+      ],
+      [
+        "p.links.end",
+        32.30000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        32.30000001192093
+      ],
+      [
+        "p.page-module.begin",
+        32.30000001192093
+      ],
+      [
+        "p.page-module.end",
+        33.10000002384186
+      ],
+      [
+        "p.layout.router.begin",
+        33.10000002384186
+      ],
+      [
+        "p.prepaint.begin",
+        33.10000002384186
+      ],
+      [
+        "p.prepaint.end",
+        33.10000002384186
+      ],
+      [
+        "p.layout.router.end",
+        33.10000002384186
+      ],
+      [
+        "p.publish.end",
+        34.80000001192093
+      ],
+      [
+        "p.update.end",
+        34.80000001192093
+      ],
+      [
+        "p.ready",
+        42.400000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 4,
+    "first": 56.30000001192093,
+    "actual": 74,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 56.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        20.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        20.80000001192093
+      ],
+      [
+        "p.mutation.begin",
+        24.600000023841858
+      ],
+      [
+        "p.history.written",
+        25.400000005960464
+      ],
+      [
+        "p.detach.begin",
+        26.900000005960464
+      ],
+      [
+        "p.detach.end",
+        27.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        27.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        27.400000005960464
+      ],
+      [
+        "p.route",
+        27.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        27.400000005960464
+      ],
+      [
+        "p.links.begin",
+        27.400000005960464
+      ],
+      [
+        "p.links.end",
+        28.100000023841858
+      ],
+      [
+        "p.layout.controls.end",
+        28.100000023841858
+      ],
+      [
+        "p.page-module.begin",
+        28.100000023841858
+      ],
+      [
+        "p.page-module.end",
+        28.600000023841858
+      ],
+      [
+        "p.layout.router.begin",
+        28.600000023841858
+      ],
+      [
+        "p.prepaint.begin",
+        28.600000023841858
+      ],
+      [
+        "p.prepaint.end",
+        28.600000023841858
+      ],
+      [
+        "p.layout.router.end",
+        28.600000023841858
+      ],
+      [
+        "p.publish.end",
+        34.10000002384186
+      ],
+      [
+        "p.update.end",
+        34.10000002384186
+      ],
+      [
+        "p.ready",
+        46
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 4,
+    "first": 39.70000001788139,
+    "actual": 58.400000005960464,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 39.70000001788139,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5
+      ],
+      [
+        "p.update.begin",
+        17.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        17.700000017881393
+      ],
+      [
+        "p.mutation.begin",
+        20.30000001192093
+      ],
+      [
+        "p.history.written",
+        21.5
+      ],
+      [
+        "p.detach.begin",
+        22.400000005960464
+      ],
+      [
+        "p.detach.end",
+        23.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        23.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        23.400000005960464
+      ],
+      [
+        "p.route",
+        23.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        23.400000005960464
+      ],
+      [
+        "p.links.begin",
+        23.400000005960464
+      ],
+      [
+        "p.links.end",
+        23.5
+      ],
+      [
+        "p.layout.controls.end",
+        23.5
+      ],
+      [
+        "p.page-module.begin",
+        23.5
+      ],
+      [
+        "p.page-module.end",
+        24.30000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        24.30000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        24.30000001192093
+      ],
+      [
+        "p.prepaint.end",
+        24.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        24.30000001192093
+      ],
+      [
+        "p.publish.end",
+        28.700000017881393
+      ],
+      [
+        "p.update.end",
+        28.700000017881393
+      ],
+      [
+        "p.ready",
+        35.10000002384186
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 5,
+    "first": 36,
+    "actual": 54.60000002384186,
+    "op": 0.998379,
+    "blur": 0.00648456,
+    "initial": {
+      "t": 36,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        10.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        10.900000005960464
+      ],
+      [
+        "p.mutation.begin",
+        20.200000017881393
+      ],
+      [
+        "p.history.written",
+        21.100000023841858
+      ],
+      [
+        "p.detach.begin",
+        21.600000023841858
+      ],
+      [
+        "p.detach.end",
+        21.700000017881393
+      ],
+      [
+        "p.layout.controls.begin",
+        23.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        23.400000005960464
+      ],
+      [
+        "p.route",
+        23.700000017881393
+      ],
+      [
+        "p.layout.publish.end",
+        23.700000017881393
+      ],
+      [
+        "p.links.begin",
+        23.700000017881393
+      ],
+      [
+        "p.links.end",
+        23.700000017881393
+      ],
+      [
+        "p.layout.controls.end",
+        23.700000017881393
+      ],
+      [
+        "p.page-module.begin",
+        23.80000001192093
+      ],
+      [
+        "p.page-module.end",
+        23.900000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        23.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        23.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        23.900000005960464
+      ],
+      [
+        "p.layout.router.end",
+        23.900000005960464
+      ],
+      [
+        "p.publish.end",
+        25.30000001192093
+      ],
+      [
+        "p.update.end",
+        25.30000001192093
+      ],
+      [
+        "p.ready",
+        33.900000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 5,
+    "first": 48.099999994039536,
+    "actual": 70.80000001192093,
+    "op": 0.998371,
+    "blur": 0.00651687,
+    "initial": {
+      "t": 48.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        12.5
+      ],
+      [
+        "p.publish.begin",
+        12.599999994039536
+      ],
+      [
+        "p.mutation.begin",
+        22
+      ],
+      [
+        "p.history.written",
+        22.900000005960464
+      ],
+      [
+        "p.detach.begin",
+        23.80000001192093
+      ],
+      [
+        "p.detach.end",
+        24.200000017881393
+      ],
+      [
+        "p.layout.controls.begin",
+        26.30000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        26.30000001192093
+      ],
+      [
+        "p.route",
+        26.30000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        26.30000001192093
+      ],
+      [
+        "p.links.begin",
+        26.30000001192093
+      ],
+      [
+        "p.links.end",
+        26.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        26.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        26.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        27.200000017881393
+      ],
+      [
+        "p.layout.router.begin",
+        27.200000017881393
+      ],
+      [
+        "p.prepaint.begin",
+        27.200000017881393
+      ],
+      [
+        "p.prepaint.end",
+        27.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        27.30000001192093
+      ],
+      [
+        "p.publish.end",
+        28.700000017881393
+      ],
+      [
+        "p.update.end",
+        28.700000017881393
+      ],
+      [
+        "p.ready",
+        38.70000001788139
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 6,
+    "first": 66.60000002384186,
+    "actual": 85.10000002384186,
+    "op": 0.998341,
+    "blur": 0.00663656,
+    "initial": {
+      "t": 66.60000002384186,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.2000000178813934
+      ],
+      [
+        "p.update.begin",
+        23.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        23.900000005960464
+      ],
+      [
+        "p.mutation.begin",
+        38
+      ],
+      [
+        "p.history.written",
+        40
+      ],
+      [
+        "p.detach.begin",
+        42.30000001192093
+      ],
+      [
+        "p.detach.end",
+        42.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        43.80000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        43.80000001192093
+      ],
+      [
+        "p.route",
+        44.5
+      ],
+      [
+        "p.layout.publish.end",
+        44.5
+      ],
+      [
+        "p.links.begin",
+        44.900000005960464
+      ],
+      [
+        "p.links.end",
+        44.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        44.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        44.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        45
+      ],
+      [
+        "p.layout.router.begin",
+        45
+      ],
+      [
+        "p.prepaint.begin",
+        45
+      ],
+      [
+        "p.prepaint.end",
+        45
+      ],
+      [
+        "p.layout.router.end",
+        45
+      ],
+      [
+        "p.publish.end",
+        49.30000001192093
+      ],
+      [
+        "p.update.end",
+        49.30000001192093
+      ],
+      [
+        "p.ready",
+        60.900000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 6,
+    "first": 97.69999998807907,
+    "actual": 120.09999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 97.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.4000000059604645
+      ],
+      [
+        "p.update.begin",
+        32.5
+      ],
+      [
+        "p.publish.begin",
+        33.19999998807907
+      ],
+      [
+        "p.mutation.begin",
+        50.30000001192093
+      ],
+      [
+        "p.history.written",
+        51.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        56.900000005960464
+      ],
+      [
+        "p.detach.end",
+        57.80000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        59.69999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        59.69999998807907
+      ],
+      [
+        "p.route",
+        59.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        59.69999998807907
+      ],
+      [
+        "p.links.begin",
+        59.80000001192093
+      ],
+      [
+        "p.links.end",
+        60.80000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        60.80000001192093
+      ],
+      [
+        "p.page-module.begin",
+        60.80000001192093
+      ],
+      [
+        "p.page-module.end",
+        64.30000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        64.40000000596046
+      ],
+      [
+        "p.prepaint.begin",
+        64.40000000596046
+      ],
+      [
+        "p.prepaint.end",
+        64.5
+      ],
+      [
+        "p.layout.router.end",
+        64.5
+      ],
+      [
+        "p.publish.end",
+        73.09999999403954
+      ],
+      [
+        "p.update.end",
+        73.09999999403954
+      ],
+      [
+        "p.ready",
+        92.90000000596046
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 7,
+    "first": 41.099999994039536,
+    "actual": 58.099999994039536,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 41.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        18.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        19.69999998807907
+      ],
+      [
+        "p.mutation.begin",
+        22.799999982118607
+      ],
+      [
+        "p.history.written",
+        24.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        25.69999998807907
+      ],
+      [
+        "p.detach.end",
+        26.5
+      ],
+      [
+        "p.layout.controls.begin",
+        26.69999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        26.69999998807907
+      ],
+      [
+        "p.route",
+        26.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        26.69999998807907
+      ],
+      [
+        "p.links.begin",
+        26.69999998807907
+      ],
+      [
+        "p.links.end",
+        26.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        26.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        26.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        27
+      ],
+      [
+        "p.layout.router.begin",
+        27
+      ],
+      [
+        "p.prepaint.begin",
+        27
+      ],
+      [
+        "p.prepaint.end",
+        27.400000005960464
+      ],
+      [
+        "p.layout.router.end",
+        27.400000005960464
+      ],
+      [
+        "p.publish.end",
+        29.099999994039536
+      ],
+      [
+        "p.update.end",
+        29.099999994039536
+      ],
+      [
+        "p.ready",
+        34.900000005960464
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 7,
+    "first": 37.69999998807907,
+    "actual": 53.19999998807907,
+    "op": 0.998341,
+    "blur": 0.00663656,
+    "initial": {
+      "t": 37.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.09999999403953552
+      ],
+      [
+        "p.update.begin",
+        15.699999988079071
+      ],
+      [
+        "p.publish.begin",
+        15.699999988079071
+      ],
+      [
+        "p.mutation.begin",
+        18.799999982118607
+      ],
+      [
+        "p.history.written",
+        19.69999998807907
+      ],
+      [
+        "p.detach.begin",
+        21.19999998807907
+      ],
+      [
+        "p.detach.end",
+        22
+      ],
+      [
+        "p.layout.controls.begin",
+        22.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        22.099999994039536
+      ],
+      [
+        "p.route",
+        22.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        22.099999994039536
+      ],
+      [
+        "p.links.begin",
+        22.099999994039536
+      ],
+      [
+        "p.links.end",
+        22.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        22.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        22.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        22.299999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        23.19999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        23.19999998807907
+      ],
+      [
+        "p.prepaint.end",
+        23.19999998807907
+      ],
+      [
+        "p.layout.router.end",
+        23.19999998807907
+      ],
+      [
+        "p.publish.end",
+        24.5
+      ],
+      [
+        "p.update.end",
+        24.5
+      ],
+      [
+        "p.ready",
+        30
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 8,
+    "first": 49.099999994039536,
+    "actual": 70.59999999403954,
+    "op": 0.998376,
+    "blur": 0.00649637,
+    "initial": {
+      "t": 49.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.7999999821186066
+      ],
+      [
+        "p.update.begin",
+        11.5
+      ],
+      [
+        "p.publish.begin",
+        11.699999988079071
+      ],
+      [
+        "p.mutation.begin",
+        21.299999982118607
+      ],
+      [
+        "p.history.written",
+        22.599999994039536
+      ],
+      [
+        "p.detach.begin",
+        22.69999998807907
+      ],
+      [
+        "p.detach.end",
+        23.599999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        25.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        25.19999998807907
+      ],
+      [
+        "p.route",
+        25.19999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        25.19999998807907
+      ],
+      [
+        "p.links.begin",
+        25.19999998807907
+      ],
+      [
+        "p.links.end",
+        25.19999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        25.19999998807907
+      ],
+      [
+        "p.page-module.begin",
+        25.19999998807907
+      ],
+      [
+        "p.page-module.end",
+        26.400000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        26.400000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        26.400000005960464
+      ],
+      [
+        "p.prepaint.end",
+        26.400000005960464
+      ],
+      [
+        "p.layout.router.end",
+        26.400000005960464
+      ],
+      [
+        "p.publish.end",
+        27.299999982118607
+      ],
+      [
+        "p.update.end",
+        27.299999982118607
+      ],
+      [
+        "p.ready",
+        38.29999998211861
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 8,
+    "first": 43.5,
+    "actual": 57.69999998807907,
+    "op": 0.998378,
+    "blur": 0.00648771,
+    "initial": {
+      "t": 43.5,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        8.699999988079071
+      ],
+      [
+        "p.publish.begin",
+        8.699999988079071
+      ],
+      [
+        "p.mutation.begin",
+        19.399999976158142
+      ],
+      [
+        "p.history.written",
+        20.299999982118607
+      ],
+      [
+        "p.detach.begin",
+        20.399999976158142
+      ],
+      [
+        "p.detach.end",
+        20.899999976158142
+      ],
+      [
+        "p.layout.controls.begin",
+        22.5
+      ],
+      [
+        "p.layout.publish.begin",
+        22.5
+      ],
+      [
+        "p.route",
+        22.5
+      ],
+      [
+        "p.layout.publish.end",
+        22.5
+      ],
+      [
+        "p.links.begin",
+        22.5
+      ],
+      [
+        "p.links.end",
+        22.5
+      ],
+      [
+        "p.layout.controls.end",
+        22.5
+      ],
+      [
+        "p.page-module.begin",
+        22.5
+      ],
+      [
+        "p.page-module.end",
+        23.299999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        23.299999982118607
+      ],
+      [
+        "p.prepaint.begin",
+        23.299999982118607
+      ],
+      [
+        "p.prepaint.end",
+        23.299999982118607
+      ],
+      [
+        "p.layout.router.end",
+        23.299999982118607
+      ],
+      [
+        "p.publish.end",
+        24.19999998807907
+      ],
+      [
+        "p.update.end",
+        24.19999998807907
+      ],
+      [
+        "p.ready",
+        32.19999998807907
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 9,
+    "first": 45.900000005960464,
+    "actual": 58.80000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 45.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        17.19999998807907
+      ],
+      [
+        "p.publish.begin",
+        17.19999998807907
+      ],
+      [
+        "p.mutation.begin",
+        25.69999998807907
+      ],
+      [
+        "p.history.written",
+        26.5
+      ],
+      [
+        "p.detach.begin",
+        28.400000005960464
+      ],
+      [
+        "p.detach.end",
+        28.5
+      ],
+      [
+        "p.layout.controls.begin",
+        30
+      ],
+      [
+        "p.layout.publish.begin",
+        30
+      ],
+      [
+        "p.route",
+        30
+      ],
+      [
+        "p.layout.publish.end",
+        30
+      ],
+      [
+        "p.links.begin",
+        30
+      ],
+      [
+        "p.links.end",
+        30
+      ],
+      [
+        "p.layout.controls.end",
+        30
+      ],
+      [
+        "p.page-module.begin",
+        30
+      ],
+      [
+        "p.page-module.end",
+        30.69999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        30.69999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        30.69999998807907
+      ],
+      [
+        "p.prepaint.end",
+        30.69999998807907
+      ],
+      [
+        "p.layout.router.end",
+        30.69999998807907
+      ],
+      [
+        "p.publish.end",
+        32
+      ],
+      [
+        "p.update.end",
+        32
+      ],
+      [
+        "p.ready",
+        38.099999994039536
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 9,
+    "first": 56.19999998807907,
+    "actual": 72.5,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 56.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        19.19999998807907
+      ],
+      [
+        "p.publish.begin",
+        19.19999998807907
+      ],
+      [
+        "p.mutation.begin",
+        28.099999994039536
+      ],
+      [
+        "p.history.written",
+        29
+      ],
+      [
+        "p.detach.begin",
+        30.69999998807907
+      ],
+      [
+        "p.detach.end",
+        31.69999998807907
+      ],
+      [
+        "p.layout.controls.begin",
+        33.19999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        33.19999998807907
+      ],
+      [
+        "p.route",
+        33.19999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        33.19999998807907
+      ],
+      [
+        "p.links.begin",
+        33.19999998807907
+      ],
+      [
+        "p.links.end",
+        33.19999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        33.19999998807907
+      ],
+      [
+        "p.page-module.begin",
+        33.19999998807907
+      ],
+      [
+        "p.page-module.end",
+        33.79999998211861
+      ],
+      [
+        "p.layout.router.begin",
+        33.79999998211861
+      ],
+      [
+        "p.prepaint.begin",
+        33.79999998211861
+      ],
+      [
+        "p.prepaint.end",
+        33.79999998211861
+      ],
+      [
+        "p.layout.router.end",
+        33.79999998211861
+      ],
+      [
+        "p.publish.end",
+        35.400000005960464
+      ],
+      [
+        "p.update.end",
+        35.400000005960464
+      ],
+      [
+        "p.ready",
+        43.400000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 10,
+    "first": 35,
+    "actual": 54.80000001192093,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 35,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        14.099999994039536
+      ],
+      [
+        "p.publish.begin",
+        14.099999994039536
+      ],
+      [
+        "p.mutation.begin",
+        16.400000005960464
+      ],
+      [
+        "p.history.written",
+        17.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        18.200000017881393
+      ],
+      [
+        "p.detach.end",
+        19.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        19.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        19.400000005960464
+      ],
+      [
+        "p.route",
+        19.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        19.400000005960464
+      ],
+      [
+        "p.links.begin",
+        19.400000005960464
+      ],
+      [
+        "p.links.end",
+        19.80000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        19.80000001192093
+      ],
+      [
+        "p.page-module.begin",
+        19.80000001192093
+      ],
+      [
+        "p.page-module.end",
+        20
+      ],
+      [
+        "p.layout.router.begin",
+        20
+      ],
+      [
+        "p.prepaint.begin",
+        20
+      ],
+      [
+        "p.prepaint.end",
+        20
+      ],
+      [
+        "p.layout.router.end",
+        20
+      ],
+      [
+        "p.publish.end",
+        22.30000001192093
+      ],
+      [
+        "p.update.end",
+        22.30000001192093
+      ],
+      [
+        "p.ready",
+        26.80000001192093
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 10,
+    "first": 35.80000001192093,
+    "actual": 52.60000002384186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 35.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        14.800000011920929
+      ],
+      [
+        "p.publish.begin",
+        14.800000011920929
+      ],
+      [
+        "p.mutation.begin",
+        17.5
+      ],
+      [
+        "p.history.written",
+        17.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        19.80000001192093
+      ],
+      [
+        "p.detach.end",
+        20.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        20.900000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        20.900000005960464
+      ],
+      [
+        "p.route",
+        20.900000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        20.900000005960464
+      ],
+      [
+        "p.links.begin",
+        20.900000005960464
+      ],
+      [
+        "p.links.end",
+        20.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        20.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        20.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        21
+      ],
+      [
+        "p.layout.router.begin",
+        21
+      ],
+      [
+        "p.prepaint.begin",
+        21
+      ],
+      [
+        "p.prepaint.end",
+        21
+      ],
+      [
+        "p.layout.router.end",
+        21
+      ],
+      [
+        "p.publish.end",
+        22.80000001192093
+      ],
+      [
+        "p.update.end",
+        22.80000001192093
+      ],
+      [
+        "p.ready",
+        27.80000001192093
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 11,
+    "first": 33.29999998211861,
+    "actual": 54.099999994039536,
+    "op": 0.99837,
+    "blur": 0.00651923,
+    "initial": {
+      "t": 33.29999998211861,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        8.699999988079071
+      ],
+      [
+        "p.publish.begin",
+        8.699999988079071
+      ],
+      [
+        "p.mutation.begin",
+        17.599999994039536
+      ],
+      [
+        "p.history.written",
+        18.5
+      ],
+      [
+        "p.detach.begin",
+        18.599999994039536
+      ],
+      [
+        "p.detach.end",
+        19.299999982118607
+      ],
+      [
+        "p.layout.controls.begin",
+        20.899999976158142
+      ],
+      [
+        "p.layout.publish.begin",
+        20.899999976158142
+      ],
+      [
+        "p.route",
+        20.899999976158142
+      ],
+      [
+        "p.layout.publish.end",
+        20.899999976158142
+      ],
+      [
+        "p.links.begin",
+        20.899999976158142
+      ],
+      [
+        "p.links.end",
+        20.899999976158142
+      ],
+      [
+        "p.layout.controls.end",
+        20.899999976158142
+      ],
+      [
+        "p.page-module.begin",
+        20.899999976158142
+      ],
+      [
+        "p.page-module.end",
+        21.799999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        21.799999982118607
+      ],
+      [
+        "p.prepaint.begin",
+        21.799999982118607
+      ],
+      [
+        "p.prepaint.end",
+        21.799999982118607
+      ],
+      [
+        "p.layout.router.end",
+        21.799999982118607
+      ],
+      [
+        "p.publish.end",
+        22.399999976158142
+      ],
+      [
+        "p.update.end",
+        22.399999976158142
+      ],
+      [
+        "p.ready",
+        31.099999994039536
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 11,
+    "first": 42.30000001192093,
+    "actual": 64.2000000178814,
+    "op": 0.998382,
+    "blur": 0.00647276,
+    "initial": {
+      "t": 42.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        12.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        12.800000011920929
+      ],
+      [
+        "p.mutation.begin",
+        22
+      ],
+      [
+        "p.history.written",
+        22.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        23
+      ],
+      [
+        "p.detach.end",
+        23.600000023841858
+      ],
+      [
+        "p.layout.controls.begin",
+        25.30000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        25.30000001192093
+      ],
+      [
+        "p.route",
+        25.30000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        25.30000001192093
+      ],
+      [
+        "p.links.begin",
+        25.400000005960464
+      ],
+      [
+        "p.links.end",
+        25.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        25.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        25.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        26.200000017881393
+      ],
+      [
+        "p.layout.router.begin",
+        26.30000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        26.30000001192093
+      ],
+      [
+        "p.prepaint.end",
+        26.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        26.30000001192093
+      ],
+      [
+        "p.publish.end",
+        27.5
+      ],
+      [
+        "p.update.end",
+        27.5
+      ],
+      [
+        "p.ready",
+        38.400000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 12,
+    "first": 56.599999994039536,
+    "actual": 79.7000000178814,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 56.599999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.30000001192092896
+      ],
+      [
+        "p.update.begin",
+        23.700000017881393
+      ],
+      [
+        "p.publish.begin",
+        23.700000017881393
+      ],
+      [
+        "p.mutation.begin",
+        34.20000001788139
+      ],
+      [
+        "p.history.written",
+        35.20000001788139
+      ],
+      [
+        "p.detach.begin",
+        37.30000001192093
+      ],
+      [
+        "p.detach.end",
+        38.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        39.80000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        39.80000001192093
+      ],
+      [
+        "p.route",
+        39.80000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        39.80000001192093
+      ],
+      [
+        "p.links.begin",
+        40.400000005960464
+      ],
+      [
+        "p.links.end",
+        40.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        40.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        40.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        41
+      ],
+      [
+        "p.layout.router.begin",
+        41.099999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        41.099999994039536
+      ],
+      [
+        "p.prepaint.end",
+        41.099999994039536
+      ],
+      [
+        "p.layout.router.end",
+        41.099999994039536
+      ],
+      [
+        "p.publish.end",
+        43.5
+      ],
+      [
+        "p.update.end",
+        43.5
+      ],
+      [
+        "p.ready",
+        54.5
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 12,
+    "first": 42.30000001192093,
+    "actual": 58.20000001788139,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 42.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        19.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        19.400000005960464
+      ],
+      [
+        "p.mutation.begin",
+        28.099999994039536
+      ],
+      [
+        "p.history.written",
+        28.700000017881393
+      ],
+      [
+        "p.detach.begin",
+        29.599999994039536
+      ],
+      [
+        "p.detach.end",
+        30.5
+      ],
+      [
+        "p.layout.controls.begin",
+        31.80000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        31.80000001192093
+      ],
+      [
+        "p.route",
+        32
+      ],
+      [
+        "p.layout.publish.end",
+        32
+      ],
+      [
+        "p.links.begin",
+        32
+      ],
+      [
+        "p.links.end",
+        32
+      ],
+      [
+        "p.layout.controls.end",
+        32
+      ],
+      [
+        "p.page-module.begin",
+        32
+      ],
+      [
+        "p.page-module.end",
+        32.400000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        32.400000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        32.400000005960464
+      ],
+      [
+        "p.prepaint.end",
+        32.400000005960464
+      ],
+      [
+        "p.layout.router.end",
+        32.400000005960464
+      ],
+      [
+        "p.publish.end",
+        33.80000001192093
+      ],
+      [
+        "p.update.end",
+        33.80000001192093
+      ],
+      [
+        "p.ready",
+        40.400000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 13,
+    "first": 39.80000001192093,
+    "actual": 56.60000002384186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 39.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.7000000178813934
+      ],
+      [
+        "p.update.begin",
+        15
+      ],
+      [
+        "p.publish.begin",
+        15.100000023841858
+      ],
+      [
+        "p.mutation.begin",
+        17.5
+      ],
+      [
+        "p.history.written",
+        19.100000023841858
+      ],
+      [
+        "p.detach.begin",
+        20.5
+      ],
+      [
+        "p.detach.end",
+        21.30000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        21.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        21.400000005960464
+      ],
+      [
+        "p.route",
+        21.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        21.400000005960464
+      ],
+      [
+        "p.links.begin",
+        21.400000005960464
+      ],
+      [
+        "p.links.end",
+        21.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        21.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        21.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        21.5
+      ],
+      [
+        "p.layout.router.begin",
+        21.5
+      ],
+      [
+        "p.prepaint.begin",
+        21.5
+      ],
+      [
+        "p.prepaint.end",
+        21.5
+      ],
+      [
+        "p.layout.router.end",
+        21.5
+      ],
+      [
+        "p.publish.end",
+        24.900000005960464
+      ],
+      [
+        "p.update.end",
+        24.900000005960464
+      ],
+      [
+        "p.ready",
+        29.5
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 13,
+    "first": 37.80000001192093,
+    "actual": 49.70000001788139,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 37.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        16
+      ],
+      [
+        "p.publish.begin",
+        16
+      ],
+      [
+        "p.mutation.begin",
+        18.400000005960464
+      ],
+      [
+        "p.history.written",
+        19.600000023841858
+      ],
+      [
+        "p.detach.begin",
+        20.700000017881393
+      ],
+      [
+        "p.detach.end",
+        21.5
+      ],
+      [
+        "p.layout.controls.begin",
+        21.600000023841858
+      ],
+      [
+        "p.layout.publish.begin",
+        21.600000023841858
+      ],
+      [
+        "p.route",
+        21.600000023841858
+      ],
+      [
+        "p.layout.publish.end",
+        21.600000023841858
+      ],
+      [
+        "p.links.begin",
+        21.700000017881393
+      ],
+      [
+        "p.links.end",
+        21.700000017881393
+      ],
+      [
+        "p.layout.controls.end",
+        21.700000017881393
+      ],
+      [
+        "p.page-module.begin",
+        21.700000017881393
+      ],
+      [
+        "p.page-module.end",
+        22.30000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        22.30000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        22.30000001192093
+      ],
+      [
+        "p.prepaint.end",
+        22.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        22.30000001192093
+      ],
+      [
+        "p.publish.end",
+        23.900000005960464
+      ],
+      [
+        "p.update.end",
+        23.900000005960464
+      ],
+      [
+        "p.ready",
+        28.30000001192093
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 14,
+    "first": 35.19999998807907,
+    "actual": 57.5,
+    "op": 0.998374,
+    "blur": 0.00650425,
+    "initial": {
+      "t": 35.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        8.800000011920929
+      ],
+      [
+        "p.publish.begin",
+        8.800000011920929
+      ],
+      [
+        "p.mutation.begin",
+        19.599999994039536
+      ],
+      [
+        "p.history.written",
+        20.599999994039536
+      ],
+      [
+        "p.detach.begin",
+        20.900000005960464
+      ],
+      [
+        "p.detach.end",
+        21.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        22.69999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        22.69999998807907
+      ],
+      [
+        "p.route",
+        22.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        22.69999998807907
+      ],
+      [
+        "p.links.begin",
+        23.5
+      ],
+      [
+        "p.links.end",
+        23.599999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        23.599999994039536
+      ],
+      [
+        "p.page-module.begin",
+        23.599999994039536
+      ],
+      [
+        "p.page-module.end",
+        24.099999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        24.099999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        24.099999994039536
+      ],
+      [
+        "p.prepaint.end",
+        24.099999994039536
+      ],
+      [
+        "p.layout.router.end",
+        24.099999994039536
+      ],
+      [
+        "p.publish.end",
+        24.900000005960464
+      ],
+      [
+        "p.update.end",
+        24.900000005960464
+      ],
+      [
+        "p.ready",
+        34.30000001192093
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 14,
+    "first": 44.30000001192093,
+    "actual": 65.59999999403954,
+    "op": 0.998369,
+    "blur": 0.00652239,
+    "initial": {
+      "t": 44.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.20000001788139343
+      ],
+      [
+        "p.update.begin",
+        9.5
+      ],
+      [
+        "p.publish.begin",
+        9.5
+      ],
+      [
+        "p.mutation.begin",
+        18.599999994039536
+      ],
+      [
+        "p.history.written",
+        19.400000005960464
+      ],
+      [
+        "p.detach.begin",
+        19.599999994039536
+      ],
+      [
+        "p.detach.end",
+        20.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        21.80000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        21.80000001192093
+      ],
+      [
+        "p.route",
+        21.80000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        21.80000001192093
+      ],
+      [
+        "p.links.begin",
+        21.80000001192093
+      ],
+      [
+        "p.links.end",
+        21.80000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        21.80000001192093
+      ],
+      [
+        "p.page-module.begin",
+        21.80000001192093
+      ],
+      [
+        "p.page-module.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        21.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        21.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.router.end",
+        21.900000005960464
+      ],
+      [
+        "p.publish.end",
+        23.5
+      ],
+      [
+        "p.update.end",
+        23.5
+      ],
+      [
+        "p.ready",
+        32.5
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 15,
+    "first": 51,
+    "actual": 63.900000005960464,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 51,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        19.80000001192093
+      ],
+      [
+        "p.publish.begin",
+        19.80000001192093
+      ],
+      [
+        "p.mutation.begin",
+        28.700000017881393
+      ],
+      [
+        "p.history.written",
+        29
+      ],
+      [
+        "p.detach.begin",
+        31.099999994039536
+      ],
+      [
+        "p.detach.end",
+        31.200000017881393
+      ],
+      [
+        "p.layout.controls.begin",
+        32.70000001788139
+      ],
+      [
+        "p.layout.publish.begin",
+        32.70000001788139
+      ],
+      [
+        "p.route",
+        32.70000001788139
+      ],
+      [
+        "p.layout.publish.end",
+        32.70000001788139
+      ],
+      [
+        "p.links.begin",
+        32.70000001788139
+      ],
+      [
+        "p.links.end",
+        33
+      ],
+      [
+        "p.layout.controls.end",
+        33
+      ],
+      [
+        "p.page-module.begin",
+        33
+      ],
+      [
+        "p.page-module.end",
+        33
+      ],
+      [
+        "p.layout.router.begin",
+        33
+      ],
+      [
+        "p.prepaint.begin",
+        33
+      ],
+      [
+        "p.prepaint.end",
+        33
+      ],
+      [
+        "p.layout.router.end",
+        33
+      ],
+      [
+        "p.publish.end",
+        34.80000001192093
+      ],
+      [
+        "p.update.end",
+        34.80000001192093
+      ],
+      [
+        "p.ready",
+        41.599999994039536
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 15,
+    "first": 43.70000001788139,
+    "actual": 58.10000002384186,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 43.70000001788139,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.100000023841858
+      ],
+      [
+        "p.update.begin",
+        19.600000023841858
+      ],
+      [
+        "p.publish.begin",
+        19.600000023841858
+      ],
+      [
+        "p.mutation.begin",
+        28.200000017881393
+      ],
+      [
+        "p.history.written",
+        28.400000005960464
+      ],
+      [
+        "p.detach.begin",
+        30.400000005960464
+      ],
+      [
+        "p.detach.end",
+        30.5
+      ],
+      [
+        "p.layout.controls.begin",
+        31.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        31.400000005960464
+      ],
+      [
+        "p.route",
+        31.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        31.400000005960464
+      ],
+      [
+        "p.links.begin",
+        32.20000001788139
+      ],
+      [
+        "p.links.end",
+        32.20000001788139
+      ],
+      [
+        "p.layout.controls.end",
+        32.20000001788139
+      ],
+      [
+        "p.page-module.begin",
+        32.20000001788139
+      ],
+      [
+        "p.page-module.end",
+        32.30000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        32.30000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        32.30000001192093
+      ],
+      [
+        "p.prepaint.end",
+        32.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        32.30000001192093
+      ],
+      [
+        "p.publish.end",
+        33.80000001192093
+      ],
+      [
+        "p.update.end",
+        33.80000001192093
+      ],
+      [
+        "p.ready",
+        41.70000001788139
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 16,
+    "first": 34.099999994039536,
+    "actual": 55.5,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 34.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5999999940395355
+      ],
+      [
+        "p.update.begin",
+        14.599999994039536
+      ],
+      [
+        "p.publish.begin",
+        14.599999994039536
+      ],
+      [
+        "p.mutation.begin",
+        16.5
+      ],
+      [
+        "p.history.written",
+        17
+      ],
+      [
+        "p.detach.begin",
+        18.69999998807907
+      ],
+      [
+        "p.detach.end",
+        18.799999982118607
+      ],
+      [
+        "p.layout.controls.begin",
+        18.899999976158142
+      ],
+      [
+        "p.layout.publish.begin",
+        18.899999976158142
+      ],
+      [
+        "p.route",
+        19.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        19.69999998807907
+      ],
+      [
+        "p.links.begin",
+        19.799999982118607
+      ],
+      [
+        "p.links.end",
+        19.799999982118607
+      ],
+      [
+        "p.layout.controls.end",
+        19.799999982118607
+      ],
+      [
+        "p.page-module.begin",
+        19.799999982118607
+      ],
+      [
+        "p.page-module.end",
+        20.19999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        20.19999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        20.19999998807907
+      ],
+      [
+        "p.prepaint.end",
+        20.19999998807907
+      ],
+      [
+        "p.layout.router.end",
+        20.19999998807907
+      ],
+      [
+        "p.publish.end",
+        21.299999982118607
+      ],
+      [
+        "p.update.end",
+        21.299999982118607
+      ],
+      [
+        "p.ready",
+        26.5
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 16,
+    "first": 36.599999994039536,
+    "actual": 53.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 36.599999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        14.699999988079071
+      ],
+      [
+        "p.publish.begin",
+        14.699999988079071
+      ],
+      [
+        "p.mutation.begin",
+        17.599999994039536
+      ],
+      [
+        "p.history.written",
+        18.5
+      ],
+      [
+        "p.detach.begin",
+        19.599999994039536
+      ],
+      [
+        "p.detach.end",
+        20.799999982118607
+      ],
+      [
+        "p.layout.controls.begin",
+        20.799999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        20.799999982118607
+      ],
+      [
+        "p.route",
+        20.799999982118607
+      ],
+      [
+        "p.layout.publish.end",
+        20.799999982118607
+      ],
+      [
+        "p.links.begin",
+        20.799999982118607
+      ],
+      [
+        "p.links.end",
+        20.799999982118607
+      ],
+      [
+        "p.layout.controls.end",
+        20.899999976158142
+      ],
+      [
+        "p.page-module.begin",
+        20.899999976158142
+      ],
+      [
+        "p.page-module.end",
+        21.299999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        21.299999982118607
+      ],
+      [
+        "p.prepaint.begin",
+        21.299999982118607
+      ],
+      [
+        "p.prepaint.end",
+        21.299999982118607
+      ],
+      [
+        "p.layout.router.end",
+        21.299999982118607
+      ],
+      [
+        "p.publish.end",
+        22.299999982118607
+      ],
+      [
+        "p.update.end",
+        22.299999982118607
+      ],
+      [
+        "p.ready",
+        26.799999982118607
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 17,
+    "first": 34.400000005960464,
+    "actual": 53.900000005960464,
+    "op": 0.998381,
+    "blur": 0.00647512,
+    "initial": {
+      "t": 34.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        8.799999982118607
+      ],
+      [
+        "p.publish.begin",
+        8.799999982118607
+      ],
+      [
+        "p.mutation.begin",
+        18.900000005960464
+      ],
+      [
+        "p.history.written",
+        19.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        19.19999998807907
+      ],
+      [
+        "p.detach.end",
+        20.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        22.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        22.099999994039536
+      ],
+      [
+        "p.route",
+        22.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        22.099999994039536
+      ],
+      [
+        "p.links.begin",
+        22.099999994039536
+      ],
+      [
+        "p.links.end",
+        22.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        22.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        22.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        22.19999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        22.19999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        22.19999998807907
+      ],
+      [
+        "p.prepaint.end",
+        22.299999982118607
+      ],
+      [
+        "p.layout.router.end",
+        22.299999982118607
+      ],
+      [
+        "p.publish.end",
+        23.5
+      ],
+      [
+        "p.update.end",
+        23.5
+      ],
+      [
+        "p.ready",
+        32
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 17,
+    "first": 42.30000001192093,
+    "actual": 60.20000001788139,
+    "op": 0.998373,
+    "blur": 0.0065074,
+    "initial": {
+      "t": 42.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5
+      ],
+      [
+        "p.update.begin",
+        8.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        8.900000005960464
+      ],
+      [
+        "p.mutation.begin",
+        18
+      ],
+      [
+        "p.history.written",
+        18.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        18.900000005960464
+      ],
+      [
+        "p.detach.end",
+        18.900000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        20.5
+      ],
+      [
+        "p.layout.publish.begin",
+        20.5
+      ],
+      [
+        "p.route",
+        21.30000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        21.30000001192093
+      ],
+      [
+        "p.links.begin",
+        21.400000005960464
+      ],
+      [
+        "p.links.end",
+        21.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        21.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        21.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        21.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        21.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.router.end",
+        21.900000005960464
+      ],
+      [
+        "p.publish.end",
+        23.200000017881393
+      ],
+      [
+        "p.update.end",
+        23.200000017881393
+      ],
+      [
+        "p.ready",
+        32.70000001788139
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 18,
+    "first": 44.900000005960464,
+    "actual": 60.30000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 44.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        19.5
+      ],
+      [
+        "p.publish.begin",
+        19.5
+      ],
+      [
+        "p.mutation.begin",
+        29.099999994039536
+      ],
+      [
+        "p.history.written",
+        29.400000005960464
+      ],
+      [
+        "p.detach.begin",
+        31.599999994039536
+      ],
+      [
+        "p.detach.end",
+        31.80000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        33.69999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        33.69999998807907
+      ],
+      [
+        "p.route",
+        33.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        33.69999998807907
+      ],
+      [
+        "p.links.begin",
+        33.900000005960464
+      ],
+      [
+        "p.links.end",
+        33.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        33.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        33.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        34.5
+      ],
+      [
+        "p.layout.router.begin",
+        34.599999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        34.599999994039536
+      ],
+      [
+        "p.prepaint.end",
+        34.69999998807907
+      ],
+      [
+        "p.layout.router.end",
+        34.69999998807907
+      ],
+      [
+        "p.publish.end",
+        36.30000001192093
+      ],
+      [
+        "p.update.end",
+        36.30000001192093
+      ],
+      [
+        "p.ready",
+        44.599999994039536
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 18,
+    "first": 59,
+    "actual": 75.5,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 59,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        18.5
+      ],
+      [
+        "p.publish.begin",
+        18.5
+      ],
+      [
+        "p.mutation.begin",
+        26.69999998807907
+      ],
+      [
+        "p.history.written",
+        28.19999998807907
+      ],
+      [
+        "p.detach.begin",
+        29.299999982118607
+      ],
+      [
+        "p.detach.end",
+        30.599999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        31.69999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        31.69999998807907
+      ],
+      [
+        "p.route",
+        31.69999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        31.69999998807907
+      ],
+      [
+        "p.links.begin",
+        31.69999998807907
+      ],
+      [
+        "p.links.end",
+        31.69999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        31.69999998807907
+      ],
+      [
+        "p.page-module.begin",
+        32
+      ],
+      [
+        "p.page-module.end",
+        32.19999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        32.19999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        32.19999998807907
+      ],
+      [
+        "p.prepaint.end",
+        32.19999998807907
+      ],
+      [
+        "p.layout.router.end",
+        32.19999998807907
+      ],
+      [
+        "p.publish.end",
+        34.39999997615814
+      ],
+      [
+        "p.update.end",
+        34.39999997615814
+      ],
+      [
+        "p.ready",
+        41.29999998211861
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 19,
+    "first": 38.900000005960464,
+    "actual": 55.900000005960464,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 38.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        13.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        13.900000005960464
+      ],
+      [
+        "p.mutation.begin",
+        16.19999998807907
+      ],
+      [
+        "p.history.written",
+        17.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        18.19999998807907
+      ],
+      [
+        "p.detach.end",
+        18.799999982118607
+      ],
+      [
+        "p.layout.controls.begin",
+        18.799999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        18.799999982118607
+      ],
+      [
+        "p.route",
+        18.799999982118607
+      ],
+      [
+        "p.layout.publish.end",
+        18.799999982118607
+      ],
+      [
+        "p.links.begin",
+        19.599999994039536
+      ],
+      [
+        "p.links.end",
+        19.69999998807907
+      ],
+      [
+        "p.layout.controls.end",
+        19.69999998807907
+      ],
+      [
+        "p.page-module.begin",
+        19.69999998807907
+      ],
+      [
+        "p.page-module.end",
+        19.69999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        19.69999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        19.69999998807907
+      ],
+      [
+        "p.prepaint.end",
+        19.69999998807907
+      ],
+      [
+        "p.layout.router.end",
+        19.69999998807907
+      ],
+      [
+        "p.publish.end",
+        21.400000005960464
+      ],
+      [
+        "p.update.end",
+        21.400000005960464
+      ],
+      [
+        "p.ready",
+        25.299999982118607
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 19,
+    "first": 37.099999994039536,
+    "actual": 49.19999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 37.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        16.599999994039536
+      ],
+      [
+        "p.publish.begin",
+        16.599999994039536
+      ],
+      [
+        "p.mutation.begin",
+        19.69999998807907
+      ],
+      [
+        "p.history.written",
+        20.799999982118607
+      ],
+      [
+        "p.detach.begin",
+        22.19999998807907
+      ],
+      [
+        "p.detach.end",
+        23
+      ],
+      [
+        "p.layout.controls.begin",
+        23.299999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        23.299999982118607
+      ],
+      [
+        "p.route",
+        23.299999982118607
+      ],
+      [
+        "p.layout.publish.end",
+        23.299999982118607
+      ],
+      [
+        "p.links.begin",
+        23.400000005960464
+      ],
+      [
+        "p.links.end",
+        23.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        23.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        23.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        23.599999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        23.599999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        23.599999994039536
+      ],
+      [
+        "p.prepaint.end",
+        23.599999994039536
+      ],
+      [
+        "p.layout.router.end",
+        23.599999994039536
+      ],
+      [
+        "p.publish.end",
+        25.900000005960464
+      ],
+      [
+        "p.update.end",
+        25.900000005960464
+      ],
+      [
+        "p.ready",
+        31.5
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 20,
+    "first": 33.400000005960464,
+    "actual": 52,
+    "op": 0.998365,
+    "blur": 0.00653898,
+    "initial": {
+      "t": 33.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5999999940395355
+      ],
+      [
+        "p.update.begin",
+        8.300000011920929
+      ],
+      [
+        "p.publish.begin",
+        9.200000017881393
+      ],
+      [
+        "p.mutation.begin",
+        17.80000001192093
+      ],
+      [
+        "p.history.written",
+        18.30000001192093
+      ],
+      [
+        "p.detach.begin",
+        18.30000001192093
+      ],
+      [
+        "p.detach.end",
+        19.30000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        21.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        21.099999994039536
+      ],
+      [
+        "p.route",
+        21.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        21.099999994039536
+      ],
+      [
+        "p.links.begin",
+        21.099999994039536
+      ],
+      [
+        "p.links.end",
+        21.200000017881393
+      ],
+      [
+        "p.layout.controls.end",
+        21.200000017881393
+      ],
+      [
+        "p.page-module.begin",
+        21.200000017881393
+      ],
+      [
+        "p.page-module.end",
+        21.700000017881393
+      ],
+      [
+        "p.layout.router.begin",
+        21.700000017881393
+      ],
+      [
+        "p.prepaint.begin",
+        21.700000017881393
+      ],
+      [
+        "p.prepaint.end",
+        21.700000017881393
+      ],
+      [
+        "p.layout.router.end",
+        21.700000017881393
+      ],
+      [
+        "p.publish.end",
+        22.700000017881393
+      ],
+      [
+        "p.update.end",
+        22.700000017881393
+      ],
+      [
+        "p.ready",
+        32
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 20,
+    "first": 41.900000005960464,
+    "actual": 64.09999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 41.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5
+      ],
+      [
+        "p.update.begin",
+        10.299999982118607
+      ],
+      [
+        "p.publish.begin",
+        10.299999982118607
+      ],
+      [
+        "p.mutation.begin",
+        19.400000005960464
+      ],
+      [
+        "p.history.written",
+        19.599999994039536
+      ],
+      [
+        "p.detach.begin",
+        20.69999998807907
+      ],
+      [
+        "p.detach.end",
+        20.69999998807907
+      ],
+      [
+        "p.layout.controls.begin",
+        22.900000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        22.900000005960464
+      ],
+      [
+        "p.route",
+        22.900000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        22.900000005960464
+      ],
+      [
+        "p.links.begin",
+        22.900000005960464
+      ],
+      [
+        "p.links.end",
+        23.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        23.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        23.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        23.599999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        23.599999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        23.599999994039536
+      ],
+      [
+        "p.prepaint.end",
+        23.599999994039536
+      ],
+      [
+        "p.layout.router.end",
+        23.599999994039536
+      ],
+      [
+        "p.publish.end",
+        24.69999998807907
+      ],
+      [
+        "p.update.end",
+        24.69999998807907
+      ],
+      [
+        "p.ready",
+        33.599999994039536
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 21,
+    "first": 44.19999998807907,
+    "actual": 56.79999998211861,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 44.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        19.299999982118607
+      ],
+      [
+        "p.publish.begin",
+        19.299999982118607
+      ],
+      [
+        "p.mutation.begin",
+        27.900000005960464
+      ],
+      [
+        "p.history.written",
+        28.799999982118607
+      ],
+      [
+        "p.detach.begin",
+        30.299999982118607
+      ],
+      [
+        "p.detach.end",
+        30.900000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        32.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        32.099999994039536
+      ],
+      [
+        "p.route",
+        32.099999994039536
+      ],
+      [
+        "p.layout.publish.end",
+        32.099999994039536
+      ],
+      [
+        "p.links.begin",
+        32.099999994039536
+      ],
+      [
+        "p.links.end",
+        32.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        32.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        32.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        32.599999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        32.599999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        32.599999994039536
+      ],
+      [
+        "p.prepaint.end",
+        32.599999994039536
+      ],
+      [
+        "p.layout.router.end",
+        32.599999994039536
+      ],
+      [
+        "p.publish.end",
+        33.900000005960464
+      ],
+      [
+        "p.update.end",
+        33.900000005960464
+      ],
+      [
+        "p.ready",
+        41.400000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 21,
+    "first": 41.099999994039536,
+    "actual": 54.599999994039536,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 41.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.30000001192092896
+      ],
+      [
+        "p.update.begin",
+        17.30000001192093
+      ],
+      [
+        "p.publish.begin",
+        17.30000001192093
+      ],
+      [
+        "p.mutation.begin",
+        25.400000005960464
+      ],
+      [
+        "p.history.written",
+        25.69999998807907
+      ],
+      [
+        "p.detach.begin",
+        27.400000005960464
+      ],
+      [
+        "p.detach.end",
+        28.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        29.19999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        29.19999998807907
+      ],
+      [
+        "p.route",
+        29.19999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        29.19999998807907
+      ],
+      [
+        "p.links.begin",
+        29.30000001192093
+      ],
+      [
+        "p.links.end",
+        29.30000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        29.30000001192093
+      ],
+      [
+        "p.page-module.begin",
+        29.30000001192093
+      ],
+      [
+        "p.page-module.end",
+        30.099999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        30.099999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        30.099999994039536
+      ],
+      [
+        "p.prepaint.end",
+        30.099999994039536
+      ],
+      [
+        "p.layout.router.end",
+        30.099999994039536
+      ],
+      [
+        "p.publish.end",
+        31.69999998807907
+      ],
+      [
+        "p.update.end",
+        31.69999998807907
+      ],
+      [
+        "p.ready",
+        39.400000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 22,
+    "first": 32.79999998211861,
+    "actual": 54.19999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 32.79999998211861,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5
+      ],
+      [
+        "p.update.begin",
+        13.799999982118607
+      ],
+      [
+        "p.publish.begin",
+        13.799999982118607
+      ],
+      [
+        "p.mutation.begin",
+        16.099999994039536
+      ],
+      [
+        "p.history.written",
+        17.299999982118607
+      ],
+      [
+        "p.detach.begin",
+        18.5
+      ],
+      [
+        "p.detach.end",
+        18.69999998807907
+      ],
+      [
+        "p.layout.controls.begin",
+        18.799999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        18.799999982118607
+      ],
+      [
+        "p.route",
+        18.799999982118607
+      ],
+      [
+        "p.layout.publish.end",
+        18.799999982118607
+      ],
+      [
+        "p.links.begin",
+        19.799999982118607
+      ],
+      [
+        "p.links.end",
+        19.799999982118607
+      ],
+      [
+        "p.layout.controls.end",
+        19.799999982118607
+      ],
+      [
+        "p.page-module.begin",
+        19.799999982118607
+      ],
+      [
+        "p.page-module.end",
+        19.799999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        19.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        19.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        19.900000005960464
+      ],
+      [
+        "p.layout.router.end",
+        19.900000005960464
+      ],
+      [
+        "p.publish.end",
+        21.19999998807907
+      ],
+      [
+        "p.update.end",
+        21.19999998807907
+      ],
+      [
+        "p.ready",
+        26
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 22,
+    "first": 35.80000001192093,
+    "actual": 52.099999994039536,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 35.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5
+      ],
+      [
+        "p.update.begin",
+        14.300000011920929
+      ],
+      [
+        "p.publish.begin",
+        14.300000011920929
+      ],
+      [
+        "p.mutation.begin",
+        16.700000017881393
+      ],
+      [
+        "p.history.written",
+        17.400000005960464
+      ],
+      [
+        "p.detach.begin",
+        18.30000001192093
+      ],
+      [
+        "p.detach.end",
+        19.80000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        19.80000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        19.80000001192093
+      ],
+      [
+        "p.route",
+        19.80000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        19.80000001192093
+      ],
+      [
+        "p.links.begin",
+        19.80000001192093
+      ],
+      [
+        "p.links.end",
+        19.80000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        19.80000001192093
+      ],
+      [
+        "p.page-module.begin",
+        19.80000001192093
+      ],
+      [
+        "p.page-module.end",
+        20.30000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        20.30000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        20.30000001192093
+      ],
+      [
+        "p.prepaint.end",
+        20.30000001192093
+      ],
+      [
+        "p.layout.router.end",
+        20.30000001192093
+      ],
+      [
+        "p.publish.end",
+        21.400000005960464
+      ],
+      [
+        "p.update.end",
+        21.400000005960464
+      ],
+      [
+        "p.ready",
+        25.400000005960464
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 23,
+    "first": 32.29999998211861,
+    "actual": 57,
+    "op": 0.998353,
+    "blur": 0.00658886,
+    "initial": {
+      "t": 32.29999998211861,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.5999999940395355
+      ],
+      [
+        "p.update.begin",
+        9.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        9.400000005960464
+      ],
+      [
+        "p.mutation.begin",
+        17.900000005960464
+      ],
+      [
+        "p.history.written",
+        18
+      ],
+      [
+        "p.detach.begin",
+        18.799999982118607
+      ],
+      [
+        "p.detach.end",
+        19
+      ],
+      [
+        "p.layout.controls.begin",
+        20.799999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        20.799999982118607
+      ],
+      [
+        "p.route",
+        20.799999982118607
+      ],
+      [
+        "p.layout.publish.end",
+        20.799999982118607
+      ],
+      [
+        "p.links.begin",
+        20.799999982118607
+      ],
+      [
+        "p.links.end",
+        21.400000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        21.400000005960464
+      ],
+      [
+        "p.page-module.begin",
+        21.400000005960464
+      ],
+      [
+        "p.page-module.end",
+        21.69999998807907
+      ],
+      [
+        "p.layout.router.begin",
+        21.69999998807907
+      ],
+      [
+        "p.prepaint.begin",
+        21.69999998807907
+      ],
+      [
+        "p.prepaint.end",
+        21.69999998807907
+      ],
+      [
+        "p.layout.router.end",
+        21.69999998807907
+      ],
+      [
+        "p.publish.end",
+        22.299999982118607
+      ],
+      [
+        "p.update.end",
+        22.299999982118607
+      ],
+      [
+        "p.ready",
+        30.5
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 23,
+    "first": 37.400000005960464,
+    "actual": 58.5,
+    "op": 0.998364,
+    "blur": 0.00654214,
+    "initial": {
+      "t": 37.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        10.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        10.5
+      ],
+      [
+        "p.mutation.begin",
+        20
+      ],
+      [
+        "p.history.written",
+        20.19999998807907
+      ],
+      [
+        "p.detach.begin",
+        20.400000005960464
+      ],
+      [
+        "p.detach.end",
+        21.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        23.19999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        23.19999998807907
+      ],
+      [
+        "p.route",
+        23.19999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        23.19999998807907
+      ],
+      [
+        "p.links.begin",
+        23.299999982118607
+      ],
+      [
+        "p.links.end",
+        23.299999982118607
+      ],
+      [
+        "p.layout.controls.end",
+        23.299999982118607
+      ],
+      [
+        "p.page-module.begin",
+        23.299999982118607
+      ],
+      [
+        "p.page-module.end",
+        24.299999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        24.599999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        24.599999994039536
+      ],
+      [
+        "p.prepaint.end",
+        24.599999994039536
+      ],
+      [
+        "p.layout.router.end",
+        24.599999994039536
+      ],
+      [
+        "p.publish.end",
+        25.299999982118607
+      ],
+      [
+        "p.update.end",
+        25.299999982118607
+      ],
+      [
+        "p.ready",
+        35.19999998807907
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 24,
+    "first": 71.89999997615814,
+    "actual": 84.7999999821186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 71.89999997615814,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        25.799999982118607
+      ],
+      [
+        "p.publish.begin",
+        26
+      ],
+      [
+        "p.mutation.begin",
+        36.099999994039536
+      ],
+      [
+        "p.history.written",
+        37
+      ],
+      [
+        "p.detach.begin",
+        39.19999998807907
+      ],
+      [
+        "p.detach.end",
+        39.69999998807907
+      ],
+      [
+        "p.layout.controls.begin",
+        40.89999997615814
+      ],
+      [
+        "p.layout.publish.begin",
+        40.89999997615814
+      ],
+      [
+        "p.route",
+        40.89999997615814
+      ],
+      [
+        "p.layout.publish.end",
+        40.89999997615814
+      ],
+      [
+        "p.links.begin",
+        41
+      ],
+      [
+        "p.links.end",
+        41
+      ],
+      [
+        "p.layout.controls.end",
+        41
+      ],
+      [
+        "p.page-module.begin",
+        41
+      ],
+      [
+        "p.page-module.end",
+        41.89999997615814
+      ],
+      [
+        "p.layout.router.begin",
+        41.89999997615814
+      ],
+      [
+        "p.prepaint.begin",
+        41.89999997615814
+      ],
+      [
+        "p.prepaint.end",
+        42
+      ],
+      [
+        "p.layout.router.end",
+        42
+      ],
+      [
+        "p.publish.end",
+        43.5
+      ],
+      [
+        "p.update.end",
+        43.5
+      ],
+      [
+        "p.ready",
+        52.599999994039536
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 24,
+    "first": 53.099999994039536,
+    "actual": 66.2999999821186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 53.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        20.299999982118607
+      ],
+      [
+        "p.publish.begin",
+        20.899999976158142
+      ],
+      [
+        "p.mutation.begin",
+        31.099999994039536
+      ],
+      [
+        "p.history.written",
+        32.099999994039536
+      ],
+      [
+        "p.detach.begin",
+        33.099999994039536
+      ],
+      [
+        "p.detach.end",
+        34.19999998807907
+      ],
+      [
+        "p.layout.controls.begin",
+        35.19999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        35.19999998807907
+      ],
+      [
+        "p.route",
+        35.29999998211861
+      ],
+      [
+        "p.layout.publish.end",
+        35.29999998211861
+      ],
+      [
+        "p.links.begin",
+        35.29999998211861
+      ],
+      [
+        "p.links.end",
+        35.29999998211861
+      ],
+      [
+        "p.layout.controls.end",
+        35.29999998211861
+      ],
+      [
+        "p.page-module.begin",
+        35.29999998211861
+      ],
+      [
+        "p.page-module.end",
+        35.89999997615814
+      ],
+      [
+        "p.layout.router.begin",
+        35.89999997615814
+      ],
+      [
+        "p.prepaint.begin",
+        35.89999997615814
+      ],
+      [
+        "p.prepaint.end",
+        35.89999997615814
+      ],
+      [
+        "p.layout.router.end",
+        35.89999997615814
+      ],
+      [
+        "p.publish.end",
+        37.5
+      ],
+      [
+        "p.update.end",
+        37.5
+      ],
+      [
+        "p.ready",
+        44.69999998807907
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 25,
+    "first": 31.400000005960464,
+    "actual": 43.599999994039536,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 31.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.20000001788139343
+      ],
+      [
+        "p.update.begin",
+        15
+      ],
+      [
+        "p.publish.begin",
+        15
+      ],
+      [
+        "p.mutation.begin",
+        17.5
+      ],
+      [
+        "p.history.written",
+        18.700000017881393
+      ],
+      [
+        "p.detach.begin",
+        19.400000005960464
+      ],
+      [
+        "p.detach.end",
+        20.80000001192093
+      ],
+      [
+        "p.layout.controls.begin",
+        20.900000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        20.900000005960464
+      ],
+      [
+        "p.route",
+        20.900000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        20.900000005960464
+      ],
+      [
+        "p.links.begin",
+        21
+      ],
+      [
+        "p.links.end",
+        21
+      ],
+      [
+        "p.layout.controls.end",
+        21
+      ],
+      [
+        "p.page-module.begin",
+        21
+      ],
+      [
+        "p.page-module.end",
+        21.700000017881393
+      ],
+      [
+        "p.layout.router.begin",
+        21.700000017881393
+      ],
+      [
+        "p.prepaint.begin",
+        21.700000017881393
+      ],
+      [
+        "p.prepaint.end",
+        21.700000017881393
+      ],
+      [
+        "p.layout.router.end",
+        21.700000017881393
+      ],
+      [
+        "p.publish.end",
+        22.700000017881393
+      ],
+      [
+        "p.update.end",
+        22.700000017881393
+      ],
+      [
+        "p.ready",
+        27.30000001192093
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 25,
+    "first": 39.900000005960464,
+    "actual": 60.900000005960464,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 39.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        14.5
+      ],
+      [
+        "p.publish.begin",
+        14.5
+      ],
+      [
+        "p.mutation.begin",
+        16.30000001192093
+      ],
+      [
+        "p.history.written",
+        17.30000001192093
+      ],
+      [
+        "p.detach.begin",
+        18.400000005960464
+      ],
+      [
+        "p.detach.end",
+        19.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        19.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        19.400000005960464
+      ],
+      [
+        "p.route",
+        19.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        20.099999994039536
+      ],
+      [
+        "p.links.begin",
+        20.099999994039536
+      ],
+      [
+        "p.links.end",
+        20.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        20.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        20.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        20.099999994039536
+      ],
+      [
+        "p.layout.router.begin",
+        20.099999994039536
+      ],
+      [
+        "p.prepaint.begin",
+        20.099999994039536
+      ],
+      [
+        "p.prepaint.end",
+        20.099999994039536
+      ],
+      [
+        "p.layout.router.end",
+        20.099999994039536
+      ],
+      [
+        "p.publish.end",
+        21.400000005960464
+      ],
+      [
+        "p.update.end",
+        21.400000005960464
+      ],
+      [
+        "p.ready",
+        28.30000001192093
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 26,
+    "first": 37.30000001192093,
+    "actual": 57.20000001788139,
+    "op": 0.99837,
+    "blur": 0.0065216,
+    "initial": {
+      "t": 37.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.7000000178813934
+      ],
+      [
+        "p.update.begin",
+        9.5
+      ],
+      [
+        "p.publish.begin",
+        9.5
+      ],
+      [
+        "p.mutation.begin",
+        17.5
+      ],
+      [
+        "p.history.written",
+        18.5
+      ],
+      [
+        "p.detach.begin",
+        19.100000023841858
+      ],
+      [
+        "p.detach.end",
+        19.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        21.400000005960464
+      ],
+      [
+        "p.layout.publish.begin",
+        21.400000005960464
+      ],
+      [
+        "p.route",
+        21.400000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        21.400000005960464
+      ],
+      [
+        "p.links.begin",
+        21.400000005960464
+      ],
+      [
+        "p.links.end",
+        21.5
+      ],
+      [
+        "p.layout.controls.end",
+        21.5
+      ],
+      [
+        "p.page-module.begin",
+        21.5
+      ],
+      [
+        "p.page-module.end",
+        21.600000023841858
+      ],
+      [
+        "p.layout.router.begin",
+        21.600000023841858
+      ],
+      [
+        "p.prepaint.begin",
+        21.600000023841858
+      ],
+      [
+        "p.prepaint.end",
+        21.600000023841858
+      ],
+      [
+        "p.layout.router.end",
+        21.600000023841858
+      ],
+      [
+        "p.publish.end",
+        23.100000023841858
+      ],
+      [
+        "p.update.end",
+        23.100000023841858
+      ],
+      [
+        "p.ready",
+        34.80000001192093
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 26,
+    "first": 48.89999997615814,
+    "actual": 74.5,
+    "op": 0.998365,
+    "blur": 0.00653977,
+    "initial": {
+      "t": 48.89999997615814,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        10.5
+      ],
+      [
+        "p.publish.begin",
+        10.5
+      ],
+      [
+        "p.mutation.begin",
+        20.69999998807907
+      ],
+      [
+        "p.history.written",
+        20.899999976158142
+      ],
+      [
+        "p.detach.begin",
+        21.799999982118607
+      ],
+      [
+        "p.detach.end",
+        22.5
+      ],
+      [
+        "p.layout.controls.begin",
+        24.299999982118607
+      ],
+      [
+        "p.layout.publish.begin",
+        24.799999982118607
+      ],
+      [
+        "p.route",
+        24.799999982118607
+      ],
+      [
+        "p.layout.publish.end",
+        24.799999982118607
+      ],
+      [
+        "p.links.begin",
+        24.799999982118607
+      ],
+      [
+        "p.links.end",
+        24.799999982118607
+      ],
+      [
+        "p.layout.controls.end",
+        24.799999982118607
+      ],
+      [
+        "p.page-module.begin",
+        24.799999982118607
+      ],
+      [
+        "p.page-module.end",
+        25
+      ],
+      [
+        "p.layout.router.begin",
+        25
+      ],
+      [
+        "p.prepaint.begin",
+        25
+      ],
+      [
+        "p.prepaint.end",
+        25
+      ],
+      [
+        "p.layout.router.end",
+        25
+      ],
+      [
+        "p.publish.end",
+        26.799999982118607
+      ],
+      [
+        "p.update.end",
+        26.799999982118607
+      ],
+      [
+        "p.ready",
+        37
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/market",
+    "i": 27,
+    "first": 45.099999994039536,
+    "actual": 66.40000000596046,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 45.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        17.599999994039536
+      ],
+      [
+        "p.publish.begin",
+        17.599999994039536
+      ],
+      [
+        "p.mutation.begin",
+        26.69999998807907
+      ],
+      [
+        "p.history.written",
+        27.400000005960464
+      ],
+      [
+        "p.detach.begin",
+        29.099999994039536
+      ],
+      [
+        "p.detach.end",
+        29.69999998807907
+      ],
+      [
+        "p.layout.controls.begin",
+        31.19999998807907
+      ],
+      [
+        "p.layout.publish.begin",
+        31.19999998807907
+      ],
+      [
+        "p.route",
+        31.19999998807907
+      ],
+      [
+        "p.layout.publish.end",
+        31.19999998807907
+      ],
+      [
+        "p.links.begin",
+        31.19999998807907
+      ],
+      [
+        "p.links.end",
+        31.299999982118607
+      ],
+      [
+        "p.layout.controls.end",
+        31.299999982118607
+      ],
+      [
+        "p.page-module.begin",
+        31.299999982118607
+      ],
+      [
+        "p.page-module.end",
+        31.299999982118607
+      ],
+      [
+        "p.layout.router.begin",
+        31.299999982118607
+      ],
+      [
+        "p.prepaint.begin",
+        31.299999982118607
+      ],
+      [
+        "p.prepaint.end",
+        31.299999982118607
+      ],
+      [
+        "p.layout.router.end",
+        31.299999982118607
+      ],
+      [
+        "p.publish.end",
+        33
+      ],
+      [
+        "p.update.end",
+        33
+      ],
+      [
+        "p.ready",
+        40.900000005960464
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/market",
+    "i": 27,
+    "first": 63.900000005960464,
+    "actual": 78.59999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 63.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        19.900000005960464
+      ],
+      [
+        "p.publish.begin",
+        19.900000005960464
+      ],
+      [
+        "p.mutation.begin",
+        28.5
+      ],
+      [
+        "p.history.written",
+        29.200000017881393
+      ],
+      [
+        "p.detach.begin",
+        30.599999994039536
+      ],
+      [
+        "p.detach.end",
+        31.5
+      ],
+      [
+        "p.layout.controls.begin",
+        33
+      ],
+      [
+        "p.layout.publish.begin",
+        33
+      ],
+      [
+        "p.route",
+        33
+      ],
+      [
+        "p.layout.publish.end",
+        33
+      ],
+      [
+        "p.links.begin",
+        33.099999994039536
+      ],
+      [
+        "p.links.end",
+        33.099999994039536
+      ],
+      [
+        "p.layout.controls.end",
+        33.099999994039536
+      ],
+      [
+        "p.page-module.begin",
+        33.099999994039536
+      ],
+      [
+        "p.page-module.end",
+        33.900000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        33.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        33.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        33.900000005960464
+      ],
+      [
+        "p.layout.router.end",
+        33.900000005960464
+      ],
+      [
+        "p.publish.end",
+        35.900000005960464
+      ],
+      [
+        "p.update.end",
+        35.900000005960464
+      ],
+      [
+        "p.ready",
+        45.70000001788139
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/profile",
+    "i": 28,
+    "first": 38.400000005960464,
+    "actual": 58.900000005960464,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "initial": {
+      "t": 38.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.4000000059604645
+      ],
+      [
+        "p.update.begin",
+        15.699999988079071
+      ],
+      [
+        "p.publish.begin",
+        15.699999988079071
+      ],
+      [
+        "p.mutation.begin",
+        18.400000005960464
+      ],
+      [
+        "p.history.written",
+        19.5
+      ],
+      [
+        "p.detach.begin",
+        20.19999998807907
+      ],
+      [
+        "p.detach.end",
+        21.099999994039536
+      ],
+      [
+        "p.layout.controls.begin",
+        21.099999994039536
+      ],
+      [
+        "p.layout.publish.begin",
+        21.099999994039536
+      ],
+      [
+        "p.route",
+        21.900000005960464
+      ],
+      [
+        "p.layout.publish.end",
+        21.900000005960464
+      ],
+      [
+        "p.links.begin",
+        21.900000005960464
+      ],
+      [
+        "p.links.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        21.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        21.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        22
+      ],
+      [
+        "p.layout.router.begin",
+        22
+      ],
+      [
+        "p.prepaint.begin",
+        22
+      ],
+      [
+        "p.prepaint.end",
+        22
+      ],
+      [
+        "p.layout.router.end",
+        22
+      ],
+      [
+        "p.publish.end",
+        24.099999994039536
+      ],
+      [
+        "p.update.end",
+        24.099999994039536
+      ],
+      [
+        "p.ready",
+        30
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/profile",
+    "i": 28,
+    "first": 40.5,
+    "actual": 52,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "initial": {
+      "t": 40.5,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        16.400000005960464
+      ],
+      [
+        "p.publish.begin",
+        16.5
+      ],
+      [
+        "p.mutation.begin",
+        18.900000005960464
+      ],
+      [
+        "p.history.written",
+        20.100000023841858
+      ],
+      [
+        "p.detach.begin",
+        21
+      ],
+      [
+        "p.detach.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        22.600000023841858
+      ],
+      [
+        "p.layout.publish.begin",
+        22.600000023841858
+      ],
+      [
+        "p.route",
+        22.600000023841858
+      ],
+      [
+        "p.layout.publish.end",
+        22.600000023841858
+      ],
+      [
+        "p.links.begin",
+        22.600000023841858
+      ],
+      [
+        "p.links.end",
+        22.700000017881393
+      ],
+      [
+        "p.layout.controls.end",
+        22.700000017881393
+      ],
+      [
+        "p.page-module.begin",
+        22.700000017881393
+      ],
+      [
+        "p.page-module.end",
+        22.700000017881393
+      ],
+      [
+        "p.layout.router.begin",
+        22.80000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        22.80000001192093
+      ],
+      [
+        "p.prepaint.end",
+        22.80000001192093
+      ],
+      [
+        "p.layout.router.end",
+        22.80000001192093
+      ],
+      [
+        "p.publish.end",
+        24.30000001192093
+      ],
+      [
+        "p.update.end",
+        24.30000001192093
+      ],
+      [
+        "p.ready",
+        28.600000023841858
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5209",
+    "path": "/",
+    "i": 29,
+    "first": 33.30000001192093,
+    "actual": 57.400000005960464,
+    "op": 0.998377,
+    "blur": 0.00649243,
+    "initial": {
+      "t": 33.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        0.09999999403953552
+      ],
+      [
+        "p.update.begin",
+        9.200000017881393
+      ],
+      [
+        "p.publish.begin",
+        9.200000017881393
+      ],
+      [
+        "p.mutation.begin",
+        17.80000001192093
+      ],
+      [
+        "p.history.written",
+        18.80000001192093
+      ],
+      [
+        "p.detach.begin",
+        19.200000017881393
+      ],
+      [
+        "p.detach.end",
+        19.400000005960464
+      ],
+      [
+        "p.layout.controls.begin",
+        21.80000001192093
+      ],
+      [
+        "p.layout.publish.begin",
+        21.80000001192093
+      ],
+      [
+        "p.route",
+        21.80000001192093
+      ],
+      [
+        "p.layout.publish.end",
+        21.80000001192093
+      ],
+      [
+        "p.links.begin",
+        21.80000001192093
+      ],
+      [
+        "p.links.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.controls.end",
+        21.900000005960464
+      ],
+      [
+        "p.page-module.begin",
+        21.900000005960464
+      ],
+      [
+        "p.page-module.end",
+        21.900000005960464
+      ],
+      [
+        "p.layout.router.begin",
+        21.900000005960464
+      ],
+      [
+        "p.prepaint.begin",
+        21.900000005960464
+      ],
+      [
+        "p.prepaint.end",
+        22
+      ],
+      [
+        "p.layout.router.end",
+        22
+      ],
+      [
+        "p.publish.end",
+        23.200000017881393
+      ],
+      [
+        "p.update.end",
+        23.200000017881393
+      ],
+      [
+        "p.ready",
+        31.900000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5208",
+    "path": "/",
+    "i": 29,
+    "first": 34.900000005960464,
+    "actual": 55.20000001788139,
+    "op": 0.998376,
+    "blur": 0.00649794,
+    "initial": {
+      "t": 34.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "marks": [
+      [
+        "p.vt.start",
+        1.2000000178813934
+      ],
+      [
+        "p.update.begin",
+        9.300000011920929
+      ],
+      [
+        "p.publish.begin",
+        9.300000011920929
+      ],
+      [
+        "p.mutation.begin",
+        18.200000017881393
+      ],
+      [
+        "p.history.written",
+        19
+      ],
+      [
+        "p.detach.begin",
+        19.100000023841858
+      ],
+      [
+        "p.detach.end",
+        20
+      ],
+      [
+        "p.layout.controls.begin",
+        21.5
+      ],
+      [
+        "p.layout.publish.begin",
+        21.5
+      ],
+      [
+        "p.route",
+        21.5
+      ],
+      [
+        "p.layout.publish.end",
+        21.5
+      ],
+      [
+        "p.links.begin",
+        22.30000001192093
+      ],
+      [
+        "p.links.end",
+        22.30000001192093
+      ],
+      [
+        "p.layout.controls.end",
+        22.30000001192093
+      ],
+      [
+        "p.page-module.begin",
+        22.30000001192093
+      ],
+      [
+        "p.page-module.end",
+        22.80000001192093
+      ],
+      [
+        "p.layout.router.begin",
+        22.80000001192093
+      ],
+      [
+        "p.prepaint.begin",
+        22.80000001192093
+      ],
+      [
+        "p.prepaint.end",
+        22.80000001192093
+      ],
+      [
+        "p.layout.router.end",
+        22.80000001192093
+      ],
+      [
+        "p.publish.end",
+        23.80000001192093
+      ],
+      [
+        "p.update.end",
+        23.80000001192093
+      ],
+      [
+        "p.ready",
+        32.400000005960464
+      ]
+    ],
+    "reached": "/"
+  }
+]

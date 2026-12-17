@@ -1,0 +1,3764 @@
+[
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": -3,
+    "first": 57.400000005960464,
+    "actual": 73.69999998807907,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 57.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 7.5,
+      "active": true
+    },
+    "selected": 7.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        2.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        43.79999998211861
+      ],
+      [
+        "p.update.end",
+        43.79999998211861
+      ],
+      [
+        "p.ready",
+        50.79999998211861
+      ],
+      [
+        "trial.publish",
+        75.5
+      ],
+      [
+        "p.url",
+        91
+      ],
+      [
+        "p.route",
+        99.40000000596046
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": -3,
+    "first": 145.59999999403954,
+    "actual": 156.80000001192093,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 145.59999999403954,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 11.099999994039536,
+      "active": true
+    },
+    "selected": 11.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        46.400000005960464
+      ],
+      [
+        "trial.publish",
+        46.400000005960464
+      ],
+      [
+        "p.url",
+        62
+      ],
+      [
+        "p.route",
+        70.40000000596046
+      ],
+      [
+        "p.update.end",
+        77.90000000596046
+      ],
+      [
+        "p.ready",
+        129.2000000178814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": -2,
+    "first": 86.19999998807907,
+    "actual": 103.59999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 86.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 25.099999994039536,
+      "active": true
+    },
+    "selected": 25.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.399999976158142
+      ],
+      [
+        "p.update.begin",
+        42.599999994039536
+      ],
+      [
+        "trial.publish",
+        42.599999994039536
+      ],
+      [
+        "p.url",
+        52.19999998807907
+      ],
+      [
+        "p.route",
+        57.099999994039536
+      ],
+      [
+        "p.update.end",
+        64.39999997615814
+      ],
+      [
+        "p.ready",
+        74.2999999821186
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": -2,
+    "first": 56.400000005960464,
+    "actual": 72.90000000596046,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 56.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 20.099999994039536,
+      "active": true
+    },
+    "selected": 20.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.800000011920929
+      ],
+      [
+        "p.update.begin",
+        35.19999998807907
+      ],
+      [
+        "p.update.end",
+        35.30000001192093
+      ],
+      [
+        "p.ready",
+        48.5
+      ],
+      [
+        "trial.publish",
+        73.90000000596046
+      ],
+      [
+        "p.url",
+        79.90000000596046
+      ],
+      [
+        "p.route",
+        84.90000000596046
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": -1,
+    "first": 22.900000005960464,
+    "actual": 35.900000005960464,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 22.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 9.300000011920929,
+      "active": true
+    },
+    "selected": 9.300000011920929,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        13.5
+      ],
+      [
+        "p.update.end",
+        13.599999994039536
+      ],
+      [
+        "p.ready",
+        16.599999994039536
+      ],
+      [
+        "trial.publish",
+        36.69999998807907
+      ],
+      [
+        "p.url",
+        48.900000005960464
+      ],
+      [
+        "p.route",
+        52.900000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": -1,
+    "first": 91.7000000178814,
+    "actual": 120.2000000178814,
+    "op": 0.998359,
+    "blur": 0.00656588,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 91.7000000178814,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.400000005960464,
+      "active": true
+    },
+    "selected": 8.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        11.5
+      ],
+      [
+        "trial.publish",
+        12.5
+      ],
+      [
+        "p.url",
+        23.200000017881393
+      ],
+      [
+        "p.route",
+        27.30000001192093
+      ],
+      [
+        "p.update.end",
+        30.400000005960464
+      ],
+      [
+        "p.ready",
+        84.7000000178814
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 0,
+    "first": 121,
+    "actual": 136.7000000178814,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 121,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 19.099999994039536,
+      "active": true
+    },
+    "selected": 19.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        34.900000005960464
+      ],
+      [
+        "trial.publish",
+        34.900000005960464
+      ],
+      [
+        "p.url",
+        48.099999994039536
+      ],
+      [
+        "p.route",
+        54.400000005960464
+      ],
+      [
+        "p.update.end",
+        57.900000005960464
+      ],
+      [
+        "p.ready",
+        102.40000000596046
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 0,
+    "first": 62.5,
+    "actual": 75,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 62.5,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 19.599999994039536,
+      "active": true
+    },
+    "selected": 19.599999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.8999999761581421
+      ],
+      [
+        "p.update.begin",
+        39
+      ],
+      [
+        "p.update.end",
+        39
+      ],
+      [
+        "p.ready",
+        45.89999997615814
+      ],
+      [
+        "trial.publish",
+        76.7999999821186
+      ],
+      [
+        "p.url",
+        89.59999999403954
+      ],
+      [
+        "p.route",
+        95.59999999403954
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 1,
+    "first": 39.30000001192093,
+    "actual": 56.099999994039536,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 39.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 16.099999994039536,
+      "active": true
+    },
+    "selected": 16.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.5999999940395355
+      ],
+      [
+        "p.update.begin",
+        29.5
+      ],
+      [
+        "p.update.end",
+        29.5
+      ],
+      [
+        "p.ready",
+        35.19999998807907
+      ],
+      [
+        "trial.publish",
+        56.400000005960464
+      ],
+      [
+        "p.url",
+        61.400000005960464
+      ],
+      [
+        "p.route",
+        65.19999998807907
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 1,
+    "first": 60.60000002384186,
+    "actual": 77.5,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 60.60000002384186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 20.700000017881393,
+      "active": true
+    },
+    "selected": 20.700000017881393,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.100000023841858
+      ],
+      [
+        "p.update.begin",
+        36.20000001788139
+      ],
+      [
+        "trial.publish",
+        36.20000001788139
+      ],
+      [
+        "p.url",
+        41.400000005960464
+      ],
+      [
+        "p.route",
+        45.400000005960464
+      ],
+      [
+        "p.update.end",
+        48.70000001788139
+      ],
+      [
+        "p.ready",
+        53.400000005960464
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 2,
+    "first": 87.59999999403954,
+    "actual": 123.39999997615814,
+    "op": 0.998364,
+    "blur": 0.0065453,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 87.59999999403954,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 9.299999982118607,
+      "active": true
+    },
+    "selected": 9.299999982118607,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        13.300000011920929
+      ],
+      [
+        "trial.publish",
+        13.300000011920929
+      ],
+      [
+        "p.url",
+        26.100000023841858
+      ],
+      [
+        "p.route",
+        29.400000005960464
+      ],
+      [
+        "p.update.end",
+        32.20000001788139
+      ],
+      [
+        "p.ready",
+        85.30000001192093
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 2,
+    "first": 31.900000005960464,
+    "actual": 49.599999994039536,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 31.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 14.599999994039536,
+      "active": true
+    },
+    "selected": 14.599999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        20.900000005960464
+      ],
+      [
+        "p.update.end",
+        21
+      ],
+      [
+        "p.ready",
+        26.099999994039536
+      ],
+      [
+        "trial.publish",
+        50.5
+      ],
+      [
+        "p.url",
+        68.59999999403954
+      ],
+      [
+        "p.route",
+        74.09999999403954
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 3,
+    "first": 75.2000000178814,
+    "actual": 91.90000000596046,
+    "op": 0.998341,
+    "blur": 0.00663656,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 75.2000000178814,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 26.80000001192093,
+      "active": true
+    },
+    "selected": 26.80000001192093,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.7000000178813934
+      ],
+      [
+        "p.update.begin",
+        52.70000001788139
+      ],
+      [
+        "p.update.end",
+        52.80000001192093
+      ],
+      [
+        "p.ready",
+        62.20000001788139
+      ],
+      [
+        "trial.publish",
+        94.09999999403954
+      ],
+      [
+        "p.url",
+        113.09999999403954
+      ],
+      [
+        "p.route",
+        121
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 3,
+    "first": 155.7999999821186,
+    "actual": 172.09999999403954,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 155.7999999821186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 34,
+      "active": true
+    },
+    "selected": 34,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.899999976158142
+      ],
+      [
+        "p.update.begin",
+        60.89999997615814
+      ],
+      [
+        "trial.publish",
+        61
+      ],
+      [
+        "p.url",
+        82.09999999403954
+      ],
+      [
+        "p.route",
+        90.09999999403954
+      ],
+      [
+        "p.update.end",
+        95.5
+      ],
+      [
+        "p.ready",
+        149.39999997615814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 4,
+    "first": 67.90000000596046,
+    "actual": 85.2999999821186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 67.90000000596046,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 19.19999998807907,
+      "active": true
+    },
+    "selected": 19.19999998807907,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        35.19999998807907
+      ],
+      [
+        "trial.publish",
+        35.19999998807907
+      ],
+      [
+        "p.url",
+        40.79999998211861
+      ],
+      [
+        "p.route",
+        45.5
+      ],
+      [
+        "p.update.end",
+        48.79999998211861
+      ],
+      [
+        "p.ready",
+        56.19999998807907
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 4,
+    "first": 60.099999994039536,
+    "actual": 72.09999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 60.099999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 19.19999998807907,
+      "active": true
+    },
+    "selected": 19.19999998807907,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        35.89999997615814
+      ],
+      [
+        "p.update.end",
+        35.89999997615814
+      ],
+      [
+        "p.ready",
+        42.599999994039536
+      ],
+      [
+        "trial.publish",
+        73
+      ],
+      [
+        "p.url",
+        77.69999998807907
+      ],
+      [
+        "p.route",
+        82
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 5,
+    "first": 38.79999998211861,
+    "actual": 50.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 38.79999998211861,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 10.400000005960464,
+      "active": true
+    },
+    "selected": 10.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.4000000059604645
+      ],
+      [
+        "p.update.begin",
+        14.799999982118607
+      ],
+      [
+        "p.update.end",
+        14.799999982118607
+      ],
+      [
+        "p.ready",
+        20
+      ],
+      [
+        "trial.publish",
+        51.599999994039536
+      ],
+      [
+        "p.url",
+        66.19999998807907
+      ],
+      [
+        "p.route",
+        70.90000000596046
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 5,
+    "first": 119,
+    "actual": 168.69999998807907,
+    "op": 0.998362,
+    "blur": 0.00655005,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 119,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 10.400000005960464,
+      "active": true
+    },
+    "selected": 10.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        17.099999994039536
+      ],
+      [
+        "trial.publish",
+        17.099999994039536
+      ],
+      [
+        "p.url",
+        37.5
+      ],
+      [
+        "p.route",
+        42.19999998807907
+      ],
+      [
+        "p.update.end",
+        46.29999998211861
+      ],
+      [
+        "p.ready",
+        116.40000000596046
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 6,
+    "first": 145.59999999403954,
+    "actual": 163.90000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 145.59999999403954,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 28.299999982118607,
+      "active": true
+    },
+    "selected": 28.299999982118607,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        2
+      ],
+      [
+        "p.update.begin",
+        51.79999998211861
+      ],
+      [
+        "trial.publish",
+        51.79999998211861
+      ],
+      [
+        "p.url",
+        69.5
+      ],
+      [
+        "p.route",
+        77.90000000596046
+      ],
+      [
+        "p.update.end",
+        84.19999998807907
+      ],
+      [
+        "p.ready",
+        144.40000000596046
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 6,
+    "first": 69.5,
+    "actual": 86.39999997615814,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 69.5,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 31.399999976158142,
+      "active": true
+    },
+    "selected": 31.399999976158142,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        2
+      ],
+      [
+        "p.update.begin",
+        56.599999994039536
+      ],
+      [
+        "p.update.end",
+        56.69999998807907
+      ],
+      [
+        "p.ready",
+        66.19999998807907
+      ],
+      [
+        "trial.publish",
+        88.2999999821186
+      ],
+      [
+        "p.url",
+        108.09999999403954
+      ],
+      [
+        "p.route",
+        116.39999997615814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 7,
+    "first": 63.400000005960464,
+    "actual": 80.59999999403954,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 63.400000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 26.69999998807907,
+      "active": true
+    },
+    "selected": 26.69999998807907,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        52.099999994039536
+      ],
+      [
+        "p.update.end",
+        52.099999994039536
+      ],
+      [
+        "p.ready",
+        61
+      ],
+      [
+        "trial.publish",
+        81.40000000596046
+      ],
+      [
+        "p.url",
+        87.30000001192093
+      ],
+      [
+        "p.route",
+        92
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 7,
+    "first": 66.80000001192093,
+    "actual": 83.80000001192093,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 66.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 19.5,
+      "active": true
+    },
+    "selected": 19.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        39.30000001192093
+      ],
+      [
+        "trial.publish",
+        39.400000005960464
+      ],
+      [
+        "p.url",
+        45
+      ],
+      [
+        "p.route",
+        49.400000005960464
+      ],
+      [
+        "p.update.end",
+        53.400000005960464
+      ],
+      [
+        "p.ready",
+        60
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 8,
+    "first": 102.30000001192093,
+    "actual": 148.30000001192093,
+    "op": 0.993379,
+    "blur": 0.0264849,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 102.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.400000005960464,
+      "active": true
+    },
+    "selected": 8.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.6000000238418579
+      ],
+      [
+        "p.update.begin",
+        12.300000011920929
+      ],
+      [
+        "trial.publish",
+        12.300000011920929
+      ],
+      [
+        "p.url",
+        26.30000001192093
+      ],
+      [
+        "p.route",
+        29.900000005960464
+      ],
+      [
+        "p.update.end",
+        33.30000001192093
+      ],
+      [
+        "p.ready",
+        88.7000000178814
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 8,
+    "first": 32.900000005960464,
+    "actual": 50.20000001788139,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 32.900000005960464,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 11.5,
+      "active": true
+    },
+    "selected": 11.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.2000000178813934
+      ],
+      [
+        "p.update.begin",
+        17.5
+      ],
+      [
+        "p.update.end",
+        17.700000017881393
+      ],
+      [
+        "p.ready",
+        21.099999994039536
+      ],
+      [
+        "trial.publish",
+        51.20000001788139
+      ],
+      [
+        "p.url",
+        65.30000001192093
+      ],
+      [
+        "p.route",
+        69.30000001192093
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 9,
+    "first": 58.20000001788139,
+    "actual": 75.09999999403954,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 58.20000001788139,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 26.599999994039536,
+      "active": true
+    },
+    "selected": 26.599999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.800000011920929
+      ],
+      [
+        "p.update.begin",
+        49.20000001788139
+      ],
+      [
+        "p.update.end",
+        49.30000001192093
+      ],
+      [
+        "p.ready",
+        57.20000001788139
+      ],
+      [
+        "trial.publish",
+        77.40000000596046
+      ],
+      [
+        "p.url",
+        96.5
+      ],
+      [
+        "p.route",
+        104.2000000178814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 9,
+    "first": 144.5,
+    "actual": 160.7999999821186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 144.5,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 25,
+      "active": true
+    },
+    "selected": 25,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.2999999821186066
+      ],
+      [
+        "p.update.begin",
+        47.099999994039536
+      ],
+      [
+        "trial.publish",
+        48
+      ],
+      [
+        "p.url",
+        63.69999998807907
+      ],
+      [
+        "p.route",
+        71.2999999821186
+      ],
+      [
+        "p.update.end",
+        75.69999998807907
+      ],
+      [
+        "p.ready",
+        132.69999998807907
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 10,
+    "first": 56.70000001788139,
+    "actual": 74,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 56.70000001788139,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 15.800000011920929,
+      "active": true
+    },
+    "selected": 15.800000011920929,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        31.700000017881393
+      ],
+      [
+        "trial.publish",
+        31.80000001192093
+      ],
+      [
+        "p.url",
+        35.5
+      ],
+      [
+        "p.route",
+        39.900000005960464
+      ],
+      [
+        "p.update.end",
+        43
+      ],
+      [
+        "p.ready",
+        48.80000001192093
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 10,
+    "first": 45.69999998807907,
+    "actual": 62.30000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 45.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 15.300000011920929,
+      "active": true
+    },
+    "selected": 15.300000011920929,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        29.400000005960464
+      ],
+      [
+        "p.update.end",
+        29.400000005960464
+      ],
+      [
+        "p.ready",
+        35.099999994039536
+      ],
+      [
+        "trial.publish",
+        62.900000005960464
+      ],
+      [
+        "p.url",
+        67.30000001192093
+      ],
+      [
+        "p.route",
+        70.69999998807907
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 11,
+    "first": 29.69999998807907,
+    "actual": 42.099999994039536,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 29.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.400000005960464,
+      "active": true
+    },
+    "selected": 8.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        13.300000011920929
+      ],
+      [
+        "p.update.end",
+        13.300000011920929
+      ],
+      [
+        "p.ready",
+        16.30000001192093
+      ],
+      [
+        "trial.publish",
+        42.599999994039536
+      ],
+      [
+        "p.url",
+        55.599999994039536
+      ],
+      [
+        "p.route",
+        58.599999994039536
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 11,
+    "first": 113.10000002384186,
+    "actual": 179,
+    "op": 0.984831,
+    "blur": 0.0606759,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 113.10000002384186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 9.900000005960464,
+      "active": true
+    },
+    "selected": 9.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        14.5
+      ],
+      [
+        "trial.publish",
+        14.600000023841858
+      ],
+      [
+        "p.url",
+        30.400000005960464
+      ],
+      [
+        "p.route",
+        34
+      ],
+      [
+        "p.update.end",
+        38
+      ],
+      [
+        "p.ready",
+        105.7000000178814
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 12,
+    "first": 152.09999999403954,
+    "actual": 168.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 152.09999999403954,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 25.599999994039536,
+      "active": true
+    },
+    "selected": 25.599999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        47.79999998211861
+      ],
+      [
+        "trial.publish",
+        47.79999998211861
+      ],
+      [
+        "p.url",
+        65.7999999821186
+      ],
+      [
+        "p.route",
+        73.39999997615814
+      ],
+      [
+        "p.update.end",
+        77.89999997615814
+      ],
+      [
+        "p.ready",
+        137.09999999403954
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 12,
+    "first": 58.30000001192093,
+    "actual": 75.90000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 58.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 22.5,
+      "active": true
+    },
+    "selected": 22.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.800000011920929
+      ],
+      [
+        "p.update.begin",
+        42.599999994039536
+      ],
+      [
+        "p.update.end",
+        42.599999994039536
+      ],
+      [
+        "p.ready",
+        50.5
+      ],
+      [
+        "trial.publish",
+        78
+      ],
+      [
+        "p.url",
+        92.30000001192093
+      ],
+      [
+        "p.route",
+        98.59999999403954
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 13,
+    "first": 54.10000002384186,
+    "actual": 71.10000002384186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 54.10000002384186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 21.5,
+      "active": true
+    },
+    "selected": 21.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.20000001788139343
+      ],
+      [
+        "p.update.begin",
+        43.900000005960464
+      ],
+      [
+        "p.update.end",
+        44
+      ],
+      [
+        "p.ready",
+        52
+      ],
+      [
+        "trial.publish",
+        72.2000000178814
+      ],
+      [
+        "p.url",
+        77.7000000178814
+      ],
+      [
+        "p.route",
+        82.60000002384186
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 13,
+    "first": 69.7999999821186,
+    "actual": 86.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 69.7999999821186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 23,
+      "active": true
+    },
+    "selected": 23,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.5
+      ],
+      [
+        "p.update.begin",
+        44.099999994039536
+      ],
+      [
+        "trial.publish",
+        44.099999994039536
+      ],
+      [
+        "p.url",
+        50.19999998807907
+      ],
+      [
+        "p.route",
+        57.19999998807907
+      ],
+      [
+        "p.update.end",
+        61.400000005960464
+      ],
+      [
+        "p.ready",
+        68.5
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 14,
+    "first": 134.19999998807907,
+    "actual": 194.09999999403954,
+    "op": 0.993379,
+    "blur": 0.0264849,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 134.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 10.099999994039536,
+      "active": true
+    },
+    "selected": 10.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        16.299999982118607
+      ],
+      [
+        "trial.publish",
+        16.299999982118607
+      ],
+      [
+        "p.url",
+        32.5
+      ],
+      [
+        "p.route",
+        37.69999998807907
+      ],
+      [
+        "p.update.end",
+        40.900000005960464
+      ],
+      [
+        "p.ready",
+        119.40000000596046
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 14,
+    "first": 18,
+    "actual": 36.599999994039536,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 18,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 10.099999994039536,
+      "active": true
+    },
+    "selected": 10.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        15.099999994039536
+      ],
+      [
+        "p.update.end",
+        15.099999994039536
+      ],
+      [
+        "p.ready",
+        17.5
+      ],
+      [
+        "trial.publish",
+        36.79999998211861
+      ],
+      [
+        "p.url",
+        50.69999998807907
+      ],
+      [
+        "p.route",
+        55.19999998807907
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 15,
+    "first": 63.69999998807907,
+    "actual": 81.2999999821186,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 63.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 20.400000005960464,
+      "active": true
+    },
+    "selected": 20.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.2999999821186066
+      ],
+      [
+        "p.update.begin",
+        37.69999998807907
+      ],
+      [
+        "p.update.end",
+        37.69999998807907
+      ],
+      [
+        "p.ready",
+        49.79999998211861
+      ],
+      [
+        "trial.publish",
+        83.19999998807907
+      ],
+      [
+        "p.url",
+        99.19999998807907
+      ],
+      [
+        "p.route",
+        104.2999999821186
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 15,
+    "first": 138.5,
+    "actual": 154.40000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 138.5,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 23.900000005960464,
+      "active": true
+    },
+    "selected": 23.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        46.30000001192093
+      ],
+      [
+        "trial.publish",
+        46.30000001192093
+      ],
+      [
+        "p.url",
+        63.20000001788139
+      ],
+      [
+        "p.route",
+        71.80000001192093
+      ],
+      [
+        "p.update.end",
+        76.7000000178814
+      ],
+      [
+        "p.ready",
+        131.2000000178814
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 16,
+    "first": 78.2000000178814,
+    "actual": 94.40000000596046,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 78.2000000178814,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 20.900000005960464,
+      "active": true
+    },
+    "selected": 20.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        41.900000005960464
+      ],
+      [
+        "trial.publish",
+        41.900000005960464
+      ],
+      [
+        "p.url",
+        48.900000005960464
+      ],
+      [
+        "p.route",
+        53.70000001788139
+      ],
+      [
+        "p.update.end",
+        57.80000001192093
+      ],
+      [
+        "p.ready",
+        65.40000000596046
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 16,
+    "first": 62.5,
+    "actual": 79.80000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 62.5,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 27.30000001192093,
+      "active": true
+    },
+    "selected": 27.30000001192093,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.7000000178813934
+      ],
+      [
+        "p.update.begin",
+        49.5
+      ],
+      [
+        "p.update.end",
+        49.5
+      ],
+      [
+        "p.ready",
+        57.5
+      ],
+      [
+        "trial.publish",
+        80.80000001192093
+      ],
+      [
+        "p.url",
+        87.30000001192093
+      ],
+      [
+        "p.route",
+        93.09999999403954
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 17,
+    "first": 31.799999982118607,
+    "actual": 48,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 31.799999982118607,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 15.199999988079071,
+      "active": true
+    },
+    "selected": 15.199999988079071,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.7999999821186066
+      ],
+      [
+        "p.update.begin",
+        22.19999998807907
+      ],
+      [
+        "p.update.end",
+        22.299999982118607
+      ],
+      [
+        "p.ready",
+        26.900000005960464
+      ],
+      [
+        "trial.publish",
+        48.69999998807907
+      ],
+      [
+        "p.url",
+        66
+      ],
+      [
+        "p.route",
+        72.5
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 17,
+    "first": 136.90000000596046,
+    "actual": 204.09999999403954,
+    "op": 0.984831,
+    "blur": 0.0606759,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 136.90000000596046,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 12.5,
+      "active": true
+    },
+    "selected": 12.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        19.099999994039536
+      ],
+      [
+        "trial.publish",
+        19.099999994039536
+      ],
+      [
+        "p.url",
+        36.900000005960464
+      ],
+      [
+        "p.route",
+        43.19999998807907
+      ],
+      [
+        "p.update.end",
+        46.5
+      ],
+      [
+        "p.ready",
+        127.09999999403954
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 18,
+    "first": 143.7000000178814,
+    "actual": 159.80000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 143.7000000178814,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 26.5,
+      "active": true
+    },
+    "selected": 26.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.800000011920929
+      ],
+      [
+        "p.update.begin",
+        50.69999998807907
+      ],
+      [
+        "trial.publish",
+        50.69999998807907
+      ],
+      [
+        "p.url",
+        68
+      ],
+      [
+        "p.route",
+        76.80000001192093
+      ],
+      [
+        "p.update.end",
+        81.90000000596046
+      ],
+      [
+        "p.ready",
+        143.5
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 18,
+    "first": 66.7999999821186,
+    "actual": 80.69999998807907,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 66.7999999821186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 28.400000005960464,
+      "active": true
+    },
+    "selected": 28.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.7999999821186066
+      ],
+      [
+        "p.update.begin",
+        54.5
+      ],
+      [
+        "p.update.end",
+        54.5
+      ],
+      [
+        "p.ready",
+        64.19999998807907
+      ],
+      [
+        "trial.publish",
+        82.19999998807907
+      ],
+      [
+        "p.url",
+        101.5
+      ],
+      [
+        "p.route",
+        110.59999999403954
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 19,
+    "first": 60.69999998807907,
+    "actual": 76.80000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 60.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 25.400000005960464,
+      "active": true
+    },
+    "selected": 25.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.199999988079071
+      ],
+      [
+        "p.update.begin",
+        44.80000001192093
+      ],
+      [
+        "p.update.end",
+        45.099999994039536
+      ],
+      [
+        "p.ready",
+        52.80000001192093
+      ],
+      [
+        "trial.publish",
+        77.69999998807907
+      ],
+      [
+        "p.url",
+        83.30000001192093
+      ],
+      [
+        "p.route",
+        88.90000000596046
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 19,
+    "first": 77.5,
+    "actual": 94.40000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 77.5,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 22.599999994039536,
+      "active": true
+    },
+    "selected": 22.599999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        44.099999994039536
+      ],
+      [
+        "trial.publish",
+        44.099999994039536
+      ],
+      [
+        "p.url",
+        48.900000005960464
+      ],
+      [
+        "p.route",
+        54.900000005960464
+      ],
+      [
+        "p.update.end",
+        59.400000005960464
+      ],
+      [
+        "p.ready",
+        67.2999999821186
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 20,
+    "first": 136.80000001192093,
+    "actual": 171.69999998807907,
+    "op": 0.998382,
+    "blur": 0.00647119,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 136.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 12,
+      "active": true
+    },
+    "selected": 12,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        18
+      ],
+      [
+        "trial.publish",
+        18
+      ],
+      [
+        "p.url",
+        37.5
+      ],
+      [
+        "p.route",
+        43.30000001192093
+      ],
+      [
+        "p.update.end",
+        47.19999998807907
+      ],
+      [
+        "p.ready",
+        136.40000000596046
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 20,
+    "first": 31.30000001192093,
+    "actual": 48.5,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 31.30000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 14.300000011920929,
+      "active": true
+    },
+    "selected": 14.300000011920929,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        21.099999994039536
+      ],
+      [
+        "p.update.end",
+        21.200000017881393
+      ],
+      [
+        "p.ready",
+        26.099999994039536
+      ],
+      [
+        "trial.publish",
+        49.5
+      ],
+      [
+        "p.url",
+        69.59999999403954
+      ],
+      [
+        "p.route",
+        75
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 21,
+    "first": 61.80000001192093,
+    "actual": 79.90000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 61.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 25.900000005960464,
+      "active": true
+    },
+    "selected": 25.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        50.599999994039536
+      ],
+      [
+        "p.update.end",
+        50.599999994039536
+      ],
+      [
+        "p.ready",
+        60
+      ],
+      [
+        "trial.publish",
+        81.59999999403954
+      ],
+      [
+        "p.url",
+        96.59999999403954
+      ],
+      [
+        "p.route",
+        103.19999998807907
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 21,
+    "first": 164.69999998807907,
+    "actual": 179.09999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 164.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 34.099999994039536,
+      "active": true
+    },
+    "selected": 34.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        3
+      ],
+      [
+        "p.update.begin",
+        58.099999994039536
+      ],
+      [
+        "trial.publish",
+        58.19999998807907
+      ],
+      [
+        "p.url",
+        78.09999999403954
+      ],
+      [
+        "p.route",
+        88.30000001192093
+      ],
+      [
+        "p.update.end",
+        94.40000000596046
+      ],
+      [
+        "p.ready",
+        163.80000001192093
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 22,
+    "first": 78,
+    "actual": 95.09999999403954,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 78,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 23.099999994039536,
+      "active": true
+    },
+    "selected": 23.099999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        45.099999994039536
+      ],
+      [
+        "trial.publish",
+        45.099999994039536
+      ],
+      [
+        "p.url",
+        50.599999994039536
+      ],
+      [
+        "p.route",
+        56.099999994039536
+      ],
+      [
+        "p.update.end",
+        59.80000001192093
+      ],
+      [
+        "p.ready",
+        67.90000000596046
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 22,
+    "first": 64.40000000596046,
+    "actual": 81.40000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 64.40000000596046,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 20.900000005960464,
+      "active": true
+    },
+    "selected": 20.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.5
+      ],
+      [
+        "p.update.begin",
+        38
+      ],
+      [
+        "p.update.end",
+        38
+      ],
+      [
+        "p.ready",
+        45.5
+      ],
+      [
+        "trial.publish",
+        82.59999999403954
+      ],
+      [
+        "p.url",
+        88.59999999403954
+      ],
+      [
+        "p.route",
+        95
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 23,
+    "first": 28.299999982118607,
+    "actual": 40,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 28.299999982118607,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.299999982118607,
+      "active": true
+    },
+    "selected": 8.299999982118607,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.6000000238418579
+      ],
+      [
+        "p.update.begin",
+        13.800000011920929
+      ],
+      [
+        "p.update.end",
+        13.800000011920929
+      ],
+      [
+        "p.ready",
+        16.600000023841858
+      ],
+      [
+        "trial.publish",
+        40.70000001788139
+      ],
+      [
+        "p.url",
+        52.60000002384186
+      ],
+      [
+        "p.route",
+        57.10000002384186
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 23,
+    "first": 109.69999998807907,
+    "actual": 148,
+    "op": 0.998375,
+    "blur": 0.00649952,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 109.69999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 10.800000011920929,
+      "active": true
+    },
+    "selected": 10.800000011920929,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.699999988079071
+      ],
+      [
+        "p.update.begin",
+        17.30000001192093
+      ],
+      [
+        "trial.publish",
+        17.30000001192093
+      ],
+      [
+        "p.url",
+        32.80000001192093
+      ],
+      [
+        "p.route",
+        38.099999994039536
+      ],
+      [
+        "p.update.end",
+        41.400000005960464
+      ],
+      [
+        "p.ready",
+        105.90000000596046
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 24,
+    "first": 137.7000000178814,
+    "actual": 154.30000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 137.7000000178814,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 27.200000017881393,
+      "active": true
+    },
+    "selected": 27.200000017881393,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        49.5
+      ],
+      [
+        "trial.publish",
+        49.599999994039536
+      ],
+      [
+        "p.url",
+        66.40000000596046
+      ],
+      [
+        "p.route",
+        73.7000000178814
+      ],
+      [
+        "p.update.end",
+        78
+      ],
+      [
+        "p.ready",
+        134.59999999403954
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 24,
+    "first": 59.599999994039536,
+    "actual": 73.30000001192093,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 59.599999994039536,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 26.900000005960464,
+      "active": true
+    },
+    "selected": 26.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        47.80000001192093
+      ],
+      [
+        "p.update.end",
+        47.80000001192093
+      ],
+      [
+        "p.ready",
+        55.900000005960464
+      ],
+      [
+        "trial.publish",
+        74.59999999403954
+      ],
+      [
+        "p.url",
+        89.09999999403954
+      ],
+      [
+        "p.route",
+        95.69999998807907
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 25,
+    "first": 53.19999998807907,
+    "actual": 70,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 53.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 22.900000005960464,
+      "active": true
+    },
+    "selected": 22.900000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        43.69999998807907
+      ],
+      [
+        "p.update.end",
+        43.69999998807907
+      ],
+      [
+        "p.ready",
+        51.5
+      ],
+      [
+        "trial.publish",
+        71.2999999821186
+      ],
+      [
+        "p.url",
+        76.40000000596046
+      ],
+      [
+        "p.route",
+        81.90000000596046
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 25,
+    "first": 71.90000000596046,
+    "actual": 90.90000000596046,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 71.90000000596046,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 18.599999994039536,
+      "active": true
+    },
+    "selected": 18.599999994039536,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.19999998807907104
+      ],
+      [
+        "p.update.begin",
+        39.599999994039536
+      ],
+      [
+        "trial.publish",
+        39.599999994039536
+      ],
+      [
+        "p.url",
+        45
+      ],
+      [
+        "p.route",
+        49.80000001192093
+      ],
+      [
+        "p.update.end",
+        53.80000001192093
+      ],
+      [
+        "p.ready",
+        60.400000005960464
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 26,
+    "first": 104.80000001192093,
+    "actual": 157.40000000596046,
+    "op": 0.993379,
+    "blur": 0.0264849,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 104.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.300000011920929,
+      "active": true
+    },
+    "selected": 8.300000011920929,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        12.5
+      ],
+      [
+        "trial.publish",
+        12.5
+      ],
+      [
+        "p.url",
+        25.599999994039536
+      ],
+      [
+        "p.route",
+        29.599999994039536
+      ],
+      [
+        "p.update.end",
+        32.20000001788139
+      ],
+      [
+        "p.ready",
+        90.90000000596046
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 26,
+    "first": 19.80000001192093,
+    "actual": 35.400000005960464,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 19.80000001192093,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.700000017881393,
+      "active": true
+    },
+    "selected": 8.700000017881393,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        13.800000011920929
+      ],
+      [
+        "p.update.end",
+        13.800000011920929
+      ],
+      [
+        "p.ready",
+        16.80000001192093
+      ],
+      [
+        "trial.publish",
+        36.30000001192093
+      ],
+      [
+        "p.url",
+        51
+      ],
+      [
+        "p.route",
+        54.900000005960464
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/market",
+    "i": 27,
+    "first": 64.09999999403954,
+    "actual": 80.5,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 64.09999999403954,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 21.5,
+      "active": true
+    },
+    "selected": 21.5,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        0.9000000059604645
+      ],
+      [
+        "p.update.begin",
+        40.400000005960464
+      ],
+      [
+        "p.update.end",
+        40.5
+      ],
+      [
+        "p.ready",
+        49.29999998211861
+      ],
+      [
+        "trial.publish",
+        82.40000000596046
+      ],
+      [
+        "p.url",
+        94.69999998807907
+      ],
+      [
+        "p.route",
+        100.7999999821186
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/market",
+    "i": 27,
+    "first": 121.10000002384186,
+    "actual": 135,
+    "op": 0.998361,
+    "blur": 0.00655717,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 121.10000002384186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 23.600000023841858,
+      "active": true
+    },
+    "selected": 23.600000023841858,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.300000011920929
+      ],
+      [
+        "p.update.begin",
+        43.900000005960464
+      ],
+      [
+        "trial.publish",
+        43.900000005960464
+      ],
+      [
+        "p.url",
+        58.099999994039536
+      ],
+      [
+        "p.route",
+        65
+      ],
+      [
+        "p.update.end",
+        69.09999999403954
+      ],
+      [
+        "p.ready",
+        121
+      ]
+    ],
+    "reached": "/market"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/profile",
+    "i": 28,
+    "first": 63.70000001788139,
+    "actual": 84.5,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 63.70000001788139,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 18.80000001192093,
+      "active": true
+    },
+    "selected": 18.80000001192093,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        34.70000001788139
+      ],
+      [
+        "trial.publish",
+        34.70000001788139
+      ],
+      [
+        "p.url",
+        39.30000001192093
+      ],
+      [
+        "p.route",
+        43.5
+      ],
+      [
+        "p.update.end",
+        47.099999994039536
+      ],
+      [
+        "p.ready",
+        53.5
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/profile",
+    "i": 28,
+    "first": 70.60000002384186,
+    "actual": 81.80000001192093,
+    "op": 0.998341,
+    "blur": 0.00663656,
+    "domPath": "/market",
+    "heading": "Market",
+    "initial": {
+      "t": 70.60000002384186,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 26.400000005960464,
+      "active": true
+    },
+    "selected": 26.400000005960464,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1
+      ],
+      [
+        "p.update.begin",
+        50.20000001788139
+      ],
+      [
+        "p.update.end",
+        50.20000001788139
+      ],
+      [
+        "p.ready",
+        58.5
+      ],
+      [
+        "trial.publish",
+        83.2000000178814
+      ],
+      [
+        "p.url",
+        88.80000001192093
+      ],
+      [
+        "p.route",
+        94.5
+      ]
+    ],
+    "reached": "/profile"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": true,
+    "path": "/",
+    "i": 29,
+    "first": 32.19999998807907,
+    "actual": 46.29999998211861,
+    "op": 0.99838,
+    "blur": 0.00647826,
+    "domPath": "/profile",
+    "heading": "Profile",
+    "initial": {
+      "t": 32.19999998807907,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 9.699999988079071,
+      "active": true
+    },
+    "selected": 9.699999988079071,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.0999999940395355
+      ],
+      [
+        "p.update.begin",
+        15.699999988079071
+      ],
+      [
+        "p.update.end",
+        15.699999988079071
+      ],
+      [
+        "p.ready",
+        18.19999998807907
+      ],
+      [
+        "trial.publish",
+        46.89999997615814
+      ],
+      [
+        "p.url",
+        61.19999998807907
+      ],
+      [
+        "p.route",
+        65.69999998807907
+      ]
+    ],
+    "reached": "/"
+  },
+  {
+    "url": "http://127.0.0.1:5210",
+    "split": false,
+    "path": "/",
+    "i": 29,
+    "first": 97,
+    "actual": 131.90000000596046,
+    "op": 0.99836,
+    "blur": 0.00656113,
+    "domPath": "/",
+    "heading": "Luster Coin Pack",
+    "initial": {
+      "t": 97,
+      "op": 1,
+      "blur": 0
+    },
+    "firstFrame": {
+      "t": 8.600000023841858,
+      "active": true
+    },
+    "selected": 8.600000023841858,
+    "marks": [
+      [
+        "p.click",
+        0
+      ],
+      [
+        "p.vt.start",
+        1.100000023841858
+      ],
+      [
+        "p.update.begin",
+        13.400000005960464
+      ],
+      [
+        "trial.publish",
+        13.400000005960464
+      ],
+      [
+        "p.url",
+        25.900000005960464
+      ],
+      [
+        "p.route",
+        30.200000017881393
+      ],
+      [
+        "p.update.end",
+        33.60000002384186
+      ],
+      [
+        "p.ready",
+        89.5
+      ]
+    ],
+    "reached": "/"
+  }
+]

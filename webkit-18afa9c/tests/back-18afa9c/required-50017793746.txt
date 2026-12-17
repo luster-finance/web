@@ -1,0 +1,32 @@
+check	Verify built Worker routes	2026-12-17T09:38:49.2677268Z   1) [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it 
+check	Verify built Worker routes	2026-12-17T09:38:49.2688644Z 
+check	Verify built Worker routes	2026-12-17T09:38:49.2689026Z     Error: expect(received).toMatchObject(expected)
+check	Verify built Worker routes	2026-12-17T09:38:49.2689376Z 
+check	Verify built Worker routes	2026-12-17T09:38:49.2689526Z     - Expected  - 2
+check	Verify built Worker routes	2026-12-17T09:38:49.2689874Z     + Received  + 2
+check	Verify built Worker routes	2026-12-17T09:38:49.2690102Z 
+check	Verify built Worker routes	2026-12-17T09:38:49.2690241Z       Object {
+check	Verify built Worker routes	2026-12-17T09:38:49.2690558Z         "current": Array [
+check	Verify built Worker routes	2026-12-17T09:38:49.2690898Z     -     "/market",
+check	Verify built Worker routes	2026-12-17T09:38:49.2691237Z     +     "/profile",
+check	Verify built Worker routes	2026-12-17T09:38:49.2691901Z         ],
+check	Verify built Worker routes	2026-12-17T09:38:49.2692193Z         "h1": Array [
+check	Verify built Worker routes	2026-12-17T09:38:49.2692517Z     -     "Market",
+check	Verify built Worker routes	2026-12-17T09:38:49.2692825Z     +     "Profile",
+check	Verify built Worker routes	2026-12-17T09:38:49.2693126Z         ],
+check	Verify built Worker routes	2026-12-17T09:38:49.2693414Z       }
+check	Verify built Worker routes	2026-12-17T09:38:49.2693572Z 
+check	Verify built Worker routes	2026-12-17T09:38:49.2693838Z       629 |   await expect(page).toHaveURL(/\/(market)?\?lang=en$/)
+check	Verify built Worker routes	2026-12-17T09:38:49.2694307Z       630 |   const { pathname } = new URL(page.url())
+check	Verify built Worker routes	2026-12-17T09:38:49.2694908Z     > 631 |   expect(await view(page)).toMatchObject({ current: [pathname], h1: [h1[pathname as MenuPath]] })
+check	Verify built Worker routes	2026-12-17T09:38:49.2695444Z           |                            ^
+check	Verify built Worker routes	2026-12-17T09:38:49.2695746Z       632 | })
+check	Verify built Worker routes	2026-12-17T09:38:49.2696012Z       633 |
+check	Verify built Worker routes	2026-12-17T09:38:49.2696502Z       634 | test("only an ordinary tap on the same menu link is recovered during snapshot capture", async ({
+check	Verify built Worker routes	2026-12-17T09:38:49.2697103Z         at /home/runner/work/web/web/e2e/navigation.spec.ts:631:28
+check	Verify built Worker routes	2026-12-17T09:38:49.2697389Z 
+check	Verify built Worker routes	2026-12-17T09:38:49.2710139Z   1 failed
+check	Verify built Worker routes	2026-12-17T09:38:49.2711000Z     [mobile-webkit] › e2e/navigation.spec.ts:606:1 › the last press wins while pages are loading, and history follows it 
+check	Verify built Worker routes	2026-12-17T09:38:49.2711738Z   6 skipped
+check	Verify built Worker routes	2026-12-17T09:38:49.2712055Z   137 passed (17.4m)
+check	Verify built Worker routes	2026-12-17T09:38:49.3356287Z ##[error]Process completed with exit code 1.

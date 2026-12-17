@@ -1,0 +1,2043 @@
+{
+  "events": [
+    {
+      "at": 1077,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 1
+    },
+    {
+      "at": 1931,
+      "kind": "click",
+      "detail": "<span data-copy=\"Market\">Market</span>",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 3
+    },
+    {
+      "at": 1933,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 3
+    },
+    {
+      "at": 2061,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 3
+    },
+    {
+      "at": 6055,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 4
+    },
+    {
+      "at": 6082,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/",
+        "/market",
+        "menu",
+        true,
+        null,
+        false,
+        550.484375,
+        33,
+        true,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 4
+    },
+    {
+      "at": 6083,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/",
+        "/market",
+        "menu",
+        true,
+        null,
+        false,
+        550.484375,
+        33,
+        true,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 4
+    },
+    {
+      "at": 6089,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        "/market",
+        "menu",
+        true,
+        null,
+        false,
+        550.484375,
+        33,
+        true,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 4
+    },
+    {
+      "at": 6107,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 4
+    },
+    {
+      "at": 6604,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 5
+    },
+    {
+      "at": 7084,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 6
+    },
+    {
+      "at": 8040,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 6
+    },
+    {
+      "at": 8255,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 7
+    },
+    {
+      "at": 8256,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 7
+    },
+    {
+      "at": 9175,
+      "kind": "click",
+      "detail": "<span data-copy=\"Gacha\">Gacha</span>",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 43
+    },
+    {
+      "at": 9176,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 43
+    },
+    {
+      "at": 9181,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 44
+    },
+    {
+      "at": 10809,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 44
+    },
+    {
+      "at": 10833,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 44
+    },
+    {
+      "at": 10834,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 44
+    },
+    {
+      "at": 10835,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 44
+    },
+    {
+      "at": 10835,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 44
+    },
+    {
+      "at": 11390,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 47
+    },
+    {
+      "at": 11840,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 48
+    },
+    {
+      "at": 12476,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 48
+    },
+    {
+      "at": 12714,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 49
+    },
+    {
+      "at": 12826,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 50
+    },
+    {
+      "at": 13528,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 50
+    },
+    {
+      "at": 14235,
+      "kind": "click",
+      "detail": "<span data-copy=\"Market\">Market</span>",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 93
+    },
+    {
+      "at": 14236,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 93
+    },
+    {
+      "at": 14249,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 94
+    },
+    {
+      "at": 16139,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 94
+    },
+    {
+      "at": 16153,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 94
+    },
+    {
+      "at": 16154,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 94
+    },
+    {
+      "at": 16163,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 94
+    },
+    {
+      "at": 16164,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 94
+    },
+    {
+      "at": 16417,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 96
+    },
+    {
+      "at": 17167,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 97
+    },
+    {
+      "at": 18060,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 97
+    },
+    {
+      "at": 18336,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 98
+    },
+    {
+      "at": 18336,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 98
+    },
+    {
+      "at": 19196,
+      "kind": "click",
+      "detail": "<span data-copy=\"Profile\">Profile</span>",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 133
+    },
+    {
+      "at": 19196,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 133
+    },
+    {
+      "at": 19210,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/profile"
+      ],
+      "frames": 134
+    },
+    {
+      "at": 21012,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/profile"
+      ],
+      "frames": 135
+    },
+    {
+      "at": 21024,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 135
+    },
+    {
+      "at": 21027,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 135
+    },
+    {
+      "at": 21029,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 135
+    },
+    {
+      "at": 21032,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign inCommonCoin name¥0,000CommonCoin name¥0,000CommonCoin name¥",
+        "/profile"
+      ],
+      "frames": 136
+    },
+    {
+      "at": 21173,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 138
+    },
+    {
+      "at": 21247,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 138
+    },
+    {
+      "at": 21868,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 139
+    },
+    {
+      "at": 21877,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 140
+    },
+    {
+      "at": 21942,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 141
+    },
+    {
+      "at": 22054,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 146
+    },
+    {
+      "at": 22553,
+      "kind": "click",
+      "detail": "<span data-copy=\"Market\">Market</span>",
+      "data": [
+        "/profile",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 174
+    },
+    {
+      "at": 22554,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/profile"
+      ],
+      "frames": 174
+    },
+    {
+      "at": 22561,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/market"
+      ],
+      "frames": 175
+    },
+    {
+      "at": 22584,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/profile",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        [],
+        "visible",
+        "Sign in to see your coinsSign in",
+        "/market"
+      ],
+      "frames": 175
+    },
+    {
+      "at": 22600,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 175
+    },
+    {
+      "at": 22601,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 175
+    },
+    {
+      "at": 22611,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 175
+    },
+    {
+      "at": 22867,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 179
+    },
+    {
+      "at": 23057,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 180
+    },
+    {
+      "at": 24029,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 180
+    },
+    {
+      "at": 24288,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 181
+    },
+    {
+      "at": 24289,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 181
+    },
+    {
+      "at": 25157,
+      "kind": "click",
+      "detail": "<span data-copy=\"Gacha\">Gacha</span>",
+      "data": [
+        "/market",
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 216
+    },
+    {
+      "at": 25158,
+      "kind": "startVT",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/market"
+      ],
+      "frames": 216
+    },
+    {
+      "at": 25192,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 217
+    },
+    {
+      "at": 27439,
+      "kind": "update",
+      "detail": "",
+      "data": [
+        "/market",
+        null,
+        "menu",
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 217
+    },
+    {
+      "at": 30576,
+      "kind": "luster-route",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 217
+    },
+    {
+      "at": 30660,
+      "kind": "post-update",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 217
+    },
+    {
+      "at": 30730,
+      "kind": "ready",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 217
+    },
+    {
+      "at": 30985,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "running"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 219
+    },
+    {
+      "at": 31722,
+      "kind": "animationstart",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 219
+    },
+    {
+      "at": 31722,
+      "kind": "animationend",
+      "detail": "menu-enter",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 219
+    },
+    {
+      "at": 31860,
+      "kind": "finished",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        "menu",
+        true,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [
+          [
+            "menu-enter",
+            "finished"
+          ]
+        ],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 220
+    },
+    {
+      "at": 31903,
+      "kind": "rAF",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 221
+    },
+    {
+      "at": 32883,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 221
+    },
+    {
+      "at": 33886,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 270
+    },
+    {
+      "at": 34890,
+      "kind": "timer",
+      "detail": "",
+      "data": [
+        "/",
+        null,
+        null,
+        false,
+        null,
+        true,
+        550.484375,
+        33,
+        null,
+        null,
+        [],
+        "visible",
+        null,
+        "/"
+      ],
+      "frames": 330
+    }
+  ],
+  "motion": {
+    "commits": 1,
+    "busy": false,
+    "fades": []
+  }
+}

@@ -1,0 +1,22 @@
+tap 0.0 ms
+startViewTransition 1.19 ms
+updateBegin 16.28 ms
+routerCommitted 33.04 ms
+updateReturn 35.12 ms
+ready 47.27 ms
+firstPseudoFrame 64.46 ms
+finished 909.78 ms
+tap updateBegin [('FunctionCall', 20.5), ('UpdateLayoutTree', 3.7), ('Layout', 1.1), ('Layerize', 0.7), ('PrePaint', 0.6), ('Paint', 0.5), ('RasterTask', 0.5)]
+updateBegin updateReturn []
+updateReturn ready [('UpdateLayoutTree', 4.7), ('Layout', 2.3), ('FunctionCall', 1.6), ('PrePaint', 1.6)]
+ready firstPseudoFrame [('UpdateLayoutTree', 1.6), ('FunctionCall', 0.6), ('Layout', 0.6), ('PrePaint', 0.1)]
+VT state Initial 1.2 ms wall, 0.01 ms task
+VT state CaptureTagDiscovery 12.11 ms wall, 0.01 ms task
+VT state CaptureRequestPending 12.11 ms wall, 0.02 ms task
+VT state CaptureCommitted 16.24 ms wall, 18.92 ms task
+VT state DOMCallbackRunning 35.16 ms wall, 0.0 ms task
+VT state DOMCallbackFinished 35.17 ms wall, 0.0 ms task
+VT state WaitingForCaptureRects 35.17 ms wall, 0.0 ms task
+VT state WaitingForCaptureRects 38.5 ms wall, 0.0 ms task
+VT state AnimateTagDiscovery 38.5 ms wall, 7.12 ms task
+VT state AnimateRequestPending 45.62 ms wall, 1.61 ms task

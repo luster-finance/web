@@ -1,0 +1,52 @@
+--- a/src/live-controls.tsx
++++ b/src/live-controls.tsx
+@@ -11,7 +11,7 @@
+ import type { Display } from "./i18n/server"
+ import { pageStarted, whenIdle } from "./idle"
+ import { trackCapturedMenuPress } from "./menu-capture-input"
+-import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
++import { menuPathOf, pressedMenu, pressMenu, useCurrentMenu } from "./menu-press"
+ import {
+   captureMenu,
+   chooseRouteMotion,
+@@ -32,7 +32,7 @@
+   children: ReactNode
+ }) {
+   const committed = asPagePath(usePathname() ?? "")
+-  const current = usePressedMenu() ?? committed
++  const current = useCurrentMenu(committed)
+   return (
+     <a
+       href={href}
+@@ -256,16 +256,19 @@
+       root.dataset.currency === display.currency &&
+       root.dataset.rates === rates &&
+       root.dataset.rateDate === (display.rateDate ?? undefined)
++    if (!same) {
+     root.lang = display.locale
+     root.dataset.currency = display.currency
+     root.dataset.rates = rates
+     if (display.rateDate) root.dataset.rateDate = display.rateDate
+     else delete root.dataset.rateDate
++    }
+     performance.mark("p.links.begin")
+     for (const link of document.querySelectorAll<HTMLAnchorElement>(
+       ".site-header a[data-locale-path]",
+     )) {
+       const next = new URL(link.href)
++      if (next.searchParams.get("lang") === (display.linkedLocale ? display.locale : null)) continue
+       if (display.linkedLocale) next.searchParams.set("lang", display.locale)
+       else next.searchParams.delete("lang")
+       link.href = next.href
+--- a/src/menu-press.ts
++++ b/src/menu-press.ts
+@@ -27,7 +27,8 @@
+     () => opening,
+     () => null,
+   )
+-export const usePressedMenu = () => useSyncExternalStore(subscribe, pressedMenu, () => null)
++export const useCurrentMenu = (committed: string | null) =>
++  useSyncExternalStore(subscribe, () => pressed ?? committed, () => committed)
+ 
+ /** Resolves when no press is pending. A page module that arrives while another page is on its way waits here,
+  * so it never binds to that page's opening screen; the commit aborts `signal` and it never runs. */

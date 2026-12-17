@@ -1,0 +1,47 @@
+diff --git a/e2e/route-motion.spec.ts b/e2e/route-motion.spec.ts
+index 36451d0..d51b7dc 100644
+--- a/e2e/route-motion.spec.ts
++++ b/e2e/route-motion.spec.ts
+@@ -679,16 +679,26 @@ test("a menu Back restores Gacha's scroll and fixed draw bar through the entry",
+   test.skip(!isMobile, "The fixed draw bar is visible on phones")
+   await open(page, "/?lang=en")
+   const bar = page.locator("#draw-bar")
+-  await page.evaluate(() => scrollTo(0, 900))
++  await page.evaluate(() => scrollTo(0, 8000))
+   await expect(bar).toBeVisible()
+   const before = await bar.boundingBox()
+   const scroll = await page.evaluate(() => scrollY)
++  expect(scroll).toBe(8000)
++  const firstCard = () =>
++    page.locator(".market .prizes .prize").evaluateAll((cards) => {
++      const header = document.querySelector(".site-header")!.getBoundingClientRect().bottom
++      const card = cards.find((card) => card.getBoundingClientRect().bottom > header)
++      return card && [card.getAttribute("data-serial"), card.getBoundingClientRect().top]
++    })
++  const card = await firstCard()
++  expect(card).toBeDefined()
+   const market = await record(page, () => press(page, "/market", isMobile), "click")
+   expectMenuEntry(market, "/market")
+   const back = await record(page, () => page.goBack())
+   expectMenuEntry(back, "/")
+   await expect(bar).toBeVisible()
+   expect(await page.evaluate(() => scrollY)).toBe(scroll)
++  expect(await firstCard()).toEqual(card)
+   expect(await bar.boundingBox()).toEqual(before)
+   const boxes = back.frames.filter((frame) => frame.heads[0] === h1["/"] && frame.drawBar.length)
+   expect(boxes.length).toBeGreaterThan(0)
+diff --git a/src/style.css b/src/style.css
+index 370f375..2150637 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -664,6 +664,10 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
+   .coin-filters .chip {padding:0 12px}
+ }
+ @media(max-width:639px){
++  /* Keep the full list in flow while the browser captures only nearby cards.
++     Each card spans half the available width less half the 10px grid gap. */
++  :is(.market,.market-catalog) .prizes > li {content-visibility:auto;contain-intrinsic-block-size:auto calc(50vw - var(--margin) + 85px)}
++  .market-catalog .prizes > li {contain-intrinsic-block-size:auto calc(50vw - var(--margin) + 104.8px)}
+   #app {--tab-bar:calc(56px + env(safe-area-inset-bottom));padding-bottom:var(--tab-bar)}
+   #app:has(#draw-bar) {padding-bottom:calc(72px + var(--tab-bar))}
+   .draw-bar:not([hidden]) {bottom:var(--tab-bar);min-height:72px;padding-bottom:8px}

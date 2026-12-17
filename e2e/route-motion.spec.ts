@@ -513,11 +513,31 @@ test.describe("menu presses", () => {
         await press(page, to, isMobile)
         await page.waitForTimeout(60)
       }
+      const body = page.locator("#content:not([data-pending])")
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(body.getByRole("heading", { level: 1 })).toHaveText(h1["/"])
+      await body.evaluate(async (content) => {
+        await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+        // Let the recorder sample the committed page after the final fade finishes or is canceled.
+        await new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        )
+      })
     })
     await expect(page).toHaveURL("/?lang=en")
+    await expect(page.locator("#main-navigation a[aria-current]")).toHaveAttribute(
+      "data-locale-path",
+      "/",
+    )
     expect(result.transitions).toBe(0)
     for (const frame of result.frames) expect(frame.heads).toHaveLength(1)
-    expect(result.frames.at(-1)).toMatchObject({ heads: [h1["/"]], opacity: 1 })
+    expect(result.frames.at(-1)).toMatchObject({
+      heads: [h1["/"]],
+      opening: false,
+      fadeTime: null,
+      opacity: 1,
+      filter: "none",
+    })
   })
 })
 

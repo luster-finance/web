@@ -237,12 +237,13 @@ test("before the warm-up, Market's chips look as they do once the page settles",
 const watchProfile = (page: Page) =>
   page.evaluate(() => {
     const frames: string[] = []
-    Object.assign(window, { profileFrames: frames })
+    let sampling = true
+    Object.assign(window, { profileFrames: frames, stopProfile: () => (sampling = false) })
     document.addEventListener(
       "click",
       () => {
-        const start = performance.now()
         const tick = () => {
+          if (!sampling) return
           const shown = (selector: string) =>
             [...document.querySelectorAll(selector)].filter((node) => node.checkVisibility())
           const coins = shown("#content #p-coins")
@@ -254,7 +255,7 @@ const watchProfile = (page: Page) =>
           // The old Gacha body remains on screen while the browser captures it.
           if (!shown("#content .market h1").length)
             frames.push(`${wallet} / ${skeleton ? "skeleton" : text}`)
-          if (performance.now() - start < 2500) requestAnimationFrame(tick)
+          requestAnimationFrame(tick)
         }
         requestAnimationFrame(tick)
       },
@@ -263,6 +264,17 @@ const watchProfile = (page: Page) =>
   })
 const profileFrames = (page: Page) =>
   page.evaluate(() => (window as unknown as { profileFrames: string[] }).profileFrames)
+
+// Include the first paint after the test observes the settled wallet and coins.
+const finishProfile = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+    const recorder = window as unknown as { stopProfile(): void; profileFrames: string[] }
+    recorder.stopProfile()
+    return recorder.profileFrames
+  })
 
 test("before the warm-up, a signed-out Profile shows its sign-in notes from the first frame", async ({
   page,
@@ -282,8 +294,7 @@ test("before the warm-up, a signed-out Profile shows its sign-in notes from the 
   await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
   await expect(page.locator("#p-coins button")).not.toHaveAttribute("aria-disabled")
   expect(await looks(page, "#content #p-wallet, #content #p-coins")).toEqual(opening)
-  await page.waitForTimeout(2600)
-  const frames = await profileFrames(page)
+  const frames = await finishProfile(page)
   expect([...new Set(frames)]).toEqual(["Not signed in / Sign in to see your coins\n\nSign in"])
 })
 
@@ -328,7 +339,7 @@ test("before the warm-up, a signed-in Profile keeps card-shaped placeholders and
   owned.resolve()
   await expect(page.locator("#p-coins button.prize")).toHaveCount(1)
   expect(await box("#p-coins li")).toEqual(placeholder)
-  expect((await profileFrames(page)).join()).not.toContain("Sign in")
+  expect((await finishProfile(page)).join()).not.toContain("Sign in")
 })
 
 test("before the warm-up, Profile does not claim signed out while the session is unknown", async ({
@@ -354,8 +365,9 @@ test("before the warm-up, Profile does not claim signed out while the session is
   expect((await profileFrames(page)).join()).not.toContain("Sign in")
   release()
   await expect(page).toHaveURL("/profile?lang=en")
-  await page.waitForTimeout(500)
-  expect((await profileFrames(page)).join()).not.toContain("Sign in")
+  await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+  await expect(page.locator("#p-coins li .prize .prize-img").first()).toBeVisible()
+  expect((await finishProfile(page)).join()).not.toContain("Sign in")
 })
 
 test("pages answer from memory after the warm-up, in the current language", async ({

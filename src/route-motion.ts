@@ -147,7 +147,9 @@ export function stopRouteMotion() {
   const now = performance.now()
   interrupted = !!active || fading !== null || now - stillAt < 200
   if (interrupted) stillAt = now
-  if (fading) document.getElementById("content")?.removeAttribute("data-route-enter")
+  // An ended detail fade still has its CSS name. Uncovering that rule after
+  // WebKit's live menu animation would start the detail fade a second time.
+  document.getElementById("content")?.removeAttribute("data-route-enter")
   fading = null
   capture = undefined
   if (active) {

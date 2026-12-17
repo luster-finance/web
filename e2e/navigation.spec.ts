@@ -311,7 +311,10 @@ test("before the warm-up, Profile does not claim signed out while the session is
   const sdk = "/" + manifest["src/privy-provider.ts"]!.file
   await page.route("**" + sdk, () => {})
   const release = await holdPayloads(page)
-  await page.goto("/?lang=en")
+  // The held SDK keeps the load event from firing. The shell marks the session as unknown when it mounts, just
+  // before it takes over the menu's clicks.
+  await page.goto("/?lang=en", { waitUntil: "domcontentloaded" })
+  await expect(page.locator("html")).toHaveAttribute("data-session", "unknown")
   await expect(page.locator(".account .sk-pill")).toBeVisible()
   await watchProfile(page)
   await press(page, "/profile", isMobile)

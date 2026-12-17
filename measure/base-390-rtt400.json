@@ -1,0 +1,2702 @@
+{
+ "origin": "http://127.0.0.1:5179",
+ "width": 390,
+ "rounds": 30,
+ "fresh": 10,
+ "at": "2026-12-16T22:14:11.447Z",
+ "unit": "ms after click, p50/p95",
+ "summary": [
+  {
+   "condition": "RTT 400, CPU 4x",
+   "visit": "first",
+   "to": "/market",
+   "n": 10,
+   "rsc": 0,
+   "selected": "35/36",
+   "viewport": "35/36",
+   "presented": "40/48",
+   "bodyFirst": "109/112",
+   "bodyHalf": "109/112",
+   "bodyFull": "109/112",
+   "data": "521/525",
+   "rscStart": "—",
+   "rscTtfb": "—",
+   "rscEnd": "—",
+   "transitionStart": "—",
+   "transitionCaptured": "—",
+   "commit": "61/63",
+   "transitionReady": "—",
+   "transitionFinished": "—"
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "visit": "first",
+   "to": "/profile",
+   "n": 10,
+   "rsc": 0,
+   "selected": "14/17",
+   "viewport": "14/17",
+   "presented": "16/16",
+   "bodyFirst": "29/38",
+   "bodyHalf": "29/38",
+   "bodyFull": "29/38",
+   "data": "459/470",
+   "rscStart": "—",
+   "rscTtfb": "—",
+   "rscEnd": "—",
+   "transitionStart": "—",
+   "transitionCaptured": "—",
+   "commit": "20/25",
+   "transitionReady": "—",
+   "transitionFinished": "—"
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "visit": "repeat",
+   "to": "/market",
+   "n": 30,
+   "rsc": 0,
+   "selected": "15/20",
+   "viewport": "15/20",
+   "presented": "16/32",
+   "bodyFirst": "65/91",
+   "bodyHalf": "65/91",
+   "bodyFull": "65/91",
+   "data": "119/162",
+   "rscStart": "—",
+   "rscTtfb": "—",
+   "rscEnd": "—",
+   "transitionStart": "—",
+   "transitionCaptured": "—",
+   "commit": "29/37",
+   "transitionReady": "—",
+   "transitionFinished": "—"
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "visit": "repeat",
+   "to": "/profile",
+   "n": 30,
+   "rsc": 0,
+   "selected": "12/21",
+   "viewport": "12/21",
+   "presented": "16/24",
+   "bodyFirst": "29/37",
+   "bodyHalf": "29/37",
+   "bodyFull": "29/37",
+   "data": "45/58",
+   "rscStart": "—",
+   "rscTtfb": "—",
+   "rscEnd": "—",
+   "transitionStart": "—",
+   "transitionCaptured": "—",
+   "commit": "18/26",
+   "transitionReady": "—",
+   "transitionFinished": "—"
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "visit": "repeat",
+   "to": "/",
+   "n": 30,
+   "rsc": 0,
+   "selected": "17/21",
+   "viewport": "17/21",
+   "presented": "16/24",
+   "bodyFirst": "69/89",
+   "bodyHalf": "69/89",
+   "bodyFull": "69/89",
+   "data": "103/139",
+   "rscStart": "—",
+   "rscTtfb": "—",
+   "rscEnd": "—",
+   "transitionStart": "—",
+   "transitionCaptured": "—",
+   "commit": "29/35",
+   "transitionReady": "—",
+   "transitionFinished": "—"
+  }
+ ],
+ "rows": [
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 35.19999998807907,
+    "viewport": 35.19999998807907,
+    "commit": 61.29999998211861,
+    "bodyFirst": 110.69999998807907,
+    "bodyHalf": 110.69999998807907,
+    "bodyFull": 110.69999998807907,
+    "presented": 40,
+    "data": 516.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.699999988079071,
+    "viewport": 12.699999988079071,
+    "commit": 20.19999998807907,
+    "bodyFirst": 38.29999998211861,
+    "bodyHalf": 38.29999998211861,
+    "bodyFull": 38.29999998211861,
+    "presented": 16,
+    "data": 448.39999997615814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 35,
+    "viewport": 35,
+    "commit": 60.30000001192093,
+    "bodyFirst": 106.09999999403954,
+    "bodyHalf": 106.09999999403954,
+    "bodyFull": 106.09999999403954,
+    "presented": 40,
+    "data": 521.5999999940395
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.5,
+    "viewport": 13.5,
+    "commit": 20.200000017881393,
+    "bodyFirst": 28.80000001192093,
+    "bodyHalf": 28.80000001192093,
+    "bodyFull": 28.80000001192093,
+    "presented": 16,
+    "data": 457.30000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 35.400000005960464,
+    "viewport": 35.400000005960464,
+    "commit": 61.099999994039536,
+    "bodyFirst": 108.80000001192093,
+    "bodyHalf": 108.80000001192093,
+    "bodyFull": 108.80000001192093,
+    "presented": 48,
+    "data": 524.9000000059605
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.300000011920929,
+    "viewport": 13.300000011920929,
+    "commit": 20.099999994039536,
+    "bodyFirst": 27.69999998807907,
+    "bodyHalf": 27.69999998807907,
+    "bodyFull": 27.69999998807907,
+    "presented": 16,
+    "data": 462.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 36.19999998807907,
+    "viewport": 36.19999998807907,
+    "commit": 62.69999998807907,
+    "presented": 32,
+    "bodyFirst": 99.19999998807907,
+    "bodyHalf": 99.19999998807907,
+    "bodyFull": 99.19999998807907,
+    "data": 520
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.5,
+    "viewport": 13.5,
+    "commit": 20.099999994039536,
+    "bodyFirst": 27.69999998807907,
+    "bodyHalf": 27.69999998807907,
+    "bodyFull": 27.69999998807907,
+    "presented": 16,
+    "data": 453.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 34.20000001788139,
+    "viewport": 34.20000001788139,
+    "commit": 59.400000005960464,
+    "bodyFirst": 106.90000000596046,
+    "bodyHalf": 106.90000000596046,
+    "bodyFull": 106.90000000596046,
+    "presented": 40,
+    "data": 513
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.200000017881393,
+    "viewport": 14.200000017881393,
+    "commit": 21.700000017881393,
+    "bodyFirst": 29.700000017881393,
+    "bodyHalf": 29.700000017881393,
+    "bodyFull": 29.700000017881393,
+    "presented": 16,
+    "data": 469.59999999403954
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 35.5,
+    "viewport": 35.5,
+    "commit": 61.5,
+    "bodyFirst": 112,
+    "bodyHalf": 112,
+    "bodyFull": 112,
+    "presented": 48,
+    "data": 520.8999999761581
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14,
+    "viewport": 14,
+    "commit": 20.799999982118607,
+    "bodyFirst": 28.400000005960464,
+    "bodyHalf": 28.400000005960464,
+    "bodyFull": 28.400000005960464,
+    "presented": 16,
+    "data": 458
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 34.5,
+    "viewport": 34.5,
+    "commit": 61.599999994039536,
+    "bodyFirst": 110,
+    "bodyHalf": 110,
+    "bodyFull": 110,
+    "presented": 48,
+    "data": 522.8999999761581
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.900000005960464,
+    "viewport": 13.900000005960464,
+    "commit": 20.200000017881393,
+    "bodyFirst": 29.200000017881393,
+    "bodyHalf": 29.200000017881393,
+    "bodyFull": 29.200000017881393,
+    "presented": 16,
+    "data": 461.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 34.60000002384186,
+    "viewport": 34.60000002384186,
+    "commit": 61.20000001788139,
+    "bodyFirst": 110.2000000178814,
+    "bodyHalf": 110.2000000178814,
+    "bodyFull": 110.2000000178814,
+    "presented": 40,
+    "data": 522
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.400000005960464,
+    "viewport": 14.400000005960464,
+    "commit": 20.80000001192093,
+    "bodyFirst": 29.400000005960464,
+    "bodyHalf": 29.400000005960464,
+    "bodyFull": 29.400000005960464,
+    "presented": 16,
+    "data": 460.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 34.400000005960464,
+    "viewport": 34.400000005960464,
+    "commit": 60.79999998211861,
+    "bodyFirst": 110,
+    "bodyHalf": 110,
+    "bodyFull": 110,
+    "presented": 40,
+    "data": 519.9000000059605
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.5,
+    "viewport": 16.5,
+    "commit": 25.099999994039536,
+    "bodyFirst": 34.19999998807907,
+    "bodyHalf": 34.19999998807907,
+    "bodyFull": 34.19999998807907,
+    "presented": 16,
+    "data": 461.7999999821186
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 33.900000005960464,
+    "viewport": 33.900000005960464,
+    "commit": 60.20000001788139,
+    "bodyFirst": 108.60000002384186,
+    "bodyHalf": 108.60000002384186,
+    "bodyFull": 108.60000002384186,
+    "presented": 48,
+    "data": 521.1000000238419
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "first",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.299999982118607,
+    "viewport": 13.299999982118607,
+    "commit": 19.900000005960464,
+    "bodyFirst": 29.400000005960464,
+    "bodyHalf": 29.400000005960464,
+    "bodyFull": 29.400000005960464,
+    "presented": 16,
+    "data": 458.7999999821186
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.30000001192093,
+    "viewport": 16.30000001192093,
+    "commit": 30.700000017881393,
+    "bodyFirst": 63.599999994039536,
+    "bodyHalf": 63.599999994039536,
+    "bodyFull": 63.599999994039536,
+    "presented": 16,
+    "data": 119.59999999403954
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11.900000005960464,
+    "viewport": 11.900000005960464,
+    "commit": 18.099999994039536,
+    "bodyFirst": 28.200000017881393,
+    "bodyHalf": 28.200000017881393,
+    "bodyFull": 28.200000017881393,
+    "presented": 16,
+    "data": 40.599999994039536
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18,
+    "viewport": 18,
+    "commit": 32,
+    "bodyFirst": 73.5,
+    "bodyHalf": 73.5,
+    "bodyFull": 73.5,
+    "presented": 16,
+    "data": 104.60000002384186
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 92.2000000178814,
+     "ttfb": 492.7000000178814,
+     "end": 497,
+     "server": []
+    },
+    {
+     "path": "/api/v3/inventory",
+     "start": 92.30000001192093,
+     "ttfb": 492.90000000596046,
+     "end": 497.10000002384186,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15.199999988079071,
+    "viewport": 15.199999988079071,
+    "commit": 30.400000005960464,
+    "bodyFirst": 64.59999999403954,
+    "bodyHalf": 64.59999999403954,
+    "bodyFull": 64.59999999403954,
+    "presented": 16,
+    "data": 118.69999998807907
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11.199999988079071,
+    "viewport": 11.199999988079071,
+    "commit": 17.5,
+    "bodyFirst": 23.799999982118607,
+    "bodyHalf": 23.799999982118607,
+    "bodyFull": 23.799999982118607,
+    "data": 41.099999994039536
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18.400000005960464,
+    "viewport": 18.400000005960464,
+    "commit": 31.900000005960464,
+    "bodyFirst": 75.2000000178814,
+    "bodyHalf": 75.2000000178814,
+    "bodyFull": 75.2000000178814,
+    "presented": 16,
+    "data": 99.40000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 17.200000017881393,
+    "viewport": 17.200000017881393,
+    "commit": 31.099999994039536,
+    "bodyFirst": 67,
+    "bodyHalf": 67,
+    "bodyFull": 67,
+    "presented": 16,
+    "data": 119.2000000178814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.799999982118607,
+    "viewport": 10.799999982118607,
+    "commit": 16.099999994039536,
+    "bodyFirst": 22.899999976158142,
+    "bodyHalf": 22.899999976158142,
+    "bodyFull": 22.899999976158142,
+    "data": 42.39999997615814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.599999994039536,
+    "viewport": 16.599999994039536,
+    "commit": 30,
+    "presented": 16,
+    "bodyFirst": 71.80000001192093,
+    "bodyHalf": 71.80000001192093,
+    "bodyFull": 71.80000001192093,
+    "data": 95.19999998807907
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.400000005960464,
+    "viewport": 14.400000005960464,
+    "commit": 27.19999998807907,
+    "bodyFirst": 61.19999998807907,
+    "bodyHalf": 61.19999998807907,
+    "bodyFull": 61.19999998807907,
+    "presented": 16,
+    "data": 113.19999998807907
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 80.5,
+     "ttfb": 481.09999999403954,
+     "end": 486.69999998807907,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.799999982118607,
+    "viewport": 10.799999982118607,
+    "commit": 15.399999976158142,
+    "bodyFirst": 23.69999998807907,
+    "bodyHalf": 23.69999998807907,
+    "bodyFull": 23.69999998807907,
+    "data": 35.099999994039536
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.399999976158142,
+    "viewport": 16.399999976158142,
+    "commit": 29.69999998807907,
+    "bodyFirst": 71.09999999403954,
+    "bodyHalf": 71.09999999403954,
+    "bodyFull": 71.09999999403954,
+    "presented": 16,
+    "data": 116
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 100.19999998807907,
+     "ttfb": 500.39999997615814,
+     "end": 507.7999999821186,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18.399999976158142,
+    "viewport": 18.399999976158142,
+    "commit": 32.599999994039536,
+    "bodyFirst": 69.09999999403954,
+    "bodyHalf": 69.09999999403954,
+    "bodyFull": 69.09999999403954,
+    "presented": 16,
+    "data": 121.89999997615814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 17.80000001192093,
+    "viewport": 17.80000001192093,
+    "commit": 24,
+    "bodyFirst": 33.599999994039536,
+    "bodyHalf": 33.599999994039536,
+    "bodyFull": 33.599999994039536,
+    "presented": 16,
+    "data": 54.900000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18,
+    "viewport": 18,
+    "commit": 30.30000001192093,
+    "bodyFirst": 75.2000000178814,
+    "bodyHalf": 75.2000000178814,
+    "bodyFull": 75.2000000178814,
+    "presented": 16,
+    "data": 97.40000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.5,
+    "viewport": 14.5,
+    "commit": 30.299999982118607,
+    "bodyFirst": 91.59999999403954,
+    "bodyHalf": 91.59999999403954,
+    "bodyFull": 91.59999999403954,
+    "presented": 16,
+    "data": 123
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.900000005960464,
+    "viewport": 14.900000005960464,
+    "commit": 21.599999994039536,
+    "bodyFirst": 28.80000001192093,
+    "bodyHalf": 28.80000001192093,
+    "bodyFull": 28.80000001192093,
+    "presented": 16,
+    "data": 61.69999998807907
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.900000005960464,
+    "viewport": 16.900000005960464,
+    "commit": 29.5,
+    "bodyFirst": 71.10000002384186,
+    "bodyHalf": 71.10000002384186,
+    "bodyFull": 71.10000002384186,
+    "presented": 16,
+    "data": 101.10000002384186
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 93,
+     "ttfb": 493.60000002384186,
+     "end": 502.2000000178814,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15.100000023841858,
+    "viewport": 15.100000023841858,
+    "commit": 27.200000017881393,
+    "bodyFirst": 66.80000001192093,
+    "bodyHalf": 66.80000001192093,
+    "bodyFull": 66.80000001192093,
+    "data": 96.7000000178814,
+    "presented": 40
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.400000005960464,
+    "viewport": 12.400000005960464,
+    "commit": 18.599999994039536,
+    "bodyFirst": 36.5,
+    "bodyHalf": 36.5,
+    "bodyFull": 36.5,
+    "presented": 16,
+    "data": 48.900000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.5,
+    "viewport": 16.5,
+    "commit": 28.099999994039536,
+    "bodyFirst": 65.40000000596046,
+    "bodyHalf": 65.40000000596046,
+    "bodyFull": 65.40000000596046,
+    "presented": 16,
+    "data": 102.30000001192093
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 88.90000000596046,
+     "ttfb": 489.09999999403954,
+     "end": 495,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.5,
+    "viewport": 13.5,
+    "commit": 26.200000017881393,
+    "bodyFirst": 65.30000001192093,
+    "bodyHalf": 65.30000001192093,
+    "bodyFull": 65.30000001192093,
+    "presented": 32,
+    "data": 91.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.400000005960464,
+    "viewport": 10.400000005960464,
+    "commit": 16,
+    "bodyFirst": 20.200000017881393,
+    "bodyHalf": 20.200000017881393,
+    "bodyFull": 20.200000017881393,
+    "data": 48.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.299999982118607,
+    "viewport": 16.299999982118607,
+    "presented": 16,
+    "commit": 28.5,
+    "bodyFirst": 69.7999999821186,
+    "bodyHalf": 70.69999998807907,
+    "bodyFull": 70.69999998807907,
+    "data": 93.19999998807907
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15,
+    "viewport": 15,
+    "commit": 28.200000017881393,
+    "bodyFirst": 60.70000001788139,
+    "bodyHalf": 60.70000001788139,
+    "bodyFull": 60.70000001788139,
+    "presented": 16,
+    "data": 116.30000001192093
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 80.10000002384186,
+     "ttfb": 480.40000000596046,
+     "end": 481.30000001192093,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.700000017881393,
+    "viewport": 10.700000017881393,
+    "commit": 16.400000005960464,
+    "bodyFirst": 21.200000017881393,
+    "bodyHalf": 21.200000017881393,
+    "bodyFull": 21.200000017881393,
+    "data": 58.20000001788139
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.599999994039536,
+    "viewport": 16.599999994039536,
+    "commit": 28.599999994039536,
+    "bodyFirst": 66.5,
+    "bodyHalf": 66.5,
+    "bodyFull": 66.5,
+    "presented": 16,
+    "data": 108.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.900000005960464,
+    "viewport": 13.900000005960464,
+    "commit": 27.400000005960464,
+    "bodyFirst": 59.5,
+    "bodyHalf": 59.5,
+    "bodyFull": 59.5,
+    "presented": 16,
+    "data": 116.7000000178814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.700000017881393,
+    "viewport": 12.700000017881393,
+    "commit": 17.80000001192093,
+    "bodyFirst": 26.599999994039536,
+    "bodyHalf": 26.599999994039536,
+    "bodyFull": 26.599999994039536,
+    "presented": 16,
+    "data": 48.099999994039536
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18.799999982118607,
+    "viewport": 18.799999982118607,
+    "commit": 34.19999998807907,
+    "bodyFirst": 82.2999999821186,
+    "bodyHalf": 82.2999999821186,
+    "bodyFull": 82.2999999821186,
+    "presented": 16,
+    "data": 116
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 98.69999998807907,
+     "ttfb": 499.2999999821186,
+     "end": 508.7999999821186,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 17.100000023841858,
+    "viewport": 17.100000023841858,
+    "commit": 31.5,
+    "bodyFirst": 89.2000000178814,
+    "bodyHalf": 89.2000000178814,
+    "bodyFull": 89.2000000178814,
+    "presented": 24,
+    "data": 162.40000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.300000011920929,
+    "viewport": 12.300000011920929,
+    "commit": 18.400000005960464,
+    "bodyFirst": 31.200000017881393,
+    "bodyHalf": 31.200000017881393,
+    "bodyFull": 31.200000017881393,
+    "presented": 16,
+    "data": 44.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.30000001192093,
+    "viewport": 16.30000001192093,
+    "commit": 28.5,
+    "bodyFirst": 69.2000000178814,
+    "bodyHalf": 69.2000000178814,
+    "bodyFull": 69.2000000178814,
+    "presented": 16,
+    "data": 114.59999999403954
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 106,
+     "ttfb": 506.40000000596046,
+     "end": 514.5,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.200000017881393,
+    "viewport": 14.200000017881393,
+    "commit": 27.400000005960464,
+    "bodyFirst": 60.900000005960464,
+    "bodyHalf": 60.900000005960464,
+    "bodyFull": 60.900000005960464,
+    "presented": 16,
+    "data": 114.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11.599999994039536,
+    "viewport": 11.599999994039536,
+    "commit": 17,
+    "bodyFirst": 26.899999976158142,
+    "bodyHalf": 26.899999976158142,
+    "bodyFull": 26.899999976158142,
+    "data": 40.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.099999994039536,
+    "viewport": 16.099999994039536,
+    "commit": 27.900000005960464,
+    "bodyFirst": 67,
+    "bodyHalf": 67,
+    "bodyFull": 67,
+    "presented": 16,
+    "data": 104
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 17.69999998807907,
+    "viewport": 17.69999998807907,
+    "commit": 29.69999998807907,
+    "bodyFirst": 62.30000001192093,
+    "bodyHalf": 62.30000001192093,
+    "bodyFull": 62.30000001192093,
+    "presented": 16,
+    "data": 121.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.5,
+    "viewport": 10.5,
+    "commit": 16.69999998807907,
+    "bodyFirst": 29.599999994039536,
+    "bodyHalf": 29.599999994039536,
+    "bodyFull": 29.599999994039536,
+    "data": 38.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15.799999982118607,
+    "viewport": 15.799999982118607,
+    "commit": 28.5,
+    "bodyFirst": 68.7999999821186,
+    "bodyHalf": 68.7999999821186,
+    "bodyFull": 68.7999999821186,
+    "presented": 16,
+    "data": 111.69999998807907
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 92.59999999403954,
+     "ttfb": 493.19999998807907,
+     "end": 502.89999997615814,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.900000005960464,
+    "viewport": 14.900000005960464,
+    "commit": 29,
+    "bodyFirst": 70.5,
+    "bodyHalf": 70.5,
+    "bodyFull": 70.5,
+    "presented": 16,
+    "data": 120.40000000596046
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 86.09999999403954,
+     "ttfb": 486.40000000596046,
+     "end": 496.09999999403954,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11.700000017881393,
+    "viewport": 11.700000017881393,
+    "commit": 17.099999994039536,
+    "bodyFirst": 34.30000001192093,
+    "bodyHalf": 34.30000001192093,
+    "bodyFull": 34.30000001192093,
+    "data": 45.30000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.700000017881393,
+    "viewport": 16.700000017881393,
+    "commit": 27.700000017881393,
+    "bodyFirst": 66.59999999403954,
+    "bodyHalf": 66.59999999403954,
+    "bodyFull": 66.59999999403954,
+    "presented": 16,
+    "data": 110.40000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15.300000011920929,
+    "viewport": 15.300000011920929,
+    "commit": 28.600000023841858,
+    "bodyFirst": 60.20000001788139,
+    "bodyHalf": 60.20000001788139,
+    "bodyFull": 60.20000001788139,
+    "presented": 16,
+    "data": 113.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.800000011920929,
+    "viewport": 14.800000011920929,
+    "commit": 20.700000017881393,
+    "bodyFirst": 30.599999994039536,
+    "bodyHalf": 30.599999994039536,
+    "bodyFull": 30.599999994039536,
+    "presented": 16,
+    "data": 44.20000001788139
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16,
+    "viewport": 16,
+    "commit": 28.599999994039536,
+    "bodyFirst": 66.7000000178814,
+    "bodyHalf": 66.7000000178814,
+    "bodyFull": 66.7000000178814,
+    "presented": 16,
+    "data": 104.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.199999988079071,
+    "viewport": 14.199999988079071,
+    "commit": 27.099999994039536,
+    "bodyFirst": 63.29999998211861,
+    "bodyHalf": 63.29999998211861,
+    "bodyFull": 63.29999998211861,
+    "data": 91.69999998807907,
+    "presented": 32
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 21,
+    "viewport": 21,
+    "commit": 26.200000017881393,
+    "bodyFirst": 38.099999994039536,
+    "bodyHalf": 38.099999994039536,
+    "bodyFull": 38.099999994039536,
+    "presented": 24,
+    "data": 51.900000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.5,
+    "viewport": 16.5,
+    "commit": 27.799999982118607,
+    "bodyFirst": 66.5,
+    "bodyHalf": 66.5,
+    "bodyFull": 66.5,
+    "presented": 16,
+    "data": 97.5
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 88.59999999403954,
+     "ttfb": 489.09999999403954,
+     "end": 496.5,
+     "server": []
+    },
+    {
+     "path": "/api/v3/inventory",
+     "start": 88.59999999403954,
+     "ttfb": 489.09999999403954,
+     "end": 496.40000000596046,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15.400000005960464,
+    "viewport": 15.400000005960464,
+    "commit": 36.69999998807907,
+    "bodyFirst": 83.90000000596046,
+    "bodyHalf": 83.90000000596046,
+    "bodyFull": 83.90000000596046,
+    "presented": 32,
+    "data": 145.40000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.799999982118607,
+    "viewport": 12.799999982118607,
+    "commit": 17.900000005960464,
+    "bodyFirst": 25.299999982118607,
+    "bodyHalf": 25.299999982118607,
+    "bodyFull": 25.299999982118607,
+    "presented": 16,
+    "data": 40.400000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.5,
+    "viewport": 16.5,
+    "commit": 27.599999994039536,
+    "bodyFirst": 66.80000001192093,
+    "bodyHalf": 66.80000001192093,
+    "bodyFull": 66.80000001192093,
+    "presented": 16,
+    "data": 101
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.80000001192093,
+    "viewport": 16.80000001192093,
+    "commit": 29.700000017881393,
+    "bodyFirst": 64.40000000596046,
+    "bodyHalf": 64.40000000596046,
+    "bodyFull": 64.40000000596046,
+    "presented": 32,
+    "data": 124.2000000178814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.200000017881393,
+    "viewport": 12.200000017881393,
+    "commit": 18.099999994039536,
+    "bodyFirst": 28.599999994039536,
+    "bodyHalf": 28.599999994039536,
+    "bodyFull": 28.599999994039536,
+    "data": 39.70000001788139
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16,
+    "viewport": 16,
+    "commit": 27.900000005960464,
+    "bodyFirst": 68.19999998807907,
+    "bodyHalf": 68.19999998807907,
+    "bodyFull": 68.19999998807907,
+    "presented": 16,
+    "data": 99.09999999403954
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18,
+    "viewport": 18,
+    "commit": 32.099999994039536,
+    "bodyFirst": 65.69999998807907,
+    "bodyHalf": 65.69999998807907,
+    "bodyFull": 65.69999998807907,
+    "presented": 16,
+    "data": 121.19999998807907
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 83.19999998807907,
+     "ttfb": 483.69999998807907,
+     "end": 493.5,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.800000011920929,
+    "viewport": 10.800000011920929,
+    "commit": 16.30000001192093,
+    "bodyFirst": 21.200000017881393,
+    "bodyHalf": 21.200000017881393,
+    "bodyFull": 21.200000017881393,
+    "data": 55.10000002384186
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.5,
+    "viewport": 16.5,
+    "commit": 28.599999994039536,
+    "presented": 16,
+    "bodyFirst": 80.5,
+    "bodyHalf": 80.5,
+    "bodyFull": 80.5,
+    "data": 103.7999999821186
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 91.2999999821186,
+     "ttfb": 491.5,
+     "end": 500.59999999403954,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 19.899999976158142,
+    "viewport": 19.899999976158142,
+    "commit": 32.599999994039536,
+    "bodyFirst": 64.59999999403954,
+    "bodyHalf": 64.59999999403954,
+    "bodyFull": 64.59999999403954,
+    "presented": 24,
+    "data": 120.89999997615814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11.300000011920929,
+    "viewport": 11.300000011920929,
+    "commit": 16.599999994039536,
+    "bodyFirst": 32.70000001788139,
+    "bodyHalf": 32.70000001788139,
+    "bodyFull": 32.70000001788139,
+    "data": 43.099999994039536
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.900000005960464,
+    "viewport": 16.900000005960464,
+    "commit": 28.5,
+    "bodyFirst": 66.80000001192093,
+    "bodyHalf": 66.80000001192093,
+    "bodyFull": 66.80000001192093,
+    "presented": 16,
+    "data": 125
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.600000023841858,
+    "viewport": 14.600000023841858,
+    "commit": 27.700000017881393,
+    "bodyFirst": 66.5,
+    "bodyHalf": 66.5,
+    "bodyFull": 66.5,
+    "presented": 16,
+    "data": 93
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11.200000017881393,
+    "viewport": 11.200000017881393,
+    "commit": 16.400000005960464,
+    "bodyFirst": 22.30000001192093,
+    "bodyHalf": 22.30000001192093,
+    "bodyFull": 22.30000001192093,
+    "data": 33.400000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.19999998807907,
+    "viewport": 16.19999998807907,
+    "commit": 28,
+    "bodyFirst": 65.19999998807907,
+    "bodyHalf": 65.19999998807907,
+    "bodyFull": 65.19999998807907,
+    "presented": 16,
+    "data": 102.89999997615814
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 86.5,
+     "ttfb": 487.09999999403954,
+     "end": 492.19999998807907,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 19.100000023841858,
+    "viewport": 19.100000023841858,
+    "commit": 32.400000005960464,
+    "bodyFirst": 71.40000000596046,
+    "bodyHalf": 71.40000000596046,
+    "bodyFull": 71.40000000596046,
+    "presented": 32,
+    "data": 133.30000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16,
+    "viewport": 16,
+    "commit": 21.200000017881393,
+    "bodyFirst": 37.10000002384186,
+    "bodyHalf": 37.10000002384186,
+    "bodyFull": 37.10000002384186,
+    "presented": 16,
+    "data": 49.5
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.099999994039536,
+    "viewport": 16.099999994039536,
+    "commit": 27.899999976158142,
+    "bodyFirst": 65.7999999821186,
+    "bodyHalf": 65.7999999821186,
+    "bodyFull": 65.7999999821186,
+    "presented": 16,
+    "data": 103.09999999403954
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 89.39999997615814,
+     "ttfb": 490.19999998807907,
+     "end": 494.89999997615814,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.199999988079071,
+    "viewport": 14.199999988079071,
+    "commit": 27.5,
+    "bodyFirst": 77,
+    "bodyHalf": 77,
+    "bodyFull": 77,
+    "presented": 16,
+    "data": 117.80000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 15.800000011920929,
+    "viewport": 15.800000011920929,
+    "commit": 21.5,
+    "bodyFirst": 30.5,
+    "bodyHalf": 30.5,
+    "bodyFull": 30.5,
+    "presented": 16,
+    "data": 48.80000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18.700000017881393,
+    "viewport": 18.700000017881393,
+    "commit": 31.599999994039536,
+    "presented": 16,
+    "bodyFirst": 74.2000000178814,
+    "bodyHalf": 74.2000000178814,
+    "bodyFull": 74.2000000178814,
+    "data": 95.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.700000017881393,
+    "viewport": 13.700000017881393,
+    "commit": 27,
+    "presented": 16,
+    "bodyFirst": 67.80000001192093,
+    "bodyHalf": 67.80000001192093,
+    "bodyFull": 67.80000001192093,
+    "data": 100.7000000178814
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 71.2000000178814,
+     "ttfb": 471.5,
+     "end": 481.40000000596046,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 21.30000001192093,
+    "viewport": 21.30000001192093,
+    "commit": 26.400000005960464,
+    "bodyFirst": 34.900000005960464,
+    "bodyHalf": 34.900000005960464,
+    "bodyFull": 34.900000005960464,
+    "presented": 24,
+    "data": 47.60000002384186
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.200000017881393,
+    "viewport": 16.200000017881393,
+    "commit": 28,
+    "bodyFirst": 65.5,
+    "bodyHalf": 65.5,
+    "bodyFull": 65.5,
+    "presented": 16,
+    "data": 117.10000002384186
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.099999994039536,
+    "viewport": 14.099999994039536,
+    "commit": 26.599999994039536,
+    "bodyFirst": 65.90000000596046,
+    "bodyHalf": 65.90000000596046,
+    "bodyFull": 65.90000000596046,
+    "presented": 16,
+    "data": 93
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 10.799999982118607,
+    "viewport": 10.799999982118607,
+    "commit": 17,
+    "bodyFirst": 24.099999994039536,
+    "bodyHalf": 24.099999994039536,
+    "bodyFull": 24.099999994039536,
+    "presented": 16,
+    "data": 41.19999998807907
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 20.799999982118607,
+    "viewport": 20.799999982118607,
+    "commit": 35.19999998807907,
+    "bodyFirst": 89.39999997615814,
+    "bodyHalf": 89.39999997615814,
+    "bodyFull": 89.39999997615814,
+    "presented": 24,
+    "data": 139.7999999821186
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 122.59999999403954,
+     "ttfb": 523.0999999940395,
+     "end": 527.2999999821186,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 20.69999998807907,
+    "viewport": 20.69999998807907,
+    "commit": 41.5,
+    "presented": 16,
+    "bodyFirst": 91.39999997615814,
+    "bodyHalf": 91.39999997615814,
+    "bodyFull": 91.39999997615814,
+    "data": 162.39999997615814
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.099999994039536,
+    "viewport": 12.099999994039536,
+    "commit": 17.30000001192093,
+    "bodyFirst": 34.80000001192093,
+    "bodyHalf": 34.80000001192093,
+    "bodyFull": 34.80000001192093,
+    "presented": 16,
+    "data": 47.900000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.600000023841858,
+    "viewport": 16.600000023841858,
+    "commit": 27.700000017881393,
+    "bodyFirst": 66.40000000596046,
+    "bodyHalf": 66.40000000596046,
+    "bodyFull": 66.40000000596046,
+    "presented": 16,
+    "data": 102
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 83.5,
+     "ttfb": 483.7000000178814,
+     "end": 491.2000000178814,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.200000017881393,
+    "viewport": 14.200000017881393,
+    "commit": 28,
+    "bodyFirst": 64.90000000596046,
+    "bodyHalf": 64.90000000596046,
+    "bodyFull": 64.90000000596046,
+    "presented": 16,
+    "data": 123
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 12.300000011920929,
+    "viewport": 12.300000011920929,
+    "commit": 17.69999998807907,
+    "bodyFirst": 23,
+    "bodyHalf": 23,
+    "bodyFull": 23,
+    "data": 51.80000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 20.599999994039536,
+    "viewport": 20.599999994039536,
+    "commit": 35.29999998211861,
+    "bodyFirst": 91.90000000596046,
+    "bodyHalf": 91.90000000596046,
+    "bodyFull": 91.90000000596046,
+    "presented": 24,
+    "data": 138.90000000596046
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 13.5,
+    "viewport": 13.5,
+    "commit": 26.599999994039536,
+    "bodyFirst": 66.59999999403954,
+    "bodyHalf": 66.59999999403954,
+    "bodyFull": 66.59999999403954,
+    "presented": 16,
+    "data": 93.30000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.300000011920929,
+    "viewport": 14.300000011920929,
+    "commit": 21.599999994039536,
+    "bodyFirst": 29.700000017881393,
+    "bodyHalf": 29.700000017881393,
+    "bodyFull": 29.700000017881393,
+    "presented": 16,
+    "data": 57.30000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16.700000017881393,
+    "viewport": 16.700000017881393,
+    "commit": 30.5,
+    "bodyFirst": 75.80000001192093,
+    "bodyHalf": 75.80000001192093,
+    "bodyFull": 75.80000001192093,
+    "presented": 16,
+    "data": 129
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/events",
+     "start": 115.5,
+     "ttfb": 516,
+     "end": 517.3000000119209,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.799999982118607,
+    "viewport": 14.799999982118607,
+    "commit": 28.5,
+    "bodyFirst": 63.69999998807907,
+    "bodyHalf": 63.69999998807907,
+    "bodyFull": 63.69999998807907,
+    "presented": 16,
+    "data": 112.39999997615814
+   },
+   "server": [],
+   "api": [
+    {
+     "path": "/api/v3/inventory",
+     "start": 74.09999999403954,
+     "ttfb": 474.5,
+     "end": 481.59999999403954,
+     "server": []
+    }
+   ]
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 11,
+    "viewport": 11,
+    "commit": 16.400000005960464,
+    "bodyFirst": 22.19999998807907,
+    "bodyHalf": 22.19999998807907,
+    "bodyFull": 22.19999998807907,
+    "data": 38.400000005960464
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 16,
+    "viewport": 16,
+    "commit": 29.299999982118607,
+    "bodyFirst": 68.2999999821186,
+    "bodyHalf": 68.2999999821186,
+    "bodyFull": 68.2999999821186,
+    "presented": 16,
+    "data": 101.7999999821186
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/market",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14,
+    "viewport": 14,
+    "commit": 26.80000001192093,
+    "bodyFirst": 61.400000005960464,
+    "bodyHalf": 61.400000005960464,
+    "bodyFull": 61.400000005960464,
+    "presented": 16,
+    "data": 119.80000001192093
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/profile",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 14.399999976158142,
+    "viewport": 14.399999976158142,
+    "commit": 20.69999998807907,
+    "bodyFirst": 29.19999998807907,
+    "bodyHalf": 29.19999998807907,
+    "bodyFull": 29.19999998807907,
+    "presented": 16,
+    "data": 43.19999998807907
+   },
+   "server": [],
+   "api": []
+  },
+  {
+   "condition": "RTT 400, CPU 4x",
+   "to": "/",
+   "visit": "repeat",
+   "signedIn": false,
+   "rsc": 0,
+   "marks": {
+    "rscStart": null,
+    "rscTtfb": null,
+    "rscEnd": null,
+    "selected": 18.599999994039536,
+    "viewport": 18.599999994039536,
+    "commit": 30.69999998807907,
+    "presented": 16,
+    "bodyFirst": 74.69999998807907,
+    "bodyHalf": 74.69999998807907,
+    "bodyFull": 74.69999998807907,
+    "data": 98.09999999403954
+   },
+   "server": [],
+   "api": []
+  }
+ ]
+}

@@ -1,0 +1,74 @@
+  1) [desktop-chromium] › e2e/route-motion.spec.ts:199:3 › menu presses › a press during a fade shows its page at full strength at once, and the next press fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 1
+    test-results/route-motion-menu-presses--cf3ab-ce-and-the-next-press-fades-desktop-chromium/test-failed-1.png
+  2) [desktop-chromium] › e2e/route-motion.spec.ts:219:3 › menu presses › a burst after a cut stays still to its end, and the next press on its own fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 3
+    test-results/route-motion-menu-presses--600ae-next-press-on-its-own-fades-desktop-chromium/test-failed-1.png
+  3) [desktop-chromium] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once 
+    Error: opacity at 101 ms
+    Expected: 1
+    Received: 0.4
+    test-results/route-motion-Back-or-Forwa-e310a-tion-shows-its-page-at-once-desktop-chromium/test-failed-1.png
+  4) [desktop-chromium] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe 
+    Error: opacity at 28 ms
+    Expected: 1
+    Received: 0.4
+    test-results/route-motion-Back-or-Forwa-e9835--at-once-also-after-a-swipe-desktop-chromium/test-failed-1.png
+  5) [desktop-webkit] › e2e/route-motion.spec.ts:199:3 › menu presses › a press during a fade shows its page at full strength at once, and the next press fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 1
+    test-results/route-motion-menu-presses--cf3ab-ce-and-the-next-press-fades-desktop-webkit/test-failed-1.png
+  6) [desktop-webkit] › e2e/route-motion.spec.ts:219:3 › menu presses › a burst after a cut stays still to its end, and the next press on its own fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 3
+    test-results/route-motion-menu-presses--600ae-next-press-on-its-own-fades-desktop-webkit/test-failed-1.png
+  7) [desktop-webkit] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once 
+    Error: opacity at 110 ms
+    Expected: 1
+    Received: 0.4
+    test-results/route-motion-Back-or-Forwa-e310a-tion-shows-its-page-at-once-desktop-webkit/test-failed-1.png
+  8) [desktop-webkit] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe 
+    Error: opacity at 155 ms
+    Expected: 1
+    Received: 0.4
+    test-results/route-motion-Back-or-Forwa-e9835--at-once-also-after-a-swipe-desktop-webkit/test-failed-1.png
+  9) [mobile-chromium] › e2e/route-motion.spec.ts:199:3 › menu presses › a press during a fade shows its page at full strength at once, and the next press fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 1
+    test-results/route-motion-menu-presses--cf3ab-ce-and-the-next-press-fades-mobile-chromium/test-failed-1.png
+  10) [mobile-chromium] › e2e/route-motion.spec.ts:219:3 › menu presses › a burst after a cut stays still to its end, and the next press on its own fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 3
+    test-results/route-motion-menu-presses--600ae-next-press-on-its-own-fades-mobile-chromium/test-failed-1.png
+  11) [mobile-chromium] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once 
+    Error: expect(received).toBeNull()
+    Received: {"old": false, "opacity": 0.4, "transform": "matrix(1, 0, 0, 1, -24, 0)"}
+    test-results/route-motion-Back-or-Forwa-e310a-tion-shows-its-page-at-once-mobile-chromium/test-failed-1.png
+  12) [mobile-webkit] › e2e/route-motion.spec.ts:199:3 › menu presses › a press during a fade shows its page at full strength at once, and the next press fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 1
+    test-results/route-motion-menu-presses--cf3ab-ce-and-the-next-press-fades-mobile-webkit/test-failed-1.png
+  13) [mobile-webkit] › e2e/route-motion.spec.ts:219:3 › menu presses › a burst after a cut stays still to its end, and the next press on its own fades 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 3
+    test-results/route-motion-menu-presses--600ae-next-press-on-its-own-fades-mobile-webkit/test-failed-1.png
+  14) [mobile-webkit] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once 
+    Error: expect(received).toBeNull()
+    Received: {"old": false, "opacity": 0.4, "transform": "matrix(1, 0, 0, 1, -24, 0)"}
+    test-results/route-motion-Back-or-Forwa-e310a-tion-shows-its-page-at-once-mobile-webkit/test-failed-1.png
+  15) [mobile-webkit] › e2e/route-motion.spec.ts:335:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe 
+    Error: expect(received).toBeNull()
+    Received: {"old": false, "opacity": 0.4, "transform": "matrix(1, 0, 0, 1, 24, 0)"}
+    test-results/route-motion-Back-or-Forwa-e9835--at-once-also-after-a-swipe-mobile-webkit/test-failed-1.png
+  15 failed
+  1 passed (53.5s)

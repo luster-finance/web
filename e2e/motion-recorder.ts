@@ -19,6 +19,7 @@ export type Frame = {
   } | null
   header: number[]
   tabs: number[]
+  barOpacity: number
   drawBar: number[]
   chrome: number
   photo: number | null
@@ -189,6 +190,7 @@ export function installRecorder() {
       },
       header: box(document.querySelector(".site-header .bar")),
       tabs: box(document.getElementById("main-navigation")),
+      barOpacity: Number(getComputedStyle(document.querySelector(".draw-bar-motion")!).opacity),
       drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
       chrome,
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,

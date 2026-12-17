@@ -89,8 +89,7 @@ export const currentScreen = (): Screen => ({
 // Two names for the same fade: switching the name restarts it without laying the page out. The name alternates
 // here, not by reading the attribute, so a stop and a start in one task still change it.
 let fadeName: "a" | "b" = "b"
-// The fade on screen, by its animation name, until that animation ends or is cancelled. Kept here so a press never
-// asks the page for its animations.
+// The active CSS fade, cleared by its own completion or cancellation event.
 let fading: string | null = null
 const watched = new WeakSet<HTMLElement>()
 function fade(content: HTMLElement, motion: "fade" | "menu-fade") {
@@ -137,9 +136,18 @@ let stillAt = -Infinity
 /** Cuts the running motion short, so the next page shows at once. */
 export function stopRouteMotion() {
   const now = performance.now()
-  interrupted = !!active || fading !== null || now - stillAt < 200
+  const content = document.getElementById("content")
+  let cutsFade = fading !== null
+  // The entrance may continue for 600 ms, but only the original 120 ms counts as a rapid repeat.
+  if (fading?.startsWith("route-enter-menu-")) {
+    const animation = content
+      ?.getAnimations()
+      .find((item) => (item as CSSAnimation).animationName === fading)
+    if (typeof animation?.currentTime === "number") cutsFade = animation.currentTime < 120
+  }
+  interrupted = !!active || cutsFade || now - stillAt < 200
   if (interrupted) stillAt = now
-  if (fading) document.getElementById("content")?.removeAttribute("data-route-enter")
+  if (fading) content?.removeAttribute("data-route-enter")
   fading = null
   active?.skipTransition()
 }

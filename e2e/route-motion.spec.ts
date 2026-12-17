@@ -526,6 +526,7 @@ test("the restored Gacha draw bar stays above the bottom tabs throughout the men
   for (const frame of visible) {
     expect(frame.drawBar).toEqual([bounds.x, bounds.y, bounds.width, bounds.height])
     expect(frame.drawBar[1]! + frame.drawBar[3]!).toBe(frame.tabs[1])
+    expect(frame.barOpacity).toBeCloseTo(frame.opacity, 2)
   }
   await expect(bar).toBeVisible()
 })

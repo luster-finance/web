@@ -37,7 +37,7 @@ export function PageFrame({
         {children}
         {pending && <OpeningScreen path={pending} ticket={ticket} />}
       </main>
-      {(path === "/" || pending === "/") && drawBar}
+      <div className="draw-bar-motion">{(path === "/" || pending === "/") && drawBar}</div>
     </>
   )
 }

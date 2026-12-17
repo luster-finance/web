@@ -1,6 +1,7 @@
 "use client"
 import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useEffect, useLayoutEffect } from "react"
+import { flushSync } from "react-dom"
 
 import { mountShellControls, mountWalletControls } from "#wallet-controls"
 
@@ -10,7 +11,14 @@ import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
 import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
-import { enterMenu, routeArrived, stopRouteMotion } from "./route-motion"
+import {
+  captureMenu,
+  chooseRouteMotion,
+  currentScreen,
+  cutShort,
+  routeArrived,
+  stopRouteMotion,
+} from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
 export function SiteNavLink({
@@ -136,10 +144,21 @@ export function ShellControls() {
         return
       }
       from ??= scrollY
-      pressMenu(menu)
-      enterMenu(new URL(location.href), to)
-      scrollTo(0, 0)
-      go(target, from)
+      const motion = chooseRouteMotion(
+        new URL(location.href),
+        to,
+        { kind: "menu" },
+        currentScreen(),
+      )
+      if (!cutShort() && motion === "menu") {
+        captureMenu(() => flushSync(() => pressMenu(menu)))
+        pressMenu(menu, false)
+        go(target, from)
+      } else {
+        pressMenu(menu)
+        scrollTo(0, 0)
+        go(target, from)
+      }
     }
     // Public markup only: the payload depends on the URL, its language and the exchange rate.
     const warm = () => {

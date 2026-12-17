@@ -835,14 +835,25 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 ::view-transition-new(route-content) { animation: route-in 160ms var(--ease-out) both }
 @keyframes route-out { to { opacity: 0 } }
 @keyframes route-in { from { opacity: 0 } }
-/* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
-#content[data-route-entry^=tab-] { --entry-duration: 200ms; --entry-transform: translateX(var(--entry-offset)); --entry-opacity: .2; --entry-offset: 0px }
-#content[data-route-entry=tab-forward] { --entry-offset: 16px }
-#content[data-route-entry=tab-back] { --entry-offset: -16px }
-#content[data-route-enter=a] { animation: route-enter-a var(--entry-duration, 120ms) var(--ease-out) }
-#content[data-route-enter=b] { animation: route-enter-b var(--entry-duration, 120ms) var(--ease-out) }
-@keyframes route-enter-a { from { opacity: var(--entry-opacity, .4); transform: var(--entry-transform, none) } }
-@keyframes route-enter-b { from { opacity: var(--entry-opacity, .4); transform: var(--entry-transform, none) } }
+/* Menu snapshots have separate names, so the browser cannot interpolate their boxes. */
+html[data-route-motion=menu], html[data-route-motion=menu] :is(.site-header, #main-navigation) { view-transition-name: none }
+html[data-route-motion=menu] #content { view-transition-name: menu-outgoing }
+html[data-route-motion=menu][data-menu-incoming] #content { view-transition-name: menu-incoming }
+::view-transition-group(menu-outgoing), ::view-transition-group(menu-incoming),
+::view-transition-image-pair(menu-outgoing), ::view-transition-image-pair(menu-incoming) { animation: none }
+::view-transition-old(menu-outgoing) { animation: menu-exit 400ms cubic-bezier(.6, 0, .8, 1) both; mix-blend-mode: normal }
+::view-transition-new(menu-incoming) { animation: menu-enter 600ms ease 200ms both; mix-blend-mode: normal }
+@keyframes menu-exit { from { opacity: 1; filter: blur(0) } to { opacity: 0; filter: blur(4px) } }
+@keyframes menu-enter { from { opacity: 0; filter: blur(4px) } to { opacity: 1; filter: blur(0) } }
+html[data-route-motion=menu]::view-transition { clip-path: inset(calc(var(--header) + 1px) 0 var(--menu-bottom, 0px)) }
+@media (max-width: 639px) {
+  html[data-route-motion=menu] { --menu-bottom: calc(56px + env(safe-area-inset-bottom)) }
+  html[data-route-motion=menu]:has(#draw-bar:not([hidden])) { --menu-bottom: calc(128px + env(safe-area-inset-bottom)) }
+}
+#content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
+#content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
+@keyframes route-enter-a { from { opacity: .4 } }
+@keyframes route-enter-b { from { opacity: .4 } }
 html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
 html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
 html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }

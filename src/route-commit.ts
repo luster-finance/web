@@ -3,6 +3,7 @@ import {
   chooseRouteMotion,
   currentScreen,
   planRouteMotion,
+  scheduleMenuCommit,
   stopRouteMotion,
   runRouteTransition,
   cutShort,
@@ -30,9 +31,7 @@ window.addEventListener("popstate", (event) => {
   entry = index
 })
 
-// Plans how the page at `destination` arrives. A slide on a phone returns the View Transition that wraps the
-// commit; a fade runs in the new page's layout effect, after the router has committed it as before. A menu press
-// started its own fade, or none, when it was pressed. A page whose action cut a motion short arrives still.
+// A menu press already started its capture. History and details can start one at their approved commit.
 export function siteRouteTransition(source: string, destination: string, traversal = false) {
   const from = new URL(source, location.href)
   const to = new URL(destination, location.href)
@@ -43,12 +42,8 @@ export function siteRouteTransition(source: string, destination: string, travers
   const quiet = cutShort()
   const motion =
     quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
-  const sourceList = pressedMenu() ?? from.pathname
-  const coinOrigin =
-    !traversal && path?.startsWith("/coins/") && (sourceList === "/" || sourceList === "/market")
-      ? sourceList
-      : undefined
-  planRouteMotion(path ?? to.pathname, motion, coinOrigin)
-  if (motion !== "open" && motion !== "back") return null
+  planRouteMotion(path ?? to.pathname, motion)
+  if (travel.kind === "menu" && !quiet) return scheduleMenuCommit()
+  if (motion !== "menu" && motion !== "open" && motion !== "back") return null
   return (commit: () => void | Promise<void>) => runRouteTransition(motion, commit)
 }

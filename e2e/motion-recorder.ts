@@ -12,6 +12,7 @@ export type Frame = {
   snapshot: {
     opacity: number
     transform: string
+    menu: { old: number; next: number; oldBlur: string; nextBlur: string } | null
     old: boolean
     // What the transition shows of the header and the tabs: each group's position and its images' opacity.
     chrome: string[]
@@ -31,9 +32,9 @@ export type Start = { name: string; at: number; id: number | null }
 export type Recorder = {
   motion: {
     commits: number
-    entries: { opacity: string; transform: string; duration: number }[]
     frames: Frame[]
     transitions: number
+    menuEffects: { pseudo: string; delay: number; opacity: string[]; blur: string[] }[]
     durations: number[]
     // The keyframes of the new body's snapshot, read when the transition starts.
     keyframes: { offset: number | null; opacity?: string; transform?: string }[][]
@@ -53,10 +54,10 @@ export function installRecorder() {
   const ids = new Map<Animation, number>()
   const motion: Recorder["motion"] = {
     commits: 0,
-    entries: [],
     frames: [],
     transitions: 0,
     durations: [],
+    menuEffects: [],
     keyframes: [],
     fades: [],
     starts: [],
@@ -68,10 +69,10 @@ export function installRecorder() {
     busy: false,
     arm: () => {
       motion.commits = 0
-      motion.entries = []
       motion.frames = []
       motion.transitions = 0
       motion.durations = []
+      motion.menuEffects = []
       motion.keyframes = []
       motion.fades = []
       motion.starts = []
@@ -97,14 +98,6 @@ export function installRecorder() {
         seen.add(animation)
         const duration = Number(animation.effect?.getTiming().duration)
         motion.fades.push(duration)
-        const start =
-          animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes()[0]
-        if (start)
-          motion.entries.push({
-            opacity: String(start.opacity),
-            transform: String(start.transform),
-            duration,
-          })
       }
   }
   const start = document.startViewTransition?.bind(document)
@@ -121,9 +114,21 @@ export function installRecorder() {
             const effect = animation.effect
             if (
               effect instanceof KeyframeEffect &&
-              effect.pseudoElement?.includes("route-content")
+              (effect.pseudoElement?.includes("route-content") ||
+                /::view-transition-(old\(menu-outgoing\)|new\(menu-incoming\))/.test(
+                  effect.pseudoElement ?? "",
+                ))
             ) {
               motion.durations.push(Number(effect.getTiming().duration))
+              if (effect.pseudoElement?.includes("menu-")) {
+                const keys = effect.getKeyframes()
+                motion.menuEffects.push({
+                  pseudo: effect.pseudoElement,
+                  delay: Number(effect.getTiming().delay),
+                  opacity: keys.map((key) => String(key.opacity)),
+                  blur: keys.map((key) => String(key.filter).replace("blur()", "blur(0px)")),
+                })
+              }
               motion.keyframes.push(
                 effect.getKeyframes().map(({ offset, opacity, transform }) => ({
                   offset,
@@ -197,6 +202,15 @@ export function installRecorder() {
       opacity: Number(style.opacity),
       transform: style.transform,
       snapshot: shown && {
+        menu:
+          document.documentElement.dataset.routeMotion === "menu"
+            ? {
+                old: Number(pseudo("::view-transition-old(menu-outgoing)").opacity),
+                next: Number(pseudo("::view-transition-new(menu-incoming)").opacity),
+                oldBlur: pseudo("::view-transition-old(menu-outgoing)").filter,
+                nextBlur: pseudo("::view-transition-new(menu-incoming)").filter,
+              }
+            : null,
         opacity: Number(pseudo("::view-transition-new(route-content)").opacity),
         transform: pseudo("::view-transition-new(route-content)").transform,
         old: pseudo("::view-transition-old(route-content)").display !== "none",
@@ -258,9 +272,9 @@ export async function record(page: Page, act: () => Promise<unknown>, settle?: n
     const { motion } = window as unknown as Recorder
     return {
       frames: motion.stop(),
-      entries: motion.entries,
       transitions: motion.transitions,
       durations: motion.durations,
+      menuEffects: motion.menuEffects,
       keyframes: motion.keyframes,
       fades: motion.fades,
       starts: motion.starts,

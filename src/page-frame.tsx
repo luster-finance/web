@@ -9,7 +9,7 @@ import { display as currentDisplay } from "./i18n/browser"
 import { whenIdle } from "./idle"
 import { MarketCatalog } from "./market-catalog"
 import { MarketPage } from "./market-page"
-import { usePressedMenu, type MenuPath } from "./menu-press"
+import { useOpeningMenu, type MenuPath } from "./menu-press"
 import { ProfilePage } from "./profile-page"
 import { asPagePath, pages } from "./routes"
 
@@ -28,7 +28,7 @@ export function PageFrame({
   children: ReactNode
 }) {
   const path = asPagePath(usePathname() ?? "")
-  const pressed = usePressedMenu()
+  const pressed = useOpeningMenu()
   const pending = pressed === path ? null : pressed
   useEffect(() => rehearse(ticket), [ticket])
   return (

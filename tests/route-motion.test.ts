@@ -17,15 +17,12 @@ const motion = (from: string, to: string, travel: Travel, screen: Screen) =>
   )
 
 describe("route motion", () => {
-  test("menu presses and history follow tab order at every width", () => {
+  test("menu presses and history use paired snapshots at every width", () => {
     for (const screen of [phone, desktop]) {
-      expect(motion("/", "/market", menu, screen)).toBe("tab-forward")
-      expect(motion("/market", "/profile", back, screen)).toBe("tab-forward")
-      expect(motion("/profile", "/", forward, screen)).toBe("tab-back")
-      expect(motion("/coins/5", "/market", menu, screen)).toBe("tab-fade")
-      expect(motion("/coins/5", "/market", { kind: "menu", origin: "/" }, screen)).toBe(
-        "tab-forward",
-      )
+      expect(motion("/", "/market", menu, screen)).toBe("menu")
+      expect(motion("/market", "/profile", back, screen)).toBe("menu")
+      expect(motion("/profile", "/", forward, screen)).toBe("menu")
+      expect(motion("/coins/5", "/market", menu, screen)).toBe("menu")
     }
   })
 
@@ -52,7 +49,7 @@ describe("route motion", () => {
   test("nothing moves for reduced motion, a browser without View Transitions or iOS's own swipe", () => {
     expect(motion("/", "/market", menu, { ...desktop, reduced: true })).toBe("none")
     expect(motion("/market", "/coins/5", push, { ...phone, reduced: true })).toBe("none")
-    expect(motion("/", "/market", menu, { ...desktop, viewTransitions: false })).toBe("fade")
+    expect(motion("/", "/market", menu, { ...desktop, viewTransitions: false })).toBe("none")
     expect(motion("/market", "/coins/5", push, { ...phone, viewTransitions: false })).toBe("none")
     const swipe: Travel = { kind: "traverse", back: true, native: true }
     expect(motion("/coins/5", "/market", swipe, phone)).toBe("none")

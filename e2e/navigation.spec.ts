@@ -19,13 +19,10 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
 
 // Read settled layout while the test still holds the RSC response. The first-frame checks below run during entry.
 const finishEntry = (page: Page) =>
-  page.evaluate(() =>
-    Promise.all(
-      document
-        .getElementById("content")!
-        .getAnimations()
-        .map((animation) => animation.finished.then(() => {})),
-    ),
+  page.waitForFunction(
+    () =>
+      !document.documentElement.dataset.routeMotion &&
+      !document.getElementById("content")!.getAnimations().length,
   )
 
 // What the visitor sees: one current tab, one visible h1 and the first cards at the top of the window.
@@ -93,6 +90,7 @@ for (const [from, to] of [
     })
     await press(page, to, isMobile)
     await expect(page.locator("html")).toHaveAttribute("data-next-frame", to)
+    await expect(page.locator("[data-route-skeleton]")).toBeAttached()
     const first = await view(page)
     expect(first.h1).toEqual([h1[to]])
     await finishEntry(page)
@@ -154,25 +152,19 @@ async function recordFirstFrame(page: Page, selector: string) {
     const reader = window as unknown as Reader
     document.addEventListener(
       "click",
-      () => requestAnimationFrame(() => (reader.firstFrame = reader.readLooks(selector))),
+      () => {
+        const read = () => {
+          if (document.querySelector("[data-route-skeleton]"))
+            reader.firstFrame = reader.readLooks(selector)
+          else requestAnimationFrame(read)
+        }
+        requestAnimationFrame(read)
+      },
       { capture: true, once: true },
     )
   }, selector)
 }
 const firstFrame = (page: Page) => page.evaluate(() => (window as unknown as Reader).firstFrame)
-
-// The control's own appearance and layout stay fixed inside the body. Its viewport x follows the one body entry.
-function expectFirstLook(first: Look[] | undefined, settled: Look[], direction: 1 | -1) {
-  expect(first).toHaveLength(settled.length)
-  for (const [i, look] of first!.entries()) {
-    const expected = settled[i]!
-    const offset =
-      ((Math.round(look.box[0]! * 10) - Math.round(expected.box[0]! * 10)) * direction) / 10
-    expect(offset).toBeGreaterThanOrEqual(0)
-    expect(offset).toBeLessThanOrEqual(16)
-    expect({ ...look, box: look.box.slice(1) }).toEqual({ ...expected, box: expected.box.slice(1) })
-  }
-}
 
 test("before the warm-up, Gacha shows the settled Draw now button, which starts nothing yet", async ({
   page,
@@ -203,7 +195,7 @@ test("before the warm-up, Gacha shows the settled Draw now button, which starts 
   await expect(page.locator(button)).toBeEnabled()
   const settled = await looks(page, button)
   expect(settled).toEqual(opening)
-  expectFirstLook(await firstFrame(page), settled, -1)
+  expect(await firstFrame(page)).toEqual(settled)
   expect(settled[0]).toMatchObject({
     text: "Draw now",
     colors: ["rgb(22, 20, 15)", expect.any(String), expect.any(String)],
@@ -238,7 +230,7 @@ test("before the warm-up, Market's chips look as they do once the page settles",
   await expect(page.locator(chips).first()).not.toHaveAttribute("aria-disabled")
   const settled = await looks(page, chips)
   expect(settled).toEqual(opening)
-  expectFirstLook(await firstFrame(page), settled, 1)
+  expect(await firstFrame(page)).toEqual(settled)
 })
 
 // Every frame from the press until the page settles: what the wallet card and the coin list show.
@@ -259,7 +251,9 @@ const watchProfile = (page: Page) =>
           const wallet = shown("#content #p-wallet")
             .map((node) => (node as HTMLElement).innerText.trim().split("\n")[0])
             .join("|")
-          frames.push(`${wallet} / ${skeleton ? "skeleton" : text}`)
+          // The old Gacha body remains on screen while the browser captures it.
+          if (!shown("#content .market h1").length)
+            frames.push(`${wallet} / ${skeleton ? "skeleton" : text}`)
           if (performance.now() - start < 2500) requestAnimationFrame(tick)
         }
         requestAnimationFrame(tick)

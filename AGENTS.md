@@ -1,6 +1,6 @@
 # Luster Web
 
-Solana Devnet のコインガチャと円建てチケットを `testnet.luster.finance` で提供する。ページは Market（`/`）と Profile（`/profile`）の 2 つ。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
+配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
 
 ## 開発と確認
 
@@ -32,7 +32,7 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 
 ## ソースと文書の更新
 
-- アプリ、スクリプト、テストは TypeScript で書く。公開済みの 在庫メタデータは [公開仕様](docs/inventory.md) に従う。
+- アプリ、スクリプト、テストは TypeScript で書く。公開済みの在庫メタデータは [公開仕様](docs/inventory.md) に従う。
 - パスやモジュールを移動したら配置表、実行環境や bindings を変えたら技術文書、利用コマンドを変えたら README を同じ変更で更新する。
 - Worker の署名鍵と CoinGecko API キーは Worker の bindings だけで読む。ブラウザと Worker が共有するコードは `src/pay/` に置く。
 - contracts のプログラムと IDL を更新するときはクライアント、アドレス、照合テストを一緒に確認する。署名前のメッセージ照合と request ID の保存・再試行を維持する。

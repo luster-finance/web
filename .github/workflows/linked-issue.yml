@@ -20,7 +20,13 @@ jobs:
             sudo apt-get install -y --no-install-recommends cmark-gfm
           fi
 
-      - name: Require a full issue URL under Linked Issue
+      - name: Read the PR template from main
+        run: |
+          curl --fail --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/.github/pull_request_template.md" \
+            --output "$RUNNER_TEMP/luster-pr-template.md"
+
+      - name: Require the PR template sections, checkboxes, and linked issue
         shell: python3 {0}
         run: |
           import json
@@ -29,43 +35,97 @@ jobs:
           import subprocess
           from html.parser import HTMLParser
           from pathlib import Path
+          from xml.etree import ElementTree
 
           issue_url = re.compile(
               r"https://(?:github\.com/luster-finance/[A-Za-z0-9_.-]+/issues/[1-9][0-9]*"
               r"|linear\.app/luster-finance/issue/LUS-[1-9][0-9]*(?:/[^/?#\s]+)?)/?(?:[?#]\S*)?"
           )
 
-          class LinkedIssue(HTMLParser):
-              heading = None
-              in_section = False
+          def sections(markdown):
+              xml = subprocess.run(
+                  ["cmark-gfm", "--to", "xml", "-e", "autolink", "-e", "table", "-e", "tagfilter", "-e", "tasklist"],
+                  input=markdown, text=True, capture_output=True, check=True,
+              ).stdout
+              document = ElementTree.fromstring(xml)
+              for node in document.iter():
+                  node.tag = node.tag.rsplit("}", 1)[-1]
+                  if node.tag in ("html_block", "html_inline"):
+                      html = IssueHtml()
+                      html.feed(node.text or "")
+                      if html.section_ended:
+                          fail("Use Markdown for the PR template headings.")
+
+              result = []
+              for node in document:
+                  if section_heading(node):
+                      result.append(((node.get("level"), label(node)), []))
+                  elif result:
+                      result[-1][1].append(node)
+              return result
+
+          def section_heading(node):
+              return node.tag == "heading" and node.get("level") in ("1", "2")
+
+          def label(node):
+              if node is None:
+                  return ""
+              if node.tag in ("softbreak", "linebreak"):
+                  return " "
+              if node.tag in ("text", "code"):
+                  return node.text or ""
+              if node.tag in ("heading", "paragraph"):
+                  return "".join(map(label, node))
+              return "\ufffc"
+
+          def tasks(blocks):
+              return [label(task.find("paragraph")) for block in blocks if block.tag == "list"
+                      for task in block.findall("tasklist")]
+
+          class IssueHtml(HTMLParser):
+              section_ended = False
               found = False
 
               def handle_starttag(self, tag, attrs):
                   if tag in ("h1", "h2"):
-                      self.heading = ""
-                      self.in_section = False
-                  elif self.in_section and tag == "a" and issue_url.fullmatch(dict(attrs).get("href") or ""):
+                      self.section_ended = True
+                  elif not self.section_ended and tag == "a" and issue_url.fullmatch(dict(attrs).get("href") or ""):
                       self.found = True
 
-              def handle_data(self, data):
-                  if self.heading is not None:
-                      self.heading += data
+          def has_issue_link(blocks):
+              html = IssueHtml()
+              pending = list(reversed(blocks))
+              while pending:
+                  node = pending.pop()
+                  if node.tag == "image":
+                      continue
+                  if section_heading(node):
+                      return False
+                  if node.tag == "link" and issue_url.fullmatch(node.get("destination", "")):
+                      return True
+                  if node.tag in ("html_block", "html_inline"):
+                      html.feed(node.text or "")
+                      if html.found or html.section_ended:
+                          return html.found
+                  pending.extend(reversed(node))
+              return False
 
-              def handle_endtag(self, tag):
-                  if tag in ("h1", "h2") and self.heading is not None:
-                      self.in_section = tag == "h2" and self.heading.strip() == "Linked Issue"
-                      self.heading = None
+          def fail(message):
+              print(f"::error::{message}")
+              raise SystemExit(1)
 
           event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-          # Preserve HTML links for inspection only. The rendered HTML is never executed or published.
-          html = subprocess.run(
-              ["cmark-gfm", "--unsafe", "-e", "autolink", "-e", "table", "-e", "tagfilter"],
-              input=event["pull_request"]["body"] or "", text=True, capture_output=True, check=True,
-          ).stdout
-          links = LinkedIssue()
-          links.feed(html)
-          links.close()
-          if not links.found:
-              print("::error::Paste a full Luster GitHub or Linear issue URL under '## Linked Issue'.")
-              raise SystemExit(1)
-          print("Linked Issue URL found.")
+          template = Path(os.environ["RUNNER_TEMP"], "luster-pr-template.md").read_text()
+          expected = sections(template)
+          actual = sections(event["pull_request"]["body"] or "")
+          if [heading for heading, _ in actual] != [heading for heading, _ in expected]:
+              fail("Keep the PR template headings in order, once each.")
+
+          for ((_, title), expected_blocks), (_, actual_blocks) in zip(expected, actual, strict=True):
+              expected_tasks = tasks(expected_blocks)
+              if expected_tasks and tasks(actual_blocks) != expected_tasks:
+                  fail(f"Copy the template checkboxes under '## {title}' with their original wording and order.")
+
+          if not has_issue_link(dict(actual)[("2", "Linked Issue")]):
+              fail("Paste a full Luster GitHub or Linear issue URL under '## Linked Issue'.")
+          print("PR headings, checkboxes, and Linked Issue URL match the template requirements.")

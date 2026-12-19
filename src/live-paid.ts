@@ -551,8 +551,8 @@ export function mountLivePaid(
       left,
       picker(),
       quoteCard(),
-      controls(),
       paymentFailure ? inlineOperationFailure(paymentFailure) : "",
+      controls(),
       status,
       result && !reveal?.playing ? resultCard(result) : "",
     )
@@ -762,6 +762,9 @@ export function mountLivePaid(
       } finally {
         busy = false
         render()
+        if (paymentFailure && slots.machine.closest("dialog[open]:not([data-closing])")) {
+          slots.machine.querySelector(".operation-inline")?.scrollIntoView({ block: "nearest" })
+        }
       }
     }
     return h(

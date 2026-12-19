@@ -694,6 +694,57 @@ test("opening a header menu moves the stack down in 220ms and returns in 150ms",
 const paymentExample = () => new URL("/?pay=1&review=payment-error&lang=en", review).href
 const paymentFailure = "Payment didn’t go through."
 
+for (const width of [390, 640, 700, 767]) {
+  test(`Pay failure is fully visible immediately in a short ${width}px sheet`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile !== (width === 390), "Use the matching desktop or phone context")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 740 })
+    for (const expanded of [false, true]) {
+      await page.goto(paymentExample())
+      const payment = page.getByRole("dialog", { name: "Pay with a token" })
+      const attempt = payment.getByRole("button", { name: "Simulate payment" })
+      const alert = payment.locator(".operation-inline").getByRole("alert")
+      const retry = payment.getByRole("button", { name: "Retry", exact: true })
+      const history = payment.locator(".paid-mine")
+      const summary = history.locator("summary")
+      const close = payment.getByRole("button", { name: "Close" })
+      await expect(payment.getByRole("region", { name: "Quote", exact: true })).toBeVisible()
+      if (expanded) await summary.click()
+      expect(await history.evaluate((node: HTMLDetailsElement) => node.open)).toBe(expanded)
+      await expect(alert).toHaveCount(0)
+      await attempt.click()
+
+      await expect(alert).toHaveText(paymentFailure)
+      await expect(alert).toBeInViewport({ ratio: 1, timeout: 2500 })
+      await expect(retry).toBeInViewport({ ratio: 1, timeout: 2500 })
+      await expectHitTargets(alert)
+      await expectHitTargets(retry)
+      await expectHitTargets(close)
+      await expect(page.locator(".operation-toast")).toHaveCount(0)
+
+      const warning = (await payment.locator(".operation-inline").boundingBox())!
+      const button = (await attempt.boundingBox())!
+      const draws = (await history.boundingBox())!
+      expect(button.y - (warning.y + warning.height)).toBeGreaterThanOrEqual(12)
+      expect(draws.y - (button.y + button.height)).toBeGreaterThanOrEqual(12)
+      const oldRetry = await retry.elementHandle()
+      await retry.click()
+      expect(await oldRetry!.evaluate((element) => element.isConnected)).toBe(false)
+      await expect(alert).toHaveText(paymentFailure)
+      await expect(retry).toBeInViewport({ ratio: 1 })
+
+      await summary.click()
+      expect(await history.evaluate((node: HTMLDetailsElement) => node.open)).toBe(!expanded)
+      await close.click()
+      await expect(payment).toBeHidden()
+      await expect(page.locator(".operation-toast").getByRole("alert")).toHaveText(paymentFailure)
+    }
+  })
+}
+
 for (const width of [640, 700, 767]) {
   test(`Pay Retry stays above paid draws in a short ${width}px sheet`, async ({
     page,
@@ -729,10 +780,10 @@ for (const width of [640, 700, 767]) {
       const warning = (await feedback.boundingBox())!
       const draws = (await history.boundingBox())!
       expect
-        .soft(warning.y - (button.y + button.height), "space below payment")
+        .soft(button.y - (warning.y + warning.height), "space before payment")
         .toBeGreaterThanOrEqual(12)
       expect
-        .soft(draws.y - (warning.y + warning.height), "space above paid draws")
+        .soft(draws.y - (button.y + button.height), "space above paid draws")
         .toBeGreaterThanOrEqual(12)
       await expectHitTargets(retry)
 

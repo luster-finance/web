@@ -1,0 +1,12 @@
+{
+  "id": "8f66bde9-c9f6-403c-bd25-b0445f78fba4",
+  "number": 65,
+  "annotations": {
+    "workers/message": "LUS-132 013949c next",
+    "workers/tag": "lus132-013949c-next",
+    "workers/triggered_by": "version_upload"
+  },
+  "metadata": {
+    "created_on": "2026-12-19T03:06:03.956218Z"
+  }
+}

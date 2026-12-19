@@ -1,0 +1,117 @@
+{
+  "engine": "chromium",
+  "version": "159.0.8154.6",
+  "size": "sp",
+  "rows": [
+    {
+      "url": "https://testnet.luster.finance/market?lang=en",
+      "head": "Market",
+      "selected": "/market",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-a",
+        "at": 2998.3000000044703,
+        "duration": 600,
+        "easing": "ease",
+        "first": {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "filter": "blur(4px)",
+          "opacity": "0.4",
+          "computedOffset": 0
+        }
+      },
+      "count": 1,
+      "requests": [
+        [
+          "script",
+          "https://testnet.luster.finance/_next/static/chunks/Xojy5NCP.js"
+        ],
+        [
+          "xhr",
+          "https://testnet.luster.finance/cdn-cgi/rum?"
+        ],
+        [
+          "ping",
+          "https://testnet.luster.finance/cdn-cgi/rum?"
+        ]
+      ]
+    },
+    {
+      "url": "https://testnet.luster.finance/profile?lang=en",
+      "head": "Profile",
+      "selected": "/profile",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-b",
+        "at": 4300.4000000059605,
+        "duration": 600,
+        "easing": "ease",
+        "first": {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "filter": "blur(4px)",
+          "opacity": "0.4",
+          "computedOffset": 0
+        }
+      },
+      "count": 2,
+      "requests": [
+        [
+          "script",
+          "https://testnet.luster.finance/_next/static/chunks/Bu7HiPmZ.js"
+        ],
+        [
+          "xhr",
+          "https://testnet.luster.finance/cdn-cgi/rum?"
+        ],
+        [
+          "ping",
+          "https://testnet.luster.finance/cdn-cgi/rum?"
+        ]
+      ]
+    },
+    {
+      "url": "https://testnet.luster.finance/?lang=en",
+      "head": "Luster Coin Pack",
+      "selected": "/",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-a",
+        "at": 5591.70000000298,
+        "duration": 600,
+        "easing": "ease",
+        "first": {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "filter": "blur(4px)",
+          "opacity": "0.4",
+          "computedOffset": 0
+        }
+      },
+      "count": 3,
+      "requests": [
+        [
+          "media",
+          "https://testnet.luster.finance/gacha/idle-loop-4x5.mp4"
+        ],
+        [
+          "xhr",
+          "https://testnet.luster.finance/cdn-cgi/rum?"
+        ],
+        [
+          "ping",
+          "https://testnet.luster.finance/cdn-cgi/rum?"
+        ]
+      ]
+    }
+  ],
+  "errors": [],
+  "video": "/Users/asumayamada/orca/artifacts/lus-128-menu-blur/v65/before/chromium-sp/page@859bfd21ce8719a0fa8dc95076c7bfe4.webm"
+}

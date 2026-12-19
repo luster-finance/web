@@ -1,0 +1,165 @@
+diff --git a/docs/DESIGN.md b/docs/DESIGN.md
+index 4e88c45..d74591e 100644
+--- a/docs/DESIGN.md
++++ b/docs/DESIGN.md
+@@ -275,7 +275,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
+ - モーダルとシートは共通の `dialog.sheet` を使う。閉じる動きが終わるまで暗幕、フォーカスの範囲、背景のスクロール固定を保ち、閉じたら元のボタンにフォーカスを戻す。トーストには上下移動とフェードを組み合わせる。
+ - Sort & filter は 639px 以下で全幅・最大 85dvh のシート、640px 以上で幅 320px・右上基準のポップオーバー。結果表示ボタンは Reset の右の残り幅を使い、下書きに応じた件数を表示して操作時に確定する。Reset は下書きを初期化し、✕・外側・Esc・下スワイプは破棄する。持ち手から高さの 25% 以上引くか、短く速く払うと閉じる。閉じる条件に届かないときは 200 ms で戻る。
+ - Gacha、Market、コイン詳細、Profile の文書内の移動では、新しい本文だけを動かす（[LUS-115](https://linear.app/luster-finance/issue/LUS-115)）。古い本文は消える動きを付けずにその場で外し、新旧を重ねない。ヘッダーと下タブは動かさず、フェードもしない。遅延は 0。
+-  - メニューの押下（PC のナビ、SP の下タブ、コイン詳細からの押下を含む）: メニュー間の戻る・進むを含め、新しい本文を `opacity` .4 → 1、`blur(4px)` → 0、600 ms、`ease` で表示する。Gacha の固定抽選バーは本文の外に置き、スクロール復元中も下タブの直上に保ち、本文と同じ不透明度で表示する。View Transition の撮影はしない。選択中のタブは押した次の描画で移す。ページの内容を先読み済みなら押下と同時にフェードを始め、最初の画面から実物に差し替わる間もそのまま続ける。先読み前は骨組みを `opacity` 1 ですぐ出し、届いた本文にも動きを付けない。
++  - メニューの押下（PC のナビ、SP の下タブ、コイン詳細からの押下を含む）: メニュー間の戻る・進むを含め、新しい本文を `opacity` .4 → 1、`blur(2px)` → 0、400 ms、`ease` で表示する。Gacha の固定抽選バーは本文の外に置き、スクロール復元中も下タブの直上に保ち、本文と同じ不透明度で表示する。View Transition の撮影はしない。選択中のタブは押した次の描画で移す。ページの内容を先読み済みなら押下と同時にフェードを始め、最初の画面から実物に差し替わる間もそのまま続ける。先読み前は骨組みを `opacity` 1 ですぐ出し、届いた本文にも動きを付けない。
+   - Gacha・Market の一覧とコイン詳細の往復: PC はぼかしを使わず、120 ms の `--ease-out` で `opacity` .4 → 1。SP は View Transition で新しい本文だけを `opacity` .4 → 1 と同時に、開くときは `translateX(24px)` → 0、戻るときは `translateX(-24px)` → 0、200 ms で動かす。ブラウザの「進む」は開く向き、「戻る」は戻る向き。Profile とコイン詳細、コイン詳細どうしはフェード。
+   - コインの共有画像と拡大・縮小は使わない（LUS-105）。詳細の写真に独自のフェードは付けず、読み込み済みなら最初のコマから本文と同じ濃さで出す。
+   - 動いている間も次の操作を受け付ける。次の移動や戻る・進むが来たら今の動きを打ち切る。メニュー入場の最初の120 msは従来どおり連打として扱い、その後の独立した操作は次の入場を開始する。
+diff --git a/e2e/route-motion.spec.ts b/e2e/route-motion.spec.ts
+index 9bd3825..2b0ecb3 100644
+--- a/e2e/route-motion.spec.ts
++++ b/e2e/route-motion.spec.ts
+@@ -16,7 +16,7 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
+   else await page.mouse.click(x + width / 2, y + height / 2)
+ }
+ 
+-// A menu press can commit before WebKit advances the 600 ms entrance. Keep recording through
++// A menu press can commit before WebKit advances the 400 ms entrance. Keep recording through
+ // that entrance's own completion and the next frame, even when the runner paints infrequently.
+ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean) {
+   return record(
+@@ -47,7 +47,7 @@ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean
+       await press(page, path, isMobile)
+       const first = await observer.evaluate(({ finished }) => finished)
+       expect(Number(first?.opacity)).toBe(0.4)
+-      expect(first?.filter).toBe("blur(4px)")
++      expect(first?.filter).toBe("blur(2px)")
+       await observer.dispose()
+     },
+     0,
+@@ -276,7 +276,7 @@ function expectFade(
+   destination: string,
+   menu = false,
+ ) {
+-  expect(fades).toContain(menu ? 600 : 120)
++  expect(fades).toContain(menu ? 400 : 120)
+   const arrived = frames.filter((frame) => frame.heads[0] === destination)
+   const first = arrived[0]!
+   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+@@ -288,7 +288,7 @@ function expectFade(
+   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
+   expect(first.animation).toMatch(
+     menu
+-      ? /^route-enter-menu-[ab] 0\.6s ease$/
++      ? /^route-enter-menu-[ab] 0\.4s ease$/
+       : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
+   )
+   expect(arrived.at(-1)!.filter).toBe("none")
+@@ -350,7 +350,7 @@ function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 |
+ }
+ 
+ test.describe("menu presses", () => {
+-  test("after the warm-up show only the new page, from 40% to full in 600 ms", async ({
++  test("after the warm-up show only the new page, from 40% to full in 400 ms", async ({
+     page,
+     isMobile,
+   }) => {
+@@ -359,7 +359,7 @@ test.describe("menu presses", () => {
+       const result = await recordMenuPress(page, to, isMobile)
+       await expect(page).toHaveURL(to + "?lang=en")
+       expect(result.transitions).toBe(0)
+-      expect(result.fades).toEqual([600])
++      expect(result.fades).toEqual([400])
+       expectCleanFrames(result.frames, h1[to])
+       // The page replaces its opening screen under the same fade.
+       expectFade(result, h1[to], true)
+@@ -383,7 +383,7 @@ test.describe("menu presses", () => {
+       await expect(page).toHaveURL(to + "?lang=en")
+       // A press that had to ask the server is the cold path, not this one.
+       expect(payloads - before, `payload requests for ${to}`).toBe(0)
+-      expect(result.fades).toEqual([600])
++      expect(result.fades).toEqual([400])
+       expectFade(result, h1[to], true)
+       // Idle time after the commit, where the menu is warmed again.
+       await page.waitForTimeout(500)
+@@ -432,8 +432,8 @@ test.describe("menu presses", () => {
+       ])
+       await page.waitForURL("**/market?lang=en")
+     })
+-    // The second press landed on the first press's running 600 ms fade and started none of its own.
+-    expect(clicks.map(({ running }) => running)).toEqual([[], [600]])
++    // The second press landed on the first press's running 400 ms fade and started none of its own.
++    expect(clicks.map(({ running }) => running)).toEqual([[], [400]])
+     expect(startedAfter(cut.starts, clicks[1]!)).toEqual([])
+     expect(cut.transitions).toBe(0)
+     for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
+@@ -456,7 +456,7 @@ test.describe("menu presses", () => {
+       ])
+       await page.waitForURL("**/market?lang=en")
+     })
+-    expect(clicks.map(({ running }) => running)).toEqual([[], [600], [], []])
++    expect(clicks.map(({ running }) => running)).toEqual([[], [400], [], []])
+     for (const [index, click] of clicks.slice(2).entries())
+       expect(click.at - clicks[index + 1]!.at).toBeLessThan(200)
+     // Nothing after the cut started a fade of its own, painted or not.
+@@ -493,7 +493,7 @@ test.describe("menu presses", () => {
+         { type: "payload requests", description: payloads.join(", ") || "none" },
+         { type: "fade starts", description: JSON.stringify(burst.starts) },
+       )
+-    expect(clicks[1]!.running).toEqual([600])
++    expect(clicks[1]!.running).toEqual([400])
+     for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
+     const shown = finalFrames(burst.frames, h1["/market"])
+     // A runner that stalls past 200 ms between presses makes the last one an action on its own. Market's payload
+@@ -662,7 +662,7 @@ test("a press from a coin to a menu page fades like any menu press", async ({ pa
+   expect(result.transitions).toBe(0)
+   expectCleanFrames(result.frames, h1["/profile"])
+   expectFade(result, h1["/profile"], true)
+-  expect(result.fades).toEqual([600])
++  expect(result.fades).toEqual([400])
+ })
+ 
+ test("the coin photo shows at the body's strength from its first frame, with no fade of its own", async ({
+@@ -932,7 +932,7 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
+   await expect(page).toHaveURL("/profile?lang=en")
+   await expect(page.locator("#content h1:visible")).toHaveText("Profile")
+   await expect(page.locator("#content")).toBeFocused()
+-  await expect.poll(() => observation.evaluate((sample) => sample.finished)).toEqual([0.6])
++  await expect.poll(() => observation.evaluate((sample) => sample.finished)).toEqual([0.4])
+   expect(await observation.evaluate((sample) => sample.starts)).toEqual(["/market", "/profile"])
+   expect(payloads).toEqual([])
+   await observation.dispose()
+diff --git a/src/route-motion.ts b/src/route-motion.ts
+index 93327b4..25dfa59 100644
+--- a/src/route-motion.ts
++++ b/src/route-motion.ts
+@@ -138,7 +138,7 @@ export function stopRouteMotion() {
+   const now = performance.now()
+   const content = document.getElementById("content")
+   let cutsFade = fading !== null
+-  // The entrance may continue for 600 ms, but only the original 120 ms counts as a rapid repeat.
++  // Only the first 120 ms of a menu entrance count as a rapid repeat.
+   if (fading?.startsWith("route-enter-menu-")) {
+     const animation = content
+       ?.getAnimations()
+diff --git a/src/style.css b/src/style.css
+index c104dd7..931bf83 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -842,14 +842,14 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
+ @keyframes route-enter-a { from { opacity: .4 } }
+ @keyframes route-enter-b { from { opacity: .4 } }
+ @media (prefers-reduced-motion: no-preference) {
+-  #content[data-route-enter=menu-a] { animation: route-enter-menu-a 600ms ease }
+-  #content[data-route-enter=menu-b] { animation: route-enter-menu-b 600ms ease }
+-  #content[data-route-enter=menu-a] + .draw-bar-motion { animation: draw-bar-enter-a 600ms ease }
+-  #content[data-route-enter=menu-b] + .draw-bar-motion { animation: draw-bar-enter-b 600ms ease }
++  #content[data-route-enter=menu-a] { animation: route-enter-menu-a 400ms ease }
++  #content[data-route-enter=menu-b] { animation: route-enter-menu-b 400ms ease }
++  #content[data-route-enter=menu-a] + .draw-bar-motion { animation: draw-bar-enter-a 400ms ease }
++  #content[data-route-enter=menu-b] + .draw-bar-motion { animation: draw-bar-enter-b 400ms ease }
+   @keyframes draw-bar-enter-a { from { opacity: .4 } }
+   @keyframes draw-bar-enter-b { from { opacity: .4 } }
+-  @keyframes route-enter-menu-a { from { opacity: .4; filter: blur(4px) } }
+-  @keyframes route-enter-menu-b { from { opacity: .4; filter: blur(4px) } }
++  @keyframes route-enter-menu-a { from { opacity: .4; filter: blur(2px) } }
++  @keyframes route-enter-menu-b { from { opacity: .4; filter: blur(2px) } }
+ }
+ .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
+ #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }

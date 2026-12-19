@@ -1,0 +1,93 @@
+{
+  "engine": "webkit",
+  "version": "27.2",
+  "size": "pc",
+  "rows": [
+    {
+      "url": "https://cb9965f8-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+      "head": "Market",
+      "selected": "/market",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-a",
+        "at": 3448,
+        "duration": 400,
+        "easing": "ease",
+        "first": {
+          "composite": "auto",
+          "easing": "ease",
+          "offset": 0,
+          "computedOffset": 0,
+          "opacity": "0.4",
+          "filter": "blur(2px)"
+        }
+      },
+      "count": 1,
+      "requests": [
+        [
+          "script",
+          "https://cb9965f8-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/BfjFH5_A.js"
+        ]
+      ]
+    },
+    {
+      "url": "https://cb9965f8-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+      "head": "Profile",
+      "selected": "/profile",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-b",
+        "at": 5201,
+        "duration": 400,
+        "easing": "ease",
+        "first": {
+          "composite": "auto",
+          "easing": "ease",
+          "offset": 0,
+          "computedOffset": 0,
+          "opacity": "0.4",
+          "filter": "blur(2px)"
+        }
+      },
+      "count": 2,
+      "requests": [
+        [
+          "script",
+          "https://cb9965f8-luster-web-pr-preview.yamadaasuma.workers.dev/_next/static/chunks/DwDMdDi_.js"
+        ]
+      ]
+    },
+    {
+      "url": "https://cb9965f8-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+      "head": "Luster Coin Pack",
+      "selected": "/",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-a",
+        "at": 6534,
+        "duration": 400,
+        "easing": "ease",
+        "first": {
+          "composite": "auto",
+          "easing": "ease",
+          "offset": 0,
+          "computedOffset": 0,
+          "opacity": "0.4",
+          "filter": "blur(2px)"
+        }
+      },
+      "count": 3,
+      "requests": [
+        [
+          "other",
+          "https://cb9965f8-luster-web-pr-preview.yamadaasuma.workers.dev/gacha/idle-loop-4x5.mp4"
+        ]
+      ]
+    }
+  ],
+  "errors": [],
+  "video": "/Users/asumayamada/orca/artifacts/lus-128-menu-blur/v65/after/webkit-pc/page@3be6d270917d611b8826ee6524b94aa6.webm"
+}

@@ -8,4 +8,4 @@
 
 [新headの実タップ測定](performance.md)は各版各条件30件、録画あり・なしを交互に採時。公開版のCloudflareビーコンをGET/HEAD限定の比較器が拒否して記録した400は、直接接続時の画面エラーと別記した。計測時間は12:16:43〜12:26:17 JST、診断まで含むホストの解放は12:27:23 JST。[配信アセットのローカル予行](verification/rollout.md)。
 
-[全環境の検証TSV](verification/gates.tsv)。同じheadのGitHub総合checkはこの証跡保全時に実行中、レビュー未解決0。こちらのWebKit PC収録で3遷移のconsole errorとpageerrorは0。Tech Leadの別経路でvinext RSC prefetchのモジュール読込警告が3件あり、独立確認を継続中。収録器はrequestfailedとconsole warningを集計していない。
+[全環境の検証TSV](verification/gates.tsv)。同じheadのGitHub総合checkはこの証跡保全時に実行中、レビュー未解決0。こちらのWebKit PC収録で3遷移のconsole errorとpageerrorは0。[Tech Leadの独立確認](https://github.com/luster-finance/web/pull/72#pullrequestreview-6421288469)は4環境48項目成功、通常操作でのconsole・pageerror・requestfailedは0。直リンク表示直後にテストから次文書へ移動する診断だけ、WebKit PCで基準・候補ともJSキャンセル2件と先読みエラー3件が発生した。

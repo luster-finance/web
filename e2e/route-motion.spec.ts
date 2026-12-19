@@ -745,12 +745,10 @@ for (const native of [false, true])
 
 test("Back during a coin's motion after a language change still shows the list at once", async ({
   page,
-  isMobile,
 }) => {
   await open(page, "/market?lang=en")
   // The language switch replaces the history entry without the router's state, so Back cannot restore a snapshot
   // and the router plans the page a second time.
-  if (isMobile) await page.locator("#menu-toggle").tap()
   await page.locator(".pref-trigger").click()
   await page.getByRole("menuitemradio", { name: "日本語" }).click()
   await page.keyboard.press("Escape")

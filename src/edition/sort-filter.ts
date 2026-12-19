@@ -1,5 +1,5 @@
 import { h } from "../ui"
-import { bindSheet } from "./sheet"
+import { bindSheet, bindSheetDrag } from "./sheet"
 
 interface SortFilterOptions {
   trigger: HTMLButtonElement
@@ -17,7 +17,6 @@ interface SortFilterOptions {
 export function bindSortFilter(options: SortFilterOptions) {
   const { trigger, content, label, clearLabel, applyLabel } = options
   const phone = matchMedia("(max-width: 639px)")
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
   const siteHeader = document.querySelector(".site-header")
   let listeners: AbortController | undefined
   const badge = trigger.querySelector<HTMLElement>("[data-sort-filter-count]")
@@ -77,17 +76,11 @@ export function bindSortFilter(options: SortFilterOptions) {
   const motion = bindSheet(dialog, () => {
     listeners?.abort()
     listeners = undefined
-    drag = undefined
-    dialog.removeAttribute("data-dragging")
-    dialog.removeAttribute("data-settling")
-    dialog.style.removeProperty("--sheet-drag")
+    resetDrag()
     trigger.setAttribute("aria-expanded", "false")
     options.onClose?.()
   })
-  let drag:
-    | { pointer: number; start: number; last: number; time: number; speed: number }
-    | undefined
-
+  const resetDrag = bindSheetDrag(dialog, heading, phone, () => motion.isOpen, close)
   function close() {
     motion.close()
   }
@@ -189,48 +182,6 @@ export function bindSortFilter(options: SortFilterOptions) {
     )
       open()
   })
-  heading.addEventListener("pointerdown", (event) => {
-    if (
-      !phone.matches ||
-      !motion.isOpen ||
-      !event.isPrimary ||
-      event.button ||
-      (event.target instanceof Element && event.target.closest("button"))
-    )
-      return
-    heading.setPointerCapture(event.pointerId)
-    drag = {
-      pointer: event.pointerId,
-      start: event.clientY,
-      last: event.clientY,
-      time: event.timeStamp,
-      speed: 0,
-    }
-    dialog.dataset.dragging = ""
-    delete dialog.dataset.settling
-  })
-  heading.addEventListener("pointermove", (event) => {
-    if (drag?.pointer !== event.pointerId) return
-    drag.speed = (event.clientY - drag.last) / Math.max(1, event.timeStamp - drag.time)
-    drag.last = event.clientY
-    drag.time = event.timeStamp
-    if (!reduced.matches)
-      dialog.style.setProperty("--sheet-drag", `${Math.max(0, event.clientY - drag.start)}px`)
-  })
-  function endDrag(event: PointerEvent) {
-    if (drag?.pointer !== event.pointerId) return
-    const distance = event.clientY - drag.start
-    const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
-    drag = undefined
-    delete dialog.dataset.dragging
-    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close()
-    else {
-      dialog.dataset.settling = ""
-      dialog.style.removeProperty("--sheet-drag")
-    }
-  }
-  heading.addEventListener("pointerup", endDrag)
-  heading.addEventListener("lostpointercapture", endDrag)
   content.addEventListener("input", refresh)
   content.addEventListener("change", refresh)
   trigger.setAttribute("aria-haspopup", "dialog")

@@ -1,7 +1,6 @@
 "use client"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { createPortal } from "react-dom"
 
 import { asPagePath, metadataFor, type PagePath } from "../routes"
 import { updateDisplay } from "./browser"
@@ -13,12 +12,6 @@ const subscribeToHydration = () => () => {}
 function subscribeToDisplay(change: () => void) {
   document.addEventListener("luster-display", change)
   return () => document.removeEventListener("luster-display", change)
-}
-const phoneMenu = () => matchMedia("(max-width: 639px)").matches
-function subscribeToWidth(change: () => void) {
-  const media = matchMedia("(max-width: 639px)")
-  media.addEventListener("change", change)
-  return () => media.removeEventListener("change", change)
 }
 
 function relabel(path: PagePath | null, locale: Locale) {
@@ -57,11 +50,8 @@ function relabel(path: PagePath | null, locale: Locale) {
       )
 }
 
-// The globe opens a menu of the four languages and nothing else. On phones it sits in the main menu and the
-// languages open in place under it.
 export function Switcher({ initial }: { initial: Display }) {
   const path = asPagePath(usePathname() ?? "")
-  const mobile = useSyncExternalStore(subscribeToWidth, phoneMenu, () => false)
   const locale = useSyncExternalStore(
     subscribeToDisplay,
     () => document.documentElement.lang as Locale,
@@ -116,7 +106,7 @@ export function Switcher({ initial }: { initial: Display }) {
       type="button"
       className="pref-trigger"
       disabled={!interactive}
-      aria-label={mobile ? undefined : message("Language", locale)}
+      aria-label={message("Language", locale)}
       aria-haspopup="menu"
       aria-expanded={open}
       aria-controls="pref-panel"
@@ -135,7 +125,6 @@ export function Switcher({ initial }: { initial: Display }) {
         <ellipse cx="12" cy="12" rx="4" ry="9" />
         <path d="M3 12h18" />
       </svg>
-      {mobile && <span className="menu-locale">{names[locale]}</span>}
     </button>
   )
   const list = (
@@ -174,23 +163,10 @@ export function Switcher({ initial }: { initial: Display }) {
       ))}
     </div>
   )
-  const slot = mobile && document.getElementById("menu-pref-slot")
   return (
     <div className="preferences">
-      {slot ? (
-        createPortal(
-          <>
-            {button}
-            {list}
-          </>,
-          slot,
-        )
-      ) : (
-        <>
-          {button}
-          {list}
-        </>
-      )}
+      {button}
+      {list}
     </div>
   )
 }

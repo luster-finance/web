@@ -35,7 +35,6 @@ async function openDeposit(page: Page, lang: Locale, input: "pointer" | "keyboar
       page.getByRole("menuitem", { name: message("Copy address", lang), exact: true }),
     ).toBeFocused()
     await page.keyboard.press("ArrowDown")
-    await page.keyboard.press("ArrowDown")
     await expect(add).toBeFocused()
     await page.keyboard.press("Enter")
   } else {
@@ -114,6 +113,10 @@ for (const lang of locales) {
               }
             }).observe({ type: "layout-shift", buffered: true })
         })
+        await page.addInitScript(
+          (member) => localStorage.setItem("luster-session-hint", member ? "in" : "out"),
+          state === "signed-in" || state === "auth-no-wallet",
+        )
         await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
         await visit(page, state, lang)
         const account = page.locator(".account")
@@ -183,24 +186,13 @@ for (const lang of locales) {
         main = header.main
 
         if (slot === ".account-trigger") {
-          const icon = trigger(page).locator("svg").first()
-          await expect(icon).toHaveAttribute("aria-hidden", "true")
-          await expect(icon).toHaveCSS("width", "16px")
-          const address = trigger(page).locator(".data")
-          if (state === "auth-no-wallet" && isMobile) await expect(address).toBeHidden()
-          else {
-            const [iconBox, addressBox] = [await icon.boundingBox(), await address.boundingBox()]
-            expect(iconBox!.x + iconBox!.width).toBeLessThan(addressBox!.x)
-          }
-          await expect(
-            page.getByRole("button", {
-              name: message("Account menu, {address}", lang).replace(
-                "{address}",
-                (await address.textContent())!,
-              ),
-              exact: true,
-            }),
-          ).toBeVisible()
+          await expect(trigger(page)).toHaveAccessibleName(message("Account", lang))
+          await expect(trigger(page)).toHaveCSS("width", "40px")
+          await expect(trigger(page).locator(".account-avatar")).toHaveAttribute(
+            "aria-hidden",
+            "true",
+          )
+          await expect(trigger(page)).toHaveText("")
         }
         const shifts = await page.evaluate(
           () => (window as Window & { shifts?: number[] | null }).shifts,
@@ -215,7 +207,10 @@ for (const lang of locales) {
           })
         }
       }
-      for (const layout of layouts) expect(layout).toEqual(layouts[0])
+      expect(layouts[0]).toEqual(layouts[1])
+      expect(layouts[2]).toEqual(layouts[3])
+      expect(layouts[2]!.slice(0, 3)).toEqual(layouts[0]!.slice(0, 3))
+      expect(layouts[2]![4]![0]! - layouts[0]![4]![0]!).toBe(56)
       // Positions follow the bar, which centres in the width the scrollbar leaves.
       const [bar, , , controls, pref, account] = layouts[0]!
       const right = (box: number[]) => box[0]! + box[2]!
@@ -225,11 +220,12 @@ for (const lang of locales) {
         expect(bar![0]).toBe((viewport - 1200) / 2)
         expect(main).toEqual([bar![0], bar![2]])
       }
-      expect(controls![2]).toBe(isMobile ? 164 : 192)
-      expect(account![2]).toBe(isMobile ? 116 : 144)
+      expect(controls![2]).toBe(144)
+      expect(account![2]).toBe(96)
       expect(right(controls!)).toBe(right(bar!))
-      expect(right(account!)).toBe(isMobile ? right(controls!) - 48 : right(bar!))
-      if (!isMobile) expect(pref![0]).toBe(controls![0])
+      expect(right(account!)).toBe(right(bar!))
+      expect(pref![0]).toBe(controls![0])
+      expect(account![0]! - right(pref!)).toBe(8)
     }
   })
 
@@ -283,6 +279,8 @@ for (const lang of ["en", "ja"] as const) {
     const openState = async (state: string, width: number) => {
       const page = await newPage()
       await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
+      const hint = state === "restoring" ? "in" : "out"
+      await page.addInitScript((value) => localStorage.setItem("luster-session-hint", value), hint)
       await visit(page, state, lang)
       return page
     }
@@ -301,7 +299,7 @@ for (const lang of ["en", "ja"] as const) {
     for (const width of isMobile ? [390, 360] : [1440]) {
       const signedOut = await openState("auth-out", width)
       await expect(signedOut.locator(".account .sign-in")).toHaveText(
-        lang === "en" ? "SIGN IN" : "ログイン",
+        lang === "en" ? "SIGN IN" : "サインイン",
       )
       await expect(signedOut.locator(".account .sign-in")).toBeEnabled()
       const guest = await buttons(signedOut)
@@ -312,12 +310,14 @@ for (const lang of ["en", "ja"] as const) {
       expect(await buttons(loading)).toEqual(guest)
       const restoring = await openState("restoring", width)
       await expect(restoring.locator(".account")).toHaveAttribute("aria-busy", "true")
-      await expect(restoring.locator(".account-trigger .data")).toHaveText(
-        isMobile ? /^.{3}….{3}$/ : /^.{4}….{4}$/,
-      )
-      expect(await buttons(restoring)).toEqual(guest)
+      await expect(restoring.locator(".account")).toHaveCSS("width", "40px")
+      await expect(trigger(restoring)).toHaveCount(0)
+      await expect(trigger(restoring)).toBeVisible()
+      const member = await buttons(restoring)
+      expect(member.slice(0, 1)).toEqual(guest.slice(0, 1))
+      expect(member.at(-1)).toEqual(guest.at(-1))
       await openDeposit(restoring, lang, "pointer", isMobile)
-      expect(await buttons(restoring)).toEqual(guest)
+      expect(await buttons(restoring)).toEqual(member)
       await closeDeposit(restoring, lang)
       const page = await openState("auth-bridge-late", width)
       await page.locator(".account .sign-in").click()
@@ -327,16 +327,17 @@ for (const lang of ["en", "ja"] as const) {
         const nav = page.locator("#main-navigation")
         await expect(nav).toBeVisible()
         await page.evaluate(() => scrollTo(0, 2000))
-        const bottom = (await page.locator("#draw-bar").boundingBox())!
+        const drawBar = page.locator("#draw-bar")
+        await expect(drawBar).toBeVisible()
+        const bottom = (await drawBar.boundingBox())!
         expect(bottom.y + bottom.height).toBeLessThanOrEqual((await nav.boundingBox())!.y)
         await nav.locator('a[data-locale-path="/market"]').click()
         await expect(nav.locator('a[data-locale-path="/market"]')).toHaveAttribute(
           "aria-current",
           "page",
         )
-        await page.locator("#menu-toggle").click()
-        await expect(page.locator("#header-menu .pref-trigger")).toBeVisible()
-        await expect(page.locator("#header-menu").getByRole("link")).toHaveCount(0)
+        await page.locator(".pref-trigger").click()
+        await expect(page.getByRole("menuitemradio")).toHaveCount(4)
       }
     }
   })
@@ -380,7 +381,7 @@ for (const lang of ["en", "ja"] as const) {
     await visit(page, "logout-error", lang)
     const member = page.locator(".account-trigger")
     await member.click()
-    await page.getByRole("menuitem", { name: lang === "en" ? "Sign out" : "ログアウト" }).click()
+    await page.getByRole("menuitem", { name: message("Sign out", lang) }).click()
     await failure("Couldn’t sign out.", "ログアウトできませんでした")
     await expect(member).toBeVisible()
     await retry().click()
@@ -451,3 +452,133 @@ for (const lang of ["en", "ja"] as const) {
     await expect(toast()).toHaveCount(1)
   })
 }
+
+test("a failed sign-in remains available until the visitor dismisses it", async ({ page }) => {
+  await page.clock.install()
+  await visit(page, "auth-error", "en")
+  const signIn = page.locator(".account .sign-in")
+  await signIn.press("Enter")
+  const toast = page.locator(".operation-toast")
+  await expect(toast.getByRole("alert")).toHaveText("Couldn’t sign in.")
+  await page.clock.runFor(9_000)
+  await expect(toast.getByRole("alert")).toBeVisible()
+  await toast.getByRole("button", { name: "Close" }).press("Enter")
+  await expect(toast).toHaveCount(0)
+  await expect(signIn).toBeFocused()
+})
+
+test("the previous session only reserves the width of the loading account button", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("luster-session-hint", "in"))
+  await visit(page, "auth-loading", "en")
+  const account = page.locator(".account")
+  await expect(account.locator(".sk-pill")).toBeVisible()
+  await expect(account).toHaveCSS("width", "40px")
+  await expect(account.getByRole("button")).toHaveCount(0)
+})
+
+test("the saved width cannot show an account after a guest session resolves", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("luster-session-hint", "in"))
+  await visit(page, "auth-out", "en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await expect(page.locator(".account")).toHaveCSS("width", "96px")
+  await expect(trigger(page)).toHaveCount(0)
+})
+
+test("the guest header works when localStorage cannot be accessed", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get: () => {
+        throw new DOMException("Blocked", "SecurityError")
+      },
+    })
+  })
+  await visit(page, "auth-out", "en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await expect(page.locator(".account")).toHaveCSS("width", "96px")
+})
+
+test("the account mark is preloaded and reused on every main route", async ({ page }) => {
+  const requests: string[] = []
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/brand/mark-ink.svg") requests.push(request.url())
+  })
+  await visit(page, "auth-in", "en")
+  await expect(trigger(page)).toBeVisible()
+  await expect(page.locator('link[rel=preload][href="/brand/mark-ink.svg"]')).toHaveCount(1)
+  await expect.poll(() => requests.length).toBe(1)
+  const start = await page.evaluate(() => performance.timeOrigin)
+  for (const path of ["/market", "/profile", "/"]) {
+    await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+    await expect.poll(() => new URL(page.url()).pathname).toBe(path)
+    await expect(trigger(page)).toBeVisible()
+  }
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(start)
+  expect(requests).toHaveLength(1)
+})
+
+test("new notifications stack above earlier errors and reveal them when space opens", async ({
+  page,
+}) => {
+  await page.goto(new URL("/?review=notices&lang=en", review).href)
+  await page.getByRole("button", { name: "Show sample notifications" }).click()
+  const notices = page.locator(".operation-toast")
+  await expect(notices).toHaveCount(3)
+  await expect(notices.nth(0).getByRole("status")).toContainText("Address copied")
+  await expect(notices.nth(1).getByRole("alert")).toHaveText("Couldn’t complete the draw.")
+  await expect(notices.nth(2).getByRole("status")).toContainText("A longer example notification")
+  await notices.first().getByRole("button", { name: "Close" }).press("Enter")
+  await expect(notices).toHaveCount(3)
+  await expect(notices.last().getByRole("alert")).toHaveText("Couldn’t sign in.")
+})
+
+test("focus and hover both pause the same remaining time while reduced motion keeps the fade", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Hover requires a pointer")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.install()
+  await page.goto(new URL("/?review=notices&lang=en", review).href)
+  const button = page.getByRole("button", { name: "Show sample notifications" })
+  await button.click()
+  const notice = page.locator(".operation-toast").filter({ hasText: "Address copied" })
+  const card = notice.locator(".toast-card")
+  await expect(card).toHaveCSS("animation-duration", "0.22s")
+  await page.clock.runFor(2000)
+  await expect(card).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
+  await notice.hover()
+  await notice.getByRole("button", { name: "Close" }).focus()
+  await page.mouse.move(0, 0)
+  await page.clock.runFor(4000)
+  await expect(notice).toBeVisible()
+  await notice.hover()
+  await button.focus()
+  await page.clock.runFor(5000)
+  await expect(notice).toBeVisible()
+  await page.mouse.move(0, 0)
+  await page.clock.runFor(2500)
+  await expect(notice).toBeVisible()
+  await page.clock.runFor(1200)
+  await expect(notice).toHaveCount(0)
+})
+
+test("long notices keep their full text and expire at the eight-second limit", async ({ page }) => {
+  await page.clock.install()
+  await page.goto(new URL("/?review=notices&lang=en", review).href)
+  await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
+  const notice = page
+    .locator(".operation-toast")
+    .filter({ hasText: "A longer example notification" })
+  await expect(notice.getByRole("status")).toContainText(
+    "A longer example notification to review truncation on narrow screens",
+  )
+  const heading = notice.locator(".toast-title")
+  await expect(heading).toHaveCSS("white-space", "nowrap")
+  await page.clock.runFor(7500)
+  await expect(notice).toBeVisible()
+  await page.clock.runFor(800)
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator(".operation-toast").getByRole("alert")).toHaveCount(2)
+})

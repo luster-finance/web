@@ -55,6 +55,7 @@ export async function Site({ children }: { children: ReactNode }) {
             />
             <img
               src="/brand/mark-ink.svg"
+              crossOrigin="anonymous"
               alt=""
               width="28"
               height="28"
@@ -87,22 +88,6 @@ export async function Site({ children }: { children: ReactNode }) {
             <Switcher initial={d} />
             <div className="account" aria-busy="true">
               <span className="sk sk-pill" aria-hidden="true" />
-            </div>
-            <button
-              id="menu-toggle"
-              className="menu-toggle"
-              type="button"
-              aria-expanded="false"
-              aria-controls="header-menu"
-              {...attrs({ "aria-label": "Menu" })}
-            >
-              <i />
-              <i />
-              <i />
-            </button>
-            <div id="header-menu">
-              <div id="menu-pref-slot" />
-              <div id="menu-account-slot" />
             </div>
           </div>
         </div>

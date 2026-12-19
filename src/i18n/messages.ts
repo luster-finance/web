@@ -73,11 +73,8 @@ const messages = {
   Gacha: ["ガチャ", "扭蛋", "뽑기"],
   Menu: ["メニュー", "菜单", "메뉴"],
   "Add SOL": ["SOL を入れる", "存入 SOL", "SOL 입금"],
-  "Account menu, {address}": [
-    "アカウントメニュー、{address}",
-    "账户菜单，{address}",
-    "계정 메뉴, {address}",
-  ],
+  Account: ["アカウント", "账户", "계정"],
+  "Address copied": ["アドレスをコピーしました", "已复制地址", "주소를 복사했습니다"],
   Balance: ["残高", "余额", "잔액"],
   "Signed in": ["ログイン済み", "已登录", "로그인됨"],
   "Could not sign out. Try again.": [
@@ -593,7 +590,7 @@ const messages = {
   "Your pulls": ["抽選履歴", "我的抽取", "내 추첨"],
   "Your profile": ["プロフィール", "个人主页", "내 프로필"],
   "Sign in": ["ログイン", "登录", "로그인"],
-  "SIGN IN": ["ログイン", "登录", "로그인"],
+  "SIGN IN": ["サインイン", "登录", "로그인"],
   "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
   "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
   "Couldn’t get a quote.": [
@@ -623,7 +620,7 @@ const messages = {
   ],
   "Try once more": ["もう一度", "重试", "다시 시도"],
   "Try again.": ["もう一度お試しください。", "请重试。", "다시 시도해 주세요."],
-  "Sign out": ["ログアウト", "退出", "로그아웃"],
+  "Sign out": ["サインアウト", "退出", "로그아웃"],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",
     "登录查看你的硬币",

@@ -178,7 +178,7 @@ test("production ignores review selectors and opens only the verified receipt re
   answer = indexed.promise
   await expect(result).toHaveAttribute("data-tier", "rare")
   await expect(result.getByRole("img")).toHaveAttribute("src", /\/laureate\.webp$/)
-  await expect(result.getByRole("heading")).toBeFocused()
+  await expect(page.getByRole("dialog").filter({ has: result }).getByRole("heading")).toBeFocused()
   await result.getByText("Proof", { exact: true }).click()
   await expect(result).toContainText("Selection replayed from ORAO: #15")
   await expect(result.getByText("Receipt", { exact: true }).locator("+ dd a")).toHaveAttribute(
@@ -330,7 +330,9 @@ for (const action of ["Approve", "Cancel"]) {
         await expect.poll(() => broadcasts.length).toBe(1)
         expect(broadcasts[0]!.serializeMessage()).toEqual(requested!.serializeMessage())
         allowReceipt.resolve()
-        await expect(result.getByRole("heading")).toBeFocused()
+        await expect(
+          page.getByRole("dialog").filter({ has: result }).getByRole("heading"),
+        ).toBeFocused()
         await result.getByText("Proof", { exact: true }).click()
         await expect(
           result.getByText("Receipt", { exact: true }).locator("+ dd a"),
@@ -480,9 +482,7 @@ for (const entry of ["Connect", "Retry"]) {
       await retry.click()
     }
     const opening = page.getByRole("dialog", { name: "Open your pack" })
-    const result = page
-      .getByRole("dialog", { name: "Your coin" })
-      .getByRole("region", { name: "Draw result" })
+    const result = page.getByRole("dialog", { name: "Your coin" })
     await expect(opening).toHaveAttribute("data-opening-id", id, { timeout: 4000 })
     await expect(opening).not.toHaveAttribute("data-tier", /./)
     await opening.getByRole("button", { name: "Skip" }).click()

@@ -40,4 +40,5 @@ export const states = [
   ["見積もり失敗 / Quote failure", "/?pay=1&review=quote-error"],
   ["支払い失敗 / Payment failure", "/?pay=1&review=payment-error"],
   ["抽選失敗 / Draw failure", "/?review=draw-error"],
+  ["通知 / Notifications", "/?review=notices"],
 ] as const

@@ -4,6 +4,7 @@ import { startPage } from "./idle"
 import { noPress } from "./menu-press"
 import { mountPrivy, onSession } from "./privy"
 import type { PageId } from "./routes"
+import { rememberSession } from "./session-hint"
 import { h } from "./ui"
 import { warmIndex } from "./v3/api"
 
@@ -13,24 +14,9 @@ export function mountShellControls() {
   // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
   const stopSession = onSession(({ ready, authenticated }) => {
     document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+    if (ready) rememberSession(authenticated)
   })
   warmIndex()
-  const toggle = document.getElementById("menu-toggle")
-  const closeMenu = () => toggle?.setAttribute("aria-expanded", "false")
-  if (toggle)
-    toggle.onclick = () =>
-      toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"))
-  const dismiss = (event: KeyboardEvent) => {
-    if (
-      event.key === "Escape" &&
-      !document.getElementById("pref-panel") &&
-      toggle?.getAttribute("aria-expanded") === "true"
-    ) {
-      closeMenu()
-      toggle.focus()
-    }
-  }
-  document.addEventListener("keydown", dismiss)
   const requestDraw = (event: MouseEvent) => {
     const link =
       event.target instanceof Element &&
@@ -58,14 +44,12 @@ export function mountShellControls() {
   }
   document.addEventListener("click", requestDraw)
   const account = document.querySelector(".account")
-  const mobileSlot = document.getElementById("menu-account-slot")
   const lifetime = new AbortController()
-  if (account && mobileSlot) mountAccountMenu(account, mobileSlot, lifetime.signal)
+  if (account) mountAccountMenu(account, lifetime.signal)
   return () => {
     stopSession()
     lifetime.abort()
     document.removeEventListener("click", requestDraw)
-    document.removeEventListener("keydown", dismiss)
   }
 }
 

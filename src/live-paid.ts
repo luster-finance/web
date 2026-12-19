@@ -797,7 +797,13 @@ export function mountLivePaid(
 
   function packResult(winner: DisplayDraw): PackResult {
     // V2 verifies a serial and owner. Its receipt and metadata do not specify a rarity.
-    return { tier: null, renderCard: () => resultCard(winner) }
+    return {
+      tier: null,
+      renderCard: () => {
+        const content = resultCard(winner)
+        return { content, title: content.querySelector<HTMLHeadingElement>("h2, h3") }
+      },
+    }
   }
 
   function openPack(intent: Intent, result: Promise<PackResult | null>) {

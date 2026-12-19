@@ -1,5 +1,5 @@
 import { h } from "../../ui"
-import type { PackResult } from "../pack-reveal"
+import type { PackCard, PackResult } from "../pack-reveal"
 import type { Sheet } from "../sheet"
 import {
   animate,
@@ -32,7 +32,7 @@ type Phase =
   | "error"
 
 type PreparedPrize = {
-  card: HTMLElement
+  card: PackCard
   art: () => Promise<HTMLImageElement | null>
   decoded: Promise<HTMLImageElement | null>
   tier: PackResult["tier"]
@@ -51,7 +51,7 @@ const artDeadlineMs = 4000
 export function playOpening(
   id: string,
   result: Promise<PackResult | null>,
-  show: (card: HTMLElement) => Sheet | undefined,
+  show: (card: PackCard) => Sheet | undefined,
   ownerSignal: AbortSignal,
   isCurrent: () => boolean,
 ) {
@@ -748,18 +748,20 @@ export function playOpening(
       )
     if (stage.aborted) return
     const before = source?.getBoundingClientRect()
-    const target = card.querySelector<HTMLImageElement>("img")
+    const target = card.content.querySelector<HTMLImageElement>("img")
     const artSlot = target?.parentElement
     if (!source) target?.remove()
     const sheet = show(card)
     if (!sheet) return cleanup()
     const { body: content, dialog: resultDialog } = sheet
     const close = resultDialog.querySelector("button")
+    const controls = resultDialog.querySelector<HTMLElement>(".sheet-actions")
     const cover = div("pack-result-handoff")
     resultDialog.append(cover)
     cover.inert = true
     resultDialog.dataset.packHandoff = ""
     content.inert = true
+    if (controls) controls.inert = true
     if (close) close.disabled = true
     resultDialog.tabIndex = -1
     resultDialog.focus({ preventScroll: true })
@@ -819,9 +821,9 @@ export function playOpening(
     delete resultDialog.dataset.packHandoff
     cover.remove()
     content.inert = false
+    if (controls) controls.inert = false
     if (close) close.disabled = false
-    if (sheet.isOpen && !ownerSignal.aborted)
-      card.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true })
+    if (sheet.isOpen && !ownerSignal.aborted) card.title?.focus({ preventScroll: true })
     if (!source && target && artSlot) {
       void decoded.then((image) => {
         if (
@@ -829,7 +831,7 @@ export function playOpening(
           ownerSignal.aborted ||
           !isCurrent() ||
           !sheet.isOpen ||
-          !content.contains(card)
+          !content.contains(card.content)
         )
           return
         artSlot.append(image)
@@ -914,7 +916,7 @@ export function playOpening(
     }
     outcome = "confirmed"
     const card = value.renderCard()
-    const image = card.querySelector<HTMLImageElement>("img")
+    const image = card.content.querySelector<HTMLImageElement>("img")
     let decodedArt: HTMLImageElement | null = null
     const decoded = image
       ? image.decode().then(

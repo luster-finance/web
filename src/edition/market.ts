@@ -72,7 +72,7 @@ import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
-import { pullItem, resultCard, type RecentDraw } from "./machine.ts"
+import { openResultSheet, pullItem, resultCard, type RecentDraw } from "./machine.ts"
 import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
@@ -372,16 +372,19 @@ export default async function market(signal: AbortSignal) {
     return slot("m-price").querySelector("s")?.textContent ?? "—"
   }
   async function openPay() {
-    paySheet = openSheet("Pay with a token", [
-      h("h2", {}, `Pay ${ticketAmount()} with any token`),
-      h(
-        "p",
-        { className: "fine" },
-        "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
-      ),
-      paid,
-      h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
-    ])
+    paySheet = openSheet(
+      "Pay with a token",
+      [
+        h(
+          "p",
+          { className: "fine" },
+          "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
+        ),
+        paid,
+        h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
+      ],
+      { title: `Pay ${ticketAmount()} with any token` },
+    )
     if (payMounted) return
     payMounted = true
     try {
@@ -973,7 +976,7 @@ export default async function market(signal: AbortSignal) {
     v: DrawResult,
     indexed: Parameters<typeof resultCard>[1],
     dismiss = () => reveal?.close(),
-  ): PackResult {
+  ) {
     const confirmed = { v, indexed }
     shown = confirmed
     return {
@@ -1095,9 +1098,12 @@ export default async function market(signal: AbortSignal) {
       const confirmed = await result
       if (confirmed && !signal.aborted && machine.isConnected && owner === wallet) {
         reviewSheet?.close()
-        directSheet = reviewSheet = openSheet("Your coin", confirmed.renderCard(), () => {
-          if (!signal.aborted && owner === wallet)
-            machine.querySelector("button")?.focus({ preventScroll: true })
+        directSheet = reviewSheet = openResultSheet(confirmed.renderCard(), {
+          fullHeight: true,
+          onClose() {
+            if (!signal.aborted && owner === wallet)
+              machine.querySelector("button")?.focus({ preventScroll: true })
+          },
         })
       }
     }

@@ -1,7 +1,9 @@
 import type { TierId } from "../gacha/prizes"
+import { openResultSheet, type ResultCard } from "./machine"
 import { openSheet, type Sheet } from "./sheet"
 
-export type PackResult = { tier: TierId | null; renderCard: () => HTMLElement }
+export type PackCard = ResultCard | { content: HTMLElement; title: HTMLHeadingElement | null }
+export type PackResult = { tier: TierId | null; renderCard: () => PackCard }
 export type PackDraw = Readonly<{ id: string; result: Promise<PackResult | null> }>
 
 export type PackReveal = {
@@ -45,23 +47,20 @@ export function presentPackReveal(
   window.addEventListener("pagehide", close, { signal })
   window.addEventListener("popstate", close, { signal })
 
-  function show(card: HTMLElement) {
+  function show(card: PackCard) {
     if (signal.aborted || !isCurrent()) return
-    const heading = card.querySelector<HTMLElement>("h2, h3")
-    if (heading) {
-      heading.tabIndex = -1
-      heading.dataset.packResultHeading = ""
+    if (card.title) {
+      card.title.tabIndex = -1
+      card.title.dataset.packResultHeading = ""
     }
-    if (refreshPending) refreshProof(card)
-    sheet = openSheet(
-      "Your coin",
-      card,
-      () => {
-        if (!signal.aborted && isCurrent()) onResultClose()
-      },
-      undefined,
-      "media",
-    )
+    if (refreshPending) refreshProof(card.content)
+    function onClose() {
+      if (!signal.aborted && isCurrent()) onResultClose()
+    }
+    sheet =
+      "name" in card
+        ? openResultSheet(card, { entrance: "media", fullHeight: true, onClose })
+        : openSheet("Your coin", card.content, { entrance: "media", onClose })
     return sheet
   }
 
@@ -86,7 +85,7 @@ export function presentPackReveal(
         if (value) {
           const card = value.renderCard()
           show(card)
-          card.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true })
+          card.title?.focus({ preventScroll: true })
         }
       },
     )
@@ -94,7 +93,7 @@ export function presentPackReveal(
 
   function refreshProof(card: HTMLElement) {
     const current = card.querySelector<HTMLDetailsElement>("details.proof")
-    const next = result?.renderCard().querySelector<HTMLDetailsElement>("details.proof")
+    const next = result?.renderCard().content.querySelector<HTMLDetailsElement>("details.proof")
     if (!current || !next) return
     next.open = current.open
     const focus = current.contains(document.activeElement)

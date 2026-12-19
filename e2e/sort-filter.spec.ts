@@ -347,7 +347,7 @@ for (const { reducedMotion, exit, frame } of [
     const serial = settings.getByRole("radio", { name: "Coin number" })
     const close = settings.getByRole("button", { name: "Close", exact: true })
     const box = (await trigger.boundingBox())!
-    const menu = page.locator("#menu-toggle")
+    const menu = page.locator(".pref-trigger")
     const menuBox = mobile ? (await menu.boundingBox())! : undefined
     if (mobile) await trigger.tap()
     else await trigger.click()

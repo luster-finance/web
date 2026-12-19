@@ -41,7 +41,6 @@ export function SiteNavLink({
 
 export function ShellControls() {
   const router = useRouter()
-  const path = usePathname()
   useEffect(mountShellControls, [])
   useEffect(() => {
     // A burst of presses lasts until a page commits. `from` is where the visitor left; `started` says whether a
@@ -188,9 +187,6 @@ export function ShellControls() {
       window.removeEventListener("popstate", release)
     }
   }, [router])
-  useLayoutEffect(() => {
-    document.getElementById("menu-toggle")?.setAttribute("aria-expanded", "false")
-  }, [path])
   return null
 }
 

@@ -9,9 +9,9 @@ if (new URL(origin).hostname !== "127.0.0.1")
 const folder = "shots/lus-105/" + name
 await mkdir(folder, { recursive: true })
 const redaction = `
-  .account-trigger > .data, .hamburger-account > .data,
+  .account-identity > .data,
   #p-wallet .wallet-address a, .deposit-copy code { font-size: 0 !important }
-  .account-trigger > .data::after, .hamburger-account > .data::after,
+  .account-identity > .data::after,
   #p-wallet .wallet-address a::after, .deposit-copy code::after {
     content: "TEST…DEMO"; font-size: 13px;
   }
@@ -117,8 +117,6 @@ for (const [engine, browserType, profile] of [
       )
     }
     async function go(path: string) {
-      if (engine === "sp" && !(await page.locator("#header-menu").count()))
-        await page.locator("#menu-toggle").click()
       await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
       await settle(path)
     }
@@ -148,7 +146,7 @@ for (const [engine, browserType, profile] of [
         await page.waitForTimeout(450)
         await page.screenshot({ path: prefix + "-menu.png", scale: "css" })
         await menu.getByRole("menuitem", { name: /Copy address|アドレスをコピー/ }).click()
-        await trigger.locator(".copy-check").waitFor()
+        await page.locator(".operation-toast").getByRole("status").waitFor()
         await trigger.click()
         await menu.getByRole("menuitem", { name: /Add SOL|SOL を入れる/ }).click()
         await page.getByRole("dialog", { name: /Add SOL|SOL を入れる/ }).waitFor()

@@ -1,0 +1,12 @@
+
+Running 2 tests using 1 worker
+
+(node:5535) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+(node:5633) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/2] [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+  2 passed (2.3s)

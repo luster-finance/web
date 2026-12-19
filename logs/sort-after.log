@@ -1,0 +1,54 @@
+
+Running 2 tests using 1 worker
+
+(node:5642) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+(node:5647) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/2] [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+  1) [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  locator('html')
+    Expected: "ready"
+    Received: ""
+    Timeout:  30000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('html') with timeout 30000ms
+      - waiting for locator('html')
+        63 × locator resolved to <html lang="en" data-session="out" data-currency="USD" data-rate-date="2026-12-18" data-rates="{"EUR":1,"USD":1.0704,"JPY":172.87,"CNY":7.1757,"KRW":1439.74}">…</html>
+           - unexpected value "null"
+
+
+      541 |   await coin.click()
+      542 |   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
+    > 543 |   if (captures) await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+          |                                                    ^
+      544 |   else await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
+      545 |   await recordedRoute(page, "Profile")
+      546 |   await expect(page).toHaveURL(/\/profile\?lang=en$/)
+        at /Users/asumayamada/orca/workspaces/web/lus-132-coin-ticker-cls/e2e/sort-filter.spec.ts:543:52
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .local/lus-132/sort-after-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium-repeat1/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .local/lus-132/sort-after-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium-repeat1/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .local/lus-132/sort-after-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium-repeat1/trace.zip
+    Usage:
+
+        npx playwright show-trace .local/lus-132/sort-after-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium-repeat1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward 
+  1 passed (32.0s)

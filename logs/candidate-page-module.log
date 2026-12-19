@@ -1,0 +1,10 @@
+
+Running 3 tests using 1 worker
+
+(node:848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/3] [mobile-webkit] › e2e/page-module.spec.ts:34:1 › leaving coin and Profile during a module load stays quiet, and Back restores the controls
+[2/3] [mobile-webkit] › e2e/page-module.spec.ts:65:1 › a failed module on returning to Profile logs the error and explains how to recover
+[3/3] [mobile-webkit] › e2e/page-module.spec.ts:83:1 › a navigation without a replacement document reports the interrupted load on the page that stayed
+  3 passed (4.3s)

@@ -1,0 +1,104 @@
+
+Running 45 tests using 1 worker
+
+(node:963) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/45] [desktop-chromium] › e2e/sort-filter.spec.ts:68:1 › slow Market entry skips motion but a native history restore reuses the fast path
+[2/45] [desktop-chromium] › e2e/sort-filter.spec.ts:156:1 › Market settings close with Escape and preserve the list position
+[3/45] [desktop-chromium] › e2e/sort-filter.spec.ts:189:1 › Market settings preview counts and only commit on Apply
+[4/45] [desktop-chromium] › e2e/sort-filter.spec.ts:247:1 › Market supports a short drag that returns and a long swipe that discards
+[5/45] [desktop-chromium] › e2e/sort-filter.spec.ts:276:1 › the desktop settings close button stays reachable under the sticky header
+[6/45] [desktop-chromium] › e2e/sort-filter.spec.ts:312:1 › Draw now from a legacy coin sheet focuses the Gacha action after exit
+[7/45] [desktop-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (button, 80ms, no-preference)
+[8/45] [desktop-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (button, 80ms, reduce)
+[9/45] [desktop-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (Escape, 60ms, no-preference)
+[10/45] [desktop-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (Escape, 150ms, no-preference)
+[11/45] [desktop-chromium] › e2e/sort-filter.spec.ts:442:1 › Market status chips accept their first tap before inventory and keep the list position
+[12/45] [desktop-chromium] › e2e/sort-filter.spec.ts:504:1 › reduced motion opens and closes settings without displacement
+[13/45] [desktop-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+[14/45] [desktop-chromium] › e2e/sort-filter.spec.ts:553:1 › Market and detail use opacity without a moving coin snapshot
+[15/45] [desktop-chromium] › e2e/sort-filter.spec.ts:674:1 › the next document holds the account rectangle while waiting for auth
+(node:1928) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[16/45] [mobile-chromium] › e2e/sort-filter.spec.ts:68:1 › slow Market entry skips motion but a native history restore reuses the fast path
+[17/45] [mobile-chromium] › e2e/sort-filter.spec.ts:156:1 › Market settings close with Escape and preserve the list position
+[18/45] [mobile-chromium] › e2e/sort-filter.spec.ts:189:1 › Market settings preview counts and only commit on Apply
+[19/45] [mobile-chromium] › e2e/sort-filter.spec.ts:247:1 › Market supports a short drag that returns and a long swipe that discards
+[20/45] [mobile-chromium] › e2e/sort-filter.spec.ts:276:1 › the desktop settings close button stays reachable under the sticky header
+[21/45] [mobile-chromium] › e2e/sort-filter.spec.ts:312:1 › Draw now from a legacy coin sheet focuses the Gacha action after exit
+[22/45] [mobile-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (button, 80ms, no-preference)
+[23/45] [mobile-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (button, 80ms, reduce)
+[24/45] [mobile-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (Escape, 60ms, no-preference)
+[25/45] [mobile-chromium] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (Escape, 150ms, no-preference)
+[26/45] [mobile-chromium] › e2e/sort-filter.spec.ts:442:1 › Market status chips accept their first tap before inventory and keep the list position
+[27/45] [mobile-chromium] › e2e/sort-filter.spec.ts:504:1 › reduced motion opens and closes settings without displacement
+[28/45] [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+  1) [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  locator('html')
+    Expected: "ready"
+    Received: ""
+    Timeout:  30000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('html') with timeout 30000ms
+      - waiting for locator('html')
+        63 × locator resolved to <html lang="en" data-session="out" data-currency="USD" data-rate-date="2026-12-18" data-rates="{"EUR":1,"USD":1.0704,"JPY":172.87,"CNY":7.1757,"KRW":1439.74}">…</html>
+           - unexpected value "null"
+
+
+      541 |   await coin.click()
+      542 |   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
+    > 543 |   if (captures) await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+          |                                                    ^
+      544 |   else await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
+      545 |   await recordedRoute(page, "Profile")
+      546 |   await expect(page).toHaveURL(/\/profile\?lang=en$/)
+        at /Users/asumayamada/orca/workspaces/web/lus-132-coin-ticker-cls/e2e/sort-filter.spec.ts:543:52
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .local/lus-132/candidate-sort-filter-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .local/lus-132/candidate-sort-filter-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .local/lus-132/candidate-sort-filter-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace .local/lus-132/candidate-sort-filter-results/sort-filter-real-links-nav-fefe6-ofile-with-Back-and-Forward-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:2499) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[29/45] [mobile-chromium] › e2e/sort-filter.spec.ts:553:1 › Market and detail use opacity without a moving coin snapshot
+[30/45] [mobile-chromium] › e2e/sort-filter.spec.ts:674:1 › the next document holds the account rectangle while waiting for auth
+(node:2566) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[31/45] [mobile-webkit] › e2e/sort-filter.spec.ts:68:1 › slow Market entry skips motion but a native history restore reuses the fast path
+[32/45] [mobile-webkit] › e2e/sort-filter.spec.ts:156:1 › Market settings close with Escape and preserve the list position
+[33/45] [mobile-webkit] › e2e/sort-filter.spec.ts:189:1 › Market settings preview counts and only commit on Apply
+[34/45] [mobile-webkit] › e2e/sort-filter.spec.ts:247:1 › Market supports a short drag that returns and a long swipe that discards
+[35/45] [mobile-webkit] › e2e/sort-filter.spec.ts:276:1 › the desktop settings close button stays reachable under the sticky header
+[36/45] [mobile-webkit] › e2e/sort-filter.spec.ts:312:1 › Draw now from a legacy coin sheet focuses the Gacha action after exit
+[37/45] [mobile-webkit] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (button, 80ms, no-preference)
+[38/45] [mobile-webkit] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (button, 80ms, reduce)
+[39/45] [mobile-webkit] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (Escape, 60ms, no-preference)
+[40/45] [mobile-webkit] › e2e/sort-filter.spec.ts:338:3 › Market reverses a closing panel from the trigger coordinates (Escape, 150ms, no-preference)
+[41/45] [mobile-webkit] › e2e/sort-filter.spec.ts:442:1 › Market status chips accept their first tap before inventory and keep the list position
+[42/45] [mobile-webkit] › e2e/sort-filter.spec.ts:504:1 › reduced motion opens and closes settings without displacement
+[43/45] [mobile-webkit] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward
+[44/45] [mobile-webkit] › e2e/sort-filter.spec.ts:553:1 › Market and detail use opacity without a moving coin snapshot
+[45/45] [mobile-webkit] › e2e/sort-filter.spec.ts:674:1 › the next document holds the account rectangle while waiting for auth
+  1 failed
+    [mobile-chromium] › e2e/sort-filter.spec.ts:516:1 › real links navigate Gacha, Market, coin and Profile with Back and Forward 
+  5 skipped
+  39 passed (1.7m)

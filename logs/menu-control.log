@@ -1,0 +1,4 @@
+{"phase":"rapid","side":"before","events":[{"event":"coin","enter":"menu-a","animations":[{"name":"route-enter-menu-a","time":0}]}],"url":"http://127.0.0.1:5194/coins/51?lang=en"}
+{"phase":"rapid","side":"after","events":[{"event":"coin","enter":"menu-a","animations":[{"name":"route-enter-menu-a","time":16.600000000000005}]}],"url":"http://127.0.0.1:5196/coins/51?lang=en"}
+{"phase":"settled","side":"before","events":[{"event":"coin","enter":"menu-a","animations":[]},{"event":"start"},{"event":"ready"}],"url":"http://127.0.0.1:5194/coins/51?lang=en"}
+{"phase":"settled","side":"after","events":[{"event":"coin","animations":[]},{"event":"start"},{"event":"ready"}],"url":"http://127.0.0.1:5196/coins/51?lang=en"}

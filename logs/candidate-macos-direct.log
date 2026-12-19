@@ -1,0 +1,25 @@
+
+Running 3 tests using 1 worker
+
+(node:2960) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/3] [desktop-chromium] › e2e/routes.spec.ts:1684:5 › /?coin=62 loads without layout shift on a phone
+[desktop-chromium] › e2e/routes.spec.ts:1684:5 › /?coin=62 loads without layout shift on a phone
+CLS /?coin=62 390px: 0.0000
+
+(node:3242) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/3] [desktop-chromium] › e2e/routes.spec.ts:1684:5 › /?coin=62 loads without layout shift on a phone
+[desktop-chromium] › e2e/routes.spec.ts:1684:5 › /?coin=62 loads without layout shift on a phone
+CLS /?coin=62 390px: 0.0000
+
+(node:3459) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[3/3] [desktop-chromium] › e2e/routes.spec.ts:1684:5 › /?coin=62 loads without layout shift on a phone
+[desktop-chromium] › e2e/routes.spec.ts:1684:5 › /?coin=62 loads without layout shift on a phone
+CLS /?coin=62 390px: 0.0000
+
+  3 passed (45.2s)

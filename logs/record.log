@@ -1,0 +1,8 @@
+{"name":"chromium-sp-before-1","version":"159.0.8154.6","cls":0.016790560681101803,"expected":0.6640000000000146,"errors":[0.3437485351562646,0.3437485351562646],"pageErrors":[]}
+{"name":"chromium-sp-after-1","version":"159.0.8154.6","cls":0,"expected":0.6639999999999419,"errors":[0.000009979247988733952,-0.0000014648438081410475],"pageErrors":[]}
+{"name":"chromium-pc-before-1","version":"159.0.8154.6","cls":0.005804230699159808,"expected":0.6679999999999564,"errors":[0.3437507324218314,0.3437507324218314,0.3437202148437064,0.3437202148437064],"pageErrors":[]}
+{"name":"chromium-pc-after-1","version":"159.0.8154.6","cls":0,"expected":0.671999999999971,"errors":[0.000010559082002203901,0.0000334472655959539,0.000002929687470953901,0.000002929687470953901],"pageErrors":[]}
+{"name":"webkit-sp-before-1","version":"27.2","cls":null,"expected":0.96,"errors":[0.3437499618530273,0.34375854492187496],"pageErrors":[]}
+{"name":"webkit-sp-after-1","version":"27.2","cls":null,"expected":0.64,"errors":[-0.000010833740234361677,-0.000014648437499986677],"pageErrors":[]}
+{"name":"webkit-pc-before-1","version":"27.2","cls":null,"expected":0.72,"errors":[0.3437564086914062,0.343748779296875,0.343779296875,0.343779296875],"pageErrors":[]}
+{"name":"webkit-pc-after-1","version":"27.2","cls":null,"expected":0.6,"errors":[0.000016784667968727796,0.000024414062499977796,0.000024414062499977796,-0.000036621093750022204],"pageErrors":[]}

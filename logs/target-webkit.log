@@ -1,0 +1,10 @@
+
+Running 3 tests using 1 worker
+
+(node:8439) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/3] [mobile-webkit] › e2e/routes.spec.ts:614:1 › recent pulls run right to left as a ticker and pause under the pointer or focus
+[2/3] [mobile-webkit] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+[3/3] [mobile-webkit] › e2e/routes.spec.ts:793:1 › with reduced motion the recent pulls stay still and scroll by hand
+  3 passed (13.2s)

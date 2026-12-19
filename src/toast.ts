@@ -39,6 +39,19 @@ function position(stack: HTMLElement, sheet: HTMLDialogElement | undefined) {
   if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
 }
 
+function sheetOverlap(stack: HTMLElement, sheet: HTMLDialogElement) {
+  const bounds = sheet.getBoundingClientRect()
+  const { left, right } = stack.getBoundingClientRect()
+  const sheetLeft = Math.min(bounds.left, sheet.offsetLeft)
+  const sheetRight = Math.max(bounds.right, sheet.offsetLeft + sheet.offsetWidth)
+  if (right <= sheetLeft || left >= sheetRight) return
+  // Cover the sheet's settled position while it animates or is being dragged.
+  return {
+    top: Math.min(bounds.top, sheet.offsetTop),
+    bottom: Math.max(bounds.bottom, sheet.offsetTop + sheet.offsetHeight),
+  }
+}
+
 function layout() {
   if (!stack) return
   if (!entries.length) {
@@ -86,18 +99,20 @@ function layout() {
     if (child !== element) stack.insertBefore(element, child)
     child = element.nextElementSibling
   }
-  const space =
-    sheet && mobile ? Math.min(sheet.offsetTop, sheet.getBoundingClientRect().top) - top : Infinity
-  const overflow = candidates.findIndex(
-    ({ element }) => element.offsetTop + element.offsetHeight > space,
-  )
+  const overlap = sheet && sheetOverlap(stack, sheet)
+  const overflow = overlap
+    ? candidates.findIndex(({ element }) => {
+        const start = top + element.offsetTop
+        return start < overlap.bottom && start + element.offsetHeight > overlap.top
+      })
+    : -1
   const visible = overflow === -1 ? candidates : candidates.slice(0, overflow)
   const parked = entries.slice(visible.length)
   for (const { element } of parked) element.remove()
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   for (const { element, motion } of visible) {
     const top = tops.get(element)
-    if (top === undefined || reduced || (sheet && mobile)) continue
+    if (top === undefined || reduced || overlap) continue
     const previous = element.getAnimations().find((animation) => animation.id === "toast-stack")
     previous?.cancel()
     const delta = top - element.getBoundingClientRect().top
@@ -226,5 +241,5 @@ export function showToast({ kind, title, detail, action }: Toast) {
   setText(heading, title)
   feedback.append(heading)
   if (description) feedback.append(description)
-  if (topSheet() && phone()) layout()
+  if (topSheet()) layout()
 }

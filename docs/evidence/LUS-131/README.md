@@ -15,3 +15,9 @@
 | Chromium PC                              | Chromium SP                             | WebKit PC                              | WebKit SP                             |
 | ---------------------------------------- | --------------------------------------- | -------------------------------------- | ------------------------------------- |
 | [比較](chromium-1440-notice-review.webp) | [比較](chromium-390-notice-review.webp) | [比較](webkit-1440-notice-review.webp) | [比較](webkit-390-notice-review.webp) |
+
+Pay の×付近は左が再提出時の `5eea124`、右が矩形の重なりを判定した後。上から 1280、1024、768px、いずれも高さ 900px。同じ模擬支払いのエラーを発生させた直後を撮影した。
+
+| Chromium                          | WebKit                          |
+| --------------------------------- | ------------------------------- |
+| [比較](chromium-pay-overlap.webp) | [比較](webkit-pay-overlap.webp) |

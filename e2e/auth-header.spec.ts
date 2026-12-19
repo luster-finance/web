@@ -356,8 +356,8 @@ for (const lang of ["en", "ja"] as const) {
       url.search = new URLSearchParams({ pay: "1", review: state, lang }).toString()
       if (failure) url.searchParams.set("failure", failure)
       page = await newPage()
-      // Leave room for a notice above Pay. The 390×844 overflow case has its own test.
-      if (isMobile) await page.setViewportSize({ width: 390, height: 1440 })
+      // Leave room above Pay to exercise its notice actions. Clipped viewports have separate tests.
+      await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 1440 })
       await page.goto(url.href)
     }
     const toast = () => page.locator(".operation-toast")
@@ -682,6 +682,53 @@ test("opening a header menu moves the stack down in 220ms and returns in 150ms",
   await expect(stack).toHaveCSS("transition-duration", "0.15s")
   await expect.poll(async () => (await stack.boundingBox())!.y).toBeCloseTo(closed, 0)
 })
+
+for (const width of [1280, 1024, 768]) {
+  test(`a payment notice keeps the sheet close reachable at ${width}px and after resize`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "These widths use the desktop sheet")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const payment = page.getByRole("dialog", { name: "Pay with a token" })
+    const attempt = payment.getByRole("button", { name: "Simulate payment" })
+    const close = payment.locator(".sheet-close")
+    const notices = page.locator(".operation-toast")
+    const openPay = () => page.goto(new URL("/?pay=1&review=payment-error&lang=en", review).href)
+
+    await page.setViewportSize({ width, height: 900 })
+    await openPay()
+    await attempt.click()
+    await close.click({ trial: true, timeout: 3000 })
+    await expectHitTargets(close)
+    await close.click()
+    await expect(payment).toBeHidden()
+    await expect(notices.getByRole("alert")).toHaveText("Payment didn’t go through.")
+
+    await page.setViewportSize({ width: 1440, height: 1440 })
+    await openPay()
+    for (let count = 1; count <= 3; count++) {
+      await attempt.click()
+      await expect(notices).toHaveCount(count)
+    }
+    // A centered narrow sheet leaves the stack to its right at 1440px.
+    await payment.evaluate((sheet) => {
+      sheet.style.width = "420px"
+    })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(notices).toHaveCount(3)
+    await expectHitTargets(notices.getByRole("button", { name: "Close" }))
+    await payment.evaluate((sheet) => {
+      sheet.style.removeProperty("width")
+    })
+    await page.setViewportSize({ width, height: 900 })
+    await expect(notices).toHaveCount(0)
+    await expectHitTargets(close)
+    await close.click()
+    await expect(payment).toBeHidden()
+    await expect(notices).toHaveCount(3)
+  })
+}
 
 test("a tall phone payment sheet parks notices until the sheet closes", async ({
   page,

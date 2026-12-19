@@ -186,6 +186,8 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .ticker::-webkit-scrollbar { display: none }
 .pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
+.ticker[data-mode=run] .pulls { display: grid }
+.ticker[data-mode=run] .pulls > li { grid-area: 1 / 1; justify-self: start }
 .pull { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px 0 8px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer; text-align: left; font-family: var(--sans) }
 .pull.sk { width: 216px; border: 0; background: var(--sk) }
 button.pull:hover { border-color: var(--primary) }

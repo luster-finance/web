@@ -678,6 +678,90 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   )
 })
 
+test("recent pulls cross the clip edges smoothly behind a directly opened coin sheet", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockPulls(page, [62, 15, 10])
+  await page.goto("/?coin=62&lang=en")
+  const dialog = page.getByRole("dialog", { name: "Wrenford Dragon Rider" })
+  await expect(dialog).toBeVisible()
+  const ticker = page.locator(".ticker")
+  await expect(ticker).toHaveAttribute("data-mode", "run")
+  const result = await ticker.evaluate(async (view) => {
+    const track = view.querySelector("#m-recent")!
+    const [first, second, third] = track.children
+    const nextFrame = () => new Promise<number>(requestAnimationFrame)
+    const clip = (card: Element) => {
+      const { left, right } = card.getBoundingClientRect()
+      const edge = view.getBoundingClientRect()
+      return [Math.max(left, edge.left), Math.min(right, edge.right)] as const
+    }
+    const shifts: { signature: string | undefined; value: number }[] = []
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          hadRecentInput: boolean
+          value: number
+          sources: { node: Node | null }[]
+        }
+        if (shift.hadRecentInput) continue
+        for (const { node } of shift.sources) {
+          if (node instanceof HTMLElement && node.parentElement === track)
+            shifts.push({ signature: node.dataset.signature, value: shift.value })
+        }
+      }
+    })
+    if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+      observer.observe({ type: "layout-shift" })
+    const frames = []
+    let time = await nextFrame()
+    const deadline = time + 15_000
+    while (time < deadline) {
+      frames.push({
+        time,
+        second: clip(second),
+        third: clip(third),
+        left: second.getBoundingClientRect().left,
+      })
+      if (!first.isConnected) break
+      time = await nextFrame()
+    }
+    await nextFrame()
+    await nextFrame()
+    observer.disconnect()
+    const [before, after] = frames.slice(-2)
+    return {
+      recycled: !first.isConnected,
+      before,
+      after,
+      order: [...track.children].slice(0, 3).map((card) => (card as HTMLElement).dataset.signature),
+      shifts,
+    }
+  })
+  await test.info().attach("ticker frames", {
+    body: JSON.stringify(result),
+    contentType: "application/json",
+  })
+  expect(result.recycled).toBe(true)
+  expect(result.order).toEqual(["e2e-pull-15", "e2e-pull-10", "e2e-pull-62"])
+  const { before, after } = result
+  // Each visible edge moves left at 40px/s or stays at the clip boundary.
+  const travel = (after.time - before.time) * 0.04
+  for (const name of ["second", "third"] as const) {
+    expect(before[name][1] - before[name][0]).toBeGreaterThan(0)
+    for (let edge = 0; edge < 2; edge++) {
+      const movement = before[name][edge] - after[name][edge]
+      expect(movement).toBeGreaterThanOrEqual(-0.1)
+      expect(movement).toBeLessThanOrEqual(travel + 0.1)
+    }
+  }
+  expect(before.left - after.left).toBeCloseTo(travel, 1)
+  if (browserName === "chromium") expect(result.shifts).toEqual([])
+  await expect(dialog).toBeVisible()
+})
+
 test("on a phone the whole footer scrolls clear of the fixed Draw bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/?lang=en")

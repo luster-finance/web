@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test"
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test"
 
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
@@ -344,6 +344,7 @@ for (const lang of ["en", "ja"] as const) {
 
   test(`operation failures show once and remain operable in a sheet in ${lang}`, async ({
     context,
+    isMobile,
   }) => {
     const newPage = fixturePages(context)
     let page = await newPage()
@@ -355,6 +356,8 @@ for (const lang of ["en", "ja"] as const) {
       url.search = new URLSearchParams({ pay: "1", review: state, lang }).toString()
       if (failure) url.searchParams.set("failure", failure)
       page = await newPage()
+      // Leave room for a notice above Pay. The 390×844 overflow case has its own test.
+      if (isMobile) await page.setViewportSize({ width: 390, height: 1440 })
       await page.goto(url.href)
     }
     const toast = () => page.locator(".operation-toast")
@@ -593,6 +596,128 @@ test("a queued error uses the current language when brought back by keyboard", a
   await expect(sample).toBeFocused()
 })
 
+async function expectHitTargets(targets: Locator) {
+  for (const target of await targets.all()) {
+    await expect(target).toBeVisible()
+    await expect
+      .poll(() =>
+        target.evaluate((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        }),
+      )
+      .toBe(true)
+  }
+}
+
+test("three notices preserve menu and toast hit targets and respect reduced motion", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.install()
+  await visit(page, "notices", "en")
+  await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
+  const notices = page.locator(".operation-toast")
+  const closes = notices.getByRole("button", { name: "Close" })
+  const account = isMobile
+    ? page.getByRole("dialog", { name: "Account" })
+    : page.getByRole("menu", { name: "Account" })
+  await expect(notices).toHaveCount(3)
+  const closed = (await notices.first().boundingBox())!
+  async function expectPlacement(menu: Locator, row: "menuitem" | "menuitemradio") {
+    const panel = (await menu.boundingBox())!
+    const toast = (await notices.first().boundingBox())!
+    expect(toast.x).toBeCloseTo(closed.x, 0)
+    expect(toast.width).toBeCloseTo(closed.width, 0)
+    if (menu === account && isMobile) {
+      expect(toast.y).toBeCloseTo(closed.y, 0)
+      const last = (await notices.last().boundingBox())!
+      expect(last.y + last.height).toBeLessThanOrEqual(panel.y)
+    } else expect(toast.y - (panel.y + panel.height)).toBeCloseTo(isMobile ? 8 : 12, 0)
+    await expect(notices).toHaveCount(3)
+    await expect(menu.getByRole(row)).toHaveCount(4)
+    await expectHitTargets(menu.getByRole(row))
+    await expectHitTargets(closes)
+  }
+
+  await trigger(page).click()
+  await expect(account).toBeVisible()
+  await expectPlacement(account, "menuitem")
+  await closes.first().click()
+  await page.clock.runFor(180)
+  await expect(account).toBeVisible()
+  await expect(notices.last().getByRole("alert")).toHaveText("Couldn’t sign in.")
+  await account.getByRole("menuitem", { name: "Add SOL" }).focus()
+  await page.keyboard.press("Escape")
+  await expect(account).toBeHidden()
+  await expect(notices).toHaveCount(3)
+
+  await page.getByRole("button", { name: "Language" }).click()
+  const language = page.getByRole("menu", { name: "Language" })
+  await expect(language).toBeVisible()
+  await expectPlacement(language, "menuitemradio")
+  await closes.first().click()
+  await page.clock.runFor(180)
+  await expect(language).toBeVisible()
+  await language.getByRole("menuitemradio", { name: "English" }).focus()
+  await page.keyboard.press("Escape")
+  await expect(language).toBeHidden()
+  await expect(notices).toHaveCount(2)
+  expect((await notices.first().boundingBox())!.y).toBeCloseTo(closed.y, 0)
+})
+
+test("opening a header menu moves the stack down in 220ms and returns in 150ms", async ({
+  page,
+}) => {
+  await visit(page, "notices", "en")
+  await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
+  const stack = page.locator(".toast-stack")
+  const closed = (await stack.boundingBox())!.y
+  await page.getByRole("button", { name: "Language" }).press("Enter")
+  await expect(stack).toHaveCSS("transition-property", "translate")
+  await expect(stack).toHaveCSS("transition-duration", "0.22s")
+  await expect.poll(async () => (await stack.boundingBox())!.y).toBeGreaterThan(closed + 100)
+  await page.keyboard.press("Escape")
+  await expect(stack).toHaveCSS("transition-duration", "0.15s")
+  await expect.poll(async () => (await stack.boundingBox())!.y).toBeCloseTo(closed, 0)
+})
+
+test("a tall phone payment sheet parks notices until the sheet closes", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "Only phone sheets restrict the visible stack")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(new URL("/?pay=1&review=payment-error&lang=en", review).href)
+  const payment = page.getByRole("dialog", { name: "Pay with a token" })
+  const attempt = payment.getByRole("button", { name: "Simulate payment" })
+  const notices = page.locator(".operation-toast")
+  for (let count = 1; count <= 3; count++) {
+    await attempt.click()
+    await expect(notices).toHaveCount(count)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await payment.evaluate((sheet) => {
+    sheet.style.height = "90dvh"
+  })
+  expect((await payment.boundingBox())!.height).toBeCloseTo(844 * 0.9, 0)
+  await expect(notices).toHaveCount(0, { timeout: 3000 })
+  await expectHitTargets(payment.getByRole("heading", { level: 2 }))
+  const close = payment.getByRole("button", { name: "Close" })
+  await expectHitTargets(close)
+  await attempt.scrollIntoViewIfNeeded()
+  await expectHitTargets(attempt)
+  await attempt.click()
+  await expect(notices).toHaveCount(0)
+  await close.click()
+  await expect(payment).toBeHidden()
+  await expect(notices).toHaveCount(3)
+  await notices.first().getByRole("button", { name: "Close" }).click()
+  await expect(notices).toHaveCount(3)
+})
+
 test("focus and hover both pause the same remaining time while reduced motion keeps the fade", async ({
   page,
   isMobile,
@@ -607,7 +732,13 @@ test("focus and hover both pause the same remaining time while reduced motion ke
   const card = notice.locator(".toast-card")
   await expect(card).toHaveCSS("animation-duration", "0.22s")
   await page.clock.runFor(2000)
-  await expect(card).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
+  await expect(card).toHaveCSS("opacity", "1")
+  const offset = await card.evaluate((node) => {
+    const transform = getComputedStyle(node).transform
+    const matrix = new DOMMatrixReadOnly(transform === "none" ? undefined : transform)
+    return { x: matrix.m41, y: matrix.m42 }
+  })
+  expect(offset).toEqual({ x: 0, y: 0 })
   await notice.hover()
   await notice.getByRole("button", { name: "Close" }).focus()
   await page.mouse.move(0, 0)

@@ -66,6 +66,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         closing.dataset.closing = ""
         closeTimer = setTimeout(finishClose, 120)
       } else view.menu.remove()
+      document.dispatchEvent(new Event("luster-header-menu"))
     }
     if (focus) trigger?.focus({ preventScroll: true })
   }
@@ -203,6 +204,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     } else {
       account.append(menu)
       active = { menu }
+      document.dispatchEvent(new Event("luster-header-menu"))
     }
     trigger?.setAttribute("aria-expanded", "true")
     rows[0]?.focus({ preventScroll: true })
@@ -222,10 +224,21 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       if (
         active &&
         !active.sheet &&
-        event.target instanceof Node &&
+        event.target instanceof Element &&
+        !event.target.closest(".operation-toast") &&
         !account.contains(event.target)
       )
         close()
+    },
+    { signal },
+  )
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented && active && !active.sheet) {
+        event.preventDefault()
+        close(true)
+      }
     },
     { signal },
   )

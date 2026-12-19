@@ -1,6 +1,6 @@
 "use client"
 import { usePathname } from "next/navigation"
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { asPagePath, metadataFor, type PagePath } from "../routes"
 import { updateDisplay } from "./browser"
@@ -65,12 +65,16 @@ export function Switcher({ initial }: { initial: Display }) {
   )
   const menu = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    document.dispatchEvent(new Event("luster-header-menu"))
+  }, [open])
   useEffect(() => {
     if (!open) return
     menu.current
       ?.querySelector<HTMLButtonElement>("[aria-checked=true]")
       ?.focus({ preventScroll: true })
     const close = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest(".operation-toast")) return
       if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node))
         setOpen(false)
     }

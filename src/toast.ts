@@ -18,11 +18,14 @@ type Entry = {
 }
 
 const entries: Entry[] = []
+const headerMenus = ".account > .account-menu:not([data-closing]), .pref-panel[data-open]"
+const phone = () => matchMedia("(max-width: 639px)").matches
 let stack: HTMLElement | undefined
+let layoutEvents: AbortController | undefined
+let observer: ResizeObserver | undefined
+let observed: Element[] = []
 
-function position() {
-  if (!stack || !entries.length) return
-  const sheet = topSheet()
+function position(stack: HTMLElement, sheet: HTMLDialogElement | undefined) {
   const host = sheet ?? document.getElementById("operation-notices")
   if (!host || stack.parentElement === host) return
   const focused = stack.contains(document.activeElement) ? document.activeElement : null
@@ -41,26 +44,60 @@ function layout() {
   if (!entries.length) {
     stack.remove()
     stack = undefined
-    document.removeEventListener("luster-sheet", position)
+    layoutEvents?.abort()
+    observer?.disconnect()
+    observed = []
     return
   }
-  position()
-  const visible = entries.slice(0, 3)
+  const sheet = topSheet()
+  const menus = sheet ? [] : Array.from(document.querySelectorAll<HTMLElement>(headerMenus))
+  const targets = sheet ? [sheet] : menus
+  if (targets.length !== observed.length || targets.some((target, i) => target !== observed[i])) {
+    observer?.disconnect()
+    for (const target of targets) observer?.observe(target)
+    observed = targets
+  }
+  const mobile = phone()
+  const focused = document.activeElement
+  position(stack, sheet)
+  const top = stack.offsetTop
+  const lowestMenu = Math.max(
+    top,
+    ...menus.map(
+      (menu) =>
+        (menu.offsetParent?.getBoundingClientRect().top ?? 0) + menu.offsetTop + menu.offsetHeight,
+    ),
+  )
+  stack.toggleAttribute("data-header-menu", menus.length > 0)
+  stack.style.setProperty(
+    "--toast-shift",
+    menus.length ? `${lowestMenu + (mobile ? 8 : 12) - top}px` : "0px",
+  )
+  const candidates = entries.slice(0, 3)
   const tops = new Map(
-    visible
+    candidates
       .filter(({ element }) => element.isConnected)
       .map(({ element }) => [element, element.getBoundingClientRect().top] as const),
   )
-  const parked = entries.slice(3)
-  const focusWasParked = parked.some(({ element }) => element.contains(document.activeElement))
-  for (const { element } of parked) element.remove()
+  for (const { element } of entries.slice(3)) element.remove()
   let child = stack.firstElementChild
-  for (const { element, motion } of visible) {
+  for (const { element } of candidates) {
     if (!element.isConnected) translateDynamic(element, document.documentElement.lang as Locale)
     if (child !== element) stack.insertBefore(element, child)
     child = element.nextElementSibling
+  }
+  const space =
+    sheet && mobile ? Math.min(sheet.offsetTop, sheet.getBoundingClientRect().top) - top : Infinity
+  const overflow = candidates.findIndex(
+    ({ element }) => element.offsetTop + element.offsetHeight > space,
+  )
+  const visible = overflow === -1 ? candidates : candidates.slice(0, overflow)
+  const parked = entries.slice(visible.length)
+  for (const { element } of parked) element.remove()
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+  for (const { element, motion } of visible) {
     const top = tops.get(element)
-    if (top === undefined || matchMedia("(prefers-reduced-motion: reduce)").matches) continue
+    if (top === undefined || reduced || (sheet && mobile)) continue
     const previous = element.getAnimations().find((animation) => animation.id === "toast-stack")
     previous?.cancel()
     const delta = top - element.getBoundingClientRect().top
@@ -72,10 +109,14 @@ function layout() {
       animation.id = "toast-stack"
     }
   }
-  if (focusWasParked)
-    visible.at(-1)?.element.querySelector<HTMLButtonElement>(".operation-close")?.focus({
-      preventScroll: true,
-    })
+  if (parked.some(({ element }) => element.contains(focused))) {
+    const next =
+      visible.at(-1)?.element.querySelector<HTMLButtonElement>(".operation-close") ??
+      sheet?.querySelector<HTMLButtonElement>(
+        ":scope > .sheet-close, :scope > .sheet-heading .sheet-close",
+      )
+    next?.focus({ preventScroll: true })
+  }
   for (const entry of entries) entry.syncTimer()
 }
 
@@ -90,7 +131,13 @@ export function showToast({ kind, title, detail, action }: Toast) {
   if (!home) return
   if (!stack) {
     stack = h("div", { className: "toast-stack" })
-    document.addEventListener("luster-sheet", position)
+    layoutEvents = new AbortController()
+    const { signal } = layoutEvents
+    observer = new ResizeObserver(layout)
+    for (const event of ["luster-sheet", "luster-header-menu", "luster-display"])
+      document.addEventListener(event, layout, { signal })
+    window.addEventListener("resize", layout, { signal })
+    window.visualViewport?.addEventListener("resize", layout, { signal })
   }
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
@@ -167,7 +214,7 @@ export function showToast({ kind, title, detail, action }: Toast) {
   for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"])
     element.addEventListener(event, () => queueMicrotask(syncTimer))
   element.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return
+    if (event.key !== "Escape" || document.querySelector(headerMenus)) return
     event.preventDefault()
     event.stopPropagation()
     dismiss()
@@ -179,4 +226,5 @@ export function showToast({ kind, title, detail, action }: Toast) {
   setText(heading, title)
   feedback.append(heading)
   if (description) feedback.append(description)
+  if (topSheet() && phone()) layout()
 }

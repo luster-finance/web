@@ -278,7 +278,7 @@ test("a persistent draw Retry cannot replace an intent completed through the mai
     .click()
   const result = page.getByRole("region", { name: "Draw result" })
   await expect(result).toBeVisible()
-  await page.keyboard.press("Escape")
+  await page.getByRole("dialog").filter({ has: result }).locator(".sheet-close").click()
   await expect(result).toBeHidden()
   expect(await saved()).toBeUndefined()
   const started = methods.filter((method) => method === "getGenesisHash").length

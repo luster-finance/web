@@ -706,13 +706,15 @@ for (const width of [1440, 1280, 1024, 768, 390]) {
     const close = payment.locator(".sheet-close")
     const notices = page.locator(".operation-toast")
 
-    await attempt.evaluate((button) => button.scrollIntoView({ block: "nearest" }))
+    // Loading the quote rebuilds the controls. Measure the final button after scrolling it into view.
+    await expect(payment.getByRole("region", { name: "Quote", exact: true })).toBeVisible()
+    await attempt.click({ trial: true })
     await expectHitTargets(attempt)
     await attempt.click()
     const feedback = payment.locator(".operation-inline")
     await expect(feedback.getByRole("alert")).toHaveText(paymentFailure)
     await expect(feedback.getByRole("button", { name: "Retry" })).toBeEnabled()
-    await attempt.evaluate((button) => button.scrollIntoView({ block: "nearest" }))
+    await attempt.click({ trial: true })
     await expectHitTargets(attempt)
     await expectHitTargets(heading)
     await expectHitTargets(close)

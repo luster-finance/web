@@ -420,11 +420,12 @@ for (const lang of ["en", "ja"] as const) {
 
     await openPayment("payment-error", "balance")
     await sheet().getByRole("button", { name: "Simulate payment" }).click()
-    await expect(sheet().locator(".wallet-status")).toHaveText(
+    await expect(sheet().locator(".operation-inline").getByRole("alert")).toHaveText(
       lang === "en"
         ? "Your balance is too low, so no payment or draw happened."
         : "残高が不足しています。支払いも抽選も行われていません。",
     )
+    await expect(sheet().locator(".operation-inline button")).toHaveCount(0)
     await expect(toast()).toHaveCount(0)
 
     await openPayment("payment-error", "unconfirmed")
@@ -437,6 +438,10 @@ for (const lang of ["en", "ja"] as const) {
       "支払い結果を確認できませんでした。支払い状況を確認してください。",
     )
     await expect(retry()).toHaveCount(0)
+    await expect(sheet().locator(".operation-inline").getByRole("alert")).toHaveText(
+      message("We couldn’t confirm the payment. Check payment status.", lang),
+    )
+    await expect(sheet().locator(".operation-inline button")).toHaveCount(0)
     await expect(check).toBeEnabled()
     await expect(sheet().locator('.wallet-status[data-tone="warn"]')).toHaveCount(0)
 
@@ -683,86 +688,133 @@ test("opening a header menu moves the stack down in 220ms and returns in 150ms",
   await expect.poll(async () => (await stack.boundingBox())!.y).toBeCloseTo(closed, 0)
 })
 
-for (const width of [1280, 1024, 768]) {
-  test(`a payment notice keeps the sheet close reachable at ${width}px and after resize`, async ({
+const paymentExample = () => new URL("/?pay=1&review=payment-error&lang=en", review).href
+const paymentFailure = "Payment didn’t go through."
+
+for (const width of [1440, 1280, 1024, 768, 390]) {
+  test(`Pay keeps its controls reachable with a notice at ${width}px`, async ({
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, "These widths use the desktop sheet")
+    test.skip(isMobile !== (width === 390), "Use the matching desktop or phone context")
     await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.setViewportSize({ width, height: isMobile ? 844 : 900 })
+    await page.goto(paymentExample())
     const payment = page.getByRole("dialog", { name: "Pay with a token" })
+    const heading = payment.getByRole("heading", { level: 2 })
     const attempt = payment.getByRole("button", { name: "Simulate payment" })
     const close = payment.locator(".sheet-close")
     const notices = page.locator(".operation-toast")
-    const openPay = () => page.goto(new URL("/?pay=1&review=payment-error&lang=en", review).href)
 
-    await page.setViewportSize({ width, height: 900 })
-    await openPay()
+    await attempt.evaluate((button) => button.scrollIntoView({ block: "nearest" }))
+    await expectHitTargets(attempt)
     await attempt.click()
-    await close.click({ trial: true, timeout: 3000 })
+    const feedback = payment.locator(".operation-inline")
+    await expect(feedback.getByRole("alert")).toHaveText(paymentFailure)
+    await expect(feedback.getByRole("button", { name: "Retry" })).toBeEnabled()
+    await attempt.evaluate((button) => button.scrollIntoView({ block: "nearest" }))
+    await expectHitTargets(attempt)
+    await expectHitTargets(heading)
     await expectHitTargets(close)
-    await close.click()
-    await expect(payment).toBeHidden()
-    await expect(notices.getByRole("alert")).toHaveText("Payment didn’t go through.")
-
-    await page.setViewportSize({ width: 1440, height: 1440 })
-    await openPay()
-    for (let count = 1; count <= 3; count++) {
-      await attempt.click()
-      await expect(notices).toHaveCount(count)
+    if (width === 1440) {
+      await expect(notices).toHaveCount(1)
+      const dialog = (await payment.boundingBox())!
+      const notice = (await notices.boundingBox())!
+      expect(dialog.width).toBe(540)
+      expect(notice.width).toBe(360)
+      expect(notice.x - (dialog.x + dialog.width)).toBeCloseTo(16, 0)
+      expect(width - (notice.x + notice.width)).toBeGreaterThanOrEqual(16)
+      const dismiss = notices.getByRole("button", { name: "Close" })
+      await expectHitTargets(dismiss)
+      await dismiss.click()
+      await expect(notices).toHaveCount(0)
+    } else {
+      await expect(notices).toHaveCount(0)
+      if (width === 1024) {
+        const retry = feedback.getByRole("button", { name: "Retry" })
+        await expectHitTargets(retry)
+        await retry.click()
+        await expect(feedback.getByRole("alert")).toHaveText(paymentFailure)
+        await expect(notices).toHaveCount(0)
+      }
     }
-    // A centered narrow sheet leaves the stack to its right at 1440px.
-    await payment.evaluate((sheet) => {
-      sheet.style.width = "420px"
-    })
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await expect(notices).toHaveCount(3)
-    await expectHitTargets(notices.getByRole("button", { name: "Close" }))
-    await payment.evaluate((sheet) => {
-      sheet.style.removeProperty("width")
-    })
-    await page.setViewportSize({ width, height: 900 })
-    await expect(notices).toHaveCount(0)
-    await expectHitTargets(close)
     await close.click()
     await expect(payment).toBeHidden()
-    await expect(notices).toHaveCount(3)
+    if (width !== 1440) {
+      await expect(notices.getByRole("alert")).toHaveText(paymentFailure)
+      const dismiss = notices.getByRole("button", { name: "Close" })
+      await expectHitTargets(dismiss)
+      await dismiss.click()
+      await expect(notices).toHaveCount(0)
+    }
   })
 }
 
-test("a tall phone payment sheet parks notices until the sheet closes", async ({
+test("three Pay notices wait across real viewport resizes and return after Escape", async ({
   page,
   isMobile,
 }) => {
-  test.skip(!isMobile, "Only phone sheets restrict the visible stack")
-  await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.setViewportSize({ width: 1440, height: 1440 })
-  await page.goto(new URL("/?pay=1&review=payment-error&lang=en", review).href)
+  test.skip(isMobile, "The desktop can seed three notices beside the sheet")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(paymentExample())
   const payment = page.getByRole("dialog", { name: "Pay with a token" })
   const attempt = payment.getByRole("button", { name: "Simulate payment" })
+  const close = payment.locator(".sheet-close")
   const notices = page.locator(".operation-toast")
+  const stack = page.locator(".toast-stack")
   for (let count = 1; count <= 3; count++) {
     await attempt.click()
     await expect(notices).toHaveCount(count)
   }
-  await page.setViewportSize({ width: 390, height: 844 })
-  await payment.evaluate((sheet) => {
-    sheet.style.height = "90dvh"
-  })
-  expect((await payment.boundingBox())!.height).toBeCloseTo(844 * 0.9, 0)
-  await expect(notices).toHaveCount(0, { timeout: 3000 })
-  await expectHitTargets(payment.getByRole("heading", { level: 2 }))
-  const close = payment.getByRole("button", { name: "Close" })
-  await expectHitTargets(close)
-  await attempt.scrollIntoViewIfNeeded()
-  await expectHitTargets(attempt)
-  await attempt.click()
-  await expect(notices).toHaveCount(0)
-  await close.click()
+  await expect(stack).toHaveCSS("transition-duration", "0.22s")
+  await expectHitTargets(notices.getByRole("button", { name: "Close" }))
+  for (const width of [1280, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await expect(notices).toHaveCount(0)
+    await expectHitTargets(close)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(notices).toHaveCount(3)
+  await expectHitTargets(notices.getByRole("button", { name: "Close" }))
+  await close.focus()
+  await page.keyboard.press("Escape")
   await expect(payment).toBeHidden()
+  await expect(stack).toHaveCSS("transition-duration", "0.15s")
   await expect(notices).toHaveCount(3)
-  await notices.first().getByRole("button", { name: "Close" }).click()
-  await expect(notices).toHaveCount(3)
+  await expect.poll(async () => (await stack.boundingBox())!.x).toBeCloseTo(960, 0)
+  const dismiss = notices.getByRole("button", { name: "Close" })
+  await dismiss.first().click()
+  await expect(dismiss).toHaveCount(2)
+  await dismiss.first().click()
+  await expect(dismiss).toHaveCount(1)
+  await dismiss.first().click()
+  await expect(dismiss).toHaveCount(0)
+})
+
+test("the Pay inline Retry and toast Retry consume the same failed attempt", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Both Retry controls are visible at desktop width")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(paymentExample())
+  const payment = page.getByRole("dialog", { name: "Pay with a token" })
+  const notices = page.locator(".operation-toast")
+  const retry = payment.locator(".operation-inline").getByRole("button", { name: "Retry" })
+  await payment.getByRole("button", { name: "Simulate payment" }).click()
+  const used = await notices.getByRole("button", { name: "Retry" }).elementHandle()
+  const first = await retry.elementHandle()
+  await retry.click()
+  await expect(first.evaluate((node) => node.isConnected)).resolves.toBe(false)
+  await expect(notices).toHaveCount(1)
+  await used.evaluate((node) => (node as HTMLButtonElement).click())
+  await expect(notices).toHaveCount(1)
+
+  const inline = await retry.elementHandle()
+  await notices.getByRole("button", { name: "Retry" }).click()
+  await expect(inline.evaluate((node) => node.isConnected)).resolves.toBe(false)
+  await inline.evaluate((node) => (node as HTMLButtonElement).click())
+  await expect(notices).toHaveCount(1)
 })
 
 test("focus and hover both pause the same remaining time while reduced motion keeps the fade", async ({

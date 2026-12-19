@@ -128,14 +128,13 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
   position: fixed; z-index: 39; inset: var(--toast-top) max(var(--margin), calc((100% - var(--max)) / 2)) auto auto; margin: 0;
   display: grid; gap: 8px; width: 360px; max-height: calc(100dvh - var(--toast-top) - 16px - env(safe-area-inset-bottom));
   border: 0; padding: 0 0 16px; background: transparent; overflow: visible; pointer-events: none;
-  translate: 0 var(--toast-shift, 0px); transition: translate 150ms var(--ease-out);
+  translate: var(--toast-x, 0px) var(--toast-y, 0px); transition: translate 150ms var(--ease-out);
 }
-.toast-stack[data-header-menu] { transition-duration: 220ms }
-.toast-stack:popover-open { translate: none; transition: none }
+.toast-stack:is([data-header-menu], [data-sheet-offset]) { transition-duration: 220ms }
 .operation-toast { --toast-slide: 20px; min-width: 0; pointer-events: auto }
 .toast-card { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); font: 400 14px/1.3 var(--sans); animation: notice-in 220ms var(--ease-out) both }
 .operation-toast[data-closing] .toast-card { animation: notice-out 150ms var(--ease-out) both }
-.toast-card > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
+.toast-card > svg, .operation-inline > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
 .operation-toast[data-kind=success] svg { stroke: var(--positive) }
 .operation-toast[data-kind=info] svg { stroke: var(--tertiary) }
 .toast-content { flex: 1; min-width: 0 }
@@ -144,6 +143,9 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .toast-card button { flex: none; min-width: 32px; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 .operation-retry { border: 1px solid var(--outline); padding: 0 10px; font: 500 13px/1 var(--sans) }
 .operation-close { border: 0; padding: 0; font: 400 20px/1 var(--sans); color: var(--secondary) }
+.operation-inline { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--error); font: 500 13px/1.3 var(--sans) }
+.operation-inline [role=alert] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.operation-inline .operation-retry { flex: none; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 @keyframes notice-in { from { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @keyframes notice-out { to { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @media (max-width: 639px) {

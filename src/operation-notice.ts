@@ -1,4 +1,5 @@
-import { showToast } from "./toast"
+import { noticeIcon, showToast } from "./toast"
+import { h } from "./ui"
 
 const messages = {
   login: "Couldn’t sign in.",
@@ -11,12 +12,49 @@ const messages = {
 } as const
 
 type Failure = keyof typeof messages
-export function showOperationFailure(failure: Failure, retry?: () => void, tryAgain = false) {
+type Retry = { available: () => boolean; run: () => void }
+export type OperationFailure = { title: string; retry?: Retry }
+
+export function showOperationFailure(
+  failure: Failure,
+  retry?: (() => void) | Retry,
+  tryAgain = false,
+): OperationFailure {
   if (failure === "unconfirmed" || failure === "unconfirmedPayment") retry = undefined
-  showToast({
+  const attempt = typeof retry === "function" ? { available: () => true, run: retry } : retry
+  let used = false
+  const available = () => !used && !!attempt?.available()
+  const action = attempt && {
+    label: "operation.retry",
+    available,
+    run() {
+      if (!available()) return
+      used = true
+      remove?.()
+      attempt.run()
+    },
+  }
+  const title = messages[failure]
+  const remove = showToast({
     kind: "error",
-    title: messages[failure],
+    title,
     detail: tryAgain && !retry ? "Try again." : undefined,
-    action: retry && { label: "operation.retry", run: retry },
+    action,
   })
+  return { title, retry: action }
+}
+
+export function inlineOperationFailure({ title, retry }: OperationFailure) {
+  return h(
+    "div",
+    { className: "operation-inline" },
+    noticeIcon("error"),
+    h("span", { role: "alert", title }, title),
+    retry?.available() &&
+      h(
+        "button",
+        { type: "button", className: "operation-retry", onclick: retry.run },
+        "operation.retry",
+      ),
+  )
 }

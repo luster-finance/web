@@ -39,16 +39,24 @@ function position(stack: HTMLElement, sheet: HTMLDialogElement | undefined) {
   if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
 }
 
-function sheetOverlap(stack: HTMLElement, sheet: HTMLDialogElement) {
+function sheetSpace(stack: HTMLElement, sheet: HTMLDialogElement, mobile: boolean) {
   const bounds = sheet.getBoundingClientRect()
-  const { left, right } = stack.getBoundingClientRect()
+  const left = stack.offsetLeft
+  const right = left + stack.offsetWidth
   const sheetLeft = Math.min(bounds.left, sheet.offsetLeft)
   const sheetRight = Math.max(bounds.right, sheet.offsetLeft + sheet.offsetWidth)
-  if (right <= sheetLeft || left >= sheetRight) return
+  const viewport = document.documentElement.clientWidth
+  if (!mobile && !sheet.matches(".sort-filter")) {
+    const shift = Math.max(0, sheetRight + 16 - left)
+    const fits = right + shift <= viewport - 16
+    return { shift: fits ? shift : 0, limit: fits ? undefined : 0 }
+  }
+  if (right <= sheetLeft || left >= sheetRight) return { shift: 0 }
   // Cover the sheet's settled position while it animates or is being dragged.
   return {
-    top: Math.min(bounds.top, sheet.offsetTop),
-    bottom: Math.max(bounds.bottom, sheet.offsetTop + sheet.offsetHeight),
+    shift: 0,
+    limit: Math.min(bounds.top, sheet.offsetTop),
+    end: mobile ? Infinity : Math.max(bounds.bottom, sheet.offsetTop + sheet.offsetHeight),
   }
 }
 
@@ -74,6 +82,7 @@ function layout() {
   const focused = document.activeElement
   position(stack, sheet)
   const top = stack.offsetTop
+  const space = sheet && sheetSpace(stack, sheet, mobile)
   const lowestMenu = Math.max(
     top,
     ...menus.map(
@@ -82,9 +91,11 @@ function layout() {
     ),
   )
   stack.toggleAttribute("data-header-menu", menus.length > 0)
+  stack.toggleAttribute("data-sheet-offset", !!space?.shift)
+  stack.style.setProperty("--toast-x", `${space?.shift ?? 0}px`)
   stack.style.setProperty(
-    "--toast-shift",
-    menus.length ? `${lowestMenu + (mobile ? 8 : 12) - top}px` : "0px",
+    "--toast-y",
+    `${menus.length ? lowestMenu + (mobile ? 8 : 12) - top : 0}px`,
   )
   const candidates = entries.slice(0, 3)
   const tops = new Map(
@@ -99,20 +110,21 @@ function layout() {
     if (child !== element) stack.insertBefore(element, child)
     child = element.nextElementSibling
   }
-  const overlap = sheet && sheetOverlap(stack, sheet)
-  const overflow = overlap
-    ? candidates.findIndex(({ element }) => {
-        const start = top + element.offsetTop
-        return start < overlap.bottom && start + element.offsetHeight > overlap.top
-      })
-    : -1
+  const limit = space?.limit
+  const overflow =
+    limit === undefined
+      ? -1
+      : candidates.findIndex(({ element }) => {
+          const start = top + element.offsetTop
+          return start < (space?.end ?? Infinity) && start + element.offsetHeight > limit
+        })
   const visible = overflow === -1 ? candidates : candidates.slice(0, overflow)
   const parked = entries.slice(visible.length)
   for (const { element } of parked) element.remove()
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   for (const { element, motion } of visible) {
     const top = tops.get(element)
-    if (top === undefined || reduced || overlap) continue
+    if (top === undefined || reduced || limit !== undefined) continue
     const previous = element.getAnimations().find((animation) => animation.id === "toast-stack")
     previous?.cancel()
     const delta = top - element.getBoundingClientRect().top
@@ -155,10 +167,7 @@ export function showToast({ kind, title, detail, action }: Toast) {
     window.visualViewport?.addEventListener("resize", layout, { signal })
   }
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
-  icon.setAttribute("viewBox", "0 0 24 24")
-  icon.setAttribute("aria-hidden", "true")
-  icon.innerHTML = '<circle cx="12" cy="12" r="9"/>' + iconPaths[kind]
+  const icon = noticeIcon(kind)
   const feedback = h("div", {
     className: "toast-content",
     role: kind === "error" ? "alert" : "status",
@@ -242,4 +251,13 @@ export function showToast({ kind, title, detail, action }: Toast) {
   feedback.append(heading)
   if (description) feedback.append(description)
   if (topSheet()) layout()
+  return remove
+}
+
+export function noticeIcon(kind: Toast["kind"]) {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  icon.setAttribute("viewBox", "0 0 24 24")
+  icon.setAttribute("aria-hidden", "true")
+  icon.innerHTML = '<circle cx="12" cy="12" r="9"/>' + iconPaths[kind]
+  return icon
 }

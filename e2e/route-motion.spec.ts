@@ -16,7 +16,7 @@ async function press(page: Page, path: MenuPath, isMobile: boolean) {
   else await page.mouse.click(x + width / 2, y + height / 2)
 }
 
-// A menu press can commit before WebKit advances the 600 ms entrance. Keep recording through
+// A menu press can commit before WebKit advances the 400 ms entrance. Keep recording through
 // that entrance's own completion and the next frame, even when the runner paints infrequently.
 async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean) {
   return record(
@@ -47,7 +47,7 @@ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean
       await press(page, path, isMobile)
       const first = await observer.evaluate(({ finished }) => finished)
       expect(Number(first?.opacity)).toBe(0.4)
-      expect(first?.filter).toBe("blur(4px)")
+      expect(first?.filter).toBe("blur(2px)")
       await observer.dispose()
     },
     0,
@@ -276,7 +276,7 @@ function expectFade(
   destination: string,
   menu = false,
 ) {
-  expect(fades).toContain(menu ? 600 : 120)
+  expect(fades).toContain(menu ? 400 : 120)
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
@@ -288,7 +288,7 @@ function expectFade(
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
   expect(first.animation).toMatch(
     menu
-      ? /^route-enter-menu-[ab] 0\.6s ease$/
+      ? /^route-enter-menu-[ab] 0\.4s ease$/
       : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
   expect(arrived.at(-1)!.filter).toBe("none")
@@ -350,7 +350,7 @@ function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | 
 }
 
 test.describe("menu presses", () => {
-  test("after the warm-up show only the new page, from 40% to full in 600 ms", async ({
+  test("after the warm-up show only the new page, from 40% to full in 400 ms", async ({
     page,
     isMobile,
   }) => {
@@ -359,7 +359,7 @@ test.describe("menu presses", () => {
       const result = await recordMenuPress(page, to, isMobile)
       await expect(page).toHaveURL(to + "?lang=en")
       expect(result.transitions).toBe(0)
-      expect(result.fades).toEqual([600])
+      expect(result.fades).toEqual([400])
       expectCleanFrames(result.frames, h1[to])
       // The page replaces its opening screen under the same fade.
       expectFade(result, h1[to], true)
@@ -383,7 +383,7 @@ test.describe("menu presses", () => {
       await expect(page).toHaveURL(to + "?lang=en")
       // A press that had to ask the server is the cold path, not this one.
       expect(payloads - before, `payload requests for ${to}`).toBe(0)
-      expect(result.fades).toEqual([600])
+      expect(result.fades).toEqual([400])
       expectFade(result, h1[to], true)
       // Idle time after the commit, where the menu is warmed again.
       await page.waitForTimeout(500)
@@ -432,8 +432,8 @@ test.describe("menu presses", () => {
       ])
       await page.waitForURL("**/market?lang=en")
     })
-    // The second press landed on the first press's running 600 ms fade and started none of its own.
-    expect(clicks.map(({ running }) => running)).toEqual([[], [600]])
+    // The second press landed on the first press's running 400 ms fade and started none of its own.
+    expect(clicks.map(({ running }) => running)).toEqual([[], [400]])
     expect(startedAfter(cut.starts, clicks[1]!)).toEqual([])
     expect(cut.transitions).toBe(0)
     for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
@@ -456,7 +456,7 @@ test.describe("menu presses", () => {
       ])
       await page.waitForURL("**/market?lang=en")
     })
-    expect(clicks.map(({ running }) => running)).toEqual([[], [600], [], []])
+    expect(clicks.map(({ running }) => running)).toEqual([[], [400], [], []])
     for (const [index, click] of clicks.slice(2).entries())
       expect(click.at - clicks[index + 1]!.at).toBeLessThan(200)
     // Nothing after the cut started a fade of its own, painted or not.
@@ -493,7 +493,7 @@ test.describe("menu presses", () => {
         { type: "payload requests", description: payloads.join(", ") || "none" },
         { type: "fade starts", description: JSON.stringify(burst.starts) },
       )
-    expect(clicks[1]!.running).toEqual([600])
+    expect(clicks[1]!.running).toEqual([400])
     for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
     const shown = finalFrames(burst.frames, h1["/market"])
     // A runner that stalls past 200 ms between presses makes the last one an action on its own. Market's payload
@@ -662,7 +662,7 @@ test("a press from a coin to a menu page fades like any menu press", async ({ pa
   expect(result.transitions).toBe(0)
   expectCleanFrames(result.frames, h1["/profile"])
   expectFade(result, h1["/profile"], true)
-  expect(result.fades).toEqual([600])
+  expect(result.fades).toEqual([400])
 })
 
 test("the coin photo shows at the body's strength from its first frame, with no fade of its own", async ({
@@ -932,7 +932,7 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
   await expect(page).toHaveURL("/profile?lang=en")
   await expect(page.locator("#content h1:visible")).toHaveText("Profile")
   await expect(page.locator("#content")).toBeFocused()
-  await expect.poll(() => observation.evaluate((sample) => sample.finished)).toEqual([0.6])
+  await expect.poll(() => observation.evaluate((sample) => sample.finished)).toEqual([0.4])
   expect(await observation.evaluate((sample) => sample.starts)).toEqual(["/market", "/profile"])
   expect(payloads).toEqual([])
   await observation.dispose()

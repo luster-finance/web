@@ -46,6 +46,8 @@ export function openCoin(
   const info =
     root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
 
+  const actions = h("div")
+
   function render() {
     disposeActivity?.()
     disposeActivity = undefined
@@ -55,7 +57,7 @@ export function openCoin(
     const status = info.querySelector(".chip-status") ?? h("p", { className: "chip-status" })
     status.className = "chip-status"
     status.replaceChildren(sk("In the pool"))
-    const actions = h("div", { className: "coin-actions" })
+    actions.replaceChildren()
     const chart = info.querySelector(".chart-slot") ?? h("div", { className: "chart-slot" })
     chart.replaceChildren(chartSkeleton())
     const panel = h("div", { className: "coin-panel", role: "tabpanel" })
@@ -146,7 +148,6 @@ export function openCoin(
     } else {
       info.replaceChildren(
         h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
-        h("h2", {}, name),
         h(
           "p",
           { className: "coin-kind" },
@@ -160,7 +161,6 @@ export function openCoin(
           h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
           h("span", {}, "gacha value, demo"),
         ),
-        actions,
         chart,
       )
     }
@@ -223,10 +223,14 @@ export function openCoin(
       h("div", { className: "coin-media" }, frame),
       info,
     )
-    sheet = openSheet(name, view, () => {
-      start()
-      disposeActivity?.()
-      if (drawAfterClose) onDraw?.()
+    sheet = openSheet(name, view, {
+      title: name,
+      actions,
+      onClose() {
+        start()
+        disposeActivity?.()
+        if (drawAfterClose) onDraw?.()
+      },
     })
   }
   emit("coin_detail_open", {})

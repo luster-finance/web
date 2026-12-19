@@ -25,6 +25,12 @@ export default defineConfig(({ mode }) => ({
               find: /^(?:\.{1,2}\/)+worker\/display-rates$/,
               replacement: fileURLToPath(new URL("./scripts/pr-preview/rates.ts", import.meta.url)),
             },
+            {
+              find: /^(?:\.{1,2}\/)+live-paid(?:\.ts)?$/,
+              replacement: fileURLToPath(
+                new URL("./scripts/pr-preview/payment.ts", import.meta.url),
+              ),
+            },
           ]
         : mode === "design-review"
           ? [

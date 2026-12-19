@@ -7,6 +7,7 @@ import { Analytics } from "../analytics/screen"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
 import { documentMotionScript } from "../route-motion"
+import { sessionHintScript } from "../session-hint"
 
 import "../style.css"
 
@@ -33,12 +34,13 @@ export default async function Layout({ children }: { children: ReactNode }) {
   return (
     <html
       lang={d.locale}
+      suppressHydrationWarning
       data-currency={d.currency}
       data-rate-date={d.rateDate ?? undefined}
       data-rates={JSON.stringify(d.rates)}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: documentMotionScript }} />
+        <script dangerouslySetInnerHTML={{ __html: documentMotionScript + sessionHintScript }} />
         <meta name="luster-ga4" content={id} data-frame={id ? frameOrigin : ""} />
         <link
           rel="preload"

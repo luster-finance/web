@@ -1,6 +1,9 @@
 import { openDeposit } from "../../src/edition/deposit"
 import { openSheet } from "../../src/edition/sheet"
-import { h } from "../../src/ui"
+import { showOperationFailure } from "../../src/operation-notice"
+import { showToast } from "../../src/toast"
+import { h, short } from "../../src/ui"
+import { fixtureWallet } from "./data"
 import { setReviewBalance } from "./session"
 
 type Actions = { draw: (sealed: boolean) => void; open: () => Promise<void>; result: () => void }
@@ -47,8 +50,10 @@ export function reviewDraw(
       ),
       h("button", { className: "btn btn-secondary", onclick: () => approval.close() }, "Cancel"),
     ],
-    () => {
-      if (!approved) status(null)
+    {
+      onClose() {
+        if (!approved) status(null)
+      },
     },
   )
 }
@@ -70,6 +75,29 @@ export function startReview(actions: Actions) {
         void actions.open()
       })
     else void actions.open()
+  }
+  if (state === "notices") {
+    document.querySelector("main")?.prepend(
+      h(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-secondary",
+          onclick: () => {
+            showOperationFailure("login")
+            showToast({
+              kind: "info",
+              title: "A longer example notification to review truncation on narrow screens",
+              detail:
+                "This simulated notice demonstrates reading time and the order of notifications.",
+            })
+            showOperationFailure("draw")
+            showToast({ kind: "success", title: "Address copied", detail: short(fixtureWallet) })
+          },
+        },
+        "Show sample notifications",
+      ),
+    )
   }
   if (state === "result") actions.result()
   if (state === "deposit" || state === "arrival") {

@@ -72,6 +72,41 @@ test("the coin sheet keeps Activity filters operable and clears the overlay when
   await expect(filters).toHaveCount(0)
 })
 
+test("long coin Activity scrolls between the fixed heading and draw action", async ({ page }) => {
+  await page.route("**/api/v3/assets/52", (route) =>
+    route.fulfill({
+      json: {
+        ...indexedMint,
+        history: Array.from({ length: 12 }, (_, index) => ({
+          ...indexedMint.history[0],
+          signature: signature.slice(0, -2) + (index + 11),
+          slot: 531159608 + index,
+        })),
+      },
+    }),
+  )
+  await page.goto("/?coin=52&lang=en")
+  const dialog = page.getByRole("dialog", { name: "Nerissa Dolphin Nymph" })
+  const rows = dialog.getByRole("rowgroup").getByRole("row")
+  await dialog.getByRole("tab", { name: "Activity" }).click()
+  await expect(rows).toHaveCount(10)
+  const heading = dialog.getByRole("heading", { level: 2, name: "Nerissa Dolphin Nymph" })
+  const draw = dialog.getByRole("button", { name: "Draw now" })
+  await expect(draw).toBeInViewport()
+  const before = [await heading.boundingBox(), await draw.boundingBox()]
+  const body = dialog.locator(".sheet-body")
+  const showMore = dialog.getByRole("button", { name: "Show more" })
+  await showMore.scrollIntoViewIfNeeded()
+  await expect.poll(() => body.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+  await expect(heading).toBeInViewport()
+  await expect(draw).toBeInViewport()
+  expect([await heading.boundingBox(), await draw.boundingBox()]).toEqual(before)
+  await showMore.click()
+  await expect(rows).toHaveCount(12)
+  await draw.click()
+  await expect(dialog).toBeHidden()
+})
+
 for (const width of [1440, 390]) {
   test(`Escape closes the Activity filter before the coin sheet at ${width}px`, async ({
     page,

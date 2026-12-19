@@ -41,8 +41,6 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
     ),
   ])
   await page.goto("/")
-  const menu = page.getByRole("button", { name: "Menu", exact: true })
-  if (await menu.isVisible()) await menu.click()
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
     "Gacha",
     "Market",
@@ -503,7 +501,7 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
   await page.reload()
   const bar = page.locator("#draw-bar")
-  if (!(await page.locator("#menu-toggle").isVisible())) return
+  if (!(await page.locator("#main-navigation .tab-icon").first().isVisible())) return
   await page.evaluate(() => scrollTo(0, 2000))
   await expect(bar).toBeVisible()
   await expect(bar.getByRole("button")).toHaveText("Draw now")
@@ -638,7 +636,7 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   const second = await offset(page)
   expect(first - second).toBeGreaterThan(30)
   expect(first - second).toBeLessThan(90)
-  if (!(await page.locator("#menu-toggle").isVisible())) {
+  if (!(await page.locator("#main-navigation .tab-icon").first().isVisible())) {
     await ticker.hover()
     // pause() applies on the next frame.
     await page.waitForTimeout(150)
@@ -931,13 +929,10 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
     .locator('[data-market-filter="metal"] label')
     .filter({ has: page.locator('input[value="Gold"]') })
   await expect(gold).toHaveText("金")
-  if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
   await globe.click()
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
-  if ((await page.locator("#menu-toggle").getAttribute("aria-expanded")) === "true")
-    await page.locator("#menu-toggle").click()
   await page.getByRole("link", { name: "Draw now" }).click()
   await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
@@ -1122,7 +1117,7 @@ test("a restored draw records the recipient even after the coin changes hands", 
   await coin.getByRole("button", { name: "Close" }).click()
   await page.getByText("Pulls", { exact: true }).click()
   await page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl" }).click()
-  const result = page.getByRole("dialog", { name: "Draw result" })
+  const result = page.getByRole("dialog", { name: "Korvia Owl" })
   await expect(result.getByRole("heading", { level: 2 })).toHaveText("Korvia Owl")
   await result.locator(".proof summary").click()
   await expect(result.locator(".checks")).toContainText(
@@ -1179,7 +1174,7 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   await expect(rows).toHaveCount(2)
   const [receipt, plain] = [rows.nth(0), rows.nth(1)]
   const sheet = page.locator("dialog[open]")
-  const result = page.getByRole("dialog", { name: "Draw result" })
+  const result = page.getByRole("dialog", { name: "Korvia Owl" })
   const openProof = async () => {
     await expect(result).toBeVisible({ timeout: 5000 })
     await expect(result.getByRole("heading", { name: "Korvia Owl", exact: true })).toBeVisible()
@@ -1790,16 +1785,19 @@ if (designReview) {
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
       await visit("funded")
       const accountTrigger = page.locator(".account-trigger")
-      const balance = page.getByRole("menuitem", { name: /^Balance/ })
+      const balance = page.locator("#account-balance")
       await accountTrigger.click()
-      await expect(balance).toHaveText("Balance0.4200 SOL")
+      await expect(balance).toHaveText("0.4200 SOL")
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
       await page.keyboard.press("Escape")
+      await expect(sheet).toBeHidden()
       await expect(page.locator("#m-action")).not.toContainText("SOL")
+      const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+      await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
-      await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
+      await draw.click()
       // Pending states show only inside the button; the pack keeps its place and size.
       await expect(page.locator("#m-action button")).toHaveText("Confirm in your wallet…")
       await sheet.getByRole("button", { name: "Approve", exact: true }).click()
@@ -1827,13 +1825,10 @@ if (designReview) {
       await expectIdlePack(page)
       await page.reload()
       await expectIdlePack(page)
-      const menu = page.locator("#menu-toggle")
-      if (await menu.isVisible()) await menu.click()
       await page.locator("#main-navigation").getByRole("link", { name: "Market" }).click()
       await expect(page).toHaveURL(/\/market(?:\?|$)/)
       await page.locator("header .brand").click()
       await expectIdlePack(page)
-      if (await menu.isVisible()) await menu.click()
       await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
       await page.getByText("Pulls", { exact: true }).click()
       const pulls = page.locator("#p-pulls .rows li")
@@ -1851,7 +1846,7 @@ if (designReview) {
       await expect(sheet).toHaveCount(1)
       await visit("long")
       await accountTrigger.click()
-      await expect(balance).toHaveText("Balance0.0915 SOL")
+      await expect(balance).toHaveText("0.0915 SOL")
       await page.keyboard.press("Escape")
       expect(foreignRequests).toEqual([])
     })

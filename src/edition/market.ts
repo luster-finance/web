@@ -72,7 +72,7 @@ import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
-import { pullItem, resultCard, type RecentDraw } from "./machine.ts"
+import { openResultSheet, pullItem, resultCard, type RecentDraw } from "./machine.ts"
 import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
@@ -372,16 +372,19 @@ export default async function market(signal: AbortSignal) {
     return slot("m-price").querySelector("s")?.textContent ?? "—"
   }
   async function openPay() {
-    paySheet = openSheet("Pay with a token", [
-      h("h2", {}, `Pay ${ticketAmount()} with any token`),
-      h(
-        "p",
-        { className: "fine" },
-        "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
-      ),
-      paid,
-      h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
-    ])
+    paySheet = openSheet(
+      "Pay with a token",
+      [
+        h(
+          "p",
+          { className: "fine" },
+          "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
+        ),
+        paid,
+        h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
+      ],
+      { title: `Pay ${ticketAmount()} with any token` },
+    )
     if (payMounted) return
     payMounted = true
     try {
@@ -597,14 +600,28 @@ export default async function market(signal: AbortSignal) {
     }
   }
 
-  async function run(requested = false) {
+  let drawAttempt = 0
+  async function run(requested = false, retry?: { attempt: number; requestId?: string }) {
     if (busy || reveal?.playing || signal.aborted) return
     if (import.meta.env.MODE === "design-review") return reviewRun()
-    notice = null
     const s = session()
     const scope = walletScope()
     if (!scope || !s.wallet || !key || !store) return
     const record = { key, store }
+    const retryStore = () => {
+      const latest = recall(record.key) ?? { draws: [] }
+      return latest.intent?.requestId === retry?.requestId ? latest : null
+    }
+    if (
+      retry &&
+      (retry.attempt !== drawAttempt ||
+        activeDraws.has(key) ||
+        store.intent?.requestId !== retry.requestId ||
+        !retryStore())
+    )
+      return
+    notice = null
+    const attempt = ++drawAttempt
     const here = () => !signal.aborted && walletScope() === scope
     const assertActive = () => {
       if (!here()) throw new DOMException("Draw page or wallet changed.", "AbortError")
@@ -650,6 +667,11 @@ export default async function market(signal: AbortSignal) {
       if ((await connection.getGenesisHash()) !== config.genesisHash)
         throw new Error("The RPC is not Solana Devnet.")
       assertActive()
+      if (retry) {
+        const latest = retryStore()
+        if (!latest) return
+        record.store = latest
+      }
       const fresh = !record.store.intent
       const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
         crypto.getRandomValues(bytes),
@@ -898,10 +920,11 @@ export default async function market(signal: AbortSignal) {
         keep()
       }
       if (here() && requested && kind !== "rejected" && kind !== "alreadyRequested") {
+        const requestId = record.store.intent?.requestId
         const retry =
           !uncertain && kind !== "noFunds" && kind !== "soldOut"
             ? () => {
-                if (here()) void run(true)
+                if (here()) void run(true, { attempt, requestId })
               }
             : undefined
         showOperationFailure(uncertain ? "unconfirmed" : "draw", retry)
@@ -973,7 +996,7 @@ export default async function market(signal: AbortSignal) {
     v: DrawResult,
     indexed: Parameters<typeof resultCard>[1],
     dismiss = () => reveal?.close(),
-  ): PackResult {
+  ) {
     const confirmed = { v, indexed }
     shown = confirmed
     return {
@@ -1095,9 +1118,12 @@ export default async function market(signal: AbortSignal) {
       const confirmed = await result
       if (confirmed && !signal.aborted && machine.isConnected && owner === wallet) {
         reviewSheet?.close()
-        directSheet = reviewSheet = openSheet("Your coin", confirmed.renderCard(), () => {
-          if (!signal.aborted && owner === wallet)
-            machine.querySelector("button")?.focus({ preventScroll: true })
+        directSheet = reviewSheet = openResultSheet(confirmed.renderCard(), {
+          fullHeight: true,
+          onClose() {
+            if (!signal.aborted && owner === wallet)
+              machine.querySelector("button")?.focus({ preventScroll: true })
+          },
         })
       }
     }

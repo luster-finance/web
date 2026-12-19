@@ -4,6 +4,8 @@ const review = process.env.DESIGN_REVIEW_URL
 const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
 const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
+const resultDialog = (page: Page) => page.getByRole("dialog").filter({ has: result(page) })
+
 const rareArt = /\/(?:images\/coins\/laureate-320|inventory\/v3\/images\/laureate)\.webp(?:\?.*)?$/
 const winners = {
   grail: { serial: 55, image: "nymph" },
@@ -30,7 +32,7 @@ async function pauseClockBeforeNavigation(page: Page) {
 async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
   const { serial, image } = winners[tier]
   const card = result(page)
-  await expect(card.getByRole("heading")).toBeFocused()
+  await expect(resultDialog(page).getByRole("heading")).toBeFocused()
   await expect(card).toHaveAttribute("data-tier", tier)
   if (hasArt)
     await expect(card.getByRole("img")).toHaveAttribute("src", new RegExp(`/${image}\\.webp$`))
@@ -152,9 +154,11 @@ test.describe("submitted pack opening", () => {
     await visit(page, "pack-rare")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await swipe(page, 0.92, isMobile)
-    const heading = result(page).getByRole("heading")
+    const heading = resultDialog(page).getByRole("heading")
     await expect(heading).toBeFocused()
     await expect(heading).toHaveCSS("outline-style", "none", { timeout: 1000 })
+    await page.keyboard.press("Tab")
+    await expect(resultDialog(page).getByRole("button", { name: "Close" })).toBeFocused()
     await page.keyboard.press("Tab")
     const summary = result(page).getByText("Proof", { exact: true })
     await expect(summary).toBeFocused()
@@ -248,12 +252,13 @@ test.describe("submitted pack opening", () => {
       })
     })
     await page.goto(new URL("/?review=result&lang=en", review).href)
-    await expect(page.getByRole("dialog", { name: "Your coin" })).toBeVisible()
+    await expect(resultDialog(page)).toBeVisible()
     await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-    await expect(page.locator(".account-trigger .data")).toContainText("cGf")
-    await expect(page.getByRole("dialog", { name: "Your coin" })).toHaveCount(0, { timeout: 1500 })
+    await expect(resultDialog(page)).toHaveCount(0, { timeout: 1500 })
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
+    await page.getByRole("button", { name: "Account" }).click()
+    await expect(page.getByRole("menu", { name: "Account" })).toContainText("cGf")
   })
 
   for (const method of ["skip", "escape"] as const) {
@@ -364,7 +369,7 @@ test.describe("submitted pack opening", () => {
     )
     await modal(page).getByRole("button", { name: "Open", exact: true }).click()
     const flight = await endpoint
-    await expect(result(page).getByRole("heading")).toBeFocused()
+    await expect(resultDialog(page).getByRole("heading")).toBeFocused()
     const target = await result(page)
       .getByRole("img")
       .evaluate((img) => img.getBoundingClientRect().toJSON())
@@ -463,7 +468,7 @@ test.describe("submitted pack opening", () => {
         if (action !== "Open") await held
         if (action === "Escape") await page.keyboard.press(action)
         else await modal(page).getByRole("button", { name: action, exact: true }).click()
-        await expect(result(page).getByRole("heading")).toBeFocused({ timeout: 7000 })
+        await expect(resultDialog(page).getByRole("heading")).toBeFocused({ timeout: 7000 })
         await proof(page, id, "rare", false)
         await held
       } finally {
@@ -590,7 +595,6 @@ test.describe("submitted pack opening", () => {
           await page.evaluate(() =>
             document.dispatchEvent(new Event("design-review:switch-wallet")),
           )
-          await expect(page.getByRole("button", { name: /^Account menu, cGf/ })).toBeVisible()
         }
         await expect(result(page)).toHaveCount(0)
         const response = page.waitForResponse((value) => value.url().endsWith("/laureate.webp"))

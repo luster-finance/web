@@ -21,6 +21,7 @@ let state: Session = {
 }
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
+let authRevision = 0
 function provider() {
   if (!loading) {
     publish({ ready: false })
@@ -56,7 +57,14 @@ export function onSession(listener: (s: Session) => void) {
   return () => listeners.delete(listener)
 }
 function publish(next: Partial<Session>) {
-  state = { ...state, ...next }
+  const updated = { ...state, ...next }
+  if (
+    updated.authenticated !== state.authenticated ||
+    updated.user?.id !== state.user?.id ||
+    updated.wallet?.address !== state.wallet?.address
+  )
+    authRevision++
+  state = updated
   for (const listener of listeners) listener(state)
 }
 
@@ -122,9 +130,14 @@ async function attemptSignIn(retry: () => void) {
 
 export async function signIn(afterLogin?: () => void) {
   if (!state.authenticated) {
-    loginPending ??= attemptSignIn(() => void signIn(afterLogin)).finally(() => {
-      loginPending = undefined
-    })
+    if (!loginPending) {
+      const revision = ++authRevision
+      loginPending = attemptSignIn(() => {
+        if (revision === authRevision && !state.authenticated) void signIn(afterLogin)
+      }).finally(() => {
+        loginPending = undefined
+      })
+    }
     if (!(await loginPending)) return false
   }
   afterLogin?.()
@@ -142,8 +155,11 @@ export function isWalletCancellation(error: unknown) {
 }
 export const signOut = async () => {
   if (!injected) {
-    logoutPending ??= provider()
+    if (logoutPending) return logoutPending
+    const revision = ++authRevision
+    logoutPending = provider()
       .then(async (sdk) => {
+        if (revision !== authRevision) return
         loggedOutUser = state.user?.id ?? null
         try {
           await sdk.logout()
@@ -161,7 +177,9 @@ export const signOut = async () => {
         }
       })
       .catch((error) => {
-        showOperationFailure("logout", () => void signOut().catch(() => {}))
+        showOperationFailure("logout", () => {
+          if (revision === authRevision && state.authenticated) void signOut().catch(() => {})
+        })
         throw error
       })
       .finally(() => {

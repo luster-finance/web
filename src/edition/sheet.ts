@@ -8,6 +8,15 @@ export interface Sheet {
   close(): void
 }
 
+const modalSheets = new Set<HTMLDialogElement>()
+export const topSheet = () => [...modalSheets].at(-1)
+
+function sheetChanged(dialog: HTMLDialogElement) {
+  modalSheets.delete(dialog)
+  if (dialog.matches(":modal")) modalSheets.add(dialog)
+  document.dispatchEvent(new Event("luster-sheet"))
+}
+
 export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   const scope = new AbortController()
   const { signal } = scope
@@ -19,7 +28,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     const focus = document.activeElement
     closing = undefined
     dialog.close()
-    document.dispatchEvent(new Event("luster-sheet"))
+    sheetChanged(dialog)
     delete dialog.dataset.closing
     window.removeEventListener("pagehide", leave)
     if (restoreFocus && (dialog.contains(focus) || focus === document.body))
@@ -93,7 +102,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
           modal = asModal
           if (asModal) dialog.showModal()
           else dialog.show()
-          document.dispatchEvent(new Event("luster-sheet"))
+          sheetChanged(dialog)
           if (focused instanceof HTMLElement && dialog.contains(focused))
             focused.focus({ preventScroll: true })
         }
@@ -105,7 +114,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
       modal = asModal
       if (asModal) dialog.showModal()
       else dialog.show()
-      document.dispatchEvent(new Event("luster-sheet"))
+      sheetChanged(dialog)
       window.addEventListener("pagehide", leave)
     },
     close,
@@ -116,33 +125,58 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   }
 }
 
-export function openSheet(
-  label: string,
-  content: Child,
-  onClose?: () => void,
-  opener?: HTMLElement,
-  entrance: "sheet" | "media" = "sheet",
-): Sheet {
+type SheetOptions = {
+  title?: string | HTMLHeadingElement
+  actions?: HTMLElement
+  onClose?: () => void
+  opener?: HTMLElement
+  entrance?: "sheet" | "media"
+  fullHeight?: boolean
+}
+
+export function openSheet(label: string, content: Child, options: SheetOptions = {}): Sheet {
+  const { title, actions, onClose, opener, entrance = "sheet", fullHeight } = options
   const body = h("div", { className: "sheet-body" }, content)
+  const close = h(
+    "button",
+    { type: "button", className: "sheet-close", ariaLabel: "Close", onclick: () => motion.close() },
+    "×",
+  )
+  const header =
+    title === undefined
+      ? undefined
+      : h(
+          "header",
+          { className: "sheet-heading" },
+          h("span", { className: "sheet-handle", ariaHidden: "true" }),
+          typeof title === "string" ? (title ? h("h2", {}, title) : null) : title,
+          close,
+        )
   const dialog = h(
     "dialog",
-    { className: "sheet", ariaLabel: label, "data-sheet-entrance": entrance },
-    h(
-      "button",
-      {
-        type: "button",
-        className: "sheet-close",
-        ariaLabel: "Close",
-        onclick: () => motion.close(),
-      },
-      "×",
-    ),
+    {
+      className: header ? "sheet framed-sheet" : "sheet",
+      ariaLabel: label,
+      "data-sheet-entrance": entrance,
+      "data-sheet-full": fullHeight,
+    },
+    header ?? close,
     body,
+    actions,
   )
+  actions?.classList.add("sheet-actions")
   const motion = bindSheet(dialog, () => {
     dialog.remove()
     onClose?.()
   })
+  if (header)
+    bindSheetDrag(
+      dialog,
+      header,
+      matchMedia("(max-width: 639px)"),
+      () => motion.isOpen,
+      motion.close,
+    )
   document.body.append(dialog)
   motion.open(true, opener)
   return {
@@ -152,5 +186,66 @@ export function openSheet(
       return motion.isOpen
     },
     close: motion.close,
+  }
+}
+
+export function bindSheetDrag(
+  dialog: HTMLDialogElement,
+  heading: HTMLElement,
+  phone: MediaQueryList,
+  isOpen: () => boolean,
+  close: () => void,
+) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  let drag:
+    | { pointer: number; start: number; last: number; time: number; speed: number }
+    | undefined
+  heading.addEventListener("pointerdown", (event) => {
+    if (
+      !phone.matches ||
+      !isOpen() ||
+      !event.isPrimary ||
+      event.button ||
+      (event.target instanceof Element && event.target.closest("button"))
+    )
+      return
+    heading.setPointerCapture(event.pointerId)
+    drag = {
+      pointer: event.pointerId,
+      start: event.clientY,
+      last: event.clientY,
+      time: event.timeStamp,
+      speed: 0,
+    }
+    dialog.dataset.dragging = ""
+    delete dialog.dataset.settling
+  })
+  heading.addEventListener("pointermove", (event) => {
+    if (drag?.pointer !== event.pointerId) return
+    drag.speed = (event.clientY - drag.last) / Math.max(1, event.timeStamp - drag.time)
+    drag.last = event.clientY
+    drag.time = event.timeStamp
+    if (!reduced.matches)
+      dialog.style.setProperty("--sheet-drag", `${Math.max(0, event.clientY - drag.start)}px`)
+  })
+  function endDrag(event: PointerEvent) {
+    if (drag?.pointer !== event.pointerId) return
+    const distance = event.clientY - drag.start
+    const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
+    drag = undefined
+    delete dialog.dataset.dragging
+    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close()
+    else {
+      dialog.dataset.settling = ""
+      dialog.style.removeProperty("--sheet-drag")
+    }
+  }
+  heading.addEventListener("pointerup", endDrag)
+  heading.addEventListener("lostpointercapture", endDrag)
+  return () => {
+    drag = undefined
+    delete dialog.dataset.dragging
+    delete dialog.dataset.settling
+    dialog.style.removeProperty("--sheet-drag")
   }
 }

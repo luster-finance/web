@@ -351,7 +351,6 @@ test("pages answer from memory after the warm-up, in the current language", asyn
   await page.goForward()
   await expect(page).toHaveURL("/?lang=en")
 
-  if (isMobile) await page.locator("#menu-toggle").tap()
   await page.locator(".pref-trigger").click()
   await page.getByRole("menuitemradio", { name: "日本語" }).click()
   await page.keyboard.press("Escape")

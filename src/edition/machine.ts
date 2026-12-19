@@ -5,6 +5,7 @@ import { displayYen as yen } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { ago, h, short } from "../ui.ts"
 import { addressLink, tierLabel, txLink } from "../v3/view.ts"
+import { openSheet } from "./sheet"
 
 const imagePath = (file: string) => `/inventory/v3/images/${file}`
 // Loads at once: the box keeps its size and a placeholder until the image arrives, so nothing beside it moves.
@@ -94,7 +95,7 @@ export function resultCard(
     )
   const row = (label: string, ...value: (Node | string)[]) =>
     h("div", {}, h("dt", {}, label), h("dd", {}, value))
-  return h(
+  const content = h(
     "section",
     { className: "result-card", ariaLabel: "Draw result", dataset: { tier: prize.tier } },
     h(
@@ -114,7 +115,6 @@ export function resultCard(
       v.poolBefore ? h("span", { className: "result-odds" }, "1/" + v.poolBefore) : "",
     ),
 
-    h("h2", {}, name),
     h(
       "p",
       { className: "prize-value" },
@@ -150,12 +150,23 @@ export function resultCard(
           : "",
       ),
     ),
-    again &&
-      h(
-        "p",
-        { className: "actions" },
+  )
+  const actions = again
+    ? h(
+        "div",
+        {},
         h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Draw again"),
         h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
-      ),
-  )
+      )
+    : undefined
+  return { name, title: h("h2", {}, name), content, actions }
+}
+
+export type ResultCard = ReturnType<typeof resultCard>
+
+export function openResultSheet(
+  { name, title, content, actions }: ResultCard,
+  options: { onClose?: () => void; entrance?: "media"; fullHeight?: boolean } = {},
+) {
+  return openSheet(name, content, { ...options, title, actions })
 }

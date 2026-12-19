@@ -36,6 +36,9 @@ Wallet login and signing are disabled. Write requests are rejected, and data-dep
 screens reuse the release design-review fixtures. Its Wrangler file declares no storage, secrets,
 routes or cron.
 
+The Pay sheet describes the read-only limit without requesting quotes or connecting to Solana RPC.
+POST requests, including quote requests, still return 405.
+
 Install the announcement workflow and its script on the default branch. Port the read-only build
 workflow, preview config and build mode to active release branches. The announcement discovers
 open PRs for the build's head branch, including those targeting a release.

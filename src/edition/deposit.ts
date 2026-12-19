@@ -2,7 +2,8 @@ import { clusters } from "../catalog"
 import { setText } from "../i18n/browser"
 import { onSession } from "../privy"
 import { ReadCache } from "../read-cache"
-import { h } from "../ui"
+import { showToast } from "../toast"
+import { h, short } from "../ui"
 import { walletScope } from "../wallet-scope"
 import { openSheet, type Sheet } from "./sheet"
 
@@ -99,6 +100,8 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
           icon.textContent = "✓"
           copyLabel.className = "sr-only"
           setText(copyLabel, "Copied")
+          if (walletScope() === scope && sheet.isOpen)
+            showToast({ kind: "success", title: "Address copied", detail: short(address) })
         } catch {
           icon.className = "copy-icon"
           icon.textContent = ""
@@ -119,18 +122,21 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
   const sheet: Sheet = openSheet(
     "Add SOL",
     [
-      h("h2", {}, "Add SOL"),
       h("p", { className: "deposit-balance" }, amount),
       h("p", { className: "fine" }, "0.01 SOL to draw"),
-      copy,
       status,
     ],
-    () => {
-      clearTimeout(timer)
-      unsubscribe?.()
-      document.removeEventListener("luster-route", closeOnRoute)
+    {
+      title: "Add SOL",
+      actions: h("div", {}, copy),
+      onClose() {
+        clearTimeout(timer)
+        unsubscribe?.()
+        document.removeEventListener("luster-route", closeOnRoute)
+      },
+      opener:
+        opener ?? (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
     },
-    opener ?? (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
   )
   if (event && event.detail > 0) {
     sheet.dialog.dataset.depositPointer = ""

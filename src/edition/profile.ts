@@ -11,8 +11,8 @@ import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
 import { readBalance, solBalance, walletBalance } from "./deposit"
-import { resultCard, thumb, type ResultView } from "./machine.ts"
-import { openSheet, type Sheet } from "./sheet.ts"
+import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
+import type { Sheet } from "./sheet.ts"
 
 type Pull = ResultView & { indexedSlot?: number | null; at?: number }
 
@@ -152,7 +152,7 @@ export default function profile(signal: AbortSignal) {
     if (!pull.receipt || !pull.asset || !pull.randomness || (pull.owner && pull.owner !== address))
       return openDetail(pull.serial)
     const card = resultCard(pull, { slot: pull.indexedSlot ?? undefined }, null)
-    historySheet = openSheet("Draw result", card)
+    historySheet = openResultSheet(card)
   }
 
   function openDetail(serial: number) {

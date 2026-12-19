@@ -5,9 +5,6 @@ import { displayTest } from "./display-worker"
 import { injectWallet } from "./wallet"
 
 async function openPreferences(page: Page) {
-  const menu = page.locator("#menu-toggle")
-  if ((await menu.isVisible()) && (await menu.getAttribute("aria-expanded")) !== "true")
-    await menu.click()
   await page.locator(".pref-trigger").click()
 }
 
@@ -344,10 +341,11 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
       const geometry = await page.locator(".coin-info").evaluate((info) => {
         // Classic scrollbars occupy part of the sheet on Linux. Measure its usable content area.
         const sheet = info.closest("dialog")!
-        const contentLeft = sheet.getBoundingClientRect().left + sheet.clientLeft
-        const contentRight = contentLeft + sheet.clientWidth
+        const body = info.closest(".sheet-body")!
+        const contentLeft = body.getBoundingClientRect().left + body.clientLeft
+        const contentRight = contentLeft + body.clientWidth
         const { left, right } = info.querySelector(".coin-top")!.getBoundingClientRect()
-        const actual = info.querySelector("h2")!
+        const actual = sheet.querySelector("h2")!
         const imageBottom = Math.max(
           sheet.querySelector(".coin-photo")!.getBoundingClientRect().bottom,
           sheet.querySelector(".coin-photo img")!.getBoundingClientRect().bottom,
@@ -369,7 +367,7 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
       expect(geometry.imageToRarity).toBeLessThanOrEqual(24)
       const dialog = page.locator("dialog[open]")
       const titleClearsClose = await dialog.evaluate((sheet) => {
-        sheet.scrollTop = 314
+        sheet.querySelector(".sheet-body")!.scrollTop = 314
         const close = sheet.querySelector(".sheet-close")!.getBoundingClientRect()
         const range = document.createRange()
         range.selectNodeContents(sheet.querySelector("h2")!)
@@ -454,7 +452,7 @@ displayTest.describe("inventory before the first successful index run", () => {
           ).toBe(true)
           if (path.includes("coin=")) {
             await expect(page.locator(".chip-status")).toHaveText("保有者を確認できません")
-            await expect(page.locator(".coin-actions")).toBeHidden()
+            await expect(page.locator("dialog .sheet-actions")).toBeHidden()
             const gap = await page
               .locator(".chart-slot")
               .evaluate(
@@ -505,7 +503,7 @@ test("coin 79's recorded mint to the pool reads as one localized event", async (
     ["ko", "발행", "풀"],
   ]) {
     await page.goto("/?coin=79&lang=" + locale)
-    await expect(page.locator(".coin-actions button")).toBeEnabled()
+    await expect(page.locator("dialog .sheet-actions button")).toBeEnabled()
     await page.getByRole("tab").nth(2).click()
     const row = page.getByRole("tabpanel").getByRole("rowgroup").getByRole("row")
     await expect(row.getByText(kind, { exact: true })).toBeVisible()

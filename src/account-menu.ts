@@ -1,9 +1,8 @@
 import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
 import { openSheet, type Sheet } from "./edition/sheet"
 import { setText } from "./i18n/browser"
-import { message } from "./i18n/messages"
-import type { Locale } from "./i18n/preferences"
 import { onSession, signIn, signOut } from "./privy"
+import { showToast } from "./toast"
 import { h, short } from "./ui"
 import { walletScope } from "./wallet-scope"
 
@@ -25,47 +24,27 @@ function lineIcon(size: number, d: string) {
   return icon
 }
 
-const chevron = () => lineIcon(16, "m4.5 6 3.5 3.5L11.5 6")
-const wallet = () =>
+const avatar = () => h("span", { className: "account-avatar", ariaHidden: "true" })
+const addIcon = () => lineIcon(24, "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM8 12h8m-4-4v8")
+const coinsIcon = () =>
   lineIcon(
     24,
-    "M20 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3h-4a2 2 0 0 0 0 4h4v3a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6m18 6v4",
+    "M2 7c0-2.2 4.5-4 10-4s10 1.8 10 4-4.5 4-10 4S2 9.2 2 7Zm0 0v5c0 2.2 4.5 4 10 4s10-1.8 10-4V7M2 12v5c0 2.2 4.5 4 10 4s10-1.8 10-4v-5",
   )
+const signOutIcon = () =>
+  lineIcon(24, "M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6m-1-8h11m-4-4 4 4-4 4")
 
-export function mountAccountMenu(account: Element, mobileSlot: Element, signal: AbortSignal) {
+export function mountAccountMenu(account: Element, signal: AbortSignal) {
   const phone = matchMedia("(max-width: 639px)")
   let trigger: HTMLButtonElement | undefined
   let active: { menu: HTMLElement; sheet?: Sheet } | undefined
+  let closingSheet: Sheet | undefined
   let closing: HTMLElement | undefined
   let closeTimer: ReturnType<typeof setTimeout> | undefined
-  let copyTimer: ReturnType<typeof setTimeout> | undefined
-  let copied = false
+  let focusGuest: (() => void) | undefined
   let scope: ReturnType<typeof walletScope>
   let state: "waiting" | "guest" | "member" | undefined
-  const check = h("span", { className: "copy-check", ariaHidden: "true" }, "✓")
-  const arrow = chevron()
   const copyStatus = h("span", { className: "sr-only", role: "status" })
-  const badgeAddress = () =>
-    scope &&
-    (phone.matches
-      ? scope.address.slice(0, 3) + "…" + scope.address.slice(-3)
-      : short(scope.address))
-
-  const accountLabel = () =>
-    message("Account menu, {address}", document.documentElement.lang as Locale).replace(
-      "{address}",
-      badgeAddress() ?? message("Signed in", document.documentElement.lang as Locale),
-    )
-  const refreshLabel = () => trigger?.setAttribute("aria-label", accountLabel())
-  const showCopied = (value: boolean) => {
-    copied = value
-    const icon = active?.menu.querySelector(".account-copy-icon")
-    if (icon) {
-      icon.className = "account-copy-icon " + (value ? "copy-check" : "copy-icon")
-      icon.textContent = value ? "✓" : ""
-    }
-    if (trigger) (value ? arrow : check).replaceWith(value ? check : arrow)
-  }
   const finishClose = () => {
     clearTimeout(closeTimer)
     closing?.remove()
@@ -76,8 +55,10 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     if (!view) return
     active = undefined
     trigger?.setAttribute("aria-expanded", "false")
-    if (view.sheet) view.sheet.close()
-    else {
+    if (view.sheet) {
+      closingSheet = view.sheet
+      view.sheet.close()
+    } else {
       finishClose()
       if (animate) {
         closing = view.menu
@@ -85,12 +66,12 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
         closing.dataset.closing = ""
         closeTimer = setTimeout(finishClose, 120)
       } else view.menu.remove()
+      document.dispatchEvent(new Event("luster-header-menu"))
     }
     if (focus) trigger?.focus({ preventScroll: true })
   }
   const requestSignOut = () => {
     close(true)
-    document.getElementById("menu-toggle")?.setAttribute("aria-expanded", "false")
     void signOut().catch(() => {})
   }
 
@@ -101,59 +82,86 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     const openedFor = scope
     const balance = h(
       "span",
-      { className: "data account-balance", ariaLive: "polite" },
+      { className: "data account-balance", id: "account-balance", ariaLive: "polite" },
       solBalance(walletBalance()),
     )
-    const item = (text: string, onclick: (event: MouseEvent) => void, icon?: HTMLElement) =>
-      h("button", { role: "menuitem", type: "button", tabIndex: -1, onclick }, text, icon)
-    const copy = item(
-      "Copy address",
-      () => {
-        if (!address) return
-        if (!navigator.clipboard) return setText(copyStatus, "Copy failed")
-        void navigator.clipboard.writeText(address).then(
-          () => {
-            if (walletScope() !== openedFor || signal.aborted) return
-            setText(copyStatus, "Copied")
-            showCopied(true)
-            if (active?.menu === menu) close(true)
-            clearTimeout(copyTimer)
-            copyTimer = setTimeout(() => {
-              showCopied(false)
-              setText(copyStatus, "")
-            }, 1500)
-          },
-          () => setText(copyStatus, "Copy failed"),
-        )
-      },
-      h(
-        "span",
-        {
-          className: "account-copy-icon " + (copied ? "copy-check" : "copy-icon"),
-          ariaHidden: "true",
+    const copy = h(
+      "button",
+      {
+        role: "menuitem",
+        type: "button",
+        tabIndex: -1,
+        className: "account-copy",
+        ariaLabel: "Copy address",
+        onclick: () => {
+          if (!address) return
+          if (!navigator.clipboard) return setText(copyStatus, "Copy failed")
+          void navigator.clipboard.writeText(address).then(
+            () => {
+              if (walletScope() !== openedFor || signal.aborted) return
+              if (active?.menu === menu) close(true)
+              showToast({ kind: "success", title: "Address copied", detail: short(address) })
+            },
+            () => setText(copyStatus, "Copy failed"),
+          )
         },
-        copied ? "✓" : "",
-      ),
+      },
+      h("span", { className: "account-copy-icon copy-icon", ariaHidden: "true" }),
     )
-    const funds = h(
-      "div",
-      { role: "menuitem", tabIndex: -1, ariaDisabled: "true" },
-      "Balance",
+    const add = h(
+      "button",
+      {
+        role: "menuitem",
+        type: "button",
+        tabIndex: -1,
+        ariaLabel: "Add SOL",
+        ariaDescribedby: "account-balance",
+        onclick: (event: MouseEvent) => {
+          close(true, false)
+          openDeposit(event, trigger)
+        },
+      },
+      addIcon(),
+      h("span", {}, "Add SOL"),
       balance,
     )
-    const add = item("Add SOL", (event) => {
-      close(true, false)
-      openDeposit(event, trigger)
-    })
-    const logout = item("Sign out", requestSignOut)
-    const rows = address ? [copy, funds, add, logout] : [logout]
+    const profile = h(
+      "a",
+      {
+        href: "/profile",
+        role: "menuitem",
+        tabIndex: -1,
+        onclick: (event: MouseEvent) => {
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) close(true)
+        },
+      },
+      coinsIcon(),
+      h("span", {}, "Your coins"),
+    )
+    const logout = h(
+      "button",
+      { role: "menuitem", type: "button", tabIndex: -1, onclick: requestSignOut },
+      signOutIcon(),
+      h("span", {}, "Sign out"),
+    )
+    const rows = address ? [copy, add, profile, logout] : [profile, logout]
     const menu = h(
       "div",
-      { id: "account-menu", className: "account-menu", role: "menu" },
-      address ? [copy, funds, add, h("hr", { role: "separator" })] : null,
+      { id: "account-menu", className: "account-menu", role: "menu", ariaLabel: "Account" },
+      address
+        ? h(
+            "div",
+            { className: "account-identity", role: "presentation" },
+            avatar(),
+            h("span", { className: "data" }, short(address)),
+            copy,
+          )
+        : null,
+      address ? add : null,
+      profile,
+      h("hr", { role: "separator" }),
       logout,
     )
-    menu.setAttribute("aria-label", accountLabel())
     menu.onkeydown = (event) => {
       const index = rows.findIndex((row) => row === document.activeElement)
       const next = {
@@ -176,9 +184,16 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     if (phone.matches) {
       if (event?.detail) menu.dataset.pointerOpen = ""
       trigger?.focus({ preventScroll: true })
-      const sheet = openSheet(accountLabel(), menu, () => {
-        if (active?.menu === menu) close(true)
+      const sheet = openSheet("Account", menu, {
+        title: "",
+        onClose: () => {
+          if (active?.menu === menu) close(true)
+          if (closingSheet === sheet) closingSheet = undefined
+          focusGuest?.()
+          focusGuest = undefined
+        },
       })
+      sheet.dialog.id = "account-sheet"
       sheet.dialog.classList.add("account-sheet")
       if (event?.detail)
         sheet.dialog.addEventListener("keydown", () => delete menu.dataset.pointerOpen, {
@@ -189,6 +204,7 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     } else {
       account.append(menu)
       active = { menu }
+      document.dispatchEvent(new Event("luster-header-menu"))
     }
     trigger?.setAttribute("aria-expanded", "true")
     rows[0]?.focus({ preventScroll: true })
@@ -208,22 +224,31 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       if (
         active &&
         !active.sheet &&
-        event.target instanceof Node &&
+        event.target instanceof Element &&
+        !event.target.closest(".operation-toast") &&
         !account.contains(event.target)
       )
         close()
     },
     { signal },
   )
-  document.addEventListener("luster-display", refreshLabel, { signal })
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented && active && !active.sheet) {
+        event.preventDefault()
+        close(true)
+      }
+    },
+    { signal },
+  )
   document.addEventListener("luster-route", () => close(false, false), { signal })
   phone.addEventListener(
     "change",
     () => {
       close(true, false)
-      const text = trigger?.querySelector(".data")
-      if (text) setText(text, badgeAddress() ?? "Signed in")
-      refreshLabel()
+      trigger?.setAttribute("aria-haspopup", phone.matches ? "dialog" : "menu")
+      trigger?.setAttribute("aria-controls", phone.matches ? "account-sheet" : "account-menu")
     },
     { signal },
   )
@@ -231,17 +256,15 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
     const next = session.authenticated ? "member" : session.ready ? "guest" : "waiting"
     const nextScope = walletScope()
     if (next === state && nextScope === scope) return
-    const restoreFocus = next === "guest" && account.contains(document.activeElement)
+    const restoreFocus =
+      next === "guest" && (account.contains(document.activeElement) || closingSheet?.dialog.open)
     state = next
     account.setAttribute("aria-busy", String(next === "waiting"))
     scope = nextScope
     close(false, false)
     finishClose()
-    clearTimeout(copyTimer)
-    copied = false
     setText(copyStatus, "")
     trigger = undefined
-    mobileSlot.replaceChildren()
     if (next === "waiting") {
       account.replaceChildren(h("span", { className: "sk sk-pill", ariaHidden: "true" }))
     } else if (next === "guest") {
@@ -255,16 +278,21 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
         "SIGN IN",
       )
       account.replaceChildren(button, copyStatus)
-      if (restoreFocus) button.focus({ preventScroll: true })
+      if (restoreFocus) {
+        const focus = () => button.focus({ preventScroll: true })
+        if (closingSheet?.dialog.open) focusGuest = focus
+        else focus()
+      }
     } else {
       trigger = h(
         "button",
         {
           type: "button",
-          className: "btn btn-secondary account-trigger",
-          ariaHaspopup: "menu",
+          className: "btn account-trigger",
+          ariaLabel: "Account",
+          ariaHaspopup: phone.matches ? "dialog" : "menu",
           ariaExpanded: "false",
-          ariaControls: "account-menu",
+          ariaControls: phone.matches ? "account-sheet" : "account-menu",
           onclick: open,
           onkeydown: (event: KeyboardEvent) => {
             if (event.key === "ArrowDown" && !active) {
@@ -273,26 +301,9 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
             }
           },
         },
-        wallet(),
-        h(
-          "span",
-          {
-            className: scope ? "data" : "data account-pending",
-          },
-          badgeAddress() ?? "Signed in",
-        ),
-        arrow,
+        avatar(),
       )
-      refreshLabel()
       account.replaceChildren(trigger, copyStatus)
-      mobileSlot.append(
-        h(
-          "div",
-          { className: "hamburger-account" },
-          h("span", { className: "data" }, scope ? short(scope.address) : "Signed in"),
-          h("button", { type: "button", onclick: requestSignOut }, "Sign out"),
-        ),
-      )
     }
   })
   signal.addEventListener(
@@ -301,7 +312,6 @@ export function mountAccountMenu(account: Element, mobileSlot: Element, signal: 
       stop()
       close(false, false)
       finishClose()
-      clearTimeout(copyTimer)
     },
     { once: true },
   )

@@ -33,3 +33,7 @@ Chromium SP の第1試行では、基準版の左でクリップされる2枚目
 - 通常ビルドの CI 主順序、1ワーカーは119成功、21対象外。追加の WebKit SP で通常のティッカー、直リンク背後の循環、低モーションを実行し3件成功。 [主順序ログ](logs/candidate-primary.log) · [WebKit](logs/target-webkit.log)
 - macOS の `sort-filter.spec.ts` は39成功、5対象外、1失敗。失敗は Market 到達直後にコインを押したときに遷移が ready になるかを待つ既存試験。基準と候補で同じ実ブラウザー対照を取り、メニューの入場から0ms・16.6msの早い押下では両版で遷移を中断し、入場後の押下では両版で View Transition が ready になった。 [既存試験](logs/candidate-sort-filter.log) · [両版の対照](logs/menu-control.log)
 - [PR用の固定プレビュー](https://ead15850-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en) も同じ完全SHA、版 `ead15850-e5d0-4647-a468-e8ead7275ab4` で照合。主要経路の本文、ドメイン、コンソールを再確認した。 [操作記録](preview/pr-73-report.json)
+
+ハンバーガーメニューの開閉は、WebKit SP の PR 用固定プレビューで実際のボタンを操作し、言語トリガーの表示と Escape で閉じることを再確認した。 [固定プレビューのメニュー](preview/pr-73-webkit-hamburger.png) · [WebKit SP 前後](stills/webkit-sp-menu-compare.png) · [Chromium SP 前後](stills/chromium-sp-menu-compare.png)
+
+同じ本番ビルドの manifest と Worker を使った wallet-shell・navigation・route-motion は141成功、5対象外。 [1ワーカーの実行ログ](logs/candidate-navigation-exact.log)

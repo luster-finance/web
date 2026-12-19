@@ -5,3 +5,5 @@ ts	phase	decision	why	evidence	result
 2026-12-19T02:08:59Z	implement	カードの配置原点を共通にして小数幅で送り、トラックを従来の一定速度で動かす	削除の際に見えるカードのレイアウト座標を保持する	f06ef5b75436ffb2cc8315f7d88e7f247cea7e55 / logs/red.log / logs/green.log	旧版3回失敗、候補3回成功
 2026-12-19T02:08:59Z	preview	隔離 Worker の固定 URL で Chromium PC と WebKit SP の経路を操作	PR 開設前に完全SHA、版、ブラウザーの挙動を照合する	preview/report.json	同一オリジン、本文あり、エラー0
 2026-12-19T02:15:07Z	verify	Chromium と WebKit の冷キャッシュ比較、既存の直リンク試験、メニューの対照を記録	実際の移動量とブラウザーの指標を区別し、既存の速い押下の挙動も確認する	comparison/frames.tsv / logs/candidate-macos-direct.log / logs/menu-control.log	候補の最大位置誤差 0.00010px 以下、macOS 既存直リンク3/3
+2026-12-19T02:19:21Z	review	テンプレート文言と自動生成欄を保持し PR #73 の本文を修正した	linked-issue が正本テンプレートの原文と順序を検証するため	https://github.com/luster-finance/web/actions/runs/50430178637	同一 head で成功
+2026-12-19T02:25:46Z	verify	ビルドの manifest を配信中の Worker と揃えて遷移スイートを再実行	別ビルドのクライアントチャンク名を待つ試行のタイムアウトを解消	logs/candidate-navigation-exact.log	141件成功、5件対象外

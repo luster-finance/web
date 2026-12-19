@@ -4,7 +4,7 @@ import {mkdir,writeFile} from "node:fs/promises"
 const base=process.argv[2]
 const sha=process.argv[3]
 const version=process.argv[4]
-const dir=new URL("./artifacts/preview/",import.meta.url).pathname
+const dir=new URL("./artifacts/preview-full/",import.meta.url).pathname
 await mkdir(dir,{recursive:true})
 const results=[]
 for(const [engine,launcher,options] of [
@@ -62,6 +62,18 @@ for(const [engine,launcher,options] of [
   const menu=page.getByRole("button",{name:"Menu",exact:true})
   const open=async()=>{
     if(!(await nav.isVisible())) await menu.click()
+  }
+  if (await menu.isVisible()) {
+    await menu.click()
+    await page.locator("#menu-toggle[aria-expanded=true]").waitFor({timeout:5000})
+    await page.locator("#header-menu .pref-trigger").waitFor()
+    await page.locator("#header-menu").evaluate(async el => {
+      await new Promise(requestAnimationFrame)
+      await Promise.allSettled(el.getAnimations({subtree:true}).map(a=>a.finished))
+    })
+    await record("hamburger","/")
+    await page.keyboard.press("Escape")
+    await page.locator("#header-menu").waitFor({state:"hidden"})
   }
   await open()
   await nav.getByRole("link",{name:"Market",exact:true}).waitFor()

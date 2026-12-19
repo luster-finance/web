@@ -722,6 +722,11 @@ const messages = {
   "Current owner": ["現在の保有者", "当前持有人", "현재 소유자"],
   "All drawn": ["抽選終了", "已抽完", "추첨 종료"],
   "Pay with a token": ["トークンで支払う", "用代币支付", "토큰으로 결제"],
+  "Payment and quotes are unavailable in this read-only preview.": [
+    "読み取り専用のプレビューでは、支払いと見積もりを利用できません。",
+    "只读预览不提供支付或报价。",
+    "읽기 전용 미리보기에서는 결제와 견적을 이용할 수 없습니다.",
+  ],
   "Token to pay with": ["支払うトークン", "支付代币", "결제 토큰"],
   "To pay, open a wallet that supports {1} (Phantom, Solflare, Backpack…) in this browser.": [
     "支払うには、このブラウザで{1}対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。",

@@ -201,6 +201,7 @@ test("an invalid ID loads no tag", async ({ page, displayURL }) => {
 test("guest ticket shows a quote, a quote-only token and a retry after an unavailable quote", async ({
   page,
   displayURL,
+  isMobile,
 }) => {
   const errors: string[] = []
   page.on("pageerror", (e) => errors.push(e.message))
@@ -237,12 +238,96 @@ test("guest ticket shows a quote, a quote-only token and a retry after an unavai
   await dialog.locator("input[value=usdc]").check({ force: true })
   await failure
   const toast = dialog.locator(".operation-toast")
-  await expect(toast.getByRole("alert")).toHaveText("Couldn’t get a quote.")
-  await expect(dialog.locator(".quote [role=alert]")).toHaveCount(0)
+  const inline = dialog.locator(".quote")
+  if (isMobile) {
+    await expect(inline.getByRole("alert")).toHaveText("Couldn’t get a quote.")
+    await expect(toast).toHaveCount(0)
+  } else {
+    await expect(toast.getByRole("alert")).toHaveText("Couldn’t get a quote.")
+    await expect(inline.locator("[role=alert]")).toHaveCount(0)
+    await expect(inline.getByRole("button", { name: "Quote again" })).toBeVisible()
+  }
   unavailable = false
-  await toast.getByRole("button", { name: "Retry", exact: true }).click()
+  await (isMobile ? inline : toast).getByRole("button", { name: "Retry", exact: true }).click()
   await expect(dialog.locator(".pay-amount")).toContainText("USDC")
   expect(errors.filter((e) => !e.includes("503"))).toEqual([])
+})
+
+test("a waiting quote notice can recover inside Pay without a duplicate request", async ({
+  page,
+  displayURL,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON()?.id,
+        result: { context: { slot: 1 }, value: null },
+      },
+    }),
+  )
+  const requested: string[] = []
+  let unavailable = true
+  await page.route("**/api/pay/quote", async (route) => {
+    const request = route.request().postDataJSON()
+    requested.push(request.token)
+    if (request.token === "usdc" && unavailable)
+      return route.fulfill({ status: 503, json: { error: "Quote temporarily unavailable." } })
+    await route.fulfill({ json: await quote({ COINGECKO_PLAN: "mock" }, request) })
+  })
+  await page.goto(displayURL + "/?pay=1&lang=en")
+  const dialog = page.getByRole("dialog", { name: "Pay with a token" })
+  const quoteBox = dialog.locator(".quote")
+  const inline = quoteBox.getByRole("alert")
+  const notices = page.locator(".operation-toast")
+  const select = (token: string) => dialog.locator(`label:has(input[value=${token}])`).click()
+  const alertText = "Couldn’t get a quote."
+  await expect(quoteBox).toContainText("SOL")
+  await select("usdc")
+  await expect(inline).toHaveText(alertText)
+  await expect(notices).toHaveCount(0)
+  const retry = quoteBox.getByRole("button", { name: "Retry", exact: true })
+  const oldRetry = await retry.elementHandle()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(notices.getByRole("alert")).toHaveText(alertText)
+  await expect(inline).toHaveCount(0)
+  await expect(quoteBox.getByRole("button", { name: "Quote again" })).toBeVisible()
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(inline).toHaveText(alertText)
+  await expect(notices).toHaveCount(0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await notices.getByRole("button", { name: "Close" }).click()
+  await expect(notices).toHaveCount(0)
+  await expect(inline).toHaveCount(0)
+  await expect(quoteBox.getByRole("button", { name: "Quote again" })).toBeVisible()
+
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await select("sol")
+  await expect(dialog.locator(".pay-amount")).toContainText("SOL")
+  await oldRetry.evaluate((button) => (button as HTMLButtonElement).click())
+  await select("usdc")
+  await expect(inline).toHaveText(alertText)
+  expect(requested).toEqual(["sol", "usdc", "sol", "usdc"])
+  unavailable = false
+  await retry.click()
+  await expect(dialog.locator(".pay-amount")).toContainText("USDC")
+  await expect(inline).toHaveCount(0)
+  await expect(notices).toHaveCount(0)
+  expect(requested).toEqual(["sol", "usdc", "sol", "usdc", "usdc"])
+
+  await select("sol")
+  await expect(dialog.locator(".pay-amount")).toContainText("SOL")
+  unavailable = true
+  await select("usdc")
+  await expect(inline).toHaveText(alertText)
+  await dialog.locator(".sheet-close").click()
+  await expect(dialog).toBeHidden()
+  await expect(notices.getByRole("alert")).toHaveText(alertText)
+  await notices.getByRole("button", { name: "Close" }).click()
+  await expect(notices).toHaveCount(0)
 })
 
 test("the demo still saves a listing when the frame cannot load", async ({ page, displayURL }) => {

@@ -393,8 +393,11 @@ for (const lang of ["en", "ja"] as const) {
 
     await openPayment("quote-error")
     const sheet = () => page.locator("dialog[open]")
-    await expect(toast()).toHaveCount(0)
-    await sheet().locator(".quote button").click()
+    await failure("Couldn’t get a quote.", "見積もりを取得できませんでした")
+    await expect(sheet().locator(".quote [role=alert]")).toHaveCount(0)
+    await sheet()
+      .getByRole("button", { name: message("Quote again", lang) })
+      .click()
     await failure("Couldn’t get a quote.", "見積もりを取得できませんでした")
     await expect(sheet().locator(".operation-toast")).toBeVisible()
     await retry().focus()
@@ -751,6 +754,47 @@ for (const width of [1440, 1280, 1024, 768, 390]) {
     }
   })
 }
+
+test("Pay notices fit above a bottom sheet and wait at the centered breakpoint", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Resize one desktop context across the sheet breakpoints")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 639, height: 1180 })
+  await page.goto(paymentExample())
+  const sheet = page.getByRole("dialog", { name: "Pay with a token" })
+  await expect(sheet.getByRole("region", { name: "Quote", exact: true })).toBeVisible()
+  const principal = sheet.getByRole("button", { name: "Simulate payment" })
+  const close = sheet.locator(".sheet-close")
+  const toast = page.locator(".operation-toast")
+  await principal.click()
+  for (const width of [639, 640, 700, 767, 768]) {
+    await page.setViewportSize({ width, height: 1180 })
+    await expectHitTargets(sheet.getByRole("heading", { level: 2 }))
+    await expectHitTargets(close)
+    await principal.click({ trial: true })
+    await expectHitTargets(principal)
+    await expectHitTargets(sheet.locator(".operation-inline button"))
+    if (width === 768) {
+      await expect(toast).toHaveCount(0)
+    } else {
+      await expect(toast.getByRole("alert")).toHaveText(paymentFailure)
+      const sheetBox = (await sheet.boundingBox())!
+      const toastBox = (await toast.boundingBox())!
+      expect(sheetBox.width).toBe(width)
+      expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(sheetBox.y)
+      await expectHitTargets(toast.getByRole("button", { name: "Close" }))
+      await page.setViewportSize({ width, height: 740 })
+      await expect(toast).toHaveCount(0)
+      await expectHitTargets(close)
+    }
+  }
+  await close.click()
+  await expect(toast.getByRole("alert")).toHaveText(paymentFailure)
+  await toast.getByRole("button", { name: "Close" }).click()
+  await expect(toast).toHaveCount(0)
+})
 
 test("three Pay notices wait across real viewport resizes and return after Escape", async ({
   page,

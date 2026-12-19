@@ -6,7 +6,7 @@ import { emit, receipt as analyticsReceipt } from "./analytics/browser"
 import { type Coin, type Cluster, clusters, coinOf, explorer } from "./catalog.ts"
 import { presentPackReveal, type PackResult, type PackReveal } from "./edition/pack-reveal"
 import { errorDetails } from "./errors"
-import { display, displayYen } from "./i18n/browser"
+import { display, displayYen, setText } from "./i18n/browser"
 import { receiptAmount } from "./i18n/messages"
 import { classifyNftError, ensureIntent, fromHex, nftLabel } from "./nft.ts"
 import {
@@ -22,6 +22,7 @@ import {
   type QuoteRequest,
 } from "./pay/api"
 import { decodeQuote, formatUnits } from "./pay/quote.ts"
+import type { ToastVisibility } from "./toast"
 import { h, ext, short } from "./ui"
 import {
   supported,
@@ -82,6 +83,11 @@ type DisplayDraw = PaidDraw & {
   sig?: string
   ticketJpy?: number
 }
+type QuoteFailure = {
+  notice: OperationFailure
+  visibility: ToastVisibility
+  update?: () => void
+}
 // The paid ticket: priced in yen, paid in a Solana token at a CoinGecko-based quote the server signs.
 export function mountLivePaid(
   cluster: Cluster,
@@ -103,7 +109,7 @@ export function mountLivePaid(
     setupError: string | null = null,
     tokenId = "sol",
     offer: Offer | null = null,
-    offerError: OperationFailure | null = null,
+    offerError: QuoteFailure | null = null,
     loadingOffer = false
   let wallet: SigningWallet, account: WalletAccount, key: string
   let reveal: PackReveal | undefined
@@ -184,7 +190,9 @@ export function mountLivePaid(
   let quoteAttempt = 0
   async function requote(requested = false) {
     loadingOffer = true
+    const previous = offerError
     offerError = null
+    previous?.notice.dismiss?.()
     render()
     const asked = tokenId
     const request = ++quoteAttempt
@@ -206,9 +214,22 @@ export function mountLivePaid(
     } catch {
       if (!current()) return
       offer = null
-      offerError = requested
-        ? showOperationFailure("quote", { available: current, run: () => void requote(true) })
-        : { title: "Couldn’t get a quote." }
+      const failure: QuoteFailure = {
+        notice: { title: "Couldn’t get a quote." },
+        visibility: "waiting",
+      }
+      if (requested || slots.machine.closest("dialog")?.open)
+        failure.notice = showOperationFailure(
+          "quote",
+          { available: current, run: () => void requote(true) },
+          {
+            onVisibility(visibility) {
+              failure.visibility = visibility
+              failure.update?.()
+            },
+          },
+        )
+      offerError = failure
     } finally {
       if (!disposed && request === quoteAttempt) loadingOffer = false
       render()
@@ -284,22 +305,25 @@ export function mountLivePaid(
   }
 
   function quoteCard() {
-    if (offerError !== null)
-      return h(
-        "div",
-        { className: "quote" },
-        inlineOperationFailure(offerError),
-        !offerError.retry &&
-          h(
-            "button",
-            {
-              type: "button",
-              className: "btn btn-secondary small",
-              onclick: () => void requote(true),
-            },
-            "Quote again",
-          ),
-      )
+    if (offerError) {
+      const failure = offerError
+      const { title, retry } = failure.notice
+      const warning = inlineOperationFailure({ title })
+      const recover = h("button", {
+        type: "button",
+        className: "btn btn-secondary small",
+        onclick: retry?.run ?? (() => void requote(true)),
+      })
+      const recovery = h("div", { className: "quote quote-recovery" }, recover)
+      failure.update = () => {
+        const waiting = failure.visibility === "waiting"
+        if (waiting) recovery.prepend(warning)
+        else warning.remove()
+        setText(recover, waiting && retry ? "operation.retry" : "Quote again")
+      }
+      failure.update()
+      return recovery
+    }
     if (!offer)
       return h(
         "div",
@@ -895,7 +919,7 @@ export function mountLivePaid(
     if (!seen?.err) throw new Error("Payment result unavailable")
     delete previous.sig
     remember()
-    if (!disposed) paymentFailure = showOperationFailure("payment", undefined, true)
+    if (!disposed) paymentFailure = showOperationFailure("payment", undefined, { tryAgain: true })
   }
 
   async function checkPaymentWallet() {

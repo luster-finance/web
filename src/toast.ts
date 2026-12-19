@@ -4,17 +4,21 @@ import { message } from "./i18n/messages"
 import type { Locale } from "./i18n/preferences"
 import { h } from "./ui"
 
+export type ToastVisibility = "visible" | "waiting" | "dismissed"
+
 type Toast = {
   kind: "success" | "info" | "error"
   title: string
   detail?: string
   action?: { label: string; run: () => void }
+  onVisibility?: (visibility: ToastVisibility) => void
 }
 
 type Entry = {
   element: HTMLElement
   motion: HTMLElement
   syncTimer: () => void
+  syncVisibility: () => void
 }
 
 const entries: Entry[] = []
@@ -39,14 +43,18 @@ function position(stack: HTMLElement, sheet: HTMLDialogElement | undefined) {
   if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
 }
 
-function sheetSpace(stack: HTMLElement, sheet: HTMLDialogElement, mobile: boolean) {
+function sheetSpace(stack: HTMLElement, sheet: HTMLDialogElement) {
   const bounds = sheet.getBoundingClientRect()
   const left = stack.offsetLeft
   const right = left + stack.offsetWidth
   const sheetLeft = Math.min(bounds.left, sheet.offsetLeft)
   const sheetRight = Math.max(bounds.right, sheet.offsetLeft + sheet.offsetWidth)
   const viewport = document.documentElement.clientWidth
-  if (!mobile && !sheet.matches(".sort-filter")) {
+  // Sort & filter has its own phone-only drawer breakpoint.
+  const bottomSheet = sheet.matches(".sort-filter")
+    ? phone()
+    : matchMedia("(max-width: 767px)").matches
+  if (!bottomSheet && !sheet.matches(".sort-filter")) {
     const shift = Math.max(0, sheetRight + 16 - left)
     const fits = right + shift <= viewport - 16
     return { shift: fits ? shift : 0, limit: fits ? undefined : 0 }
@@ -56,7 +64,7 @@ function sheetSpace(stack: HTMLElement, sheet: HTMLDialogElement, mobile: boolea
   return {
     shift: 0,
     limit: Math.min(bounds.top, sheet.offsetTop),
-    end: mobile ? Infinity : Math.max(bounds.bottom, sheet.offsetTop + sheet.offsetHeight),
+    end: bottomSheet ? Infinity : Math.max(bounds.bottom, sheet.offsetTop + sheet.offsetHeight),
   }
 }
 
@@ -82,7 +90,7 @@ function layout() {
   const focused = document.activeElement
   position(stack, sheet)
   const top = stack.offsetTop
-  const space = sheet && sheetSpace(stack, sheet, mobile)
+  const space = sheet && sheetSpace(stack, sheet)
   const lowestMenu = Math.max(
     top,
     ...menus.map(
@@ -144,7 +152,10 @@ function layout() {
       )
     next?.focus({ preventScroll: true })
   }
-  for (const entry of entries) entry.syncTimer()
+  for (const entry of entries) {
+    entry.syncTimer()
+    entry.syncVisibility()
+  }
 }
 
 const iconPaths = {
@@ -153,7 +164,7 @@ const iconPaths = {
   info: '<path d="M12 16v-5m0-3h.01"/>',
 }
 
-export function showToast({ kind, title, detail, action }: Toast) {
+export function showToast({ kind, title, detail, action, onVisibility }: Toast) {
   const home = document.getElementById("operation-notices")
   if (!home) return
   if (!stack) {
@@ -194,13 +205,23 @@ export function showToast({ kind, title, detail, action }: Toast) {
     )
   const motion = h("div", { className: "toast-card" }, icon, feedback, button, close)
   const element = h("div", { className: "operation-toast", dataset: { kind } }, motion)
-  const entry: Entry = { element, motion, syncTimer }
+  const entry: Entry = { element, motion, syncTimer, syncVisibility }
   const lang = document.documentElement.lang as Locale
   const text = message(title, lang) + (detail === undefined ? "" : message(detail, lang))
   const length = Array.from(new Intl.Segmenter(lang).segment(text)).length
   let remaining = Math.min(8000, 4000 + length * 60)
   let started = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  let visibility: ToastVisibility | undefined
+  let ready = false
+
+  function syncVisibility() {
+    if (!ready || !onVisibility) return
+    const next = element.isConnected ? "visible" : "waiting"
+    if (next === visibility) return
+    visibility = next
+    onVisibility(next)
+  }
 
   function remove() {
     const index = entries.indexOf(entry)
@@ -210,6 +231,7 @@ export function showToast({ kind, title, detail, action }: Toast) {
     clearTimeout(timer)
     entries.splice(index, 1)
     element.remove()
+    onVisibility?.("dismissed")
     layout()
   }
 
@@ -250,7 +272,9 @@ export function showToast({ kind, title, detail, action }: Toast) {
   setText(heading, title)
   feedback.append(heading)
   if (description) feedback.append(description)
+  ready = true
   if (topSheet()) layout()
+  else syncVisibility()
   return remove
 }
 

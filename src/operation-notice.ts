@@ -1,4 +1,4 @@
-import { noticeIcon, showToast } from "./toast"
+import { noticeIcon, showToast, type ToastVisibility } from "./toast"
 import { h } from "./ui"
 
 const messages = {
@@ -13,12 +13,18 @@ const messages = {
 
 type Failure = keyof typeof messages
 type Retry = { available: () => boolean; run: () => void }
-export type OperationFailure = { title: string; retry?: Retry }
+export type OperationFailure = { title: string; retry?: Retry; dismiss?: () => void }
 
 export function showOperationFailure(
   failure: Failure,
   retry?: (() => void) | Retry,
-  tryAgain = false,
+  {
+    tryAgain,
+    onVisibility,
+  }: {
+    tryAgain?: boolean
+    onVisibility?: (visibility: ToastVisibility) => void
+  } = {},
 ): OperationFailure {
   if (failure === "unconfirmed" || failure === "unconfirmedPayment") retry = undefined
   const attempt = typeof retry === "function" ? { available: () => true, run: retry } : retry
@@ -40,8 +46,9 @@ export function showOperationFailure(
     title,
     detail: tryAgain && !retry ? "Try again." : undefined,
     action,
+    onVisibility,
   })
-  return { title, retry: action }
+  return { title, retry: action, dismiss: remove }
 }
 
 export function inlineOperationFailure({ title, retry }: OperationFailure) {

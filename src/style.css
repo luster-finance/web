@@ -438,6 +438,8 @@ dialog.sheet:has(.result-card) { background: var(--neutral) }
 .token.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
 .token:focus-within { outline: 2px solid var(--tertiary); outline-offset: 3px }
 .quote { background: var(--neutral); border-radius: var(--r-lg); padding: 16px }
+.quote-recovery { display: flex; align-items: center; gap: 8px }
+.quote-recovery > button { flex: none }
 .quote.stale { opacity: .6 }
 .quote-label { font-size: 13px; color: var(--secondary) }
 .pay-amount { font: 400 18px/1.2 var(--serif); margin: 2px 0 8px; overflow-wrap: anywhere }

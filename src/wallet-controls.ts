@@ -1,12 +1,20 @@
+import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
-import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
-import { mountPrivy, onSession, signIn } from "./privy"
+import { startPage } from "./idle"
+import { noPress } from "./menu-press"
+import { mountPrivy, onSession } from "./privy"
 import type { PageId } from "./routes"
-import { h, short } from "./ui"
+import { h } from "./ui"
+import { warmIndex } from "./v3/api"
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
-export function mountWalletControls(page: PageId | null) {
+export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
+  const stopSession = onSession(({ ready, authenticated }) => {
+    document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+  })
+  warmIndex()
   const toggle = document.getElementById("menu-toggle")
   const closeMenu = () => toggle?.setAttribute("aria-expanded", "false")
   if (toggle)
@@ -38,63 +46,39 @@ export function mountWalletControls(page: PageId | null) {
     )
       return
     try {
-      sessionStorage.setItem("luster-open-free", String(Date.now()))
+      sessionStorage.setItem(
+        "luster-open-free",
+        JSON.stringify({
+          at: Date.now(),
+          source: location.pathname,
+          target: link.href,
+        }),
+      )
     } catch {}
   }
   document.addEventListener("click", requestDraw)
   const account = document.querySelector(".account")
-  let address: string | undefined
-  const balanceButton = h("button", {
-    type: "button",
-    className: "btn btn-secondary small fund-button",
-    ariaLabel: "Add SOL",
-    onclick: openDeposit,
-  })
-  const paintBalance = () => {
-    balanceButton.textContent = solBalance(walletBalance()) + " +"
+  const mobileSlot = document.getElementById("menu-account-slot")
+  const lifetime = new AbortController()
+  if (account && mobileSlot) mountAccountMenu(account, mobileSlot, lifetime.signal)
+  return () => {
+    stopSession()
+    lifetime.abort()
+    document.removeEventListener("click", requestDraw)
+    document.removeEventListener("keydown", dismiss)
   }
-  document.addEventListener("luster-balance", paintBalance)
-  const unsubscribe =
-    account &&
-    onSession((s) => {
-      if (address !== s.wallet?.address) {
-        address = s.wallet?.address
-        paintBalance()
-        if (address) void readBalance(address).catch(() => {})
-      }
-      if (!s.ready) return account.replaceChildren(h("span", { className: "sk sk-pill" }))
-      if (!s.authenticated)
-        return account.replaceChildren(
-          h(
-            "button",
-            {
-              type: "button",
-              className: "btn btn-primary small sign-in",
-              onclick: () => signIn().catch(() => {}),
-            },
-            "Sign in",
-          ),
-        )
-      account.replaceChildren(
-        ...(s.wallet ? [balanceButton] : []),
-        h(
-          "a",
-          { className: "btn btn-secondary small", href: "/profile", ariaLabel: "Your profile" },
-          h("span", { className: "dot-ok", ariaHidden: "true" }),
-          s.wallet
-            ? [
-                h("span", { className: "data wallet-full" }, short(s.wallet.address)),
-                h(
-                  "span",
-                  { className: "data wallet-short" },
-                  s.wallet.address.slice(0, 3) + "…" + s.wallet.address.slice(-3),
-                ),
-              ]
-            : h("span", {}, "Signed in"),
-        ),
-      )
-    })
+}
 
+// After the page's next frame. A module reads layout as it starts; once the frame has laid the new page out,
+// those reads cost nothing, where before it they would lay the whole page out and hold the frame back.
+const painted = () =>
+  document.visibilityState === "hidden"
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+
+/** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
+ * loaded page is already on screen. */
+export function mountWalletControls(page: PageId | null, committed = false) {
   const load =
     page === "gacha"
       ? import("./edition/market")
@@ -112,10 +96,18 @@ export function mountWalletControls(page: PageId | null) {
   }
   const settled = () => window.removeEventListener("beforeunload", beforeUnload)
   if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
+  else startPage()
   load
     ?.then((m) => {
       settled()
-      if (!lifetime.signal.aborted) return m.default()
+      if (lifetime.signal.aborted) return
+      startPage()
+      // A press made while the module waits for the frame is pending too, so the press check comes last.
+      return (committed ? painted() : Promise.resolve())
+        .then(() => noPress(lifetime.signal))
+        .then(() => {
+          if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+        })
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return
@@ -163,9 +155,5 @@ export function mountWalletControls(page: PageId | null) {
     })
   return () => {
     lifetime.abort()
-    document.removeEventListener("luster-balance", paintBalance)
-    document.removeEventListener("click", requestDraw)
-    document.removeEventListener("keydown", dismiss)
-    unsubscribe?.()
   }
 }

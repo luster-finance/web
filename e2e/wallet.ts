@@ -13,11 +13,11 @@ import { type Keypair, Transaction, VersionedTransaction } from "@solana/web3.js
 export async function injectWallet(
   page: Page,
   key: Keypair,
-  { beforeSign }: { beforeSign?: () => void | Promise<void> } = {},
+  { beforeSign }: { beforeSign?: (transaction: Uint8Array) => void | Promise<void> } = {},
 ) {
   await page.exposeFunction("__lusterTestSign", async (base64: string) => {
-    if (beforeSign) await beforeSign()
     const bytes = Buffer.from(base64, "base64")
+    if (beforeSign) await beforeSign(bytes)
     try {
       const tx = Transaction.from(bytes)
       tx.partialSign(key)

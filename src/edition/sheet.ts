@@ -19,6 +19,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     const focus = document.activeElement
     closing = undefined
     dialog.close()
+    document.dispatchEvent(new Event("luster-sheet"))
     delete dialog.dataset.closing
     window.removeEventListener("pagehide", leave)
     if (restoreFocus && (dialog.contains(focus) || focus === document.body))
@@ -50,7 +51,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   dialog.addEventListener(
     "keydown",
     (event) => {
-      if (!modal || event.defaultPrevented || event.key !== "Escape") return
+      if (!dialog.open || event.defaultPrevented || event.key !== "Escape") return
       event.preventDefault()
       close()
     },
@@ -92,6 +93,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
           modal = asModal
           if (asModal) dialog.showModal()
           else dialog.show()
+          document.dispatchEvent(new Event("luster-sheet"))
           if (focused instanceof HTMLElement && dialog.contains(focused))
             focused.focus({ preventScroll: true })
         }
@@ -103,6 +105,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
       modal = asModal
       if (asModal) dialog.showModal()
       else dialog.show()
+      document.dispatchEvent(new Event("luster-sheet"))
       window.addEventListener("pagehide", leave)
     },
     close,
@@ -113,11 +116,17 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   }
 }
 
-export function openSheet(label: string, content: Child, onClose?: () => void): Sheet {
+export function openSheet(
+  label: string,
+  content: Child,
+  onClose?: () => void,
+  opener?: HTMLElement,
+  entrance: "sheet" | "media" = "sheet",
+): Sheet {
   const body = h("div", { className: "sheet-body" }, content)
   const dialog = h(
     "dialog",
-    { className: "sheet", ariaLabel: label },
+    { className: "sheet", ariaLabel: label, "data-sheet-entrance": entrance },
     h(
       "button",
       {
@@ -135,7 +144,7 @@ export function openSheet(label: string, content: Child, onClose?: () => void): 
     onClose?.()
   })
   document.body.append(dialog)
-  motion.open()
+  motion.open(true, opener)
   return {
     dialog,
     body,

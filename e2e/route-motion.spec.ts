@@ -1,0 +1,1022 @@
+// How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
+// Each test records every frame from the action until the motion is over and judges what those frames show.
+import { expect, test, type Page, type Response } from "@playwright/test"
+
+import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
+import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
+
+type MenuPath = "/" | "/market" | "/profile"
+const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
+const lists = { "/": ".market", "/market": ".market-catalog" } as const
+
+async function press(page: Page, path: MenuPath, isMobile: boolean) {
+  const link = page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  const { x, y, width, height } = (await link.boundingBox())!
+  if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+  else await page.mouse.click(x + width / 2, y + height / 2)
+}
+
+// A menu press can commit before WebKit advances the 600 ms entrance. Keep recording through
+// that entrance's own completion and the next frame, even when the runner paints infrequently.
+async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean) {
+  return record(
+    page,
+    async () => {
+      const observer = await page.evaluateHandle(() => {
+        const content = document.getElementById("content")!
+        const finished = new Promise<ComputedKeyframe | undefined>((resolve, reject) => {
+          const start = (event: AnimationEvent) => {
+            if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName))
+              return
+            content.removeEventListener("animationstart", start)
+            const animation = content
+              .getAnimations()
+              .find(
+                (item) =>
+                  item instanceof CSSAnimation && item.animationName === event.animationName,
+              )
+            if (!(animation?.effect instanceof KeyframeEffect))
+              return reject(new Error("Menu entrance has no keyframes"))
+            const first = animation.effect.getKeyframes()[0]
+            void animation.finished.then(() => requestAnimationFrame(() => resolve(first)), reject)
+          }
+          content.addEventListener("animationstart", start)
+        })
+        return { finished }
+      })
+      await press(page, path, isMobile)
+      const first = await observer.evaluate(({ finished }) => finished)
+      expect(Number(first?.opacity)).toBe(0.4)
+      expect(first?.filter).toBe("blur(4px)")
+      await observer.dispose()
+    },
+    0,
+  )
+}
+
+async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean) {
+  if (page.context().browser()?.browserType().name() !== "webkit")
+    return recordMenuAnimation(page, path, isMobile)
+  const stop = await captureMenuPaints(page)
+  let pictures: Buffer[] = []
+  const result = await recordMenuAnimation(page, path, isMobile).finally(async () => {
+    pictures = await stop()
+  })
+  return {
+    ...result,
+    unchangedPaint: await verifyTerminalPaint(page, result.frames, h1[path], pictures),
+  }
+}
+
+// Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
+// memory. The warm-up runs in idle time, which a slow runner reaches late.
+async function open(page: Page, path: string) {
+  await page.addInitScript(installRecorder)
+  await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
+  let warmed = 0
+  const count = (response: Response) => {
+    if (new URL(response.url()).searchParams.has("_rsc") && response.ok()) warmed++
+  }
+  page.on("response", count)
+  await page.goto(path)
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await expect.poll(() => warmed, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
+  page.off("response", count)
+  await page.waitForLoadState("networkidle")
+  // Let the router finish storing the payloads it just received.
+  await page.waitForTimeout(300)
+}
+
+// The x offset of a computed transform, `none` or `matrix(a, b, c, d, x, y)`.
+const translateX = (transform: string) =>
+  transform === "none" ? 0 : Number(/matrix\(([^)]+)\)/.exec(transform)![1]!.split(",")[4])
+// In the page: calls `act` as soon as a page motion runs (the body's fade or a View Transition) while the URL starts
+// with `at`. It listens for the fade's start and polls with timers, so it does not depend on the runner painting a
+// frame. Fails after five seconds with what the page showed.
+function onMotion(at: string, act: () => void, fail: (reason: string) => void) {
+  const content = document.getElementById("content")!
+  const deadline = performance.now() + 5_000
+  let done = false
+  const running = () =>
+    location.pathname.startsWith(at) &&
+    (document.documentElement.dataset.routeMotion !== undefined ||
+      content.getAnimations().some(({ playState }) => playState === "running"))
+  const check = () => {
+    if (done) return
+    if (running()) {
+      done = true
+      document.removeEventListener("animationstart", check, true)
+      return act()
+    }
+    if (performance.now() < deadline) return void setTimeout(check, 1)
+    done = true
+    fail(
+      `no motion at ${at}: url ${location.pathname}, enter ${content.dataset.routeEnter}, ` +
+        `transition ${document.documentElement.dataset.routeMotion}`,
+    )
+  }
+  document.addEventListener("animationstart", check, true)
+  check()
+}
+
+type Watcher = { onMotion: typeof onMotion }
+
+// Acts in the page while a motion runs: presses a tab, or goes back or forward. With `first`, the move whose motion
+// is cut starts inside the same call, so the watch is in place before it.
+const whileMoving = (
+  page: Page,
+  action: { press: MenuPath } | "back" | "forward",
+  at = "/",
+  first?: "back",
+) =>
+  page.evaluate(
+    ([action, at, first]) =>
+      new Promise<void>((resolve, reject) => {
+        const { onMotion: watch } = window as unknown as Watcher
+        const act = () => {
+          if (action === "back") history.back()
+          else if (action === "forward") history.forward()
+          else
+            document
+              .querySelector<HTMLAnchorElement>(
+                `#main-navigation a[data-locale-path="${action.press}"]`,
+              )!
+              .click()
+          resolve()
+        }
+        if (first === "back") history.back()
+        watch(at, act, (reason) => reject(new Error(reason)))
+      }),
+    [action, at, first] as const,
+  )
+// `running` lists what ran on the body when the press landed: each fade's duration in ms, or "transition".
+// `running` lists what ran on the body when the press landed (each fade's duration in ms, or "transition"), and
+// `cutIds` the recorder's ids of those fades.
+type Click = {
+  path: string
+  at: number
+  cut: boolean
+  running: (number | string)[]
+  cutIds: number[]
+}
+// Presses menu tabs inside the page: the first at once, each next one when a motion runs, in the same task as the one
+// before, or after a delay. Returns when each press landed and whether a motion was running then.
+const pressInPage = (
+  page: Page,
+  steps: { press: MenuPath; after?: "motion" | "same" | number }[],
+) =>
+  page.evaluate(
+    (steps) =>
+      new Promise<Click[]>((resolve, reject) => {
+        const { onMotion: watch } = window as unknown as Watcher
+        const clicks: Click[] = []
+        const content = document.getElementById("content")!
+        const run = (index: number) => {
+          const step = steps[index]
+          if (!step) return resolve(clicks)
+          const go = () => {
+            const now = [
+              ...content
+                .getAnimations()
+                .filter(({ playState }) => playState === "running")
+                .map((animation) => Number(animation.effect?.getTiming().duration)),
+              ...(document.documentElement.dataset.routeMotion ? ["transition"] : []),
+            ]
+            const { motion } = window as unknown as Recorder
+            clicks.push({
+              path: step.press,
+              at: performance.now(),
+              cutIds: content.getAnimations().map((animation) => motion.idOf(animation)),
+              cut: now.length > 0,
+              running: now,
+            })
+            document
+              .querySelector<HTMLAnchorElement>(
+                `#main-navigation a[data-locale-path="${step.press}"]`,
+              )!
+              .click()
+            run(index + 1)
+          }
+          if (step.after === "same") go()
+          else if (step.after === "motion")
+            watch("/", go, (reason) =>
+              reject(new Error(`${reason}; presses ${JSON.stringify(clicks)}`)),
+            )
+          else if (step.after) setTimeout(go, step.after)
+          else go()
+        }
+        run(0)
+      }),
+    steps,
+  )
+// Fades the body started after the cut press, leaving out only the instance that press cut short: its start event
+// may arrive late, or carry no instance once it was cancelled (at most one such).
+function startedAfter(starts: Start[], cut: Click) {
+  const after = starts.filter(
+    ({ at, id }) => at > cut.at && !(id !== null && cut.cutIds.includes(id)),
+  )
+  const gone = after.filter(({ id }) => id === null)
+  expect(gone.length, "start events without an animation").toBeLessThanOrEqual(1)
+  return after.filter(({ id }) => id !== null)
+}
+// Docs/DESIGN.md: a press that cuts a motion short is still, and so is one within 200 ms of a still press.
+const stillPresses = (clicks: Click[]) =>
+  clicks.reduce<boolean[]>((still, click, index) => {
+    const previous = clicks[index - 1]
+    still.push(click.cut || (!!previous && still[index - 1]! && click.at - previous.at < 200))
+    return still
+  }, [])
+
+// The frames from where the final page took over to the end: never none, all of them showing that page. A slow
+// runner may paint only one of them.
+function finalFrames(frames: Frame[], head: string) {
+  const from = frames.map(({ heads }) => heads[0] !== head).lastIndexOf(true) + 1
+  const shown = frames.slice(from)
+  expect(shown.length, `frames of ${head}`).toBeGreaterThan(0)
+  expect(shown.at(-1)!.heads).toEqual([head])
+  return shown
+}
+
+// After a cut, an action on its own moves again: a coin opens with its motion, whatever the router keeps in memory.
+async function expectMotionAgain(page: Page) {
+  await page.waitForTimeout(300)
+  const card = page.locator(".market-catalog .prize").first()
+  const opened = await record(page, () => card.click())
+  await expect(page.locator("#coin-page")).toBeVisible()
+  if (narrow(page)) expectSlide(opened, 1)
+  else expectFade(opened, opened.frames.at(-1)!.heads[0]!)
+}
+
+const narrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640
+
+// What every page change must keep: one page on screen in every frame, and the header and the tabs untouched.
+function expectCleanFrames(frames: Frame[], destination: string) {
+  // Headless WebKit on Linux can paint as few as four frames in the recording.
+  expect(frames.length).toBeGreaterThan(2)
+  for (const frame of frames) {
+    expect(frame.heads, `frame at ${frame.t} ms shows exactly one page`).toHaveLength(1)
+    if (frame.snapshot) {
+      expect(frame.snapshot.old, `old body at ${frame.t} ms`).toBe(false)
+      // The header and the tabs the transition shows stay where they were, fully opaque, as one image each.
+      const first = frames.find(({ snapshot }) => snapshot)!.snapshot!
+      expect(frame.snapshot.chrome).toEqual(first.chrome)
+      for (const part of frame.snapshot.chrome.filter((entry) => /^(old|new) /.test(entry)))
+        expect(part).toMatch(/^(old|new) 1 none$/)
+    }
+    expect(frame.chrome).toBe(1)
+    expect(frame.header).toEqual(frames[0]!.header)
+    expect(frame.tabs).toEqual(frames[0]!.tabs)
+  }
+  expect(frames.at(-1)!.heads).toEqual([destination])
+}
+
+// The new body is readable from its first frame at 40% and reaches full strength without moving.
+function expectFade(
+  { frames, fades, unchangedPaint }: { frames: Frame[]; fades: number[]; unchangedPaint?: Frame },
+  destination: string,
+  menu = false,
+) {
+  expect(fades).toContain(menu ? 600 : 120)
+  const arrived = frames.filter((frame) => frame.heads[0] === destination)
+  const first = arrived[0]!
+  expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  // Painted inside the fade, the page is not yet at full strength. Linux WebKit can paint its first frame after
+  // the 120 ms are over; the computed animation below still shows the fade ran.
+  if (first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
+  for (const frame of arrived)
+    if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
+  // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
+  expect(first.animation).toMatch(
+    menu
+      ? /^route-enter-menu-[ab] 0\.6s ease$/
+      : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
+  )
+  expect(arrived.at(-1)!.filter).toBe("none")
+  if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
+  if (!menu) for (const frame of arrived) expect(frame.filter).toBe("none")
+  expect(
+    arrived.find((frame) => frame.opacity === 1),
+    "reaches full opacity",
+  ).toBeDefined()
+  for (const [index, frame] of arrived.entries()) {
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+    // Never below the strongest frame so far, within half an 8-bit step: WebKit's computed opacity wobbles by up
+    // to 0.00024 near the end, while a second fade drops back toward 0.4.
+    if (index && frame !== unchangedPaint)
+      expect(
+        frame.opacity,
+        JSON.stringify(
+          arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
+            t,
+            opacity,
+            filter,
+            fadeTime,
+            opening,
+          })),
+        ),
+      ).toBeGreaterThanOrEqual(
+        Math.max(...arrived.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
+      )
+  }
+}
+
+function expectStill(frames: Frame[]) {
+  for (const frame of frames) {
+    expect(frame.opacity, `opacity at ${frame.t} ms`).toBe(1)
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+  }
+}
+
+// On a phone a coin and its list slide 24 px in the direction of travel while fading from 40%, over 200 ms.
+function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | -1) {
+  expect(result.transitions).toBe(1)
+  expect(result.durations).toEqual([200])
+  // The declared start, which headless WebKit may not paint: 40% and 24 px in the direction of travel.
+  const [start] = result.keyframes[0]!
+  expect(Number(start!.opacity)).toBe(0.4)
+  expect(start!.transform).toMatch(new RegExp(`^translateX?\\(${24 * direction}px\\)$`))
+  const moving = result.frames.filter((frame) => frame.snapshot)
+  // Headless WebKit can paint as few as two frames in 200 ms.
+  expect(moving.length).toBeGreaterThan(0)
+  const first = moving[0]!.snapshot!
+  expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  expect(first.opacity).toBeLessThan(1)
+  expect(translateX(first.transform) * direction).toBeGreaterThan(0)
+  expect(Math.abs(translateX(first.transform))).toBeLessThanOrEqual(24)
+  for (const frame of moving) expect(frame.snapshot!.old).toBe(false)
+  expect(result.frames.at(-1)!.snapshot).toBeNull()
+}
+
+test.describe("menu presses", () => {
+  test("after the warm-up show only the new page, from 40% to full in 600 ms", async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/?lang=en")
+    for (const to of ["/market", "/profile", "/"] as const) {
+      const result = await recordMenuPress(page, to, isMobile)
+      await expect(page).toHaveURL(to + "?lang=en")
+      expect(result.transitions).toBe(0)
+      expect(result.fades).toEqual([600])
+      expectCleanFrames(result.frames, h1[to])
+      // The page replaces its opening screen under the same fade.
+      expectFade(result, h1[to], true)
+      expect(result.frames.at(-1)!.opening).toBe(false)
+    }
+  })
+
+  test("a page visited before fades again from memory, with no request after the warm-up", async ({
+    page,
+    isMobile,
+  }) => {
+    let payloads = 0
+    page.on("request", (request) => {
+      if (new URL(request.url()).searchParams.has("_rsc")) payloads++
+    })
+    await open(page, "/?lang=en")
+    expect(payloads).toBe(2)
+    for (const to of ["/market", "/", "/market", "/profile", "/market", "/"] as const) {
+      const before = payloads
+      const result = await recordMenuPress(page, to, isMobile)
+      await expect(page).toHaveURL(to + "?lang=en")
+      // A press that had to ask the server is the cold path, not this one.
+      expect(payloads - before, `payload requests for ${to}`).toBe(0)
+      expect(result.fades).toEqual([600])
+      expectFade(result, h1[to], true)
+      // Idle time after the commit, where the menu is warmed again.
+      await page.waitForTimeout(500)
+    }
+    await page.waitForTimeout(1_500)
+    expect(payloads).toBe(2)
+  })
+
+  test("before the warm-up the opening screen and the page that replaces it never fade", async ({
+    page,
+    isMobile,
+  }) => {
+    const gate = Promise.withResolvers<void>()
+    await page.route(
+      (url) => url.searchParams.has("_rsc"),
+      async (route) => {
+        await gate.promise
+        await route.continue().catch(() => {})
+      },
+    )
+    await page.addInitScript(installRecorder)
+    await page.goto("/?lang=en")
+    await expect(page.locator(".account .sign-in")).toBeEnabled()
+    const result = await record(page, async () => {
+      await press(page, "/market", isMobile)
+      await page.waitForTimeout(300)
+      gate.resolve()
+      await expect(page).toHaveURL("/market?lang=en")
+    })
+    expect(result.frames[0]!.opening || result.frames[0]!.heads[0] === h1["/"]).toBe(true)
+    expect(result.frames.some((frame) => frame.opening)).toBe(true)
+    expectCleanFrames(result.frames, h1["/market"])
+    expectStill(result.frames)
+    expect(result.fades).toEqual([])
+  })
+
+  test("a press during a fade shows its page at full strength at once, and the next action moves", async ({
+    page,
+  }) => {
+    await open(page, "/?lang=en")
+    let clicks: Click[] = []
+    const cut = await record(page, async () => {
+      clicks = await pressInPage(page, [
+        { press: "/profile" },
+        { press: "/market", after: "motion" },
+      ])
+      await page.waitForURL("**/market?lang=en")
+    })
+    // The second press landed on the first press's running 600 ms fade and started none of its own.
+    expect(clicks.map(({ running }) => running)).toEqual([[], [600]])
+    expect(startedAfter(cut.starts, clicks[1]!)).toEqual([])
+    expect(cut.transitions).toBe(0)
+    for (const frame of cut.frames) expect(frame.heads).toHaveLength(1)
+    expectStill(finalFrames(cut.frames, h1["/market"]))
+    await expectMotionAgain(page)
+  })
+
+  test("a burst after a cut stays still to its end, and the next action moves", async ({
+    page,
+  }) => {
+    await open(page, "/profile?lang=en")
+    let clicks: Click[] = []
+    const burst = await record(page, async () => {
+      // The cut, then two more presses in the same task: every gap is far under 200 ms on any runner.
+      clicks = await pressInPage(page, [
+        { press: "/" },
+        { press: "/market", after: "motion" },
+        { press: "/profile", after: "same" },
+        { press: "/market", after: "same" },
+      ])
+      await page.waitForURL("**/market?lang=en")
+    })
+    expect(clicks.map(({ running }) => running)).toEqual([[], [600], [], []])
+    for (const [index, click] of clicks.slice(2).entries())
+      expect(click.at - clicks[index + 1]!.at).toBeLessThan(200)
+    // Nothing after the cut started a fade of its own, painted or not.
+    expect(startedAfter(burst.starts, clicks[1]!)).toEqual([])
+    for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
+    expectStill(finalFrames(burst.frames, h1["/market"]))
+    await expectMotionAgain(page)
+  })
+
+  test("presses 50 ms apart after a cut stay still while the gaps stay under 200 ms", async ({
+    page,
+  }) => {
+    await open(page, "/profile?lang=en")
+    const payloads: string[] = []
+    page.on("request", (request) => {
+      const url = new URL(request.url())
+      if (url.searchParams.has("_rsc")) payloads.push(url.pathname)
+    })
+    let clicks: Click[] = []
+    const burst = await record(page, async () => {
+      clicks = await pressInPage(page, [
+        { press: "/" },
+        { press: "/market", after: "motion" },
+        { press: "/profile", after: 50 },
+        { press: "/market", after: 50 },
+      ])
+      await page.waitForURL("**/market?lang=en")
+    })
+    const gaps = clicks.slice(1).map((click, index) => Math.round(click.at - clicks[index]!.at))
+    test
+      .info()
+      .annotations.push(
+        { type: "press gaps (ms)", description: gaps.join(", ") },
+        { type: "payload requests", description: payloads.join(", ") || "none" },
+        { type: "fade starts", description: JSON.stringify(burst.starts) },
+      )
+    expect(clicks[1]!.running).toEqual([600])
+    for (const frame of burst.frames) expect(frame.heads).toHaveLength(1)
+    const shown = finalFrames(burst.frames, h1["/market"])
+    // A runner that stalls past 200 ms between presses makes the last one an action on its own. Market's payload
+    // went to the cut press, so that press waits for the server and shows the opening screen without a fade; only
+    // its final state is checked then. The burst test above holds the strict case.
+    if (stillPresses(clicks).at(-1)) {
+      expect(startedAfter(burst.starts, clicks[1]!)).toEqual([])
+      expectStill(shown)
+    } else expect(shown.at(-1)).toMatchObject({ opacity: 1, transform: "none", snapshot: null })
+    await expectMotionAgain(page)
+  })
+
+  test("the last of rapid presses wins", async ({ page, isMobile }) => {
+    await open(page, "/?lang=en")
+    const result = await record(page, async () => {
+      for (const to of ["/market", "/profile", "/market", "/"] as const) {
+        await press(page, to, isMobile)
+        await page.waitForTimeout(60)
+      }
+      const body = page.locator("#content:not([data-pending])")
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(body.getByRole("heading", { level: 1 })).toHaveText(h1["/"])
+      await body.evaluate(async (content) => {
+        await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+        // Let the recorder sample the committed page after the final fade finishes or is canceled.
+        await new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        )
+      })
+    })
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(page.locator("#main-navigation a[aria-current]")).toHaveAttribute(
+      "data-locale-path",
+      "/",
+    )
+    expect(result.transitions).toBe(0)
+    for (const frame of result.frames) expect(frame.heads).toHaveLength(1)
+    expect(result.frames.at(-1)).toMatchObject({
+      heads: [h1["/"]],
+      opening: false,
+      fadeTime: null,
+      opacity: 1,
+      filter: "none",
+    })
+  })
+})
+
+for (const from of ["/", "/market"] as const)
+  test.describe(`${from === "/" ? "Gacha" : "Market"} and a coin`, () => {
+    test("open, Back, Forward and the back link move in the direction of travel", async ({
+      page,
+    }) => {
+      await open(page, from + "?lang=en")
+      const card = page.locator(`${lists[from]} .prize`).nth(4)
+      const href = (await card.getAttribute("href"))!
+      const scroll = await card.evaluate((link) => {
+        link.scrollIntoView({ block: "center" })
+        return Math.round(scrollY)
+      })
+      const coin = new URL(href, page.url()).href
+      const listHead = h1[from]
+
+      const opened = await record(page, () => card.click())
+      await expect(page).toHaveURL(coin)
+      const coinHead = opened.frames.at(-1)!.heads[0]!
+      expectCleanFrames(opened.frames, coinHead)
+      if (narrow(page)) expectSlide(opened, 1)
+      else {
+        expect(opened.transitions).toBe(0)
+        expectFade(opened, coinHead)
+      }
+
+      const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+      await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
+      expectCleanFrames(back.frames, listHead)
+      if (narrow(page)) expectSlide(back, -1)
+      else expectFade(back, listHead)
+      expect(Math.round(await page.evaluate(() => scrollY))).toBe(scroll)
+
+      const forward = await record(page, () => page.goForward({ waitUntil: "commit" }))
+      await expect(page).toHaveURL(coin)
+      expectCleanFrames(forward.frames, coinHead)
+      if (narrow(page)) expectSlide(forward, 1)
+      else expectFade(forward, coinHead)
+
+      const link = await record(page, () => page.locator("#content .back-link").click())
+      await expect(page).toHaveURL(/\/market\?lang=en$/)
+      expectCleanFrames(link.frames, h1["/market"])
+      if (narrow(page)) expectSlide(link, -1)
+      else expectFade(link, h1["/market"])
+    })
+  })
+
+test("the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile)
+  await open(page, "/?lang=en")
+  await page.evaluate(() => scrollTo(0, 900))
+  const bar = page.locator("#draw-bar")
+  await expect(bar).toBeVisible()
+  const bounds = (await bar.boundingBox())!
+  await record(page, () => press(page, "/market", true))
+  const restored = await record(page, () => page.goBack())
+  await expect(page).toHaveURL("/?lang=en")
+  expect(await page.evaluate(() => scrollY)).toBe(900)
+  const visible = restored.frames.filter(
+    (frame) => frame.heads[0] === h1["/"] && frame.drawBar.length,
+  )
+  expect(visible.length).toBeGreaterThan(0)
+  for (const frame of visible) {
+    expect(frame.drawBar).toEqual([bounds.x, bounds.y, bounds.width, bounds.height])
+    expect(frame.drawBar[1]! + frame.drawBar[3]!).toBe(frame.tabs[1])
+    expect(frame.barOpacity).toBeCloseTo(frame.opacity, 2)
+  }
+  await expect(bar).toBeVisible()
+})
+
+test("a coin pressed on a menu page's opening screen moves as a coin, not as the menu press", async ({
+  page,
+}) => {
+  const gate = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      await gate.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  await page.addInitScript(installRecorder)
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+  const card = page.locator("[data-route-skeleton] .market-catalog .prize").first()
+  const coin = new URL((await card.getAttribute("href"))!, page.url()).href
+  const result = await record(page, async () => {
+    await card.click()
+    await page.waitForTimeout(200)
+    gate.resolve()
+    await page.waitForURL(coin)
+    await expect(page.locator("#coin-page")).toBeVisible()
+  })
+  const coinHead = result.frames.at(-1)!.heads[0]!
+  // From the opening screen straight to the coin: Gacha, the page left, never comes back.
+  for (const frame of result.frames) {
+    expect(frame.heads).toHaveLength(1)
+    expect([h1["/market"], coinHead]).toContain(frame.heads[0])
+  }
+  expect(result.frames[0]!.opening).toBe(true)
+  if (narrow(page)) expectSlide(result, 1)
+  else {
+    expect(result.transitions).toBe(0)
+    expect(result.fades).toEqual([120])
+    expectFade(result, coinHead)
+  }
+})
+
+test("a press from a coin to a menu page fades like any menu press", async ({ page, isMobile }) => {
+  await open(page, "/market?lang=en")
+  await page.locator(".market-catalog .prize").first().click()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(400)
+  const result = await recordMenuPress(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  expect(result.transitions).toBe(0)
+  expectCleanFrames(result.frames, h1["/profile"])
+  expectFade(result, h1["/profile"], true)
+  expect(result.fades).toEqual([600])
+})
+
+test("the coin photo shows at the body's strength from its first frame, with no fade of its own", async ({
+  page,
+}) => {
+  await open(page, "/market?lang=en")
+  const card = page.locator(".market-catalog .prize").first()
+  const frame = page.locator("#coin-page .coin-photo")
+  // A picture still loading keeps its placeholder, then appears at once.
+  const first = await record(page, () => card.click())
+  await expect(frame).toHaveAttribute("data-photo", "ready")
+  const loading = first.frames.filter(({ photo }) => photo !== null)
+  for (const { t, photo } of loading) expect([0, 1], `photo opacity at ${t} ms`).toContain(photo)
+  expect(loading.at(-1)!.photo).toBe(1)
+  // A picture already decoded shows with the body from the coin's first frame.
+  await page.goBack()
+  await expect(card).toBeVisible()
+  await page.waitForTimeout(400)
+  const again = await record(page, () => card.click())
+  await expect(frame).toHaveAttribute("data-photo", "ready")
+  const shown = again.frames.filter(({ photo }) => photo !== null)
+  expect(shown.length).toBeGreaterThan(0)
+  for (const { t, photo } of shown) expect(photo, `photo opacity at ${t} ms`).toBe(1)
+})
+
+for (const native of [false, true])
+  test(`Back or Forward during a coin's motion shows its page at once${native ? ", also after a swipe" : ""}`, async ({
+    page,
+  }) => {
+    await open(page, "/market?lang=en")
+    const card = page.locator(".market-catalog .prize").first()
+    const coin = new URL((await card.getAttribute("href"))!, page.url()).href
+    if (native)
+      await page.evaluate(() =>
+        Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+          get: () => true,
+        }),
+      )
+    const back = await record(page, async () => {
+      await card.click()
+      await whileMoving(page, "back", "/coins/")
+      await page.waitForURL("**/market?lang=en")
+    })
+    for (const frame of back.frames) {
+      expect(frame.heads).toHaveLength(1)
+      if (frame.snapshot) expect(frame.snapshot.old).toBe(false)
+    }
+    // From the frame after the coin was last on screen, if it ever was.
+    const returned =
+      back.frames.map(({ heads }) => heads[0] !== h1["/market"]).lastIndexOf(true) + 1
+    expect(back.frames.length - returned).toBeGreaterThan(0)
+    expectStill(back.frames.slice(returned))
+
+    // Forward while the next Back still moves.
+    if (native)
+      await page.evaluate(() =>
+        Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+          get: () => false,
+        }),
+      )
+    await page.evaluate(() => history.forward())
+    await page.waitForURL(coin)
+    await expect(page.locator("#coin-page")).toBeVisible()
+    await page.waitForTimeout(400)
+    const forward = await record(page, async () => {
+      await whileMoving(page, "forward", "/market", "back")
+      await page.waitForURL(coin)
+    })
+    const arrived =
+      forward.frames.map(({ heads }) => heads[0] === h1["/market"]).lastIndexOf(true) + 1
+    expect(forward.frames.length - arrived).toBeGreaterThan(0)
+    expectStill(forward.frames.slice(arrived))
+
+    // The next action moves as usual.
+    const again = await record(page, () => page.locator("#content .back-link").click())
+    await expect(page).toHaveURL(/\/market\?lang=en$/)
+    if (narrow(page)) expectSlide(again, -1)
+    else expectFade(again, h1["/market"])
+  })
+
+test("Back during a coin's motion after a language change still shows the list at once", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/market?lang=en")
+  // The language switch replaces the history entry without the router's state, so Back cannot restore a snapshot
+  // and the router plans the page a second time.
+  if (isMobile) await page.locator("#menu-toggle").tap()
+  await page.locator(".pref-trigger").click()
+  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL("/market?lang=ja")
+  await page.waitForTimeout(400)
+  const list = (await page.locator("#content h1").first().textContent())!
+  const back = await record(page, async () => {
+    await page.locator(".market-catalog .prize").first().click()
+    await whileMoving(page, "back", "/coins/")
+    await page.waitForURL("**/market?lang=ja")
+  })
+  const returned = back.frames.map(({ heads }) => heads[0] !== list).lastIndexOf(true) + 1
+  expect(back.frames.length - returned).toBeGreaterThan(0)
+  expectStill(back.frames.slice(returned))
+})
+
+test.describe("no motion", () => {
+  test("with reduced motion, menus and coins change at once", async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await open(page, "/market?lang=en")
+    const menu = await record(page, () => press(page, "/", isMobile))
+    await expect(page).toHaveURL("/?lang=en")
+    expect(menu.transitions).toBe(0)
+    expectStill(menu.frames)
+    expect(menu.fades).toEqual([])
+    const opened = await record(page, () => page.locator(".market .prize").first().click())
+    await expect(page.locator("#coin-page")).toBeVisible()
+    expect(opened.transitions).toBe(0)
+    expectStill(opened.frames)
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/?lang=en")
+    expect(back.transitions).toBe(0)
+    expectStill(back.frames)
+  })
+
+  test("a phone Back the browser already animated changes at once", async ({ page }) => {
+    test.skip(!narrow(page), "The swipe back is a phone gesture")
+    await open(page, "/market?lang=en")
+    await page.locator(".market-catalog .prize").first().click()
+    await expect(page.locator("#coin-page")).toBeVisible()
+    await page.waitForTimeout(400)
+    // iOS reports its own swipe animation on the popstate event.
+    await page.evaluate(() =>
+      Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { get: () => true }),
+    )
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/market?lang=en")
+    expect(back.transitions).toBe(0)
+    expectCleanFrames(back.frames, h1["/market"])
+    expectStill(back.frames)
+  })
+
+  test("without View Transitions, menus and coins change at once", async ({ page, isMobile }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Document.prototype, "startViewTransition", { value: undefined })
+    })
+    await open(page, "/market?lang=en")
+    const menu = await record(page, () => press(page, "/", isMobile))
+    await expect(page).toHaveURL("/?lang=en")
+    expectCleanFrames(menu.frames, h1["/"])
+    expectStill(menu.frames)
+    expect(menu.fades).toEqual([])
+    const opened = await record(page, () => page.locator(".market .prize").first().click())
+    await expect(page.locator("#coin-page")).toBeVisible()
+    expectCleanFrames(opened.frames, opened.frames.at(-1)!.heads[0]!)
+    expectStill(opened.frames)
+    expect(opened.fades).toEqual([])
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/?lang=en")
+    expectStill(back.frames)
+    expect(back.fades).toEqual([])
+  })
+})
+
+test("every move stays in one document without Privy requests or layout shifts", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/?lang=en")
+  // A mark on this document; a reload would start a document without it. (WebKit rounds timeOrigin differently
+  // from one read to the next.)
+  const mark = String(Math.random())
+  await page.evaluate((value) => Object.assign(window, { documentMark: value }), mark)
+  const privy: string[] = []
+  page.on("request", (request) => {
+    if (/privy/i.test(request.url())) privy.push(request.url())
+  })
+  const measured = await page.evaluate(() => {
+    const shifts: number[] = []
+    Object.assign(window, { shifts })
+    const supported = PerformanceObserver.supportedEntryTypes.includes("layout-shift")
+    if (supported)
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          if (!(entry as PerformanceEntry & { hadRecentInput: boolean }).hadRecentInput)
+            shifts.push((entry as PerformanceEntry & { value: number }).value)
+      }).observe({ type: "layout-shift" })
+    return supported
+  })
+  // WebKit has no layout-shift entries; its positions are measured frame by frame in the tests above.
+  if (!measured)
+    test.info().annotations.push({ type: "CLS", description: "not measured: no layout-shift API" })
+  const chrome = () =>
+    page.evaluate(() =>
+      [".site-header .bar", "#main-navigation"].map((selector) => {
+        const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
+        return [x, y, width, height]
+      }),
+    )
+  const before = await chrome()
+  for (const to of ["/market", "/profile", "/"] as const) {
+    await press(page, to, isMobile)
+    await expect(page).toHaveURL(to + "?lang=en")
+    await page.waitForTimeout(300)
+    expect(await chrome()).toEqual(before)
+  }
+  await page.locator(".market .prize").first().click()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(300)
+  await page.goBack()
+  await expect(page).toHaveURL("/?lang=en")
+  await page.waitForTimeout(300)
+  await page.goForward()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(
+    await page.evaluate(() => (window as unknown as { documentMark?: string }).documentMark),
+  ).toBe(mark)
+  expect(privy).toEqual([])
+  if (measured)
+    expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(
+      [],
+    )
+})
+
+test("a warmed press after the first 120 ms starts one new menu entrance", async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, "/?lang=en")
+  const payloads: string[] = []
+  page.on("request", (request) => {
+    if (new URL(request.url()).searchParams.has("_rsc")) payloads.push(request.url())
+  })
+  const observation = await page.evaluateHandle(() => {
+    const content = document.getElementById("content")!
+    const state = {
+      starts: [] as string[],
+      pausedAt: null as number | null,
+      finished: [] as number[],
+    }
+    content.addEventListener("animationstart", (event) => {
+      if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName)) return
+      state.starts.push(
+        document.querySelector<HTMLElement>("#main-navigation [aria-current]")!.dataset.localePath!,
+      )
+      if (state.starts.length === 1) {
+        // Hold the real entrance inside the repeat window until the second mouse or touch input lands.
+        const first = content
+          .getAnimations()
+          .find(
+            (item) => item instanceof CSSAnimation && item.animationName === event.animationName,
+          )!
+        first.pause()
+        first.currentTime = 300
+        state.pausedAt = Number(first.currentTime)
+      }
+    })
+    content.addEventListener("animationend", (event) => {
+      if (event.target === content && /^route-enter-menu-[ab]$/.test(event.animationName))
+        state.finished.push(event.elapsedTime)
+    })
+    return state
+  })
+  await press(page, "/market", isMobile)
+  await expect(page.locator("#content h1:visible")).toHaveText("Market")
+  await expect.poll(() => observation.evaluate((sample) => sample.pausedAt)).toBe(300)
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  await expect(page.locator("#content h1:visible")).toHaveText("Profile")
+  await expect(page.locator("#content")).toBeFocused()
+  await expect.poll(() => observation.evaluate((sample) => sample.finished)).toEqual([0.6])
+  expect(await observation.evaluate((sample) => sample.starts)).toEqual(["/market", "/profile"])
+  expect(payloads).toEqual([])
+  await observation.dispose()
+})
+
+for (const traversal of ["Back", "Forward", "coin Back"] as const) {
+  test(`after ${traversal}, a warmed menu press animates without fetching its page`, async ({
+    page,
+    isMobile,
+  }) => {
+    await open(page, "/?lang=en")
+    const content = page.locator("#content")
+    const settle = async () => {
+      await expect(content).toBeFocused()
+      await page.waitForFunction(() => !document.documentElement.dataset.routeMotion)
+      await content.evaluate(async (body) => {
+        await Promise.allSettled(body.getAnimations().map((animation) => animation.finished))
+      })
+    }
+    await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+    for (const target of ["/market", "/profile", "/", "/market"] as const) {
+      await press(page, target, isMobile)
+      await expect(page).toHaveURL(target + "?lang=en")
+      await settle()
+    }
+    const initial = await page.evaluate(() => (window as unknown as Recorder).motion.fades[0])
+    expect(initial).toBeGreaterThan(0)
+    if (traversal === "coin Back") {
+      await page.locator(".market-catalog .prize").first().click()
+      await expect(page).toHaveURL(/\/coins\//)
+      await settle()
+    }
+    const background: string[] = []
+    page.on("request", (req) => {
+      const url = new URL(req.url())
+      if (url.searchParams.has("_rsc")) background.push(url.pathname)
+    })
+    await page.evaluate(() => {
+      document.addEventListener("luster-route", () => performance.mark("restored"), { once: true })
+    })
+    await page.goBack()
+    await expect(content.locator("h1:visible")).toHaveText(
+      traversal === "coin Back" ? "Market" : h1["/"],
+    )
+    await settle()
+    // The destination of Back is Gacha or Market. A completed Profile response that
+    // started after that commit is a new background prefetch, before the next press.
+    await page.waitForFunction(() => {
+      const commit = performance.getEntriesByName("restored")[0]
+      return (
+        commit &&
+        performance.getEntriesByType("resource").some((entry) => {
+          const url = new URL(entry.name)
+          return (
+            url.pathname === "/profile" &&
+            url.searchParams.has("_rsc") &&
+            entry.startTime >= commit.startTime &&
+            (entry as PerformanceResourceTiming).responseEnd > commit.startTime
+          )
+        })
+      )
+    })
+    await page.waitForLoadState("networkidle")
+    expect(new Set(background).size).toBe(background.length)
+    expect(background.length).toBeLessThanOrEqual(3)
+    if (traversal === "Forward") {
+      await page.goForward()
+      await expect(content.locator("h1:visible")).toHaveText("Market")
+    }
+    await settle()
+    await page.waitForLoadState("networkidle")
+    const requests: string[] = []
+    page.on("request", (request) => {
+      const url = new URL(request.url())
+      if (url.searchParams.has("_rsc") || request.isNavigationRequest()) requests.push(url.pathname)
+    })
+    await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+    await press(page, "/profile", isMobile)
+    await expect(content.locator("h1:visible")).toHaveText("Profile")
+    await expect(page).toHaveURL("/profile?lang=en")
+    await settle()
+    expect(requests).toEqual([])
+    expect(await page.evaluate(() => (window as unknown as Recorder).motion.fades)).toEqual([
+      initial,
+    ])
+  })
+}

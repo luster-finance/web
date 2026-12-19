@@ -1,10 +1,12 @@
 // Replaces the wallet provider in this build. It cannot sign or send transactions.
 import "./review.css"
 import { clusters } from "../../src/catalog"
+import { showOperationFailure } from "../../src/operation-notice"
 import type { Session } from "../../src/privy"
 import { fixtureWallet, pool, sample } from "./data"
 
 const wallet = { address: fixtureWallet, label: "Simulated wallet" }
+const secondWallet = { ...wallet, address: "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN" }
 const listeners = new Set<(s: Session) => void>()
 let current: Session = {
   ready: true,
@@ -12,15 +14,18 @@ let current: Session = {
   wallet: null,
   wallets: [],
   user: null,
-  error: null,
 }
+let failLogin = false
+let failLogout = false
+let lateLogin = false
 export const session = () => current
-function connected(active: boolean) {
+function connected(active: boolean, account: typeof wallet | null = wallet) {
   current = {
     ...current,
+    ready: true,
     authenticated: active,
-    wallet: active ? wallet : null,
-    wallets: active ? [wallet] : [],
+    wallet: active ? account : null,
+    wallets: active && account ? [account] : [],
   }
   for (const fn of listeners) fn(current)
 }
@@ -32,10 +37,27 @@ export function onSession(fn: (s: Session) => void) {
   }
 }
 export async function signIn(done?: () => void) {
+  if (failLogin) {
+    failLogin = false
+    showOperationFailure("login", () => void signIn(done))
+    return false
+  }
+  if (lateLogin) {
+    lateLogin = false
+    setTimeout(() => connected(true), 150)
+    done?.()
+    return true
+  }
   connected(true)
   done?.()
+  return true
 }
 export async function signOut() {
+  if (failLogout) {
+    failLogout = false
+    showOperationFailure("logout", () => void signOut())
+    return
+  }
   connected(false)
 }
 export async function signTransaction(): Promise<never> {
@@ -46,6 +68,13 @@ export function setReviewBalance(value: number) {
 }
 export function mountPrivy() {
   const state = new URLSearchParams(location.search).get("review")
+  failLogin = state === "auth-error"
+  failLogout = state === "logout-error"
+  lateLogin = state === "auth-bridge-late"
+  if (state === "result" || state === "pack-rare")
+    document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
+      once: true,
+    })
   setReviewBalance(
     ["empty", "deposit", "arrival"].includes(state ?? "")
       ? 0
@@ -64,10 +93,11 @@ export function mountPrivy() {
       )
     document.querySelector<HTMLInputElement>('input[value="pulls"]')?.click()
   }
-  const note = document.createElement("a")
-  note.href = "/design-review"
-  note.textContent = "Design review · Simulated · 状態一覧"
-  note.className = "review-note"
-  document.querySelector("main")?.prepend(note)
-  connected(state !== "guest")
+  document.getElementById("privy-root")?.setAttribute("data-fixture-provider", "")
+  if (state === "auth-loading" || state === "restoring") {
+    current = { ...current, ready: false }
+    for (const fn of listeners) fn(current)
+    if (state === "restoring") setTimeout(() => connected(true), 1800)
+  } else if (state === "auth-no-wallet") connected(true, null)
+  else connected(state !== "guest" && state !== "auth-out" && !failLogin && !lateLogin)
 }

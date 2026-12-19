@@ -15,6 +15,11 @@ export function coinPhotoProps(coin: Coin) {
 }
 
 export function revealCoinPhoto(frame: HTMLElement, image: HTMLImageElement) {
+  // A picture already in memory shows with the body from its first frame.
+  if (image.complete && image.naturalWidth > 0) {
+    frame.dataset.photo = "ready"
+    return
+  }
   frame.dataset.photo = "pending"
   void image.decode().then(
     () => {

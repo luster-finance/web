@@ -1,0 +1,233 @@
+// Records every frame from an action until its motion is over: the visible page, the body's opacity and offset,
+// the View Transition snapshot and the header and tab boxes. Shared by route-motion.spec.ts and capture-motion.ts.
+import type { Page } from "@playwright/test"
+
+export type Frame = {
+  t: number
+  heads: string[]
+  opening: boolean
+  filter: string
+  opacity: number
+  transform: string
+  // While a transition shows its snapshots the page itself is hidden behind them.
+  snapshot: {
+    opacity: number
+    transform: string
+    old: boolean
+    // What the transition shows of the header and the tabs: each group's position and its images' opacity.
+    chrome: string[]
+  } | null
+  header: number[]
+  tabs: number[]
+  barOpacity: number
+  drawBar: number[]
+  chrome: number
+  photo: number | null
+  // The body's own CSS animation as computed: name, duration and timing function.
+  animation: string
+  // How far the body's running fade is, in ms, or null when none runs.
+  fadeTime: number | null
+}
+// A fade's start: its name, the page clock and the animation's id, or null when it was already gone.
+export type Start = { name: string; at: number; id: number | null }
+export type Recorder = {
+  motion: {
+    frames: Frame[]
+    transitions: number
+    durations: number[]
+    // The keyframes of the new body's snapshot, read when the transition starts.
+    keyframes: { offset: number | null; opacity?: string; transform?: string }[][]
+    fades: number[]
+    // Every fade the body started, painted or not.
+    starts: Start[]
+    // A stable id for an animation, shared with the test's own page scripts.
+    idOf: (animation: Animation) => number
+    markFrame?: (number: number) => void
+    removeMarker?: () => void
+    busy: boolean
+    arm: () => void
+    stop: () => Frame[]
+  }
+}
+
+export function installRecorder() {
+  const ids = new Map<Animation, number>()
+  const motion: Recorder["motion"] = {
+    frames: [],
+    transitions: 0,
+    durations: [],
+    keyframes: [],
+    fades: [],
+    starts: [],
+    idOf: (animation) => {
+      if (!ids.has(animation)) ids.set(animation, ids.size + 1)
+      return ids.get(animation)!
+    },
+    busy: false,
+    arm: () => {
+      motion.frames = []
+      motion.transitions = 0
+      motion.durations = []
+      motion.keyframes = []
+      motion.fades = []
+      motion.starts = []
+      seen.clear()
+      at = performance.now()
+    },
+    stop: () => {
+      at = null
+      return motion.frames
+    },
+  }
+  Object.assign(window, { motion })
+  let at: number | null = null
+  let shown: ViewTransition | null = null
+  const seen = new Set<Animation>()
+  const hooked = new WeakSet<Element>()
+  const count = (content: Element) => {
+    if (at === null) return
+    for (const animation of content.getAnimations())
+      if (!seen.has(animation)) {
+        seen.add(animation)
+        motion.fades.push(Number(animation.effect?.getTiming().duration))
+      }
+  }
+  const start = document.startViewTransition?.bind(document)
+  if (start)
+    document.startViewTransition = ((update: never) => {
+      motion.transitions++
+      motion.busy = true
+      const transition = start(update)
+      void transition.ready.then(
+        () => {
+          shown = transition
+          for (const animation of document.getAnimations()) {
+            const effect = animation.effect
+            if (
+              effect instanceof KeyframeEffect &&
+              effect.pseudoElement?.includes("route-content")
+            ) {
+              motion.durations.push(Number(effect.getTiming().duration))
+              motion.keyframes.push(
+                effect.getKeyframes().map(({ offset, opacity, transform }) => ({
+                  offset,
+                  opacity: opacity as string | undefined,
+                  transform: transform as string | undefined,
+                })),
+              )
+            }
+          }
+        },
+        () => {},
+      )
+      void transition.finished.finally(() => {
+        if (shown === transition) shown = null
+        motion.busy = false
+      })
+      return transition
+    }) as typeof document.startViewTransition
+  const box = (element: Element | null) => {
+    if (!element) return []
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
+  }
+  const pseudo = (name: string) => getComputedStyle(document.documentElement, name)
+  const frame = () => {
+    requestAnimationFrame(frame)
+    if (at === null) return
+    const content = document.getElementById("content")!
+    if (!hooked.has(content)) {
+      hooked.add(content)
+      // Counted when each fade starts, so a runner that paints after it ended still records it.
+      content.addEventListener("animationstart", (event) => {
+        if (event.target !== content || at === null) return
+        const animation = content
+          .getAnimations()
+          .find((running) => (running as CSSAnimation).animationName === event.animationName)
+        motion.starts.push({
+          name: event.animationName,
+          at: performance.now(),
+          id: animation ? motion.idOf(animation) : null,
+        })
+        if (animation) return count(content)
+        // A runner that paints rarely can start and finish a 120 ms fade in one update, so the animation is gone
+        // by now. Its computed duration still says what ran.
+        const style = getComputedStyle(content)
+        if (style.animationName === event.animationName)
+          motion.fades.push(Math.round(Number.parseFloat(style.animationDuration) * 1000))
+      })
+    }
+    count(content)
+    // Sample the animation clock and both body styles together, before measuring layout.
+    const running = content.getAnimations().find(({ playState }) => playState === "running")
+    const fadeTime = running ? Math.round(Number(running.currentTime)) : null
+    const style = getComputedStyle(content)
+    const opacity = Number(style.opacity)
+    const filter = style.filter
+    const photo = content.querySelector("#coin-page .coin-photo img")
+    let chrome = 1
+    for (
+      let node: Element | null = document.querySelector(".site-header");
+      node;
+      node = node.parentElement
+    )
+      chrome *= Number(getComputedStyle(node).opacity)
+    motion.frames.push({
+      t: Math.round(performance.now() - at),
+      heads: [...content.querySelectorAll("h1")]
+        .filter((head) => head.checkVisibility())
+        .map((head) => head.textContent ?? ""),
+      opening: !!content.querySelector("[data-route-skeleton]"),
+      opacity,
+      transform: style.transform,
+      snapshot: shown && {
+        opacity: Number(pseudo("::view-transition-new(route-content)").opacity),
+        transform: pseudo("::view-transition-new(route-content)").transform,
+        old: pseudo("::view-transition-old(route-content)").display !== "none",
+        chrome: ["site-header", "bottom-tabs"].flatMap((name) => {
+          const group = pseudo(`::view-transition-group(${name})`)
+          const shown = (part: "old" | "new") => {
+            const style = pseudo(`::view-transition-${part}(${name})`)
+            return style.display === "none"
+              ? "hidden"
+              : `${part} ${style.opacity} ${style.transform}`
+          }
+          return [`${name} ${group.transform}`, shown("old"), shown("new")]
+        }),
+      },
+      header: box(document.querySelector(".site-header .bar")),
+      tabs: box(document.getElementById("main-navigation")),
+      barOpacity: Number(getComputedStyle(document.querySelector(".draw-bar-motion")!).opacity),
+      drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
+      chrome,
+      photo: photo ? Number(getComputedStyle(photo).opacity) : null,
+      fadeTime,
+      filter,
+      animation:
+        style.animationName === "none"
+          ? ""
+          : `${style.animationName} ${style.animationDuration} ${style.animationTimingFunction}`,
+    })
+    motion.markFrame?.(motion.frames.length)
+  }
+  requestAnimationFrame(frame)
+}
+
+export async function record(page: Page, act: () => Promise<unknown>, settle = 600) {
+  await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+  await act()
+  await page.waitForTimeout(settle)
+  await page.waitForFunction(() => !(window as unknown as Recorder).motion.busy)
+  await page.waitForTimeout(100)
+  return page.evaluate(() => {
+    const { motion } = window as unknown as Recorder
+    return {
+      frames: motion.stop(),
+      transitions: motion.transitions,
+      durations: motion.durations,
+      keyframes: motion.keyframes,
+      fades: motion.fades,
+      starts: motion.starts,
+    }
+  })
+}

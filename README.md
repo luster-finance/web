@@ -123,18 +123,28 @@ bun install
 bun run dev            # http://localhost:5173
 bun run check          # format, lint, typecheck and unit tests
 bun run deploy:dry     # build vinext and package the Worker locally
+bun run build --mode pr-preview  # build the isolated, read-only PR preview
 bun run start          # preview the built Worker (default http://localhost:4173)
 bunx playwright install chromium
 bun run test:e2e       # build and start a local Worker for headless checks
 BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
+bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: videos and per-frame checks
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
-bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.finance
+bun run db:prepare --remote  # migrate the index database and check it, before any version upload
+bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 
+Agents verify UI changes with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md): `bun .agents/skills/verify-luster-web/scripts/verify.ts up`, `doctor`, `drive <spec> -g <title>`, `look <path>` and `down`, with evidence under `shots/verify-luster-web/`.
+
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The two suites that send real Devnet transactions (`v3-draw.devnet`, `pay.devnet`) run only with a dedicated test key and only when asked; each uses one coin of shared stock.
+
+See [Web PR previews](docs/PR-PREVIEW.md) for the approved upload and PR comment.
+See [Testnet deployment](docs/DEPLOYMENT.md) for the bridge, promotion and rollback steps.
 
 Web 専用 GA4 の [イベントと検証手順](docs/analytics.md)。独立したフレーム Worker は `bun run build:analytics-frame` でビルドする。
 
 ### Design review
 
-`bunx vite build --mode design-review` でウォレットを使わない確認用Workerをビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。通常の `bun run build` はライブデータを使う。
+`CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review` でウォレットを使わない確認用 Worker をビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。通常の `bun run build` はライブデータを使う。
+
+開封のブラウザテストは、この Worker を起動してから `BASE_URL=http://localhost:4173 DESIGN_REVIEW_URL=http://localhost:4173 bunx playwright test opening.spec.ts` で実行する。

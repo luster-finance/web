@@ -23,11 +23,25 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-chromium",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1000 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL,
+        viewport: { width: 1440, height: 1000 },
+      },
+    },
+    {
+      name: "desktop-webkit",
+      testMatch: ["route-motion.spec.ts"],
+      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 1000 } },
     },
     {
       name: "mobile-chromium",
-      testMatch: "sort-filter.spec.ts",
+      testMatch: [
+        "sort-filter.spec.ts",
+        "opening.spec.ts",
+        "pack-submission.spec.ts",
+        "route-motion.spec.ts",
+      ],
       use: { ...devices["iPhone 14"], defaultBrowserType: "chromium" },
     },
     { name: "mobile-webkit", use: { ...devices["iPhone 14"] } },

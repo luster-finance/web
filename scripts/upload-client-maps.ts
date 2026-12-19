@@ -3,12 +3,14 @@ import { join } from "node:path"
 
 import { chunkPath, releaseId } from "../src/client-errors/event.ts"
 
-const root = "dist/client"
-const config = await Bun.file("dist/server/wrangler.json").json()
+const [mode, buildRoot = "."] = process.argv.slice(2)
+const root = join(buildRoot, "dist/client")
+const maps = join(buildRoot, ".wrangler/client-errors")
+const config = await Bun.file(join(buildRoot, "dist/server/wrangler.json")).json()
 const bucket = config.r2_buckets?.find(
   (binding: { binding: string }) => binding.binding === "CLIENT_ERROR_MAPS",
 )?.bucket_name
-const { release, chunks } = await Bun.file(".wrangler/client-errors/build.json").json()
+const { release, chunks } = await Bun.file(join(maps, "build.json")).json()
 if (
   !bucket ||
   !releaseId.test(release) ||
@@ -22,8 +24,7 @@ if (
   !chunks.some((chunk) => readFileSync(join(root, chunk), "utf8").includes(release))
 )
   throw Error("Public assets do not match the private map build")
-const staging = join(".wrangler/client-errors", release)
-const mode = process.argv[2]
+const staging = join(maps, release)
 if (mode !== "--remote" && mode !== "--local")
   throw Error("Choose --local or --remote for the map upload")
 for (let start = 0; start < chunks.length; start += 6) {

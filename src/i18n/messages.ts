@@ -1,5 +1,20 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
 const messages = {
+  "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
+  Open: ["開封する", "拆包", "열기"],
+  Skip: ["スキップ", "跳过", "건너뛰기"],
+  "Pack opening sound": ["開封時の音", "拆包音效", "팩 열기 소리"],
+  "Checking your result…": ["結果を確認しています…", "正在确认抽取结果…", "결과를 확인하는 중…"],
+  "Your request is saved. Continue this draw to check the result.": [
+    "抽選リクエストは保存されています。「この抽選を続ける」から結果を確認してください。",
+    "抽取请求已保存。请继续本次抽取以查看结果。",
+    "뽑기 요청이 저장되었습니다. 이 뽑기를 계속하여 결과를 확인하세요.",
+  ],
+  "The draw could not finish.": [
+    "抽選を完了できませんでした。",
+    "抽取未能完成。",
+    "뽑기를 완료하지 못했습니다.",
+  ],
   Filters: ["絞り込み", "筛选", "필터"],
   "Sort & filter": ["並び替え・絞り込み", "排序与筛选", "정렬 및 필터"],
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
@@ -57,7 +72,19 @@ const messages = {
   ],
   Gacha: ["ガチャ", "扭蛋", "뽑기"],
   Menu: ["メニュー", "菜单", "메뉴"],
-  "Add SOL": ["SOLを入金", "存入 SOL", "SOL 입금"],
+  "Add SOL": ["SOL を入れる", "存入 SOL", "SOL 입금"],
+  "Account menu, {address}": [
+    "アカウントメニュー、{address}",
+    "账户菜单，{address}",
+    "계정 메뉴, {address}",
+  ],
+  Balance: ["残高", "余额", "잔액"],
+  "Signed in": ["ログイン済み", "已登录", "로그인됨"],
+  "Could not sign out. Try again.": [
+    "ログアウトできませんでした。もう一度お試しください。",
+    "无法退出，请重试。",
+    "로그아웃하지 못했습니다. 다시 시도해 주세요.",
+  ],
   "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
   "Select and copy the address": [
     "アドレスを選択してコピー",
@@ -112,11 +139,6 @@ const messages = {
     "실제 자산은 이동하지 않습니다.",
   ],
   "Ownership unavailable": ["保有者を確認できません", "无法确认持有人", "소유자 확인 불가"],
-  "Transfer history unavailable.": [
-    "移転履歴を確認できません。",
-    "无法查看转移记录。",
-    "이전 기록을 확인할 수 없습니다.",
-  ],
   "Confirm listing": ["出品を確定する", "确认挂单", "판매 등록 확정"],
   "Confirm purchase": ["購入を確定する", "确认购买", "구매 확정"],
   "{1} ({2} ticket)": ["{1}（チケット {2}）", "{1}（票价 {2}）", "{1} (티켓 {2})"],
@@ -344,6 +366,16 @@ const messages = {
   ],
   "No payment was made": ["支払いは行われていません", "未发生付款", "결제되지 않았습니다"],
   "The quote expired.": ["見積もりの期限が切れました。", "报价已过期。", "견적이 만료되었습니다."],
+  "The payment was too small.": [
+    "支払額が不足しています。",
+    "付款金额不足。",
+    "결제 금액이 부족합니다.",
+  ],
+  "Your balance is too low, so no payment or draw happened.": [
+    "残高が不足しています。支払いも抽選も行われていません。",
+    "余额不足，未付款也未抽取。",
+    "잔액이 부족하여 결제와 추첨이 진행되지 않았습니다.",
+  ],
   "You cancelled the signature. No payment was made.": [
     "署名をキャンセルしました。支払いはありません。",
     "你取消了签名，未发生付款。",
@@ -393,11 +425,6 @@ const messages = {
   "You drew {1}.": ["{1} が当たりました。", "你抽到了 {1}。", "{1} 당첨!"],
   "In the pool": ["抽選対象", "奖池中", "풀 보관"],
   Yours: ["保有中", "你持有", "보유 중"],
-  "No transfers indexed yet.": [
-    "受け渡しの記録はまだありません。",
-    "暂无转移记录。",
-    "아직 전송 기록이 없습니다.",
-  ],
   All: ["全期間", "全部", "전체"],
   Today: ["今日", "今天", "오늘"],
   Selection: ["抽選方法", "抽取方式", "추첨 방식"],
@@ -410,8 +437,9 @@ const messages = {
       "티켓은 엔화로 책정되며 CoinGecko 환율로 Solana 토큰을 결제합니다. V2 풀에서 추첨할 때 코인이 발행됩니다.",
     ],
   "All coins drawn": ["抽選終了", "已抽完", "추첨 종료"],
-  "Continue this draw": ["抽選を続ける", "继续抽取", "추첨 계속"],
+  "Continue this draw": ["この抽選を続ける", "继续抽取", "추첨 계속"],
   "Retry the same draw": ["抽選を再開", "重试本次抽取", "추첨 재시도"],
+  "Check payment status": ["支払い状況を確認", "查看支付状态", "결제 상태 확인"],
   "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
   "Regular price": ["通常価格", "原价", "정가"],
   now: ["現在", "现价", "현재"],
@@ -497,10 +525,6 @@ const messages = {
   Program: ["プログラム", "程序", "프로그램"],
   Burned: ["焼却済み", "已销毁", "소각됨"],
   Minted: ["発行済み", "已铸造", "발행됨"],
-  "Minted to the pool": ["賞品プールに発行", "已铸造到奖池", "경품 풀에 발행"],
-  "Minted to {1}": ["{1} に発行", "已铸造到 {1}", "{1} 지갑에 발행"],
-  "Transferred to the pool": ["賞品プールに移転", "已转入奖池", "경품 풀로 전송"],
-  "Transferred to {1}": ["{1} に移転", "已转至 {1}", "{1} 지갑으로 전송"],
   Drawn: ["抽選済み", "已抽取", "추첨됨"],
   Transferred: ["移転済み", "已转移", "전송됨"],
   "Proof unavailable": ["証明を取得できません", "证明暂不可用", "증명 확인 불가"],
@@ -559,11 +583,6 @@ const messages = {
       "这是 Solana Devnet 上的虚构硬币演示。仅使用测试代币，不涉及实际支付或实物，代币无实际价值。",
       "Solana Devnet에서 가상의 코인을 사용하는 데모입니다. 테스트 토큰만 사용하며 실제 결제나 실물 코인, 금전적 가치는 없습니다.",
     ],
-  "Every transaction uses Solana Devnet test tokens": [
-    "すべての取引に Solana Devnet のテストトークンを使用します",
-    "所有交易均使用 Solana Devnet 测试代币",
-    "모든 거래는 Solana Devnet 테스트 토큰을 사용합니다",
-  ],
   "Illustrative photo of the fictional Owl coin": [
     "架空のコイン Owl の画像",
     "虚构 Owl 硬币的示意图",
@@ -580,6 +599,36 @@ const messages = {
   "Your pulls": ["抽選履歴", "我的抽取", "내 추첨"],
   "Your profile": ["プロフィール", "个人主页", "내 프로필"],
   "Sign in": ["ログイン", "登录", "로그인"],
+  "SIGN IN": ["ログイン", "登录", "로그인"],
+  "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
+  "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
+  "Couldn’t get a quote.": [
+    "見積もりを取得できませんでした",
+    "无法获取报价。",
+    "견적을 받을 수 없습니다.",
+  ],
+  "Payment didn’t go through.": [
+    "支払いを完了できませんでした",
+    "未能完成付款。",
+    "결제를 완료하지 못했습니다.",
+  ],
+  "Couldn’t complete the draw.": [
+    "ガチャを引けませんでした",
+    "未能完成抽取。",
+    "추첨을 완료하지 못했습니다.",
+  ],
+  "We couldn’t confirm the result. Check Profile.": [
+    "結果を確認できませんでした。マイページで確認してください",
+    "无法确认结果。请查看个人主页。",
+    "결과를 확인할 수 없습니다. 프로필을 확인하세요.",
+  ],
+  "We couldn’t confirm the payment. Check payment status.": [
+    "支払い結果を確認できませんでした。支払い状況を確認してください。",
+    "无法确认付款结果。请查看支付状态。",
+    "결제 결과를 확인할 수 없습니다. 결제 상태를 확인하세요.",
+  ],
+  "Try once more": ["もう一度", "重试", "다시 시도"],
+  "Try again.": ["もう一度お試しください。", "请重试。", "다시 시도해 주세요."],
   "Sign out": ["ログアウト", "退出", "로그아웃"],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",
@@ -731,6 +780,49 @@ const messages = {
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
+const activityMessages = {
+  "activity.event": ["Event", "種別", "事件", "이벤트"],
+  "activity.price": ["Price", "価格", "价格", "가격"],
+  "activity.from": ["From", "送り元", "转出方", "보낸 이"],
+  "activity.to": ["To", "宛先", "接收方", "받는 이"],
+  "activity.time": ["Time", "日時", "时间", "일시"],
+  "activity.mint": ["Mint", "発行", "铸造", "발행"],
+  "activity.transfer": ["Transfer", "移転", "转移", "이전"],
+  "activity.sale": ["Sale", "売却", "成交", "판매"],
+  "activity.listing": ["Listing", "出品", "挂单", "판매 등록"],
+  "activity.burn": ["Burn", "焼却", "销毁", "소각"],
+  "activity.pool": ["Pool", "プール", "奖池", "풀"],
+  "activity.you": ["You", "あなた", "您", "나"],
+  "activity.more": ["Show more", "もっと見る", "显示更多", "더 보기"],
+  "activity.newest": ["Newest first", "新しい順", "最新优先", "최신순"],
+  "activity.oldest": ["Oldest first", "古い順", "最早优先", "오래된 순"],
+  "activity.noMatches": [
+    "No matching activity",
+    "条件に一致する履歴がありません",
+    "没有符合条件的记录",
+    "조건에 맞는 기록이 없습니다",
+  ],
+  "activity.transaction": [
+    "Transaction (opens in a new tab)",
+    "取引を開く（新しいタブ）",
+    "查看交易（在新标签页中打开）",
+    "거래 열기 (새 탭)",
+  ],
+  "activity.empty": ["No activity yet", "まだ履歴はありません", "暂无记录", "아직 기록이 없습니다"],
+  "activity.loading": [
+    "Loading activity",
+    "履歴を読み込み中",
+    "正在加载记录",
+    "기록을 불러오는 중",
+  ],
+  "activity.error": [
+    "Activity unavailable",
+    "履歴を取得できません",
+    "无法获取记录",
+    "기록을 불러올 수 없습니다",
+  ],
+} satisfies Record<string, [string, string, string, string]>
+
 // Dynamic messages originate in the existing DOM views. Preserve the amount/address parameters verbatim.
 const templates = Object.entries(messages)
   .filter(([key]) => key.includes("{1}"))
@@ -749,9 +841,12 @@ const templates = Object.entries(messages)
   }))
 
 export function message(text: string, locale: Locale): string {
-  if (locale === "en") return text
   const key = text.trim()
-
+  if (Object.hasOwn(activityMessages, key)) {
+    const position = locale === "en" ? 0 : locale === "ja" ? 1 : locale === "zh-CN" ? 2 : 3
+    return text.replace(key, () => activityMessages[key as keyof typeof activityMessages][position])
+  }
+  if (locale === "en") return text
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2
   if (Object.hasOwn(messages, key))
     return text.replace(key, () => messages[key as keyof typeof messages][index])

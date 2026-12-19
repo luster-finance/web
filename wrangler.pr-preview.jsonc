@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "luster-web-pr-preview",
+  "main": "scripts/pr-preview/worker.ts",
+  "account_id": "7046457855b37423c07b1b0c6014fe33",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": true,
+  "assets": {
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/api/*",
+      "/__pr-preview",
+      "/metadata/*",
+      "/front/*",
+      "/back/*",
+      "/coin-media/*",
+      "/coin-catalog/*",
+    ],
+  },
+  "previews": {
+    "version_metadata": { "binding": "PREVIEW_VERSION" },
+  },
+}

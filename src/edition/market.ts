@@ -49,10 +49,11 @@ import { Buffer } from "buffer"
 
 import { decodeAsset } from "../../worker/v3/decode.ts"
 import { clusters } from "../catalog.ts"
-import { percent, poolOdds, type PoolOdds } from "../gacha/prizes.ts"
+import { percent, poolOdds, prizeOf, type PoolOdds } from "../gacha/prizes.ts"
 import { recordedDraw } from "../gacha/recorded-draw.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { ensureIntent, fromHex } from "../nft.ts"
+import { showOperationFailure } from "../operation-notice"
 import { onSession, session, signIn, signTransaction } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import {
@@ -60,13 +61,19 @@ import {
   events,
   inventory,
   refresh as refreshIndex,
-  readAfterRun,
+  indexPoll,
+  invalidateIndex,
+  latestPool,
+  latestPulls,
 } from "../v3/api.ts"
+import type { Events } from "../v3/types.ts"
 import { loading, txLink } from "../v3/view.ts"
+import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
-import { feeReserve, openDeposit, walletBalance, readBalance } from "./deposit"
-import { pullItem, resultCard } from "./machine.ts"
+import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
+import { pullItem, resultCard, type RecentDraw } from "./machine.ts"
+import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -101,7 +108,14 @@ const fill = (node: Element | null | undefined, text: string) => {
   node.classList.remove("sk")
 }
 
-export default async function market() {
+const activeDraws = new Map<string, Promise<void>>()
+
+const settlements = ({ items }: Events): RecentDraw[] =>
+  items
+    .filter(({ kind, ok, serials }) => kind === "settle" && ok && serials.length === 1)
+    .map(({ signature, serials, blockTime }) => ({ signature, serial: serials[0], blockTime }))
+
+export default async function market(signal: AbortSignal) {
   const machine = slot("m-action"),
     evBox = slot("m-ev"),
     leftBox = slot("m-left"),
@@ -110,21 +124,28 @@ export default async function market() {
   let fromCoin = false
   let drawAfterLogin = false
   try {
-    const stamp = Number(sessionStorage.getItem("luster-open-free"))
+    const pending = JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null") as {
+      at: number
+      source: string
+      target: string
+    } | null
     sessionStorage.removeItem("luster-open-free")
-    const elapsed = Date.now() - stamp
+    const elapsed = pending ? Date.now() - pending.at : -1
     fromCoin =
-      stamp > 0 &&
+      pending?.target === location.href &&
       elapsed >= 0 &&
       elapsed < 30000 &&
-      /^(?:\/market|\/coins\/\d+)\/?$/.test(new URL(document.referrer).pathname) &&
-      new URL(document.referrer).origin === location.origin
+      /^(?:\/market|\/coins\/\d+)\/?$/.test(pending.source)
   } catch {}
 
-  document.addEventListener("luster-display", () => {
-    paint()
-    render()
-  })
+  document.addEventListener(
+    "luster-display",
+    () => {
+      paint()
+      render()
+    },
+    { signal },
+  )
   let snapshot: Inventory | null = null,
     odds: PoolOdds | null = null,
     store: DrawStore | null = null,
@@ -134,43 +155,85 @@ export default async function market() {
     phase = "idle",
     wallet: string | null = null,
     started = false,
-    resultSheet: Sheet | null = null,
+    reveal: PackReveal | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
+  let reviewContinuation: (() => void) | null = null
+  let reviewSheet: ReturnType<typeof openSheet> | undefined
   const recentLoad = loads()
   // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
   // payment still confirming never runs beside a second controller writing the same saved request.
   const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
   const mine = h("div", { id: "mine" })
   let payMounted = false
-  const live = () => (snapshot?.index.pool ? new Set(snapshot.index.pool.availableSerials) : null)
-  const showCoin = (serial: number) =>
-    openCoin(serial, () => {
-      machine.scrollIntoView({ block: "center" })
-      machine.querySelector("button")?.focus({ preventScroll: true })
-    })
+  let coinSheet: Sheet | null = null
+  let paySheet: Sheet | undefined
+  let disposePaid: (() => void) | undefined
+  // The last answer fills the page until the new one arrives. A draw records `snapshot`, never this.
+  let known = latestPool() ?? null
+  const live = () => {
+    const pool = (snapshot ?? known)?.index.pool
+    return pool ? new Set(pool.availableSerials) : null
+  }
+  const showCoin = (serial: number) => {
+    coinSheet = openCoin(
+      serial,
+      () => {
+        machine.scrollIntoView({ block: "center" })
+        machine.querySelector("button")?.focus({ preventScroll: true })
+      },
+      undefined,
+      signal,
+    )
+  }
 
-  const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin))
-  const paintGrid = bindCoinGrid()
+  const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
+  const paintGrid = bindCoinGrid(false, signal)
   const drawBar = slot("draw-bar")
   const stickyButton = drawBar.querySelector("button")!
-  stickyButton.onclick = () => machine.querySelector("button")?.click()
-  const observer = new IntersectionObserver(([entry]) => {
+  stickyButton.onclick = (event) => {
+    const button = machine.querySelector("button")
+    if (button?.onclick === openDeposit) openDeposit(event)
+    else button?.click()
+  }
+  const observer = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1)! // A busy page can deliver several frames at once. The last one is current.
     drawBar.hidden = entry.isIntersecting || entry.boundingClientRect.bottom >= 0
   })
   observer.observe(machine)
+  signal.addEventListener(
+    "abort",
+    () => {
+      observer.disconnect()
+      disposePaid?.()
+      coinSheet?.close()
+      paySheet?.close()
+      reveal?.close()
+      if (import.meta.env.MODE === "design-review") reviewSheet?.close()
+    },
+    { once: true },
+  )
   const drawAction = () => machine.querySelector("button")?.click()
-  document.addEventListener("luster-balance", render)
+  const requestDraw = () => void run(true)
+  document.addEventListener("luster-balance", render, { signal })
   const params = new URLSearchParams(location.search)
   const linked = Number(params.get("coin"))
   if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
   // No control opens the token ticket any more; the retired /pay address and the Devnet payment test still do.
   else if (params.has("pay")) void openPay()
 
+  if (known) {
+    odds = known.index.pool ? poolOdds(known.index.pool.availableSerials) : null
+    paint()
+  }
+  const recent = latestPulls()
+  if (recent) pulls.show(settlements(recent).slice(0, 8))
+  const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
   // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
   const early = onSession(() => {
     if (!started) render()
   })
+  signal.addEventListener("abort", early, { once: true })
   let loaded:
     | Promise<
         [
@@ -198,8 +261,18 @@ export default async function market() {
       resolve()
       queueMicrotask(stop)
     })
+    signal.addEventListener(
+      "abort",
+      () => {
+        stop()
+        resolve()
+      },
+      { once: true },
+    )
   })
+  if (signal.aborted) return
   const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] = await libraries()
+  if (signal.aborted) return
   const {
     assetAddress,
     nextSettlement,
@@ -248,15 +321,19 @@ export default async function market() {
   }
 
   async function loadIndex() {
-    if (!fresh.isConnected) return
+    if (signal.aborted || !fresh.isConnected) return
     void loadRecent()
     try {
-      snapshot = await inventory({ limit: 1 })
-      readAfterRun(snapshot.index, loadIndex)
+      const data = await inventory({ limit: 1 })
+      if (signal.aborted) return
+      snapshot = data
+      schedule(snapshot.index)
       fresh.replaceChildren()
       odds = snapshot.index.pool ? poolOdds(snapshot.index.pool.availableSerials) : null
     } catch {
+      if (signal.aborted) return
       snapshot = null
+      known = null
       odds = null
       fresh.replaceChildren(
         h("span", {}, "Pool unavailable "),
@@ -277,17 +354,16 @@ export default async function market() {
   async function loadRecent() {
     const current = recentLoad()
     try {
-      const draws = []
+      const draws: RecentDraw[] = []
       for (let page = 1, pages = 1; page <= Math.min(pages, 3) && draws.length < 8; page++) {
         const batch = await events({ page, limit: 50 })
+        if (signal.aborted || !current()) return
         pages = batch.pages
-        for (const e of batch.items)
-          if (e.kind === "settle" && e.ok && e.serials.length === 1)
-            draws.push({ signature: e.signature, serial: e.serials[0], blockTime: e.blockTime })
+        draws.push(...settlements(batch))
       }
       if (current()) pulls.show(draws.slice(0, 8))
     } catch {
-      if (current()) pulls.note("Recent pulls unavailable.")
+      if (!signal.aborted && current()) pulls.note("Recent pulls unavailable.")
     }
   }
 
@@ -296,7 +372,7 @@ export default async function market() {
     return slot("m-price").querySelector("s")?.textContent ?? "—"
   }
   async function openPay() {
-    openSheet("Pay with a token", [
+    paySheet = openSheet("Pay with a token", [
       h("h2", {}, `Pay ${ticketAmount()} with any token`),
       h(
         "p",
@@ -310,8 +386,9 @@ export default async function market() {
     payMounted = true
     try {
       const m = await import("../live-paid.ts")
-      m.mountLivePaid("devnet", { machine: paid, mine })
+      if (!signal.aborted) disposePaid = m.mountLivePaid("devnet", { machine: paid, mine })
     } catch (error) {
+      if (signal.aborted) return
       console.error(error)
       payMounted = false
       setText(paid, "The ticket could not load. Close this and try again.")
@@ -321,47 +398,44 @@ export default async function market() {
   // Always one button and one status block of fixed minimum height, whatever the session says. The pack and the
   // panel keep their size in every state: progress shows only inside the button.
   function render() {
+    if (signal.aborted) return
     const s = session()
     const balance = walletBalance()
     const cta = (label: Parameters<typeof h>[2], props: Record<string, unknown> = {}) =>
       h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
     const lines: (Node | string)[] = []
     let button
-    if (!s.ready) button = cta("Draw now", { disabled: true })
+    // Until the session is known the button looks settled but starts nothing, as on the server-rendered page.
+    if (!s.ready) button = cta("Draw now", { ariaDisabled: "true" })
     else if (!s.authenticated) {
       // Signed out, the draw opens Privy, and the draw continues by itself once a wallet is ready.
       button = cta("Draw now", {
         onclick: () =>
-          signIn(() => {
+          void signIn(() => {
             drawAfterLogin = true
-            render()
-          }).catch((error: unknown) => {
-            notice = {
-              tone: "error",
-              text: error instanceof Error ? error.message : "Sign-in failed",
-            }
             render()
           }),
       })
-      lines.push(
-        s.error
-          ? h("p", { className: "notice error", role: "alert" }, "Sign-in failed: " + s.error)
-          : "",
-      )
     } else if (!s.wallet || !started) button = cta("Draw now", { disabled: true })
     else {
+      const continuation = import.meta.env.MODE === "design-review" ? reviewContinuation : null
       const left = odds?.left ?? null
       const short =
-        balance != null && balance < feeReserve && (!store?.intent || store.intent.requestFailed)
-      const label = store?.intent?.verified
-        ? "Check the index again"
-        : store?.intent?.requestSig && !store.intent.requestFailed
-          ? "Continue this draw"
-          : store?.intent
-            ? "Retry the same draw"
-            : "Draw now"
+        !continuation &&
+        balance != null &&
+        balance < feeReserve &&
+        (!store?.intent || store.intent.requestFailed)
+      const label = continuation
+        ? "Continue this draw"
+        : store?.intent?.verified
+          ? "Check the index again"
+          : store?.intent?.requestSig && !store.intent.requestFailed
+            ? "Continue this draw"
+            : store?.intent
+              ? "Retry the same draw"
+              : "Draw now"
       button =
-        left === 0 && !store?.intent
+        left === 0 && !store?.intent && !continuation
           ? cta("All coins drawn", { disabled: true })
           : short
             ? cta("Draw now", { onclick: openDeposit })
@@ -373,7 +447,7 @@ export default async function market() {
                 {
                   className: "btn btn-primary btn-draw" + (busy ? " loading" : ""),
                   disabled: !!busy,
-                  onclick: run,
+                  onclick: continuation ?? requestDraw,
                 },
               )
       if (busy) lines.push(h("p", { className: "sr-only", role: "status" }, busy))
@@ -392,7 +466,9 @@ export default async function market() {
       )
     if (store?.intent?.requestSig)
       lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
+    if (reveal?.playing) button.disabled = true
     stickyButton.disabled = button.disabled
+    stickyButton.ariaDisabled = button.ariaDisabled
     stickyButton.replaceChildren(...[...button.childNodes].map((node) => node.cloneNode(true)))
     // A balance or inventory read can finish between pointer-down and pointer-up.
     const current = machine.firstElementChild
@@ -412,7 +488,7 @@ export default async function market() {
     ) {
       fromCoin = false
       drawAfterLogin = false
-      if (!store?.intent)
+      if (!store?.intent && !(import.meta.env.MODE === "design-review" && reviewContinuation))
         queueMicrotask(() => {
           if (session().wallet?.address === s.wallet?.address && !busy) drawAction()
         })
@@ -423,9 +499,15 @@ export default async function market() {
     const address = s.wallet?.address ?? null
     if (address === wallet) return render()
     wallet = address
+    if (import.meta.env.MODE === "design-review") {
+      reviewContinuation = null
+      reviewSheet?.close()
+      reviewSheet = undefined
+    }
     // A finished reveal belongs to the wallet that drew it.
     shown = null
-    resultSheet?.close()
+    reveal?.close()
+    reveal = null
     if (!busy) {
       phase = "idle"
       notice = null
@@ -441,6 +523,7 @@ export default async function market() {
     const last = store.draws[0]
     if (!store.intent && last?.ownerOk && last.replayOk) phase = "done"
     render()
+    void readBalance(address).catch(() => {})
     if (store.intent?.requestSig && !store.intent.requestFailed && !busy) void run() // a reload in the middle of a draw continues it
   }
 
@@ -448,18 +531,25 @@ export default async function market() {
     instructions: TransactionInstruction[],
     payer: PublicKey,
     label: string,
+    assertActive: () => void,
     beforeBroadcast?: (sig: string, expiry: number) => void,
+    onSubmitted?: () => void,
   ) {
+    assertActive()
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed")
+    assertActive()
     const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
       ...instructions,
     )
     busy = "Confirm in your wallet…"
     render()
+    // Queue settlement and replacement of an expired reservation can both need the wallet UI.
+    const restoreOpening = reveal?.playing ? reveal.suspend() : undefined
     const signedBytes = await signTransaction(
       tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
       payer.toBase58(),
-    )
+    ).finally(restoreOpening)
+    assertActive()
     const signed = Transaction.from(signedBytes)
     if (
       !signed.signature ||
@@ -474,7 +564,11 @@ export default async function market() {
     busy = label
     render()
     try {
-      await connection.sendRawTransaction(signedBytes, { preflightCommitment: "confirmed" })
+      const submission = connection.sendRawTransaction(signedBytes, {
+        preflightCommitment: "confirmed",
+      })
+      onSubmitted?.()
+      await submission
     } catch (error) {
       if (error instanceof SendTransactionError) {
         const logs = await error.getLogs(connection).catch(() => error.logs)
@@ -486,6 +580,7 @@ export default async function market() {
     }
     if (beforeBroadcast) return { sig, lastValidBlockHeight }
     for (let delay = 1000; ; delay = Math.min(delay * 1.5, 4000)) {
+      assertActive()
       const {
         value: [seen],
       } = await connection.getSignatureStatuses([sig])
@@ -502,18 +597,45 @@ export default async function market() {
     }
   }
 
-  async function run() {
-    if (busy) return
+  async function run(requested = false) {
+    if (busy || reveal?.playing || signal.aborted) return
     if (import.meta.env.MODE === "design-review") return reviewRun()
     notice = null
     const s = session()
-    if (!s.wallet || !key || !store) return
+    const scope = walletScope()
+    if (!scope || !s.wallet || !key || !store) return
+    const record = { key, store }
+    const here = () => !signal.aborted && walletScope() === scope
+    const assertActive = () => {
+      if (!here()) throw new DOMException("Draw page or wallet changed.", "AbortError")
+    }
     busy = "Loading…"
     render()
+    const prior = activeDraws.get(key)
+    if (prior) {
+      await prior
+      busy = null
+      if (!here()) return
+      store = recall(record.key) ?? { draws: [] }
+      if (store.intent) void run()
+      else {
+        phase = store.draws.length ? "done" : "idle"
+        render()
+      }
+      return
+    }
+    const completion = Promise.withResolvers<void>()
+    activeDraws.set(key, completion.promise)
     const buyer = new PublicKey(s.wallet.address)
     // This run keeps writing to the record of the wallet it started with, even if the session changes meanwhile:
     // a sign-out must not erase the request ID of a draw that is already on chain.
-    const record = { key, store }
+    const outcome = Promise.withResolvers<PackResult | null>()
+    let presented = false
+    const submitted = (id: string) => {
+      if (presented || !here() || !machine.isConnected) return
+      presented = true
+      beginOpening(id, outcome.promise)
+    }
     // When the same wallet is active again (it may have signed out and back in), the page shows this run's record.
     const keep = () => {
       if (key === record.key) store = record.store
@@ -527,6 +649,7 @@ export default async function market() {
     try {
       if ((await connection.getGenesisHash()) !== config.genesisHash)
         throw new Error("The RPC is not Solana Devnet.")
+      assertActive()
       const fresh = !record.store.intent
       const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
         crypto.getRandomValues(bytes),
@@ -544,6 +667,7 @@ export default async function market() {
       intent.receipt = receipt.toBase58()
 
       // 1. Request (skipped when the receipt already exists: a retry never requests twice).
+      if (intent.requestSig && !intent.requestFailed) submitted(receipt.toBase58())
       let existing = await readReceipt(connection, receipt)
       const clearAttempt = () => {
         delete intent.requestSig
@@ -553,7 +677,9 @@ export default async function market() {
       }
       // Only an explicit retry may replace a definitively failed transaction.
       if (!existing && intent.requestFailed) clearAttempt()
+      if (existing) submitted(receipt.toBase58())
       for (let poll = 0; !existing; poll++) {
+        assertActive()
         if (poll >= 120)
           throw new Error("The reservation is still unconfirmed. Continue this draw later.")
         if (!intent.requestSig) {
@@ -572,6 +698,7 @@ export default async function market() {
             await requestInstructions(connection, buyer, requestId),
             buyer,
             "Sealing your draw in the queue…",
+            assertActive,
             (sig, expiry) => {
               intent.requestSig = sig
               intent.requestExpiry = expiry
@@ -581,6 +708,7 @@ export default async function market() {
                 throw new Error("Could not save the signed request. Nothing was sent.")
               }
             },
+            () => submitted(receipt.toBase58()),
           )
         } else {
           const sig = intent.requestSig
@@ -621,12 +749,14 @@ export default async function market() {
         existing = await readReceipt(connection, receipt)
         if (!existing) {
           await new Promise((resolve) => setTimeout(resolve, 2500))
+          assertActive()
           existing = await readReceipt(connection, receipt)
         }
       }
 
       // 2–3. Wait for ORAO, then settle the queue head until this receipt has a serial.
       for (let rounds = 0; !existing || existing.serial <= 0; rounds++) {
+        assertActive()
         if (rounds > 120)
           throw new Error(
             "Randomness is taking longer than usual. Your request is saved; press Continue later.",
@@ -644,6 +774,7 @@ export default async function market() {
             ours
               ? "Transferring your coin from the pool…"
               : "Settling an earlier draw in the queue first…",
+            assertActive,
           )
           intent.settleSigs = [
             ...(intent.settleSigs ?? []),
@@ -651,6 +782,7 @@ export default async function market() {
           ]
           keep()
         } else await new Promise((r) => setTimeout(r, 2500))
+        assertActive()
         existing = await readReceipt(connection, receipt)
       }
 
@@ -674,7 +806,6 @@ export default async function market() {
       const settle = intent.settleSigs?.find((x) => x.ours)?.sig ?? null
       intent.serial = serial
       keep()
-      const here = () => key === record.key
 
       const verified = {
         serial,
@@ -702,11 +833,13 @@ export default async function market() {
       keep()
       if (here()) {
         phase = "done"
-        renderResult(verified, { pending: true })
+        submitted(verified.receipt)
+        outcome.resolve(confirmedResult(verified, { pending: true }))
       }
       // Ownership and ORAO prove the result now. The index only enriches its proof.
       // The pool count is read again first, so the proof never pairs the transfer with a stale count.
-      void indexedTransfer(serial, buyer.toBase58()).then(async (indexed) => {
+      invalidateIndex()
+      void indexedTransfer(serial, buyer.toBase58(), here).then(async (indexed) => {
         await loadIndex()
         if (indexed) {
           const latest = recall(record.key)
@@ -718,16 +851,27 @@ export default async function market() {
             } catch {}
             saved.indexedSlot = indexed.slot
           }
-          if (here() && shown?.v.receipt === verified.receipt) renderResult(verified, indexed)
+          if (here() && shown?.v.receipt === verified.receipt) {
+            shown.indexed = indexed
+            reveal?.refresh()
+          }
         }
       })
     } catch (error) {
-      console.error(error)
+      if (error instanceof DOMException && error.name === "AbortError") return
       const kind = classify(error)
+      const uncertain =
+        !!record.store.intent?.requestSig &&
+        kind !== "expired" &&
+        kind !== "soldOut" &&
+        !record.store.intent.requestFailed &&
+        !(error && typeof error === "object" && "preflightFailed" in error && error.preflightFailed)
       notice = {
         tone: kind === "rejected" ? "" : "error",
         text:
-          (kind && MESSAGES[kind]) ??
+          (uncertain
+            ? "Your request is saved. Continue this draw to check the result."
+            : kind && MESSAGES[kind]) ??
           "The draw could not finish: " +
             (error instanceof Error ? error.message : String(error)) +
             ". Press the button to resume the same draw.",
@@ -753,88 +897,94 @@ export default async function market() {
         delete record.store.intent
         keep()
       }
+      if (here() && requested && kind !== "rejected" && kind !== "alreadyRequested") {
+        const retry =
+          !uncertain && kind !== "noFunds" && kind !== "soldOut"
+            ? () => {
+                if (here()) void run(true)
+              }
+            : undefined
+        showOperationFailure(uncertain ? "unconfirmed" : "draw", retry)
+      }
       phase = record.store?.intent?.requestSig ? "waiting" : "idle"
     } finally {
+      outcome.resolve(null)
       busy = null
+      activeDraws.delete(record.key)
+      completion.resolve()
+      const address = buyer.toBase58()
+      if (walletScope() === scope) invalidateBalance(address)
+      render()
       try {
-        await readBalance(buyer.toBase58())
+        if (here()) await readBalance(address)
       } catch {}
       render()
     }
   }
 
   // Asks for one index run, then looks for this asset's transfer to the buyer in its indexed history.
-  async function indexedTransfer(serial: number, buyer: string) {
+  async function indexedTransfer(serial: number, buyer: string, active: () => boolean) {
     await refreshIndex({ force: true }).catch(() => {})
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const data = await assetBySerial(serial).catch(() => null)
+    for (let attempt = 0; attempt < 20 && active(); attempt++) {
+      const data = await assetBySerial(serial, false).catch(() => null)
       const hit = data?.history?.find((h) => h.kind === "transfer" && h.to === buyer)
       if (hit && data?.asset?.owner === buyer)
         return { slot: hit.slot, from: hit.from, to: hit.to, signature: hit.signature }
-      if (session().wallet?.address !== buyer) break
+      if (!active()) break
       await new Promise((resolve) => setTimeout(resolve, 3000))
     }
     return null
   }
 
-  // The result opens once per draw as a sheet. Later calls (the index check) update it only while it is open.
-  function openResult() {
-    if (!shown) return
-    const card = resultCard(shown.v, shown.indexed, snapshot?.counts.inEscrow ?? null, () => {
-      resultSheet?.close()
-      render()
-      drawAction()
-    })
-    if (resultSheet?.isOpen && resultSheet.body.querySelector(".result-card")) {
-      const proof = card.querySelector<HTMLDetailsElement>("details.proof")
-      if (proof && resultSheet.body.querySelector("details.proof[open]")) proof.open = true
-      resultSheet.body.replaceChildren(card)
-    } else {
-      resultSheet?.close()
-      resultSheet = openSheet("Your coin", card)
+  function beginOpening(id: string, result: Promise<PackResult | null>) {
+    const owner = walletScope()
+    const page = location.href
+    const isCurrent = () =>
+      !signal.aborted &&
+      machine.isConnected &&
+      reveal === opening &&
+      walletScope() === owner &&
+      location.href.split("#")[0] === page.split("#")[0]
+    const focusDraw = () => {
+      if (!isCurrent()) return
+      const button = machine.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      if (button?.getClientRects().length) button.focus({ preventScroll: true })
     }
+    reveal?.close()
+    const opening = presentPackReveal(
+      { id, result },
+      {
+        isCurrent,
+        onOpeningDone: (failed) => {
+          if (started && isCurrent()) render()
+          if (failed)
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body) focusDraw()
+            })
+        },
+        onResultClose: focusDraw,
+      },
+    )
+    reveal = opening
+    if (started) render()
   }
-  function renderResult(v: DrawResult, indexed: Parameters<typeof resultCard>[1]) {
-    const first = shown?.v.receipt !== v.receipt
-    shown = { v, indexed }
-    if (!first) {
-      if (resultSheet?.isOpen && !resultSheet.body.querySelector("video")) openResult()
-      return
+
+  function confirmedResult(
+    v: DrawResult,
+    indexed: Parameters<typeof resultCard>[1],
+    dismiss = () => reveal?.close(),
+  ): PackResult {
+    const confirmed = { v, indexed }
+    shown = confirmed
+    return {
+      tier: prizeOf(v.serial).tier,
+      renderCard: () =>
+        resultCard(confirmed.v, confirmed.indexed, snapshot?.counts.inEscrow ?? null, () => {
+          dismiss()
+          render()
+          drawAction()
+        }),
     }
-    resultSheet?.close()
-    resultSheet = null
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      openResult()
-      return
-    }
-    const video = h("video", {
-      className: "opening-video",
-      muted: true,
-      playsInline: true,
-      defaultMuted: true,
-      preload: "auto",
-      src: matchMedia("(max-width: 767px)").matches
-        ? "/gacha/opening-9x16.mp4"
-        : "/gacha/opening-4x5.mp4",
-    })
-    const sheet = openSheet("Open your pack", [
-      video,
-      h(
-        "button",
-        { type: "button", className: "btn btn-secondary", onclick: () => finish() },
-        "Show result",
-      ),
-    ])
-    resultSheet = sheet
-    const finish = () => {
-      if (sheet.isOpen && shown?.v.receipt === v.receipt) openResult()
-    }
-    video.onended = finish
-    video.onerror = finish
-    void video.play().catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === "NotAllowedError") video.controls = true
-      else finish()
-    })
   }
 
   if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
@@ -861,10 +1011,13 @@ export default async function market() {
         ),
       ),
     )
-    if (beat === "reveal") renderResult(recordedDraw, recordedDraw.indexed)
+    if (beat === "reveal")
+      beginOpening(
+        recordedDraw.receipt,
+        Promise.resolve(confirmedResult(recordedDraw, recordedDraw.indexed)),
+      )
     return
   }
-  // The design-review build walks approval and the queue with the same button states as a real draw.
   async function reviewRun(sealed = false) {
     if (import.meta.env.MODE !== "design-review") return
     const { reviewDraw } = await import("../../scripts/design-review/machine")
@@ -874,36 +1027,92 @@ export default async function market() {
         busy = text
         render()
       },
-      () => reviewResult(true),
+      async () => {
+        if (signal.aborted) return
+        if (params.get("review") === "draw-error") {
+          busy = null
+          render()
+          showOperationFailure("draw", () => void reviewRun())
+          return
+        }
+        await reviewResult(true)
+      },
     )
   }
-  async function reviewResult(opening: boolean) {
+
+  async function reviewResult(opening = true) {
     if (import.meta.env.MODE !== "design-review") return
-    const { sample } = await import("../../scripts/design-review/data")
-    if (store && key && !store.draws.some((entry) => entry.receipt === sample.receipt)) {
-      store.draws.unshift({ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot })
-      localStorage.setItem(key, JSON.stringify(store))
-    }
-    phase = "done"
-    notice = null
-    shown = null
-    if (opening) renderResult(sample, sample.indexed)
+    const owner = wallet
+    const { previewDraw } = await import("../../scripts/design-review/pack")
+    if (signal.aborted || owner !== wallet || !machine.isConnected) return
+    const preview = previewDraw(params)
+    const resume = preview.resume
+    let directSheet: ReturnType<typeof openSheet> | undefined
+    const result = preview.result.then((winner) => {
+      if (signal.aborted || owner !== wallet) return null
+      busy = null
+      if (!winner) {
+        if (resume) {
+          reviewContinuation = () => {
+            if (busy || reveal?.playing) return
+            reviewContinuation = null
+            notice = null
+            beginOpening(
+              preview.id,
+              resume().then((winner) => {
+                phase = "done"
+                return confirmedResult(winner, winner.indexed)
+              }),
+            )
+          }
+        }
+        notice = {
+          tone: "error",
+          text: resume
+            ? "Your request is saved. Continue this draw to check the result."
+            : "The draw could not finish.",
+        }
+      } else {
+        notice = null
+        phase = "done"
+        if (
+          preview.legacy &&
+          store &&
+          key &&
+          !store.draws.some((entry) => entry.receipt === winner.receipt)
+        ) {
+          store.draws.unshift({ ...winner, at: Date.now(), indexedSlot: winner.indexed.slot })
+          localStorage.setItem(key, JSON.stringify(store))
+        }
+      }
+      render()
+      return winner
+        ? confirmedResult(winner, winner.indexed, opening ? undefined : () => directSheet?.close())
+        : null
+    })
+    if (opening) beginOpening(preview.id, result)
     else {
-      shown = { v: sample, indexed: sample.indexed }
-      openResult()
+      const confirmed = await result
+      if (confirmed && !signal.aborted && machine.isConnected && owner === wallet) {
+        reviewSheet?.close()
+        directSheet = reviewSheet = openSheet("Your coin", confirmed.renderCard(), () => {
+          if (!signal.aborted && owner === wallet)
+            machine.querySelector("button")?.focus({ preventScroll: true })
+        })
+      }
     }
-    render()
   }
   started = true
   early()
-  onSession(onWallet)
+  const off = onSession(onWallet)
+  signal.addEventListener("abort", off, { once: true })
   render()
   if (import.meta.env.MODE === "design-review") {
     const { startReview } = await import("../../scripts/design-review/machine")
     if (wallet) await readBalance(wallet)
     startReview({
       draw: (sealed) => void reviewRun(sealed),
-      open: () => reviewResult(true),
+      open: reviewResult,
       result: () => void reviewResult(false),
     })
   }

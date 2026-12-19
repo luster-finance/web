@@ -1,0 +1,1193 @@
+{
+  "githubRunBefore": "https://github.com/luster-finance/web/actions/runs/49384229418/job/151991015805",
+  "beforeHead": "aa4e651a32e5711ce56a60ba63ffbe30fdfa2f97",
+  "fixedWorker": {
+    "id": "02e595f1-b65a-4f16-9420-bca551de015f",
+    "tag": "8d02ef5a08d67fc3288efabe782394377f446459",
+    "bindings": [
+      {
+        "name": "ASSETS",
+        "type": "assets"
+      }
+    ]
+  },
+  "linux": {
+    "platform": "Ubuntu 26.04.1, x86_64 translated in Docker Desktop on macOS ARM64",
+    "node": "24.22.3",
+    "bun": "1.4.4",
+    "playwright": "1.65.2",
+    "chrome": "159.0.8154.58",
+    "webkit": "27.2 (2388)",
+    "beforeOriginalChromium": [
+      {
+        "title": "opens a modal, traps focus, and locks the document scroll",
+        "project": "desktop-chromium",
+        "status": "failed",
+        "log": [
+          {
+            "now": 711.2999999999884,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 2994.5,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 3067.699999999997,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 3288.0999999999913,
+            "name": "Tab",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 3353,
+            "name": "Tab",
+            "focus": "pill ghost sound"
+          },
+          {
+            "now": 3387.5999999999913,
+            "name": "Tab",
+            "focus": "pill ghost open"
+          },
+          {
+            "now": 3437.899999999994,
+            "name": "viewport",
+            "bounds": {
+              "x": 0,
+              "y": 0,
+              "width": 1425,
+              "height": 900,
+              "top": 0,
+              "right": 1425,
+              "bottom": 900,
+              "left": 0
+            },
+            "innerWidth": 1440,
+            "innerHeight": 900,
+            "clientWidth": 1440,
+            "clientHeight": 900,
+            "visual": [1440, 900],
+            "scroll": [0, 0, 7575],
+            "hitLast": [null, null],
+            "modal": true,
+            "focus": "pill ghost sound",
+            "sheet": "fixed",
+            "inset": "0px",
+            "width": "1425px",
+            "height": "900px",
+            "overflow": "hidden",
+            "gutter": "stable",
+            "frame": "complete",
+            "styleReady": "1.6078",
+            "phase": "enter"
+          },
+          {
+            "now": 3724.199999999997,
+            "name": "phase",
+            "state": "true|idle|true",
+            "focus": "pill ghost sound"
+          }
+        ]
+      }
+    ],
+    "beforeOriginalWebKit": [
+      {
+        "title": "Skip shows neutral waiting while both Rare art URLs are delayed 700ms",
+        "project": "mobile-webkit",
+        "status": "failed",
+        "log": [
+          {
+            "now": 362,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 6803,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 7165,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 7804,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 7808,
+            "name": "decodeStart",
+            "src": "http://127.0.0.1:5180/inventory/v3/images/laureate.webp"
+          },
+          {
+            "now": 7808,
+            "name": "setTimeout",
+            "ms": 4000
+          },
+          {
+            "now": 8551,
+            "name": "decodeReady",
+            "width": 600
+          },
+          {
+            "now": 11063,
+            "name": "phase",
+            "state": "true|idle|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 12170,
+            "name": "timer",
+            "ms": 4000
+          },
+          {
+            "now": 12634,
+            "name": "click",
+            "control": "Skip"
+          },
+          {
+            "now": 12635,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 12638,
+            "name": "setTimeout",
+            "ms": 350
+          },
+          {
+            "now": 12638,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 13725,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 13821,
+            "name": "phase",
+            "state": "false|handoff|true",
+            "focus": "sheet"
+          }
+        ]
+      },
+      {
+        "title": "Escape shows neutral waiting while both Rare art URLs are delayed 700ms",
+        "project": "mobile-webkit",
+        "status": "failed",
+        "log": [
+          {
+            "now": 220,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 5382,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 5465,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 6395,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 6438,
+            "name": "decodeStart",
+            "src": "http://127.0.0.1:5180/inventory/v3/images/laureate.webp"
+          },
+          {
+            "now": 6438,
+            "name": "setTimeout",
+            "ms": 4000
+          },
+          {
+            "now": 6461,
+            "name": "Escape",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 6478,
+            "name": "setTimeout",
+            "ms": 350
+          },
+          {
+            "now": 6478,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 7594,
+            "name": "timer",
+            "ms": 350
+          },
+          {
+            "now": 7598,
+            "name": "phase",
+            "state": "true|wait|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 8567,
+            "name": "decodeReady",
+            "width": 600
+          }
+        ]
+      },
+      {
+        "title": "Escape shows neutral waiting while both Rare art URLs are delayed 3000ms",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "log": [
+          {
+            "now": 210,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 4677,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 4784,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 5678,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 5685,
+            "name": "decodeStart",
+            "src": "http://127.0.0.1:5180/inventory/v3/images/laureate.webp"
+          },
+          {
+            "now": 5688,
+            "name": "setTimeout",
+            "ms": 4000
+          },
+          {
+            "now": 5729,
+            "name": "Escape",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 5734,
+            "name": "setTimeout",
+            "ms": 350
+          },
+          {
+            "now": 5734,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 6086,
+            "name": "timer",
+            "ms": 350
+          },
+          {
+            "now": 6087,
+            "name": "phase",
+            "state": "true|wait|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 8752,
+            "name": "decodeReady",
+            "width": 600
+          },
+          {
+            "now": 8943,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 9120,
+            "name": "phase",
+            "state": "false|handoff|true",
+            "focus": "sheet"
+          },
+          {
+            "now": 9722,
+            "name": "timer",
+            "ms": 4000
+          },
+          {
+            "now": 9835,
+            "name": "phase",
+            "state": "||",
+            "focus": ""
+          },
+          {
+            "now": 10976,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 11976,
+            "name": "timer",
+            "ms": 1000
+          }
+        ]
+      },
+      {
+        "title": "Escape shows neutral waiting while both Rare art URLs are delayed 6000ms",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "log": [
+          {
+            "now": 212,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 5509,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 5899,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 6514,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 6536,
+            "name": "decodeStart",
+            "src": "http://127.0.0.1:5180/inventory/v3/images/laureate.webp"
+          },
+          {
+            "now": 6537,
+            "name": "setTimeout",
+            "ms": 4000
+          },
+          {
+            "now": 6635,
+            "name": "Escape",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 6682,
+            "name": "setTimeout",
+            "ms": 350
+          },
+          {
+            "now": 6682,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 7034,
+            "name": "timer",
+            "ms": 350
+          },
+          {
+            "now": 7036,
+            "name": "phase",
+            "state": "true|wait|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 11051,
+            "name": "timer",
+            "ms": 4000
+          },
+          {
+            "now": 11815,
+            "name": "phase",
+            "state": "false|handoff|true",
+            "focus": "sheet"
+          },
+          {
+            "now": 12278,
+            "name": "phase",
+            "state": "||",
+            "focus": ""
+          },
+          {
+            "now": 12963,
+            "name": "decodeReady",
+            "width": 600
+          },
+          {
+            "now": 13399,
+            "name": "setTimeout",
+            "ms": 1000
+          }
+        ]
+      },
+      {
+        "title": "pack-failure after tear returns to the existing error surface",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "log": [
+          {
+            "now": 203,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 4533,
+            "name": "setTimeout",
+            "ms": 4500
+          },
+          {
+            "now": 4665,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 5731,
+            "name": "phase",
+            "state": "true|idle|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 6227,
+            "name": "click",
+            "control": "Open"
+          },
+          {
+            "now": 6229,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 6235,
+            "name": "phase",
+            "state": "true|tear|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 7204,
+            "name": "phase",
+            "state": "true|open|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 7266,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 7713,
+            "name": "phase",
+            "state": "true|core|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 8425,
+            "name": "phase",
+            "state": "true|wait|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 9035,
+            "name": "timer",
+            "ms": 4500
+          },
+          {
+            "now": 9039,
+            "name": "phase",
+            "state": "true|error|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 9579,
+            "name": "phase",
+            "state": "||",
+            "focus": ""
+          }
+        ]
+      }
+    ],
+    "viewportTrials": [
+      {
+        "title": "opens a modal, traps focus, and locks the document scroll",
+        "project": "desktop-chromium",
+        "status": "passed",
+        "log": [
+          {
+            "now": 335.30000000001746,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 2994.3000000000175,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 3057.5,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 3635.5,
+            "name": "Tab",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 3689.100000000006,
+            "name": "Tab",
+            "focus": "pill ghost sound"
+          },
+          {
+            "now": 3727.7000000000116,
+            "name": "phase",
+            "state": "true|idle|true",
+            "focus": "pill ghost open"
+          },
+          {
+            "now": 3731.9000000000233,
+            "name": "Tab",
+            "focus": "pill ghost open"
+          },
+          {
+            "now": 3800.600000000006,
+            "name": "viewport",
+            "bounds": {
+              "x": 0,
+              "y": 0,
+              "width": 1425,
+              "height": 900,
+              "top": 0,
+              "right": 1425,
+              "bottom": 900,
+              "left": 0
+            },
+            "innerWidth": 1440,
+            "innerHeight": 900,
+            "clientWidth": 1440,
+            "clientHeight": 900,
+            "visual": [1440, 900],
+            "scroll": [0, 0, 7575],
+            "hitLast": [null, null],
+            "modal": true,
+            "focus": "pill ghost sound",
+            "sheet": "fixed",
+            "inset": "0px",
+            "width": "1425px",
+            "height": "900px",
+            "overflow": "hidden",
+            "gutter": "stable",
+            "frame": "complete",
+            "styleReady": "1.6078",
+            "phase": "idle"
+          },
+          {
+            "trial": "baseline",
+            "width": 1425,
+            "right": 1425,
+            "viewport": 1440,
+            "hit": false,
+            "gutter": "stable"
+          },
+          {
+            "trial": "width100vw",
+            "width": 1440,
+            "right": 1440,
+            "viewport": 1440,
+            "hit": false,
+            "gutter": "stable"
+          },
+          {
+            "trial": "root-auto",
+            "width": 1440,
+            "right": 1440,
+            "viewport": 1440,
+            "hit": true,
+            "gutter": "auto"
+          }
+        ]
+      }
+    ],
+    "beforeWithInjectedTimerDelay": [
+      {
+        "title": "Escape shows neutral waiting while both Rare art URLs are delayed 3000ms",
+        "project": "mobile-webkit",
+        "status": "failed",
+        "log": [
+          {
+            "now": 209,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 7814,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 8602,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 9267,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 9272,
+            "name": "decodeStart",
+            "src": "http://127.0.0.1:5180/inventory/v3/images/laureate.webp"
+          },
+          {
+            "now": 9272,
+            "name": "setTimeout",
+            "ms": 4000
+          },
+          {
+            "now": 10134,
+            "name": "Escape",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 10222,
+            "name": "setTimeout",
+            "ms": 350
+          },
+          {
+            "now": 10223,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 12881,
+            "name": "timer",
+            "ms": 350
+          },
+          {
+            "now": 12882,
+            "name": "phase",
+            "state": "true|wait|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 13687,
+            "name": "decodeReady",
+            "width": 600
+          },
+          {
+            "now": 13688,
+            "name": "timer",
+            "ms": 4000
+          }
+        ]
+      },
+      {
+        "title": "Escape shows neutral waiting while both Rare art URLs are delayed 6000ms",
+        "project": "mobile-webkit",
+        "status": "failed",
+        "log": [
+          {
+            "now": 225,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 15126,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 15296,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 16556,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 16566,
+            "name": "decodeStart",
+            "src": "http://127.0.0.1:5180/inventory/v3/images/laureate.webp"
+          },
+          {
+            "now": 16567,
+            "name": "setTimeout",
+            "ms": 4000
+          },
+          {
+            "now": 16699,
+            "name": "Escape",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 16703,
+            "name": "setTimeout",
+            "ms": 350
+          },
+          {
+            "now": 16704,
+            "name": "phase",
+            "state": "true|skip|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 22898,
+            "name": "timer",
+            "ms": 350
+          },
+          {
+            "now": 22910,
+            "name": "phase",
+            "state": "true|wait|false",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 22930,
+            "name": "timer",
+            "ms": 4000
+          }
+        ]
+      }
+    ],
+    "beforeWithFailureReleasedAtOpen": [
+      {
+        "title": "pack-failure after tear returns to the existing error surface",
+        "project": "mobile-webkit",
+        "status": "failed",
+        "log": [
+          {
+            "now": 408,
+            "name": "phase",
+            "state": "||"
+          },
+          {
+            "now": 10837,
+            "name": "setTimeout",
+            "ms": 4500
+          },
+          {
+            "now": 12216,
+            "name": "phase",
+            "state": "true|enter|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 13609,
+            "name": "phase",
+            "state": "true|idle|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 14300,
+            "name": "click",
+            "control": "Open"
+          },
+          {
+            "now": 14304,
+            "name": "setTimeout",
+            "ms": 1000
+          },
+          {
+            "now": 14315,
+            "name": "phase",
+            "state": "true|tear|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 15188,
+            "name": "phase",
+            "state": "true|open|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 15188,
+            "name": "failure controlled after tear",
+            "ms": 4500
+          },
+          {
+            "now": 15192,
+            "name": "phase",
+            "state": "true|error|true",
+            "focus": "pack-opening"
+          },
+          {
+            "now": 15933,
+            "name": "timer",
+            "ms": 1000
+          },
+          {
+            "now": 16151,
+            "name": "phase",
+            "state": "||",
+            "focus": ""
+          }
+        ]
+      }
+    ],
+    "beforeWithClockAndArtGates": [
+      "✓  1 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 700ms (13.2s)",
+      "✓  2 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 700ms (10.1s)",
+      "✘  3 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 3000ms (39.4s)",
+      "✘  4 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 3000ms (38.6s)",
+      "✘  5 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 6000ms (41.1s)",
+      "✘  6 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 6000ms (48.0s)",
+      "✓  7 [mobile-webkit] › e2e/opening.spec.ts:572:5 › submitted pack opening › pack-failure after tear returns to the existing error surface (25.0s)",
+      "4 failed",
+      "3 passed (3.7m)"
+    ],
+    "afterWithClockAndArtGates": [
+      "✓  1 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 700ms (37.5s)",
+      "✓  2 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 700ms (24.4s)",
+      "✓  3 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 3000ms (17.1s)",
+      "✓  4 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 3000ms (21.2s)",
+      "✓  5 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 6000ms (23.8s)",
+      "✓  6 [mobile-webkit] › e2e/opening.spec.ts:420:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 6000ms (24.1s)",
+      "✓  7 [mobile-webkit] › e2e/opening.spec.ts:571:5 › submitted pack opening › pack-failure after tear returns to the existing error surface (47.9s)",
+      "7 passed (3.3m)"
+    ],
+    "afterWithViewportAndWheel": [
+      "✓  1 [desktop-chromium] › e2e/opening.spec.ts:275:3 › submitted pack opening › opens a modal, traps focus, and locks the document scroll (6.0s)",
+      "1 passed (8.4s)"
+    ],
+    "visual": [
+      {
+        "profile": "chrome",
+        "browser": "159.0.8154.58",
+        "version": "before",
+        "snapshot": {
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1425,
+            "height": 900,
+            "top": 0,
+            "right": 1425,
+            "bottom": 900,
+            "left": 0
+          },
+          "inner": [1440, 900],
+          "client": [1440, 900],
+          "visual": [1440, 900],
+          "scroll": [0, 0],
+          "scrollHeight": 7575,
+          "modal": true,
+          "edge": false,
+          "focus": "Open",
+          "style": {
+            "inset": "0px",
+            "width": "1425px",
+            "height": "900px",
+            "position": "fixed",
+            "appStyleMarker": "1.6078",
+            "overflow": "hidden",
+            "scrollbarGutter": "stable"
+          },
+          "readyState": "complete",
+          "phase": "idle"
+        }
+      },
+      {
+        "profile": "chrome",
+        "browser": "159.0.8154.58",
+        "version": "fixed",
+        "snapshot": {
+          "bounds": {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 900,
+            "top": 0,
+            "right": 1440,
+            "bottom": 900,
+            "left": 0
+          },
+          "inner": [1440, 900],
+          "client": [1440, 900],
+          "visual": [1440, 900],
+          "scroll": [0, 0],
+          "scrollHeight": 7575,
+          "modal": true,
+          "edge": true,
+          "focus": "Open",
+          "style": {
+            "inset": "0px",
+            "width": "1440px",
+            "height": "900px",
+            "position": "fixed",
+            "appStyleMarker": "1.6078",
+            "overflow": "hidden",
+            "scrollbarGutter": "auto"
+          },
+          "readyState": "complete",
+          "phase": "idle"
+        }
+      },
+      {
+        "profile": "webkit",
+        "browser": "27.2",
+        "version": "before",
+        "snapshot": {
+          "at": 1365,
+          "phase": "wait",
+          "tier": null,
+          "waiting": "Checking your result…",
+          "opacity": {
+            ".orb": "0",
+            ".orb-white": "1",
+            ".orb-wait": "0.7"
+          },
+          "elapsed": 350
+        }
+      },
+      {
+        "profile": "webkit",
+        "browser": "27.2",
+        "version": "fixed",
+        "snapshot": {
+          "at": 1388,
+          "phase": "wait",
+          "tier": null,
+          "waiting": "Checking your result…",
+          "opacity": {
+            ".orb": "1",
+            ".orb-white": "1",
+            ".orb-wait": "0.7"
+          },
+          "elapsed": 350
+        }
+      }
+    ],
+    "realMotionProbe": {
+      "engine": "27.2",
+      "outgoingOrbDuration": 850,
+      "log": [
+        {
+          "version": "before",
+          "at": 496,
+          "viewport": [390, 844],
+          "phase": "wait",
+          "opacity": {
+            ".scene": "0",
+            ".orb": "0",
+            ".orb-white": "1",
+            ".orb-wait": "0.7"
+          },
+          "animations": 1
+        },
+        {
+          "version": "fixed",
+          "at": 449,
+          "viewport": [390, 844],
+          "phase": "wait",
+          "opacity": {
+            ".scene": "0",
+            ".orb": "1",
+            ".orb-white": "1",
+            ".orb-wait": "0.7"
+          },
+          "animations": 0
+        }
+      ]
+    },
+    "afterWithMobileKeyboardScroll": [
+      "✓  1 [mobile-webkit] › e2e/opening.spec.ts:275:3 › submitted pack opening › opens a modal, traps focus, and locks the document scroll (18.3s)",
+      "1 passed (21.3s)"
+    ]
+  },
+  "fixedNavigation": {
+    "browser": "159.0.8154.6",
+    "log": [
+      {
+        "profile": "pc",
+        "width": 1440,
+        "height": 900,
+        "dpr": 2,
+        "headings": [
+          {
+            "path": "/?lang=en",
+            "status": 200,
+            "title": "Luster Coin Pack"
+          },
+          {
+            "path": "/market",
+            "title": "Market"
+          },
+          {
+            "path": "/coins/10",
+            "title": "Korvia Owl / Proof"
+          },
+          {
+            "path": "/profile",
+            "title": "Profile"
+          },
+          {
+            "path": "/market",
+            "title": "Market"
+          },
+          {
+            "path": "/trade-demo",
+            "title": "Rialva Mandorla Ducat"
+          },
+          {
+            "path": "/?lang=en",
+            "status": 200,
+            "title": "Luster Coin Pack"
+          },
+          {
+            "path": "/",
+            "title": "Luster Coin Pack"
+          },
+          {
+            "path": "/design-review",
+            "status": 200,
+            "title": "Design review"
+          },
+          {
+            "path": "/profile?lang=en",
+            "status": 200,
+            "title": "Profile"
+          }
+        ],
+        "focused": [
+          {
+            "label": "before",
+            "node": {
+              "tag": "BODY",
+              "text": ""
+            }
+          },
+          {
+            "label": "fixed",
+            "node": {
+              "tag": "BUTTON",
+              "text": "今すぐ引く"
+            }
+          }
+        ],
+        "afterNavigation": "Profile",
+        "errors": [],
+        "status": [],
+        "origins": [
+          "https://02e595f1-luster-lus113-review.yamadaasuma.workers.dev",
+          "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"
+        ],
+        "posts": ["getBalance"]
+      },
+      {
+        "profile": "sp",
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "headings": [
+          {
+            "path": "/?lang=en",
+            "status": 200,
+            "title": "Luster Coin Pack"
+          },
+          {
+            "path": "/market",
+            "title": "Market"
+          },
+          {
+            "path": "/coins/10",
+            "title": "Korvia Owl / Proof"
+          },
+          {
+            "path": "/profile",
+            "title": "Profile"
+          },
+          {
+            "path": "/market",
+            "title": "Market"
+          },
+          {
+            "path": "/trade-demo",
+            "title": "Rialva Mandorla Ducat"
+          },
+          {
+            "path": "/?lang=en",
+            "status": 200,
+            "title": "Luster Coin Pack"
+          },
+          {
+            "path": "/",
+            "title": "Luster Coin Pack"
+          },
+          {
+            "path": "/design-review",
+            "status": 200,
+            "title": "Design review"
+          },
+          {
+            "path": "/profile?lang=en",
+            "status": 200,
+            "title": "Profile"
+          }
+        ],
+        "focused": [
+          {
+            "label": "before",
+            "node": {
+              "tag": "BODY",
+              "text": ""
+            }
+          },
+          {
+            "label": "fixed",
+            "node": {
+              "tag": "BUTTON",
+              "text": "今すぐ引く"
+            }
+          }
+        ],
+        "afterNavigation": "Profile",
+        "errors": [],
+        "status": [],
+        "origins": [
+          "https://02e595f1-luster-lus113-review.yamadaasuma.workers.dev",
+          "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev"
+        ],
+        "posts": ["getBalance"]
+      }
+    ]
+  },
+  "testOnlyFollowup": {
+    "sha": "cf3179948808139af40be9a63a1024710a9c2de3",
+    "matrixObservation": "The first fixed Worker run passed 116 cases. The new scroll check called Playwright mouse.wheel on mobile WebKit, where it is unsupported.",
+    "input": "Wheel on desktop, PageDown on mobile. Both check unchanged scroll, root overflow, focus trap, edge hit and viewport bounds."
+  }
+}

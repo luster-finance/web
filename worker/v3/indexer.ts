@@ -58,25 +58,20 @@ const TX_PAUSE_MS = 1000
 const METADATA_PER_RUN = 15
 const METADATA_RETRY_MS = 10 * 60_000
 
-export const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS v3_meta (key TEXT PRIMARY KEY, value TEXT)`,
-  `CREATE TABLE IF NOT EXISTS v3_assets (serial INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, minted INTEGER NOT NULL DEFAULT 0,
-     owner TEXT, in_escrow INTEGER NOT NULL DEFAULT 0, name TEXT, uri TEXT, collection TEXT, metadata TEXT, metadata_uri TEXT,
-     metadata_error TEXT, updated_slot INTEGER, last_signature TEXT, metadata_retry_at INTEGER)`,
-  `CREATE INDEX IF NOT EXISTS v3_assets_owner ON v3_assets (owner)`,
-  `CREATE TABLE IF NOT EXISTS v3_events (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, block_time INTEGER, ok INTEGER NOT NULL,
-     kind TEXT NOT NULL, assets TEXT NOT NULL DEFAULT '[]', indexed_at INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS v3_events_slot ON v3_events (slot DESC)`,
-  `CREATE TABLE IF NOT EXISTS v3_transfers (signature TEXT NOT NULL, asset TEXT NOT NULL, serial INTEGER NOT NULL, from_owner TEXT,
-     to_owner TEXT, kind TEXT NOT NULL, slot INTEGER NOT NULL, block_time INTEGER, PRIMARY KEY (signature, asset))`,
-  `CREATE INDEX IF NOT EXISTS v3_transfers_asset ON v3_transfers (asset, slot DESC)`,
-  `CREATE TABLE IF NOT EXISTS v3_queue (signature TEXT PRIMARY KEY, slot INTEGER NOT NULL, address TEXT NOT NULL, misses INTEGER NOT NULL DEFAULT 0)`,
-]
-// Columns added after the first deployment; ALTER fails harmlessly once the column exists.
-const MIGRATIONS = [
-  `ALTER TABLE v3_assets ADD COLUMN metadata_retry_at INTEGER`,
-  `ALTER TABLE v3_queue ADD COLUMN misses INTEGER NOT NULL DEFAULT 0`,
-]
+// The tables come from migrations/, applied before a Worker that reads them is deployed. Databases the Worker
+// created before LUS-111 lack these two columns, and SQLite cannot add a column only when it is missing, so the
+// deploy step (scripts/prepare-index.ts) and the writer both add exactly the ones a database lacks.
+export const ADDED_COLUMNS = [
+  ["v3_assets", "metadata_retry_at", "INTEGER"],
+  ["v3_queue", "misses", "INTEGER NOT NULL DEFAULT 0"],
+] as const
+export const addedTables = [...new Set(ADDED_COLUMNS.map(([table]) => table))]
+/** The ALTER statements a table still needs, given the column names it has. */
+export function missingColumns(table: string, present: readonly string[]) {
+  return ADDED_COLUMNS.filter(([name, column]) => name === table && !present.includes(column)).map(
+    ([name, column, definition]) => `ALTER TABLE ${name} ADD COLUMN ${column} ${definition}`,
+  )
+}
 
 export async function addresses(config: { programId: string }) {
   const programAddress = address(config.programId)
@@ -96,8 +91,7 @@ export async function addresses(config: { programId: string }) {
   }
 }
 
-const limited = (reply: Reply | Reply[]) =>
-  [reply].flat().some((r) => [429, -32429, -32029].includes(r?.error?.code ?? 0))
+const RATE_LIMIT_CODES = new Set([429, -32429, -32029])
 // JSON-RPC errors that mean "this node cannot answer now" (internal error, unhealthy or behind): try the next URL.
 const RETRYABLE = new Set([-32603, -32005, -32004, -32014, -32016])
 
@@ -115,7 +109,7 @@ export function rpcClient(
     .filter(Boolean)
   let id = 0,
     current = 0
-  const sendTo = async (url: string, body: RpcRequest) => {
+  const sendTo = async (url: string, body: RpcRequest): Promise<Reply | null> => {
     const endpoint = URL.parse(url)
     if (!endpoint) throw new Error("Invalid RPC URL")
     const headers = new Headers({ "content-type": "application/json" })
@@ -141,45 +135,58 @@ export function rpcClient(
         redirect = "error"
       }
     }
-    for (let attempt = 0; ; attempt++) {
-      // A hung request would hold the run (and its lease) until the platform kills it; give up after RPC_TIMEOUT_MS.
-      const response = await doFetch(redirect === "error" ? endpoint.href : url, {
-        method: "POST",
-        headers,
-        redirect,
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
-      }).catch((error) => {
-        throw new Error(
-          `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,
-        )
-      })
-      const reply = response.status === 429 ? null : response.ok ? await response.json() : null
-      if (!response.ok && response.status !== 429)
-        throw new Error(
-          `RPC HTTP ${response.status} from ${endpoint.host}: ${(await response.text()).slice(0, 120)}`,
-        )
-      const failed = [reply].flat().find((r) => RETRYABLE.has(r?.error?.code ?? 0))
-      if (failed)
-        throw new Error(`RPC ${failed.error!.code} from ${endpoint.host}: ${failed.error!.message}`)
-      if (reply && !limited(reply)) return reply
-      if (attempt === 2) throw new Error(`RPC rate limit (429) from ${endpoint.host}`)
-      await wait(2000 * 2 ** attempt)
+    // A hung request would hold the run (and its lease) until the platform kills it; give up after RPC_TIMEOUT_MS.
+    const response = await doFetch(redirect === "error" ? endpoint.href : url, {
+      method: "POST",
+      headers,
+      redirect,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+    }).catch((error) => {
+      throw new Error(
+        `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,
+      )
+    })
+    if (response.status === 429) return null
+    if (!response.ok) throw new Error(`RPC HTTP ${response.status} from ${endpoint.host}`)
+    const reply: Reply | null = await response.json().catch(() => null)
+    if (
+      !reply ||
+      typeof reply !== "object" ||
+      Object.hasOwn(reply, "result") === Object.hasOwn(reply, "error") ||
+      ("error" in reply &&
+        (!Number.isInteger(reply.error?.code) || typeof reply.error?.message !== "string"))
+    )
+      throw new Error(`Invalid RPC response from ${endpoint.host}`)
+    if (reply.error) {
+      if (RATE_LIMIT_CODES.has(reply.error.code)) return null
+      if (RETRYABLE.has(reply.error.code))
+        throw new Error(`RPC ${reply.error.code} from ${endpoint.host}: ${reply.error.message}`)
     }
+    return reply
   }
   const send = async (body: RpcRequest) => {
-    const errors = []
-    for (let n = 0; n < list.length; n++) {
-      const i = (current + n) % list.length
-      try {
-        const reply = await sendTo(list[i], body)
-        current = i
-        return reply
-      } catch (error) {
-        errors.push(error instanceof Error ? error.message : String(error))
+    let candidates = list.map((_, n) => (current + n) % list.length)
+    const errors = new Map<number, string>()
+    for (let attempt = 0; candidates.length && attempt < 3; attempt++) {
+      if (attempt) await wait(2000 * 2 ** (attempt - 1))
+      const limitedEndpoints = []
+      for (const i of candidates) {
+        try {
+          const reply = await sendTo(list[i], body)
+          if (reply !== null) {
+            current = i
+            return reply
+          }
+          limitedEndpoints.push(i)
+          errors.set(i, `RPC rate limit (429) from ${new URL(list[i]).host}`)
+        } catch (error) {
+          errors.set(i, errorMessage(error))
+        }
       }
+      candidates = limitedEndpoints
     }
-    throw new Error(errors.join("; "))
+    throw new Error([...errors.values()].join("; "))
   }
   const unwrap = (reply: Reply) => {
     if (reply.error) throw new Error(`RPC ${reply.error.code}: ${reply.error.message}`)
@@ -213,15 +220,19 @@ const setMeta = (db: IndexDb, key: string, value: Binding) =>
     )
     .bind(key, value == null ? null : String(value))
 
-const migrated = new WeakSet()
-export async function ensureSchema(db: IndexDb) {
-  await db.batch(SCHEMA.map((sql) => db.prepare(sql)))
+const migrated = new WeakSet<IndexDb>()
+async function migrateWriter(db: IndexDb, lease: string) {
   if (migrated.has(db)) return
-  for (const sql of MIGRATIONS)
-    await db
-      .prepare(sql)
-      .run()
-      .catch(() => {})
+  const changes = []
+  for (const table of addedTables) {
+    const { results } = await db.prepare(`PRAGMA table_info(${table})`).all()
+    for (const sql of missingColumns(
+      table,
+      results.map((r) => String(r.name)),
+    ))
+      changes.push(db.prepare(sql))
+  }
+  if (changes.length) await fenced(db, lease, changes)
   migrated.add(db)
 }
 
@@ -300,16 +311,16 @@ export async function runIndex({
   pause = (ms) => new Promise<void>((r) => setTimeout(r, ms)),
 }: IndexOptions) {
   const at = clock()
-  await ensureSchema(db)
   const lease = await takeLease(db, owner, at)
   if (!lease) return { skipped: true }
-  const addr = await addresses(config)
   const release = () =>
     db
       .prepare(`UPDATE v3_meta SET value = '0:' WHERE key = 'lease' AND value = ?`)
       .bind(lease)
       .run()
   try {
+    await migrateWriter(db, lease)
+    const addr = await addresses(config)
     // 1. State first: current owner of all 100 assets in one getMultipleAccounts call, plus the pool.
     const [assets, pool] = (await rpc.batch([
       ["getMultipleAccounts", [addr.assets, { encoding: "base64", commitment: "confirmed" }]],

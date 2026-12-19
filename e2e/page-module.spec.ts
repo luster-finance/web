@@ -68,6 +68,9 @@ test("a failed module on returning to Profile logs the error and explains how to
   const file = chunk("profile")
   await openWhileLoading(page, "/profile", file)
   await page.goto("/?lang=en")
+  // Gacha warms the menu in idle time after it loads. Leaving while those imports are in flight makes WebKit
+  // report each cancelled one; this test counts only the returning page's error.
+  await page.waitForLoadState("networkidle")
   const errors = moduleErrors(page)
   await page.route("**" + file, (route) => route.fulfill({ status: 503, body: "" }), { times: 1 })
   await page.goBack()

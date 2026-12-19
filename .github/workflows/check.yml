@@ -23,17 +23,38 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Install cmark-gfm for PR body tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmark-gfm
+      - run: bun test ./.github/tests/linked-issue.test.ts
       - run: bun run check
       - run: bun run build:analytics-frame && bunx wrangler deploy -c analytics-frame/wrangler.jsonc --dry-run
       - run: bun run deploy:dry
-      - run: bunx playwright install --with-deps chromium webkit
+      - name: Verify that production excludes the review adapter
+        run: bun scripts/check-public-build.ts
+      - run: bunx playwright install --with-deps chromium chrome webkit
       - name: Verify built Worker routes
         run: |
-          bun run start --host 127.0.0.1 --port 5179 &
-          for attempt in {1..30}; do
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5179 &
+          trap 'kill "$!"' EXIT
+          for _ in {1..30}; do
             curl -fsS http://127.0.0.1:5179/api/pay/config >/dev/null && break
             sleep 1
           done
           BASE_URL=http://127.0.0.1:5179 bun run test:e2e
           BASE_URL=http://127.0.0.1:5179 bunx playwright test page-module.spec.ts --project=mobile-webkit
           BASE_URL=http://127.0.0.1:5179 bunx playwright test sort-filter.spec.ts
+          BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts
+      - name: Verify isolated pack opening
+        env:
+          PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+        run: |
+          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5180 --strictPort &
+          trap 'kill "$!"' EXIT
+          for _ in {1..30}; do
+            curl -fsS http://127.0.0.1:5180/design-review >/dev/null && break
+            sleep 1
+          done
+          BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts

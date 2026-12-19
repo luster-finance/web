@@ -8,11 +8,11 @@ import type { Manifest } from "vite"
 
 const settingsName = "Sort & filter"
 
-async function recordedRoute(page: Page, name: string) {
-  const menu = page.getByRole("button", { name: "Menu", exact: true })
-  if (await menu.isVisible()) await menu.tap()
+async function recordedRoute(page: Page, name: string, navigation?: "document") {
   const nav = page.getByRole("navigation", { name: "Main" })
-  await nav.getByRole("link", { name, exact: true }).click()
+  const link = nav.getByRole("link", { name, exact: true })
+  if (navigation === "document") await link.evaluate((node) => node.setAttribute("target", "_self"))
+  await link.click()
 }
 
 async function serveSlowMarket(baseURL: string) {
@@ -22,18 +22,33 @@ async function serveSlowMarket(baseURL: string) {
   const server = createServer(async (incoming, outgoing) => {
     const url = new URL(incoming.url!, upstream)
     const navigation = incoming.headers["sec-fetch-mode"] === "navigate"
-    if (navigation && url.pathname === "/market") {
+    const slowMarket = navigation && url.pathname === "/market"
+    if (slowMarket) {
       marketRequests++
       await delay(1_000)
     }
     const forward = request(
       url,
       { method: incoming.method, headers: { ...incoming.headers, host: upstream.host } },
-      (response) => {
+      async (response) => {
         // Keep the connection and document native without testing the upstream cache policy.
         if (navigation) response.headers["cache-control"] = "private, max-age=0"
         outgoing.writeHead(response.statusCode!, response.headers)
-        response.pipe(outgoing)
+        if (!slowMarket) {
+          response.pipe(outgoing)
+          return
+        }
+        try {
+          const html = Buffer.concat(await Array.fromAsync(response))
+          // Let Chromium reveal the document while the app shell is still in flight.
+          const shell = html.indexOf('<div id="app">')
+          if (shell === -1) throw new Error("Market response is missing the app shell")
+          outgoing.write(html.subarray(0, shell))
+          await delay(450)
+          outgoing.end(html.subarray(shell))
+        } catch {
+          outgoing.destroy()
+        }
       },
     )
     forward.on("error", () => outgoing.destroy())
@@ -75,18 +90,25 @@ test("slow Market entry skips motion but a native history restore reuses the fas
   try {
     await routePage.addInitScript(() => {
       window.addEventListener("pagehide", () => {
-        document.documentElement.dataset.routeMotion = "pending"
+        delete document.documentElement.dataset.nativeMotion
       })
       window.addEventListener("pageshow", (event) => {
         document.documentElement.dataset.historyRestored = String(event.persisted)
       })
       window.addEventListener("pagereveal", (event) => {
-        const data = document.documentElement.dataset
-        data.routeMotion = "missing"
-        void event.viewTransition?.ready.then(
-          () => (data.routeMotion = "ready"),
-          () => (data.routeMotion = "skipped"),
-        )
+        const sample = () => {
+          const animating = document
+            .getAnimations()
+            .some(
+              ({ effect }) =>
+                effect instanceof KeyframeEffect &&
+                effect.pseudoElement?.startsWith("::view-transition"),
+            )
+          document.documentElement.dataset.nativeMotion = animating ? "animated" : "none"
+        }
+        const nextFrame = () => requestAnimationFrame(sample)
+        if (event.viewTransition) void event.viewTransition.ready.then(sample, nextFrame)
+        else nextFrame()
       })
     })
     const html = routePage.locator("html")
@@ -97,30 +119,33 @@ test("slow Market entry skips motion but a native history restore reuses the fas
           .responseStart,
       }))
     await routePage.goto(server.origin + "/?lang=en")
-    await recordedRoute(routePage, "Market")
+    await recordedRoute(routePage, "Market", "document")
     await routePage.waitForURL("**/market?lang=en")
-    await expect(html).toHaveAttribute("data-history-restored", "false")
-    await expect(html).toHaveAttribute("data-route-motion", "skipped")
     const original = await timing()
     expect(original.response).toBeGreaterThan(700)
     expect(server.marketRequests()).toBe(1)
+    await expect(html).toHaveAttribute("data-history-restored", "false")
+    await expect(html).toHaveAttribute("data-native-motion", "none")
+    const market = routePage.getByRole("heading", { name: "Market", exact: true })
+    await expect(market).toBeVisible()
 
-    await recordedRoute(routePage, "Profile")
+    await recordedRoute(routePage, "Profile", "document")
     await routePage.waitForURL("**/profile?lang=en")
-    await expect(html).toHaveAttribute("data-route-motion", "ready")
+    await expect(routePage.getByRole("heading", { name: "Profile", exact: true })).toBeVisible()
     await routePage.evaluate(() => history.back())
     await routePage.waitForURL("**/market?lang=en", { waitUntil: "commit" })
     await expect(html).toHaveAttribute("data-history-restored", String(restores))
+    await expect(market).toBeVisible()
     const returned = await timing()
     expect(returned.response).toBeGreaterThan(700)
     if (restores) {
       expect(returned).toEqual(original)
       expect(server.marketRequests()).toBe(1)
-      await expect(html).toHaveAttribute("data-route-motion", "ready", { timeout: 3_000 })
+      await expect(html).toHaveAttribute("data-native-motion", "animated", { timeout: 3_000 })
     } else {
       expect(returned.started).toBeGreaterThan(original.started)
       expect(server.marketRequests()).toBe(2)
-      await expect(html).toHaveAttribute("data-route-motion", "skipped")
+      await expect(html).toHaveAttribute("data-native-motion", "none")
     }
   } finally {
     await context?.close()
@@ -437,6 +462,10 @@ test("Market status chips accept their first tap before inventory and keep the l
       json: { index: { indexedAt: 1, pool: { availableSerials: [7, 29, 41] } } },
     })
   })
+  // The shell reads the pool ahead of the page's own module, so listen before either can ask.
+  const inventoryRequested = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith("/api/v3/inventory"),
+  )
   await Promise.all([
     page.waitForRequest((request) => new URL(request.url()).pathname === chunk),
     page.goto("/market?lang=en", { waitUntil: "domcontentloaded" }),
@@ -448,9 +477,6 @@ test("Market status chips accept their first tap before inventory and keep the l
   await expect(all).toBeDisabled()
   await expect(drawn).toBeDisabled()
   await expect(pool).toHaveAttribute("aria-pressed", "false")
-  const inventoryRequested = page.waitForRequest((request) =>
-    new URL(request.url()).pathname.endsWith("/api/v3/inventory"),
-  )
   releaseControls()
   if ((page.viewportSize()?.width ?? 1440) <= 639) await pool.tap()
   else await pool.click()
@@ -491,24 +517,31 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   page,
 }) => {
   await page.addInitScript(() => {
-    window.addEventListener("pagereveal", (event) => {
-      if (event.viewTransition)
-        void event.viewTransition.ready.then(
-          () => document.documentElement.setAttribute("data-route-transition", "ready"),
-          () => {},
-        )
-    })
+    const start = document.startViewTransition?.bind(document)
+    if (!start) return
+    document.startViewTransition = (update) => {
+      const transition = start(update)
+      void transition.ready.then(
+        () => document.documentElement.setAttribute("data-route-transition", "ready"),
+        () => {},
+      )
+      return transition
+    }
   })
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  const supported = await page.evaluate(() => "onpagereveal" in window && "onpageswap" in window)
-  if (supported)
-    await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+  // A menu move shows the page at once; only a phone's coin and its list use a captured transition.
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
+  const captures = await page.evaluate(
+    () => typeof document.startViewTransition === "function" && innerWidth < 640,
+  )
   const coin = page.locator(".market-catalog .prize").first()
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
+  if (captures) await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
+  else await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
   await page.goBack({ waitUntil: "commit" })
@@ -517,98 +550,136 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
 })
 
-test("the coin moves between its Market card and the stable detail image in both directions", async ({
-  page,
-}) => {
+test("Market and detail use opacity without a moving coin snapshot", async ({ page }) => {
   await page.addInitScript(() => {
-    window.addEventListener("pagereveal", (event) => {
-      if (!event.viewTransition) return
-      const started = performance.now()
-      const image = document.querySelector<HTMLImageElement>("img[data-transition-coin]")
-      const pseudo = `::view-transition-group(coin-${image?.dataset.transitionCoin})`
-      const state = { initial: 0, midpoint: 0, final: 0, ms: 0, duration: "", sameImage: false }
-      void event.viewTransition.ready.then(
+    const observe = (transition: ViewTransition) => {
+      const data = document.documentElement.dataset
+      delete data.routeFinished
+      void transition.finished.then(
+        () => (data.routeFinished = "yes"),
+        () => (data.routeFinished = "skipped"),
+      )
+      void transition.ready.then(
         () => {
-          const motion = document
-            .getAnimations()
-            .find(
-              (animation) =>
-                animation.effect instanceof KeyframeEffect &&
-                animation.effect.pseudoElement === pseudo,
+          const motions = document.getAnimations().flatMap((animation) => {
+            const effect = animation.effect
+            if (
+              !(effect instanceof KeyframeEffect) ||
+              !effect.pseudoElement?.startsWith("::view-transition")
             )
-          if (!motion) return
-          const group = () => getComputedStyle(document.documentElement, pseudo)
-          const time = motion.currentTime
-          // Sample the snapshot's timeline even when a busy runner skips rendering frames.
-          motion.currentTime = 0
-          state.initial = parseFloat(group().width)
-          state.duration = group().animationDuration
-          motion.currentTime = 100
-          state.midpoint = parseFloat(group().width)
-          motion.currentTime = time
+              return []
+            const time = animation.currentTime
+            const pseudo = effect.pseudoElement
+            const sample = (at: number) => {
+              animation.currentTime = at
+              const style = getComputedStyle(document.documentElement, pseudo)
+              return { opacity: Number(style.opacity), transform: style.transform }
+            }
+            const duration = Number(effect.getTiming().duration)
+            const initial = sample(0)
+            const middle = sample(duration / 2)
+            animation.currentTime = time
+            return [{ pseudo, duration, initial, middle }]
+          })
+          data.routeProof = JSON.stringify({ motions, scroll: scrollY })
         },
         () => {},
       )
-      void event.viewTransition.finished.then(() => {
-        state.ms = performance.now() - started
-        state.final = image?.getBoundingClientRect().width ?? 0
-        state.sameImage = image === document.querySelector("img[data-transition-coin]")
-        document.documentElement.dataset.coinMotion = JSON.stringify(state)
-      })
+    }
+    const start = document.startViewTransition?.bind(document)
+    if (start)
+      document.startViewTransition = (update) => {
+        const transition = start(update)
+        observe(transition)
+        return transition
+      }
+    window.addEventListener("pagereveal", (event) => {
+      if (event.viewTransition) observe(event.viewTransition)
     })
   })
-  await page.goto("/market?lang=en")
-  test.skip(
-    !(await page.evaluate(() => "onpagereveal" in window)),
-    "Native route motion unavailable",
-  )
-  const market = page.locator(".market-catalog .prize").first()
-  const marketImage = market.locator("img")
-  await expect
-    .poll(() =>
-      marketImage.evaluate(
-        (image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
-      ),
+  for (const native of [false, true]) {
+    await page.goto("/market?lang=en")
+    const supported = await page.evaluate(
+      (documentNavigation) =>
+        documentNavigation ? "onpagereveal" in window : !!document.startViewTransition,
+      native,
     )
-    .toBe(true)
-  const coinWidth = (await marketImage.boundingBox())!.width
-  await market.click()
-  await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
-  const html = page.locator("html")
-  const measure = async () => {
-    await expect(html).toHaveAttribute("data-coin-motion", /duration/, { timeout: 3_000 })
-    return JSON.parse((await html.getAttribute("data-coin-motion"))!)
+    if (!supported) continue
+    // Inside the document (LUS-115) a phone slides only the new body 24 px; a wider window fades it without a
+    // captured transition. A full document load keeps the cross-fade. None of them moves or scales the coin alone.
+    const phone = await page.evaluate(() => innerWidth < 640)
+    const market = page.locator(".market-catalog .prize").first()
+    const expected = await market.getAttribute("href")
+    const header = await page.locator(".account").boundingBox()
+    const scroll = await market.evaluate((link) => {
+      link.scrollIntoView({ block: "center" })
+      return scrollY
+    })
+    if (native) await market.evaluate((link) => link.setAttribute("target", "_self"))
+    const html = page.locator("html")
+    const assertFade = async (expectedScroll?: number) => {
+      if (!native && !phone) {
+        await page.waitForTimeout(400)
+        await expect(html).not.toHaveAttribute("data-route-proof")
+        expect(await page.locator(".account").boundingBox()).toEqual(header)
+        return
+      }
+      await expect(html).toHaveAttribute("data-route-proof", /opacity/, { timeout: 3_000 })
+      const { motions, scroll } = JSON.parse((await html.getAttribute("data-route-proof"))!)
+      expect(
+        motions
+          .map(({ pseudo, duration }: { pseudo: string; duration: number }) => [pseudo, duration])
+          .sort(),
+      ).toEqual(
+        native
+          ? [
+              ["::view-transition-new(route-content)", 160],
+              ["::view-transition-old(route-content)", 120],
+            ]
+          : [["::view-transition-new(route-content)", 200]],
+      )
+      if (expectedScroll !== undefined) expect(scroll).toBe(expectedScroll)
+      for (const sample of motions) {
+        // The whole body slides on a phone; nothing scales.
+        if (native) expect(sample.middle.transform).toBe("none")
+        else expect(sample.middle.transform).toMatch(/^matrix\(1, 0, 0, 1, -?[\d.]+, 0\)$/)
+        expect(sample.middle.opacity).toBeGreaterThan(0)
+        expect(sample.middle.opacity).toBeLessThan(1)
+      }
+      expect(await page.locator(".account").boundingBox()).toEqual(header)
+      await expect(html).toHaveAttribute("data-route-finished", "yes")
+    }
+    await market.click()
+    await expect(page).toHaveURL(new URL(expected!, page.url()).href)
+    await expect(page.locator("#coin-page .coin-photo img")).toBeVisible()
+    await assertFade()
+    await html.evaluate((node) => node.removeAttribute("data-route-proof"))
+    await page.goBack({ waitUntil: "commit" })
+    await expect(page).toHaveURL(/\/market\?lang=en$/)
+    await expect(market).toBeVisible()
+    await assertFade(native ? undefined : scroll)
+    if (!native && !phone) expect(await page.evaluate(() => scrollY)).toBe(scroll)
   }
-  const forward = await measure()
-  expect(forward.sameImage).toBe(true)
-  expect(forward.duration).toBe("0.3s")
-  expect(forward.ms).toBeGreaterThan(240)
-  expect(Math.abs(forward.initial - coinWidth)).toBeLessThan(2)
-  expect(forward.midpoint).toBeGreaterThan(forward.initial + 2)
-  expect(forward.midpoint).toBeLessThan(forward.final - 2)
 
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/market?lang=en")
+  const first = page.locator(".market-catalog .prize").first()
+  await first.click()
+  await expect(page.locator("#coin-page")).toBeVisible()
   await page.goBack({ waitUntil: "commit" })
-  await expect(page).toHaveURL(/\/market\?lang=en$/)
-  const back = await measure()
-  expect(back.duration).toBe("0.3s")
-  expect(back.ms).toBeGreaterThan(240)
-  expect(back.midpoint).toBeGreaterThan(back.final + 2)
-  expect(back.midpoint).toBeLessThan(back.initial - 2)
-  expect(Math.abs(back.final - coinWidth)).toBeLessThan(2)
+  await expect(first).toBeVisible()
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-proof")
 })
 
-test("the signed-out header keeps the pill while the next document client is held", async ({
-  page,
-}) => {
+test("the next document holds the account rectangle while waiting for auth", async ({ page }) => {
   await page.goto("/market?lang=en")
   test.skip(
     !(await page.evaluate(() => "onpagereveal" in window)),
     "Native route motion unavailable",
   )
-  const signIn = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true })
+  const signIn = page.getByRole("banner").getByRole("button", { name: "SIGN IN", exact: true })
   await expect(signIn).toBeEnabled()
   const before = await signIn.evaluate((button) => ({
-    background: getComputedStyle(button).backgroundColor,
     height: button.getBoundingClientRect().height,
     width: button.getBoundingClientRect().width,
   }))
@@ -620,11 +691,10 @@ test("the signed-out header keeps the pill while the next document client is hel
     await held
     await route.continue()
   })
-  const menu = page.getByRole("button", { name: "Menu", exact: true })
-  if (await menu.isVisible()) await menu.tap()
   const profile = page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Profile" })
+  await profile.evaluate((link) => link.setAttribute("target", "_self"))
   const { x, y, width, height } = (await profile.boundingBox())!
   await page.mouse.click(x + width / 2, y + height / 2)
   try {
@@ -633,15 +703,17 @@ test("the signed-out header keeps the pill while the next document client is hel
     await expect
       .poll(
         () =>
-          account.evaluate((element) => ({
-            text: getComputedStyle(element, "::before").content,
-            background: getComputedStyle(element, "::before").backgroundColor,
-            height: element.getBoundingClientRect().height,
-            width: element.getBoundingClientRect().width,
-          })),
+          account.evaluate((element) => {
+            const pill = element.querySelector(".sk-pill")
+            return {
+              busy: element.getAttribute("aria-busy"),
+              height: pill?.getBoundingClientRect().height,
+              width: pill?.getBoundingClientRect().width,
+            }
+          }),
         { timeout: 3_000 },
       )
-      .toEqual({ text: expect.stringContaining("Sign in"), ...before })
+      .toEqual({ busy: "true", ...before })
   } finally {
     resume()
   }

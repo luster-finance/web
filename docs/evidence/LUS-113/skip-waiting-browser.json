@@ -1,0 +1,402 @@
+{
+  "chromium": "159.0.8154.6",
+  "environment": "headless Chromium on macOS; SP390 touch emulation",
+  "log": [
+    {
+      "profile": "pc",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "version": "before",
+      "origin": "https://17bcae1f-luster-lus113-review.yamadaasuma.workers.dev",
+      "status": 200,
+      "locale": "en",
+      "action": "Skip",
+      "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+      "state": {
+        "phase": "skip",
+        "tier": null,
+        "status": null,
+        "orb": "0",
+        "white": "1",
+        "ring": "0"
+      },
+      "marks": {
+        "action": 2183.10000000149,
+        "heading": 4448
+      },
+      "image": null,
+      "receiptBefore": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "receiptAfter": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "requests": [
+        {
+          "path": "/images/coins/laureate-320.webp",
+          "requested": 856,
+          "released": 6863
+        },
+        {
+          "path": "/inventory/v3/images/laureate.webp",
+          "requested": 2155,
+          "released": 8156
+        }
+      ],
+      "origins": ["https://17bcae1f-luster-lus113-review.yamadaasuma.workers.dev"],
+      "posts": ["getBalance"],
+      "errors": [],
+      "badStatus": []
+    },
+    {
+      "profile": "pc",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dpr": 2,
+      "version": "fixed",
+      "origin": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev",
+      "status": 200,
+      "locale": "en",
+      "action": "Skip",
+      "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+      "state": {
+        "phase": "wait",
+        "tier": null,
+        "status": "Checking your result…",
+        "orb": "1",
+        "white": "1",
+        "ring": "0.7"
+      },
+      "marks": {
+        "action": 1578.6999999955297,
+        "wait": 368,
+        "waitEnded": 4150,
+        "heading": 4615,
+        "art": 6165,
+        "imageDecoded": true,
+        "fadeDuration": [200],
+        "frames": ["0", "1"]
+      },
+      "image": "/inventory/v3/images/laureate.webp",
+      "receiptBefore": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "receiptAfter": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "requests": [
+        {
+          "path": "/images/coins/laureate-320.webp",
+          "requested": 318,
+          "released": 6320
+        },
+        {
+          "path": "/inventory/v3/images/laureate.webp",
+          "requested": 1542,
+          "released": 7545
+        }
+      ],
+      "origins": ["https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev"],
+      "posts": ["getBalance"],
+      "errors": [],
+      "badStatus": []
+    },
+    {
+      "profile": "sp",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "version": "before",
+      "origin": "https://17bcae1f-luster-lus113-review.yamadaasuma.workers.dev",
+      "status": 200,
+      "locale": "ja",
+      "action": "Escape",
+      "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+      "state": {
+        "phase": "skip",
+        "tier": null,
+        "status": null,
+        "orb": "0",
+        "white": "1",
+        "ring": "0"
+      },
+      "marks": {
+        "action": 1788.6000000014901,
+        "heading": 4482
+      },
+      "image": null,
+      "receiptBefore": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "receiptAfter": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "requests": [
+        {
+          "path": "/images/coins/laureate-320.webp",
+          "requested": 570,
+          "released": 6575
+        },
+        {
+          "path": "/inventory/v3/images/laureate.webp",
+          "requested": 1789,
+          "released": 7791
+        }
+      ],
+      "origins": ["https://17bcae1f-luster-lus113-review.yamadaasuma.workers.dev"],
+      "posts": ["getBalance"],
+      "errors": [],
+      "badStatus": []
+    },
+    {
+      "profile": "sp",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 3,
+      "version": "fixed",
+      "origin": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev",
+      "status": 200,
+      "locale": "ja",
+      "action": "Escape",
+      "id": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+      "state": {
+        "phase": "wait",
+        "tier": null,
+        "status": "結果を確認しています…",
+        "orb": "1",
+        "white": "1",
+        "ring": "0.7"
+      },
+      "marks": {
+        "action": 1971.1999999955297,
+        "wait": 364,
+        "waitEnded": 4198,
+        "heading": 4661,
+        "art": 6047,
+        "imageDecoded": true,
+        "fadeDuration": [200],
+        "frames": ["0", "1"]
+      },
+      "image": "/inventory/v3/images/laureate.webp",
+      "receiptBefore": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "receiptAfter": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "requests": [
+        {
+          "path": "/images/coins/laureate-320.webp",
+          "requested": 461,
+          "released": 6463
+        },
+        {
+          "path": "/inventory/v3/images/laureate.webp",
+          "requested": 1972,
+          "released": 7975
+        }
+      ],
+      "origins": ["https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev"],
+      "posts": ["getBalance"],
+      "errors": [],
+      "badStatus": []
+    }
+  ],
+  "gesture": {
+    "browser": "159.0.8154.6",
+    "evidence": [
+      {
+        "profile": "pc",
+        "url": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "deviceScaleFactor": 2,
+        "inputs": [
+          {
+            "name": "lower-94",
+            "startFraction": 0.75,
+            "distanceFraction": 0.94,
+            "phaseWhileHeld": "idle",
+            "pointerX": 876,
+            "sealDeltaCssPx": null,
+            "openWhileHeld": true
+          },
+          {
+            "name": "upper-40",
+            "startFraction": 0.1,
+            "distanceFraction": 0.4,
+            "phaseWhileHeld": "drag",
+            "pointerX": 694,
+            "sealDeltaCssPx": 9.05,
+            "openWhileHeld": false
+          },
+          {
+            "name": "upper-92",
+            "startFraction": 0.1,
+            "distanceFraction": 0.92,
+            "phaseWhileHeld": "drag",
+            "pointerX": 869,
+            "sealDeltaCssPx": 2.29,
+            "openWhileHeld": false
+          }
+        ],
+        "coin": "Tiberra Laureate",
+        "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+        "consoleErrors": []
+      },
+      {
+        "profile": "sp",
+        "url": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "deviceScaleFactor": 3,
+        "inputs": [
+          {
+            "name": "lower-94",
+            "startFraction": 0.75,
+            "distanceFraction": 0.94,
+            "phaseWhileHeld": "idle",
+            "pointerX": 309,
+            "sealDeltaCssPx": null,
+            "openWhileHeld": true
+          },
+          {
+            "name": "upper-40",
+            "startFraction": 0.1,
+            "distanceFraction": 0.4,
+            "phaseWhileHeld": "drag",
+            "pointerX": 179,
+            "sealDeltaCssPx": 9.32,
+            "openWhileHeld": false
+          },
+          {
+            "name": "upper-92",
+            "startFraction": 0.1,
+            "distanceFraction": 0.92,
+            "phaseWhileHeld": "drag",
+            "pointerX": 305,
+            "sealDeltaCssPx": 1,
+            "openWhileHeld": false
+          }
+        ],
+        "coin": "Tiberra Laureate",
+        "receipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+        "consoleErrors": []
+      }
+    ]
+  },
+  "transfer": {
+    "browser": "159.0.8154.6",
+    "samples": [
+      {
+        "profile": "pc",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "url": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+        "entries": [
+          {
+            "path": "/gacha/pack.webp",
+            "transferredBytes": 51396,
+            "encodedBytes": 51096
+          },
+          {
+            "path": "/gacha/idle-loop-4x5.mp4",
+            "transferredBytes": 800958,
+            "encodedBytes": 800658
+          },
+          {
+            "path": "/_next/static/chunks/CRQOueqY.js",
+            "transferredBytes": 9059,
+            "encodedBytes": 8759
+          },
+          {
+            "path": "/_next/static/css/9ERiUHyH.css",
+            "transferredBytes": 4446,
+            "encodedBytes": 4146
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "transferredBytes": 94712,
+            "encodedBytes": 94412
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "transferredBytes": 0,
+            "encodedBytes": 94412
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "transferredBytes": 0,
+            "encodedBytes": 94412
+          }
+        ]
+      },
+      {
+        "profile": "sp",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "url": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+        "entries": [
+          {
+            "path": "/gacha/pack.webp",
+            "transferredBytes": 51396,
+            "encodedBytes": 51096
+          },
+          {
+            "path": "/gacha/idle-loop-4x5.mp4",
+            "transferredBytes": 800958,
+            "encodedBytes": 800658
+          },
+          {
+            "path": "/_next/static/chunks/CRQOueqY.js",
+            "transferredBytes": 9059,
+            "encodedBytes": 8759
+          },
+          {
+            "path": "/_next/static/css/9ERiUHyH.css",
+            "transferredBytes": 4446,
+            "encodedBytes": 4146
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "transferredBytes": 94712,
+            "encodedBytes": 94412
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "transferredBytes": 0,
+            "encodedBytes": 94412
+          },
+          {
+            "path": "/inventory/v3/images/owl.webp",
+            "transferredBytes": 0,
+            "encodedBytes": 94412
+          }
+        ]
+      }
+    ]
+  },
+  "stale": {
+    "browser": "159.0.8154.6",
+    "origin": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev",
+    "samples": [
+      {
+        "exit": "back",
+        "first": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+        "second": null,
+        "oldArt": 0,
+        "url": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/profile?lang=en",
+        "posts": ["getBalance", "getBalance", "getBalance", "getBalance", "getBalance"]
+      },
+      {
+        "exit": "new draw",
+        "first": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+        "second": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHF",
+        "oldArt": 0,
+        "url": "https://41b6a636-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+        "posts": ["getBalance", "getBalance"]
+      }
+    ]
+  }
+}

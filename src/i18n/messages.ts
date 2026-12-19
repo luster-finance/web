@@ -618,7 +618,6 @@ const messages = {
     "无法确认付款结果。请查看支付状态。",
     "결제 결과를 확인할 수 없습니다. 결제 상태를 확인하세요.",
   ],
-  "Try once more": ["もう一度", "重试", "다시 시도"],
   "Try again.": ["もう一度お試しください。", "请重试。", "다시 시도해 주세요."],
   "Sign out": ["サインアウト", "退出", "로그아웃"],
   "Sign in to see your coins": [
@@ -771,7 +770,8 @@ const messages = {
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
-const activityMessages = {
+const keyedMessages = {
+  "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],
   "activity.from": ["From", "送り元", "转出方", "보낸 이"],
@@ -833,9 +833,9 @@ const templates = Object.entries(messages)
 
 export function message(text: string, locale: Locale): string {
   const key = text.trim()
-  if (Object.hasOwn(activityMessages, key)) {
+  if (Object.hasOwn(keyedMessages, key)) {
     const position = locale === "en" ? 0 : locale === "ja" ? 1 : locale === "zh-CN" ? 2 : 3
-    return text.replace(key, () => activityMessages[key as keyof typeof activityMessages][position])
+    return text.replace(key, () => keyedMessages[key as keyof typeof keyedMessages][position])
   }
   if (locale === "en") return text
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2

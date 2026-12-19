@@ -1,5 +1,5 @@
 import { topSheet } from "./edition/sheet"
-import { setText } from "./i18n/browser"
+import { setText, translateDynamic } from "./i18n/browser"
 import { message } from "./i18n/messages"
 import type { Locale } from "./i18n/preferences"
 import { h } from "./ui"
@@ -22,11 +22,17 @@ let stack: HTMLElement | undefined
 
 function position() {
   if (!stack || !entries.length) return
-  const host = topSheet() ?? document.getElementById("operation-notices")
+  const sheet = topSheet()
+  const host = sheet ?? document.getElementById("operation-notices")
   if (!host || stack.parentElement === host) return
   const focused = stack.contains(document.activeElement) ? document.activeElement : null
   host.append(stack)
-  stack.showPopover()
+  if (sheet) {
+    stack.popover = "manual"
+    stack.showPopover()
+  } else {
+    stack.popover = null
+  }
   if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
 }
 
@@ -50,6 +56,7 @@ function layout() {
   for (const { element } of parked) element.remove()
   let child = stack.firstElementChild
   for (const { element, motion } of visible) {
+    if (!element.isConnected) translateDynamic(element, document.documentElement.lang as Locale)
     if (child !== element) stack.insertBefore(element, child)
     child = element.nextElementSibling
     const top = tops.get(element)
@@ -82,7 +89,7 @@ export function showToast({ kind, title, detail, action }: Toast) {
   const home = document.getElementById("operation-notices")
   if (!home) return
   if (!stack) {
-    stack = h("div", { className: "toast-stack", popover: "manual" })
+    stack = h("div", { className: "toast-stack" })
     document.addEventListener("luster-sheet", position)
   }
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null

@@ -600,14 +600,28 @@ export default async function market(signal: AbortSignal) {
     }
   }
 
-  async function run(requested = false) {
+  let drawAttempt = 0
+  async function run(requested = false, retry?: { attempt: number; requestId?: string }) {
     if (busy || reveal?.playing || signal.aborted) return
     if (import.meta.env.MODE === "design-review") return reviewRun()
-    notice = null
     const s = session()
     const scope = walletScope()
     if (!scope || !s.wallet || !key || !store) return
     const record = { key, store }
+    const retryStore = () => {
+      const latest = recall(record.key) ?? { draws: [] }
+      return latest.intent?.requestId === retry?.requestId ? latest : null
+    }
+    if (
+      retry &&
+      (retry.attempt !== drawAttempt ||
+        activeDraws.has(key) ||
+        store.intent?.requestId !== retry.requestId ||
+        !retryStore())
+    )
+      return
+    notice = null
+    const attempt = ++drawAttempt
     const here = () => !signal.aborted && walletScope() === scope
     const assertActive = () => {
       if (!here()) throw new DOMException("Draw page or wallet changed.", "AbortError")
@@ -653,6 +667,11 @@ export default async function market(signal: AbortSignal) {
       if ((await connection.getGenesisHash()) !== config.genesisHash)
         throw new Error("The RPC is not Solana Devnet.")
       assertActive()
+      if (retry) {
+        const latest = retryStore()
+        if (!latest) return
+        record.store = latest
+      }
       const fresh = !record.store.intent
       const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
         crypto.getRandomValues(bytes),
@@ -901,10 +920,11 @@ export default async function market(signal: AbortSignal) {
         keep()
       }
       if (here() && requested && kind !== "rejected" && kind !== "alreadyRequested") {
+        const requestId = record.store.intent?.requestId
         const retry =
           !uncertain && kind !== "noFunds" && kind !== "soldOut"
             ? () => {
-                if (here()) void run(true)
+                if (here()) void run(true, { attempt, requestId })
               }
             : undefined
         showOperationFailure(uncertain ? "unconfirmed" : "draw", retry)

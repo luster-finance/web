@@ -114,6 +114,7 @@ export function mountLivePaid(
     timer: ReturnType<typeof setTimeout> | undefined
 
   let disposed = false
+  let paymentAttempt = 0
   const token = () => setup?.tokens.find((t) => t.id === tokenId)
   const remember = () => {
     try {
@@ -182,20 +183,28 @@ export function mountLivePaid(
     render()
     const asked = tokenId
     const request = ++quoteAttempt
+    const buyer = account
+    const intent = store?.intent?.requestId
+    const current = () =>
+      !disposed &&
+      request === quoteAttempt &&
+      asked === tokenId &&
+      buyer === account &&
+      intent === store?.intent?.requestId
     try {
       const body: QuoteRequest = { token: asked, cluster }
       if (account && store?.intent && store.intent.token === asked)
         Object.assign(body, { buyer: account.address, requestId: store.intent.requestId })
       const next = await payQuote(body)
-      if (disposed || request !== quoteAttempt || asked !== tokenId) return
+      if (!current()) return
       offer = next
     } catch {
-      if (disposed || request !== quoteAttempt || asked !== tokenId) return
+      if (!current()) return
       offer = null
       offerError = requested ? "" : "Couldn’t get a quote."
       if (requested)
         showOperationFailure("quote", () => {
-          if (!disposed) void requote(true)
+          if (current()) void requote(true)
         })
     } finally {
       if (!disposed && request === quoteAttempt) loadingOffer = false
@@ -261,6 +270,7 @@ export function mountLivePaid(
 
   function choose(id: string) {
     if (busy || id === tokenId) return
+    paymentAttempt++
     tokenId = id
     offer = null
     notice = null
@@ -668,13 +678,16 @@ export function mountLivePaid(
   ) {
     const attempt = async () => {
       if (busy || disposed || reveal?.playing) return
+      const revision = ++paymentAttempt
+      const buyer = account
+      const selected = tokenId
       notice = null
       busy = label === "Connect wallet" ? "Connecting…" : "Working…"
       render()
       try {
         await run()
       } catch (error) {
-        if (disposed) return
+        if (disposed || buyer !== account || selected !== tokenId) return
         if (run === recoverPayment || (run === pay && store?.intent?.sig)) {
           showOperationFailure("unconfirmedPayment")
         } else {
@@ -688,7 +701,20 @@ export function mountLivePaid(
                   ? paidErrorText(error)
                   : "Could not finish."
           if (text) notice = { tone: "warn", text }
-          else showOperationFailure("payment", () => void attempt())
+          else {
+            const intent = store?.intent?.requestId
+            const savedIntent = recall()?.intent?.requestId
+            showOperationFailure("payment", () => {
+              if (
+                revision === paymentAttempt &&
+                buyer === account &&
+                selected === tokenId &&
+                intent === store?.intent?.requestId &&
+                savedIntent === recall()?.intent?.requestId
+              )
+                void attempt()
+            })
+          }
         }
       } finally {
         busy = false

@@ -17,9 +17,6 @@ export function showOperationFailure(failure: Failure, retry?: () => void, tryAg
     kind: "error",
     title: messages[failure],
     detail: tryAgain && !retry ? "Try again." : undefined,
-    action: retry && {
-      label: document.documentElement.lang === "en" ? "Retry" : "Try once more",
-      run: retry,
-    },
+    action: retry && { label: "operation.retry", run: retry },
   })
 }

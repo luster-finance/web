@@ -200,6 +200,108 @@ test("production ignores review selectors and opens only the verified receipt re
   await expect(page.locator("#market-left")).toHaveText("99 of 100 coins left")
 })
 
+test("a persistent draw Retry cannot replace an intent completed through the main button", async ({
+  page,
+}) => {
+  const key = Keypair.generate()
+  const buyer = key.publicKey
+  const requestId = Buffer.alloc(16, 11)
+  const { receipt, accounts } = await inventoryWinner(buyer, requestId)
+  const storeKey = `luster-v3:${poolAddress.toBase58()}:${buyer.toBase58()}`
+  const saved = () =>
+    page.evaluate(
+      (name) => JSON.parse(localStorage.getItem(name) ?? "{}").intent?.requestId,
+      storeKey,
+    )
+  const methods: string[] = []
+  const receiptFailures: string[] = []
+  let hasReceipt = false
+  let genesisUnavailable = false
+  let signAttempts = 0
+  await injectWallet(page, key, {
+    beforeSign: () => {
+      signAttempts++
+      throw new Error("This test wallet cannot sign")
+    },
+  })
+  await page.addInitScript(
+    ({ name, requestId, requestSig }) => {
+      const intent = new URLSearchParams(location.search).has("pending")
+        ? { requestId, requestSig }
+        : { requestId }
+      localStorage.setItem(name, JSON.stringify({ draws: [], intent }))
+    },
+    {
+      name: storeKey,
+      requestId: requestId.toString("hex"),
+      requestSig: bs58.encode(Buffer.alloc(64, 12)),
+    },
+  )
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    const { id, method, params } = route.request().postDataJSON() as {
+      id: string
+      method: string
+      params?: string[]
+    }
+    methods.push(method)
+    const context = { slot: 1 }
+    const reply = (result: unknown) => route.fulfill({ json: { jsonrpc: "2.0", id, result } })
+    if (method === "getGenesisHash" && !genesisUnavailable)
+      return reply(clusters.devnet.genesisHash)
+    if (method === "getBalance") return reply({ context, value: 1_000_000_000 })
+    if (method === "getAccountInfo") {
+      const address = params?.[0] ?? ""
+      if (hasReceipt) return reply({ context, value: accounts.get(address) ?? null })
+      receiptFailures.push(address)
+    }
+    return route.fulfill({
+      json: { jsonrpc: "2.0", id, error: { code: -32601, message: "Test RPC unavailable" } },
+    })
+  })
+
+  await page.goto("/?signer=injected&lang=en")
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  const draw = page.locator("#m-action").getByRole("button", { name: "Retry the same draw" })
+  const retry = page.locator(".operation-toast").getByRole("button", { name: "Retry" })
+  await draw.click()
+  await expect(retry).toBeVisible()
+  await retry.click()
+  await expect(retry).toBeVisible()
+  expect(receiptFailures).toEqual([receipt.toBase58(), receipt.toBase58()])
+  expect(await saved()).toBe(requestId.toString("hex"))
+
+  hasReceipt = true
+  await draw.click()
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Skip" })
+    .click()
+  const result = page.getByRole("region", { name: "Draw result" })
+  await expect(result).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(result).toBeHidden()
+  expect(await saved()).toBeUndefined()
+  const started = methods.filter((method) => method === "getGenesisHash").length
+  await retry.click()
+  await expect(retry).toHaveCount(0)
+  await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeEnabled({
+    timeout: 3000,
+  })
+  expect(methods.filter((method) => method === "getGenesisHash")).toHaveLength(started)
+  expect(await saved()).toBeUndefined()
+
+  genesisUnavailable = true
+  await page.goto("/?signer=injected&lang=en&pending=1")
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.locator("#m-action").getByRole("button", { name: "Continue this draw" }).click()
+  const alert = page.locator(".operation-toast").getByRole("alert")
+  await expect(alert).toHaveText("We couldn’t confirm the result. Check Profile.")
+  await expect(retry).toHaveCount(0)
+  expect(await saved()).toBe(requestId.toString("hex"))
+  expect(methods.filter((method) => /sign|send/i.test(method))).toEqual([])
+  expect(signAttempts).toBe(0)
+})
+
 for (const action of ["Approve", "Cancel"]) {
   test(`expired V3 request makes the wallet reachable and preserves its ID on ${action}`, async ({
     page,

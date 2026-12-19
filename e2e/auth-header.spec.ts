@@ -533,6 +533,66 @@ test("new notifications stack above earlier errors and reveal them when space op
   await expect(notices.last().getByRole("alert")).toHaveText("Couldn’t sign in.")
 })
 
+test("persistent errors leave the account and language menus operable by pointer", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await visit(page, "notices", "en")
+  await page.getByRole("button", { name: "Show sample notifications" }).click()
+  await page.clock.runFor(8600)
+  const errors = page.locator(".operation-toast").getByRole("alert")
+  await expect(errors).toHaveCount(2)
+  await page.getByRole("button", { name: "Language" }).click()
+  await page.getByRole("menuitemradio", { name: "日本語" }).click({ timeout: 3000 })
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+  await expect(page.getByRole("button", { name: message("Language", "ja") })).toBeFocused()
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } }),
+  )
+  await trigger(page).click()
+  await page.getByRole("menuitem", { name: message("Copy address", "ja") }).click({ timeout: 3000 })
+  await expect(
+    page.getByRole("status").filter({ hasText: message("Address copied", "ja") }),
+  ).toBeVisible()
+  await expect(errors).toHaveCount(2)
+  await trigger(page).click()
+  await page.getByRole("menuitem", { name: message("Your coins", "ja") }).click({ timeout: 3000 })
+  await expect(page).toHaveURL(/\/profile\?lang=ja/)
+})
+
+test("a queued error uses the current language when brought back by keyboard", async ({ page }) => {
+  await page.clock.install()
+  await visit(page, "notices", "en")
+  const sample = page.getByRole("button", { name: "Show sample notifications" })
+  await sample.press("Enter")
+  const notices = page.locator(".operation-toast")
+  await expect(notices).toHaveCount(3)
+  const language = page.getByRole("button", { name: "Language" })
+  await language.press("Enter")
+  const japanese = page.getByRole("menuitemradio", { name: "日本語" })
+  await expect(page.getByRole("menuitemradio", { name: "English" })).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(japanese).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+  await notices
+    .first()
+    .getByRole("button", { name: message("Close", "ja") })
+    .press("Enter")
+  await page.clock.runFor(180)
+  await expect(notices).toHaveCount(3)
+  const restored = notices.last()
+  await expect(restored.getByRole("alert")).toHaveText(message("Couldn’t sign in.", "ja"), {
+    timeout: 3000,
+  })
+  await expect(restored.getByRole("button", { name: message("Close", "ja") })).toBeVisible()
+  await expect(restored.locator(".toast-title")).toHaveAttribute(
+    "title",
+    message("Couldn’t sign in.", "ja"),
+  )
+  await expect(sample).toBeFocused()
+})
+
 test("focus and hover both pause the same remaining time while reduced motion keeps the fade", async ({
   page,
   isMobile,

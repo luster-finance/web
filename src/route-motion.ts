@@ -138,7 +138,7 @@ export function stopRouteMotion() {
   const now = performance.now()
   const content = document.getElementById("content")
   let cutsFade = fading !== null
-  // The entrance may continue for 600 ms, but only the original 120 ms counts as a rapid repeat.
+  // Only the first 120 ms of a menu entrance count as a rapid repeat.
   if (fading?.startsWith("route-enter-menu-")) {
     const animation = content
       ?.getAnimations()

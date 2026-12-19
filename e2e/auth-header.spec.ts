@@ -511,22 +511,39 @@ test("the guest header works when localStorage cannot be accessed", async ({ pag
 })
 
 test("the account mark is preloaded and reused on every main route", async ({ page }) => {
-  const requests: string[] = []
+  const asset = "/brand/mark-ink.svg"
+  const transferred = () =>
+    page.evaluate(
+      (asset) =>
+        performance
+          .getEntriesByName(new URL(asset, location.href).href)
+          .filter(
+            (entry): entry is PerformanceResourceTiming =>
+              entry instanceof PerformanceResourceTiming && entry.transferSize > 0,
+          )
+          .map((entry) => entry.initiatorType),
+      asset,
+    )
+  let requests = 0
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/brand/mark-ink.svg") requests.push(request.url())
+    if (new URL(request.url()).pathname === asset) requests++
   })
   await visit(page, "auth-in", "en")
   await expect(trigger(page)).toBeVisible()
-  await expect(page.locator('link[rel=preload][href="/brand/mark-ink.svg"]')).toHaveCount(1)
-  await expect.poll(() => requests.length).toBe(1)
+  await page.waitForLoadState("load")
+  await expect(page.locator(`link[rel=preload][href="${asset}"]`)).toHaveCount(1)
+  // Chrome can report a separate cache hit for the CSS mask without transferring it.
+  await expect.poll(transferred).toEqual(["link"])
+  const initialRequests = requests
   const start = await page.evaluate(() => performance.timeOrigin)
   for (const path of ["/market", "/profile", "/"]) {
     await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe(path)
     await expect(trigger(page)).toBeVisible()
+    expect(requests).toBe(initialRequests)
   }
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(start)
-  expect(requests).toHaveLength(1)
+  expect(await transferred()).toEqual(["link"])
 })
 
 test("new notifications stack above earlier errors and reveal them when space opens", async ({
@@ -830,10 +847,11 @@ for (const width of [1440, 1280, 1024, 768, 390]) {
       await expect(notices).toHaveCount(1)
       const dialog = (await payment.boundingBox())!
       const notice = (await notices.boundingBox())!
+      const layout = (await page.locator("html").boundingBox())!
       expect(dialog.width).toBe(540)
       expect(notice.width).toBe(360)
       expect(notice.x - (dialog.x + dialog.width)).toBeCloseTo(16, 0)
-      expect(width - (notice.x + notice.width)).toBeGreaterThanOrEqual(16)
+      expect(layout.x + layout.width - (notice.x + notice.width)).toBeGreaterThanOrEqual(16)
       const dismiss = notices.getByRole("button", { name: "Close" })
       await expectHitTargets(dismiss)
       await dismiss.click()
@@ -887,7 +905,9 @@ test("Pay notices fit above a bottom sheet and wait at the centered breakpoint",
       await expect(toast.getByRole("alert")).toHaveText(paymentFailure)
       const sheetBox = (await sheet.boundingBox())!
       const toastBox = (await toast.boundingBox())!
-      expect(sheetBox.width).toBe(width)
+      const layout = (await page.locator("html").boundingBox())!
+      expect(sheetBox.x).toBeCloseTo(layout.x, 0)
+      expect(sheetBox.width).toBeCloseTo(layout.width, 0)
       expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(sheetBox.y)
       await expectHitTargets(toast.getByRole("button", { name: "Close" }))
       await page.setViewportSize({ width, height: 740 })
@@ -932,7 +952,13 @@ test("three Pay notices wait across real viewport resizes and return after Escap
   await expect(payment).toBeHidden()
   await expect(stack).toHaveCSS("transition-duration", "0.15s")
   await expect(notices).toHaveCount(3)
-  await expect.poll(async () => (await stack.boundingBox())!.x).toBeCloseTo(960, 0)
+  const header = (await page.locator(".site-header .bar").boundingBox())!
+  await expect
+    .poll(async () => {
+      const toastBox = (await stack.boundingBox())!
+      return toastBox.x + toastBox.width
+    })
+    .toBeCloseTo(header.x + header.width, 0)
   const dismiss = notices.getByRole("button", { name: "Close" })
   await dismiss.first().click()
   await expect(dismiss).toHaveCount(2)

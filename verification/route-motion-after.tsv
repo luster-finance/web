@@ -1,0 +1,97 @@
+project	case	status	result	error
+desktop-chromium	the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance	skipped	skipped	
+desktop-webkit	the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance	skipped	skipped	
+mobile-chromium	the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance	expected	passed	
+mobile-webkit	the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance	expected	passed	
+desktop-chromium	a coin pressed on a menu page's opening screen moves as a coin, not as the menu press	expected	passed	
+desktop-webkit	a coin pressed on a menu page's opening screen moves as a coin, not as the menu press	expected	passed	
+mobile-chromium	a coin pressed on a menu page's opening screen moves as a coin, not as the menu press	expected	passed	
+mobile-webkit	a coin pressed on a menu page's opening screen moves as a coin, not as the menu press	expected	passed	
+desktop-chromium	a press from a coin to a menu page fades like any menu press	expected	passed	
+desktop-webkit	a press from a coin to a menu page fades like any menu press	expected	passed	
+mobile-chromium	a press from a coin to a menu page fades like any menu press	expected	passed	
+mobile-webkit	a press from a coin to a menu page fades like any menu press	expected	passed	
+desktop-chromium	the coin photo shows at the body's strength from its first frame, with no fade of its own	expected	passed	
+desktop-webkit	the coin photo shows at the body's strength from its first frame, with no fade of its own	expected	passed	
+mobile-chromium	the coin photo shows at the body's strength from its first frame, with no fade of its own	expected	passed	
+mobile-webkit	the coin photo shows at the body's strength from its first frame, with no fade of its own	expected	passed	
+desktop-chromium	Back or Forward during a coin's motion shows its page at once	expected	passed	
+desktop-webkit	Back or Forward during a coin's motion shows its page at once	expected	passed	
+mobile-chromium	Back or Forward during a coin's motion shows its page at once	expected	passed	
+mobile-webkit	Back or Forward during a coin's motion shows its page at once	expected	passed	
+desktop-chromium	Back or Forward during a coin's motion shows its page at once, also after a swipe	expected	passed	
+desktop-webkit	Back or Forward during a coin's motion shows its page at once, also after a swipe	expected	passed	
+mobile-chromium	Back or Forward during a coin's motion shows its page at once, also after a swipe	expected	passed	
+mobile-webkit	Back or Forward during a coin's motion shows its page at once, also after a swipe	expected	passed	
+desktop-chromium	Back during a coin's motion after a language change still shows the list at once	expected	passed	
+desktop-webkit	Back during a coin's motion after a language change still shows the list at once	expected	passed	
+mobile-chromium	Back during a coin's motion after a language change still shows the list at once	expected	passed	
+mobile-webkit	Back during a coin's motion after a language change still shows the list at once	expected	passed	
+desktop-chromium	every move stays in one document without Privy requests or layout shifts	expected	passed	
+desktop-webkit	every move stays in one document without Privy requests or layout shifts	expected	passed	
+mobile-chromium	every move stays in one document without Privy requests or layout shifts	expected	passed	
+mobile-webkit	every move stays in one document without Privy requests or layout shifts	expected	passed	
+desktop-chromium	a warmed press after the first 120 ms starts one new menu entrance	expected	passed	
+desktop-webkit	a warmed press after the first 120 ms starts one new menu entrance	expected	passed	
+mobile-chromium	a warmed press after the first 120 ms starts one new menu entrance	expected	passed	
+mobile-webkit	a warmed press after the first 120 ms starts one new menu entrance	expected	passed	
+desktop-chromium	after Back, a warmed menu press animates without fetching its page	expected	passed	
+desktop-webkit	after Back, a warmed menu press animates without fetching its page	expected	passed	
+mobile-chromium	after Back, a warmed menu press animates without fetching its page	expected	passed	
+mobile-webkit	after Back, a warmed menu press animates without fetching its page	expected	passed	
+desktop-chromium	after Forward, a warmed menu press animates without fetching its page	expected	passed	
+desktop-webkit	after Forward, a warmed menu press animates without fetching its page	expected	passed	
+mobile-chromium	after Forward, a warmed menu press animates without fetching its page	expected	passed	
+mobile-webkit	after Forward, a warmed menu press animates without fetching its page	expected	passed	
+desktop-chromium	after coin Back, a warmed menu press animates without fetching its page	expected	passed	
+desktop-webkit	after coin Back, a warmed menu press animates without fetching its page	expected	passed	
+mobile-chromium	after coin Back, a warmed menu press animates without fetching its page	expected	passed	
+mobile-webkit	after coin Back, a warmed menu press animates without fetching its page	expected	passed	
+desktop-chromium	after the warm-up show only the new page, from 40% to full in 400 ms	expected	passed	
+desktop-webkit	after the warm-up show only the new page, from 40% to full in 400 ms	expected	passed	
+mobile-chromium	after the warm-up show only the new page, from 40% to full in 400 ms	expected	passed	
+mobile-webkit	after the warm-up show only the new page, from 40% to full in 400 ms	expected	passed	
+desktop-chromium	a page visited before fades again from memory, with no request after the warm-up	expected	passed	
+desktop-webkit	a page visited before fades again from memory, with no request after the warm-up	expected	passed	
+mobile-chromium	a page visited before fades again from memory, with no request after the warm-up	expected	passed	
+mobile-webkit	a page visited before fades again from memory, with no request after the warm-up	expected	passed	
+desktop-chromium	before the warm-up the opening screen and the page that replaces it never fade	expected	passed	
+desktop-webkit	before the warm-up the opening screen and the page that replaces it never fade	expected	passed	
+mobile-chromium	before the warm-up the opening screen and the page that replaces it never fade	expected	passed	
+mobile-webkit	before the warm-up the opening screen and the page that replaces it never fade	expected	passed	
+desktop-chromium	a press during a fade shows its page at full strength at once, and the next action moves	expected	passed	
+desktop-webkit	a press during a fade shows its page at full strength at once, and the next action moves	expected	passed	
+mobile-chromium	a press during a fade shows its page at full strength at once, and the next action moves	expected	passed	
+mobile-webkit	a press during a fade shows its page at full strength at once, and the next action moves	expected	passed	
+desktop-chromium	a burst after a cut stays still to its end, and the next action moves	expected	passed	
+desktop-webkit	a burst after a cut stays still to its end, and the next action moves	expected	passed	
+mobile-chromium	a burst after a cut stays still to its end, and the next action moves	expected	passed	
+mobile-webkit	a burst after a cut stays still to its end, and the next action moves	expected	passed	
+desktop-chromium	presses 50 ms apart after a cut stay still while the gaps stay under 200 ms	expected	passed	
+desktop-webkit	presses 50 ms apart after a cut stay still while the gaps stay under 200 ms	expected	passed	
+mobile-chromium	presses 50 ms apart after a cut stay still while the gaps stay under 200 ms	expected	passed	
+mobile-webkit	presses 50 ms apart after a cut stay still while the gaps stay under 200 ms	expected	passed	
+desktop-chromium	the last of rapid presses wins	expected	passed	
+desktop-webkit	the last of rapid presses wins	expected	passed	
+mobile-chromium	the last of rapid presses wins	expected	passed	
+mobile-webkit	the last of rapid presses wins	expected	passed	
+desktop-chromium	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+desktop-webkit	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+mobile-chromium	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+mobile-webkit	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+desktop-chromium	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+desktop-webkit	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+mobile-chromium	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+mobile-webkit	open, Back, Forward and the back link move in the direction of travel	expected	passed	
+desktop-chromium	with reduced motion, menus and coins change at once	expected	passed	
+desktop-webkit	with reduced motion, menus and coins change at once	expected	passed	
+mobile-chromium	with reduced motion, menus and coins change at once	expected	passed	
+mobile-webkit	with reduced motion, menus and coins change at once	expected	passed	
+desktop-chromium	a phone Back the browser already animated changes at once	skipped	skipped	
+desktop-webkit	a phone Back the browser already animated changes at once	skipped	skipped	
+mobile-chromium	a phone Back the browser already animated changes at once	expected	passed	
+mobile-webkit	a phone Back the browser already animated changes at once	expected	passed	
+desktop-chromium	without View Transitions, menus and coins change at once	expected	passed	
+desktop-webkit	without View Transitions, menus and coins change at once	expected	passed	
+mobile-chromium	without View Transitions, menus and coins change at once	expected	passed	
+mobile-webkit	without View Transitions, menus and coins change at once	expected	passed	

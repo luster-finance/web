@@ -7,3 +7,4 @@ ts	phase	decision	why	evidence	result
 2026-12-19T00:59:44+00:00	overlap	初回の6群全件を保存し、計測窓を分けて3条件の録画あり・なしを比較	Tech Lead Chromium の既知の重複窓09:51:00〜09:52:59と、09:58以降に検出したLUS-131 headlessを分離	paired/overlap.tsv	モデル化しない。5秒ごとの外部headless負荷をquiet/host-load.ndjsonに保全
 2026-12-19T00:59:44+00:00	preview	PR番号確定後の公式固定版94cd0d59をレビュー対象とする	PR前にブラウザ検証した同一SHAの404d50c1と全参照CSS/JSが一致	byte-equivalence.tsv	23/23 equal; head 3577cf9
 2026-12-19T01:19:24+00:00	timing	正式固定版の3条件は最初の静穏試行の全30件で決定	外部headless活動を避けて全件採用、録画なし対照も3条件で完了	publish/verification/no-competing-browser.tsv	candidate p95 49.55 / 48.22 / 46.15 ms; 8 separate CDP traces
+2026-12-19T01:31:15+00:00	functional	固定版を同一4環境で回帰確認	PC1440/SP390の実操作と専用の深いスクロール確認	verification/route-motion.md	各版92成功/4モバイルのみ対象外/0失敗、4環境で900pxに復元

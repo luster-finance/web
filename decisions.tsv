@@ -7,3 +7,4 @@ ts	phase	decision	why	evidence	result
 2026-12-19T02:15:07Z	verify	Chromium と WebKit の冷キャッシュ比較、既存の直リンク試験、メニューの対照を記録	実際の移動量とブラウザーの指標を区別し、既存の速い押下の挙動も確認する	comparison/frames.tsv / logs/candidate-macos-direct.log / logs/menu-control.log	候補の最大位置誤差 0.00010px 以下、macOS 既存直リンク3/3
 2026-12-19T02:19:21Z	review	テンプレート文言と自動生成欄を保持し PR #73 の本文を修正した	linked-issue が正本テンプレートの原文と順序を検証するため	https://github.com/luster-finance/web/actions/runs/50430178637	同一 head で成功
 2026-12-19T02:25:46Z	verify	ビルドの manifest を配信中の Worker と揃えて遷移スイートを再実行	別ビルドのクライアントチャンク名を待つ試行のタイムアウトを解消	logs/candidate-navigation-exact.log	141件成功、5件対象外
+2026-12-19T02:36:32Z	verify	同じ Worker で隔離パック開封のスイートを実行	CI と同じ試験対象を用いて本番ビルドの開封と認証ヘッダーを確認	logs/candidate-design.log	1ワーカー、149件成功、15件対象外

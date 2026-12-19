@@ -1,0 +1,178 @@
+
+Running 164 tests using 1 worker
+
+(node:27295) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/164] [desktop-chromium] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in en
+[2/164] [desktop-chromium] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in en
+[3/164] [desktop-chromium] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in en
+[4/164] [desktop-chromium] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in ja
+[5/164] [desktop-chromium] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in ja
+[6/164] [desktop-chromium] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in ja
+[7/164] [desktop-chromium] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in zh-CN
+[8/164] [desktop-chromium] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in zh-CN
+[9/164] [desktop-chromium] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in zh-CN
+[10/164] [desktop-chromium] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in ko
+[11/164] [desktop-chromium] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in ko
+[12/164] [desktop-chromium] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in ko
+[13/164] [desktop-chromium] › e2e/auth-header.spec.ts:278:3 › shared header and wallet entry keep their geometry in en
+[14/164] [desktop-chromium] › e2e/auth-header.spec.ts:344:3 › operation failures show once and remain operable in a sheet in en
+[15/164] [desktop-chromium] › e2e/auth-header.spec.ts:278:3 › shared header and wallet entry keep their geometry in ja
+[16/164] [desktop-chromium] › e2e/auth-header.spec.ts:344:3 › operation failures show once and remain operable in a sheet in ja
+[17/164] [desktop-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the grail coin and preserves its receipt through Proof
+[18/164] [desktop-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the rare coin and preserves its receipt through Proof
+[19/164] [desktop-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the scarce coin and preserves its receipt through Proof
+[20/164] [desktop-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the common coin and preserves its receipt through Proof
+[21/164] [desktop-chromium] › e2e/opening.spec.ts:108:3 › submitted pack opening › tracks the pointer, returns from 40%, then opens on 92%
+[22/164] [desktop-chromium] › e2e/opening.spec.ts:146:3 › submitted pack opening › a swipe focuses the result title without outlining it and keeps keyboard focus visible
+[23/164] [desktop-chromium] › e2e/opening.spec.ts:165:5 › submitted pack opening › Enter opens the same draw and held keys do not dismiss it
+[24/164] [desktop-chromium] › e2e/opening.spec.ts:165:5 › submitted pack opening › Space opens the same draw and held keys do not dismiss it
+[25/164] [desktop-chromium] › e2e/opening.spec.ts:175:3 › submitted pack opening › tap on the pack opens it
+[26/164] [desktop-chromium] › e2e/opening.spec.ts:184:3 › submitted pack opening › a 94% swipe starting on the lower half leaves the pack intact
+[27/164] [desktop-chromium] › e2e/opening.spec.ts:214:3 › submitted pack opening › Escape during the coin handoff keeps the same result open
+[28/164] [desktop-chromium] › e2e/opening.spec.ts:241:3 › submitted pack opening › a wallet switch closes a direct review result without stealing draw focus
+[29/164] [desktop-chromium] › e2e/opening.spec.ts:260:5 › submitted pack opening › skip before the outcome keeps white waiting and the same id
+[30/164] [desktop-chromium] › e2e/opening.spec.ts:260:5 › submitted pack opening › escape before the outcome keeps white waiting and the same id
+[31/164] [desktop-chromium] › e2e/opening.spec.ts:276:3 › submitted pack opening › opens a modal, traps focus, and locks the document scroll
+[32/164] [desktop-chromium] › e2e/opening.spec.ts:324:3 › submitted pack opening › keeps the page and handoff aligned with a classic scrollbar
+[33/164] [desktop-chromium] › e2e/opening.spec.ts:386:3 › submitted pack opening › uses the real card only after the slow winning image decodes
+[34/164] [desktop-chromium] › e2e/opening.spec.ts:404:3 › submitted pack opening › Skip keeps winning art that decodes within the existing budget
+[35/164] [desktop-chromium] › e2e/opening.spec.ts:423:3 › submitted pack opening › opening after the idle art budget still shows art that finished loading
+[36/164] [desktop-chromium] › e2e/opening.spec.ts:448:5 › submitted pack opening › Skip reaches the same Rare result and Proof when only the winning image stalls
+[37/164] [desktop-chromium] › e2e/opening.spec.ts:448:5 › submitted pack opening › Escape reaches the same Rare result and Proof when only the winning image stalls
+[38/164] [desktop-chromium] › e2e/opening.spec.ts:448:5 › submitted pack opening › Open reaches the same Rare result and Proof when only the winning image stalls
+[39/164] [desktop-chromium] › e2e/opening.spec.ts:475:3 › submitted pack opening › broken art falls through to the same Proof
+[40/164] [desktop-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 700ms
+[41/164] [desktop-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 700ms
+[42/164] [desktop-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 3000ms
+[43/164] [desktop-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 3000ms
+[44/164] [desktop-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 6000ms
+[45/164] [desktop-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 6000ms
+[46/164] [desktop-chromium] › e2e/opening.spec.ts:561:3 › submitted pack opening › Escape waits for the receipt with a static white ring in reduced motion
+[47/164] [desktop-chromium] › e2e/opening.spec.ts:577:5 › submitted pack opening › Late art leaves the old result untouched after dismissal
+[48/164] [desktop-chromium] › e2e/opening.spec.ts:577:5 › submitted pack opening › Late art leaves the old result untouched after wallet switch
+[49/164] [desktop-chromium] › e2e/opening.spec.ts:609:3 › submitted pack opening › changing reduced motion during a slow opening keeps one draw and skips sound
+[50/164] [desktop-chromium] › e2e/opening.spec.ts:643:5 › submitted pack opening › pack-failure before tear returns to the existing error surface
+[51/164] [desktop-chromium] › e2e/opening.spec.ts:643:5 › submitted pack opening › pack-failure after tear returns to the existing error surface
+[52/164] [desktop-chromium] › e2e/opening.spec.ts:665:3 › submitted pack opening › the unconfirmed review continues only the same saved receipt
+[53/164] [desktop-chromium] › e2e/opening.spec.ts:682:5 › submitted pack opening › failure after click restores the draw button in reduced motion
+[54/164] [desktop-chromium] › e2e/opening.spec.ts:682:5 › submitted pack opening › failure after Enter restores the draw button in reduced motion
+[55/164] [desktop-chromium] › e2e/opening.spec.ts:695:3 › submitted pack opening › navigation during a pending opening cannot reveal a stale coin
+[56/164] [desktop-chromium] › e2e/opening.spec.ts:705:3 › submitted pack opening › measurement returns the seal from a full touch drag and records only releases
+[57/164] [desktop-chromium] › e2e/opening.spec.ts:730:3 › submitted pack opening › measurement keeps the available controls in the tab order and Escape closes the dialog
+[58/164] [desktop-chromium] › e2e/opening.spec.ts:754:5 › submitted pack opening › measurement at 390px copies the report after three swipes without scrolling
+[59/164] [desktop-chromium] › e2e/opening.spec.ts:754:5 › submitted pack opening › measurement at 360px copies the report after three swipes without scrolling
+[60/164] [desktop-chromium] › e2e/pack-submission.spec.ts:5:1 › a submitted draw opens a modal before the receipt arrives
+(node:31165) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[61/164] [mobile-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the grail coin and preserves its receipt through Proof
+[62/164] [mobile-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the rare coin and preserves its receipt through Proof
+[63/164] [mobile-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the scarce coin and preserves its receipt through Proof
+[64/164] [mobile-chromium] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the common coin and preserves its receipt through Proof
+[65/164] [mobile-chromium] › e2e/opening.spec.ts:108:3 › submitted pack opening › tracks the pointer, returns from 40%, then opens on 92%
+[66/164] [mobile-chromium] › e2e/opening.spec.ts:146:3 › submitted pack opening › a swipe focuses the result title without outlining it and keeps keyboard focus visible
+[67/164] [mobile-chromium] › e2e/opening.spec.ts:165:5 › submitted pack opening › Enter opens the same draw and held keys do not dismiss it
+[68/164] [mobile-chromium] › e2e/opening.spec.ts:165:5 › submitted pack opening › Space opens the same draw and held keys do not dismiss it
+[69/164] [mobile-chromium] › e2e/opening.spec.ts:175:3 › submitted pack opening › tap on the pack opens it
+[70/164] [mobile-chromium] › e2e/opening.spec.ts:184:3 › submitted pack opening › a 94% swipe starting on the lower half leaves the pack intact
+[71/164] [mobile-chromium] › e2e/opening.spec.ts:214:3 › submitted pack opening › Escape during the coin handoff keeps the same result open
+[72/164] [mobile-chromium] › e2e/opening.spec.ts:241:3 › submitted pack opening › a wallet switch closes a direct review result without stealing draw focus
+[73/164] [mobile-chromium] › e2e/opening.spec.ts:260:5 › submitted pack opening › skip before the outcome keeps white waiting and the same id
+[74/164] [mobile-chromium] › e2e/opening.spec.ts:260:5 › submitted pack opening › escape before the outcome keeps white waiting and the same id
+[75/164] [mobile-chromium] › e2e/opening.spec.ts:276:3 › submitted pack opening › opens a modal, traps focus, and locks the document scroll
+[76/164] [mobile-chromium] › e2e/opening.spec.ts:324:3 › submitted pack opening › keeps the page and handoff aligned with a classic scrollbar
+[77/164] [mobile-chromium] › e2e/opening.spec.ts:386:3 › submitted pack opening › uses the real card only after the slow winning image decodes
+[78/164] [mobile-chromium] › e2e/opening.spec.ts:404:3 › submitted pack opening › Skip keeps winning art that decodes within the existing budget
+[79/164] [mobile-chromium] › e2e/opening.spec.ts:423:3 › submitted pack opening › opening after the idle art budget still shows art that finished loading
+[80/164] [mobile-chromium] › e2e/opening.spec.ts:448:5 › submitted pack opening › Skip reaches the same Rare result and Proof when only the winning image stalls
+[81/164] [mobile-chromium] › e2e/opening.spec.ts:448:5 › submitted pack opening › Escape reaches the same Rare result and Proof when only the winning image stalls
+[82/164] [mobile-chromium] › e2e/opening.spec.ts:448:5 › submitted pack opening › Open reaches the same Rare result and Proof when only the winning image stalls
+[83/164] [mobile-chromium] › e2e/opening.spec.ts:475:3 › submitted pack opening › broken art falls through to the same Proof
+[84/164] [mobile-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 700ms
+[85/164] [mobile-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 700ms
+[86/164] [mobile-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 3000ms
+[87/164] [mobile-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 3000ms
+[88/164] [mobile-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 6000ms
+[89/164] [mobile-chromium] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 6000ms
+[90/164] [mobile-chromium] › e2e/opening.spec.ts:561:3 › submitted pack opening › Escape waits for the receipt with a static white ring in reduced motion
+[91/164] [mobile-chromium] › e2e/opening.spec.ts:577:5 › submitted pack opening › Late art leaves the old result untouched after dismissal
+[92/164] [mobile-chromium] › e2e/opening.spec.ts:577:5 › submitted pack opening › Late art leaves the old result untouched after wallet switch
+[93/164] [mobile-chromium] › e2e/opening.spec.ts:609:3 › submitted pack opening › changing reduced motion during a slow opening keeps one draw and skips sound
+[94/164] [mobile-chromium] › e2e/opening.spec.ts:643:5 › submitted pack opening › pack-failure before tear returns to the existing error surface
+[95/164] [mobile-chromium] › e2e/opening.spec.ts:643:5 › submitted pack opening › pack-failure after tear returns to the existing error surface
+[96/164] [mobile-chromium] › e2e/opening.spec.ts:665:3 › submitted pack opening › the unconfirmed review continues only the same saved receipt
+[97/164] [mobile-chromium] › e2e/opening.spec.ts:682:5 › submitted pack opening › failure after click restores the draw button in reduced motion
+[98/164] [mobile-chromium] › e2e/opening.spec.ts:682:5 › submitted pack opening › failure after Enter restores the draw button in reduced motion
+[99/164] [mobile-chromium] › e2e/opening.spec.ts:695:3 › submitted pack opening › navigation during a pending opening cannot reveal a stale coin
+[100/164] [mobile-chromium] › e2e/opening.spec.ts:705:3 › submitted pack opening › measurement returns the seal from a full touch drag and records only releases
+[101/164] [mobile-chromium] › e2e/opening.spec.ts:730:3 › submitted pack opening › measurement keeps the available controls in the tab order and Escape closes the dialog
+[102/164] [mobile-chromium] › e2e/opening.spec.ts:754:5 › submitted pack opening › measurement at 390px copies the report after three swipes without scrolling
+[103/164] [mobile-chromium] › e2e/opening.spec.ts:754:5 › submitted pack opening › measurement at 360px copies the report after three swipes without scrolling
+[104/164] [mobile-chromium] › e2e/pack-submission.spec.ts:5:1 › a submitted draw opens a modal before the receipt arrives
+(node:33863) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[105/164] [mobile-webkit] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in en
+[106/164] [mobile-webkit] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in en
+[107/164] [mobile-webkit] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in en
+[108/164] [mobile-webkit] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in ja
+[109/164] [mobile-webkit] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in ja
+[110/164] [mobile-webkit] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in ja
+[111/164] [mobile-webkit] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in zh-CN
+[112/164] [mobile-webkit] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in zh-CN
+[113/164] [mobile-webkit] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in zh-CN
+[114/164] [mobile-webkit] › e2e/auth-header.spec.ts:88:3 › header keeps one wallet button without status dots in ko
+[115/164] [mobile-webkit] › e2e/auth-header.spec.ts:236:3 › the tab bar hides the page scrolling behind it in ko
+[116/164] [mobile-webkit] › e2e/auth-header.spec.ts:264:3 › the address menu opens and closes the deposit sheet in ko
+[117/164] [mobile-webkit] › e2e/auth-header.spec.ts:278:3 › shared header and wallet entry keep their geometry in en
+[118/164] [mobile-webkit] › e2e/auth-header.spec.ts:344:3 › operation failures show once and remain operable in a sheet in en
+[119/164] [mobile-webkit] › e2e/auth-header.spec.ts:278:3 › shared header and wallet entry keep their geometry in ja
+[120/164] [mobile-webkit] › e2e/auth-header.spec.ts:344:3 › operation failures show once and remain operable in a sheet in ja
+[121/164] [mobile-webkit] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the grail coin and preserves its receipt through Proof
+[122/164] [mobile-webkit] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the rare coin and preserves its receipt through Proof
+[123/164] [mobile-webkit] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the scarce coin and preserves its receipt through Proof
+[124/164] [mobile-webkit] › e2e/opening.spec.ts:94:5 › submitted pack opening › opens the common coin and preserves its receipt through Proof
+[125/164] [mobile-webkit] › e2e/opening.spec.ts:108:3 › submitted pack opening › tracks the pointer, returns from 40%, then opens on 92%
+[126/164] [mobile-webkit] › e2e/opening.spec.ts:146:3 › submitted pack opening › a swipe focuses the result title without outlining it and keeps keyboard focus visible
+[127/164] [mobile-webkit] › e2e/opening.spec.ts:165:5 › submitted pack opening › Enter opens the same draw and held keys do not dismiss it
+[128/164] [mobile-webkit] › e2e/opening.spec.ts:165:5 › submitted pack opening › Space opens the same draw and held keys do not dismiss it
+[129/164] [mobile-webkit] › e2e/opening.spec.ts:175:3 › submitted pack opening › tap on the pack opens it
+[130/164] [mobile-webkit] › e2e/opening.spec.ts:184:3 › submitted pack opening › a 94% swipe starting on the lower half leaves the pack intact
+[131/164] [mobile-webkit] › e2e/opening.spec.ts:214:3 › submitted pack opening › Escape during the coin handoff keeps the same result open
+[132/164] [mobile-webkit] › e2e/opening.spec.ts:241:3 › submitted pack opening › a wallet switch closes a direct review result without stealing draw focus
+[133/164] [mobile-webkit] › e2e/opening.spec.ts:260:5 › submitted pack opening › skip before the outcome keeps white waiting and the same id
+[134/164] [mobile-webkit] › e2e/opening.spec.ts:260:5 › submitted pack opening › escape before the outcome keeps white waiting and the same id
+[135/164] [mobile-webkit] › e2e/opening.spec.ts:276:3 › submitted pack opening › opens a modal, traps focus, and locks the document scroll
+[136/164] [mobile-webkit] › e2e/opening.spec.ts:324:3 › submitted pack opening › keeps the page and handoff aligned with a classic scrollbar
+[137/164] [mobile-webkit] › e2e/opening.spec.ts:386:3 › submitted pack opening › uses the real card only after the slow winning image decodes
+[138/164] [mobile-webkit] › e2e/opening.spec.ts:404:3 › submitted pack opening › Skip keeps winning art that decodes within the existing budget
+[139/164] [mobile-webkit] › e2e/opening.spec.ts:423:3 › submitted pack opening › opening after the idle art budget still shows art that finished loading
+[140/164] [mobile-webkit] › e2e/opening.spec.ts:448:5 › submitted pack opening › Skip reaches the same Rare result and Proof when only the winning image stalls
+[141/164] [mobile-webkit] › e2e/opening.spec.ts:448:5 › submitted pack opening › Escape reaches the same Rare result and Proof when only the winning image stalls
+[142/164] [mobile-webkit] › e2e/opening.spec.ts:448:5 › submitted pack opening › Open reaches the same Rare result and Proof when only the winning image stalls
+[143/164] [mobile-webkit] › e2e/opening.spec.ts:475:3 › submitted pack opening › broken art falls through to the same Proof
+[144/164] [mobile-webkit] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 700ms
+[145/164] [mobile-webkit] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 700ms
+[146/164] [mobile-webkit] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 3000ms
+[147/164] [mobile-webkit] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 3000ms
+[148/164] [mobile-webkit] › e2e/opening.spec.ts:492:5 › submitted pack opening › Skip keeps the same Rare draw with both art URLs held for 6000ms
+[149/164] [mobile-webkit] › e2e/opening.spec.ts:492:5 › submitted pack opening › Escape keeps the same Rare draw with both art URLs held for 6000ms
+[150/164] [mobile-webkit] › e2e/opening.spec.ts:561:3 › submitted pack opening › Escape waits for the receipt with a static white ring in reduced motion
+[151/164] [mobile-webkit] › e2e/opening.spec.ts:577:5 › submitted pack opening › Late art leaves the old result untouched after dismissal
+[152/164] [mobile-webkit] › e2e/opening.spec.ts:577:5 › submitted pack opening › Late art leaves the old result untouched after wallet switch
+[153/164] [mobile-webkit] › e2e/opening.spec.ts:609:3 › submitted pack opening › changing reduced motion during a slow opening keeps one draw and skips sound
+[154/164] [mobile-webkit] › e2e/opening.spec.ts:643:5 › submitted pack opening › pack-failure before tear returns to the existing error surface
+[155/164] [mobile-webkit] › e2e/opening.spec.ts:643:5 › submitted pack opening › pack-failure after tear returns to the existing error surface
+[156/164] [mobile-webkit] › e2e/opening.spec.ts:665:3 › submitted pack opening › the unconfirmed review continues only the same saved receipt
+[157/164] [mobile-webkit] › e2e/opening.spec.ts:682:5 › submitted pack opening › failure after click restores the draw button in reduced motion
+[158/164] [mobile-webkit] › e2e/opening.spec.ts:682:5 › submitted pack opening › failure after Enter restores the draw button in reduced motion
+[159/164] [mobile-webkit] › e2e/opening.spec.ts:695:3 › submitted pack opening › navigation during a pending opening cannot reveal a stale coin
+[160/164] [mobile-webkit] › e2e/opening.spec.ts:705:3 › submitted pack opening › measurement returns the seal from a full touch drag and records only releases
+[161/164] [mobile-webkit] › e2e/opening.spec.ts:730:3 › submitted pack opening › measurement keeps the available controls in the tab order and Escape closes the dialog
+[162/164] [mobile-webkit] › e2e/opening.spec.ts:754:5 › submitted pack opening › measurement at 390px copies the report after three swipes without scrolling
+[163/164] [mobile-webkit] › e2e/opening.spec.ts:754:5 › submitted pack opening › measurement at 360px copies the report after three swipes without scrolling
+[164/164] [mobile-webkit] › e2e/pack-submission.spec.ts:5:1 › a submitted draw opens a modal before the receipt arrives
+  15 skipped
+  149 passed (12.5m)

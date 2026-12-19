@@ -37,3 +37,5 @@ Chromium SP の第1試行では、基準版の左でクリップされる2枚目
 ハンバーガーメニューの開閉は、WebKit SP の PR 用固定プレビューで実際のボタンを操作し、言語トリガーの表示と Escape で閉じることを再確認した。 [固定プレビューのメニュー](preview/pr-73-webkit-hamburger.png) · [WebKit SP 前後](stills/webkit-sp-menu-compare.png) · [Chromium SP 前後](stills/chromium-sp-menu-compare.png)
 
 同じ本番ビルドの manifest と Worker を使った wallet-shell・navigation・route-motion は141成功、5対象外。 [1ワーカーの実行ログ](logs/candidate-navigation-exact.log)
+
+同じ本番ビルドを使った opening・pack-submission・auth-header は Chromium と WebKit の4プロジェクトを1ワーカーで実行し、149成功、15対象外。 [実行ログ](logs/candidate-design.log)

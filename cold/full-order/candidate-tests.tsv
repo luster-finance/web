@@ -1,0 +1,140 @@
+project	case	status	result	error
+desktop-chromium	empty ID makes no tag or collect request after a saved demo listing	expected	passed	
+desktop-chromium	isolated tag captures demo actions and fixed pages without a consent step	expected	passed	
+desktop-chromium	real offline tag captures demo actions and fixed pages without a consent step	skipped	skipped	
+desktop-chromium	every page view measures from the first visit, once per screen, with no consent UI	expected	passed	
+desktop-chromium	wallet login emits the explicit start and confirmed connection once	expected	passed	
+desktop-chromium	an invalid ID loads no tag	expected	passed	
+desktop-chromium	guest ticket shows a quote, a quote-only token and a retry after an unavailable quote	expected	passed	
+desktop-chromium	the demo still saves a listing when the frame cannot load	expected	passed	
+desktop-chromium	header keeps one wallet button without status dots in en	skipped	skipped	
+desktop-chromium	the tab bar hides the page scrolling behind it in en	skipped	skipped	
+desktop-chromium	the address menu opens and closes the deposit sheet in en	skipped	skipped	
+desktop-chromium	header keeps one wallet button without status dots in ja	skipped	skipped	
+desktop-chromium	the tab bar hides the page scrolling behind it in ja	skipped	skipped	
+desktop-chromium	the address menu opens and closes the deposit sheet in ja	skipped	skipped	
+desktop-chromium	header keeps one wallet button without status dots in zh-CN	skipped	skipped	
+desktop-chromium	the tab bar hides the page scrolling behind it in zh-CN	skipped	skipped	
+desktop-chromium	the address menu opens and closes the deposit sheet in zh-CN	skipped	skipped	
+desktop-chromium	header keeps one wallet button without status dots in ko	skipped	skipped	
+desktop-chromium	the tab bar hides the page scrolling behind it in ko	skipped	skipped	
+desktop-chromium	the address menu opens and closes the deposit sheet in ko	skipped	skipped	
+desktop-chromium	shared header and wallet entry keep their geometry in en	skipped	skipped	
+desktop-chromium	operation failures show once and remain operable in a sheet in en	skipped	skipped	
+desktop-chromium	shared header and wallet entry keep their geometry in ja	skipped	skipped	
+desktop-chromium	operation failures show once and remain operable in a sheet in ja	skipped	skipped	
+desktop-chromium	report an uncaught error, a rejection and a React boundary through the same Worker	expected	passed	
+desktop-chromium	shows the indexed mint, destination and transaction for the selected coin	expected	passed	
+desktop-chromium	back within the same document dismisses an open coin Activity filter	expected	passed	
+desktop-chromium	the coin sheet keeps Activity filters operable and clears the overlay when closed	expected	passed	
+desktop-chromium	Escape closes the Activity filter before the coin sheet at 1440px	expected	passed	
+desktop-chromium	Escape closes the Activity filter before the coin sheet at 390px	expected	passed	
+desktop-chromium	shows the available activity rows when the index has a partial history	expected	passed	
+desktop-chromium	distinguishes an index error from an empty history and retries in Activity	expected	passed	
+desktop-chromium	shows recorded kinds and exact prices in four languages without horizontal scrolling	skipped	skipped	
+desktop-chromium	paginates history and keeps missing price, parties and time empty	skipped	skipped	
+desktop-chromium	emphasizes mobile prices, identifies one-way parties and centers empty history	skipped	skipped	
+desktop-chromium	applies multiple activity kinds and oldest order only on confirmation	skipped	skipped	
+desktop-chromium	selects compute to a pill with the chevron clear of the text	expected	passed	
+desktop-chromium	mobile header menu fits at 360px in en	expected	passed	
+desktop-chromium	mobile header menu fits at 360px in ja	expected	passed	
+desktop-chromium	mobile header menu fits at 360px in zh-CN	expected	passed	
+desktop-chromium	mobile header menu fits at 360px in ko	expected	passed	
+desktop-chromium	mobile header menu fits at 390px in en	expected	passed	
+desktop-chromium	mobile header menu fits at 390px in ja	expected	passed	
+desktop-chromium	mobile header menu fits at 390px in zh-CN	expected	passed	
+desktop-chromium	mobile header menu fits at 390px in ko	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 320px in en	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 320px in ja	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 320px in zh-CN	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 320px in ko	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 480px in en	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 480px in ja	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 480px in zh-CN	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 480px in ko	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 497px in en	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 497px in ja	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 497px in zh-CN	expected	passed	
+desktop-chromium	mobile header parts do not overlap at 497px in ko	expected	passed	
+desktop-chromium	production ignores review selectors and opens only the verified receipt returned by RPC	expected	passed	
+desktop-chromium	expired V3 request makes the wallet reachable and preserves its ID on Approve	expected	passed	
+desktop-chromium	expired V3 request makes the wallet reachable and preserves its ID on Cancel	expected	passed	
+desktop-chromium	V2 Connect opens a stored receipt with no additional wallet signature or broadcast	expected	passed	
+desktop-chromium	V2 Retry opens a stored receipt with no additional wallet signature or broadcast	expected	passed	
+desktop-chromium	a modified Market card click uses the selected language in a new tab	expected	passed	
+desktop-chromium	localized URLs serve a translated document, canonical and alternates without JavaScript	expected	passed	
+desktop-chromium	first visits use the browser language for the struck per-draw price and prize prices	expected	passed	
+desktop-chromium	the globe opens only the four languages and a choice sets the page and its currency	expected	passed	
+desktop-chromium	on a desktop the language menu opens under the globe	expected	passed	
+desktop-chromium	changing the language reformats an existing Profile pull timestamp	expected	passed	
+desktop-chromium	each alternate leads to a self-canonical document in the advertised language	expected	passed	
+desktop-chromium	retired links retain the explicit language and signer when opening their sheets	expected	passed	
+desktop-chromium	fiat range text clears the odds bars on narrow screens	expected	passed	
+desktop-chromium	each Japanese chart range keeps space around its full label	expected	passed	
+desktop-chromium	the coin sheet keeps both mobile gutters in every language	expected	passed	
+desktop-chromium	coin 79's recorded mint to the pool reads as one localized event	expected	passed	
+desktop-chromium	shows the original yen price	expected	passed	
+desktop-chromium	mobile header labels fit their links without crowding the other controls	expected	passed	
+desktop-chromium	a failed scheduled read reports an exception and leaves the index uninitialized	expected	passed	
+desktop-chromium	the built Worker reaches the authenticated RPC and preserves its failed read	expected	passed	
+desktop-chromium	unread stock fits the card and coin 79 has no action gap	expected	passed	
+desktop-chromium	the site is Gacha, Market and Profile, and retired addresses redirect to them	expected	passed	
+desktop-chromium	public metadata, images and uncached payment responses share one origin	expected	passed	
+desktop-chromium	Market shows the prize pool, the odds, the struck price and one draw action	expected	passed	
+desktop-chromium	coin detail keeps its first painted geometry through script and image loading	expected	passed	
+desktop-chromium	standalone coin reveals its photo without requesting an external helper	expected	passed	
+desktop-chromium	internal coin navigation keeps the photo placeholder until the image decodes	expected	passed	
+desktop-chromium	coin detail keeps the skeleton and accessible name when its photo fails	expected	passed	
+desktop-chromium	coin detail sheet keeps its geometry through ownership and a failed image	expected	passed	
+desktop-chromium	standalone coin tab and share titles use the individual name	expected	passed	
+desktop-chromium	each Owl keeps its name, language and Proof across Market and both detail URLs	expected	passed	
+desktop-chromium	Proof hides the metadata loading text from assistive technology	expected	passed	
+desktop-chromium	signed out, Draw now opens Privy on the panel and on the phone's fixed bar	expected	passed	
+desktop-chromium	signed out, an inventory response during a press keeps Draw now opening Privy	expected	passed	
+desktop-chromium	the gacha panel has no guide and no draw-rule entry, only Draw now	expected	passed	
+desktop-chromium	recent pulls run right to left as a ticker and pause under the pointer or focus	expected	passed	
+desktop-chromium	on a phone the whole footer scrolls clear of the fixed Draw bar	expected	passed	
+desktop-chromium	with reduced motion the recent pulls stay still and scroll by hand	expected	passed	
+desktop-chromium	deep links open the coin sheet and the token ticket on Market	expected	passed	
+desktop-chromium	the late pool odds leave the Market cards and Gacha summary in place	expected	passed	
+desktop-chromium	Market shows the actual pool odds on available coins	expected	passed	
+desktop-chromium	changing Market to English keeps the draw in English	expected	passed	
+desktop-chromium	a failed reservation reports sold out without submitting again	expected	passed	
+desktop-chromium	a failed reservation reports insufficient funds without submitting again	expected	passed	
+desktop-chromium	a restored draw records the recipient even after the coin changes hands	expected	passed	
+desktop-chromium	a whole Profile pull row opens its result and Proof from one keyboard target	expected	passed	
+desktop-chromium	Profile asks a signed-out visitor to sign in	expected	passed	
+desktop-chromium	both pages expose their main heading and canonical URL before JavaScript runs	expected	passed	
+desktop-chromium	the desktop draw panel stays put when / streams the pool after first paint	expected	passed	
+desktop-chromium	the desktop draw panel stays put when /?coin=62 streams the pool after first paint	expected	passed	
+desktop-chromium	Gacha stays in place in en at 390px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in en at 390px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in en at 1440px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in en at 1440px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ja at 390px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ja at 390px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ja at 1440px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ja at 1440px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in zh-CN at 360px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in zh-CN at 360px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in zh-CN at 390px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in zh-CN at 390px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in zh-CN at 1440px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in zh-CN at 1440px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ko at 390px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ko at 390px when inventory arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ko at 1440px when fonts arrive first	expected	passed	
+desktop-chromium	Gacha stays in place in ko at 1440px when inventory arrive first	expected	passed	
+desktop-chromium	a long recent pull remains readable when Geist fails to load	expected	passed	
+desktop-chromium	the mobile Profile tabs stay in place when the Japanese guest session resolves	expected	passed	
+desktop-chromium	/ loads without layout shift on a phone	expected	passed	
+desktop-chromium	/profile loads without layout shift on a phone	expected	passed	
+desktop-chromium	/?coin=62 loads without layout shift on a phone	expected	passed	
+desktop-chromium	/ loads without layout shift on a desktop	expected	passed	
+desktop-chromium	/profile loads without layout shift on a desktop	expected	passed	
+desktop-chromium	/?coin=62 loads without layout shift on a desktop	expected	passed	
+desktop-chromium	Recent pulls reports its own failure while the prize pool is still loading	expected	passed	
+desktop-chromium	missing build assets return an uncacheable 404 without falling through to a page	expected	passed	
+desktop-chromium	list, switch collectors and buy the same coin at 1440px	expected	passed	
+desktop-chromium	list, switch collectors and buy the same coin at 390px	expected	passed	
+desktop-chromium	list, switch collectors and buy the same coin at 360px	expected	passed	

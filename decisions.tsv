@@ -8,3 +8,4 @@ ts	phase	decision	why	evidence	result
 2026-12-19T00:59:44+00:00	preview	PR番号確定後の公式固定版94cd0d59をレビュー対象とする	PR前にブラウザ検証した同一SHAの404d50c1と全参照CSS/JSが一致	byte-equivalence.tsv	23/23 equal; head 3577cf9
 2026-12-19T01:19:24+00:00	timing	正式固定版の3条件は最初の静穏試行の全30件で決定	外部headless活動を避けて全件採用、録画なし対照も3条件で完了	publish/verification/no-competing-browser.tsv	candidate p95 49.55 / 48.22 / 46.15 ms; 8 separate CDP traces
 2026-12-19T01:31:15+00:00	functional	固定版を同一4環境で回帰確認	PC1440/SP390の実操作と専用の深いスクロール確認	verification/route-motion.md	各版92成功/4モバイルのみ対象外/0失敗、4環境で900pxに復元
+2026-12-19T01:50:10+00:00	CI	メニュー変更前にも同一CLSを観測、共通の直リンク問題をTech Leadへ返す	CI2試行と別PR1試行で同値、Linux計器付き比較では基準のtickerで3/5、候補0/5	cold/README.md	Ubuntu x86_64のbuilt Worker同順139件は各版118成功・21対象外、対象CLS 0。GitHub checkは失敗中で公開保留

@@ -736,7 +736,7 @@ test("a tall phone payment sheet parks notices until the sheet closes", async ({
 }) => {
   test.skip(!isMobile, "Only phone sheets restrict the visible stack")
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.setViewportSize({ width: 1440, height: 1440 })
   await page.goto(new URL("/?pay=1&review=payment-error&lang=en", review).href)
   const payment = page.getByRole("dialog", { name: "Pay with a token" })
   const attempt = payment.getByRole("button", { name: "Simulate payment" })

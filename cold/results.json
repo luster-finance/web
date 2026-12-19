@@ -1,0 +1,98 @@
+[
+  {
+    "side": "base",
+    "i": 0,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  },
+  {
+    "side": "candidate",
+    "i": 0,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  },
+  {
+    "side": "candidate",
+    "i": 1,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  },
+  {
+    "side": "base",
+    "i": 1,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  },
+  {
+    "side": "base",
+    "i": 2,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0.016178881875968644,
+    "shifts": 1,
+    "menu": [
+      null
+    ]
+  },
+  {
+    "side": "candidate",
+    "i": 2,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  },
+  {
+    "side": "candidate",
+    "i": 3,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  },
+  {
+    "side": "base",
+    "i": 3,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0.016178881875968644,
+    "shifts": 1,
+    "menu": [
+      null
+    ]
+  },
+  {
+    "side": "base",
+    "i": 4,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0.016178881875968644,
+    "shifts": 1,
+    "menu": [
+      null
+    ]
+  },
+  {
+    "side": "candidate",
+    "i": 4,
+    "status": 200,
+    "browser": "159.0.8154.6",
+    "total": 0,
+    "shifts": 0,
+    "menu": []
+  }
+]

@@ -1,0 +1,8 @@
+
+Running 1 test using 1 worker
+
+[1/1] [desktop-chromium] › e2e/routes.spec.ts:1600:5 › /?coin=62 loads without layout shift on a phone
+[desktop-chromium] › e2e/routes.spec.ts:1600:5 › /?coin=62 loads without layout shift on a phone
+CLS /?coin=62 390px: 0.0000
+
+  1 passed (15.0s)

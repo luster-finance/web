@@ -1,0 +1,11 @@
+side	i	total_cls	event_ms	value	source	text	prev_rect	next_rect	menu_animation	opened_dialog	nearby_loads
+base	0	0	n/a	0	none						
+candidate	0	0	n/a	0	none						
+candidate	1	0	n/a	0	none						
+base	1	0	n/a	0	none						
+base	2	0.016179	14339	0.016179	DIV.market-grid > SECTION.pool > SECTION.ticker > UL.m-recent.pulls > LI.5kgMe42oBs1nH2Frm7H1h9djVKfreczsP27JYvsupsi2BW6v1YT452nyudZXo5okhuNjwcLXf4AiuJDTEJTs32wu	Kingsmere Dragon RiderScarce 36 h ago$2.23$2.23	{"x":244.01422119140625,"y":558.96875,"width":114.98577880859375,"height":52,"top":558.96875,"right":359,"bottom":610.96875,"left":244.01422119140625}	{"x":16,"y":558.96875,"width":250.09234619140625,"height":52,"top":558.96875,"right":266.09234619140625,"bottom":610.96875,"left":16}	none	sheet	{"load": [], "network": []}
+candidate	2	0	n/a	0	none						
+candidate	3	0	n/a	0	none						
+base	3	0.016179	14334.3	0.016179	DIV.market-grid > SECTION.pool > SECTION.ticker > UL.m-recent.pulls > LI.5kgMe42oBs1nH2Frm7H1h9djVKfreczsP27JYvsupsi2BW6v1YT452nyudZXo5okhuNjwcLXf4AiuJDTEJTs32wu	Kingsmere Dragon RiderScarce 36 h ago$2.23$2.23	{"x":244.6781005859375,"y":558.96875,"width":114.3218994140625,"height":52,"top":558.96875,"right":359,"bottom":610.96875,"left":244.6781005859375}	{"x":16,"y":558.96875,"width":250.7562255859375,"height":52,"top":558.96875,"right":266.7562255859375,"bottom":610.96875,"left":16}	none	sheet	{"load": [], "network": []}
+base	4	0.016179	14352	0.016179	DIV.market-grid > SECTION.pool > SECTION.ticker > UL.m-recent.pulls > LI.5kgMe42oBs1nH2Frm7H1h9djVKfreczsP27JYvsupsi2BW6v1YT452nyudZXo5okhuNjwcLXf4AiuJDTEJTs32wu	Kingsmere Dragon RiderScarce 36 h ago$2.23$2.23	{"x":244.0118408203125,"y":558.96875,"width":114.9881591796875,"height":52,"top":558.96875,"right":359,"bottom":610.96875,"left":244.0118408203125}	{"x":16,"y":558.96875,"width":250.0899658203125,"height":52,"top":558.96875,"right":266.0899658203125,"bottom":610.96875,"left":16}	none	sheet	{"load": [], "network": []}
+candidate	4	0	n/a	0	none						

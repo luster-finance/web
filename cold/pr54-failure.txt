@@ -1,0 +1,4 @@
+check	Verify built Worker routes	2026-12-19T01:06:53.8121377Z CLS /?coin=62 390px: 0.0162
+check	Verify built Worker routes	2026-12-19T01:08:01.0108488Z   1) [desktop-chromium] › e2e/routes.spec.ts:1600:5 › /?coin=62 loads without layout shift on a phone 
+check	Verify built Worker routes	2026-12-19T01:08:01.0110462Z     +       "li#.",
+check	Verify built Worker routes	2026-12-19T01:08:01.0110865Z     +     "value": 0.016178881875968644,

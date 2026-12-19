@@ -1,0 +1,74 @@
+{
+  "engine": "chromium",
+  "version": "159.0.8154.6",
+  "size": "sp",
+  "errors": [],
+  "rows": [
+    {
+      "url": "https://404d50c1-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+      "head": "Market",
+      "selected": "/market",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-a",
+        "at": 3225,
+        "duration": 400,
+        "easing": "ease",
+        "first": {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "filter": "blur(2px)",
+          "opacity": "0.4",
+          "computedOffset": 0
+        }
+      },
+      "count": 1
+    },
+    {
+      "url": "https://404d50c1-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+      "head": "Profile",
+      "selected": "/profile",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-b",
+        "at": 4558.199999999255,
+        "duration": 400,
+        "easing": "ease",
+        "first": {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "filter": "blur(2px)",
+          "opacity": "0.4",
+          "computedOffset": 0
+        }
+      },
+      "count": 2
+    },
+    {
+      "url": "https://404d50c1-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+      "head": "Luster Coin Pack",
+      "selected": "/",
+      "focus": "content",
+      "y": 0,
+      "animation": {
+        "name": "route-enter-menu-a",
+        "at": 5867.699999999255,
+        "duration": 400,
+        "easing": "ease",
+        "first": {
+          "offset": 0,
+          "easing": "ease",
+          "composite": "auto",
+          "filter": "blur(2px)",
+          "opacity": "0.4",
+          "computedOffset": 0
+        }
+      },
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+ts	phase	decision	why	evidence	result
+2026-12-19T00:45:07+00:00	baseline	release/testnet-v3-8857e596 at 62b403d	公開版のタグに一致し、main には route-motion が存在しない	baseline/runtime.json	100% e5553b18; release-only 34, main-only 84
+2026-12-19T00:45:07+00:00	baseline	旧固定隔離版 e087910 を比較用フィクスチャにする	公開版との Git tree と CSS の SHA-256 が等しい。隔離版は書込・ウォレットなし	baseline/isolated-version.json	same CSS; HTML assets 23 vs public 25
+2026-12-19T00:45:07+00:00	measurement	先読み済み実タップ、i=-3..-1を準備操作として各条件から除外	Item 516 e9011 の手順を維持。単独の公開基準採時を交互比較と分ける	harness/trusted.mjs	14 logical cores; per-tap load stored
+2026-12-19T00:45:07+00:00	design	本文2px/400ms ease、抽選バーはぼかさず400ms、opacity 0.4→1	Design 採用値。詳細120msと連打120msは維持	design.md	confirmed

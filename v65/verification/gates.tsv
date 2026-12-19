@@ -1,0 +1,29 @@
+check	version	status	evidence
+route-motion-4env	public-v65	{'startTime': '2026-12-19T03:27:29.618Z', 'duration': 210730.263, 'expected': 92, 'skipped': 4, 'unexpected': 0, 'flaky': 0}	route-motion-before.tsv
+cold-coin-390	public-v65	CLS /?coin=62 390px: 0.0000	cls-before.log
+deep-scroll-chromium-pc	public-v65	True; y=900; focus=content	deep-before.json
+deep-scroll-chromium-sp	public-v65	True; y=900; focus=content	deep-before.json
+deep-scroll-webkit-pc	public-v65	True; y=900; focus=content	deep-before.json
+deep-scroll-webkit-sp	public-v65	True; y=900; focus=content	deep-before.json
+visual-chromium-pc	public-v65	3 routes; 600ms/blur(4px); consoleErrors=0; document=0; RSC=0	before-chromium-pc.json
+visual-chromium-sp	public-v65	3 routes; 600ms/blur(4px); consoleErrors=0; document=0; RSC=0	before-chromium-sp.json
+visual-webkit-pc	public-v65	3 routes; 600ms/blur(4px); consoleErrors=0; document=0; RSC=0	before-webkit-pc.json
+visual-webkit-sp	public-v65	3 routes; 600ms/blur(4px); consoleErrors=0; document=0; RSC=0	before-webkit-sp.json
+route-motion-4env	pr-head	{'startTime': '2026-12-19T03:13:03.269Z', 'duration': 202960.60199999998, 'expected': 92, 'skipped': 4, 'unexpected': 0, 'flaky': 0}	route-motion-after.tsv
+cold-coin-390	pr-head	CLS /?coin=62 390px: 0.0000	cls-after.log
+deep-scroll-chromium-pc	pr-head	True; y=900; focus=content	deep-after.json
+deep-scroll-chromium-sp	pr-head	True; y=900; focus=content	deep-after.json
+deep-scroll-webkit-pc	pr-head	True; y=900; focus=content	deep-after.json
+deep-scroll-webkit-sp	pr-head	True; y=900; focus=content	deep-after.json
+visual-chromium-pc	pr-head	3 routes; 400ms/blur(2px); consoleErrors=0; document=0; RSC=0	after-chromium-pc.json
+visual-chromium-sp	pr-head	3 routes; 400ms/blur(2px); consoleErrors=0; document=0; RSC=0	after-chromium-sp.json
+visual-webkit-pc	pr-head	3 routes; 400ms/blur(2px); consoleErrors=0; document=0; RSC=0	after-webkit-pc.json
+visual-webkit-sp	pr-head	3 routes; 400ms/blur(2px); consoleErrors=0; document=0; RSC=0	after-webkit-sp.json
+github-check	pr-head		https://github.com/luster-finance/web/actions/runs/50436018206/job/155620731140
+github-build	pr-head	SUCCESS	https://github.com/luster-finance/web/actions/runs/50436018128/job/155620731281
+github-linked-issue	pr-head	SUCCESS	https://github.com/luster-finance/web/actions/runs/50436018080/job/155620731014
+github-linked-issue	pr-head	SUCCESS	https://github.com/luster-finance/web/actions/runs/50436586876/job/155622570622
+github-CodeRabbit	pr-head	SKIPPED	https://app.coderabbit.ai/change-stack/luster-finance/web/pull/72
+github-Proof	pr-head	SKIPPED	https://github.com/luster-finance/web/pull/72/checks
+github-pullfrog	pr-head	SUCCESS	https://github.com/luster-finance/web/actions/runs/50436017328
+github-pullfrog-approval	pr-head	SUCCESS	https://github.com/luster-finance/web/actions/runs/50436017328

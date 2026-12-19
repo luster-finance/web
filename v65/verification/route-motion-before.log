@@ -1,0 +1,113 @@
+
+Running 96 tests using 2 workers
+
+(node:4176) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+(node:4175) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/96] [desktop-webkit] › e2e/route-motion.spec.ts:353:3 › menu presses › after the warm-up show only the new page, from 40% to full in 600 ms
+[2/96] [desktop-chromium] › e2e/route-motion.spec.ts:353:3 › menu presses › after the warm-up show only the new page, from 40% to full in 600 ms
+[3/96] [desktop-chromium] › e2e/route-motion.spec.ts:370:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[4/96] [desktop-webkit] › e2e/route-motion.spec.ts:370:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[5/96] [desktop-chromium] › e2e/route-motion.spec.ts:395:3 › menu presses › before the warm-up the opening screen and the page that replaces it never fade
+[6/96] [desktop-chromium] › e2e/route-motion.spec.ts:423:3 › menu presses › a press during a fade shows its page at full strength at once, and the next action moves
+[7/96] [desktop-webkit] › e2e/route-motion.spec.ts:395:3 › menu presses › before the warm-up the opening screen and the page that replaces it never fade
+[8/96] [desktop-chromium] › e2e/route-motion.spec.ts:444:3 › menu presses › a burst after a cut stays still to its end, and the next action moves
+[9/96] [desktop-webkit] › e2e/route-motion.spec.ts:423:3 › menu presses › a press during a fade shows its page at full strength at once, and the next action moves
+[10/96] [desktop-chromium] › e2e/route-motion.spec.ts:469:3 › menu presses › presses 50 ms apart after a cut stay still while the gaps stay under 200 ms
+[11/96] [desktop-webkit] › e2e/route-motion.spec.ts:444:3 › menu presses › a burst after a cut stays still to its end, and the next action moves
+[12/96] [desktop-chromium] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins
+[13/96] [desktop-webkit] › e2e/route-motion.spec.ts:469:3 › menu presses › presses 50 ms apart after a cut stay still while the gaps stay under 200 ms
+[14/96] [desktop-chromium] › e2e/route-motion.spec.ts:546:5 › Gacha and a coin › open, Back, Forward and the back link move in the direction of travel
+[15/96] [desktop-webkit] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins
+[16/96] [desktop-chromium] › e2e/route-motion.spec.ts:546:5 › Market and a coin › open, Back, Forward and the back link move in the direction of travel
+[17/96] [desktop-webkit] › e2e/route-motion.spec.ts:546:5 › Gacha and a coin › open, Back, Forward and the back link move in the direction of travel
+[18/96] [desktop-chromium] › e2e/route-motion.spec.ts:590:1 › the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance
+[19/96] [desktop-chromium] › e2e/route-motion.spec.ts:616:1 › a coin pressed on a menu page's opening screen moves as a coin, not as the menu press
+[20/96] [desktop-chromium] › e2e/route-motion.spec.ts:655:1 › a press from a coin to a menu page fades like any menu press
+[21/96] [desktop-webkit] › e2e/route-motion.spec.ts:546:5 › Market and a coin › open, Back, Forward and the back link move in the direction of travel
+[22/96] [desktop-chromium] › e2e/route-motion.spec.ts:668:1 › the coin photo shows at the body's strength from its first frame, with no fade of its own
+[23/96] [desktop-webkit] › e2e/route-motion.spec.ts:590:1 › the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance
+[24/96] [desktop-webkit] › e2e/route-motion.spec.ts:616:1 › a coin pressed on a menu page's opening screen moves as a coin, not as the menu press
+[25/96] [desktop-chromium] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once
+[26/96] [desktop-webkit] › e2e/route-motion.spec.ts:655:1 › a press from a coin to a menu page fades like any menu press
+[27/96] [desktop-chromium] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe
+[28/96] [desktop-webkit] › e2e/route-motion.spec.ts:668:1 › the coin photo shows at the body's strength from its first frame, with no fade of its own
+[29/96] [desktop-chromium] › e2e/route-motion.spec.ts:746:1 › Back during a coin's motion after a language change still shows the list at once
+[30/96] [desktop-webkit] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once
+[31/96] [desktop-chromium] › e2e/route-motion.spec.ts:771:3 › no motion › with reduced motion, menus and coins change at once
+[32/96] [desktop-webkit] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe
+[33/96] [desktop-chromium] › e2e/route-motion.spec.ts:789:3 › no motion › a phone Back the browser already animated changes at once
+[34/96] [desktop-chromium] › e2e/route-motion.spec.ts:806:3 › no motion › without View Transitions, menus and coins change at once
+[35/96] [desktop-webkit] › e2e/route-motion.spec.ts:746:1 › Back during a coin's motion after a language change still shows the list at once
+[36/96] [desktop-chromium] › e2e/route-motion.spec.ts:828:1 › every move stays in one document without Privy requests or layout shifts
+[37/96] [desktop-webkit] › e2e/route-motion.spec.ts:771:3 › no motion › with reduced motion, menus and coins change at once
+[38/96] [desktop-chromium] › e2e/route-motion.spec.ts:889:1 › a warmed press after the first 120 ms starts one new menu entrance
+[39/96] [desktop-chromium] › e2e/route-motion.spec.ts:942:3 › after Back, a warmed menu press animates without fetching its page
+[40/96] [desktop-webkit] › e2e/route-motion.spec.ts:789:3 › no motion › a phone Back the browser already animated changes at once
+[41/96] [desktop-webkit] › e2e/route-motion.spec.ts:806:3 › no motion › without View Transitions, menus and coins change at once
+[42/96] [desktop-webkit] › e2e/route-motion.spec.ts:828:1 › every move stays in one document without Privy requests or layout shifts
+[43/96] [desktop-chromium] › e2e/route-motion.spec.ts:942:3 › after Forward, a warmed menu press animates without fetching its page
+[44/96] [desktop-webkit] › e2e/route-motion.spec.ts:889:1 › a warmed press after the first 120 ms starts one new menu entrance
+[45/96] [desktop-chromium] › e2e/route-motion.spec.ts:942:3 › after coin Back, a warmed menu press animates without fetching its page
+[46/96] [desktop-webkit] › e2e/route-motion.spec.ts:942:3 › after Back, a warmed menu press animates without fetching its page
+(node:5697) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[47/96] [mobile-chromium] › e2e/route-motion.spec.ts:353:3 › menu presses › after the warm-up show only the new page, from 40% to full in 600 ms
+[48/96] [desktop-webkit] › e2e/route-motion.spec.ts:942:3 › after Forward, a warmed menu press animates without fetching its page
+[49/96] [mobile-chromium] › e2e/route-motion.spec.ts:370:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[50/96] [desktop-webkit] › e2e/route-motion.spec.ts:942:3 › after coin Back, a warmed menu press animates without fetching its page
+(node:5922) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[51/96] [mobile-webkit] › e2e/route-motion.spec.ts:353:3 › menu presses › after the warm-up show only the new page, from 40% to full in 600 ms
+[52/96] [mobile-chromium] › e2e/route-motion.spec.ts:395:3 › menu presses › before the warm-up the opening screen and the page that replaces it never fade
+[53/96] [mobile-chromium] › e2e/route-motion.spec.ts:423:3 › menu presses › a press during a fade shows its page at full strength at once, and the next action moves
+[54/96] [mobile-webkit] › e2e/route-motion.spec.ts:370:3 › menu presses › a page visited before fades again from memory, with no request after the warm-up
+[55/96] [mobile-chromium] › e2e/route-motion.spec.ts:444:3 › menu presses › a burst after a cut stays still to its end, and the next action moves
+[56/96] [mobile-chromium] › e2e/route-motion.spec.ts:469:3 › menu presses › presses 50 ms apart after a cut stay still while the gaps stay under 200 ms
+[57/96] [mobile-chromium] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins
+[58/96] [mobile-chromium] › e2e/route-motion.spec.ts:546:5 › Gacha and a coin › open, Back, Forward and the back link move in the direction of travel
+[59/96] [mobile-webkit] › e2e/route-motion.spec.ts:395:3 › menu presses › before the warm-up the opening screen and the page that replaces it never fade
+[60/96] [mobile-webkit] › e2e/route-motion.spec.ts:423:3 › menu presses › a press during a fade shows its page at full strength at once, and the next action moves
+[61/96] [mobile-chromium] › e2e/route-motion.spec.ts:546:5 › Market and a coin › open, Back, Forward and the back link move in the direction of travel
+[62/96] [mobile-webkit] › e2e/route-motion.spec.ts:444:3 › menu presses › a burst after a cut stays still to its end, and the next action moves
+[63/96] [mobile-chromium] › e2e/route-motion.spec.ts:590:1 › the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance
+[64/96] [mobile-webkit] › e2e/route-motion.spec.ts:469:3 › menu presses › presses 50 ms apart after a cut stay still while the gaps stay under 200 ms
+[65/96] [mobile-chromium] › e2e/route-motion.spec.ts:616:1 › a coin pressed on a menu page's opening screen moves as a coin, not as the menu press
+[66/96] [mobile-chromium] › e2e/route-motion.spec.ts:655:1 › a press from a coin to a menu page fades like any menu press
+[67/96] [mobile-webkit] › e2e/route-motion.spec.ts:509:3 › menu presses › the last of rapid presses wins
+[68/96] [mobile-chromium] › e2e/route-motion.spec.ts:668:1 › the coin photo shows at the body's strength from its first frame, with no fade of its own
+[69/96] [mobile-webkit] › e2e/route-motion.spec.ts:546:5 › Gacha and a coin › open, Back, Forward and the back link move in the direction of travel
+[70/96] [mobile-chromium] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once
+[71/96] [mobile-webkit] › e2e/route-motion.spec.ts:546:5 › Market and a coin › open, Back, Forward and the back link move in the direction of travel
+[72/96] [mobile-chromium] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe
+[73/96] [mobile-webkit] › e2e/route-motion.spec.ts:590:1 › the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance
+[74/96] [mobile-chromium] › e2e/route-motion.spec.ts:746:1 › Back during a coin's motion after a language change still shows the list at once
+[75/96] [mobile-webkit] › e2e/route-motion.spec.ts:616:1 › a coin pressed on a menu page's opening screen moves as a coin, not as the menu press
+[76/96] [mobile-chromium] › e2e/route-motion.spec.ts:771:3 › no motion › with reduced motion, menus and coins change at once
+[77/96] [mobile-webkit] › e2e/route-motion.spec.ts:655:1 › a press from a coin to a menu page fades like any menu press
+[78/96] [mobile-chromium] › e2e/route-motion.spec.ts:789:3 › no motion › a phone Back the browser already animated changes at once
+[79/96] [mobile-webkit] › e2e/route-motion.spec.ts:668:1 › the coin photo shows at the body's strength from its first frame, with no fade of its own
+[80/96] [mobile-chromium] › e2e/route-motion.spec.ts:806:3 › no motion › without View Transitions, menus and coins change at once
+[81/96] [mobile-webkit] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once
+[82/96] [mobile-chromium] › e2e/route-motion.spec.ts:828:1 › every move stays in one document without Privy requests or layout shifts
+[83/96] [mobile-chromium] › e2e/route-motion.spec.ts:889:1 › a warmed press after the first 120 ms starts one new menu entrance
+[84/96] [mobile-webkit] › e2e/route-motion.spec.ts:692:3 › Back or Forward during a coin's motion shows its page at once, also after a swipe
+[85/96] [mobile-chromium] › e2e/route-motion.spec.ts:942:3 › after Back, a warmed menu press animates without fetching its page
+[86/96] [mobile-webkit] › e2e/route-motion.spec.ts:746:1 › Back during a coin's motion after a language change still shows the list at once
+[87/96] [mobile-chromium] › e2e/route-motion.spec.ts:942:3 › after Forward, a warmed menu press animates without fetching its page
+[88/96] [mobile-webkit] › e2e/route-motion.spec.ts:771:3 › no motion › with reduced motion, menus and coins change at once
+[89/96] [mobile-chromium] › e2e/route-motion.spec.ts:942:3 › after coin Back, a warmed menu press animates without fetching its page
+[90/96] [mobile-webkit] › e2e/route-motion.spec.ts:789:3 › no motion › a phone Back the browser already animated changes at once
+[91/96] [mobile-webkit] › e2e/route-motion.spec.ts:806:3 › no motion › without View Transitions, menus and coins change at once
+[92/96] [mobile-webkit] › e2e/route-motion.spec.ts:828:1 › every move stays in one document without Privy requests or layout shifts
+[93/96] [mobile-webkit] › e2e/route-motion.spec.ts:889:1 › a warmed press after the first 120 ms starts one new menu entrance
+[94/96] [mobile-webkit] › e2e/route-motion.spec.ts:942:3 › after Back, a warmed menu press animates without fetching its page
+[95/96] [mobile-webkit] › e2e/route-motion.spec.ts:942:3 › after Forward, a warmed menu press animates without fetching its page
+[96/96] [mobile-webkit] › e2e/route-motion.spec.ts:942:3 › after coin Back, a warmed menu press animates without fetching its page
+  4 skipped
+  92 passed (3.5m)

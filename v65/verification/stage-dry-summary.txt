@@ -1,0 +1,2 @@
+bridge --dry-run: exiting now.
+next --dry-run: exiting now.

@@ -5,3 +5,7 @@
 [比較画像・動画](comparison/) の左はv65実配信、右は候補の隔離プレビュー。PC1440×900・SP390×844のChromium/WebKitでMarket→Profile→Gachaを操作し、動画は各押下のマーカー画素で同期した。静止画はMarket入場100ms。公開の在庫・ウォレット設定と隔離プレビューのフィクスチャ・署名無効設定は異なる。どの操作も未ログインで実施した。公開版への抽選・売買操作は行っていない。
 
 [計測器](harness/)・[機能差分・環境・実行証跡](verification/)・[再採時の個票とトレース](raw/)。実機iPhoneは未確認。
+
+[新headの実タップ測定](performance.md)は各版各条件30件、録画あり・なしを交互に採時。公開版のCloudflareビーコンをGET/HEAD限定の比較器が拒否して記録した400は、直接接続時の画面エラーと別記した。計測時間は12:16:43〜12:26:17 JST、診断まで含むホストの解放は12:27:23 JST。[配信アセットのローカル予行](verification/rollout.md)。
+
+[全環境の検証TSV](verification/gates.tsv)。同じheadのGitHub総合checkはこの証跡保全時に実行中、レビュー未解決0。こちらのWebKit PC収録で3遷移のconsole errorとpageerrorは0。Tech Leadの別経路でvinext RSC prefetchのモジュール読込警告が3件あり、独立確認を継続中。収録器はrequestfailedとconsole warningを集計していない。

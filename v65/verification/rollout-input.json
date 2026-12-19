@@ -1,0 +1,9 @@
+{
+  "mergedCommit": "013949c77ea95e5bc37c677f1f7634ca5c357c74",
+  "archiveSha256": "bec8c155c45a1a4d6cf352e85c8023c19fd22d991a7898c7e4c659b0e0bace0f",
+  "assetManifestSha256": "67d3380554c8545cfeeb3e70d87674087d757f6baa5857e0cf37a0e324d51e3e",
+  "archivePathsByVersion": {
+    "3a522700-82e2-48fa-b836-2fa2250c9b6c": "rollout/bridge/dist",
+    "8f66bde9-c9f6-403c-bd25-b0445f78fba4": "rollout/next/dist"
+  }
+}

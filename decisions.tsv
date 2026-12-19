@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-19T01:58:40Z	start	リリースと配信を照合して専用ブランチを作成	LUS-132 の差分だけでマージできるようにする	62b403dec50332370aacaf2511e1109d83471b53 / e5553b18-a4bb-4f37-83b9-a42dbb159fda	v63 が100%、作業開始時に変更なし
+2026-12-19T01:58:40Z	reproduce	CI、Linux と macOS の証跡を別々に扱う	公開ログの li#. だけでは同じカードと判断できない	794055f09dbfe53f419f8cffad57b3fb6cb0e09e:cold/ / prior-macos.log	Linux 計器付き基準 3/5、別走 macOS 基準 1/1
+2026-12-19T02:08:59Z	diagnose	先頭削除と時刻補正を個別に適用	負荷と位相を揃えて見かけの位置とブラウザーのCLSを区別する	probe/	削除で CLS、時刻補正だけでは CLS 0
+2026-12-19T02:08:59Z	implement	カードの配置原点を共通にして小数幅で送り、トラックを従来の一定速度で動かす	削除の際に見えるカードのレイアウト座標を保持する	f06ef5b75436ffb2cc8315f7d88e7f247cea7e55 / logs/red.log / logs/green.log	旧版3回失敗、候補3回成功
+2026-12-19T02:08:59Z	preview	隔離 Worker の固定 URL で Chromium PC と WebKit SP の経路を操作	PR 開設前に完全SHA、版、ブラウザーの挙動を照合する	preview/report.json	同一オリジン、本文あり、エラー0

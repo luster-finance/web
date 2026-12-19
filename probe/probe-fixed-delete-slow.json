@@ -1,0 +1,117 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+  "width": 240,
+  "intervals": 1,
+  "before": {
+    "time": 6075,
+    "transform": "matrix(1, 0, 0, 1, -243, 0)",
+    "nodes": [
+      "pull-62",
+      "pull-15",
+      "pull-10",
+      "pull-62",
+      "pull-15"
+    ],
+    "second": {
+      "rawX": 13,
+      "x": 16,
+      "width": 229,
+      "y": 589.96875,
+      "height": 52
+    },
+    "third": {
+      "rawX": 253,
+      "x": 253,
+      "width": 121,
+      "y": 589.96875,
+      "height": 52
+    }
+  },
+  "after": {
+    "time": 6075,
+    "transform": "matrix(1, 0, 0, 1, -243, 0)",
+    "nodes": [
+      "pull-15",
+      "pull-10",
+      "pull-62",
+      "pull-15"
+    ],
+    "second": {
+      "rawX": -227,
+      "x": 16,
+      "width": 0,
+      "y": 589.96875,
+      "height": 52
+    },
+    "third": {
+      "rawX": 13,
+      "x": 16,
+      "width": 229,
+      "y": 589.96875,
+      "height": 52
+    }
+  },
+  "mutations": [
+    {
+      "removed": [
+        "pull-62"
+      ],
+      "added": []
+    }
+  ],
+  "shifts": [
+    {
+      "value": 0.016082298241279398,
+      "sources": [
+        [
+          "m-recent",
+          "pull-10",
+          {
+            "x": 253,
+            "y": 589.96875,
+            "width": 121,
+            "height": 52,
+            "top": 589.96875,
+            "right": 374,
+            "bottom": 641.96875,
+            "left": 253
+          },
+          {
+            "x": 16,
+            "y": 589.96875,
+            "width": 241,
+            "height": 52,
+            "top": 589.96875,
+            "right": 257,
+            "bottom": 641.96875,
+            "left": 16
+          }
+        ],
+        [
+          "m-recent",
+          "pull-15",
+          {
+            "x": 16,
+            "y": 589.96875,
+            "width": 241,
+            "height": 52,
+            "top": 589.96875,
+            "right": 257,
+            "bottom": 641.96875,
+            "left": 16
+          },
+          {
+            "x": 16,
+            "y": 589.96875,
+            "width": 1,
+            "height": 52,
+            "top": 589.96875,
+            "right": 17,
+            "bottom": 641.96875,
+            "left": 16
+          }
+        ]
+      ]
+    }
+  ]
+}

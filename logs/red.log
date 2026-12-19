@@ -1,0 +1,124 @@
+
+Running 3 tests using 1 worker
+
+(node:93213) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/3] [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+  1) [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet 
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 0.6640000000000146
+    Received: 0.32026004791259766
+
+    Expected precision:    1
+    Expected difference: < 0.05
+    Received difference:   0.3437399520874169
+
+      760 |     }
+      761 |   }
+    > 762 |   expect(before.left - after.left).toBeCloseTo(travel, 1)
+          |                                    ^
+      763 |   if (browserName === "chromium") expect(result.shifts).toEqual([])
+      764 |   await expect(dialog).toBeVisible()
+      765 | })
+        at /Users/asumayamada/orca/workspaces/web/lus-132-coin-ticker-cls/e2e/routes.spec.ts:762:36
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:93371) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/3] [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+  2) [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet 
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 0.6639999999999782
+    Received: 0.3202400207519531
+
+    Expected precision:    1
+    Expected difference: < 0.05
+    Received difference:   0.34375997924802504
+
+      760 |     }
+      761 |   }
+    > 762 |   expect(before.left - after.left).toBeCloseTo(travel, 1)
+          |                                    ^
+      763 |   if (browserName === "chromium") expect(result.shifts).toEqual([])
+      764 |   await expect(dialog).toBeVisible()
+      765 | })
+        at /Users/asumayamada/orca/workspaces/web/lus-132-coin-ticker-cls/e2e/routes.spec.ts:762:36
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat1/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat1/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat1/trace.zip
+    Usage:
+
+        npx playwright show-trace .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat1/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:93479) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[3/3] [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+  3) [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet 
+
+    Error: expect(received).toBeCloseTo(expected, precision)
+
+    Expected: 0.6639999999999782
+    Received: 0.3202362060546875
+
+    Expected precision:    1
+    Expected difference: < 0.05
+    Received difference:   0.34376379394529066
+
+      760 |     }
+      761 |   }
+    > 762 |   expect(before.left - after.left).toBeCloseTo(travel, 1)
+          |                                    ^
+      763 |   if (browserName === "chromium") expect(result.shifts).toEqual([])
+      764 |   await expect(dialog).toBeVisible()
+      765 | })
+        at /Users/asumayamada/orca/workspaces/web/lus-132-coin-ticker-cls/e2e/routes.spec.ts:762:36
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat2/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat2/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat2/trace.zip
+    Usage:
+
+        npx playwright show-trace .local/lus-132/red-results/routes-recent-pulls-cross--56e23--directly-opened-coin-sheet-desktop-chromium-repeat2/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  3 failed
+    [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet 
+    [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet 
+    [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet 

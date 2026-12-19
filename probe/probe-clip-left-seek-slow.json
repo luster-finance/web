@@ -1,0 +1,57 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+  "width": 273.03,
+  "intervals": 1,
+  "before": {
+    "time": 7550.749999999999,
+    "transform": "matrix(1, 0, 0, 1, -302.03, 0)",
+    "nodes": [
+      "pull-62",
+      "pull-15",
+      "pull-10",
+      "pull-62",
+      "pull-15"
+    ],
+    "second": {
+      "rawX": -13.373748779296875,
+      "x": 16,
+      "width": 214.62625122070312,
+      "y": 589.96875,
+      "height": 52
+    },
+    "third": {
+      "rawX": 238.62625122070312,
+      "x": 238.62625122070312,
+      "width": 135.37374877929688,
+      "y": 589.96875,
+      "height": 52
+    }
+  },
+  "after": {
+    "time": 725,
+    "transform": "matrix(1, 0, 0, 1, -29, 0)",
+    "nodes": [
+      "pull-62",
+      "pull-15",
+      "pull-10",
+      "pull-62",
+      "pull-15"
+    ],
+    "second": {
+      "rawX": 259.65625,
+      "x": 259.65625,
+      "width": 114.34375,
+      "y": 589.96875,
+      "height": 52
+    },
+    "third": {
+      "rawX": 511.65625,
+      "x": 511.65625,
+      "width": 0,
+      "y": 589.96875,
+      "height": 52
+    }
+  },
+  "mutations": [],
+  "shifts": []
+}

@@ -1,0 +1,16 @@
+
+Running 3 tests using 1 worker
+
+(node:91852) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/3] [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+(node:91913) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/3] [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+(node:92054) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[3/3] [desktop-chromium] › e2e/routes.spec.ts:683:1 › recent pulls cross the clip edges smoothly behind a directly opened coin sheet
+  3 passed (23.3s)

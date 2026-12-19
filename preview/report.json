@@ -1,0 +1,146 @@
+[
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "direct",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEV\nEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Dra"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "gacha",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEV\nEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Dra"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "pull-sheet",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEV\nEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Dra"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "menu",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEV\nEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Dra"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "market",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "body": "Market\nSort & filter\nLuster Coin Pack\n—\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\n—\nGRAIL\nNerissa Dolphin Nymph\n—\nGRAIL\nKymara Dolphin Nymph\n—\nGRAIL\nHalcyra Dolp"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "coin",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/coins/62?lang=en",
+    "body": "← Market\nScarce\n\nIn the pool\n\nWrenford Dragon Rider\n\nGold sovereign\n\n¥360\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n¥362\n+4.3% in 30D\n\n7D\n30D\nAll\nGacha value ¥360\n¥362\n¥341\n\nNo"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "profile",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "body": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nShow\nCoins\nPulls\n\nSign in to see your coins\n\nSign in"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "home-return",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n—\nEV\nEXPECTED VALUE\n—\nDraw now\n————\nPrize pool\nALL COINS\nGRAIL\nRARE\nSCARCE\nCOMMON\nGRAIL\nArethe Dolphin Nymph\n¥2,00"
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "name": "trade-demo",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+    "body": "DEMO\nRialva Mandorla Ducat\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nMira\nLast sale\n0.25 demo SOL\nDemo participant\nMira\nNoor\nList for sale\nPrice history\nDEMO\n0."
+  },
+  {
+    "engine": "chromium",
+    "errors": [],
+    "failed": [],
+    "metadata": {
+      "sha": "f06ef5b75436ffb2cc8315f7d88e7f247cea7e55",
+      "version": "9076d3e9-063d-4ac0-ba98-ab3b0b650e0f"
+    }
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "direct",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEVEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Drag"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "gacha",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEVEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Drag"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "pull-sheet",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEVEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Drag"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "menu",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?coin=62&lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEVEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Drag"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "market",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en",
+    "body": "Market\nLuster Coin Pack\n—\nDraw now\nALL COINS\nIN GACHA\nDRAWN\nGRAIL\nArethe Dolphin Nymph\n—\nGRAIL\nNerissa Dolphin Nymph\n—\nGRAIL\nKymara Dolphin Nymph\n—\nGRAIL\nHalcyra Dolphin Nymph\n—\nGR"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "coin",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/coins/62?lang=en",
+    "body": "← Market\nScarce\n\nIn the pool\n\nWrenford Dragon Rider\n\nGold sovereign\n\n¥360\ngacha value, demo\n\nLuster Coin Pack\nDraw now\n\n¥362\n+4.3% in 30D\n\n7D\n30D\nAll\nGacha value ¥360\n¥362¥341\n\nNov"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "profile",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=en",
+    "body": "Profile\n\nNot signed in\n\nSign in with email or a Solana wallet.\n\nSign in\nCoins\nPulls\n\nSign in to see your coins\n\nSign in"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "home-return",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en",
+    "body": "Luster Coin Pack\nPER DRAW\nRegular price ¥500, now ¥0\n¥500\n¥0\nLEFT\n99/100\nEVEXPECTED VALUE\n¥522\nDraw now\n10.1%20.2%29.3%40.4%\nPrize pool\nKorvia Owl\nScarce\n1 h ago\n¥300\nWrenford Drag"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "name": "trade-demo",
+    "url": "https://9076d3e9-luster-web-pr-preview.yamadaasuma.workers.dev/trade-demo?lang=en",
+    "body": "DEMO\nRialva Mandorla Ducat\n\nTwo fictional collectors share this coin in your tab.\n\nOwner\nMira\nLast sale\n0.25 demo SOL\nDemo participant\nList for sale\nPrice history\nDEMO\n0.2 demo SOL"
+  },
+  {
+    "engine": "webkit",
+    "errors": [],
+    "failed": [],
+    "metadata": {
+      "sha": "f06ef5b75436ffb2cc8315f7d88e7f247cea7e55",
+      "version": "9076d3e9-063d-4ac0-ba98-ab3b0b650e0f"
+    }
+  }
+]

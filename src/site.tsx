@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers"
-import type { ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 
 import { ticketPriceJpy } from "../worker/quote"
 import { AnalyticsScreen } from "./analytics/screen"
@@ -124,17 +124,23 @@ export async function Site({ children }: { children: ReactNode }) {
           </p>
         </div>
         <p>
-          © Luster Finance <span aria-hidden="true">·</span>{" "}
-          <a
-            className="footer-privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            {...attrs({ href: "https://luster.finance/privacy" })}
-          >
-            {copy("Privacy Policy")}
-            <span className="sr-only"> {copy("(opens in a new tab)")}</span>
-            <span aria-hidden="true"> ↗</span>
-          </a>
+          © Luster Finance
+          {[
+            ["Terms", "https://luster.finance/terms"],
+            ["Privacy", "https://luster.finance/privacy"],
+          ].map(([label, href]) => (
+            <Fragment key={href}>
+              {" "}
+              <span className="footer-policy">
+                <span aria-hidden="true">·</span>{" "}
+                <a target="_blank" rel="noopener noreferrer" {...attrs({ href })}>
+                  {copy(label)}
+                  <span className="sr-only"> {copy("(opens in a new tab)")}</span>
+                  <span aria-hidden="true"> ↗</span>
+                </a>
+              </span>
+            </Fragment>
+          ))}
         </p>
       </footer>
       <div id="privy-root" />

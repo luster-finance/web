@@ -6,11 +6,10 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
 
 /**
  * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
- * endless stream that cycles through the pulls. When cards have left on the
- * left, they are removed and the animation is moved back by their width in the same task, so nothing jumps; more
- * pulls are appended on the right. Only the track's transform is animated (on the compositor). A new pull becomes
- * the next card to enter. Hover or keyboard focus pauses it. With reduced motion the pulls are a still row that
- * scrolls by hand.
+ * endless stream that cycles through the pulls. The cards share a layout origin and are spaced with transforms
+ * so removing an offscreen card doesn't change the layout position of the visible ones. Only the track is
+ * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it. With reduced motion
+ * the pulls are a still row that scrolls by hand.
  */
 export function ticker(
   track: HTMLElement,
@@ -40,45 +39,64 @@ export function ticker(
   }
   // While another page opens this row is hidden. Measuring it then would lay out the page being left.
   const shown = () => view.checkVisibility()
-  const append = () => track.append(item(pulls[next++ % pulls.length]))
+  const gap = () => parseFloat(getComputedStyle(track).columnGap) || 0
   // Keeps more than one view of cards queued past the right edge.
   const fill = () => {
     if (!shown()) return
-    while (track.offsetWidth < view.clientWidth * 2 + 400 && track.children.length < 64) append()
+    const spacing = gap()
+    const limit = view.clientWidth * 2 + 400
+    let left = 0
+    const place = (li: HTMLElement, width: number) => {
+      li.style.translate = `${left}px`
+      left += width + spacing
+    }
+    const cards = Array.from(track.children as HTMLCollectionOf<HTMLElement>)
+    const widths = cards.map((li) => li.getBoundingClientRect().width)
+    cards.forEach((li, i) => place(li, widths[i]))
+    while (left - spacing < limit && track.children.length < 64) {
+      const li = item(pulls[next++ % pulls.length])
+      track.append(li)
+      place(li, li.getBoundingClientRect().width)
+      resize.observe(li)
+    }
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
   const recycle = () => {
     if (!animation || !shown()) return
     const time = Number(animation.currentTime ?? 0)
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0
+    const spacing = gap()
     let shift = 0
     const gone: Element[] = []
     for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
-      const width = li.offsetWidth + gap
+      const width = li.getBoundingClientRect().width + spacing
       if ((time / 1000) * speed - shift < width) break
       shift += width
       gone.push(li)
     }
     if (!gone.length) return
-    for (const li of gone) li.remove()
+    for (const li of gone) {
+      resize.unobserve(li)
+      li.remove()
+    }
     animation.currentTime = time - (shift / speed) * 1000
     fill()
   }
   const stop = () => {
     animation?.cancel()
     animation = null
+    for (const li of track.children) resize.unobserve(li)
     delete view.dataset.mode
   }
   const start = () => {
     track.replaceChildren()
     next = 0
+    view.dataset.mode = "run"
     fill()
     animation = track.animate(
       [{ transform: "translateX(0)" }, { transform: `translateX(${-distance}px)` }],
       { duration: (distance / speed) * 1000, easing: "linear" },
     )
-    view.dataset.mode = "run"
     sync()
   }
 

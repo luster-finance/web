@@ -3,3 +3,7 @@ ts	phase	decision	why	evidence	result
 2026-12-19T00:45:07+00:00	baseline	旧固定隔離版 e087910 を比較用フィクスチャにする	公開版との Git tree と CSS の SHA-256 が等しい。隔離版は書込・ウォレットなし	baseline/isolated-version.json	same CSS; HTML assets 23 vs public 25
 2026-12-19T00:45:07+00:00	measurement	先読み済み実タップ、i=-3..-1を準備操作として各条件から除外	Item 516 e9011 の手順を維持。単独の公開基準採時を交互比較と分ける	harness/trusted.mjs	14 logical cores; per-tap load stored
 2026-12-19T00:45:07+00:00	design	本文2px/400ms ease、抽選バーはぼかさず400ms、opacity 0.4→1	Design 採用値。詳細120msと連打120msは維持	design.md	confirmed
+2026-12-19T00:57:34+00:00	CI	同じheadで失敗ジョブを再実行	初回はメニュー押下前の/?coin=62直アクセスでliのCLS 0.01618。新しい入場CSSを適用する操作がない	ci-attempt1.log	attempt 2 queued; source of cold shift unconfirmed
+2026-12-19T00:59:44+00:00	overlap	初回の6群全件を保存し、計測窓を分けて3条件の録画あり・なしを比較	Tech Lead Chromium の既知の重複窓09:51:00〜09:52:59と、09:58以降に検出したLUS-131 headlessを分離	paired/overlap.tsv	モデル化しない。5秒ごとの外部headless負荷をquiet/host-load.ndjsonに保全
+2026-12-19T00:59:44+00:00	preview	PR番号確定後の公式固定版94cd0d59をレビュー対象とする	PR前にブラウザ検証した同一SHAの404d50c1と全参照CSS/JSが一致	byte-equivalence.tsv	23/23 equal; head 3577cf9
+2026-12-19T01:19:24+00:00	timing	正式固定版の3条件は最初の静穏試行の全30件で決定	外部headless活動を避けて全件採用、録画なし対照も3条件で完了	publish/verification/no-competing-browser.tsv	candidate p95 49.55 / 48.22 / 46.15 ms; 8 separate CDP traces

@@ -1,0 +1,4 @@
+b42be8ebe69cce470049e6f4ef24d4f191e0f86c2314a37f2f080670b90a3c85  /Users/asumayamada/orca/artifacts/lus-128-menu-blur/baseline/public-0Jl9c-_D.js
+0eb26120d79376a4707070f904435ec46ec7bbaa038bc4b8569bb643546f70fa  /Users/asumayamada/orca/artifacts/lus-128-menu-blur/baseline/public-DEpvfNPP.css
+b42be8ebe69cce470049e6f4ef24d4f191e0f86c2314a37f2f080670b90a3c85  /Users/asumayamada/orca/artifacts/lus-128-menu-blur/baseline/pinned-0Jl9c-_D.js
+0eb26120d79376a4707070f904435ec46ec7bbaa038bc4b8569bb643546f70fa  /Users/asumayamada/orca/artifacts/lus-128-menu-blur/baseline/pinned-DEpvfNPP.css

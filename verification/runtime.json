@@ -1,0 +1,53 @@
+{
+  "id": "e5553b18-a4bb-4f37-83b9-a42dbb159fda",
+  "annotations": {
+    "workers/tag": "lus121-62b403d-next",
+    "workers/triggered_by": "version_upload"
+  },
+  "bindings": [
+    {
+      "name": "ASSETS",
+      "type": "assets"
+    },
+    {
+      "name": "CLIENT_ERROR_MAPS",
+      "type": "r2_bucket"
+    },
+    {
+      "name": "COINGECKO_API_KEY",
+      "type": "secret_text"
+    },
+    {
+      "name": "COINGECKO_PLAN",
+      "type": "plain_text"
+    },
+    {
+      "name": "INDEX_DB",
+      "type": "d1"
+    },
+    {
+      "name": "PAID_PROGRAM_ID",
+      "type": "plain_text"
+    },
+    {
+      "name": "QUOTE_RECIPIENT",
+      "type": "plain_text"
+    },
+    {
+      "name": "QUOTE_SIGNING_KEY",
+      "type": "secret_text"
+    },
+    {
+      "name": "TICKET_PRICE_JPY",
+      "type": "plain_text"
+    },
+    {
+      "name": "V3_PROGRAM_ID",
+      "type": "plain_text"
+    },
+    {
+      "name": "V3_RPC_URLS",
+      "type": "secret_text"
+    }
+  ]
+}

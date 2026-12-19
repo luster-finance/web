@@ -1,0 +1,61 @@
+version	mode	rtt_ms	cpu	metric	operations	missing	p50_ms	p95_ms	max_ms	first_visual_over_50	wrong	errors	documents	post_press_rsc	max_cls	load1_min_max
+after	clean	0	1	tab DOM	30	0	3.2	18.5	19.5	n/a	0	0	0	0	0	13.18..28.35
+after	clean	0	1	first visual	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	13.18..28.35
+after	clean	0	1	body committed	30	0	23.9	38.6	40.9	n/a	0	0	0	0	0	13.18..28.35
+after	clean	0	1	committed first pixel	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	13.18..28.35
+after	clean	0	1	old computed style	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	13.18..28.35
+after	clean	150	4	tab DOM	30	0	13.4	24.7	29.1	n/a	0	0	0	0	0	25.36..34.04
+after	clean	150	4	first visual	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	25.36..34.04
+after	clean	150	4	body committed	30	0	54.8	89.3	90.6	n/a	0	0	0	0	0	25.36..34.04
+after	clean	150	4	committed first pixel	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	25.36..34.04
+after	clean	150	4	old computed style	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	25.36..34.04
+after	clean	400	4	tab DOM	30	0	12.6	29.5	30.9	n/a	0	0	0	0	0	28.77..39.74
+after	clean	400	4	first visual	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	28.77..39.74
+after	clean	400	4	body committed	30	0	58.6	82.4	86.5	n/a	0	0	0	0	0	28.77..39.74
+after	clean	400	4	committed first pixel	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	28.77..39.74
+after	clean	400	4	old computed style	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	28.77..39.74
+after	record	0	1	tab DOM	30	0	7.6	20	20.6	0	0	0	0	0	0	21.25..36.56
+after	record	0	1	first visual	30	0	36.06	45.94	49.07	0	0	0	0	0	0	21.25..36.56
+after	record	0	1	body committed	30	0	26.2	41.7	42.7	0	0	0	0	0	0	21.25..36.56
+after	record	0	1	committed first pixel	30	0	53.31	68.5	71.06	0	0	0	0	0	0	21.25..36.56
+after	record	0	1	old computed style	30	30	n/a	n/a	n/a	0	0	0	0	0	0	21.25..36.56
+after	record	150	4	tab DOM	30	0	16	31.3	31.6	6	0	0	0	0	0	34.89..43.26
+after	record	150	4	first visual	30	0	37.44	62.42	74.44	6	0	0	0	0	0	34.89..43.26
+after	record	150	4	body committed	30	0	59.3	94.6	100.6	6	0	0	0	0	0	34.89..43.26
+after	record	150	4	committed first pixel	30	0	105.81	153.45	159.47	6	0	0	0	0	0	34.89..43.26
+after	record	150	4	old computed style	30	30	n/a	n/a	n/a	6	0	0	0	0	0	34.89..43.26
+after	record	400	4	tab DOM	30	0	19.5	31.5	33.3	4	0	0	0	0	0	18.20..29.14
+after	record	400	4	first visual	30	0	39.58	58.87	73.49	4	0	0	0	0	0	18.20..29.14
+after	record	400	4	body committed	30	0	56.9	96.5	97.8	4	0	0	0	0	0	18.20..29.14
+after	record	400	4	committed first pixel	30	0	108.86	147.12	149.3	4	0	0	0	0	0	18.20..29.14
+after	record	400	4	old computed style	30	30	n/a	n/a	n/a	4	0	0	0	0	0	18.20..29.14
+before	clean	0	1	tab DOM	30	0	3.7	15.5	18.7	n/a	0	0	0	0	0	13.18..28.35
+before	clean	0	1	first visual	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	13.18..28.35
+before	clean	0	1	body committed	30	0	26.5	36.8	37.6	n/a	0	0	0	0	0	13.18..28.35
+before	clean	0	1	committed first pixel	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	13.18..28.35
+before	clean	0	1	old computed style	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	13.18..28.35
+before	clean	150	4	tab DOM	30	0	12.6	28.5	30	n/a	0	0	0	0	0	25.36..34.04
+before	clean	150	4	first visual	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	25.36..34.04
+before	clean	150	4	body committed	30	0	53.6	84.9	85.1	n/a	0	0	0	0	0	25.36..34.04
+before	clean	150	4	committed first pixel	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	25.36..34.04
+before	clean	150	4	old computed style	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	25.36..34.04
+before	clean	400	4	tab DOM	30	0	12.2	26.9	30.8	n/a	0	0	0	0	0	28.77..39.74
+before	clean	400	4	first visual	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	28.77..39.74
+before	clean	400	4	body committed	30	0	59.3	84	85	n/a	0	0	0	0	0	28.77..39.74
+before	clean	400	4	committed first pixel	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	28.77..39.74
+before	clean	400	4	old computed style	30	30	n/a	n/a	n/a	n/a	0	0	0	0	0	28.77..39.74
+before	record	0	1	tab DOM	30	0	8.9	21.5	24.6	0	0	0	0	0	0	21.25..36.56
+before	record	0	1	first visual	30	0	35.43	47.9	48.06	0	0	0	0	0	0	21.25..36.56
+before	record	0	1	body committed	30	0	30.7	41.6	42.3	0	0	0	0	0	0	21.25..36.56
+before	record	0	1	committed first pixel	30	0	52.1	64.57	64.73	0	0	0	0	0	0	21.25..36.56
+before	record	0	1	old computed style	30	30	n/a	n/a	n/a	0	0	0	0	0	0	21.25..36.56
+before	record	150	4	tab DOM	30	0	16.1	28.1	28.8	3	0	0	0	0	0	34.89..43.26
+before	record	150	4	first visual	30	0	38.01	54.08	54.4	3	0	0	0	0	0	34.89..43.26
+before	record	150	4	body committed	30	0	55.9	95.1	95.3	3	0	0	0	0	0	34.89..43.26
+before	record	150	4	committed first pixel	30	0	108.67	154.07	167.2	3	0	0	0	0	0	34.89..43.26
+before	record	150	4	old computed style	30	30	n/a	n/a	n/a	3	0	0	0	0	0	34.89..43.26
+before	record	400	4	tab DOM	30	0	19.3	26.3	31.9	3	0	0	0	0	0	18.20..29.14
+before	record	400	4	first visual	30	0	36.49	60.39	63.2	3	0	0	0	0	0	18.20..29.14
+before	record	400	4	body committed	30	0	57.1	93.1	95.8	3	0	0	0	0	0	18.20..29.14
+before	record	400	4	committed first pixel	30	0	110.51	150.68	155.18	3	0	0	0	0	0	18.20..29.14
+before	record	400	4	old computed style	30	30	n/a	n/a	n/a	3	0	0	0	0	0	18.20..29.14

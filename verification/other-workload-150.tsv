@@ -1,0 +1,11 @@
+version	mode	rtt_ms	cpu	metric	operations	missing	p50_ms	p95_ms	max_ms	first_visual_over_50	wrong	errors	documents	post_press_rsc	max_cls	load1_min_max
+after	record	150	4	tab DOM	30	0	19.2	30	30.7	5	0	0	0	0	0	27.08..49.31
+after	record	150	4	first visual	30	0	38.44	59.43	60.41	5	0	0	0	0	0	27.08..49.31
+after	record	150	4	body committed	30	0	61.3	89.3	125.5	5	0	0	0	0	0	27.08..49.31
+after	record	150	4	committed first pixel	30	0	108.77	150.02	191.86	5	0	0	0	0	0	27.08..49.31
+after	record	150	4	old computed style	30	30	n/a	n/a	n/a	5	0	0	0	0	0	27.08..49.31
+before	record	150	4	tab DOM	30	0	17.1	35.7	38.7	4	0	0	0	0	0	27.08..49.31
+before	record	150	4	first visual	30	0	37.0	59.38	72.55	4	0	0	0	0	0	27.08..49.31
+before	record	150	4	body committed	30	0	56.3	94	100.5	4	0	0	0	0	0	27.08..49.31
+before	record	150	4	committed first pixel	30	0	108.69	145.6	172.55	4	0	0	0	0	0	27.08..49.31
+before	record	150	4	old computed style	30	30	n/a	n/a	n/a	4	0	0	0	0	0	27.08..49.31

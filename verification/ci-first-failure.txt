@@ -1,0 +1,44 @@
+2026-12-19T00:56:41.2282070Z   1) [desktop-chromium] › e2e/routes.spec.ts:1600:5 › /?coin=62 loads without layout shift on a phone 
+2026-12-19T00:56:41.2283067Z 
+2026-12-19T00:56:41.2283372Z     Error: expect(received).toEqual(expected) // deep equality
+2026-12-19T00:56:41.2283715Z 
+2026-12-19T00:56:41.2283844Z     - Expected  - 1
+2026-12-19T00:56:41.2284159Z     + Received  + 8
+2026-12-19T00:56:41.2284312Z 
+2026-12-19T00:56:41.2284429Z     - Array []
+2026-12-19T00:56:41.2284701Z     + Array [
+2026-12-19T00:56:41.2284951Z     +   Object {
+2026-12-19T00:56:41.2285218Z     +     "sources": Array [
+2026-12-19T00:56:41.2285519Z     +       "li#.",
+2026-12-19T00:56:41.2285765Z     +     ],
+2026-12-19T00:56:41.2286047Z     +     "value": 0.016178881875968644,
+2026-12-19T00:56:41.2286376Z     +   },
+2026-12-19T00:56:41.2286592Z     + ]
+2026-12-19T00:56:41.2286713Z 
+2026-12-19T00:56:41.2287044Z       1603 |       test.info().annotations.push({ type: "CLS", description: total.toFixed(4) })
+2026-12-19T00:56:41.2287696Z       1604 |       console.log(`CLS ${path} ${viewport.width}px: ${total.toFixed(4)}`)
+2026-12-19T00:56:41.2288295Z     > 1605 |       expect(shifts.filter((shift) => shift.value > 0.01)).toEqual([])
+2026-12-19T00:56:41.2288790Z            |                                                            ^
+2026-12-19T00:56:41.2289192Z       1606 |       expect(total).toBeLessThan(0.01)
+2026-12-19T00:56:41.2289500Z       1607 |     })
+2026-12-19T00:56:41.2289730Z       1608 |
+2026-12-19T00:56:41.2290122Z         at /home/runner/work/web/web/e2e/routes.spec.ts:1605:60
+2026-12-19T00:56:41.2290427Z 
+2026-12-19T00:56:41.2291159Z     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+2026-12-19T00:56:41.2291841Z     test-results/routes--coin-62-loads-without-layout-shift-on-a-phone-desktop-chromium/test-failed-1.png
+2026-12-19T00:56:41.2292485Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-19T00:56:41.2292708Z 
+2026-12-19T00:56:41.2293076Z     Error Context: test-results/routes--coin-62-loads-without-layout-shift-on-a-phone-desktop-chromium/error-context.md
+2026-12-19T00:56:41.2293478Z 
+2026-12-19T00:56:41.2293800Z     attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+2026-12-19T00:56:41.2294361Z     test-results/routes--coin-62-loads-without-layout-shift-on-a-phone-desktop-chromium/trace.zip
+2026-12-19T00:56:41.2294773Z     Usage:
+2026-12-19T00:56:41.2295090Z 
+2026-12-19T00:56:41.2295639Z         npx playwright show-trace test-results/routes--coin-62-loads-without-layout-shift-on-a-phone-desktop-chromium/trace.zip
+2026-12-19T00:56:41.2296133Z 
+2026-12-19T00:56:41.2296421Z     ────────────────────────────────────────────────────────────────────────────────────────────────
+2026-12-19T00:56:41.2296642Z 
+2026-12-19T00:56:41.2296730Z   1 failed
+2026-12-19T00:56:41.2297146Z     [desktop-chromium] › e2e/routes.spec.ts:1600:5 › /?coin=62 loads without layout shift on a phone 
+2026-12-19T00:56:41.2297510Z   21 skipped
+2026-12-19T00:56:41.2297689Z   117 passed (4.7m)

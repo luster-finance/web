@@ -1,0 +1,12 @@
+2026-12-19T01:07:40.464Z start record RTT 0 trial 1
+2026-12-19T01:09:20.797Z end RTT 0 external active sample count 0
+2026-12-19T01:09:20.798Z start record RTT 150 trial 1
+2026-12-19T01:11:01.450Z end RTT 150 external active sample count 0
+2026-12-19T01:11:01.450Z start record RTT 400 trial 1
+2026-12-19T01:12:41.754Z end RTT 400 external active sample count 0
+2026-12-19T01:12:41.754Z start clean RTT 0 trial 1
+2026-12-19T01:14:12.987Z end RTT 0 external active sample count 0
+2026-12-19T01:14:12.989Z start clean RTT 150 trial 1
+2026-12-19T01:15:44.526Z end RTT 150 external active sample count 0
+2026-12-19T01:15:44.527Z start clean RTT 400 trial 1
+2026-12-19T01:17:16.014Z end RTT 400 external active sample count 0

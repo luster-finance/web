@@ -763,7 +763,9 @@ export function mountLivePaid(
         busy = false
         render()
         if (paymentFailure && slots.machine.closest("dialog[open]:not([data-closing])")) {
-          slots.machine.querySelector(".operation-inline")?.scrollIntoView({ block: "nearest" })
+          slots.machine
+            .querySelector(":scope > .operation-inline")
+            ?.scrollIntoView({ block: "nearest" })
         }
       }
     }

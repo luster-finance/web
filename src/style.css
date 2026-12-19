@@ -428,7 +428,7 @@ dialog.sheet:has(.result-card) { background: var(--neutral) }
 .proof .facts { margin-top: 8px }
 
 /* Token payment (src/live-paid.ts), inside its sheet */
-.pay { display: grid; gap: 12px; min-height: 420px; align-content: start }
+.pay { display: grid; gap: 12px; height: max-content; min-height: 420px; align-content: start }
 .stock { font-size: 13px; color: var(--secondary) }
 .tokens { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
 .tokens legend { font-size: 13px; color: var(--secondary); margin-bottom: 6px; padding: 0 }

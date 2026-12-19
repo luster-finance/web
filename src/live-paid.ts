@@ -551,8 +551,8 @@ export function mountLivePaid(
       left,
       picker(),
       quoteCard(),
-      paymentFailure ? inlineOperationFailure(paymentFailure) : "",
       controls(),
+      paymentFailure ? inlineOperationFailure(paymentFailure) : "",
       status,
       result && !reveal?.playing ? resultCard(result) : "",
     )

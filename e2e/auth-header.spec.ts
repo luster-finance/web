@@ -694,6 +694,60 @@ test("opening a header menu moves the stack down in 220ms and returns in 150ms",
 const paymentExample = () => new URL("/?pay=1&review=payment-error&lang=en", review).href
 const paymentFailure = "Payment didn’t go through."
 
+for (const width of [640, 700, 767]) {
+  test(`Pay Retry stays above paid draws in a short ${width}px sheet`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "Use the actual intermediate-width desktop viewport")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.setViewportSize({ width, height: 740 })
+    await page.goto(paymentExample())
+    const payment = page.getByRole("dialog", { name: "Pay with a token" })
+    const body = payment.locator(".sheet-body")
+    const attempt = payment.getByRole("button", { name: "Simulate payment" })
+    const feedback = payment.locator(".operation-inline")
+    const retry = feedback.getByRole("button", { name: "Retry" })
+    const history = payment.locator(".paid-mine")
+    const summary = history.locator("summary")
+
+    await expect(payment.getByRole("region", { name: "Quote", exact: true })).toBeVisible()
+    await attempt.click()
+    await expect(feedback.getByRole("alert")).toHaveText(paymentFailure)
+    await expect(summary).toHaveText("Your paid draws")
+    await expect(page.locator(".operation-toast")).toHaveCount(0)
+
+    for (const expanded of [false, true]) {
+      if (expanded) await summary.click()
+      expect(await history.evaluate((element: HTMLDetailsElement) => element.open)).toBe(expanded)
+      await body.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+      expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+      await expect(summary).toBeInViewport()
+      await expect(retry).toBeInViewport()
+
+      const button = (await attempt.boundingBox())!
+      const warning = (await feedback.boundingBox())!
+      const draws = (await history.boundingBox())!
+      expect
+        .soft(warning.y - (button.y + button.height), "space below payment")
+        .toBeGreaterThanOrEqual(12)
+      expect
+        .soft(draws.y - (warning.y + warning.height), "space above paid draws")
+        .toBeGreaterThanOrEqual(12)
+      await expectHitTargets(retry)
+
+      const oldRetry = await retry.elementHandle()
+      await retry.click({ timeout: 5000 })
+      expect(await oldRetry!.evaluate((element) => element.isConnected)).toBe(false)
+      await expect(feedback.getByRole("alert")).toHaveText(paymentFailure)
+    }
+
+    await payment.getByRole("button", { name: "Close" }).click()
+    await expect(payment).toBeHidden()
+    await expect(page.locator(".operation-toast").getByRole("alert")).toHaveText(paymentFailure)
+  })
+}
+
 for (const width of [1440, 1280, 1024, 768, 390]) {
   test(`Pay keeps its controls reachable with a notice at ${width}px`, async ({
     page,

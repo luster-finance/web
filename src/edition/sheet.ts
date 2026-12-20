@@ -1,7 +1,7 @@
 import { h } from "../ui.ts"
 
 type Child = Parameters<typeof h>[2]
-type CloseSheet = (event?: MouseEvent | KeyboardEvent) => void
+type CloseSheet = (event?: MouseEvent | KeyboardEvent, animate?: boolean) => void
 
 export interface Sheet {
   dialog: HTMLDialogElement
@@ -50,10 +50,11 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     onClose?.()
   }
   const leave = () => finish("none")
-  const close: CloseSheet = (event) => {
+  const close: CloseSheet = (event, animate = true) => {
     if (!dialog.open || closing) return
     const pointer = event instanceof MouseEvent && (event.type !== "click" || event.detail > 0)
     const restoreFocus = pointer ? "pointer" : "opener"
+    if (!animate) return finish(restoreFocus)
     dialog.dataset.closing = ""
     const transitions = dialog
       .getAnimations({ subtree: true })

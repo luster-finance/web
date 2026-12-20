@@ -57,7 +57,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     trigger?.setAttribute("aria-expanded", "false")
     if (view.sheet) {
       closingSheet = view.sheet
-      view.sheet.close(event)
+      view.sheet.close(event, animate)
     } else {
       finishClose()
       if (animate) {

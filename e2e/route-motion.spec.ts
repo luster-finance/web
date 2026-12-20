@@ -7,6 +7,7 @@ import { installRecorder, record, type Frame, type Recorder, type Start } from "
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
+const isMenuPayload = (url: URL) => url.searchParams.has("_rsc") && Object.hasOwn(h1, url.pathname)
 const lists = { "/": ".market", "/market": ".market-catalog" } as const
 
 async function press(page: Page, path: MenuPath, isMobile: boolean) {
@@ -75,7 +76,7 @@ async function open(page: Page, path: string) {
   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
   let warmed = 0
   const count = (response: Response) => {
-    if (new URL(response.url()).searchParams.has("_rsc") && response.ok()) warmed++
+    if (isMenuPayload(new URL(response.url())) && response.ok()) warmed++
   }
   page.on("response", count)
   await page.goto(path)
@@ -373,7 +374,7 @@ test.describe("menu presses", () => {
   }) => {
     let payloads = 0
     page.on("request", (request) => {
-      if (new URL(request.url()).searchParams.has("_rsc")) payloads++
+      if (isMenuPayload(new URL(request.url()))) payloads++
     })
     await open(page, "/?lang=en")
     expect(payloads).toBe(2)

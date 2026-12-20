@@ -1,5 +1,8 @@
+import { appRouterInstance } from "vinext/shims/navigation"
+
 import { display, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
+import { whenIdle } from "../idle"
 import { h } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
 import type { Inventory } from "../v3/types"
@@ -150,7 +153,43 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
   }
 }
 
+function prefetchVisibleCoins(signal: AbortSignal) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const link = entry.target
+        if (entry.intersectionRatio < 0.5 || !(link instanceof HTMLAnchorElement)) continue
+        appRouterInstance.prefetch(link.pathname + link.search, { kind: "full" })
+        observer.unobserve(link)
+      }
+    },
+    { threshold: 0.5 },
+  )
+  const observe = () => {
+    for (const card of document.querySelectorAll(".market-catalog a.prize")) observer.observe(card)
+  }
+  let language = document.documentElement.lang
+  let cancel = whenIdle(observe)
+  const changeLanguage = () => {
+    if (language === document.documentElement.lang) return
+    language = document.documentElement.lang
+    cancel()
+    observer.disconnect()
+    cancel = whenIdle(observe)
+  }
+  document.addEventListener("luster-display", changeLanguage, { signal })
+  signal.addEventListener(
+    "abort",
+    () => {
+      cancel()
+      observer.disconnect()
+    },
+    { once: true },
+  )
+}
+
 export default function marketGrid(signal: AbortSignal) {
+  prefetchVisibleCoins(signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!

@@ -51,3 +51,5 @@ Chromium と WebKit の 1440 / 390 px で #51 の直リンク、Draw now のヒ�
 | 390  | [Market](market-390.webp) / [詳細](detail-390.webp)   | [前](before-390.mp4) / [後](after-390.mp4)   | [前](before-390.zip) / [後](after-390.zip)   |
 
 [PR の固定版比較表と生データ](https://github.com/luster-finance/web/pull/76#issuecomment-7879833998) に、最終 head の p50・p95、初期通信、早押しを集約する。共有 Mac の負荷条件を満たさなかった観測には区別を付ける。
+
+最終実装では可視カードの監視を Market 本体のページモジュールから起動する。Market が初期化される前の先読みを避け、離脱時は既存の AbortSignal で解除する。経路アニメーションのキャッシュ試験でも、メニュー RSC を対象に件数を数える。

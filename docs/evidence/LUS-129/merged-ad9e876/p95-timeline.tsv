@@ -1,0 +1,17 @@
+condition	side	round	load1	grid_bound	new_document	tap_delay_ms	reaction_ms	detail_ms	usable_ms	detail_to_usable_ms	doc_start_ms	doc_header_ms	doc_end_ms	RSC_start_ms	RSC_header_ms	RSC_end_ms	RSC_before_input
+1440 / first / 0	before	11	5.74	False	True	45.1	97.8	97.8	283.2	185.4	1.65	61.88	63.67	n/a	n/a	n/a	0
+1440 / first / 0	coin	0	3.65	False	True	51.6	29.3	164.4	351	186.6	3.08	127.11	127.39	n/a	n/a	n/a	0
+1440 / first / 450	before	18	5.52	True	False	525.1	102.4	102.4	102.4	0.0	n/a	n/a	n/a	5.52	64.07	65.47	0
+1440 / first / 450	coin	8	5.85	True	False	497.5	31.7	54.1	54.1	0.0	n/a	n/a	n/a	n/a	n/a	n/a	1
+1440 / revisit / 0	before	5	3.35	True	False	34	99	99	99	0	n/a	n/a	n/a	1.82	64.27	91.01	0
+1440 / revisit / 0	coin	8	6.1	True	False	41.9	15.5	116	116	0	n/a	n/a	n/a	n/a	n/a	n/a	1
+1440 / revisit / 450	before	13	5.44	True	False	480.7	82.3	82.3	82.3	0.0	n/a	n/a	n/a	2.06	67.52	67.68	0
+1440 / revisit / 450	coin	9	5.32	True	False	479	18.6	34.9	34.9	0.0	n/a	n/a	n/a	n/a	n/a	n/a	1
+390 / first / 0	before	4	3.33	False	False	81.4	128.8	128.8	331.5	202.7	n/a	n/a	n/a	25.95	79.47	79.63	0
+390 / first / 0	coin	0	3.61	True	False	83.3	27.6	196.5	397.9	201.4	n/a	n/a	n/a	26.94	140.33	141.79	0
+390 / first / 450	before	18	7.12	True	False	520.4	130.8	130.8	347.3	216.5	n/a	n/a	n/a	22.45	78.5	79.77	0
+390 / first / 450	coin	5	3.05	True	False	501	34	88.1	301.9	213.8	n/a	n/a	n/a	n/a	n/a	n/a	1
+390 / revisit / 0	before	18	7.56	True	False	54.2	129.4	129.4	346.4	217.0	n/a	n/a	n/a	17.91	71.04	71.25	0
+390 / revisit / 0	coin	17	6.72	True	False	32.9	31	62.3	283.6	221.3	n/a	n/a	n/a	n/a	n/a	n/a	1
+390 / revisit / 450	before	3	2.47	True	False	490	128	128	344.8	216.8	n/a	n/a	n/a	24.22	70.26	71.69	0
+390 / revisit / 450	coin	17	6.87	True	False	481.9	32.3	66.8	287.3	220.5	n/a	n/a	n/a	n/a	n/a	n/a	1

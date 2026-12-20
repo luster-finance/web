@@ -1,0 +1,5 @@
+width	side	round	load1	visible_from_navigation_ms	TTFB_from_request_time_ms	document_start_to_end_ms	document_start_to_first_detail_RSC_ms	detail_RSC_count	detail_RSC_bytes	colo	CF_cache_status
+1440	before	0	8.81	548.1	451.27	452.17	n/a	0	0	NRT	n/a
+1440	after	2	6.71	616.7	476.12	478.89	846.53	10	68172	NRT	n/a
+390	before	2	6.71	427.4	358.13	360.69	n/a	0	0	NRT	n/a
+390	after	3	6.25	414.1	351.59	353.23	578.4	4	27477	NRT	n/a

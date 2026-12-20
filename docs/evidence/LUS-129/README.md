@@ -1,5 +1,11 @@
 # LUS-129 Market カードから商品詳細へ
 
+## release 合流候補 ad9e876
+
+Web #76 の合流版と release と同じ tree の固定プレビューを、同じMac・同じゲストfixtureで比較した。[合流候補の採時・回帰・画像・録画](merged-ad9e876/README.md)
+
+## 合流前 e10cb427 の記録
+
 [最終固定版](https://75db97d3-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en) · [配信メタデータ](https://75db97d3-luster-web-pr-preview.yamadaasuma.workers.dev/__pr-preview) · [Web #76](https://github.com/luster-finance/web/pull/76)。Web `e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a`、Worker `75db97d3-c343-4817-b72c-585796dfc8ba`。PR 別名と固定 URL の両方で同じ SHA と Worker ID を確認した。[修正前 fixture](https://fa91c4b5-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en) は Web `34e53f1ff8c4bf3b9a2d08f8825b2b2bd6c92cd5`、Worker `fa91c4b5-adf7-4082-86dd-d6bb265bdaaf`。公開基点 ec892c23 と同一 Git tree（0e5dab9f89f66559bfcb3a6af76e014ea34194c4）。
 
 ## 初回表示の追加比較

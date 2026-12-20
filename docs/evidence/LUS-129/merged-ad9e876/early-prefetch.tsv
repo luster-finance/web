@@ -1,0 +1,9 @@
+width	visit	side	n	RSC_before_input	RSC_completed_before_input	RSC_already_active_at_document_start	preinput_RSC_end_unknown_with_document
+1440	first	before	20	0	0	0	0
+1440	first	coin	20	0	0	0	0
+1440	revisit	before	20	0	0	0	0
+1440	revisit	coin	20	18	10	0	0
+390	first	before	20	0	0	0	0
+390	first	coin	20	0	0	0	0
+390	revisit	before	20	0	0	0	0
+390	revisit	coin	20	20	20	0	0

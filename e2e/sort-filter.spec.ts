@@ -549,26 +549,32 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
 
 test("Market and detail use opacity without a moving coin snapshot", async ({ page }) => {
   await page.addInitScript(() => {
+    const sampleLiveEntrance = () => {
+      const content = document.getElementById("content")
+      if (!content?.querySelector("#coin-page")) return
+      const enter = content
+        .getAnimations()
+        .find(
+          (animation) =>
+            animation instanceof CSSAnimation && animation.animationName.startsWith("route-enter-"),
+        )
+      if (!(enter?.effect instanceof KeyframeEffect)) return
+      const [start] = enter.effect.getKeyframes()
+      const style = getComputedStyle(content)
+      document.documentElement.dataset.liveEntrance = JSON.stringify({
+        duration: enter.effect.getTiming().duration,
+        firstOpacity: Number(start?.opacity),
+        transform: style.transform,
+        filter: style.filter,
+      })
+    }
+    // WebKit can deliver animationstart after the animation has left getAnimations().
+    // At pageshow the incoming document already has its live entrance.
+    window.addEventListener("pageshow", sampleLiveEntrance)
     document.addEventListener(
       "animationstart",
       (event) => {
-        const content = document.getElementById("content")
-        if (event.target !== content || !content?.querySelector("#coin-page")) return
-        const enter = content
-          .getAnimations()
-          .find(
-            (animation) =>
-              animation instanceof CSSAnimation && animation.animationName === event.animationName,
-          )
-        if (!(enter?.effect instanceof KeyframeEffect)) return
-        const [start] = enter.effect.getKeyframes()
-        const style = getComputedStyle(content)
-        document.documentElement.dataset.liveEntrance = JSON.stringify({
-          duration: enter.effect.getTiming().duration,
-          firstOpacity: Number(start?.opacity),
-          transform: style.transform,
-          filter: style.filter,
-        })
+        if (event.target === document.getElementById("content")) sampleLiveEntrance()
       },
       true,
     )

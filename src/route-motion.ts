@@ -89,9 +89,8 @@ export type Screen = { narrow: boolean; reduced: boolean; viewTransitions: boole
 const isCoin = (url: URL) => url.pathname.startsWith("/coins/")
 const isList = (url: URL) => url.pathname === "/" || url.pathname === "/market"
 
-// docs/DESIGN.md「オーバーレイと画面遷移」. A menu press and every other move fade the new body in place. On a
-// phone a coin and its Gacha or Market list slide in the direction of travel. A browser without View Transitions
-// gets no motion at all.
+// A new Market coin stays interactive during its live fade. On phones Gacha opens and list/coin history
+// slide in the direction of travel. Menu and desktop soft navigations keep their own fades.
 export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Screen): RouteMotion {
   if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
   // iOS already animated its swipe back.

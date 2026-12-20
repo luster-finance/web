@@ -979,3 +979,178 @@ for (const outcome of ["failed", "no content"] as const)
       scripts.resolve()
     }
   })
+
+type BrowserQueue = {
+  held: { url: string; reject: (error: DOMException) => void }[]
+  started: { url: string; priority: string | undefined }[]
+}
+type FixtureWindow = Window & { marketQueue: BrowserQueue }
+
+const isCoinPayload = (url: URL) =>
+  /^\/coins\/\d+$/.test(url.pathname) && url.searchParams.has("_rsc")
+
+async function holdFourCardPrefetches(page: Page) {
+  await page.addInitScript(() => {
+    const queue: BrowserQueue = { held: [], started: [] }
+    const fixture = window as unknown as FixtureWindow
+    fixture.marketQueue = queue
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        // Five actual cards fit in either viewport. The production observer still decides what to warm.
+        const style = document.createElement("style")
+        style.textContent = `
+          .market-catalog .prizes { grid-template-columns: repeat(5, minmax(0, 1fr)) !important }
+          .market-catalog .prizes > li:nth-child(n+6) { display: none !important }
+          .market-catalog .prize { min-height: 72px !important; height: 72px !important; overflow: hidden }
+          .market-catalog .prize .prize-img { display: none !important }
+        `
+        document.head.append(style)
+      },
+      { once: true },
+    )
+    const native = fixture.fetch.bind(fixture)
+    fixture.fetch = function (input, init) {
+      const url = new URL(input instanceof Request ? input.url : input, location.href)
+      const headers = new Headers(init?.headers)
+      const priority = (init as (RequestInit & { priority?: string }) | undefined)?.priority
+      if (
+        url.origin === location.origin &&
+        /^\/coins\/\d+$/.test(url.pathname) &&
+        url.searchParams.has("_rsc") &&
+        headers.get("next-url") === "/market?lang=en"
+      ) {
+        if (priority === "low" && queue.held.length < 4 && queue.started.length === 0)
+          return new Promise((_, reject) => queue.held.push({ url: url.href, reject }))
+        queue.started.push({ url: url.href, priority })
+      }
+      return native(input, init)
+    }
+  })
+  await page.goto("/market?lang=en", { waitUntil: "domcontentloaded" })
+  const cards = page.locator(".market-catalog a.prize:visible")
+  await expect(cards).toHaveCount(5)
+  await page.waitForFunction(
+    () => (window as unknown as FixtureWindow).marketQueue.held.length === 4,
+  )
+  const held = await page.evaluate(() =>
+    (window as unknown as FixtureWindow).marketQueue.held.map(({ url }) => new URL(url).pathname),
+  )
+  const remaining = (
+    await cards.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-locale-path")!),
+    )
+  ).filter((path) => !held.includes(path))
+  expect(remaining).toHaveLength(1)
+  const [path] = remaining
+  return { path, card: page.locator(`.market-catalog a[data-locale-path="${path}"]`) }
+}
+
+test.describe("Market prefetch queue", () => {
+  test.beforeEach(({ browserName }) => {
+    test.skip(
+      browserName !== "webkit",
+      "WebKit's document replacement can suspend optional prefetch",
+    )
+  })
+
+  for (const outcome of ["failed", "204"] as const) {
+    test(`Market prefetch resumes for the same card after a ${outcome} document`, async ({
+      page,
+      isMobile,
+    }) => {
+      const { path, card } = await holdFourCardPrefetches(page)
+      const source = await page.evaluate(() => performance.timeOrigin)
+      const boundary = Promise.withResolvers<void>()
+      let startedBeforeResponse: boolean | undefined
+      await page.exposeBinding("checkDepartureQueue", (_, fetched: boolean) => {
+        startedBeforeResponse = fetched
+        boundary.resolve()
+      })
+      await page.evaluate((path) => {
+        window.addEventListener(
+          "beforeunload",
+          () => {
+            const fixture = window as unknown as FixtureWindow & {
+              checkDepartureQueue: (fetched: boolean) => Promise<void>
+            }
+            const queue = fixture.marketQueue
+            // Keep the held list intact so only the original four requests are blocked.
+            queue.held[0].reject(new DOMException("Fixture frees one slot", "AbortError"))
+            queueMicrotask(() => {
+              void fixture.checkDepartureQueue(
+                queue.started.some(({ url }) => new URL(url).pathname === path),
+              )
+            })
+          },
+          { once: true },
+        )
+      }, path)
+      const warmed = page.waitForResponse((response) => {
+        const url = new URL(response.url())
+        return url.pathname === path && isCoinPayload(url) && response.status() === 200
+      })
+      void warmed.catch(() => {})
+      let returned = false
+      await page.route(
+        "**/?lang=ja",
+        async (route) => {
+          if (!route.request().isNavigationRequest()) return route.continue()
+          // Let the in-page beforeunload checkpoint run before the document response.
+          // The cap only releases the fixture if the prerequisite event never arrives.
+          await Promise.race([
+            boundary.promise,
+            new Promise((resolve) => setTimeout(resolve, 3_000)),
+          ])
+          returned = true
+          if (outcome === "failed") await route.abort("failed")
+          else await route.fulfill({ status: 204 })
+        },
+        { times: 1 },
+      )
+      await page.goto("/?lang=ja", { waitUntil: "commit", timeout: 6_000 }).catch(() => {})
+      expect(returned).toBe(true)
+      await expect(page).toHaveURL(/\/market\?lang=en$/)
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(source)
+      expect(
+        startedBeforeResponse,
+        "a queued prefetch must stay dormant during document departure",
+      ).toBe(false)
+      const response = await warmed
+      expect(response.headers()["content-type"]).toContain("text/x-component")
+      expect(await response.finished()).toBeNull()
+      if (isMobile) await card.tap()
+      else await card.click()
+      await expect(page.locator("#coin-page h1")).toBeVisible()
+      expect(
+        await page.evaluate(
+          (path) =>
+            (window as unknown as FixtureWindow).marketQueue.started.filter(
+              ({ url }) => new URL(url).pathname === path,
+            ),
+          path,
+        ),
+      ).toEqual([{ url: response.url(), priority: "low" }])
+    })
+  }
+
+  test("pressing the queued Market card takes a slot without waiting for its four neighbors", async ({
+    page,
+    isMobile,
+  }) => {
+    const { path, card } = await holdFourCardPrefetches(page)
+    const source = await page.evaluate(() => performance.timeOrigin)
+    if (isMobile) await card.tap()
+    else await card.click()
+    await expect(page.locator("#coin-page h1")).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(path + "\\?lang=en$"))
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(source)
+    const starts = await page.evaluate((path) => {
+      const queue = (window as unknown as FixtureWindow).marketQueue
+      return queue.started
+        .filter(({ url }) => new URL(url).pathname === path)
+        .map(({ priority }) => priority)
+    }, path)
+    expect(starts).toEqual(["low"])
+  })
+})

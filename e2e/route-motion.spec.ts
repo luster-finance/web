@@ -892,7 +892,7 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
   await open(page, "/?lang=en")
   const payloads: string[] = []
   page.on("request", (request) => {
-    if (new URL(request.url()).searchParams.has("_rsc")) payloads.push(request.url())
+    if (isMenuPayload(new URL(request.url()))) payloads.push(request.url())
   })
   const observation = await page.evaluateHandle(() => {
     const content = document.getElementById("content")!
@@ -967,7 +967,7 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     const background: string[] = []
     page.on("request", (req) => {
       const url = new URL(req.url())
-      if (url.searchParams.has("_rsc")) background.push(url.pathname)
+      if (isMenuPayload(url)) background.push(url.pathname)
     })
     await page.evaluate(() => {
       document.addEventListener("luster-route", () => performance.mark("restored"), { once: true })
@@ -1006,7 +1006,7 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     const requests: string[] = []
     page.on("request", (request) => {
       const url = new URL(request.url())
-      if (url.searchParams.has("_rsc") || request.isNavigationRequest()) requests.push(url.pathname)
+      if (isMenuPayload(url) || request.isNavigationRequest()) requests.push(url.pathname)
     })
     await page.evaluate(() => (window as unknown as Recorder).motion.arm())
     await press(page, "/profile", isMobile)

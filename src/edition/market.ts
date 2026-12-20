@@ -116,6 +116,10 @@ const settlements = ({ items }: Events): RecentDraw[] =>
     .map(({ signature, serials, blockTime }) => ({ signature, serial: serials[0], blockTime }))
 
 export default async function market(signal: AbortSignal) {
+  if (import.meta.env.MODE === "pr-preview" && new URLSearchParams(location.search).has("review")) {
+    const { mountProofReview } = await import("../../scripts/pr-preview/draw-proof")
+    if (signal.aborted || mountProofReview("gacha", slot("m-action"), signal)) return
+  }
   const machine = slot("m-action"),
     evBox = slot("m-ev"),
     leftBox = slot("m-left"),

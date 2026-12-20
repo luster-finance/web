@@ -1,0 +1,90 @@
+.proof-sample {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.proof-review .result-img {
+  height: clamp(132px, 22svh, 212px);
+}
+
+.proof-review .checks {
+  width: 100%;
+  max-width: 340px;
+  text-align: start;
+}
+
+.proof-review .checks li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  gap: 4px 6px;
+  align-items: baseline;
+}
+
+.proof-review .proof-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.proof-facts > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+}
+
+.proof-facts [aria-invalid="true"] {
+  color: var(--error);
+}
+
+.proof-facts dd {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin-inline-start: 0;
+}
+
+.proof-facts code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proof-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 12px;
+}
+
+.proof-copy {
+  flex-shrink: 0;
+}
+
+.proof-wait {
+  white-space: normal;
+}
+
+.proof-date {
+  font-size: 14px;
+}
+
+.proof-pack-thumb {
+  object-fit: contain;
+}
+
+#p-pulls > .proof-sample {
+  margin-block-end: 8px;
+}
+
+.proof-review .result-img:has(img[src="/gacha/pack.webp"]) {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.proof-review .result-img img[src="/gacha/pack.webp"] {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

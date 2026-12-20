@@ -77,11 +77,81 @@ export interface ResultView {
 }
 type Indexed = { slot?: number; from?: string | null; to?: string | null; pending?: boolean } | null
 
+export type ResultCard = {
+  name: string
+  title: HTMLHeadingElement
+  content: HTMLElement
+  actions?: HTMLElement
+}
+
+export function drawResultFrame(
+  name: string,
+  serial: number | null,
+  body: (Node | string)[],
+  actions?: HTMLElement,
+): ResultCard {
+  const art =
+    serial === null
+      ? h("img", { src: "/gacha/pack.webp", alt: "", width: 800, height: 1067 })
+      : h("img", {
+          src: imagePath(asset(serial).image),
+          alt: `${name}, illustrative photo of a fictional coin`,
+          width: 320,
+          height: 320,
+        })
+  return {
+    name,
+    title: h("h2", {}, name),
+    content: h(
+      "section",
+      {
+        className: "result-card",
+        ariaLabel: "Draw result",
+        "data-tier": serial === null ? null : prizeOf(serial).tier,
+      },
+      h("div", { className: "result-img" }, art),
+      body,
+    ),
+    actions,
+  }
+}
+
+export function pullRow(
+  title: string,
+  image: HTMLElement,
+  summary: (Node | string)[],
+  open: () => void,
+  meta: (Node | string)[] = [],
+  label?: string,
+) {
+  return h(
+    "li",
+    {},
+    image,
+    h(
+      "span",
+      { className: "grow" },
+      h(
+        "button",
+        { type: "button", className: "link-button", ariaLabel: label, onclick: open },
+        title,
+      ),
+      h("br"),
+      summary,
+    ),
+    meta,
+  )
+}
+
 export function resultCard(
   v: ResultView,
   indexed: Indexed,
   poolNow: number | null,
   again?: () => void,
+  references: { address: (value: string) => Node; transaction: (value: string) => Node } = {
+    address: addressLink,
+    transaction: txLink,
+  },
 ) {
   const coin = asset(v.serial),
     prize = prizeOf(v.serial)
@@ -95,19 +165,7 @@ export function resultCard(
     )
   const row = (label: string, ...value: (Node | string)[]) =>
     h("div", {}, h("dt", {}, label), h("dd", {}, value))
-  const content = h(
-    "section",
-    { className: "result-card", ariaLabel: "Draw result", dataset: { tier: prize.tier } },
-    h(
-      "div",
-      { className: "result-img" },
-      h("img", {
-        src: imagePath(coin.image),
-        alt: `${name}, illustrative photo of a fictional coin`,
-        width: 320,
-        height: 320,
-      }),
-    ),
+  const body = [
     h(
       "p",
       { className: "result-tier" },
@@ -140,17 +198,20 @@ export function resultCard(
       h(
         "dl",
         { className: "facts" },
-        row("Asset", addressLink(v.asset)),
-        row("Receipt", addressLink(v.receipt), ` · queue position ${v.sequence + 1}`),
-        row("Randomness", addressLink(v.randomness), " (ORAO VRF)"),
-        row("Request", v.requestSig ? txLink(v.requestSig) : "—"),
-        row("Transfer", v.settleSig ? txLink(v.settleSig) : "settled by another wallet"),
+        row("Asset", references.address(v.asset)),
+        row("Receipt", references.address(v.receipt), ` · queue position ${v.sequence + 1}`),
+        row("Randomness", references.address(v.randomness), " (ORAO VRF)"),
+        row("Request", v.requestSig ? references.transaction(v.requestSig) : "—"),
+        row(
+          "Transfer",
+          v.settleSig ? references.transaction(v.settleSig) : "settled by another wallet",
+        ),
         indexed?.slot && poolNow !== null
           ? row("Pool", v.poolBefore ? `${v.poolBefore} before → ${poolNow} now` : `${poolNow} now`)
           : "",
       ),
     ),
-  )
+  ]
   const actions = again
     ? h(
         "div",
@@ -159,10 +220,8 @@ export function resultCard(
         h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
       )
     : undefined
-  return { name, title: h("h2", {}, name), content, actions }
+  return drawResultFrame(name, v.serial, body, actions)
 }
-
-export type ResultCard = ReturnType<typeof resultCard>
 
 export function openResultSheet(
   { name, title, content, actions }: ResultCard,

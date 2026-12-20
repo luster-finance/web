@@ -11,7 +11,7 @@ import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
 import { readBalance, solBalance, walletBalance } from "./deposit"
-import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
+import { openResultSheet, pullRow, resultCard, thumb, type ResultView } from "./machine.ts"
 import type { Sheet } from "./sheet.ts"
 
 type Pull = ResultView & { indexedSlot?: number | null; at?: number }
@@ -77,11 +77,15 @@ function coinCard(item: Asset, open: (serial: number) => void) {
   )
 }
 
-export default function profile(signal: AbortSignal) {
+export default async function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
     coinsBox = document.getElementById("p-coins"),
     pullsBox = document.getElementById("p-pulls")
   if (!walletBox || !coinsBox || !pullsBox) return
+  if (import.meta.env.MODE === "pr-preview" && new URLSearchParams(location.search).has("review")) {
+    const { mountProofReview } = await import("../../scripts/pr-preview/draw-proof")
+    if (signal.aborted || mountProofReview("profile", pullsBox, signal)) return
+  }
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
   let historySheet: Sheet | null = null,
@@ -168,28 +172,18 @@ export default function profile(signal: AbortSignal) {
             { className: "rows" },
             pulls.map((pull) => {
               const prize = prizeOf(pull.serial)
-              return h(
-                "li",
-                {},
+              return pullRow(
+                coinDisplayName(asset(pull.serial)),
                 thumb(pull.serial),
-                h(
-                  "span",
-                  { className: "grow" },
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "link-button",
-                      onclick: () => openPull(pull),
-                    },
-                    coinDisplayName(asset(pull.serial)),
-                  ),
-                  h("br"),
+                [
                   tierLabel(prize.tier, prize.tierName),
                   h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-                ),
-                pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
-                pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
+                ],
+                () => openPull(pull),
+                [
+                  pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
+                  pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
+                ],
               )
             }),
           )

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 
 import { ed25519 } from "@noble/curves/ed25519"
 import { ASSOCIATED_TOKEN_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token"
@@ -13,11 +13,12 @@ import {
 
 import { bindEcvrfPurchaseChain, bindEcvrfPurchaseReader } from "../src/gacha/ecvrf-purchase-chain"
 import type { EcvrfSnapshot } from "../src/gacha/paid-purchase"
-import { encodeQuote, SOL_MINT } from "../src/pay/quote"
+import { SOL_MINT } from "../src/pay/quote"
 import proof from "./fixtures/ecvrf-localnet-proof.json"
 import { fixtureTicket } from "./fixtures/ecvrf-ticket"
 
 const { admission, settlement } = proof
+const recordedQuoteExpiry = 1797010687
 const target = {
   genesis: "fixture-localnet",
   program: admission.program,
@@ -154,28 +155,23 @@ test("the reader follows the exact Draw and separates a refund from finalized pr
 function purchaseHarness(
   currency: string,
   amount: string,
-  { quoteAmount = amount, changeMessage = false } = {},
+  { quoteAmount = amount, changeMessage = false, recorded = false } = {},
 ) {
-  const buyer = Keypair.generate()
+  const wallet = Keypair.generate()
   const issuer = Keypair.generate()
-  const sale = { ...target, buyer: buyer.publicKey.toBase58() }
+  const buyer = recorded ? new PublicKey(admission.buyer) : wallet.publicKey
+  const quoteSigner = recorded ? new PublicKey(admission.quoteSigner) : issuer.publicKey
+  const sale = { ...target, buyer: buyer.toBase58() }
   const program = new PublicKey(sale.program)
   const pool = new PublicKey(sale.pool)
   const nonce = Buffer.from(sale.nonce, "hex")
-  sale.ticket = fixtureTicket(pool, buyer.publicKey, nonce).toBase58()
+  sale.ticket = fixtureTicket(pool, buyer, nonce).toBase58()
   const tokenProgram = new PublicKey(TOKEN_PROGRAM_ADDRESS)
-  // The SDK's bound quote bytes are supplied by the test. No quote server or Solana RPC is called.
-  const binding = Buffer.from(admission.quoteBinding, "hex").subarray(0, 16)
-  const boundQuote = (units: bigint, expiresAt: number) =>
-    encodeQuote({
-      programId: program.toBase58(),
-      buyer: sale.buyer,
-      mint: currency,
-      amount: units,
-      recipient: sale.ticket,
-      expiresAt,
-      requestId: binding,
-    })
+  const expiresAt = recorded ? recordedQuoteExpiry : Math.floor(Date.now() / 1000) + 60
+  const boundQuote = (units: bigint, expiry: number) =>
+    recorded
+      ? Buffer.from(admission.quote, "hex")
+      : Buffer.from(JSON.stringify([sale.ticket, currency, units.toString(), expiry]))
   const calls = { approvals: [] as Transaction[], broadcasts: [] as Transaction[] }
   const connection = Object.assign(new Connection("http://127.0.0.1:8899"), {
     async getGenesisHash() {
@@ -199,28 +195,45 @@ function purchaseHarness(
     async draw() {
       return null
     },
-    quoteSigner: issuer.publicKey,
+    quoteSigner,
     async quote() {
-      const quote = boundQuote(BigInt(quoteAmount), Math.floor(Date.now() / 1000) + 60)
+      const quote = boundQuote(BigInt(quoteAmount), expiresAt)
       return {
         quote,
-        quoteSigner: issuer.publicKey,
-        signature: ed25519.sign(quote, issuer.secretKey.subarray(0, 32)),
+        quoteSigner,
+        signature: recorded
+          ? Buffer.from(admission.quoteSignature, "hex")
+          : ed25519.sign(quote, issuer.secretKey.subarray(0, 32)),
         tokenProgram: currency === SOL_MINT ? undefined : tokenProgram,
       }
     },
     sdk: {
       gachaProgram: program,
       machineTicket: fixtureTicket,
+      decodeQuote(bytes) {
+        expect(bytes).toEqual(boundQuote(BigInt(quoteAmount), expiresAt))
+        return {
+          program,
+          buyer,
+          mint: new PublicKey(currency),
+          treasury: new PublicKey(sale.ticket),
+          amount: BigInt(quoteAmount),
+          expiresAt: BigInt(expiresAt),
+        }
+      },
       async encodeEcvrfQuote(_connection, requestedPool, fields) {
         expect(requestedPool.equals(pool)).toBe(true)
         expect(fields.requestId).toEqual(new Uint8Array(nonce))
+        expect(fields.buyer.equals(buyer)).toBe(true)
+        expect(fields.mint.toBase58()).toBe(currency)
+        expect(fields.amount.toString()).toBe(amount)
+        expect(fields.expiresAt).toBe(expiresAt)
         return boundQuote(fields.amount, fields.expiresAt)
       },
       async requestEcvrfInstructions(_connection, _pool, payer, _nonce, paid) {
         return [
           Ed25519Program.createInstructionWithPublicKey({
-            publicKey: issuer.publicKey.toBytes(),
+            publicKey: quoteSigner.toBytes(),
             message: paid.quote,
             signature: paid.signature,
           }),
@@ -241,13 +254,41 @@ function purchaseHarness(
       expect(address).toBe(sale.buyer)
       const tx = Transaction.from(bytes)
       calls.approvals.push(tx)
+      if (recorded) throw new Error("Recorded fixture stopped before wallet signing")
       if (changeMessage) tx.recentBlockhash = program.toBase58()
-      tx.sign(buyer)
+      tx.sign(wallet)
       return tx.serialize()
     },
   })
   return { prepare: () => chain.signPurchase(sale, { currency, amount }), calls }
 }
+
+test("the recorded contract quote reaches exactly one wallet approval without a send", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue((recordedQuoteExpiry - 1) * 1000)
+  try {
+    const { prepare, calls } = purchaseHarness(admission.currency, admission.amount, {
+      recorded: true,
+    })
+    expect(await prepare().catch((error: unknown) => error)).toHaveProperty(
+      "message",
+      "Recorded fixture stopped before wallet signing",
+    )
+    expect(calls.approvals).toHaveLength(1)
+    expect(calls.broadcasts).toHaveLength(0)
+    expect(calls.approvals[0]?.feePayer?.toBase58()).toBe(admission.buyer)
+
+    clock.mockReturnValue(recordedQuoteExpiry * 1000)
+    const expired = purchaseHarness(admission.currency, admission.amount, { recorded: true })
+    expect(await expired.prepare().catch((error: unknown) => error)).toHaveProperty(
+      "message",
+      "Signed quote differs from the displayed purchase",
+    )
+    expect(expired.calls.approvals).toHaveLength(0)
+    expect(expired.calls.broadcasts).toHaveLength(0)
+  } finally {
+    clock.mockRestore()
+  }
+})
 
 test("SPL escrow setup and request share one exact buyer approval before broadcasting", async () => {
   const { prepare, calls } = purchaseHarness(admission.currency, admission.amount)

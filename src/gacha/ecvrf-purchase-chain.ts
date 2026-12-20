@@ -11,7 +11,7 @@ import bs58 from "bs58"
 
 import type { SignedQuote } from "../contracts/coin-nft"
 import { fromHex } from "../nft"
-import { decodeQuote, SOL_MINT } from "../pay/quote"
+import { SOL_MINT } from "../pay/quote"
 import {
   assertPurchaseAdmission,
   finalizedEcvrfPurchase,
@@ -32,6 +32,14 @@ type FinalizedConnection = Pick<
 type FixedEcvrfSdk<A extends EcvrfAdmission, D extends EcvrfDelivery> = {
   gachaProgram: PublicKey
   machineTicket(pool: PublicKey, buyer: PublicKey, nonce: Uint8Array): PublicKey
+  decodeQuote(quote: Uint8Array): {
+    program: PublicKey
+    buyer: PublicKey
+    mint: PublicKey
+    amount: bigint
+    treasury: PublicKey
+    expiresAt: bigint
+  }
   encodeEcvrfQuote(
     connection: Connection,
     pool: PublicKey,
@@ -95,32 +103,34 @@ export function bindEcvrfPurchaseChain<A extends EcvrfAdmission, D extends Ecvrf
       if (sdk.machineTicket(pool, buyer, nonce).toBase58() !== target.ticket)
         throw new Error("Purchase ticket differs from SDK")
       const signedQuote = await options.quote(target, shown)
-      const quote = decodeQuote(signedQuote.quote)
+      const quote = sdk.decodeQuote(signedQuote.quote)
+      const mint = quote.mint
+      const currency = mint.toBase58()
+      const expiresAt = Number(quote.expiresAt)
       if (
-        quote.programId !== scope.program ||
-        quote.buyer !== scope.buyer ||
-        quote.recipient !== target.ticket ||
-        quote.mint !== shown.currency ||
+        !quote.program.equals(sdk.gachaProgram) ||
+        !quote.buyer.equals(buyer) ||
+        quote.treasury.toBase58() !== target.ticket ||
+        currency !== shown.currency ||
         quote.amount.toString() !== shown.amount ||
-        !Number.isSafeInteger(quote.expiresAt) ||
-        quote.expiresAt <= Math.floor(Date.now() / 1000) ||
+        !Number.isSafeInteger(expiresAt) ||
+        expiresAt <= Math.floor(Date.now() / 1000) ||
         !signedQuote.quoteSigner.equals(options.quoteSigner) ||
         !ed25519.verify(signedQuote.signature, signedQuote.quote, options.quoteSigner.toBytes())
       )
         throw new Error("Signed quote differs from the displayed purchase")
-      const mint = new PublicKey(quote.mint)
       const expected = await sdk.encodeEcvrfQuote(connection, pool, {
         buyer,
         mint,
         amount: quote.amount,
-        expiresAt: quote.expiresAt,
+        expiresAt,
         requestId: nonce,
       })
       if (!Buffer.from(expected).equals(signedQuote.quote))
         throw new Error("Signed quote differs from the current draw")
 
       const instructions: TransactionInstruction[] = []
-      if (quote.mint !== SOL_MINT) {
+      if (currency !== SOL_MINT) {
         const { tokenProgram } = signedQuote
         const info = await connection.getAccountInfo(mint, "finalized")
         if (
@@ -132,7 +142,7 @@ export function bindEcvrfPurchaseChain<A extends EcvrfAdmission, D extends Ecvrf
         const escrow = await getCreateAssociatedTokenIdempotentInstructionAsync({
           payer: createNoopSigner(address(scope.buyer)),
           owner: address(target.ticket),
-          mint: address(quote.mint),
+          mint: address(currency),
           tokenProgram: address(TOKEN_PROGRAM_ADDRESS),
         })
         instructions.push(
@@ -152,8 +162,7 @@ export function bindEcvrfPurchaseChain<A extends EcvrfAdmission, D extends Ecvrf
       )
       const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("finalized")
       if (!options.active()) throw new Error("Draw account or network changed")
-      if (quote.expiresAt <= Math.floor(Date.now() / 1000))
-        throw new Error("Purchase quote expired")
+      if (expiresAt <= Math.floor(Date.now() / 1000)) throw new Error("Purchase quote expired")
       const prepared = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
         ...instructions,
       )

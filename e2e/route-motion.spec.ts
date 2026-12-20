@@ -282,9 +282,9 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
-  // Painted inside the fade, the page is not yet at full strength. Linux WebKit can paint its first frame after
-  // the 120 ms are over; the computed animation below still shows the fade ran.
-  if (first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
+  // WebKit can first sample the 120 ms ease-out near its end, when computed opacity rounds to 1
+  // while the animation is still running. Early samples still have to show the fade.
+  if ((menu || coin) && first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
   for (const frame of arrived)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.

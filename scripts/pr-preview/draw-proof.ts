@@ -47,23 +47,7 @@ const proofSample = {
   poolAtAdmission: "sample-pool-00000000000000000000000000005",
 }
 
-function reference(id: string, label = "Sample transaction") {
-  return h(
-    "a",
-    {
-      className: "ext",
-      href: "#" + id,
-      onclick: (event: MouseEvent) => {
-        event.preventDefault()
-        openSheet("Sample transaction", h("code", {}, id), {
-          title: "Sample transaction",
-          opener: event.currentTarget as HTMLElement,
-        })
-      },
-    },
-    label,
-  )
-}
+type Reference = (id: string, label?: string) => HTMLAnchorElement
 
 function copyButton(value: string, label: string, accessibleLabel = label) {
   const button = h(
@@ -86,7 +70,7 @@ function copyButton(value: string, label: string, accessibleLabel = label) {
   return button
 }
 
-function proofDisclosure(view: ProofView) {
+function proofDisclosure(view: ProofView, reference: Reference) {
   const recorded = view === "recorded" || view === "mismatch"
   const output =
     view === "mismatch" ? "sample-output-different-000000000000000006" : proofSample.output
@@ -155,8 +139,8 @@ function check(tone: "ok" | "pending" | "bad", label: string, action?: HTMLEleme
   )
 }
 
-function proofBody(view: ProofView, retry: () => void) {
-  const disclosure = proofDisclosure(view)
+function proofBody(view: ProofView, retry: () => void, reference: Reference) {
+  const disclosure = proofDisclosure(view, reference)
   const showMismatch = () => {
     disclosure.open = true
     disclosure.querySelector<HTMLElement>("[aria-invalid=true]")?.focus()
@@ -206,17 +190,11 @@ function previewRoute(path: string, mode: Mode) {
 
 function drawCard(
   state: Scenario,
-  profileUrl: string,
-  close: () => void,
+  actions: HTMLElement,
+  reference: Reference,
   retry: () => void,
   refundDraw: () => void,
 ) {
-  const actions = h(
-    "div",
-    {},
-    h("button", { className: "btn btn-primary", type: "button", onclick: close }, "Done"),
-    h("a", { className: "btn btn-secondary", href: profileUrl }, "Your coins"),
-  )
   const marker = h("p", { className: "proof-sample" }, sampleLabel)
   const wait = () =>
     h(
@@ -253,7 +231,12 @@ function drawCard(
         return { ...card, actions }
       }
       case "proof":
-        return drawResultFrame(coinName, serial, [marker, ...proofBody(state.view, retry)], actions)
+        return drawResultFrame(
+          coinName,
+          serial,
+          [marker, ...proofBody(state.view, retry, reference)],
+          actions,
+        )
       case "held":
         return drawResultFrame(
           PACK_NAME,
@@ -309,29 +292,61 @@ export function mountProofReview(
   root: HTMLElement,
   signal: AbortSignal,
 ) {
-  const mode = new URLSearchParams(location.search).get("review")
-  if (!mode || !Object.hasOwn(scenarios, mode)) return false
-  const initialMode = mode as Mode
-  let state: Scenario = scenarios[initialMode]
+  const requested = new URLSearchParams(location.search).get("review")
+  if (!requested || !Object.hasOwn(scenarios, requested)) return false
+  let mode = requested as Mode
   let sheet: Sheet | undefined
-  const close = () => sheet?.close()
-
-  const currentCard = () =>
-    drawCard(
-      state,
-      previewRoute("/profile", initialMode),
-      close,
-      () => update(scenarios.proof),
-      () => update(scenarios.refunded),
+  let transactionSheet: Sheet | undefined
+  const reference: Reference = (id, label = "Sample transaction") =>
+    h(
+      "a",
+      {
+        className: "ext",
+        href: "#" + id,
+        onclick: (event: MouseEvent) => {
+          event.preventDefault()
+          transactionSheet = openSheet("Sample transaction", h("code", {}, id), {
+            title: "Sample transaction",
+            opener: event.currentTarget as HTMLElement,
+          })
+        },
+      },
+      label,
     )
+  const close = () => sheet?.close()
+  const profileLink = h("a", { className: "btn btn-secondary" }, "Your coins")
+  const actions = h(
+    "div",
+    {},
+    h("button", { className: "btn btn-primary", type: "button", onclick: close }, "Done"),
+    profileLink,
+  )
 
-  function show() {
-    if (!sheet?.isOpen) sheet = openResultSheet(currentCard())
+  function currentCard() {
+    profileLink.href = previewRoute("/profile", mode)
+    return drawCard(
+      scenarios[mode],
+      actions,
+      reference,
+      () => update("proof"),
+      () => update("refunded"),
+    )
   }
 
-  function update(next: Scenario) {
-    state = next
-    renderEntry()
+  function show() {
+    if (sheet?.isOpen) return
+    const openedMode = mode
+    sheet = openResultSheet(currentCard(), {
+      onClose: () => {
+        if (signal.aborted || source !== "profile" || openedMode === mode) return
+        renderEntry()
+        root.querySelector("button")?.focus({ preventScroll: true })
+      },
+    })
+  }
+
+  function update(next: Mode) {
+    mode = next
     if (!sheet?.isOpen) return
     const card = currentCard()
     sheet.body.replaceChildren(card.content)
@@ -351,6 +366,7 @@ export function mountProofReview(
       )
       return
     }
+    const state = scenarios[mode]
     const useCoin =
       state.kind === "legacy" || (state.kind === "proof" && state.view !== "recording")
     const image = useCoin
@@ -387,6 +403,13 @@ export function mountProofReview(
 
   renderEntry()
   if (source === "gacha") show()
-  signal.addEventListener("abort", close, { once: true })
+  signal.addEventListener(
+    "abort",
+    () => {
+      transactionSheet?.close()
+      close()
+    },
+    { once: true },
+  )
   return true
 }

@@ -55,6 +55,7 @@ const copy = {
     ],
     recording: ["Recalculation matches", "Recording on Solana", "Awaiting receipt"],
     purchaseTx: "Purchase transaction",
+    settlementTx: "Settlement transaction",
     done: "Done",
     details: "Proof",
     close: "Close",
@@ -86,6 +87,7 @@ const copy = {
     ],
     recording: ["再計算の結果が一致", "Solana に記録中", "受け取り待ち"],
     purchaseTx: "購入取引",
+    settlementTx: "決済取引",
     done: "完了",
     details: "抽選の証明",
     close: "閉じる",
@@ -148,6 +150,13 @@ for (const width of [1440, 390]) {
           await expect(page.locator("html")).toHaveAttribute("lang", locale)
           const dialog = page.getByRole("dialog").filter({ hasText: words.preview })
           await expect(dialog).toBeVisible()
+          await expect
+            .poll(() =>
+              dialog
+                .locator(".result-img img")
+                .evaluate((image: HTMLImageElement) => image.naturalWidth),
+            )
+            .toBeGreaterThan(0)
           const disclosure = dialog.locator("details.proof")
           const checks = dialog.getByRole("list", { name: words.checks })
           const proof = scenario.mode.startsWith("proof")
@@ -202,15 +211,6 @@ for (const width of [1440, 390]) {
               animations: "disabled",
             })
           }
-          if (scenario.mode === "proof-unavailable") {
-            await dialog.getByRole("button", { name: words.retry }).click()
-            await expect(checks).toContainText(cases[0][locale])
-          }
-          if (scenario.mode === "refundable") {
-            await dialog.getByRole("button", { name: words.refund }).click()
-            await expect(dialog).toContainText(words.refunded)
-            await expect(dialog.getByRole("link", { name: words.refundTx })).toBeVisible()
-          }
           await dialog.getByRole("button", { name: words.done }).click()
           await expect(dialog).toHaveCount(0)
           await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === `?${query}`)
@@ -257,9 +257,83 @@ for (const width of [1440, 390]) {
           expect(traffic).toEqual({ errors: [], writes: [], external: [] })
         })
       }
+      for (const refund of [true, false]) {
+        const from = refund ? "refundable" : "proof-unavailable"
+        const to = refund ? "refunded" : "proof"
+        test(`${from} keeps ${to} in Pulls after the action`, async ({ page, baseURL }) => {
+          const words = copy[locale]
+          const traffic = monitor(page, new URL(baseURL!).origin)
+          const query = new URLSearchParams({ review: from, lang: locale })
+          const target = `/profile?${new URLSearchParams({ review: to, lang: locale })}`
+          await page.goto(`/?${query}`)
+          const dialog = page.getByRole("dialog").filter({ hasText: words.preview })
+          const action = refund ? words.refund : words.retry
+          const details = refund ? words.refunded : cases[0][locale]
+          const profileLink = dialog.getByRole("link", { name: words.profile })
+
+          await dialog.getByRole("button", { name: action }).click()
+          await expect(dialog).toContainText(details)
+          await expect(dialog.getByRole("button", { name: action })).toHaveCount(0)
+          await expect(profileLink).toHaveAttribute("href", target)
+
+          await dialog.getByRole("button", { name: words.done }).click()
+          await expect(dialog).toHaveCount(0)
+          await page.getByRole("button", { name: words.open }).click()
+          await expect(dialog).toContainText(details)
+          await expect(profileLink).toHaveAttribute("href", target)
+          await profileLink.click()
+          await expect(page).toHaveURL(target)
+          await page.getByText(words.pulls, { exact: true }).click()
+
+          const row = page.locator("#p-pulls")
+          const status = refund ? "Refunded" : "Recorded"
+          const statuses: Partial<Record<typeof status, string>> = words.statuses
+          await expect(row).toContainText(statuses[status] ?? status)
+          await row
+            .getByRole("link", { name: refund ? words.refundTx : words.settlementTx })
+            .click()
+          const transaction = page.getByRole("dialog", { name: words.tx })
+          await expect(transaction).toContainText(refund ? "sample-refund" : "sample-settlement")
+          await transaction.getByRole("button", { name: words.close }).click()
+          await row.getByRole("button", { name: words.open }).click()
+          await expect(dialog).toContainText(details)
+          if (refund) await expect(dialog.getByRole("link", { name: words.refundTx })).toBeVisible()
+          await expect(dialog.getByRole("button", { name: action })).toHaveCount(0)
+          expect(traffic).toEqual({ errors: [], writes: [], external: [] })
+        })
+      }
     })
   }
 }
+
+test.describe("review navigation", () => {
+  test.skip(!process.env.LUS97_PREVIEW, "Run against the isolated pr-preview build")
+
+  test("Back closes the sample transaction sheet", async ({ page }) => {
+    await page.goto("/?review=proof&lang=en")
+    await page.getByRole("link", { name: "Your coins" }).click()
+    await page.getByText("Pulls", { exact: true }).click()
+    await page.getByRole("link", { name: "Settlement transaction" }).click()
+    const transaction = page.getByRole("dialog", { name: "Sample transaction" })
+    await expect(transaction).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL("/?review=proof&lang=en")
+    await expect(transaction).toHaveCount(0)
+  })
+
+  test("closing the updated result returns keyboard focus to the Pulls row", async ({ page }) => {
+    await page.goto("/profile?review=refundable&lang=en")
+    await page.getByText("Pulls", { exact: true }).click()
+    const row = page.getByRole("button", { name: "View draw details" })
+    await row.focus()
+    await page.keyboard.press("Enter")
+    const dialog = page.getByRole("dialog").filter({ hasText: copy.en.preview })
+    await dialog.getByRole("button", { name: copy.en.refund }).click()
+    await dialog.getByRole("button", { name: copy.en.done }).click()
+    await expect(page.locator("#p-pulls")).toContainText("Refunded")
+    await expect(row).toBeFocused()
+  })
+})
 
 test.describe("normal build", () => {
   test.skip(!process.env.LUS97_NORMAL_BUILD, "Run against the normal build")

@@ -42,6 +42,7 @@ jobs:
             curl -fsS http://127.0.0.1:5179/api/pay/config >/dev/null && break
             sleep 1
           done
+          LUS97_NORMAL_BUILD=1 BASE_URL=http://127.0.0.1:5179 bunx playwright test draw-proof-preview.spec.ts --project=desktop-chromium -g 'normal build'
           BASE_URL=http://127.0.0.1:5179 bun run test:e2e
           BASE_URL=http://127.0.0.1:5179 bunx playwright test page-module.spec.ts --project=mobile-webkit
           BASE_URL=http://127.0.0.1:5179 bunx playwright test sort-filter.spec.ts
@@ -58,3 +59,13 @@ jobs:
             sleep 1
           done
           BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts
+      - name: Verify isolated draw proof review
+        run: |
+          bun run build --mode pr-preview
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5181 --strictPort &
+          trap 'kill "$!"' EXIT
+          for _ in {1..30}; do
+            curl -fsS http://127.0.0.1:5181/__pr-preview >/dev/null && break
+            sleep 1
+          done
+          LUS97_PREVIEW=1 BASE_URL=http://127.0.0.1:5181 bunx playwright test draw-proof-preview.spec.ts --project=desktop-chromium --fully-parallel --workers=2

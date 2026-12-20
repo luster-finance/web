@@ -671,7 +671,17 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prize.gone {opacity:.57;border-style:dashed}
 .prizes li[hidden],.draw-bar[hidden] {display:none}
 .market-catalog {display:grid;gap:16px}
-.market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start}
+.market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start;transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
+.market-catalog .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
+@media (prefers-reduced-motion:no-preference) {
+  .market-catalog .prize[data-opening] {transform:scale(.98);transition-property:border-color}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .market-catalog .prize:active {transform:scale(.98)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .market-catalog .prize[data-opening] {border-color:var(--primary);transition:none}
+}
 .market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
 .market-catalog .prize-row b {white-space:normal;font-size:12px}
 .market-catalog>.btn {justify-self:start}
@@ -866,6 +876,10 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @keyframes route-enter-a { from { opacity: .4 } }
 @keyframes route-enter-b { from { opacity: .4 } }
 @media (prefers-reduced-motion: no-preference) {
+  #content[data-route-enter=coin-a], #content[data-route-enter=coin-native] { animation: route-enter-coin-a 200ms var(--quick) }
+  #content[data-route-enter=coin-b] { animation: route-enter-coin-b 200ms var(--quick) }
+  @keyframes route-enter-coin-a { from { opacity: .4 } }
+  @keyframes route-enter-coin-b { from { opacity: .4 } }
   #content[data-route-enter=menu-a] { animation: route-enter-menu-a 400ms ease }
   #content[data-route-enter=menu-b] { animation: route-enter-menu-b 400ms ease }
   #content[data-route-enter=menu-a] + .draw-bar-motion { animation: draw-bar-enter-a 400ms ease }

@@ -1,0 +1,17 @@
+width	navigation	visit	resource	type	start_rel_ms	first_byte_rel_ms	end_rel_ms	status	cache_control	cf_cache_status	cf_ray	server_timing
+1440	direct	new context	/coins/51	document	0	91.4	93.1	200	private, no-store	n/a	a6cb7ac0fc155b5e-NRT	cfEdge;dur=21,cfOrigin;dur=0,cfWorker;dur=13
+1440	tap	first	/coins/51	RSC	4.0	43.5	43.8	200	private, no-store	n/a	a6cb7ad01aa8d4c3-NRT	cfExtPri
+1440	tap	first	/api/v3/assets/51	fetch	87.7	151.5	151.9	200	no-store	n/a	a6cb7ad09ac9d4c3-NRT	cfExtPri
+1440	tap	first	reaction	rAF	63.8	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+1440	tap	first	actionable	rAF	63.8	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+1440	tap	revisit	/coins/51	RSC	2.5	30.5	30.8	200	private, no-store	n/a	a6cb7ad7fbb8d4c3-NRT	cfExtPri
+1440	tap	revisit	reaction	rAF	35.4	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+1440	tap	revisit	actionable	rAF	35.4	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+390	direct	new context	/coins/51	document	0	99.4	99.7	200	private, no-store	n/a	a6cb7ac4c933eb46-NRT	cfEdge;dur=21,cfOrigin;dur=0,cfWorker;dur=25
+390	tap	first	/coins/51	RSC	23.9	57.5	59.3	200	private, no-store	n/a	a6cb7ae088161bf2-NRT	cfExtPri
+390	tap	first	/api/v3/assets/51	fetch	100.1	193.3	193.7	200	no-store	n/a	a6cb7ae1084e1bf2-NRT	cfExtPri
+390	tap	first	reaction	rAF	97.7	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+390	tap	first	actionable	rAF	296.9	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+390	tap	revisit	/coins/51	RSC	17.3	41.3	42.8	200	private, no-store	n/a	a6cb7ae9ac521bf2-NRT	cfExtPri
+390	tap	revisit	reaction	rAF	82.1	n/a	n/a	n/a	n/a	n/a	n/a	n/a
+390	tap	revisit	actionable	rAF	297.9	n/a	n/a	n/a	n/a	n/a	n/a	n/a

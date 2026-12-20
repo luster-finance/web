@@ -43,8 +43,35 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
   window.addEventListener("pagereveal", (e) => {
     const phase = cached ? "restored" : "incoming"
     cached = false
-    const from = window.navigation?.activation?.from?.url
+    const activation = window.navigation?.activation
+    const from = activation?.from?.url
     if (!e.viewTransition || !from) return
+    const source = new URL(from)
+    if (
+      phase === "incoming" &&
+      activation?.navigationType === "push" &&
+      source.pathname === "/market" &&
+      /^\/coins\/\d{1,3}$/.test(location.pathname) &&
+      !skip(source, new URL(location.href))
+    ) {
+      // A captured body cannot receive pointer input. Fade the incoming live content instead.
+      void e.viewTransition.ready.catch(() => {})
+      e.viewTransition.skipTransition()
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const enter = () => {
+          const content = document.getElementById("content")
+          if (content) content.dataset.routeEnter = "coin-native"
+          return !!content
+        }
+        if (!enter()) {
+          const observer = new MutationObserver(() => {
+            if (enter()) observer.disconnect()
+          })
+          observer.observe(document.documentElement, { childList: true, subtree: true })
+        }
+      }
+      return
+    }
     prepare(e.viewTransition, from, location.href, phase)
   })
 }
@@ -53,7 +80,7 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
 export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
 
 /** How a page arrives inside the document. Only the new body moves; the old one leaves at once. */
-export type RouteMotion = "none" | "fade" | "menu-fade" | "open" | "back"
+export type RouteMotion = "none" | "fade" | "coin-fade" | "menu-fade" | "open" | "back"
 export type Travel =
   | { kind: "push" | "menu" }
   | { kind: "traverse"; back: boolean | null; native: boolean }
@@ -72,6 +99,7 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
   if (travel.kind === "menu" || (!isCoin(from) && !isCoin(to))) return "menu-fade"
   const detail = isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
   if (!detail || !screen.narrow) return "fade"
+  if (travel.kind === "push" && from.pathname === "/market" && isCoin(to)) return "coin-fade"
   const opens = travel.kind === "traverse" && travel.back !== null ? !travel.back : isCoin(to)
   return opens ? "open" : "back"
 }
@@ -92,7 +120,7 @@ let fadeName: "a" | "b" = "b"
 // The active CSS fade, cleared by its own completion or cancellation event.
 let fading: string | null = null
 const watched = new WeakSet<HTMLElement>()
-function fade(content: HTMLElement, motion: "fade" | "menu-fade") {
+function fade(content: HTMLElement, motion: "fade" | "coin-fade" | "menu-fade") {
   if (!watched.has(content)) {
     watched.add(content)
     const settle = (event: AnimationEvent) => {
@@ -102,7 +130,8 @@ function fade(content: HTMLElement, motion: "fade" | "menu-fade") {
     content.addEventListener("animationcancel", settle)
   }
   fadeName = fadeName === "a" ? "b" : "a"
-  const name = motion === "menu-fade" ? "menu-" + fadeName : fadeName
+  const prefix = { fade: "", "menu-fade": "menu-", "coin-fade": "coin-" }[motion]
+  const name = prefix + fadeName
   content.dataset.routeEnter = name
   fading = "route-enter-" + name
 }
@@ -137,7 +166,10 @@ let stillAt = -Infinity
 export function stopRouteMotion() {
   const now = performance.now()
   const content = document.getElementById("content")
-  let cutsFade = fading !== null
+  const nativeCoin = content?.dataset.routeEnter === "coin-native"
+  let cutsFade =
+    fading !== null ||
+    (nativeCoin && content.getAnimations().some((a) => a.playState === "running"))
   // Only the first 120 ms of a menu entrance count as a rapid repeat.
   if (fading?.startsWith("route-enter-menu-")) {
     const animation = content
@@ -147,7 +179,7 @@ export function stopRouteMotion() {
   }
   interrupted = !!active || cutsFade || now - stillAt < 200
   if (interrupted) stillAt = now
-  if (fading) content?.removeAttribute("data-route-enter")
+  if (fading || nativeCoin) content?.removeAttribute("data-route-enter")
   fading = null
   active?.skipTransition()
 }
@@ -165,7 +197,11 @@ export function planRouteMotion(path: string, motion: RouteMotion) {
 export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
-  if (content && plan?.path === path && (plan.motion === "fade" || plan.motion === "menu-fade"))
+  if (
+    content &&
+    plan?.path === path &&
+    (plan.motion === "fade" || plan.motion === "coin-fade" || plan.motion === "menu-fade")
+  )
     fade(content, plan.motion)
 }
 

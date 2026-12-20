@@ -32,7 +32,7 @@ describe("route motion", () => {
   })
 
   test("a phone slides a coin and its Gacha or Market list in the direction of travel", () => {
-    expect(motion("/market", "/coins/5", push, phone)).toBe("open")
+    expect(motion("/market", "/coins/5", push, phone)).toBe("coin-fade")
     expect(motion("/?lang=ja", "/coins/5?lang=ja", push, phone)).toBe("open")
     expect(motion("/coins/5", "/market", push, phone)).toBe("back")
     expect(motion("/coins/5", "/market", back, phone)).toBe("back")

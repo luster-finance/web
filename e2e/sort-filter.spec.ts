@@ -605,8 +605,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
       native,
     )
     if (!supported) continue
-    // Inside the document (LUS-115) a phone slides only the new body 24 px; a wider window fades it without a
-    // captured transition. A full document load keeps the cross-fade. None of them moves or scales the coin alone.
+    // Back keeps the document cross-fade or the phone slide and restores the list position.
     const phone = await page.evaluate(() => innerWidth < 640)
     const market = page.locator(".market-catalog .prize").first()
     const expected = await market.getAttribute("href")
@@ -652,7 +651,9 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
     await market.click()
     await expect(page).toHaveURL(new URL(expected!, page.url()).href)
     await expect(page.locator("#coin-page .coin-photo img")).toBeVisible()
-    await assertFade()
+    // A Market push fades the live detail, keeping Draw now reachable during its entrance.
+    await expect(html).not.toHaveAttribute("data-route-proof")
+    expect(await page.locator(".account").boundingBox()).toEqual(header)
     await html.evaluate((node) => node.removeAttribute("data-route-proof"))
     await page.goBack({ waitUntil: "commit" })
     await expect(page).toHaveURL(/\/market\?lang=en$/)

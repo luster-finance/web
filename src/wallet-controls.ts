@@ -1,6 +1,7 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
 import { whenDocumentResumes } from "./document-resume"
+import { installFreeDrawIntent } from "./edition/free-draw-intent"
 import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
 import { noPress } from "./menu-press"
@@ -19,39 +20,14 @@ export function mountShellControls() {
     if (ready) rememberSession(authenticated)
   })
   warmIndex()
-  const requestDraw = (event: MouseEvent) => {
-    const link =
-      event.target instanceof Element &&
-      event.target.closest<HTMLAnchorElement>("a[data-free-draw]")
-    if (
-      !link ||
-      event.defaultPrevented ||
-      event.button ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return
-    try {
-      sessionStorage.setItem(
-        "luster-open-free",
-        JSON.stringify({
-          at: Date.now(),
-          source: location.pathname,
-          target: link.href,
-        }),
-      )
-    } catch {}
-  }
-  document.addEventListener("click", requestDraw)
+  const stopDraw = installFreeDrawIntent()
   const account = document.querySelector(".account")
   const lifetime = new AbortController()
   if (account) mountAccountMenu(account, lifetime.signal)
   return () => {
     stopSession()
     lifetime.abort()
-    document.removeEventListener("click", requestDraw)
+    stopDraw()
   }
 }
 

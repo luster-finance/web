@@ -876,6 +876,10 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @keyframes route-enter-a { from { opacity: .4 } }
 @keyframes route-enter-b { from { opacity: .4 } }
 @media (prefers-reduced-motion: no-preference) {
+  #content[data-route-enter=coin-a], #content[data-route-enter=coin-native] { animation: route-enter-coin-a 200ms var(--quick) }
+  #content[data-route-enter=coin-b] { animation: route-enter-coin-b 200ms var(--quick) }
+  @keyframes route-enter-coin-a { from { opacity: .4 } }
+  @keyframes route-enter-coin-b { from { opacity: .4 } }
   #content[data-route-enter=menu-a] { animation: route-enter-menu-a 400ms ease }
   #content[data-route-enter=menu-b] { animation: route-enter-menu-b 400ms ease }
   #content[data-route-enter=menu-a] + .draw-bar-motion { animation: draw-bar-enter-a 400ms ease }

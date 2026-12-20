@@ -1,0 +1,19 @@
+phase	mode	metric	complete_pairs	quiet_pairs	first_p50_p95	second_p50_p95	p50_difference	p95_difference	p95_diff_bootstrap_low	p95_diff_bootstrap_high	paired_delta_p50	paired_delta_p95	positive_pairs
+fixed	tap-PC	reaction	40	31	78.5 / 143.0	27.9 / 106.5	-50.6	-36.5	-97.4	55.8	-40.7	36.9	2
+fixed	tap-PC	detail	40	31	78.5 / 143.0	72.6 / 149.3	-5.9	6.3	-22.9	55.8	-5.1	63.6	11
+fixed	tap-PC	usable	40	31	260.9 / 324.9	72.6 / 332.8	-188.3	7.9	-15.8	59.1	-4.8	219.0	13
+fixed	idle-PC	marketVisible	40	31	173.0 / 216.4	197.4 / 359.1	24.4	142.7	59.7	255.6	37.6	181.4	25
+fixed	idle-PC	marketTtfb	40	31	117.3 / 156.3	142.7 / 265.1	25.3	108.7	45.2	272.8	40.8	159.9	24
+fixed	idle-PC	marketAfterEnd	40	31	53.8 / 81.6	52.6 / 96.8	-1.1	15.2	-7.6	32.1	1.4	38.1	18
+fixed	idle-SP	marketVisible	40	31	178.4 / 266.5	194.6 / 346.8	16.2	80.3	-19.7	149.5	7.3	176.2	17
+fixed	idle-SP	marketTtfb	40	31	118.1 / 177.0	133.8 / 254.0	15.7	76.9	-46.7	148.0	21.7	140.9	22
+fixed	idle-SP	marketAfterEnd	40	31	57.1 / 120.7	54.1 / 118.2	-3.0	-2.4	-44.5	63.2	2.3	54.6	16
+control	tap-PC	reaction	41	20	28.1 / 84.6	28.3 / 30.3	0.2	-54.3	-104.9	-3.0	-1.7	8.1	7
+control	tap-PC	detail	41	20	134.4 / 241.9	140.5 / 318.6	6.1	76.7	-94.9	216.7	-0.6	196.3	10
+control	tap-PC	usable	41	20	288.8 / 427.0	312.5 / 503.1	23.7	76.1	-91.9	214.2	-0.6	380.8	10
+control	idle-PC	marketVisible	41	20	246.1 / 584.7	230.0 / 307.5	-16.1	-277.2	-902.6	439.6	-7.7	93.8	8
+control	idle-PC	marketTtfb	41	20	151.6 / 235.1	131.0 / 205.7	-20.5	-29.4	-940.3	148.0	-26.6	92.9	9
+control	idle-PC	marketAfterEnd	41	20	72.8 / 164.7	73.7 / 167.5	0.8	2.8	-217.0	237.9	-8.2	94.4	8
+control	idle-SP	marketVisible	41	21	244.6 / 351.6	224.6 / 365.6	-20.0	14.0	-77.2	350.7	-20.5	123.4	7
+control	idle-SP	marketTtfb	41	21	173.2 / 283.8	145.5 / 306.2	-27.7	22.4	-84.9	114.1	-16.0	127.4	7
+control	idle-SP	marketAfterEnd	41	21	66.6 / 154.6	67.8 / 160.9	1.2	6.3	-71.6	212.6	3.5	93.5	13

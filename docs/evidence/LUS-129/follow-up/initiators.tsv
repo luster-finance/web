@@ -1,0 +1,239 @@
+phase	round	mode	side	path	type	initiator	browser_stack
+fixed	1	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	1	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	1	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	2	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	2	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	2	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	3	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	3	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	3	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	3	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	4	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	4	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	4	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	5	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	5	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	5	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	5	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	6	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	6	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	6	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	6	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	7	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	7	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	8	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	8	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	8	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	8	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	9	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	9	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	10	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	10	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	10	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	10	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	11	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	11	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	12	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	12	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	13	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	13	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	13	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	14	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	14	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	14	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	15	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	15	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	15	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	16	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	16	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	16	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	16	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	17	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	17	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	17	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	17	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	18	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	18	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	18	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	19	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	19	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	19	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	20	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	20	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	21	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	21	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	21	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	22	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	22	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	22	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	23	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	23	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	23	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	24	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	24	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	25	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	25	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	25	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	25	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	26	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	26	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	27	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	27	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	28	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	28	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	28	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	29	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	29	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	29	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	30	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	30	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	30	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	31	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	31	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	32	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	32	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	32	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	33	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	33	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	33	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	34	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	34	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	34	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	34	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	35	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	35	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	35	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	36	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	36	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	36	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	37	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	37	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	37	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	37	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	38	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+fixed	38	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	38	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	39	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	39	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	39	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	40	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	40	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+fixed	40	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+fixed	40	tap-PC	before	/coins/51	coin-RSC	script	apply CauIAHPP.js:2:35171 | navigate CauIAHPP.js:3:52297
+control	1	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	1	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	1	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	2	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	2	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	2	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	3	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	3	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	4	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	4	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	4	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	5	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	5	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	5	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	5	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	6	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	6	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	6	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	6	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	7	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	7	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	7	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	8	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	8	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	8	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	9	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	9	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	9	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	10	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	10	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	10	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	10	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	11	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	11	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	11	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	12	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	12	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	12	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	13	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	13	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	13	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	14	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	14	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	15	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	15	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	15	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	15	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	16	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	16	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	16	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	17	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	17	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	17	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	18	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	18	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	18	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	19	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	19	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	19	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	20	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	20	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	20	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	20	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	21	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	21	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	21	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	22	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	22	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	22	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	22	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	23	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	23	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	24	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	24	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	25	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	25	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	25	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	26	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	26	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	27	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	27	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	27	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	28	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	28	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	28	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	29	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	29	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	30	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	30	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	31	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	31	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	32	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	32	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	33	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	33	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	34	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	34	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	34	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	35	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	35	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	36	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	36	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	36	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	37	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	37	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	38	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	38	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	38	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	39	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	39	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	40	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	40	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	41	idle-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	41	idle-SP	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 |  CUQyAt0x.js:2:98505 | i CUQyAt0x.js:2:71439 | Xs CUQyAt0x.js:2:70945
+control	41	tap-PC	after	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297
+control	41	tap-PC	without	/coins/51	coin-RSC	script	apply DJGPIaRS.js:2:35171 | navigate DJGPIaRS.js:3:52297

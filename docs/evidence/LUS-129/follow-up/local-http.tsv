@@ -1,0 +1,385 @@
+n	side	kind	load	ttfb	end	bytes	mime
+1	before	market	34.859	11.766	13.843	209886	text/html; charset=utf-8
+1	after	market	34.859	11.532	13.823	212990	text/html; charset=utf-8
+1	after	coinDoc	34.859	7.674	8.59	38930	text/html; charset=utf-8
+1	before	coinDoc	34.859	8.091	9.038	38930	text/html; charset=utf-8
+1	before	coinRsc	34.859	4.32	4.882	23033	text/x-component
+1	after	coinRsc	34.859	4.607	5.167	23033	text/x-component
+2	after	coinDoc	34.859	5.314	6.287	38930	text/html; charset=utf-8
+2	before	coinDoc	34.859	5.591	6.606	38930	text/html; charset=utf-8
+2	before	coinRsc	34.859	3.741	4.298	23033	text/x-component
+2	after	coinRsc	34.859	3.786	4.392	23033	text/x-component
+2	after	market	34.859	12.202	14.455	212990	text/html; charset=utf-8
+2	before	market	34.859	11.338	13.597	209886	text/html; charset=utf-8
+3	before	coinRsc	34.859	4.124	4.682	23033	text/x-component
+3	after	coinRsc	34.859	4.345	4.972	23033	text/x-component
+3	after	market	34.859	11.79	13.865	212990	text/html; charset=utf-8
+3	before	market	35.911	12.549	14.443	209886	text/html; charset=utf-8
+3	before	coinDoc	35.911	6.023	7.059	38930	text/html; charset=utf-8
+3	after	coinDoc	35.911	5.899	6.923	38930	text/html; charset=utf-8
+4	after	market	35.911	11.464	13.731	212990	text/html; charset=utf-8
+4	before	market	35.911	12.859	15.093	209886	text/html; charset=utf-8
+4	before	coinDoc	35.911	6.079	7.099	38930	text/html; charset=utf-8
+4	after	coinDoc	35.911	5.839	6.854	38930	text/html; charset=utf-8
+4	after	coinRsc	35.911	4.207	4.758	23033	text/x-component
+4	before	coinRsc	35.911	4.648	5.234	23033	text/x-component
+5	before	coinDoc	35.911	5.466	6.502	38930	text/html; charset=utf-8
+5	after	coinDoc	35.911	5.775	6.802	38930	text/html; charset=utf-8
+5	after	coinRsc	35.911	3.936	4.519	23033	text/x-component
+5	before	coinRsc	35.911	4.082	4.681	23033	text/x-component
+5	before	market	35.911	11.883	13.994	209886	text/html; charset=utf-8
+5	after	market	35.911	11.999	14.135	212990	text/html; charset=utf-8
+6	after	coinRsc	35.911	5.154	5.734	23033	text/x-component
+6	before	coinRsc	35.911	4.471	5.096	23033	text/x-component
+6	before	market	35.911	10.033	12.043	209886	text/html; charset=utf-8
+6	after	market	35.911	12.213	14.385	212990	text/html; charset=utf-8
+6	after	coinDoc	35.911	7.586	8.526	38930	text/html; charset=utf-8
+6	before	coinDoc	35.911	7.657	8.677	38930	text/html; charset=utf-8
+7	before	market	35.911	10.093	12.186	209886	text/html; charset=utf-8
+7	after	market	35.911	10.624	12.831	212990	text/html; charset=utf-8
+7	after	coinDoc	35.911	5.524	6.586	38930	text/html; charset=utf-8
+7	before	coinDoc	35.911	5.803	6.832	38930	text/html; charset=utf-8
+7	before	coinRsc	35.911	3.431	4.043	23033	text/x-component
+7	after	coinRsc	35.911	3.856	4.466	23033	text/x-component
+8	after	coinDoc	35.911	5.778	6.786	38930	text/html; charset=utf-8
+8	before	coinDoc	35.911	6.162	7.15	38930	text/html; charset=utf-8
+8	before	coinRsc	35.911	4.312	4.926	23033	text/x-component
+8	after	coinRsc	35.911	4.077	4.617	23033	text/x-component
+8	after	market	35.911	12.698	14.849	212990	text/html; charset=utf-8
+8	before	market	35.911	12.361	14.487	209886	text/html; charset=utf-8
+9	before	coinRsc	35.911	3.753	4.289	23033	text/x-component
+9	after	coinRsc	35.911	4.49	5.172	23033	text/x-component
+9	after	market	35.911	11.179	13.374	212990	text/html; charset=utf-8
+9	before	market	35.911	11.276	13.198	209886	text/html; charset=utf-8
+9	before	coinDoc	35.911	6.038	8.017	38930	text/html; charset=utf-8
+9	after	coinDoc	35.911	6.307	7.343	38930	text/html; charset=utf-8
+10	after	market	35.911	10.443	12.608	212990	text/html; charset=utf-8
+10	before	market	35.911	10.834	13.132	209886	text/html; charset=utf-8
+10	before	coinDoc	35.911	6.359	7.476	38930	text/html; charset=utf-8
+10	after	coinDoc	35.911	6.1	7.082	38930	text/html; charset=utf-8
+10	after	coinRsc	35.911	3.658	4.261	23033	text/x-component
+10	before	coinRsc	35.911	3.877	4.467	23033	text/x-component
+11	before	coinDoc	35.911	5.253	6.309	38930	text/html; charset=utf-8
+11	after	coinDoc	35.911	5.423	6.487	38930	text/html; charset=utf-8
+11	after	coinRsc	35.911	6.732	7.265	23033	text/x-component
+11	before	coinRsc	35.911	6.883	7.43	23033	text/x-component
+11	before	market	35.911	9.634	11.698	209886	text/html; charset=utf-8
+11	after	market	35.911	9.91	12.07	212990	text/html; charset=utf-8
+12	after	coinRsc	35.911	3.603	4.293	23033	text/x-component
+12	before	coinRsc	35.911	3.782	4.394	23033	text/x-component
+12	before	market	35.911	9.616	11.798	209886	text/html; charset=utf-8
+12	after	market	35.911	9.984	12.251	212990	text/html; charset=utf-8
+12	after	coinDoc	35.911	5.828	6.819	38930	text/html; charset=utf-8
+12	before	coinDoc	35.911	5.63	6.601	38930	text/html; charset=utf-8
+13	before	market	35.911	9.753	11.894	209886	text/html; charset=utf-8
+13	after	market	35.911	10.734	12.764	212990	text/html; charset=utf-8
+13	after	coinDoc	35.911	9.701	10.685	38930	text/html; charset=utf-8
+13	before	coinDoc	35.911	9.321	10.328	38930	text/html; charset=utf-8
+13	before	coinRsc	35.911	4.47	5.024	23033	text/x-component
+13	after	coinRsc	35.911	4.18	4.777	23033	text/x-component
+14	after	coinDoc	35.911	5.02	6.02	38930	text/html; charset=utf-8
+14	before	coinDoc	35.911	5.439	6.451	38930	text/html; charset=utf-8
+14	before	coinRsc	35.911	3.575	4.182	23033	text/x-component
+14	after	coinRsc	35.911	3.869	4.428	23033	text/x-component
+14	after	market	35.911	9.325	11.427	212990	text/html; charset=utf-8
+14	before	market	35.911	9.866	11.936	209886	text/html; charset=utf-8
+15	before	coinRsc	35.911	3.942	4.497	23033	text/x-component
+15	after	coinRsc	35.911	4.131	4.762	23033	text/x-component
+15	after	market	35.911	9.669	11.582	212990	text/html; charset=utf-8
+15	before	market	35.911	9.604	11.53	209886	text/html; charset=utf-8
+15	before	coinDoc	35.911	5.145	6.138	38930	text/html; charset=utf-8
+15	after	coinDoc	35.911	5.469	6.482	38930	text/html; charset=utf-8
+16	after	market	35.911	12.378	14.471	212990	text/html; charset=utf-8
+16	before	market	35.911	12.934	14.968	209886	text/html; charset=utf-8
+16	before	coinDoc	35.911	5.553	6.541	38930	text/html; charset=utf-8
+16	after	coinDoc	35.911	5.565	7.594	38930	text/html; charset=utf-8
+16	after	coinRsc	35.911	4.386	4.946	23033	text/x-component
+16	before	coinRsc	35.911	4.41	5.028	23033	text/x-component
+17	before	coinDoc	35.911	5.155	6.156	38930	text/html; charset=utf-8
+17	after	coinDoc	35.911	5.71	6.715	38930	text/html; charset=utf-8
+17	after	coinRsc	35.911	3.481	4.126	23033	text/x-component
+17	before	coinRsc	35.911	3.712	4.356	23033	text/x-component
+17	before	market	35.911	9.136	11.222	209886	text/html; charset=utf-8
+17	after	market	35.911	9.437	11.585	212990	text/html; charset=utf-8
+18	after	coinRsc	35.911	3.713	4.321	23033	text/x-component
+18	before	coinRsc	35.911	3.814	4.47	23033	text/x-component
+18	before	market	35.911	9.536	11.428	209886	text/html; charset=utf-8
+18	after	market	35.911	9.468	11.609	212990	text/html; charset=utf-8
+18	after	coinDoc	35.911	8.458	9.494	38930	text/html; charset=utf-8
+18	before	coinDoc	35.911	8.594	9.607	38930	text/html; charset=utf-8
+19	before	market	35.911	9.914	12.019	209886	text/html; charset=utf-8
+19	after	market	35.911	9.866	12.017	212990	text/html; charset=utf-8
+19	after	coinDoc	35.911	5.286	6.324	38930	text/html; charset=utf-8
+19	before	coinDoc	35.911	5.444	6.474	38930	text/html; charset=utf-8
+19	before	coinRsc	35.911	3.454	4.051	23033	text/x-component
+19	after	coinRsc	35.911	3.814	4.412	23033	text/x-component
+20	after	coinDoc	35.911	4.948	5.967	38930	text/html; charset=utf-8
+20	before	coinDoc	35.911	5.345	6.407	38930	text/html; charset=utf-8
+20	before	coinRsc	35.911	3.437	4.145	23033	text/x-component
+20	after	coinRsc	35.911	3.607	4.192	23033	text/x-component
+20	after	market	35.911	9.811	11.857	212990	text/html; charset=utf-8
+20	before	market	35.911	9.834	11.913	209886	text/html; charset=utf-8
+21	before	coinRsc	35.911	3.787	4.376	23033	text/x-component
+21	after	coinRsc	35.911	3.67	4.29	23033	text/x-component
+21	after	market	35.911	12.607	14.754	212990	text/html; charset=utf-8
+21	before	market	35.911	12.946	14.819	209886	text/html; charset=utf-8
+21	before	coinDoc	35.911	5.786	6.807	38930	text/html; charset=utf-8
+21	after	coinDoc	35.911	6.065	7.082	38930	text/html; charset=utf-8
+22	after	market	35.911	9.191	11.318	212990	text/html; charset=utf-8
+22	before	market	35.911	9.805	11.935	209886	text/html; charset=utf-8
+22	before	coinDoc	35.911	5.527	6.504	38930	text/html; charset=utf-8
+22	after	coinDoc	35.911	5.629	6.64	38930	text/html; charset=utf-8
+22	after	coinRsc	35.911	3.993	4.615	23033	text/x-component
+22	before	coinRsc	35.911	4.187	4.743	23033	text/x-component
+23	before	coinDoc	35.911	5.013	6.116	38930	text/html; charset=utf-8
+23	after	coinDoc	35.911	5.154	7.426	38930	text/html; charset=utf-8
+23	after	coinRsc	35.911	3.844	4.397	23033	text/x-component
+23	before	coinRsc	35.911	3.636	4.292	23033	text/x-component
+23	before	market	35.911	9.405	11.442	209886	text/html; charset=utf-8
+23	after	market	35.911	9.593	11.708	212990	text/html; charset=utf-8
+24	after	coinRsc	35.911	6.814	7.342	23033	text/x-component
+24	before	coinRsc	35.911	6.916	7.43	23033	text/x-component
+24	before	market	35.911	9.45	11.318	209886	text/html; charset=utf-8
+24	after	market	35.911	9.426	11.598	212990	text/html; charset=utf-8
+24	after	coinDoc	35.911	4.989	6.029	38930	text/html; charset=utf-8
+24	before	coinDoc	35.911	5.469	6.494	38930	text/html; charset=utf-8
+25	before	market	35.911	9.344	11.385	209886	text/html; charset=utf-8
+25	after	market	35.911	9.544	11.69	212990	text/html; charset=utf-8
+25	after	coinDoc	35.911	5.98	7.009	38930	text/html; charset=utf-8
+25	before	coinDoc	35.911	6.248	7.274	38930	text/html; charset=utf-8
+25	before	coinRsc	35.911	3.416	4.027	23033	text/x-component
+25	after	coinRsc	35.911	3.813	4.397	23033	text/x-component
+26	after	coinDoc	35.911	5.067	6.074	38930	text/html; charset=utf-8
+26	before	coinDoc	35.911	5.233	6.332	38930	text/html; charset=utf-8
+26	before	coinRsc	35.911	3.498	4.113	23033	text/x-component
+26	after	coinRsc	35.911	3.632	4.234	23033	text/x-component
+26	after	market	35.911	14.187	17.167	212990	text/html; charset=utf-8
+26	before	market	35.911	14.977	17.251	209886	text/html; charset=utf-8
+27	before	coinRsc	35.911	4.539	5.202	23033	text/x-component
+27	after	coinRsc	35.911	4.79	5.369	23033	text/x-component
+27	after	market	35.911	10.671	12.865	212990	text/html; charset=utf-8
+27	before	market	35.911	10.183	12.109	209886	text/html; charset=utf-8
+27	before	coinDoc	35.911	5.232	6.263	38930	text/html; charset=utf-8
+27	after	coinDoc	35.911	5.627	6.658	38930	text/html; charset=utf-8
+28	after	market	35.911	9.806	11.929	212990	text/html; charset=utf-8
+28	before	market	35.911	10.173	12.316	209886	text/html; charset=utf-8
+28	before	coinDoc	35.911	5.544	6.549	38930	text/html; charset=utf-8
+28	after	coinDoc	35.911	6.226	7.258	38930	text/html; charset=utf-8
+28	after	coinRsc	35.911	4.541	5.148	23033	text/x-component
+28	before	coinRsc	35.911	4.532	5.128	23033	text/x-component
+29	before	coinDoc	35.911	5.088	6.138	38930	text/html; charset=utf-8
+29	after	coinDoc	35.911	5.424	6.528	38930	text/html; charset=utf-8
+29	after	coinRsc	35.911	3.388	3.918	23033	text/x-component
+29	before	coinRsc	35.911	3.626	4.27	23033	text/x-component
+29	before	market	35.911	9.556	11.632	209886	text/html; charset=utf-8
+29	after	market	35.911	10.237	12.441	212990	text/html; charset=utf-8
+30	after	coinRsc	35.911	4.07	4.692	23033	text/x-component
+30	before	coinRsc	35.911	3.977	4.63	23033	text/x-component
+30	before	market	35.911	10.269	12.133	209886	text/html; charset=utf-8
+30	after	market	35.911	9.962	12.129	212990	text/html; charset=utf-8
+30	after	coinDoc	35.911	7.127	8.181	38930	text/html; charset=utf-8
+30	before	coinDoc	35.911	9.611	10.764	38930	text/html; charset=utf-8
+31	before	market	35.911	13.349	15.813	209886	text/html; charset=utf-8
+31	after	market	35.911	14.014	16.581	212990	text/html; charset=utf-8
+31	after	coinDoc	35.911	17.023	18.148	38930	text/html; charset=utf-8
+31	before	coinDoc	35.911	8.813	9.782	38930	text/html; charset=utf-8
+31	before	coinRsc	35.911	3.899	4.49	23033	text/x-component
+31	after	coinRsc	35.911	4.112	4.772	23033	text/x-component
+32	after	coinDoc	35.911	6.441	7.428	38930	text/html; charset=utf-8
+32	before	coinDoc	35.911	6.522	7.616	38930	text/html; charset=utf-8
+32	before	coinRsc	35.911	3.965	4.595	23033	text/x-component
+32	after	coinRsc	35.911	4.297	4.907	23033	text/x-component
+32	after	market	35.911	11.241	13.366	212990	text/html; charset=utf-8
+32	before	market	35.911	11.652	13.736	209886	text/html; charset=utf-8
+33	before	coinRsc	35.911	3.998	4.566	23033	text/x-component
+33	after	coinRsc	35.911	4.116	4.744	23033	text/x-component
+33	after	market	35.911	9.544	11.686	212990	text/html; charset=utf-8
+33	before	market	35.911	10.316	12.168	209886	text/html; charset=utf-8
+33	before	coinDoc	35.911	5.557	6.646	38930	text/html; charset=utf-8
+33	after	coinDoc	35.911	5.577	6.616	38930	text/html; charset=utf-8
+34	after	market	35.911	9.163	11.405	212990	text/html; charset=utf-8
+34	before	market	35.911	9.837	11.953	209886	text/html; charset=utf-8
+34	before	coinDoc	35.911	5.329	6.382	38930	text/html; charset=utf-8
+34	after	coinDoc	35.911	5.606	6.86	38930	text/html; charset=utf-8
+34	after	coinRsc	35.911	4.207	4.755	23033	text/x-component
+34	before	coinRsc	35.911	3.977	4.561	23033	text/x-component
+35	before	coinDoc	35.911	5.56	6.568	38930	text/html; charset=utf-8
+35	after	coinDoc	35.911	5.328	6.395	38930	text/html; charset=utf-8
+35	after	coinRsc	35.911	3.669	4.234	23033	text/x-component
+35	before	coinRsc	35.911	3.694	4.334	23033	text/x-component
+35	before	market	35.911	9.608	11.684	209886	text/html; charset=utf-8
+35	after	market	35.911	9.938	12.1	212990	text/html; charset=utf-8
+36	after	coinRsc	35.911	4.047	4.61	23033	text/x-component
+36	before	coinRsc	35.911	4.153	4.861	23033	text/x-component
+36	before	market	35.911	9.633	11.51	209886	text/html; charset=utf-8
+36	after	market	35.911	9.793	11.962	212990	text/html; charset=utf-8
+36	after	coinDoc	35.911	5.219	6.205	38930	text/html; charset=utf-8
+36	before	coinDoc	35.911	5.456	6.496	38930	text/html; charset=utf-8
+37	before	market	35.911	14.914	16.909	209886	text/html; charset=utf-8
+37	after	market	35.911	14.865	17.039	212990	text/html; charset=utf-8
+37	after	coinDoc	35.911	5.582	6.645	38930	text/html; charset=utf-8
+37	before	coinDoc	35.911	5.699	6.787	38930	text/html; charset=utf-8
+37	before	coinRsc	35.911	3.408	4.041	23033	text/x-component
+37	after	coinRsc	35.911	3.998	4.687	23033	text/x-component
+38	after	coinDoc	35.911	6.127	7.139	38930	text/html; charset=utf-8
+38	before	coinDoc	35.911	6.784	7.804	38930	text/html; charset=utf-8
+38	before	coinRsc	35.911	3.98	4.609	23033	text/x-component
+38	after	coinRsc	35.911	3.824	4.5	23033	text/x-component
+38	after	market	35.911	9.482	11.586	212990	text/html; charset=utf-8
+38	before	market	35.911	10.031	12.158	209886	text/html; charset=utf-8
+39	before	coinRsc	35.911	4.262	4.849	23033	text/x-component
+39	after	coinRsc	35.911	4.325	4.873	23033	text/x-component
+39	after	market	35.911	9.626	11.741	212990	text/html; charset=utf-8
+39	before	market	35.911	10.217	12.135	209886	text/html; charset=utf-8
+39	before	coinDoc	35.911	5.4	6.388	38930	text/html; charset=utf-8
+39	after	coinDoc	35.911	5.505	6.521	38930	text/html; charset=utf-8
+40	after	market	35.911	9.063	11.221	212990	text/html; charset=utf-8
+40	before	market	35.911	9.771	11.952	209886	text/html; charset=utf-8
+40	before	coinDoc	35.911	5.035	6.06	38930	text/html; charset=utf-8
+40	after	coinDoc	35.911	5.101	6.103	38930	text/html; charset=utf-8
+40	after	coinRsc	35.911	3.286	3.9	23033	text/x-component
+40	before	coinRsc	35.911	3.673	4.282	23033	text/x-component
+41	before	coinDoc	35.911	4.737	5.751	38930	text/html; charset=utf-8
+41	after	coinDoc	35.911	5.363	6.394	38930	text/html; charset=utf-8
+41	after	coinRsc	35.911	2.985	3.622	23033	text/x-component
+41	before	coinRsc	35.911	3.576	4.169	23033	text/x-component
+41	before	market	35.911	9.652	11.779	209886	text/html; charset=utf-8
+41	after	market	35.911	10.01	12.146	212990	text/html; charset=utf-8
+42	after	coinRsc	35.911	3.435	4.03	23033	text/x-component
+42	before	coinRsc	35.911	3.711	4.337	23033	text/x-component
+42	before	market	35.911	15.81	17.667	209886	text/html; charset=utf-8
+42	after	market	35.911	16.256	18.715	212990	text/html; charset=utf-8
+42	after	coinDoc	35.911	5.554	6.504	38930	text/html; charset=utf-8
+42	before	coinDoc	35.911	5.445	6.439	38930	text/html; charset=utf-8
+43	before	market	35.911	9.796	11.943	209886	text/html; charset=utf-8
+43	after	market	35.911	9.732	11.839	212990	text/html; charset=utf-8
+43	after	coinDoc	35.911	5.386	6.412	38930	text/html; charset=utf-8
+43	before	coinDoc	35.911	5.724	6.763	38930	text/html; charset=utf-8
+43	before	coinRsc	35.911	3.556	4.131	23033	text/x-component
+43	after	coinRsc	35.911	3.789	4.393	23033	text/x-component
+44	after	coinDoc	35.911	4.843	5.837	38930	text/html; charset=utf-8
+44	before	coinDoc	35.911	5.266	6.285	38930	text/html; charset=utf-8
+44	before	coinRsc	35.911	3.325	3.979	23033	text/x-component
+44	after	coinRsc	35.911	3.674	4.254	23033	text/x-component
+44	after	market	35.911	10.166	12.786	212990	text/html; charset=utf-8
+44	before	market	35.911	9.954	12.055	209886	text/html; charset=utf-8
+45	before	coinRsc	35.911	3.891	4.506	23033	text/x-component
+45	after	coinRsc	35.911	3.937	4.537	23033	text/x-component
+45	after	market	35.911	9.098	11.23	212990	text/html; charset=utf-8
+45	before	market	35.911	9.665	11.584	209886	text/html; charset=utf-8
+45	before	coinDoc	35.911	4.991	6.036	38930	text/html; charset=utf-8
+45	after	coinDoc	35.911	5.329	6.361	38930	text/html; charset=utf-8
+46	after	market	35.911	8.979	11.137	212990	text/html; charset=utf-8
+46	before	market	35.911	10.134	12.374	209886	text/html; charset=utf-8
+46	before	coinDoc	35.911	5.606	6.637	38930	text/html; charset=utf-8
+46	after	coinDoc	35.911	5.861	7.721	38930	text/html; charset=utf-8
+46	after	coinRsc	35.911	5.033	5.728	23033	text/x-component
+46	before	coinRsc	35.911	4.84	5.505	23033	text/x-component
+47	before	coinDoc	35.911	6.96	8.201	38930	text/html; charset=utf-8
+47	after	coinDoc	35.911	6.191	7.279	38930	text/html; charset=utf-8
+47	after	coinRsc	35.911	4.08	4.799	23033	text/x-component
+47	before	coinRsc	35.911	4.484	5.142	23033	text/x-component
+47	before	market	35.911	54.28	71.817	209886	text/html; charset=utf-8
+47	after	market	35.911	20.927	23.417	212990	text/html; charset=utf-8
+48	after	coinRsc	35.911	4.838	5.563	23033	text/x-component
+48	before	coinRsc	35.911	4.94	5.668	23033	text/x-component
+48	before	market	35.911	12.261	16.146	209886	text/html; charset=utf-8
+48	after	market	35.911	12.283	14.649	212990	text/html; charset=utf-8
+48	after	coinDoc	35.911	7.455	8.619	38930	text/html; charset=utf-8
+48	before	coinDoc	35.911	7.068	8.18	38930	text/html; charset=utf-8
+49	before	market	35.911	10.653	13.094	209886	text/html; charset=utf-8
+49	after	market	35.911	12.625	15.539	212990	text/html; charset=utf-8
+49	after	coinDoc	35.911	7.791	8.888	38930	text/html; charset=utf-8
+49	before	coinDoc	35.911	6.98	8.06	38930	text/html; charset=utf-8
+49	before	coinRsc	35.911	4.629	5.229	23033	text/x-component
+49	after	coinRsc	35.911	4.935	5.607	23033	text/x-component
+50	after	coinDoc	35.911	6.583	7.678	38930	text/html; charset=utf-8
+50	before	coinDoc	35.911	8.604	10.826	38930	text/html; charset=utf-8
+50	before	coinRsc	35.911	5.572	6.201	23033	text/x-component
+50	after	coinRsc	35.911	6.173	23.763	23033	text/x-component
+50	after	market	35.911	14.919	17.697	212990	text/html; charset=utf-8
+50	before	market	35.911	12.749	15.104	209886	text/html; charset=utf-8
+51	before	coinRsc	35.911	4.788	5.442	23033	text/x-component
+51	after	coinRsc	35.911	4.531	5.211	23033	text/x-component
+51	after	market	35.911	11.482	13.867	212990	text/html; charset=utf-8
+51	before	market	35.911	12.526	14.702	209886	text/html; charset=utf-8
+51	before	coinDoc	35.911	6.416	7.384	38930	text/html; charset=utf-8
+51	after	coinDoc	35.911	6.461	7.525	38930	text/html; charset=utf-8
+52	after	market	35.911	11.052	13.333	212990	text/html; charset=utf-8
+52	before	market	35.911	10.742	13.018	209886	text/html; charset=utf-8
+52	before	coinDoc	35.911	12.797	13.805	38930	text/html; charset=utf-8
+52	after	coinDoc	35.911	13.178	14.204	38930	text/html; charset=utf-8
+52	after	coinRsc	35.911	4.668	5.268	23033	text/x-component
+52	before	coinRsc	35.911	4.711	5.298	23033	text/x-component
+53	before	coinDoc	35.911	5.342	6.443	38930	text/html; charset=utf-8
+53	after	coinDoc	35.911	5.87	6.883	38930	text/html; charset=utf-8
+53	after	coinRsc	35.911	3.784	4.395	23033	text/x-component
+53	before	coinRsc	35.911	4.048	4.642	23033	text/x-component
+53	before	market	35.911	10.257	12.445	209886	text/html; charset=utf-8
+53	after	market	35.911	10.075	12.206	212990	text/html; charset=utf-8
+54	after	coinRsc	35.911	3.653	4.305	23033	text/x-component
+54	before	coinRsc	35.911	4.409	5.01	23033	text/x-component
+54	before	market	35.911	9.86	11.781	209886	text/html; charset=utf-8
+54	after	market	35.911	9.816	11.962	212990	text/html; charset=utf-8
+54	after	coinDoc	35.911	4.843	5.854	38930	text/html; charset=utf-8
+54	before	coinDoc	35.911	5.416	6.46	38930	text/html; charset=utf-8
+55	before	market	35.911	9.547	11.629	209886	text/html; charset=utf-8
+55	after	market	35.911	10.065	12.263	212990	text/html; charset=utf-8
+55	after	coinDoc	35.911	5.637	6.632	38930	text/html; charset=utf-8
+55	before	coinDoc	35.911	5.573	6.6	38930	text/html; charset=utf-8
+55	before	coinRsc	35.911	3.662	4.285	23033	text/x-component
+55	after	coinRsc	35.911	3.71	4.329	23033	text/x-component
+56	after	coinDoc	35.911	4.988	6.1	38930	text/html; charset=utf-8
+56	before	coinDoc	35.911	5.258	6.252	38930	text/html; charset=utf-8
+56	before	coinRsc	35.911	2.97	3.661	23033	text/x-component
+56	after	coinRsc	35.911	3.567	4.206	23033	text/x-component
+56	after	market	35.911	9.029	11.102	212990	text/html; charset=utf-8
+56	before	market	35.911	9.494	11.701	209886	text/html; charset=utf-8
+57	before	coinRsc	35.911	3.804	4.451	23033	text/x-component
+57	after	coinRsc	35.911	4.001	4.637	23033	text/x-component
+57	after	market	35.911	9.081	11.146	212990	text/html; charset=utf-8
+57	before	market	35.911	9.431	11.312	209886	text/html; charset=utf-8
+57	before	coinDoc	35.911	5.244	6.279	38930	text/html; charset=utf-8
+57	after	coinDoc	35.911	5.41	6.452	38930	text/html; charset=utf-8
+58	after	market	35.911	16.011	18.202	212990	text/html; charset=utf-8
+58	before	market	35.911	17.583	19.805	209886	text/html; charset=utf-8
+58	before	coinDoc	35.911	6.033	7.105	38930	text/html; charset=utf-8
+58	after	coinDoc	35.911	6.456	7.539	38930	text/html; charset=utf-8
+58	after	coinRsc	35.911	3.696	4.314	23033	text/x-component
+58	before	coinRsc	35.911	3.923	4.576	23033	text/x-component
+59	before	coinDoc	35.911	6.44	7.515	38930	text/html; charset=utf-8
+59	after	coinDoc	35.911	6.785	7.819	38930	text/html; charset=utf-8
+59	after	coinRsc	35.911	5.814	7.2	23033	text/x-component
+59	before	coinRsc	35.911	5.479	6.09	23033	text/x-component
+59	before	market	35.911	11.121	13.437	209886	text/html; charset=utf-8
+59	after	market	35.911	11.061	13.226	212990	text/html; charset=utf-8
+60	after	coinRsc	35.911	3.846	4.536	23033	text/x-component
+60	before	coinRsc	35.911	4.816	5.39	23033	text/x-component
+60	before	market	35.911	10.987	13.019	209886	text/html; charset=utf-8
+60	after	market	35.911	9.85	12.003	212990	text/html; charset=utf-8
+60	after	coinDoc	35.911	5.964	6.984	38930	text/html; charset=utf-8
+60	before	coinDoc	35.911	6.14	7.178	38930	text/html; charset=utf-8
+61	before	market	35.911	9.533	11.682	209886	text/html; charset=utf-8
+61	after	market	35.911	9.713	11.831	212990	text/html; charset=utf-8
+61	after	coinDoc	35.911	5.79	6.81	38930	text/html; charset=utf-8
+61	before	coinDoc	35.911	5.946	6.993	38930	text/html; charset=utf-8
+61	before	coinRsc	35.911	3.487	4.131	23033	text/x-component
+61	after	coinRsc	35.911	3.758	4.405	23033	text/x-component
+62	after	coinDoc	35.911	4.757	5.78	38930	text/html; charset=utf-8
+62	before	coinDoc	35.911	4.97	6.028	38930	text/html; charset=utf-8
+62	before	coinRsc	35.911	3.129	3.691	23033	text/x-component
+62	after	coinRsc	35.911	3.633	4.18	23033	text/x-component
+62	after	market	35.911	9.855	11.929	212990	text/html; charset=utf-8
+62	before	market	35.911	10.31	12.509	209886	text/html; charset=utf-8
+63	before	coinRsc	35.911	3.62	4.201	23033	text/x-component
+63	after	coinRsc	35.911	3.907	4.49	23033	text/x-component
+63	after	market	35.911	16.219	18.36	212990	text/html; charset=utf-8
+63	before	market	35.911	16.787	18.698	209886	text/html; charset=utf-8
+63	before	coinDoc	35.911	5.207	6.227	38930	text/html; charset=utf-8
+63	after	coinDoc	35.911	5.388	6.393	38930	text/html; charset=utf-8
+64	after	market	35.911	9.953	12.081	212990	text/html; charset=utf-8
+64	before	market	35.911	10.455	12.503	209886	text/html; charset=utf-8
+64	before	coinDoc	35.911	5.079	6.089	38930	text/html; charset=utf-8
+64	after	coinDoc	35.911	5.192	6.221	38930	text/html; charset=utf-8
+64	after	coinRsc	35.911	3.57	4.166	23033	text/x-component
+64	before	coinRsc	35.911	3.527	4.152	23033	text/x-component

@@ -1,0 +1,11 @@
+side	engine	width	gesture	backend	trusted_event_sequence	opening_mark_seen	original_document_held	final_path	scroll_delta	other_tabs	document_requests	backend_errors
+before	webkit	1440	middle	Playwright mouse	pointerdown,mousedown,pointerup,mouseup,auxclick,beforeunload,pagehide	False	False	/coins/51	0	none	/coins/51	none
+before	chromium	390	longpress	Input.dispatchTouchEvent	pointerdown,touchstart,pointerup,touchend,mousedown,mouseup,click	False	True	/coins/51	0	none	none	none
+after	webkit	1440	middle	Playwright mouse	pointerdown,mousedown,pointerup,mouseup,auxclick,beforeunload,pagehide	False	False	/coins/51	0	none	/coins/51	none
+after	chromium	390	longpress	Input.dispatchTouchEvent	pointerdown,touchstart,pointerup,touchend,mousedown,mouseup,click,opening-mutated,opening-mutated	True	True	/coins/51	0	none	none	none
+before	webkit	1440	ctrl	Playwright mouse	pointerdown,mousedown,contextmenu,pointerup,mouseup,click,beforeunload,pagehide	False	False	/coins/51	0	none	/coins/51	none
+after	webkit	1440	ctrl	Playwright mouse	pointerdown,mousedown,contextmenu,pointerup,mouseup,click,beforeunload,pagehide	False	False	/coins/51	0	none	/coins/51	none
+before	webkit	390	swipe	unavailable	n/a	False	True	/market	0	none	none	Protocol error (Input.dispatchTouchEvent): 'Input' domain was not found | Protocol error (Page.dispatchTouchEvent): 'Page.dispatchTouchEvent' was not found | installed WebKit backend did not accept a trusted touch sequence
+after	webkit	390	swipe	unavailable	n/a	False	True	/market	0	none	none	Protocol error (Input.dispatchTouchEvent): 'Input' domain was not found | Protocol error (Page.dispatchTouchEvent): 'Page.dispatchTouchEvent' was not found | installed WebKit backend did not accept a trusted touch sequence
+before	webkit	390	longpress	unavailable	n/a	False	True	/market	0	none	none	Protocol error (Input.dispatchTouchEvent): 'Input' domain was not found | Protocol error (Page.dispatchTouchEvent): 'Page.dispatchTouchEvent' was not found | installed WebKit backend did not accept a trusted touch sequence
+after	webkit	390	longpress	unavailable	n/a	False	True	/market	0	none	none	Protocol error (Input.dispatchTouchEvent): 'Input' domain was not found | Protocol error (Page.dispatchTouchEvent): 'Page.dispatchTouchEvent' was not found | installed WebKit backend did not accept a trusted touch sequence

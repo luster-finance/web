@@ -1,5 +1,6 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
+import { whenDocumentResumes } from "./document-resume"
 import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
 import { noPress } from "./menu-press"
@@ -120,21 +121,12 @@ export function mountWalletControls(page: PageId | null, committed = false) {
             ),
           )
       }
-      // A 204 leaves this document in place. WebKit resumes resource loading in that case;
-      // while it is replacing the document even an in-memory image cannot load.
-      const whenResumed = () => {
-        if (lifetime.signal.aborted || pending.signal.aborted) return
-        const image = new Image()
-        image.onload = report
-        image.onerror = () => window.setTimeout(whenResumed, 250)
-        image.src =
-          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
-      }
       window.addEventListener("pagehide", hide, { once: true, signal: lifetime.signal })
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           settled()
-          if (leaving) whenResumed()
+          if (leaving)
+            whenDocumentResumes(() => !lifetime.signal.aborted && !pending.signal.aborted, report)
           else report()
         }),
       )

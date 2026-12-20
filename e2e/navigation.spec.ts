@@ -914,3 +914,67 @@ for (const entry of ["document", "menu"] as const) {
     }
   })
 }
+
+for (const outcome of ["failed", "no content"] as const)
+  test(`an early native Market card press clears after a ${outcome} document on WebKit`, async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(
+      browserName !== "webkit",
+      "WebKit can keep the old document without a navigation error event",
+    )
+    const scripts = Promise.withResolvers<void>()
+    const arrived = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<void>()
+    await page.route("**/*", async (route) => {
+      const request = route.request()
+      if (request.resourceType() === "script") {
+        await scripts.promise
+        return route.continue().catch(() => {})
+      }
+      if (request.isNavigationRequest() && new URL(request.url()).pathname === "/coins/51") {
+        arrived.resolve()
+        await response.promise
+        return outcome === "failed" ? route.abort("failed") : route.fulfill({ status: 204 })
+      }
+      return route.continue()
+    })
+    try {
+      await page.goto("/market?lang=en", { waitUntil: "commit" })
+      const card = page.locator('.market-catalog a[data-serial="51"]')
+      const name = card.locator(".prize-name")
+      await expect(name).toBeVisible()
+      const origin = await page.evaluate(() => performance.timeOrigin)
+      const b = (await name.boundingBox())!
+      if (isMobile) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+      else await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+      await arrived.promise
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const card = document.querySelector('.market-catalog a[data-serial="51"]')!
+            return getComputedStyle(card).transform
+          }),
+        )
+        .toBe("matrix(0.98, 0, 0, 0.98, 0, 0)")
+      response.resolve()
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              document
+                .querySelector('.market-catalog a[data-serial="51"]')
+                ?.hasAttribute("data-opening"),
+            ),
+          { timeout: 3000 },
+        )
+        .toBe(false)
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
+      await expect(page).toHaveURL(/\/market\?lang=en$/)
+    } finally {
+      response.resolve()
+      scripts.resolve()
+    }
+  })

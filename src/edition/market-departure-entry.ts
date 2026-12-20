@@ -1,8 +1,10 @@
+import { whenDocumentResumes } from "../document-resume"
+
 type MarketCatalogElement = HTMLElement & { stopCardPress?: () => void }
 
 // The parser starts this before it inserts the first card. A client-side Market
 // commit takes ownership of the same listeners before loading the grid module.
-function watchCardPress(catalog: MarketCatalogElement) {
+function watchCardPress(catalog: MarketCatalogElement, onResume: typeof whenDocumentResumes) {
   if (catalog.stopCardPress) return catalog.stopCardPress
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -20,6 +22,12 @@ function watchCardPress(catalog: MarketCatalogElement) {
     // failure. WebKit sometimes keeps this Market without firing pagehide.
     // For a native click, the document request is the intended first navigation.
     if (activation?.defaultPrevented) clear()
+    else if (navigator.vendor === "Apple Computer, Inc.") {
+      const click = activation
+      // WebKit supplies neither pagehide nor navigateerror for a failed native
+      // navigation. Probe after beforeunload, when its loader has been suspended.
+      window.setTimeout(() => onResume(() => activation === click && !signal.aborted, clear))
+    }
   }
   const resetGesture = () => {
     contextMenu = false
@@ -78,9 +86,10 @@ function watchCardPress(catalog: MarketCatalogElement) {
   return catalog.stopCardPress
 }
 
-export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement);`
+export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()});`
 
 export function bindMarketDeparture(signal: AbortSignal) {
   const catalog = document.querySelector<MarketCatalogElement>(".market-catalog")
-  if (catalog) signal.addEventListener("abort", watchCardPress(catalog), { once: true })
+  if (catalog)
+    signal.addEventListener("abort", watchCardPress(catalog, whenDocumentResumes), { once: true })
 }

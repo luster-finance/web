@@ -158,6 +158,7 @@ function showMarketCardPress(signal: AbortSignal) {
   let pending: HTMLAnchorElement | null = null
   let contextMenu = false
   const clear = () => {
+    window.removeEventListener("beforeunload", clear)
     pending?.removeAttribute("data-opening")
     pending = null
   }
@@ -200,6 +201,9 @@ function showMarketCardPress(signal: AbortSignal) {
       if (!contextMenu && list?.contains(link) && link.matches("a.prize[data-serial]")) {
         pending = link
         link.setAttribute("data-opening", "")
+        // WebKit can keep this document when both an RSC and its document fallback fail.
+        // beforeunload fires on the fallback attempt even when pagehide never follows.
+        window.addEventListener("beforeunload", clear, { once: true, signal })
       }
     },
     { signal },

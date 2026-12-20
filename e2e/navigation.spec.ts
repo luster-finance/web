@@ -810,3 +810,33 @@ test("reduced motion confirms a Grail card with its border and preserves keyboar
     release()
   }
 })
+
+test("a failed document fallback releases the pressed card on the surviving WebKit Market", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "webkit", "WebKit retains the current Market after this fallback fails")
+  const held = Promise.withResolvers<void>()
+  const fallback = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === "/coins/51",
+    async (route) => {
+      await held.promise
+      if (route.request().isNavigationRequest()) fallback.resolve()
+      await route.abort("failed").catch(() => {})
+    },
+  )
+  try {
+    await page.goto("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    const card = page.locator(".market-catalog a[data-serial='51']")
+    await card.press("Enter")
+    await expect(card).not.toHaveCSS("transform", "none")
+    held.resolve()
+    await fallback.promise
+    await expect(page).toHaveURL(/\/market\?lang=en$/)
+    await expect(card).toHaveCSS("transform", "none")
+  } finally {
+    held.resolve()
+  }
+})

@@ -7,6 +7,7 @@ import { whenIdle } from "../idle"
 import { h } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
 import type { Inventory } from "../v3/types"
+import { marketCardDepartureResumedEvent } from "./market-departure-entry"
 import { bindSortFilter } from "./sort-filter"
 
 function restoreResultsPosition(list: HTMLElement) {
@@ -182,7 +183,7 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
   window.addEventListener(
     prefetchResumedEvent,
     () => {
-      if (!documentPrefetchMayStart()) return
+      if (!documentPrefetchMayStart() || catalog.hasAttribute("data-departing")) return
       for (const link of dropped) if (catalog.contains(link)) observer.observe(link)
       dropped.clear()
     },
@@ -190,13 +191,18 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
   )
   let language = document.documentElement.lang
   let cancel = whenIdle(observe)
-  const resume = () => {
-    if (!catalog.hasAttribute("data-departing")) return
-    catalog.removeAttribute("data-departing")
+  const restartObserving = () => {
+    dropped.clear()
     observer.disconnect()
     cancel()
     cancel = whenIdle(observe)
   }
+  const resume = () => {
+    if (!catalog.hasAttribute("data-departing")) return
+    catalog.removeAttribute("data-departing")
+    restartObserving()
+  }
+  catalog.addEventListener(marketCardDepartureResumedEvent, restartObserving, { signal })
   // A failed document request can leave WebKit on Market without pagehide. Resume
   // on a new interaction there, or when Back restores the same document.
   for (const event of ["pointerdown", "keydown", "wheel"])

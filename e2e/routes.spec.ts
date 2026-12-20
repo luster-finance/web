@@ -1615,12 +1615,14 @@ test("the mobile Profile tabs stay in place when the Japanese guest session reso
   try {
     await page.goto("/profile?lang=ja", { waitUntil: "commit" })
     const tabs = page.locator(".profile .tabs")
-    await expect(page.locator("#p-wallet .sk")).toHaveCount(3)
+    await expect(page.locator("#p-wallet .sk")).toHaveCount(2)
     await expect(tabs).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const before = await tabs.boundingBox()
     scripts.resolve()
-    await expect(page.locator("#p-wallet button")).toBeVisible()
+    await expect(
+      page.locator("#p-wallet").getByRole("button", { name: message("Sign in", "ja") }),
+    ).toBeVisible()
     expect(await tabs.boundingBox()).toEqual(before)
   } finally {
     scripts.resolve()
@@ -1765,10 +1767,11 @@ if (designReview) {
       await expect(sheet.getByRole("heading", { name: "Add SOL" })).toBeVisible()
       await visit("arrival")
       const copy = sheet.getByRole("button", { name: "Copy address" })
-      const address = await copy.locator("code").innerText()
+      const address = await sheet.locator(".deposit-address code").innerText()
       await copy.click()
       await expect(sheet).toContainText("Waiting for SOL")
-      await expect(sheet).toContainText("✓")
+      await expect(copy).toHaveAttribute("data-copied", "")
+      await expect(copy).toBeFocused()
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("")
       if (browserName === "chromium")
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address)
@@ -1779,7 +1782,9 @@ if (designReview) {
         })
       })
       await copy.click()
-      await expect(copy).toContainText("Select and copy the address")
+      await expect(page.getByRole("alert").filter({ hasText: "Copy failed" })).toContainText(
+        address,
+      )
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(address)
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
       await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })

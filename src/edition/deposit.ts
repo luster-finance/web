@@ -1,9 +1,9 @@
 import { clusters } from "../catalog"
+import { copyButton } from "../copy-button"
 import { setText } from "../i18n/browser"
 import { onSession } from "../privy"
 import { ReadCache } from "../read-cache"
-import { showToast } from "../toast"
-import { h, short } from "../ui"
+import { h } from "../ui"
 import { walletScope } from "../wallet-scope"
 import { openSheet, type Sheet } from "./sheet"
 
@@ -84,40 +84,16 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
   const addressText = h("code", {}, address)
-  const copyLabel = h("span", { className: "sr-only", role: "status" }, "Copy address")
-  const icon = h("span", { className: "copy-icon", ariaHidden: "true" })
+  // The address in full, selectable, with the shared copy button: the one thing this sheet asks for.
   const copy = h(
-    "button",
-    {
-      type: "button",
-      className: "btn btn-primary deposit-copy",
-      ariaLabel: "Copy address",
-      onclick: async () => {
-        try {
-          await navigator.clipboard.writeText(address)
-          window.getSelection()?.removeAllRanges()
-          icon.className = "copy-check"
-          icon.textContent = "✓"
-          copyLabel.className = "sr-only"
-          setText(copyLabel, "Copied")
-          if (walletScope() === scope && sheet.isOpen)
-            showToast({ kind: "success", title: "Address copied", detail: short(address) })
-        } catch {
-          icon.className = "copy-icon"
-          icon.textContent = ""
-          copyLabel.className = "copy-help"
-          setText(copyLabel, "Select and copy the address")
-          const range = document.createRange()
-          range.selectNodeContents(addressText)
-          const selection = window.getSelection()
-          selection?.removeAllRanges()
-          selection?.addRange(range)
-        }
-      },
-    },
+    "div",
+    { className: "deposit-address" },
     addressText,
-    icon,
-    copyLabel,
+    copyButton({
+      value: address,
+      select: addressText,
+      isCurrent: () => walletScope() === scope && sheet.isOpen,
+    }),
   )
   const sheet: Sheet = openSheet(
     "Add SOL",

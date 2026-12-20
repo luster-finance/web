@@ -5,6 +5,8 @@ import type { Display } from "./i18n/server"
 // Each panel carries the signed-out notes and placeholders of the final size. The browser shows the notes only
 // once it knows the visitor is signed out (`html[data-session=out]`), so the screen a menu press draws and the
 // page the router commits agree from their first frame. Profile's module then fills the panels.
+// The wallet card leads with the balance and the next step of the story (Add SOL, then Draw now); the address and
+// its copy button come second. Sign out lives only in the account menu (src/account-menu.ts).
 export function ProfilePage({ display }: { display: Display }) {
   const { copy, attrs } = labels(display)
   // The module's sign-in button, which signs in only once the module has replaced it.
@@ -25,15 +27,28 @@ export function ProfilePage({ display }: { display: Display }) {
           {signIn}
         </div>
         <div className="session-other">
-          <div>
-            <p className="wallet-address">
-              <span className="sk">0000…0000 · 0.0000 SOL</span>
+          <div className="wallet-summary">
+            <p className="wallet-label">{copy("Balance")}</p>
+            <p className="wallet-balance">
+              <span className="sk">0.0000 SOL</span>
             </p>
-            <p className="wallet-sub">
-              <span className="sk">{copy("Privy embedded wallet")}</span>
+            <p className="wallet-id">
+              <span className="sk">0000…0000 · Devnet</span>
             </p>
           </div>
-          <span className="sk sk-pill" />
+          <div className="wallet-actions">
+            <button type="button" className="btn btn-secondary" aria-disabled="true">
+              {copy("Add SOL")}
+            </button>
+            <a
+              className="btn btn-primary"
+              href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
+              data-locale-path="/"
+              data-free-draw=""
+            >
+              {copy("Draw now")}
+            </a>
+          </div>
         </div>
       </section>
       <fieldset className="tabs">

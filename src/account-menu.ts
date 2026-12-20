@@ -1,8 +1,8 @@
+import { copyButton } from "./copy-button"
 import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
 import { openSheet, type Sheet } from "./edition/sheet"
 import { setText } from "./i18n/browser"
 import { onSession, signIn, signOut } from "./privy"
-import { showToast } from "./toast"
 import { h, short } from "./ui"
 import { walletScope } from "./wallet-scope"
 
@@ -85,29 +85,15 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       { className: "data account-balance", id: "account-balance", ariaLive: "polite" },
       solBalance(walletBalance()),
     )
-    const copy = h(
-      "button",
-      {
-        role: "menuitem",
-        type: "button",
-        tabIndex: -1,
-        className: "account-copy",
-        ariaLabel: "Copy address",
-        onclick: () => {
-          if (!address) return
-          if (!navigator.clipboard) return setText(copyStatus, "Copy failed")
-          void navigator.clipboard.writeText(address).then(
-            () => {
-              if (walletScope() !== openedFor || signal.aborted) return
-              if (active?.menu === menu) close(true)
-              showToast({ kind: "success", title: "Address copied", detail: short(address) })
-            },
-            () => setText(copyStatus, "Copy failed"),
-          )
-        },
+    const copy = copyButton({
+      value: address ?? "",
+      className: "account-copy",
+      attrs: { role: "menuitem", tabIndex: -1 },
+      isCurrent: () => walletScope() === openedFor && !signal.aborted,
+      onCopied: () => {
+        if (active?.menu === menu) close(true)
       },
-      h("span", { className: "account-copy-icon copy-icon", ariaHidden: "true" }),
-    )
+    })
     const add = h(
       "button",
       {

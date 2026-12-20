@@ -1,16 +1,17 @@
+import { copyButton } from "../copy-button.ts"
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { prizeOf } from "../gacha/prizes.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
-import { onSession, signIn, signOut } from "../privy.ts"
+import { onSession, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, inventory } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import { readBalance, solBalance, walletBalance } from "./deposit"
+import { feeReserve, openDeposit, readBalance, solBalance, walletBalance } from "./deposit"
 import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
 import type { Sheet } from "./sheet.ts"
 
@@ -31,7 +32,8 @@ function pullsOf(wallet: string): Pull[] {
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
 const empty = (title: string, action: Node) =>
   h("div", { className: "empty" }, h("p", {}, title), action)
-const toMarket = () => h("a", { className: "btn btn-primary", href: "/" }, "Draw a coin")
+// Secondary: the wallet card above already holds the page's one primary action.
+const toMarket = () => h("a", { className: "btn btn-secondary", href: "/" }, "Draw a coin")
 const signInButton = () =>
   h(
     "button",
@@ -91,11 +93,20 @@ export default function profile(signal: AbortSignal) {
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
   let balanceSlot: HTMLElement | undefined
+  let addButton: HTMLElement | undefined
+  let drawLink: HTMLElement | undefined
+  // The next step leads: Add SOL while the balance cannot pay for a draw, Draw now once it can. Only the fill
+  // changes, so neither button moves.
   const paintBalance = () => {
     if (!balanceSlot) return
     const value = walletBalance()
     balanceSlot.classList.toggle("sk", value === null)
-    setText(balanceSlot, value === null ? " · 0.0000 SOL" : " · " + solBalance(value))
+    setText(balanceSlot, value === null ? "0.0000 SOL" : solBalance(value))
+    const needsSol = value !== null && value < feeReserve
+    addButton?.classList.toggle("btn-primary", needsSol)
+    addButton?.classList.toggle("btn-secondary", !needsSol)
+    drawLink?.classList.toggle("btn-primary", !needsSol)
+    drawLink?.classList.toggle("btn-secondary", needsSol)
   }
   document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
@@ -107,44 +118,39 @@ export default function profile(signal: AbortSignal) {
 
   function showWallet(wallet: { address: string; label: string }) {
     balanceSlot = h("span")
+    addButton = h(
+      "button",
+      {
+        type: "button",
+        className: "btn btn-secondary",
+        onclick: (event: MouseEvent) => openDeposit(event),
+      },
+      "Add SOL",
+    )
+    drawLink = h(
+      "a",
+      { className: "btn btn-primary", href: "/", dataset: { freeDraw: "" } },
+      "Draw now",
+    )
     paintBalance()
     walletBox!.replaceChildren(
       h(
         "div",
-        {},
-        h("p", { className: "wallet-address" }, addressLink(wallet.address), balanceSlot),
-        h("p", { className: "wallet-sub" }, wallet.label + " · Devnet"),
-      ),
-      h(
-        "div",
-        { className: "wallet-actions" },
+        { className: "wallet-summary" },
+        h("p", { className: "wallet-label" }, "Balance"),
+        h("p", { className: "wallet-balance", ariaLive: "polite" }, balanceSlot),
         h(
-          "button",
-          {
-            type: "button",
-            className: "btn btn-secondary small",
-            onclick: async (event: Event) => {
-              const button = event.currentTarget as HTMLElement
-              try {
-                await navigator.clipboard.writeText(wallet.address)
-                setText(button, "Copied")
-              } catch {
-                setText(button, "Copy failed")
-              }
-            },
-          },
-          "Copy",
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            className: "btn btn-secondary small",
-            onclick: () => signOut().catch(() => {}),
-          },
-          "Sign out",
+          "p",
+          { className: "wallet-id" },
+          addressLink(wallet.address),
+          copyButton({
+            value: wallet.address,
+            isCurrent: () => !signal.aborted && address === wallet.address,
+          }),
+          h("span", { className: "wallet-network" }, "Devnet"),
         ),
       ),
+      h("div", { className: "wallet-actions" }, addButton, drawLink),
     )
   }
 
@@ -263,7 +269,7 @@ export default function profile(signal: AbortSignal) {
       if (!s.ready) return
       scope = null
       address = null
-      balanceSlot = undefined
+      balanceSlot = addButton = drawLink = undefined
       start()
       const wait = s.authenticated
       walletBox.replaceChildren(
@@ -300,7 +306,9 @@ export default function profile(signal: AbortSignal) {
     showPulls(wallet.address)
     void load()
     void readBalance(wallet.address).catch(() => {
-      if (!signal.aborted && walletScope() === next) balanceSlot?.replaceChildren()
+      if (signal.aborted || walletScope() !== next || !balanceSlot) return
+      balanceSlot.classList.remove("sk")
+      setText(balanceSlot, solBalance(null))
     })
   })
   signal.addEventListener(

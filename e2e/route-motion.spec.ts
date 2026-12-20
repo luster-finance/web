@@ -1044,13 +1044,13 @@ for (const start of ["top", "scrolled"] as const) {
         await expect(trigger).toBeFocused()
       }
       // Set the initial scroll position before sending input.
-      if (start === "scrolled") await page.evaluate(() => window.scrollTo(0, 320))
+      const initialY = start === "scrolled" ? 320 : 0
+      if (initialY) await page.evaluate((y) => window.scrollTo(0, y), initialY)
       const before = await readMenuPosition(page, "before")
 
       const states = [before]
       try {
-        if (start === "scrolled") expect(before.windowY).toBeGreaterThan(0)
-        else expect(before.windowY).toBe(0)
+        expect(before.windowY).toBe(initialY)
         if (input === "keyboard") await page.keyboard.press("Enter")
         else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
         states.push(await readMenuPosition(page, "menu-open"))
@@ -1077,18 +1077,11 @@ for (const start of ["top", "scrolled"] as const) {
         await expect(panel).toBeHidden()
         await expect(trigger).toBeFocused()
         states.push(await readMenuPosition(page, "escape"))
+        // The English layout should stay still while the menus open and close.
         for (const state of states.slice(1)) {
-          for (const key of [
-            "windowY",
-            "rootY",
-            "contentScrollY",
-            "viewportY",
-            "contentTop",
-          ] as const) {
-            expect
-              .soft(Math.abs(state[key] - before[key]), `${state.phase}: ${key}`)
-              .toBeLessThanOrEqual(1)
-          }
+          expect
+            .soft(Math.abs(state.contentTop - before.contentTop), `${state.phase}: contentTop`)
+            .toBeLessThanOrEqual(1)
           if (state.filtersTop != null && before.filtersTop != null) {
             expect
               .soft(Math.abs(state.filtersTop - before.filtersTop), `${state.phase}: filtersTop`)
@@ -1111,9 +1104,28 @@ for (const start of ["top", "scrolled"] as const) {
           await expect(japanese).toBeVisible()
           await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
         }
-        await expect(page.locator("html")).toHaveAttribute("lang", "ja")
-        await expect(trigger).toBeFocused()
         states.push(await readMenuPosition(page, "japanese-selected"))
+        await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+        await expect(page.locator('#main-navigation a[data-locale-path="/market"]')).toHaveText(
+          "マーケット",
+        )
+        await expect(trigger).toBeFocused()
+        await page.evaluate(async () => {
+          await document.fonts.ready
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          )
+        })
+        states.push(await readMenuPosition(page, "japanese-selected-settled"))
+
+        // Translated content can reflow. Compare the scroll offsets through selection.
+        for (const state of states.slice(1)) {
+          for (const key of ["windowY", "rootY", "contentScrollY", "viewportY"] as const) {
+            expect
+              .soft(Math.abs(state[key] - before[key]), `${state.phase}: ${key}`)
+              .toBeLessThanOrEqual(1)
+          }
+        }
       } finally {
         await testInfo.attach("language-menu-position", {
           body: JSON.stringify(states, null, 2),

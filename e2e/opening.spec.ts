@@ -253,8 +253,17 @@ test.describe("submitted pack opening", () => {
     })
     await page.goto(new URL("/?review=result&lang=en", review).href)
     await expect(resultDialog(page)).toBeVisible()
-    await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-    await expect(resultDialog(page)).toHaveCount(0, { timeout: 1500 })
+    const switched = await resultDialog(page).evaluate((dialog) => {
+      const account = document.querySelector(".account-trigger")
+      document.dispatchEvent(new Event("design-review:switch-wallet"))
+      return { accountReplaced: account?.isConnected === false, resultClosed: !dialog.isConnected }
+    })
+    expect(switched.accountReplaced, "The fixture wallet change reached the account header").toBe(
+      true,
+    )
+    expect(switched.resultClosed, "The previous wallet's result closed during the switch").toBe(
+      true,
+    )
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()

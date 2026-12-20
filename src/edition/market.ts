@@ -531,7 +531,8 @@ export default async function market(signal: AbortSignal) {
     wallet = address
     if (import.meta.env.MODE === "design-review") {
       reviewContinuation = null
-      reviewSheet?.close()
+      // The old wallet's result must release the new wallet's controls as soon as the wallet changes.
+      reviewSheet?.close(undefined, false)
       reviewSheet = undefined
     }
     // A finished reveal belongs to the wallet that drew it.

@@ -1,4 +1,6 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
+
+const isDrawReview = typeof import.meta.env !== "undefined" && import.meta.env.MODE === "pr-preview"
 const drawReviewMessages = {
   "Draw review · Sample data": [
     "抽選レビュー・模擬データ",
@@ -49,7 +51,7 @@ const drawReviewMessages = {
 } satisfies Record<string, [string, string, string]>
 
 const messages: Record<string, [string, string, string]> = {
-  ...(import.meta.env.MODE === "pr-preview" ? drawReviewMessages : {}),
+  ...(isDrawReview ? drawReviewMessages : {}),
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
   Open: ["開封する", "拆包", "열기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
@@ -834,7 +836,7 @@ const drawReviewKeyedMessages = {
 } satisfies Record<string, [string, string, string, string]>
 
 const keyedMessages: Record<string, [string, string, string, string]> = {
-  ...(import.meta.env.MODE === "pr-preview" ? drawReviewKeyedMessages : {}),
+  ...(isDrawReview ? drawReviewKeyedMessages : {}),
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],

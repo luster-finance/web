@@ -1,0 +1,304 @@
+import { expect, test, type Locator, type Page } from "@playwright/test"
+
+import { recordedDraw } from "../src/gacha/recorded-draw"
+
+test.use({ hasTouch: true })
+
+const trade = "/trade-demo?lang=en"
+const tradeOpener = (page: Page) => page.getByRole("button", { name: "List for sale" })
+const tradeSheet = (page: Page) => page.getByRole("dialog", { name: "List for sale" })
+const closeButton = (sheet: Locator) => sheet.getByRole("button", { name: "Close", exact: true })
+const reviewURL = process.env.DESIGN_REVIEW_URL
+
+function focusState(opener: Locator) {
+  return opener.evaluate((element) => {
+    const active = document.activeElement
+    const style = getComputedStyle(element)
+    return {
+      active: active?.tagName,
+      activeClass: active?.getAttribute("class"),
+      focused: active === element,
+      visible: element.matches(":focus-visible"),
+      outlineColor: style.outlineColor,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+      outlineOffset: style.outlineOffset,
+      boxShadow: style.boxShadow,
+    }
+  })
+}
+
+async function tabTo(page: Page, target: Locator) {
+  for (let index = 0; index < 32; index++) {
+    if (await target.evaluate((element) => document.activeElement === element)) return
+    await page.keyboard.press("Tab")
+  }
+  await expect(target).toBeFocused()
+}
+
+async function open(page: Page, trigger: Locator, input: "keyboard" | "mouse" | "touch") {
+  if (input === "keyboard") {
+    await tabTo(page, trigger)
+    await page.keyboard.press("Enter")
+  } else if (input === "mouse") await trigger.click()
+  else await trigger.tap()
+}
+
+test.beforeEach(async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+})
+
+for (const [from, to] of [
+  ["keyboard", "mouse"],
+  ["keyboard", "touch"],
+  ["mouse", "mouse"],
+  ["touch", "touch"],
+  ["keyboard", "mouse backdrop"],
+  ["keyboard", "touch backdrop"],
+  ["mouse", "Escape"],
+  ["touch", "Escape"],
+  ["keyboard", "Enter"],
+  ["keyboard", "Space"],
+] as const) {
+  test(`trade sheet returns focus for ${from} → ${to}`, async ({ page, browserName }, info) => {
+    await page.goto(trade)
+    const trigger = tradeOpener(page)
+    const dialog = tradeSheet(page)
+    await expect(trigger).toBeEnabled()
+    await open(page, trigger, from)
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveAccessibleName("List for sale")
+    expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(true)
+    const close = closeButton(dialog)
+    await expect(close).toBeVisible()
+
+    if (to === "mouse") await close.click()
+    else if (to === "touch") await close.tap()
+    else if (to === "mouse backdrop") await page.mouse.click(8, 8)
+    else if (to === "touch backdrop") await page.touchscreen.tap(8, 8)
+    else if (to === "Escape") await page.keyboard.press(to)
+    else {
+      await tabTo(page, close)
+      await page.keyboard.press(to)
+    }
+    await expect(dialog).toBeHidden()
+    const state = await focusState(trigger)
+    await info.attach("focus-after-close", {
+      body: JSON.stringify(state),
+      contentType: "application/json",
+    })
+    if (from === "keyboard" && to === "mouse") {
+      await page.mouse.move(8, 8)
+      await info.attach("keyboard-open-mouse-close", {
+        body: await page.screenshot({ scale: "css" }),
+        contentType: "image/png",
+      })
+    }
+    if (to === "Escape" || to === "Enter" || to === "Space") {
+      expect(state).toMatchObject({
+        focused: true,
+        visible: true,
+        outlineColor: "rgb(168, 130, 58)",
+        outlineStyle: "solid",
+        outlineWidth: "2px",
+        outlineOffset: "3px",
+        boxShadow: "none",
+      })
+      await page.keyboard.press("Tab")
+      await expect(
+        browserName === "webkit"
+          ? page.getByRole("button", { name: "Reset demo" })
+          : page.getByRole("link", { name: "Devnet profile" }),
+      ).toBeFocused()
+      await page.keyboard.press("Shift+Tab")
+      await expect(trigger).toBeFocused()
+      await page.keyboard.press("Shift+Tab")
+      await expect(page.getByRole("combobox")).toBeFocused()
+    } else {
+      expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
+    }
+  })
+}
+
+for (const input of ["mouse", "touch"] as const) {
+  test(`recent-pull coin returns to the pressed coin after ${input} → Escape`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const now = Math.floor(Date.now() / 1000)
+    await page.route("**/api/v3/events?**", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { kind: "settle", ok: true, serials: [62], signature: "e2e-pull-62", blockTime: now },
+          ],
+          pages: 1,
+        },
+      }),
+    )
+    await page.goto("/?lang=en")
+    const trigger = page.getByRole("button", { name: /Wrenford Dragon Rider/ })
+    const dialog = page.getByRole("dialog", { name: "Wrenford Dragon Rider" })
+    await expect(trigger).toBeVisible()
+    await trigger.scrollIntoViewIfNeeded()
+    const scroll = await page.evaluate(() => window.scrollY)
+    await open(page, trigger, input)
+    await expect(dialog).toBeVisible()
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
+    for (const key of ["Tab", "Shift+Tab", "Tab", "Tab"] as const) {
+      await page.keyboard.press(key)
+      expect(
+        await dialog.evaluate(
+          (element) =>
+            element.contains(document.activeElement) || document.activeElement === document.body,
+        ),
+      ).toBe(true)
+    }
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll)
+    expect(await focusState(trigger)).toMatchObject({
+      focused: true,
+      visible: true,
+      outlineStyle: "solid",
+    })
+  })
+}
+
+test("a direct legacy coin link leaves the page without an opener ring", async ({ page }) => {
+  await page.goto("/market?lang=en")
+  await expect(page.getByRole("heading", { name: "Market", exact: true })).toBeVisible()
+  await page.goto("/?coin=62&lang=en")
+  const coin = page.getByRole("dialog", { name: "Wrenford Dragon Rider" })
+  const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+  await expect(coin).toBeVisible()
+  expect(await focusState(draw)).toMatchObject({
+    focused: false,
+    visible: false,
+    outlineStyle: "none",
+  })
+  await page.keyboard.press("Escape")
+  await expect(coin).toBeHidden()
+  expect(await focusState(draw)).toMatchObject({
+    focused: false,
+    visible: false,
+    outlineStyle: "none",
+  })
+  await page.goBack()
+  await expect(page).toHaveURL(/\/market\?lang=en$/)
+  await expect(page.getByRole("heading", { name: "Market", exact: true })).toBeVisible()
+})
+
+test("mobile Sort & filter can swipe closed after opening with the keyboard", async ({
+  page,
+  isMobile,
+}, info) => {
+  test.skip(!isMobile, "Desktop Sort & filter is a popover with no swipe dismissal")
+  await page.goto("/market?lang=en")
+  const trigger = page.getByRole("button", { name: "Sort & filter" })
+  const dialog = page.getByRole("dialog", { name: "Sort & filter" })
+  await expect(trigger).toBeEnabled()
+  await open(page, trigger, "keyboard")
+  await expect(dialog).toHaveCSS("opacity", "1")
+  const heading = (await dialog.getByRole("heading").boundingBox())!
+  const x = heading.x + 40
+  const y = heading.y + heading.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + 220, { steps: 5 })
+  await page.mouse.up()
+  await expect(dialog).toBeHidden()
+  const state = await focusState(trigger)
+  await info.attach("focus-after-swipe", {
+    body: JSON.stringify(state),
+    contentType: "application/json",
+  })
+  expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
+})
+
+test("a design review direct result closes without giving focus to Draw now", async ({ page }) => {
+  test.skip(!reviewURL, "Requires the isolated design-review Worker")
+  await page.goto(new URL("/?review=result&lang=en", reviewURL).href)
+  const dialog = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+  const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+  await expect(dialog).toBeVisible()
+  expect(await focusState(draw)).toMatchObject({
+    focused: false,
+    visible: false,
+    outlineStyle: "none",
+  })
+  await closeButton(dialog).click()
+  await expect(dialog).toBeHidden()
+  expect(await focusState(draw)).toMatchObject({
+    focused: false,
+    visible: false,
+    outlineStyle: "none",
+  })
+  await page.keyboard.press("Tab")
+  expect(await page.evaluate(() => document.activeElement?.matches("a, button, summary"))).toBe(
+    true,
+  )
+})
+
+test("design review Account restores focus after closing and signing out", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(
+    !reviewURL || !isMobile,
+    "Requires the mobile account sheet in the design-review Worker",
+  )
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const account = page.getByRole("button", { name: "Account", exact: true })
+  const dialog = page.getByRole("dialog", { name: "Account", exact: true })
+  await expect(account).toBeEnabled()
+
+  await open(page, account, "keyboard")
+  await expect(dialog).toBeVisible()
+  await closeButton(dialog).tap()
+  await expect(dialog).toBeHidden()
+  expect(await focusState(account)).toMatchObject({ visible: false, outlineStyle: "none" })
+
+  await open(page, account, "touch")
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  expect(await focusState(account)).toMatchObject({ focused: true, visible: true })
+
+  await page.getByRole("button", { name: "Language" }).tap()
+  await page.getByRole("menuitemradio", { name: "日本語" }).tap()
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+  await page.locator(".account-trigger").tap()
+  const signOut = page.getByRole("dialog").getByRole("menuitem", { name: "サインアウト" })
+  await expect(signOut).toBeVisible()
+  await signOut.tap()
+  await expect(account).toHaveCount(0)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page.locator(".account .sign-in")).toBeFocused()
+})
+
+test("design review Profile opens the saved result and returns to its row", async ({ page }) => {
+  test.skip(!reviewURL, "Requires the isolated design-review wallet fixture")
+  await page.goto(new URL("/profile?review=history&lang=en", reviewURL).href)
+  await page.getByText("Pulls", { exact: true }).click()
+  const entry = page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl", exact: true })
+  const dialog = page.getByRole("dialog", { name: "Korvia Owl" })
+  await entry.click()
+  await expect(dialog).toBeVisible()
+  await dialog.getByText("Proof", { exact: true }).click()
+  await expect(
+    dialog
+      .locator(".facts dt")
+      .filter({ hasText: /^Receipt$/ })
+      .locator("+ dd a"),
+  ).toHaveAttribute(
+    "href",
+    `https://explorer.solana.com/address/${recordedDraw.receipt}?cluster=devnet`,
+  )
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  expect(await focusState(entry)).toMatchObject({
+    focused: true,
+    visible: true,
+    outlineStyle: "solid",
+  })
+})

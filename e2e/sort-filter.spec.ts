@@ -531,17 +531,14 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  // A menu move shows the page at once; only a phone's coin and its list use a captured transition.
+  // The menu and the new coin both keep their real DOM available to input.
   await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
-  const captures = await page.evaluate(
-    () => typeof document.startViewTransition === "function" && innerWidth < 640,
-  )
   const coin = page.locator(".market-catalog .prize").first()
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
-  if (captures) await expect(page.locator("html")).toHaveAttribute("data-route-transition", "ready")
-  else await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
+  await page.getByRole("link", { name: "Draw now" }).click({ trial: true })
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
   await page.goBack({ waitUntil: "commit" })
@@ -552,6 +549,29 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
 
 test("Market and detail use opacity without a moving coin snapshot", async ({ page }) => {
   await page.addInitScript(() => {
+    document.addEventListener(
+      "animationstart",
+      (event) => {
+        const content = document.getElementById("content")
+        if (event.target !== content || !content?.querySelector("#coin-page")) return
+        const enter = content
+          .getAnimations()
+          .find(
+            (animation) =>
+              animation instanceof CSSAnimation && animation.animationName === event.animationName,
+          )
+        if (!(enter?.effect instanceof KeyframeEffect)) return
+        const [start] = enter.effect.getKeyframes()
+        const style = getComputedStyle(content)
+        document.documentElement.dataset.liveEntrance = JSON.stringify({
+          duration: enter.effect.getTiming().duration,
+          firstOpacity: Number(start?.opacity),
+          transform: style.transform,
+          filter: style.filter,
+        })
+      },
+      true,
+    )
     const observe = (transition: ViewTransition) => {
       const data = document.documentElement.dataset
       delete data.routeFinished
@@ -652,8 +672,31 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
     await expect(page).toHaveURL(new URL(expected!, page.url()).href)
     await expect(page.locator("#coin-page .coin-photo img")).toBeVisible()
     // A Market push fades the live detail, keeping Draw now reachable during its entrance.
+    await expect
+      .poll(async () => JSON.parse((await html.getAttribute("data-live-entrance")) ?? "null"))
+      .toEqual({
+        duration: native || phone ? 200 : 120,
+        firstOpacity: 0.4,
+        transform: "none",
+        filter: "none",
+      })
+    await page.locator("#coin-page a[data-free-draw]").click({ trial: true })
     await expect(html).not.toHaveAttribute("data-route-proof")
     expect(await page.locator(".account").boundingBox()).toEqual(header)
+    // This case measures Back on its own. A Back during the live entrance has its own
+    // route-motion regression and intentionally interrupts both animations.
+    await page.locator("#content").evaluate(async (content) => {
+      await Promise.all(
+        content
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation instanceof CSSAnimation &&
+              animation.animationName.startsWith("route-enter-"),
+          )
+          .map((animation) => animation.finished),
+      )
+    })
     await html.evaluate((node) => node.removeAttribute("data-route-proof"))
     await page.goBack({ waitUntil: "commit" })
     await expect(page).toHaveURL(/\/market\?lang=en$/)

@@ -174,7 +174,7 @@ export default async function market(signal: AbortSignal) {
     const pool = (snapshot ?? known)?.index.pool
     return pool ? new Set(pool.availableSerials) : null
   }
-  const showCoin = (serial: number) => {
+  const showCoin = (serial: number, opener?: HTMLButtonElement) => {
     coinSheet = openCoin(
       serial,
       () => {
@@ -183,6 +183,7 @@ export default async function market(signal: AbortSignal) {
       },
       undefined,
       signal,
+      opener,
     )
   }
 
@@ -1120,10 +1121,7 @@ export default async function market(signal: AbortSignal) {
         reviewSheet?.close()
         directSheet = reviewSheet = openResultSheet(confirmed.renderCard(), {
           fullHeight: true,
-          onClose() {
-            if (!signal.aborted && owner === wallet)
-              machine.querySelector("button")?.focus({ preventScroll: true })
-          },
+          opener: null,
         })
       }
     }

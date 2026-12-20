@@ -31,6 +31,7 @@ export function openCoin(
   onDraw?: () => void,
   root?: HTMLElement,
   signal?: AbortSignal,
+  opener?: HTMLElement,
 ) {
   const coin = asset(serial)
   const name = coinDisplayName(coin)
@@ -226,6 +227,7 @@ export function openCoin(
     sheet = openSheet(name, view, {
       title: name,
       actions,
+      opener,
       onClose() {
         start()
         disposeActivity?.()

@@ -1,0 +1,9 @@
+engine	width	reduced_motion	active	back	blank	contextMenu	keyboard	middle	modifier	pageshow	pending	pointerCancel	rare	replace	scroll	space	scale	border	focus_outline	offset	failure
+chromium	1440	False	True	True	True	True	n/a	True	True	True	True	True	True	True	True	n/a	0.98	rgb(168, 130, 58)	3px	0px	n/a
+chromium	1440	True	n/a	True	True	True	True	True	True	True	True	True	True	True	True	True	1	rgb(22, 20, 15)	2px	3px	n/a
+chromium	390	False	n/a	True	True	True	n/a	True	True	True	True	True	True	True	True	n/a	0.98	rgb(168, 130, 58)	3px	0px	n/a
+chromium	390	True	n/a	True	True	True	True	True	True	True	True	True	True	True	True	True	1	rgb(22, 20, 15)	2px	3px	n/a
+webkit	1440	False	True	True	True	True	n/a	True	True	True	True	True	True	True	True	n/a	0.98	rgb(168, 130, 58)	3px	0px	n/a
+webkit	1440	True	n/a	True	True	True	True	True	True	True	True	True	True	True	True	True	1	rgb(22, 20, 15)	2px	3px	n/a
+webkit	390	False	n/a	True	True	True	n/a	True	True	True	True	True	True	True	True	n/a	0.98	rgb(168, 130, 58)	3px	0px	n/a
+webkit	390	True	n/a	True	True	True	True	True	True	True	True	True	True	True	True	True	1	rgb(22, 20, 15)	2px	3px	n/a

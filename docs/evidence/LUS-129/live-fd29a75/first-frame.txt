@@ -1,0 +1,4 @@
+Test: the first visible Market coin accepts Draw now and sends one intent.
+Old ad9e876c / mobile-chromium: document and router both failed the first frame hit test; the actual tap left the browser on /coins/51?lang=en.
+New fd29a759 / desktop-chromium, desktop-webkit, mobile-chromium, mobile-webkit: 8 passed (7.2 s), 0 failed, 0 skipped.
+Each engine and width tested a real pointer click or tap with initial modules held, and again with the Market already initialized. Each case observed one free draw intent for /coins/51 and one corresponding Gacha action. The guest fixture cannot sign or purchase.

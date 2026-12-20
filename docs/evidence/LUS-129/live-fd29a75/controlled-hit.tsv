@@ -1,0 +1,25 @@
+round	path	width	skip_snapshot	load1	received_document	first_frame_ms	first_hit_ms	frame_to_hit_ms	first_hit_target	frame_inert	frame_session	primary_reached	error
+0	native	1440	False	3.162109375	True	462.0	652.5	190.5	HTML.	False			
+0	native	1440	True	3.162109375	True	281.7	281.7	0.0	SPAN.	False			
+0	native	390	False	3.162109375	True	198.4	375.7	177.3	HTML.	False			
+0	native	390	True	3.46923828125	True	160.6	160.6	0.0	SPAN.	False			
+0	soft	1440	False	3.46923828125	False	72.9	72.9	0.0	SPAN.	False	out		
+0	soft	1440	True	3.46923828125	False	148.7	148.7	0.0	SPAN.	False	out		
+0	soft	390	False	3.46923828125	False	191.9	425.7	233.8	HTML.	False	out		
+0	soft	390	True	3.46923828125	False	221.4	221.4	0.0	SPAN.	False	out		
+1	native	1440	True	3.751953125	True	154.3	154.3	0.0	SPAN.	False			
+1	native	1440	False	3.751953125	True	434.7	629.1	194.4	HTML.	False			
+1	native	390	True	3.751953125	True	140.6	140.6	0.0	SPAN.	False			
+1	native	390	False	3.751953125	True	168.2	353.0	184.8	HTML.	False			
+1	soft	1440	True	3.69140625	False	131.9	131.9	0.0	SPAN.	False	out		
+1	soft	1440	False	3.69140625	False	134.3	134.3	0.0	SPAN.	False	out		
+1	soft	390	True	3.69140625	False	141.1	141.1	0.0	SPAN.	False	out		
+1	soft	390	False	3.69140625	False	199.4	418.3	218.9	HTML.	False	out		
+2	native	1440	False	3.69140625	True	121.5	302.4	180.9	HTML.	False		/	
+2	native	1440	True	3.69140625	True	685.7	685.7	0.0	SPAN.	False		/	
+2	native	390	False	4.1962890625	True	293.4	488.2	194.8	HTML.	False		/	
+2	native	390	True	4.1962890625	True	171.3	171.3	0.0	SPAN.	False		/	
+2	soft	1440	False	4.1962890625	False	66.1	66.1	0.0	SPAN.	False	out	/	
+2	soft	1440	True	4.1962890625	False	150.5	150.5	0.0	SPAN.	False	out	/	
+2	soft	390	False	4.1962890625	False	166.7	400.6	233.9	HTML.	False	out	/	
+2	soft	390	True	4.1962890625	False	140.0	140.0	0.0	SPAN.	False	out	/	

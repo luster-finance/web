@@ -671,23 +671,51 @@ test("leaving Gacha adds no pulls to the row the visitor no longer sees", async 
 test("the visible Market coin opens even when new detail requests stop responding", async ({
   page,
 }) => {
-  const coin = (url: URL) => url.pathname === "/coins/51" && isPayload(url)
-  const loaded = page.waitForResponse((response) => coin(new URL(response.url())), {
-    timeout: 5_000,
+  const payloads: string[] = []
+  const assets: string[] = []
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith("/coins/") && isPayload(url))
+      payloads.push(url.pathname + "?lang=" + url.searchParams.get("lang"))
+    if (url.pathname.startsWith("/api/v3/assets/")) assets.push(url.pathname)
   })
-  await Promise.all([page.goto("/market?lang=ja"), loaded.then((response) => response.finished())])
+  const waitForCoin = (serial: number, lang: string) =>
+    page
+      .waitForResponse((response) => {
+        const url = new URL(response.url())
+        return (
+          url.pathname === "/coins/" + serial &&
+          url.searchParams.get("lang") === lang &&
+          isPayload(url)
+        )
+      })
+      .then((response) => response.finished())
+
+  await Promise.all([waitForCoin(51, "en"), page.goto("/market?lang=en")])
+  await page.getByRole("button", { name: "Language" }).click()
+  await Promise.all([
+    waitForCoin(51, "ja"),
+    page.getByRole("menuitemradio", { name: "日本語" }).click(),
+  ])
+  const coin = (url: URL) => url.pathname === "/coins/10" && isPayload(url)
+  const card = page.locator('.market-catalog a[data-serial="10"]')
+  await expect(card).not.toBeInViewport()
+  expect(payloads.some((href) => href.startsWith("/coins/10?"))).toBe(false)
+  await Promise.all([waitForCoin(10, "ja"), card.scrollIntoViewIfNeeded()])
+  expect(payloads.filter((href) => href === "/coins/51?lang=ja")).toHaveLength(1)
+  expect(assets).toEqual([])
   const held = Promise.withResolvers<void>()
   await page.route(coin, async (route) => {
     await held.promise
     await route.continue().catch(() => {})
   })
   try {
-    await page.locator('.market-catalog a[data-serial="51"]').click()
-    const detail = page.locator('#coin-page[data-serial="51"]')
-    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph", {
+    await card.click()
+    const detail = page.locator('#coin-page[data-serial="10"]')
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Korvia Owl", {
       timeout: 3_000,
     })
-    await expect(detail.locator(".coin-price b")).toHaveText("￥2,000")
+    await expect(detail.locator(".coin-price b")).toHaveText("￥300")
     await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=ja")
     await detail.locator("a[data-free-draw]").click({ trial: true })
   } finally {

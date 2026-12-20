@@ -1,4 +1,4 @@
-import { avatarStyles, avatarSvg, type AvatarStyle } from "./avatar"
+import { avatarIcon } from "./avatar"
 import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
 import { openSheet, type Sheet } from "./edition/sheet"
 import { setText } from "./i18n/browser"
@@ -25,17 +25,13 @@ function lineIcon(size: number, d: string) {
   return icon
 }
 
-// LUS-133 mock: `?avatar=facets|glow|segments` picks the candidate style.
-function mockStyle(): AvatarStyle {
-  const asked = new URLSearchParams(location.search).get("avatar")
-  return avatarStyles.find((s) => s === asked) ?? "facets"
-}
-const avatar = (address?: string) => {
+const avatar = (address: string | undefined, size: number) => {
   const el = h("span", { className: "account-avatar", ariaHidden: "true" })
   // Signed in without a wallet yet: a plain person glyph, never the Luster mark.
-  el.innerHTML = address
-    ? avatarSvg(address, mockStyle())
-    : '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M27 28v-1.5a4 4 0 0 0-4-4h-6a4 4 0 0 0-4 4V28m10-12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" fill="none" stroke="#6E6A60" stroke-width="1.5" stroke-linecap="round"/></svg>'
+  if (address) el.append(avatarIcon(address, size))
+  else
+    el.innerHTML =
+      '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M27 28v-1.5a4 4 0 0 0-4-4h-6a4 4 0 0 0-4 4V28m10-12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" fill="none" stroke="#6E6A60" stroke-width="1.5" stroke-linecap="round"/></svg>'
   return el
 }
 const addIcon = () => lineIcon(24, "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM8 12h8m-4-4v8")
@@ -165,7 +161,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ? h(
             "div",
             { className: "account-identity", role: "presentation" },
-            avatar(address),
+            avatar(address, 32),
             h("span", { className: "data" }, short(address)),
             copy,
           )
@@ -314,7 +310,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
             }
           },
         },
-        avatar(scope?.address),
+        avatar(scope?.address, 40),
       )
       account.replaceChildren(trigger, copyStatus)
     }

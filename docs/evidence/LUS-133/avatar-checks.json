@@ -1,0 +1,12 @@
+{
+  "chromium": {
+    "sameAddressSameIcon": true,
+    "sixAddressesDistinct": true,
+    "requests": []
+  },
+  "webkit": {
+    "sameAddressSameIcon": true,
+    "sixAddressesDistinct": true,
+    "requests": []
+  }
+}

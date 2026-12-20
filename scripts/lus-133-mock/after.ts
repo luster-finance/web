@@ -47,7 +47,7 @@ for (const [engineName, engine] of [
     // Signed out: only the globe is gone.
     await open(page, "&review=guest")
     await page.screenshot({ path: `${out}after-out-${tag}.png` })
-    // Signed in, default avatar (A).
+    // Signed in: the Jazzicon of the simulated wallet.
     await open(page, "")
     await page.screenshot({ path: `${out}after-in-${tag}.png` })
     await page.locator(".menu-trigger").click()
@@ -62,16 +62,9 @@ for (const [engineName, engine] of [
     await page.waitForTimeout(700)
     await page.screenshot({ path: `${out}after-account-${tag}.png` })
     await page.keyboard.press("Escape")
-    // Avatar candidates B and C in the real header.
-    if (engineName === "chromium")
-      for (const style of ["facets", "glow", "segments"]) {
-        await open(page, "&avatar=" + style)
-        await page.screenshot({ path: `${out}after-in-${style}-${tag}.png` })
-        await page.locator(".account-trigger").click()
-        await page.waitForTimeout(700)
-        await page.screenshot({ path: `${out}after-account-${style}-${tag}.png` })
-        await page.keyboard.press("Escape")
-      }
+    // Signed in before a wallet exists: the person glyph instead of a Jazzicon.
+    await open(page, "&review=auth-no-wallet")
+    await page.screenshot({ path: `${out}after-nowallet-${tag}.png` })
     // Keyboard: Enter opens, ArrowRight expands, ArrowDown moves, Escape closes and returns focus.
     await open(page, "")
     const keys: Record<string, unknown> = {}

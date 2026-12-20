@@ -42,7 +42,13 @@ const boards: Record<string, string> = {
       ),
       shot(
         "after-in-chromium-pc.png",
-        "変更後・ログイン済み：アドレスから生成したアバター（案 A）",
+        "変更後・ログイン済み：アドレスの Jazzicon（白い縁＋outline の枠）",
+        PC_HEAD,
+        0.75,
+      ),
+      shot(
+        "after-nowallet-chromium-pc.png",
+        "変更後・ログイン済みでウォレットがまだない：secondary の線の人のアイコン",
         PC_HEAD,
         0.75,
       ),
@@ -50,12 +56,13 @@ const boards: Record<string, string> = {
   ),
   "02-header-sp-before-after": page(
     "ヘッダー SP 390：変更前 / 変更後",
-    "左 2 枚が未ログイン（変更前は本番）、右 2 枚がログイン済み（変更前はローカル ec892c2）。",
+    "1・2 枚目が未ログイン（変更前は本番）、3・4 枚目がログイン済み（変更前はローカル ec892c2）、5 枚目はウォレットのないログイン状態。メニューのボタンとマークの間は 8px。",
     [
       shot("before-prod-out-sp.png", "変更前・未ログイン（本番）", SP_HEAD),
       shot("after-out-chromium-sp.png", "変更後・未ログイン", SP_HEAD),
       shot("before-local-in-sp.png", "変更前・ログイン済み", SP_HEAD),
-      shot("after-in-chromium-sp.png", "変更後・ログイン済み（案 A）", SP_HEAD),
+      shot("after-in-chromium-sp.png", "変更後・ログイン済み（Jazzicon）", SP_HEAD),
+      shot("after-nowallet-chromium-sp.png", "変更後・ウォレットなし", SP_HEAD),
     ].join(""),
     "row",
   ),
@@ -80,33 +87,34 @@ const boards: Record<string, string> = {
     "row",
   ),
   "05-avatar-in-header": page(
-    "ヘッダーとアカウントメニューの中のアバター（同じアドレス US51…ELFx）",
-    "左端のロゴ（墨の楕円）と、右端のアカウント（明るい円＋白い縁）を見比べる。メニュー内の行は 32px。",
-    ["facets", "glow", "segments"]
-      .map((s, i) =>
-        [
-          shot(
-            `after-in-${s}-chromium-pc.png`,
-            `案 ${"ABC"[i]} PC ヘッダー`,
-            [100, 0, 1240, 70],
-            0.8,
-          ),
-          shot(
-            `after-account-${s}-chromium-pc.png`,
-            `案 ${"ABC"[i]} アカウントメニュー`,
-            [1000, 0, 330, 260],
-          ),
-          shot(`after-in-${s}-chromium-sp.png`, `案 ${"ABC"[i]} SP`, [0, 0, 390, 70]),
-        ].join(""),
-      )
+    "ヘッダーとアカウントメニューの中の Jazzicon（同じアドレス US51…ELFx）",
+    "左端のロゴ（墨の楕円）と、右端のアカウント（色の円＋白い縁＋outline）を見比べる。ヘッダーは 40px、メニュー内の行は 32px。",
+    [
+      shot("after-in-chromium-pc.png", "PC ヘッダー", [100, 0, 1240, 70], 0.8),
+      shot("after-account-chromium-pc.png", "PC アカウントメニュー", [1000, 0, 330, 260]),
+      shot("after-in-chromium-sp.png", "SP ヘッダー", [0, 0, 390, 70]),
+      shot("after-account-chromium-sp.png", "SP アカウントのシート", [0, 510, 390, 334]),
+    ]
       .map((row) => `<div class="grid" style="flex-direction:row">${row}</div>`)
       .join(""),
   ),
   "06-webkit-vs-chromium": page(
     "Chromium と WebKit の比較（変更後）",
-    "同じ状態を両エンジンで撮影。差は文字のレンダリングのみ（配置・寸法・アバターの描画は同じ）。",
-    ["pc", "sp"]
-      .map((v) =>
+    "同じ状態を両エンジンで撮影した。上 2 段はログイン済みのヘッダー、下 2 段は言語を展開したメニュー。",
+    [
+      ...["pc", "sp"].map((v) =>
+        ["chromium", "webkit"]
+          .map((e) =>
+            shot(
+              `after-in-${e}-${v}.png`,
+              `${e} ${v === "pc" ? "PC 1440" : "SP 390"} ログイン済み`,
+              v === "pc" ? [0, 0, 1440, 70] : [0, 0, 390, 70],
+              v === "pc" ? 0.6 : 1,
+            ),
+          )
+          .join(""),
+      ),
+      ...["pc", "sp"].map((v) =>
         ["chromium", "webkit"]
           .map((e) =>
             shot(
@@ -116,7 +124,8 @@ const boards: Record<string, string> = {
             ),
           )
           .join(""),
-      )
+      ),
+    ]
       .map((row) => `<div class="grid" style="flex-direction:row">${row}</div>`)
       .join(""),
   ),

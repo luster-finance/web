@@ -1,0 +1,13 @@
+condition	pair	version	n	document	RSC	with_TTFB	with_send_to_header	duplicate_product_doc_RSC	local_cache_hits	colo_counts	CF_cache_status
+pc-tap	AB	A	24	16	8	24	24	0	0	{'NRT': 24}	{'absent': 24}
+pc-tap	AB	B	24	15	9	24	24	1	0	{'NRT': 24, 'unknown': 1}	{'absent': 25}
+pc-tap	AA	A	48	30	18	48	48	0	0	{'NRT': 48}	{'absent': 48}
+pc-tap	BB	B	48	27	21	48	48	1	0	{'NRT': 49}	{'absent': 49}
+sp-tap	AB	A	24	5	19	24	24	0	0	{'NRT': 24}	{'absent': 24}
+sp-tap	AB	B	24	6	18	24	24	1	0	{'NRT': 24, 'unknown': 1}	{'absent': 25}
+sp-tap	AA	A	48	17	31	48	48	0	0	{'NRT': 48}	{'absent': 48}
+sp-tap	BB	B	48	14	34	48	48	3	0	{'NRT': 49, 'unknown': 2}	{'absent': 51}
+pc-idle	AB	A	24	24	0	24	24	0	0	{'NRT': 24}	{'absent': 24}
+pc-idle	AB	B	24	24	0	24	24	0	0	{'NRT': 24}	{'absent': 24}
+pc-idle	AA	A	48	48	0	48	48	0	0	{'NRT': 48}	{'absent': 48}
+pc-idle	BB	B	48	48	0	48	48	0	0	{'NRT': 48}	{'absent': 48}

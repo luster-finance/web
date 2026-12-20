@@ -1,0 +1,4 @@
+condition	independent_blocks	samples_per_version	A_p50_p95	B_p50_p95	p95_difference	block_bootstrap_low	block_bootstrap_high
+pc-tap	24	72	264.0 / 309.0	265.6 / 381.7	72.7	6.2	147.7
+sp-tap	24	72	304 / 376.9	316.2 / 481.7	104.8	-58.8	172.1
+pc-idle	24	72	192.2 / 380.1	188.9 / 355.2	-24.9	-110.3	93.8

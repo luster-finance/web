@@ -1,0 +1,7 @@
+block	condition	type	side	position	doc_start	doc_headers	doc_end	RSC_start	RSC_headers	RSC_end	RSC_during_document	usable_ms
+5	sp-tap	BB	B	0	18.03	160.33	162.0	99.01	143.84	145.54	True	360.7
+15	pc-tap	BB	B	0	2.54	167.84	168.57	93.94	124.7	126.32	True	384
+15	sp-tap	BB	B	1	29.92	110.32	112.06	116.25	n/a	n/a	False	310.9
+18	pc-tap	AB	B	1	3.09	88.6	90.2	80.5	n/a	n/a	True	303.3
+19	sp-tap	BB	B	1	15.43	105.12	105.35	111.02	n/a	n/a	False	303
+21	sp-tap	AB	B	0	30.34	119.18	120.75	88.31	n/a	n/a	True	322.4

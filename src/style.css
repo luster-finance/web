@@ -519,7 +519,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 .pager { display: flex; justify-content: center; align-items: center; gap: 16px; font-size: 13px; color: var(--secondary) }
 
 @media (max-width: 639px) {
-  .wallet-card:not(:has(.wallet-actions)) { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
+  .wallet-card:not(:has(.wallet-actions)), html[data-session=out] .wallet-card { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
   .wallet-card { padding: 16px 20px; min-height: 198px }
   .wallet-actions { width: 100% }
   .wallet-actions .btn { flex: 1; padding-inline: 12px }

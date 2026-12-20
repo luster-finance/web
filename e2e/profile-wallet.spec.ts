@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { fixtureWallet } from "../scripts/design-review/data"
+import { message } from "../src/i18n/messages"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the read-only design-review Worker")
@@ -212,14 +213,87 @@ test("Account discards a pending copy when the wallet changes", async ({ isMobil
   await expect(copy).toBeFocused()
 })
 
-for (const sample of [
-  { lamports: 0, display: "0.0000 SOL", primary: "Add SOL", narrow: 320 },
-  { lamports: 9_999_999, display: "0.0100 SOL", primary: "Add SOL", narrow: 360 },
-  { lamports: 10_000_000, display: "0.0100 SOL", primary: "Draw now" },
-  { lamports: Number.MAX_SAFE_INTEGER, display: "9007199.2547 SOL", primary: "Draw now" },
-  { lamports: null, display: "— SOL", primary: "Draw now" },
-]) {
-  test(`Profile keeps control geometry when the balance is ${sample.lamports}`, async ({
+for (const lang of ["en", "ja"] as const) {
+  test(`guest Profile keeps the description, sign-in and tabs in place at 390px (${lang})`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const scripts = Promise.withResolvers<void>()
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await scripts.promise
+      await route.continue()
+    })
+    const signIn = wallet(page).getByRole("button", { name: message("Sign in", lang), exact: true })
+    const description = wallet(page).locator(".wallet-sub")
+    const descriptionText = message("Sign in with email or a Solana wallet.", lang)
+    const tabs = page.locator(".profile .tabs")
+    const geometry = async () => ({
+      description: await description.boundingBox(),
+      signIn: await signIn.boundingBox(),
+      tabs: await tabs.boundingBox(),
+    })
+    try {
+      await page.goto(new URL(`/profile?lang=${lang}&review=guest`, review).href, {
+        waitUntil: "commit",
+      })
+      await expect(tabs).toHaveCSS("display", "flex")
+      // The shell already knows the visitor is signed out while the new Profile module is pending.
+      await page.evaluate(() => (document.documentElement.dataset.session = "out"))
+      await expect(description).toBeVisible()
+      await expect(description).toHaveText(descriptionText)
+      await expect(signIn).toBeVisible()
+      await expect(signIn).toBeDisabled()
+      await page.evaluate(() =>
+        Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 1500))]),
+      )
+      const before = await geometry()
+
+      scripts.resolve()
+      await expect(signIn).toBeEnabled()
+      await expect(description).toBeVisible()
+      await expect(description).toHaveText(descriptionText)
+      await expect(tabs).toBeVisible()
+      const after = await geometry()
+      await testInfo.attach("guest Profile geometry", {
+        body: JSON.stringify({ before, after }, null, 2),
+        contentType: "application/json",
+      })
+      for (const element of ["description", "signIn", "tabs"] as const) {
+        expect(after[element], element).toEqual(before[element])
+      }
+    } finally {
+      scripts.resolve()
+    }
+  })
+}
+
+const balanceSamples: {
+  lamports: number | null
+  display: string
+  primary: "Add SOL" | "Draw now"
+  lang: "en" | "ja"
+  narrow?: number
+}[] = [
+  { lamports: 0, display: "0.0000 SOL", primary: "Add SOL", narrow: 320, lang: "en" },
+  {
+    lamports: Number.MAX_SAFE_INTEGER,
+    display: "9007199.2547 SOL",
+    primary: "Draw now",
+    lang: "en",
+  },
+  { lamports: null, display: "— SOL", primary: "Draw now", lang: "en" },
+  ...(["en", "ja"] as const).flatMap(
+    (lang) =>
+      [
+        { lamports: 9_999_999, display: "0.009999999 SOL", primary: "Add SOL", narrow: 360, lang },
+        { lamports: 10_000_000, display: "0.0100 SOL", primary: "Draw now", lang },
+      ] as const,
+  ),
+]
+
+for (const sample of balanceSamples) {
+  const { lang } = sample
+  test(`Profile keeps control geometry when the balance is ${sample.lamports} (${lang})`, async ({
     page,
     isMobile,
   }) => {
@@ -234,9 +308,9 @@ for (const sample of [
       await route.fulfill({ json: { result: { value: sample.lamports } } })
     })
     try {
-      await profile(page, "en")
-      const add = wallet(page).getByRole("button", { name: "Add SOL", exact: true })
-      const draw = wallet(page).getByRole("link", { name: "Draw now", exact: true })
+      await profile(page, lang)
+      const add = wallet(page).getByRole("button", { name: message("Add SOL", lang), exact: true })
+      const draw = wallet(page).getByRole("link", { name: message("Draw now", lang), exact: true })
       await expect(add).toBeEnabled()
       await expect(add).toHaveClass(/btn-secondary/)
       await expect(draw).toHaveClass(/btn-secondary/)

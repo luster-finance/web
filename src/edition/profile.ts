@@ -11,7 +11,14 @@ import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import { feeReserve, openDeposit, readBalance, solBalance, walletBalance } from "./deposit"
+import {
+  feeReserve,
+  openDeposit,
+  readBalance,
+  solAmount,
+  solBalance,
+  walletBalance,
+} from "./deposit"
 import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
 import type { Sheet } from "./sheet.ts"
 
@@ -104,8 +111,10 @@ export default function profile(signal: AbortSignal) {
     const loading = value === null && !failed
     const addFirst = value !== null && value < feeReserve
     const drawFirst = !loading && !addFirst
+    const rounded = solBalance(value)
+    const display = addFirst && rounded === solBalance(feeReserve) ? solAmount(value) : rounded
     balance.classList.toggle("sk", loading)
-    setText(balance, loading ? "0.0000 SOL" : solBalance(value))
+    setText(balance, loading ? "0.0000 SOL" : display)
     add.classList.toggle("btn-primary", addFirst)
     add.classList.toggle("btn-secondary", !addFirst)
     draw.classList.toggle("btn-primary", drawFirst)

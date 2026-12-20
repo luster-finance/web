@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { useTestWallet } from "./read-only-wallet"
@@ -287,19 +287,28 @@ test("before the warm-up, a signed-in Profile keeps card-shaped placeholders and
   await expect(card.locator(".prize .prize-row .sk")).toBeVisible()
   expect((await profileFrames(page))[0]).toMatch(/ \/ skeleton$/)
   expect((await profileFrames(page)).join()).not.toContain("Sign in")
-  const box = async (selector: string) => {
-    const { x, y, width, height } = (await page.locator(selector).first().boundingBox())!
+  const box = async (card: Locator) => {
+    await expect(card).toBeVisible()
+    const rect = await card.boundingBox()
+    if (!rect) throw new Error("Profile coin card disappeared before its box could be measured")
+    const { x, y, width, height } = rect
     return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
   }
-  const placeholder = await box("[data-route-skeleton] #p-coins li")
+  const placeholder = await box(card)
   release()
   await expect(page).toHaveURL("/profile?lang=en")
-  await expect(page.locator("#p-wallet .wallet-actions")).toBeVisible()
+  await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+  // The server also renders the actions, but its buttons are disabled until Profile starts.
+  await expect(page.locator("#p-wallet .wallet-actions button").first()).toBeEnabled()
   // While the coins load, the page keeps the same cards; the first coin then takes the first card's box.
-  expect(await box("#content #p-coins li")).toEqual(placeholder)
+  const loadingCard = page.locator("#p-coins .prizes[aria-hidden=true] > li").first()
+  expect(await box(loadingCard)).toEqual(placeholder)
+  expect((await profileFrames(page)).every((frame) => frame.endsWith(" / skeleton"))).toBe(true)
   owned.resolve()
-  await expect(page.locator("#p-coins button.prize")).toHaveCount(1)
-  expect(await box("#p-coins li")).toEqual(placeholder)
+  const coin = page.locator("#p-coins button.prize")
+  await expect(coin).toHaveCount(1)
+  await expect(coin).toBeVisible()
+  expect(await box(page.locator("#p-coins li"))).toEqual(placeholder)
   expect((await profileFrames(page)).join()).not.toContain("Sign in")
 })
 

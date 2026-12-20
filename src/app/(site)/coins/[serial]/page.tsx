@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 
 import { coinPhotoProps } from "../../../../edition/coin-photo"
 import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
+import { freeDrawIntentScript } from "../../../../edition/free-draw-intent"
 import { prizeOf } from "../../../../gacha/prizes"
 import { labels } from "../../../../i18n/labels"
 import { fiat } from "../../../../i18n/preferences"
@@ -64,6 +65,7 @@ export default async function Page(props: Props) {
             <div className="pack-link">
               <img src="/gacha/pack.webp" width={40} height={54} alt="" />
               <b>{PACK_NAME}</b>
+              <script dangerouslySetInnerHTML={{ __html: freeDrawIntentScript }} />
               <a
                 className="btn btn-primary"
                 href={d.linkedLocale ? "/?lang=" + d.locale : "/"}

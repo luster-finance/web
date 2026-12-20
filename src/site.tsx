@@ -5,7 +5,7 @@ import { ticketPriceJpy } from "../worker/quote"
 import { AnalyticsScreen } from "./analytics/screen"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
-import { Switcher } from "./i18n/switcher"
+import { SiteMenu } from "./i18n/switcher"
 import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
 import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
@@ -40,29 +40,32 @@ export async function Site({ children }: { children: ReactNode }) {
       </style>
       <header className="site-header">
         <div className="bar">
-          <a
-            href={hrefFor("/")}
-            data-locale-path="/"
-            className="brand"
-            {...attrs({ "aria-label": "Luster home" })}
-          >
-            <img
-              src="/brand/lockup-ink.svg"
-              alt="Luster"
-              width="116"
-              height="26"
-              className="lockup"
-            />
-            <img
-              src="/brand/mark-ink.svg"
-              crossOrigin="anonymous"
-              alt=""
-              width="28"
-              height="28"
-              className="mark"
-              aria-hidden="true"
-            />
-          </a>
+          <div className="header-brand">
+            <SiteMenu initial={d} />
+            <a
+              href={hrefFor("/")}
+              data-locale-path="/"
+              className="brand"
+              {...attrs({ "aria-label": "Luster home" })}
+            >
+              <img
+                src="/brand/lockup-ink.svg"
+                alt="Luster"
+                width="116"
+                height="26"
+                className="lockup"
+              />
+              <img
+                src="/brand/mark-ink.svg"
+                crossOrigin="anonymous"
+                alt=""
+                width="28"
+                height="28"
+                className="mark"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
           <nav id="main-navigation" {...attrs({ "aria-label": "Main" })}>
             {(Object.keys(pages) as (keyof typeof pages)[]).map((href) => (
               <SiteNavLink key={href} href={hrefFor(href)} path={href}>
@@ -84,11 +87,8 @@ export async function Site({ children }: { children: ReactNode }) {
               </SiteNavLink>
             ))}
           </nav>
-          <div className="header-controls">
-            <Switcher initial={d} />
-            <div className="account" aria-busy="true">
-              <span className="sk sk-pill" aria-hidden="true" />
-            </div>
+          <div className="account" aria-busy="true">
+            <span className="sk sk-pill" aria-hidden="true" />
           </div>
         </div>
       </header>

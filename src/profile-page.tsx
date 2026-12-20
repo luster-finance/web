@@ -25,15 +25,28 @@ export function ProfilePage({ display }: { display: Display }) {
           {signIn}
         </div>
         <div className="session-other">
-          <div>
-            <p className="wallet-address">
-              <span className="sk">0000…0000 · 0.0000 SOL</span>
+          <div className="wallet-summary">
+            <p className="wallet-label">{copy("Balance")}</p>
+            <p className="wallet-balance">
+              <span className="sk">0.0000 SOL</span>
             </p>
-            <p className="wallet-sub">
-              <span className="sk">{copy("Privy embedded wallet")}</span>
+            <p className="wallet-id">
+              <span className="sk">0000…0000 · Devnet</span>
             </p>
           </div>
-          <span className="sk sk-pill" />
+          <div className="wallet-actions">
+            <button type="button" className="btn btn-secondary" aria-disabled="true">
+              {copy("Add SOL")}
+            </button>
+            <a
+              className="btn btn-secondary"
+              href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
+              data-locale-path="/"
+              data-free-draw=""
+            >
+              {copy("Draw now")}
+            </a>
+          </div>
         </div>
       </section>
       <fieldset className="tabs">

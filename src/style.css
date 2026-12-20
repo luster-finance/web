@@ -92,13 +92,11 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .account-menu [role=menuitem]:hover { background: var(--neutral) }
 .account-menu [role=menuitem]:focus-visible { outline-offset: -2px }
 .account-menu hr { margin: 10px 8px 6px; border: 0; border-top: 1px solid var(--outline) }
-.account-menu svg, .account-copy-icon { flex: none; color: var(--secondary) }
+.account-menu svg { flex: none; color: var(--secondary) }
 .account-identity { display: flex; align-items: center; gap: 10px; padding: 4px 4px 6px 10px }
 .account-identity .data { white-space: nowrap }
 .account-menu .account-copy { margin-inline-start: auto; width: 40px; min-height: 40px; padding: 0; justify-content: center }
 .account-balance { margin-inline-start: auto; white-space: nowrap }
-.account-copy-icon { position: relative; width: 20px; height: 20px }
-.account-copy-icon.copy-icon::after { background: var(--surface) }
 @media (max-width: 639px) {
   .account-sheet .account-menu { padding: 0 }
   .account-sheet .account-menu [role=menuitem]:not(.account-copy) { min-height: 52px }
@@ -490,11 +488,25 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 /* Profile */
 .profile { display: grid; gap: 16px }
 .profile h1 { margin-top: 8px; font-size: 40px }
-.wallet-card { display: flex; justify-content: space-between; align-items: center; align-content: center; flex-wrap: wrap; gap: 12px; min-height: 148px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl) }
+.wallet-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px 24px; min-height: 144px; padding: 20px 24px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl) }
 .wallet-address { font: 500 16px/28px var(--sans) }
-.wallet-address .ext { text-decoration: none }
 .wallet-sub { font-size: 13px; line-height: 20px; color: var(--secondary) }
-.wallet-actions { display: flex; gap: 8px }
+.wallet-summary { display: grid; gap: 2px; min-width: 0 }
+.wallet-label { font-size: 13px; line-height: 20px; color: var(--secondary) }
+.wallet-balance { font: 400 28px/36px var(--serif); letter-spacing: -.01em; font-feature-settings: "tnum" 1; overflow-wrap: anywhere }
+.wallet-id { display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; font: 400 14px/20px var(--mono); font-feature-settings: "tnum" 1 }
+.wallet-id .ext { text-decoration: none; white-space: nowrap }
+.wallet-network { margin-inline-start: 6px; font: 400 13px/20px var(--sans); color: var(--secondary) }
+.wallet-actions { display: flex; gap: 8px; align-self: flex-end }
+.copy-button:not(.btn) { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--secondary); cursor: pointer; transition: transform 160ms var(--quick) }
+.copy-button:not(.btn):hover { background: var(--neutral); color: var(--primary) }
+.copy-button:not(.btn):active { transform: scale(.96) }
+.copy-button-glyph { display: grid; flex: none }
+.copy-button-icon { grid-area: 1 / 1; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out) }
+.copy-button [data-icon=check], .copy-button[data-copied] [data-icon=copy] { opacity: 0; transform: scale(.8) }
+.copy-button[data-copied] [data-icon=check] { opacity: 1; transform: none }
+.copy-button:not(.btn)[data-copied] [data-icon=check] { color: var(--positive) }
+@media (prefers-reduced-motion: reduce) { .copy-button-icon { transform: none !important } }
 .tabs { display: flex; gap: 4px; width: fit-content; min-width: 0; margin: 4px 0 0; padding: 4px; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface) }
 .tabs label { padding: 8px 18px; border-radius: var(--r-full); font: 500 14px/20px var(--sans); color: var(--secondary); cursor: pointer }
 .tabs label:has(input:checked) { background: var(--primary); color: var(--on-primary) }
@@ -508,11 +520,12 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 
 @media (max-width: 639px) {
   .wallet-card:not(:has(.wallet-actions)) { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
-  .wallet-card { min-height: 162px }
+  .wallet-card { padding: 16px 20px; min-height: 198px }
+  .wallet-actions { width: 100% }
+  .wallet-actions .btn { flex: 1; padding-inline: 12px }
 }
 @media (min-width: 640px) {
   .prizes { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-  .wallet-card { min-height: 96px }
 }
 @media (min-width: 768px) {
   .coin-view { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; align-items: start }
@@ -762,13 +775,7 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .odd-meter i {height:100%;background:var(--tier)}
 .deposit-copy {width:100%;height:56px;white-space:normal}
 .deposit-copy code {color:inherit;word-break:break-all;user-select:none}
-.deposit-copy:has(.copy-help) code {user-select:text}
-.deposit-copy .copy-icon {position:relative;width:20px;height:20px}
-.copy-icon::before,.copy-icon::after {content:"";position:absolute;border:1.6px solid currentColor;border-radius:3px;width:11px;height:12px}
-.copy-icon::before {left:2px;top:1px}
-.copy-icon::after {left:7px;top:6px;background:var(--primary)}
-.deposit-copy .copy-check {font-size:20px;line-height:1}
-.deposit-copy span {flex:none;max-width:44%;font-size:12px}
+.deposit-copy[data-copy-failed] code {user-select:text}
 .catalog-title {display:flex;align-items:center;justify-content:space-between;gap:12px}
 #market-sort-filter {display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--outline);border-radius:var(--r-full);background:var(--surface);font-size:13px;cursor:pointer}
 #market-sort-filter[aria-expanded=true] {border-color:var(--primary)}

@@ -1,16 +1,17 @@
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
+import { copyButton } from "../copy-button.ts"
 import { prizeOf } from "../gacha/prizes.ts"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
-import { onSession, signIn, signOut } from "../privy.ts"
+import { onSession, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, inventory } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import { readBalance, solBalance, walletBalance } from "./deposit"
+import { feeReserve, openDeposit, readBalance, solBalance, walletBalance } from "./deposit"
 import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
 import type { Sheet } from "./sheet.ts"
 
@@ -31,7 +32,8 @@ function pullsOf(wallet: string): Pull[] {
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
 const empty = (title: string, action: Node) =>
   h("div", { className: "empty" }, h("p", {}, title), action)
-const toMarket = () => h("a", { className: "btn btn-primary", href: "/" }, "Draw a coin")
+// Secondary: the wallet card above already holds the page's one primary action.
+const toMarket = () => h("a", { className: "btn btn-secondary", href: "/" }, "Draw a coin")
 const signInButton = () =>
   h(
     "button",
@@ -92,14 +94,24 @@ export default function profile(signal: AbortSignal) {
   let scope: ReturnType<typeof walletScope> = null
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
-  let balanceSlot: HTMLElement | undefined
-  const paintBalance = () => {
-    if (!balanceSlot) return
-    const value = walletBalance()
-    balanceSlot.classList.toggle("sk", value === null)
-    setText(balanceSlot, value === null ? " · 0.0000 SOL" : " · " + solBalance(value))
+  let walletCard:
+    | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
+    | undefined
+  const paintBalance = (failed = false) => {
+    if (!walletCard) return
+    const { balance, add, draw } = walletCard
+    const value = failed ? null : walletBalance()
+    const loading = value === null && !failed
+    const addFirst = value !== null && value < feeReserve
+    const drawFirst = !loading && !addFirst
+    balance.classList.toggle("sk", loading)
+    setText(balance, loading ? "0.0000 SOL" : solBalance(value))
+    add.classList.toggle("btn-primary", addFirst)
+    add.classList.toggle("btn-secondary", !addFirst)
+    draw.classList.toggle("btn-primary", drawFirst)
+    draw.classList.toggle("btn-secondary", !drawFirst)
   }
-  document.addEventListener("luster-balance", paintBalance, { signal })
+  document.addEventListener("luster-balance", () => paintBalance(), { signal })
   const start = loads()
   const go = (to: number): void => {
     page = to
@@ -107,46 +119,42 @@ export default function profile(signal: AbortSignal) {
     void load()
   }
 
-  function showWallet(wallet: { address: string; label: string }) {
-    balanceSlot = h("span")
+  function showWallet(current: NonNullable<typeof scope>) {
+    const balance = h("span")
+    const add = h(
+      "button",
+      {
+        type: "button",
+        className: "btn btn-secondary",
+        onclick: (event: MouseEvent) => openDeposit(event),
+      },
+      "Add SOL",
+    )
+    const draw = h(
+      "a",
+      { className: "btn btn-secondary", href: "/", dataset: { freeDraw: "" } },
+      "Draw now",
+    )
+    walletCard = { balance, add, draw }
     paintBalance()
     walletBox!.replaceChildren(
       h(
         "div",
-        {},
-        h("p", { className: "wallet-address" }, addressLink(wallet.address), balanceSlot),
-        h("p", { className: "wallet-sub" }, wallet.label + " · Devnet"),
-      ),
-      h(
-        "div",
-        { className: "wallet-actions" },
+        { className: "wallet-summary" },
+        h("p", { className: "wallet-label" }, "Balance"),
+        h("p", { className: "wallet-balance", ariaLive: "polite" }, balance),
         h(
-          "button",
-          {
-            type: "button",
-            className: "btn btn-secondary small",
-            onclick: async (event: Event) => {
-              const button = event.currentTarget as HTMLElement
-              try {
-                await navigator.clipboard.writeText(wallet.address)
-                setText(button, "Copied")
-              } catch {
-                setText(button, "Copy failed")
-              }
-            },
-          },
-          "Copy",
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            className: "btn btn-secondary small",
-            onclick: () => signOut().catch(() => {}),
-          },
-          "Sign out",
+          "p",
+          { className: "wallet-id" },
+          addressLink(current.address),
+          copyButton({
+            value: current.address,
+            isCurrent: () => !signal.aborted && walletScope() === current,
+          }),
+          h("span", { className: "wallet-network" }, "Devnet"),
         ),
       ),
+      h("div", { className: "wallet-actions" }, add, draw),
     )
   }
 
@@ -267,7 +275,7 @@ export default function profile(signal: AbortSignal) {
       if (!s.ready) return
       scope = null
       address = null
-      balanceSlot = undefined
+      walletCard = undefined
       start()
       const wait = s.authenticated
       walletBox.replaceChildren(
@@ -289,14 +297,14 @@ export default function profile(signal: AbortSignal) {
       }
       return
     }
-    if (next === scope) return
+    if (!next || next === scope) return
     scope = next
     const wallet = s.wallet
     address = wallet.address
     page = 1
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
-    showWallet(wallet)
+    showWallet(next)
     coinsBox.replaceChildren(
       h("p", { className: "sr-only", role: "status" }, "Loading…"),
       placeholders?.cloneNode(true) ?? "",
@@ -304,7 +312,7 @@ export default function profile(signal: AbortSignal) {
     showPulls(wallet.address)
     void load()
     void readBalance(wallet.address).catch(() => {
-      if (!signal.aborted && walletScope() === next) balanceSlot?.replaceChildren()
+      if (!signal.aborted && walletScope() === next) paintBalance(true)
     })
   })
   signal.addEventListener(

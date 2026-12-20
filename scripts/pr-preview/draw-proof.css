@@ -20,6 +20,15 @@
   align-items: baseline;
 }
 
+.proof-review .checks li.bad:has(> button) {
+  grid-template-columns: 14px minmax(0, 1fr);
+}
+
+.proof-review .checks li.bad > button {
+  grid-column: 2;
+  justify-self: start;
+}
+
 .proof-review .proof-facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -68,15 +77,6 @@
 }
 
 @media (max-width: 639px) {
-  .proof-review .checks li.bad:has(> button) {
-    grid-template-columns: 14px minmax(0, 1fr);
-  }
-
-  .proof-review .checks li.bad > button {
-    grid-column: 2;
-    justify-self: start;
-  }
-
   .proof-date:lang(ja) {
     text-wrap: balance;
   }

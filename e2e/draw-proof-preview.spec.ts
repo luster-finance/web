@@ -188,16 +188,16 @@ function monitor(page: Page, origin: string) {
   return { errors, writes, external, fontPreloadWarnings }
 }
 
-test.describe("mobile proof line breaks", () => {
+test.describe("proof line breaks", () => {
   test.skip(!process.env.LUS97_PREVIEW, "Run against the isolated pr-preview build")
   test.use({ timezoneId: "UTC", reducedMotion: "reduce" })
 
-  for (const width of [390, 320]) {
+  for (const width of [1440, 390, 320]) {
     for (const locale of ["en", "ja"] as const) {
       test(`${width}px ${locale} keeps the mismatch action below the message`, async ({
         page,
       }, testInfo) => {
-        await page.setViewportSize({ width, height: 844 })
+        await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
         await page.goto(`/?review=proof-mismatch&lang=${locale}`)
         const dialog = page.getByRole("dialog")
         const message = dialog.getByText(cases[2][locale], { exact: true })
@@ -210,7 +210,7 @@ test.describe("mobile proof line breaks", () => {
           body: JSON.stringify({ lines, button, sheet }),
           contentType: "application/json",
         })
-        if (width === 390) expect.soft(lines.map((line) => line.text)).toEqual([cases[2][locale]])
+        if (width >= 390) expect.soft(lines.map((line) => line.text)).toEqual([cases[2][locale]])
         expect(button.y).toBeGreaterThanOrEqual(lines.at(-1)!.bottom)
         expect(
           lines.every((line) => line.left >= sheet.x && line.right <= sheet.x + sheet.width),
@@ -218,7 +218,9 @@ test.describe("mobile proof line breaks", () => {
         expect(button.x + button.width).toBeLessThanOrEqual(sheet.x + sheet.width)
       })
     }
+  }
 
+  for (const width of [390, 320]) {
     test(`${width}px ja keeps the refund date readable`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/?review=held&lang=ja")
@@ -321,7 +323,9 @@ for (const width of [1440, 390]) {
           if (scenario.mode === "proof-mismatch") {
             await dialog.getByRole("button", { name: words.mismatch }).click()
             await expect(disclosure).toHaveJSProperty("open", true)
-            await expect(disclosure.locator("[aria-invalid=true]")).toBeFocused()
+            const output = disclosure.getByText(words.proofFields[3], { exact: true }).locator("..")
+            await expect(output).toHaveAttribute("aria-invalid", "true")
+            await expect(output).toBeFocused()
           }
           if (scenario.mode === "proof") {
             await expect(disclosure.locator("summary")).toHaveText(words.details)

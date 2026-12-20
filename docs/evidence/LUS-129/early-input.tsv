@@ -1,0 +1,9 @@
+side	width	visit	observations	actionable_to_pointer_p50_ms	actionable_to_pointer_p95_ms	full_document_n
+before	1440	first	20	77.1	117.2	12
+after	1440	first	20	73.2	119.3	12
+before	1440	revisit	20	38.7	60.4	0
+after	1440	revisit	20	39.2	57.7	0
+before	390	first	20	67.2	104.3	10
+after	390	first	20	77.4	167.7	4
+before	390	revisit	20	35.3	40.2	0
+after	390	revisit	20	35.6	65.3	0

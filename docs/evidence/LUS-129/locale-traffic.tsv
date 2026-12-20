@@ -1,0 +1,13 @@
+side	width	phase	detail_requests	unique_urls	transfer_size_bytes	ownership_requests	langs
+before	390	English	0	0	0	0	n/a
+before	390	日本語	0	0	0	0	n/a
+before	390	English again	0	0	0	0	n/a
+before	1440	English	0	0	0	0	n/a
+before	1440	日本語	0	0	0	0	n/a
+before	1440	English again	0	0	0	0	n/a
+after	390	English	4	4	24733	0	en
+after	390	日本語	4	4	26393	0	ja
+after	390	English again	0	0	0	0	n/a
+after	1440	English	10	10	61867	0	en
+after	1440	日本語	8	8	52866	0	ja
+after	1440	English again	0	0	0	0	n/a

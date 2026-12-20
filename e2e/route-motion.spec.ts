@@ -282,9 +282,8 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
-  // WebKit can first sample the 120 ms ease-out near its end, when computed opacity rounds to 1
-  // while the animation is still running. Early samples still have to show the fade.
-  if ((menu || coin) && first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
+  // WebKit can round computed opacity to 1 before the animation finishes.
+  // Check translucency on every early sample, including the first if it arrives in time.
   for (const frame of arrived)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.

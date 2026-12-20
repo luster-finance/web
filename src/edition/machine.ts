@@ -25,7 +25,11 @@ export interface RecentDraw {
   blockTime: number | null
 }
 /** One item of the recent-pulls ticker. It opens its coin. */
-export function pullItem(draw: RecentDraw, open: (serial: number) => void, now = Date.now()) {
+export function pullItem(
+  draw: RecentDraw,
+  open: (serial: number, opener: HTMLButtonElement) => void,
+  now = Date.now(),
+) {
   const coin = asset(draw.serial),
     prize = prizeOf(draw.serial),
     name = coinDisplayName(coin),
@@ -36,7 +40,13 @@ export function pullItem(draw: RecentDraw, open: (serial: number) => void, now =
     { dataset: { signature: draw.signature } },
     h(
       "button",
-      { type: "button", className: "pull", onclick: () => open(draw.serial) },
+      {
+        type: "button",
+        className: "pull",
+        onclick(this: HTMLButtonElement) {
+          open(draw.serial, this)
+        },
+      },
       thumb(draw.serial, 36),
       h(
         "span",
@@ -166,7 +176,12 @@ export type ResultCard = ReturnType<typeof resultCard>
 
 export function openResultSheet(
   { name, title, content, actions }: ResultCard,
-  options: { onClose?: () => void; entrance?: "media"; fullHeight?: boolean } = {},
+  options: {
+    opener?: HTMLElement | null
+    onClose?: () => void
+    entrance?: "media"
+    fullHeight?: boolean
+  } = {},
 ) {
   return openSheet(name, content, { ...options, title, actions })
 }

@@ -261,7 +261,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         <button
           className="sheet-close"
           aria-label={t("Close")}
-          onClick={() => motion.current?.close()}
+          onClick={(event) => motion.current?.close(event.nativeEvent)}
         >
           ×
         </button>

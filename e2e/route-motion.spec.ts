@@ -282,9 +282,8 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
-  // Painted inside the fade, the page is not yet at full strength. Linux WebKit can paint its first frame after
-  // the 120 ms are over; the computed animation below still shows the fade ran.
-  if (first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
+  // WebKit can round computed opacity to 1 before the animation finishes.
+  // Check translucency on every early sample, including the first if it arrives in time.
   for (const frame of arrived)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
@@ -602,8 +601,26 @@ test("the restored Gacha draw bar stays above the bottom tabs throughout the men
   await expect(bar).toBeVisible()
   const bounds = (await bar.boundingBox())!
   await record(page, () => press(page, "/market", true))
-  const restored = await record(page, () => page.goBack())
-  await expect(page).toHaveURL("/?lang=en")
+  await expect(page).toHaveURL("/market?lang=en")
+  const restored = await record(
+    page,
+    async () => {
+      await page.goBack()
+      await expect(page).toHaveURL("/?lang=en")
+      // Scroll can be restored before the draw bar's observer reveals it in a frame.
+      await page.waitForFunction((heading) => {
+        const { motion } = window as unknown as Recorder
+        const frame = motion.frames.at(-1)
+        return (
+          frame?.heads[0] === heading &&
+          !frame.opening &&
+          frame.drawBar.length > 0 &&
+          frame.fadeTime === null
+        )
+      }, h1["/"])
+    },
+    0,
+  )
   expect(await page.evaluate(() => scrollY)).toBe(900)
   const visible = restored.frames.filter(
     (frame) => frame.heads[0] === h1["/"] && frame.drawBar.length,

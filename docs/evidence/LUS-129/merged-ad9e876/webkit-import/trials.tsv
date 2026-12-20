@@ -1,0 +1,25 @@
+pair	version	mode	correct_detail	scenario_error	import_errors	http405	pageerrors	cancelled_or_failed_scripts	failed_trade_chunk_ms	import_error_ms	report_POST_ms	report_405_ms	detail_frame_url_ms	detail_verified_ms	heading	price	action
+1	A	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	364.6	599.6	Arethe Dolphin Nymph	¥2,000	Draw now
+1	B	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	401.3	556.4	Arethe Dolphin Nymph	¥2,000	Draw now
+1	A	trade-complete	True	n/a	0	0	0	1	n/a	n/a	n/a	n/a	39.0	114.9	Arethe Dolphin Nymph	¥2,000	Draw now
+1	B	trade-complete	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	86.8	164.4	Arethe Dolphin Nymph	¥2,000	Draw now
+1	A	trade-interrupted	True	n/a	1	1	0	1	26.9	39.2	44.0	134.7	72.5	146.0	Arethe Dolphin Nymph	¥2,000	Draw now
+1	B	trade-interrupted	True	n/a	1	1	0	1	25.6	36.6	40.5	109.2	63.4	132.8	Arethe Dolphin Nymph	¥2,000	Draw now
+2	B	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	224.1	385.6	Arethe Dolphin Nymph	¥2,000	Draw now
+2	A	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	102.0	280.7	Arethe Dolphin Nymph	¥2,000	Draw now
+2	B	trade-complete	True	n/a	0	0	0	1	n/a	n/a	n/a	n/a	42.7	114.4	Arethe Dolphin Nymph	¥2,000	Draw now
+2	A	trade-complete	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	40.4	115.5	Arethe Dolphin Nymph	¥2,000	Draw now
+2	B	trade-interrupted	True	n/a	1	1	0	1	31.4	43.4	47.7	150.4	98.8	166.1	Arethe Dolphin Nymph	¥2,000	Draw now
+2	A	trade-interrupted	True	n/a	1	1	0	1	29.0	40.5	44.6	98.0	66.4	137.6	Arethe Dolphin Nymph	¥2,000	Draw now
+3	A	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	139.5	299.7	Arethe Dolphin Nymph	¥2,000	Draw now
+3	B	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	131.3	354.1	Arethe Dolphin Nymph	¥2,000	Draw now
+3	A	trade-complete	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	55.3	132.2	Arethe Dolphin Nymph	¥2,000	Draw now
+3	B	trade-complete	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	36.6	99.9	Arethe Dolphin Nymph	¥2,000	Draw now
+3	A	trade-interrupted	True	n/a	1	1	0	1	26.0	37.4	41.5	96.5	79.8	142.7	Arethe Dolphin Nymph	¥2,000	Draw now
+3	B	trade-interrupted	True	n/a	1	1	0	1	25.7	38.7	42.8	117.0	61.4	128.2	Arethe Dolphin Nymph	¥2,000	Draw now
+4	B	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	110.3	258.9	Arethe Dolphin Nymph	¥2,000	Draw now
+4	A	cold-direct	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	130.6	272.7	Arethe Dolphin Nymph	¥2,000	Draw now
+4	B	trade-complete	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	40.0	114.8	Arethe Dolphin Nymph	¥2,000	Draw now
+4	A	trade-complete	True	n/a	0	0	0	0	n/a	n/a	n/a	n/a	45.1	114.8	Arethe Dolphin Nymph	¥2,000	Draw now
+4	B	trade-interrupted	True	n/a	1	1	0	1	26	37.4	41.4	88.3	64.4	119.4	Arethe Dolphin Nymph	¥2,000	Draw now
+4	A	trade-interrupted	True	n/a	1	1	0	1	26.0	37.0	41.0	90.7	106.7	183.8	Arethe Dolphin Nymph	¥2,000	Draw now

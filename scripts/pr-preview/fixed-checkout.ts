@@ -148,5 +148,5 @@ export function fixedCheckoutFixture(refund: boolean, signal: AbortSignal) {
       )
     },
   })
-  return { flow, payment, price, formattedPrice, fixture: true }
+  return { flow, payment, price, fixture: true }
 }

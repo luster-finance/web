@@ -684,6 +684,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .pack-link small {display:block;color:var(--secondary)}
 .market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
 .draw-bar {display:none}
+.draw-bar .btn[hidden] {display:none}
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-info h1 {font-size:clamp(30px,4vw,48px)}
 #coin-page .coin-view {gap:32px}

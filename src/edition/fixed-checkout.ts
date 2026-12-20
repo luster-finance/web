@@ -23,7 +23,6 @@ const messages = {
 export function mountFixedCheckout({
   flow,
   payment,
-  formattedPrice,
   fixture,
   machine,
   stickyButton,
@@ -32,7 +31,6 @@ export function mountFixedCheckout({
 }: {
   flow: Flow
   payment: Parameters<Flow["purchase"]>[0]
-  formattedPrice: string
   fixture: boolean
   machine: HTMLElement
   stickyButton: HTMLButtonElement
@@ -42,14 +40,50 @@ export function mountFixedCheckout({
   let outcome: Outcome | null = null
   let busy = false
   let error: string | null = null
+  let retry = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let opened: string | undefined
   const transaction = (signature: string, label: string) =>
     fixture ? h("span", {}, label, " ", short(signature)) : txLink(signature, label)
-  const buyLabel = `Buy draw for ${formattedPrice}`
+  const action = h("div")
+  const alert = h("div")
+  const status = h("p", { role: "status" })
+  const transactions = h("div")
+  const proof = h(
+    "details",
+    { className: "proof", hidden: true },
+    h("summary", {}, "Proof"),
+    transactions,
+  )
+  const stickyProgress = h("span", { hidden: true, ariaHidden: "true" }, "Checking purchase…")
+  const button = h("button", {
+    type: "button",
+    className: "btn btn-primary btn-draw",
+    onclick: () => {
+      if (busy) return
+      const current = outcome
+      if (retry) void check(() => flow.resume())
+      else if (current?.status === "refunded" || current?.status === "delivered") {
+        void check(async () => {
+          await flow.startNext(current.target.ticket)
+          outcome = null
+          proof.open = false
+          return flow.purchase(payment)
+        })
+      } else if (!current || current.status === "ready") void check(() => flow.purchase(payment))
+    },
+  })
+  stickyButton.after(stickyProgress)
+  machine.replaceChildren(
+    action,
+    fixture ? h("p", { className: "notice" }, "Simulated purchase. No transaction is sent.") : "",
+    alert,
+    status,
+    proof,
+  )
 
   signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
-  stickyButton.onclick = () => machine.querySelector("button")?.click()
+  stickyButton.onclick = () => button.click()
 
   function reward(current: Delivery) {
     const serial = current.settlement.position
@@ -77,9 +111,9 @@ export function mountFixedCheckout({
           h("p", {}, "Coin received"),
           h(
             "details",
-            { className: "proof", open: true },
+            { className: "proof" },
             h("summary", {}, "Proof"),
-            h("p", {}, "Ticket ", current.target.ticket),
+            h("p", {}, "Ticket ", short(current.target.ticket)),
             h("p", {}, "Recipient ", short(current.target.buyer)),
             h("p", {}, transaction(current.admission.signature, "Purchase")),
             h("p", {}, transaction(current.settlement.signature, "Transfer")),
@@ -99,56 +133,53 @@ export function mountFixedCheckout({
     const current = outcome
     const final = current?.status === "refunded" || current?.status === "delivered"
     const canBuy = !current || current.status === "ready"
-    const label = busy
-      ? "Checking purchase…"
-      : canBuy
-        ? buyLabel
-        : final
-          ? "Draw again"
-          : "Check this draw"
-    const button = h(
-      "button",
-      {
-        type: "button",
-        className: "btn btn-primary btn-draw",
-        disabled: busy,
-        onclick: () => {
-          if (busy) return
-          if (current?.status === "refunded" || current?.status === "delivered") {
-            void check(async () => {
-              await flow.startNext(current.target.ticket)
-              return null
-            })
-          } else void check(canBuy ? () => flow.purchase(payment) : () => flow.resume())
-        },
-      },
-      label,
+    const label = busy ? "" : retry ? "Try again" : final || canBuy ? "Draw now" : ""
+    if (label) {
+      if (button.textContent !== label) button.textContent = label
+      if (!action.contains(button)) action.append(button)
+    } else button.remove()
+    action.hidden = !label
+    stickyButton.hidden = !label
+    stickyButton.disabled = !label
+    stickyProgress.hidden = !!label
+    stickyButton.textContent = label
+    alert.replaceChildren(
+      ...(error ? [h("p", { className: "notice error", role: "alert" }, error)] : []),
     )
+    alert.hidden = !error
+    const message =
+      current && current.status !== "ready"
+        ? messages[current.status]
+        : busy
+          ? "Checking purchase…"
+          : ""
+    if (status.textContent !== message) status.textContent = message
+    status.hidden = !message
+
     const ticket = current && current.status !== "ready" ? current : null
+    proof.hidden = !ticket
+    if (!ticket) proof.open = false
     const signature =
       ticket && (ticket.status === "pending" ? ticket.signature : ticket.admission.signature)
-    stickyButton.disabled = button.disabled
-    stickyButton.textContent = label
-    machine.replaceChildren(
-      button,
-      h(
-        "div",
-        { className: "status" },
-        fixture && h("p", { className: "notice" }, "Simulated purchase. No transaction is sent."),
-        error && h("p", { className: "notice error", role: "alert" }, error),
-        current && h("p", { role: "status" }, messages[current.status]),
-        ticket &&
+    const details = h(
+      "div",
+      {},
+      ticket &&
+        h(
+          "p",
+          {},
+          "Ticket ",
           h(
-            "p",
-            {},
-            "Ticket ",
-            h("span", { dataset: { testid: "fixed-ticket" } }, ticket.target.ticket),
+            "span",
+            { dataset: { testid: "fixed-ticket", ticket: ticket.target.ticket } },
+            short(ticket.target.ticket),
           ),
-        signature && h("p", {}, transaction(signature, "Purchase")),
-        current?.status === "refunded" &&
-          h("p", {}, transaction(current.claimSignature, "Refund claim")),
-      ),
+        ),
+      signature && h("p", {}, transaction(signature, "Purchase")),
+      current?.status === "refunded" &&
+        h("p", {}, transaction(current.claimSignature, "Refund claim")),
     )
+    if (!transactions.isEqualNode(details)) transactions.replaceChildren(...details.childNodes)
   }
 
   async function check(operation: () => Promise<Outcome | null>, silent = false) {
@@ -162,6 +193,7 @@ export function mountFixedCheckout({
     try {
       outcome = await operation()
       error = null
+      retry = false
       if (signal.aborted) return
       if (outcome?.status === "delivered" && opened !== outcome.target.ticket) {
         opened = outcome.target.ticket
@@ -170,10 +202,10 @@ export function mountFixedCheckout({
     } catch (cause) {
       if (signal.aborted) return
       const { message, code } = errorDetails(cause)
-      error =
-        code === 4001 || /^(wallet cancelled|user rejected the request\.?)$/i.test(message)
-          ? "Signature cancelled. Nothing was sent."
-          : "The purchase could not be checked. Try again to check the same draw."
+      retry = code !== 4001 && !/^(wallet cancelled|user rejected the request\.?)$/i.test(message)
+      error = retry
+        ? "The purchase could not be checked. Try again to check the same draw."
+        : "Signature cancelled. Nothing was sent."
     } finally {
       busy = false
       render()

@@ -7,9 +7,9 @@ test.skip(!origin, "Staged read-only LUS-127 Worker URL is required")
 
 test("one simulated approval, reload, and delivery keep the same purchase", async ({ page }) => {
   await page.goto(origin + scenarios)
-  const purchase = page
-    .locator("#m-action")
-    .getByRole("button", { name: "Buy draw for 0.00012 SOL" })
+  const purchase = page.locator("#m-action").getByRole("button", { name: "Draw now", exact: true })
+  await expect(page.locator("#m-price")).toHaveText(/0\.00012\s*SOL/)
+  await expect(page.locator("#draw-bar button")).toHaveText("Draw now")
   await purchase.click()
   const confirmation = page.getByRole("dialog", { name: "Simulated wallet approval" })
   await expect(confirmation.getByText("0.00012 SOL", { exact: false })).toBeVisible()
@@ -19,35 +19,43 @@ test("one simulated approval, reload, and delivery keep the same purchase", asyn
   await purchase.click()
   await confirmation.getByRole("button", { name: "Approve once" }).click()
   const ticket = page.getByTestId("fixed-ticket")
-  await expect(ticket).toBeVisible()
-  const original = await ticket.textContent()
+  await expect(ticket).toBeAttached()
+  const original = await ticket.getAttribute("data-ticket")
+  const machine = page.locator("#m-action")
+  await expect(machine.getByRole("status")).toHaveText("Purchase confirmed. Waiting for your coin.")
+  await expect(machine.getByRole("button")).toHaveCount(0)
+  await expect(machine.getByText("Proof", { exact: true })).toBeVisible()
+  await expect(ticket).toBeHidden()
   await page.reload()
-  await expect(ticket).toHaveText(original!)
+  await expect(ticket).toHaveAttribute("data-ticket", original!)
   await page
     .getByRole("dialog", { name: "Open your pack" })
     .getByRole("button", { name: "Open", exact: true })
     .click()
   const result = page.getByRole("dialog", { name: "Korvia Owl" })
   await expect(result.getByText("Coin received", { exact: true })).toBeVisible()
+  await expect(result.getByText("Transfer", { exact: false })).toBeHidden()
+  await result.getByText("Proof", { exact: true }).click()
+  await expect(result.getByText("Transfer", { exact: false })).toBeVisible()
   await expect(confirmation).toHaveCount(0)
-  await expect(ticket).toHaveText(original!)
+  await expect(ticket).toHaveAttribute("data-ticket", original!)
 })
 
 test("refund waits for finalized claim; the recorded ORAO result keeps its proof", async ({
   page,
 }) => {
   await page.goto(origin + scenarios + "&case=refund")
-  await page.locator("#m-action").getByRole("button", { name: "Buy draw for 0.00012 SOL" }).click()
+  await page.locator("#m-action").getByRole("button", { name: "Draw now", exact: true }).click()
   await page.getByRole("button", { name: "Approve once" }).click()
   const ticket = page.getByTestId("fixed-ticket")
-  await expect(ticket).toBeVisible()
-  const original = await ticket.textContent()
+  await expect(ticket).toBeAttached()
+  const original = await ticket.getAttribute("data-ticket")
   await expect(page.getByText("Purchase expired. Refund is available.")).toBeVisible()
   await expect(
     page.getByText("Refund confirmed. Waiting for the principal to return."),
   ).toBeVisible()
   await page.reload()
-  await expect(ticket).toHaveText(original!)
+  await expect(ticket).toHaveAttribute("data-ticket", original!)
   await expect(page.getByText("Principal returned.", { exact: true })).toBeVisible()
   await expect(page.getByRole("dialog", { name: "Simulated wallet approval" })).toHaveCount(0)
 
@@ -72,11 +80,11 @@ test("automatic refund recovery clears the alert and keeps the same ticket", asy
   await page.goto(origin + scenarios + "&case=refund")
   const machine = page.locator("#m-action")
   const confirmation = page.getByRole("dialog", { name: "Simulated wallet approval" })
-  await machine.getByRole("button", { name: "Buy draw for 0.00012 SOL" }).click()
+  await machine.getByRole("button", { name: "Draw now", exact: true }).click()
   await confirmation.getByRole("button", { name: "Approve once" }).click()
   const ticket = page.getByTestId("fixed-ticket")
-  await expect(ticket).toBeVisible()
-  const original = await ticket.textContent()
+  await expect(ticket).toBeAttached()
+  const original = await ticket.getAttribute("data-ticket")
   await expect(
     machine.getByText("Refund confirmed. Waiting for the principal to return."),
   ).toBeVisible()
@@ -96,9 +104,11 @@ test("automatic refund recovery clears the alert and keeps the same ticket", asy
   await expect(alert).toHaveText(
     "The purchase could not be checked. Try again to check the same draw.",
   )
-  await expect(ticket).toHaveText(original!)
+  await expect(ticket).toHaveAttribute("data-ticket", original!)
+  await expect(machine.getByRole("button", { name: "Try again" })).toBeVisible()
   await expect(machine.getByText("Principal returned.", { exact: true })).toBeVisible()
+  await expect(machine.getByRole("button", { name: "Try again" })).toHaveCount(0)
   await expect(alert).toHaveCount(0, { timeout: 4000 })
-  await expect(ticket).toHaveText(original!)
+  await expect(ticket).toHaveAttribute("data-ticket", original!)
   await expect(confirmation).toHaveCount(0)
 })

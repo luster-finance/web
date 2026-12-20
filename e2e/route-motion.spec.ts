@@ -1019,3 +1019,36 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     ])
   })
 }
+
+test("the whole Market card opens its coin through one named link", async ({ page, isMobile }) => {
+  await page.goto("/coins/51?lang=en")
+  const referencePrice = await page.locator("#coin-page .coin-price b").innerText()
+  expect(referencePrice).toMatch(/\d/)
+  await page.goto("/market?lang=en")
+  const card = page.locator('.market-catalog a.prize[data-serial="51"]')
+  await expect(card).toHaveAccessibleName(/Arethe Dolphin Nymph/)
+  await expect(card.locator("a, button, input, select, textarea, [tabindex]")).toHaveCount(0)
+  for (const area of ["img", ".prize-name", ".prize-left", "padding", "keyboard"]) {
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    if (area === "keyboard") {
+      await card.focus()
+      await card.press("Enter")
+    } else {
+      const part = area === "padding" ? card : card.locator(area)
+      await part.scrollIntoViewIfNeeded()
+      const { x, y } = await part.evaluate((element, padding) => {
+        const r = element.getBoundingClientRect()
+        return padding
+          ? { x: r.left + 5, y: r.top + r.height / 2 }
+          : { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, area === "padding")
+      if (isMobile) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+    }
+    const detail = page.locator('#coin-page[data-serial="51"]')
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
+    await expect(detail.locator(".coin-price b")).toHaveText(referencePrice)
+    await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=en")
+    await page.goBack()
+  }
+})

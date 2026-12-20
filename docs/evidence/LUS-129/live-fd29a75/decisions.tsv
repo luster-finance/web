@@ -1,0 +1,4 @@
+JST	stage	action	evidence
+2026-12-20T17:19:07.497	受入	同一SHAの署名不要ゲストで実クリックとGacha起動を別々に確認	first-frame.txt
+2026-12-20T17:32:36.298	本採時	固定版を交互に押し、対象とメニューの画面反応・主要操作を計測	card-pairs.tsv
+2026-12-20T17:36:02.704	独立確認	同じfixtureで新規ブラウザーの初回早押しを旧新交互に再測定	independent.tsv

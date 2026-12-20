@@ -1,5 +1,9 @@
 # LUS-129 Market カードから商品詳細へ
 
+## Marketの商品を最初のフレームから操作できる版
+
+[固定プレビューの初回・再訪、独立再測定、実クリック、PC/SP画像と録画](live-fd29a75/README.md)
+
 ## release 合流候補 ad9e876
 
 Web #76 の合流版と release と同じ tree の固定プレビューを、同じMac・同じゲストfixtureで比較した。[合流候補の採時・回帰・画像・録画](merged-ad9e876/README.md)

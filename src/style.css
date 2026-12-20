@@ -674,7 +674,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start;transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
 .market-catalog .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
 @media (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize[data-opening] {transform:scale(.98)}
+  .market-catalog .prize[data-opening] {transform:scale(.98);transition-property:border-color}
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
   .market-catalog .prize:active {transform:scale(.98)}

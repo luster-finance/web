@@ -742,18 +742,23 @@ test("a confirmed Market card press is visible until detail arrives and clears o
     const cards = page.locator(".market-catalog a.prize")
     const first = cards.first()
     const second = cards.nth(1)
+    // Read the actual border box in the first animation frame following a confirmed press.
+    // A held RSC keeps the same link on screen in both implementations.
+    const confirmedWidth = first.evaluate((card) => {
+      const width = card.getBoundingClientRect().width
+      return new Promise<number>((resolve) => {
+        card.addEventListener(
+          "click",
+          () => {
+            requestAnimationFrame(() => resolve(card.getBoundingClientRect().width / width))
+          },
+          { once: true },
+        )
+      })
+    })
     await first.focus()
     await first.press("Enter")
-    await expect
-      .poll(
-        () =>
-          first.evaluate((card) => {
-            const transform = getComputedStyle(card).transform
-            return transform !== "none" && new DOMMatrixReadOnly(transform).a < 0.999
-          }),
-        { timeout: 2000 },
-      )
-      .toBe(true)
+    expect(await confirmedWidth).toBeCloseTo(0.98, 3)
     await expect(first).toBeFocused()
     await second.click()
     await expect

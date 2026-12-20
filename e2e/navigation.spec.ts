@@ -667,3 +667,30 @@ test("leaving Gacha adds no pulls to the row the visitor no longer sees", async 
   expect(await row.count()).toBeLessThanOrEqual(before)
   release()
 })
+
+test("the visible Market coin opens even when new detail requests stop responding", async ({
+  page,
+}) => {
+  const coin = (url: URL) => url.pathname === "/coins/51" && isPayload(url)
+  const loaded = page.waitForResponse((response) => coin(new URL(response.url())), {
+    timeout: 5_000,
+  })
+  await Promise.all([page.goto("/market?lang=ja"), loaded.then((response) => response.finished())])
+  const held = Promise.withResolvers<void>()
+  await page.route(coin, async (route) => {
+    await held.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await page.locator('.market-catalog a[data-serial="51"]').click()
+    const detail = page.locator('#coin-page[data-serial="51"]')
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph", {
+      timeout: 3_000,
+    })
+    await expect(detail.locator(".coin-price b")).toHaveText("￥2,000")
+    await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=ja")
+    await detail.locator("a[data-free-draw]").click({ trial: true })
+  } finally {
+    held.resolve()
+  }
+})

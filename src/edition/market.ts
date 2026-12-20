@@ -216,6 +216,9 @@ export default async function market(signal: AbortSignal) {
   const requestDraw = () => void run(true)
   document.addEventListener("luster-balance", render, { signal })
   const params = new URLSearchParams(location.search)
+  const checkoutPreview =
+    import.meta.env.MODE === "pr-preview" && params.get("review") === "single-signature"
+  const legacyCheckoutPreview = checkoutPreview && params.get("case") === "legacy"
   const linked = Number(params.get("coin"))
   if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
   // No control opens the token ticket any more; the retired /pay address and the Devnet payment test still do.
@@ -229,6 +232,23 @@ export default async function market(signal: AbortSignal) {
   if (recent) pulls.show(settlements(recent).slice(0, 8))
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
+  if (checkoutPreview && !legacyCheckoutPreview) {
+    const [{ fixedCheckoutFixture }, { mountFixedCheckout }] = await Promise.all([
+      import("../../scripts/pr-preview/fixed-checkout"),
+      import("./fixed-checkout"),
+    ])
+    if (signal.aborted) return
+    const fixture = fixedCheckoutFixture(params.get("case") === "refund", signal)
+    slot("m-price").textContent = fixture.formattedPrice
+    mountFixedCheckout({
+      ...fixture,
+      machine,
+      stickyButton,
+      signal,
+      beginOpening,
+    })
+    return
+  }
   // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
   const early = onSession(() => {
     if (!started) render()
@@ -249,9 +269,14 @@ export default async function market(signal: AbortSignal) {
       import("../contracts/inventory-draw.ts"),
       import("bs58").then((m) => m.default),
     ]))
-  // Development only: `/?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
-  // stage and the result can be reviewed without a wallet. It never sends anything.
-  const beat = import.meta.env.DEV ? params.get("preview") : null
+  // A recorded Devnet draw can be reviewed without a wallet in development or the read-only preview.
+  const beat = legacyCheckoutPreview
+    ? params.get("phase") === "queued"
+      ? "sealed"
+      : "reveal"
+    : import.meta.env.DEV
+      ? params.get("preview")
+      : null
   // A signed-out visitor never downloads the Solana libraries: they load once the session has a wallet.
   await new Promise<void>((resolve) => {
     let off: (() => void) | undefined
@@ -401,7 +426,7 @@ export default async function market(signal: AbortSignal) {
   // Always one button and one status block of fixed minimum height, whatever the session says. The pack and the
   // panel keep their size in every state: progress shows only inside the button.
   function render() {
-    if (signal.aborted) return
+    if (signal.aborted || checkoutPreview) return
     const s = session()
     const balance = walletBalance()
     const cta = (label: Parameters<typeof h>[2], props: Record<string, unknown> = {}) =>

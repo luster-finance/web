@@ -1,5 +1,5 @@
 import { CoinGrid, MarketSortFilterTrigger } from "./coin-grid"
-import departureEntry from "./edition/market-departure-entry.ts?raw"
+import { marketDepartureScript } from "./edition/market-departure-entry"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 import { PACK_NAME } from "./inventory/v3"
@@ -8,7 +8,9 @@ export function MarketCatalog({ display, first }: { display: Display; first?: nu
   const { copy } = labels(display)
   return (
     <section className="market-catalog">
-      {first === undefined && <script dangerouslySetInnerHTML={{ __html: departureEntry }} />}
+      {first === undefined && (
+        <script dangerouslySetInnerHTML={{ __html: marketDepartureScript }} />
+      )}
       <header className="catalog-head">
         <div className="catalog-title">
           <h1>{copy("Market")}</h1>

@@ -1,5 +1,6 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./catalog"
+import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
 import { noPress } from "./menu-press"
 import { mountPrivy, onSession } from "./privy"
@@ -63,6 +64,8 @@ const painted = () =>
 /** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
  * loaded page is already on screen. */
 export function mountWalletControls(page: PageId | null, committed = false) {
+  const lifetime = new AbortController()
+  if (page === "market") bindMarketDeparture(lifetime.signal)
   const load =
     page === "gacha"
       ? import("./edition/market")
@@ -73,7 +76,6 @@ export function mountWalletControls(page: PageId | null, committed = false) {
           : page === "profile"
             ? import("./edition/profile")
             : null
-  const lifetime = new AbortController()
   let leaving = false
   const beforeUnload = () => {
     leaving = true

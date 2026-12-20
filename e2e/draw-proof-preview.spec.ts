@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 const cases = [
   { mode: "proof", en: "Recorded on Solana", ja: "Solana に記録済み", status: "Recorded" },
@@ -128,6 +128,33 @@ const copy = {
   { statuses: Partial<Record<(typeof cases)[number]["status"], string>> } & Record<string, unknown>
 >
 
+async function renderedLines(text: Locator) {
+  return text.evaluate(async (element) => {
+    await document.fonts.ready
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    const lines = new Map<number, { text: string; left: number; right: number; bottom: number }>()
+    for (let node = walker.nextNode(); node instanceof Text; node = walker.nextNode()) {
+      let offset = 0
+      for (const character of node.data) {
+        range.setStart(node, offset)
+        offset += character.length
+        range.setEnd(node, offset)
+        const { top, bottom, left, right, width } = range.getBoundingClientRect()
+        if (!width) continue
+        const line = lines.get(top)
+        lines.set(top, {
+          text: (line?.text ?? "") + character,
+          left: Math.min(left, line?.left ?? left),
+          right: Math.max(right, line?.right ?? right),
+          bottom: Math.max(bottom, line?.bottom ?? bottom),
+        })
+      }
+    }
+    return [...lines.values()]
+  })
+}
+
 function monitor(page: Page, origin: string) {
   const errors: string[] = []
   const fontPreloadWarnings: string[] = []
@@ -160,6 +187,66 @@ function monitor(page: Page, origin: string) {
   })
   return { errors, writes, external, fontPreloadWarnings }
 }
+
+test.describe("mobile proof line breaks", () => {
+  test.skip(!process.env.LUS97_PREVIEW, "Run against the isolated pr-preview build")
+  test.use({ timezoneId: "UTC", reducedMotion: "reduce" })
+
+  for (const width of [390, 320]) {
+    for (const locale of ["en", "ja"] as const) {
+      test(`${width}px ${locale} keeps the mismatch action below the message`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto(`/?review=proof-mismatch&lang=${locale}`)
+        const dialog = page.getByRole("dialog")
+        const message = dialog.getByText(cases[2][locale], { exact: true })
+        await expect(message).toBeVisible()
+        const action = dialog.getByRole("button", { name: copy[locale].mismatch })
+        const lines = await renderedLines(message)
+        const button = (await action.boundingBox())!
+        const sheet = (await dialog.boundingBox())!
+        await testInfo.attach("line-breaks", {
+          body: JSON.stringify({ lines, button, sheet }),
+          contentType: "application/json",
+        })
+        if (width === 390) expect.soft(lines.map((line) => line.text)).toEqual([cases[2][locale]])
+        expect(button.y).toBeGreaterThanOrEqual(lines.at(-1)!.bottom)
+        expect(
+          lines.every((line) => line.left >= sheet.x && line.right <= sheet.x + sheet.width),
+        ).toBe(true)
+        expect(button.x + button.width).toBeLessThanOrEqual(sheet.x + sheet.width)
+      })
+    }
+
+    test(`${width}px ja keeps the refund date readable`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto("/?review=held&lang=ja")
+      const dialog = page.getByRole("dialog")
+      const date = dialog
+        .getByText(copy.ja.refundDate, { exact: false })
+        .filter({ has: page.locator("time") })
+      await expect(date).toBeVisible()
+      const lines = await renderedLines(date)
+      const sheet = (await dialog.boundingBox())!
+      await testInfo.attach("line-breaks", {
+        body: JSON.stringify({ lines, sheet }),
+        contentType: "application/json",
+      })
+      if (width === 390) {
+        expect(lines).toHaveLength(2)
+        const [first, last] = lines
+        expect(last.right - last.left, `Final line: ${last.text}`).toBeGreaterThanOrEqual(
+          (first.right - first.left) / 2,
+        )
+      }
+      expect(
+        lines.every((line) => line.left >= sheet.x && line.right <= sheet.x + sheet.width),
+      ).toBe(true)
+      expect(await dialog.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(sheet.width)
+    })
+  }
+})
 
 for (const width of [1440, 390]) {
   for (const locale of ["en", "ja"] as const) {

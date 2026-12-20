@@ -984,7 +984,10 @@ type BrowserQueue = {
   held: { url: string; reject: (error: DOMException) => void }[]
   started: { url: string; priority: string | undefined }[]
 }
-type FixtureWindow = Window & { marketQueue: BrowserQueue }
+type FixtureWindow = Window & {
+  marketQueue: BrowserQueue
+  __VINEXT_RSC_PREFETCH_CACHE__?: Map<string, { pending?: Promise<void> }>
+}
 
 const isCoinPayload = (url: URL) =>
   /^\/coins\/\d+$/.test(url.pathname) && url.searchParams.has("_rsc")
@@ -1014,14 +1017,16 @@ async function holdFourCardPrefetches(page: Page, visibleCount = 5) {
       const url = new URL(input instanceof Request ? input.url : input, location.href)
       const headers = new Headers(init?.headers)
       const priority = (init as (RequestInit & { priority?: string }) | undefined)?.priority
+      const coin = /^\/coins\/\d+$/.test(url.pathname)
+      const menu = url.pathname === "/profile" && url.searchParams.get("lang") === "ja"
       if (
         url.origin === location.origin &&
-        /^\/coins\/\d+$/.test(url.pathname) &&
+        (coin || menu) &&
         url.searchParams.has("_rsc") &&
         headers.get("next-url") === "/market?lang=en"
       ) {
-        if (priority === "low" && queue.held.length < 4 && queue.started.length === 0)
-          return new Promise((_, reject) => queue.held.push({ url: url.href, reject }))
+        if (coin && priority === "low" && queue.held.length < 4 && queue.started.length === 0)
+          return new Promise<Response>((_, reject) => queue.held.push({ url: url.href, reject }))
         queue.started.push({ url: url.href, priority })
       }
       return native(input, init)
@@ -1180,6 +1185,121 @@ test.describe("Market prefetch queue", () => {
       })
     }
   }
+
+  for (const outcome of ["failed", "204"] as const)
+    test(`Market resumes the same queued menu prefetch after a ${outcome} card fallback`, async ({
+      page,
+      isMobile,
+    }) => {
+      const [{ path, card }] = await holdFourCardPrefetches(page)
+      const documentOrigin = await page.evaluate(() => performance.timeOrigin)
+      const releaseCardRsc = Promise.withResolvers<void>()
+      const releaseDocument = Promise.withResolvers<void>()
+      await page.route(
+        (url) => url.pathname === path && url.searchParams.get("lang") === "en",
+        async (route) => {
+          const request = route.request()
+          if (request.isNavigationRequest()) {
+            await releaseDocument.promise
+            return outcome === "failed" ? route.abort("failed") : route.fulfill({ status: 204 })
+          }
+          if (!isCoinPayload(new URL(request.url()))) return route.continue()
+          await releaseCardRsc.promise
+          return route.abort("failed")
+        },
+      )
+      const cardRsc = page.waitForRequest((request) => {
+        const url = new URL(request.url())
+        return url.pathname === path && isCoinPayload(url)
+      })
+      const fallback = page.waitForRequest(
+        (request) => request.isNavigationRequest() && new URL(request.url()).pathname === path,
+      )
+      void fallback.catch(() => {})
+      const pressCard = isMobile ? card.tap() : card.click()
+      void pressCard.catch(() => {})
+
+      const displayChanged = () =>
+        page.evaluate(() => document.dispatchEvent(new Event("luster-display")))
+      const starts = () =>
+        page.evaluate(() =>
+          (window as unknown as FixtureWindow).marketQueue.started.filter(({ url }) => {
+            const target = new URL(url)
+            return target.pathname === "/profile" && target.searchParams.get("lang") === "ja"
+          }),
+        )
+      try {
+        await cardRsc
+        // Give the normal display listener an uncached menu URL while the card's RSC
+        // is held. Setup during beforeunload may be rejected before it enters the queue.
+        await link(page, "/profile").evaluate(
+          (anchor: HTMLAnchorElement) => (anchor.href = "/profile?lang=ja"),
+        )
+        await displayChanged()
+        const pending = await page.waitForFunction(() => {
+          const fixture = window as unknown as FixtureWindow
+          for (const [key, entry] of fixture.__VINEXT_RSC_PREFETCH_CACHE__ ?? []) {
+            const url = new URL(key.split("\0")[0], location.href)
+            if (
+              entry.pending &&
+              url.pathname === "/profile" &&
+              url.searchParams.get("lang") === "ja" &&
+              url.searchParams.has("_rsc")
+            )
+              return url.href
+          }
+        })
+        const queuedUrl = await pending.jsonValue()
+        expect(await starts(), "four held card prefetches keep the menu request queued").toEqual([])
+
+        releaseCardRsc.resolve()
+        await fallback
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentOrigin)
+        expect(
+          await page.evaluate(() =>
+            document.querySelector(".market-catalog")?.hasAttribute("data-departing"),
+          ),
+          "card fallback is leaving the Market document",
+        ).toBe(true)
+        await displayChanged()
+        const warmed = page.waitForResponse((response) => response.url() === queuedUrl, {
+          timeout: 12_000,
+        })
+        void warmed.catch(() => {})
+        await page.evaluate(async () => {
+          const { held } = (window as unknown as FixtureWindow).marketQueue
+          for (const slot of held)
+            slot.reject(new DOMException("Fixture frees a slot", "AbortError"))
+          // A new task runs after the slot release and queue drain microtasks.
+          const channel = new MessageChannel()
+          await new Promise<void>((resolve) => {
+            channel.port1.onmessage = () => {
+              channel.port1.close()
+              channel.port2.close()
+              resolve()
+            }
+            channel.port2.postMessage(null)
+          })
+        })
+        expect(
+          await starts(),
+          "menu fetch attempts immediately before the document response",
+        ).toEqual([])
+        releaseDocument.resolve()
+
+        const response = await warmed
+        expect(response.status()).toBe(200)
+        expect(response.headers()["content-type"]).toContain("text/x-component")
+        expect(await response.finished()).toBeNull()
+        await expect(page).toHaveURL(/\/market\?lang=en$/)
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentOrigin)
+        expect(await starts()).toEqual([{ url: queuedUrl, priority: "low" }])
+      } finally {
+        releaseCardRsc.resolve()
+        releaseDocument.resolve()
+        await pressCard.catch(() => {})
+      }
+    })
 
   test("pressing the queued Market card takes a slot without waiting for its four neighbors", async ({
     page,

@@ -602,8 +602,26 @@ test("the restored Gacha draw bar stays above the bottom tabs throughout the men
   await expect(bar).toBeVisible()
   const bounds = (await bar.boundingBox())!
   await record(page, () => press(page, "/market", true))
-  const restored = await record(page, () => page.goBack())
-  await expect(page).toHaveURL("/?lang=en")
+  await expect(page).toHaveURL("/market?lang=en")
+  const restored = await record(
+    page,
+    async () => {
+      await page.goBack()
+      await expect(page).toHaveURL("/?lang=en")
+      // Scroll can be restored before the draw bar's observer reveals it in a frame.
+      await page.waitForFunction((heading) => {
+        const { motion } = window as unknown as Recorder
+        const frame = motion.frames.at(-1)
+        return (
+          frame?.heads[0] === heading &&
+          !frame.opening &&
+          frame.drawBar.length > 0 &&
+          frame.fadeTime === null
+        )
+      }, h1["/"])
+    },
+    0,
+  )
   expect(await page.evaluate(() => scrollY)).toBe(900)
   const visible = restored.frames.filter(
     (frame) => frame.heads[0] === h1["/"] && frame.drawBar.length,

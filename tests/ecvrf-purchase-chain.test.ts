@@ -155,12 +155,17 @@ test("the reader follows the exact Draw and separates a refund from finalized pr
 function purchaseHarness(
   currency: string,
   amount: string,
-  { quoteAmount = amount, changeMessage = false, recorded = false } = {},
+  {
+    quoteAmount = amount,
+    changeMessage = false,
+    recorded = false,
+    recordedIssuer = admission.quoteSigner,
+  } = {},
 ) {
   const wallet = Keypair.generate()
   const issuer = Keypair.generate()
   const buyer = recorded ? new PublicKey(admission.buyer) : wallet.publicKey
-  const quoteSigner = recorded ? new PublicKey(admission.quoteSigner) : issuer.publicKey
+  const quoteSigner = recorded ? new PublicKey(recordedIssuer) : issuer.publicKey
   const sale = { ...target, buyer: buyer.toBase58() }
   const program = new PublicKey(sale.program)
   const pool = new PublicKey(sale.pool)
@@ -276,6 +281,17 @@ test("the recorded contract quote reaches exactly one wallet approval without a 
     expect(calls.approvals).toHaveLength(1)
     expect(calls.broadcasts).toHaveLength(0)
     expect(calls.approvals[0]?.feePayer?.toBase58()).toBe(admission.buyer)
+
+    const wrongIssuer = purchaseHarness(admission.currency, admission.amount, {
+      recorded: true,
+      recordedIssuer: admission.buyer,
+    })
+    expect(await wrongIssuer.prepare().catch((error: unknown) => error)).toHaveProperty(
+      "message",
+      "Signed quote differs from the displayed purchase",
+    )
+    expect(wrongIssuer.calls.approvals).toHaveLength(0)
+    expect(wrongIssuer.calls.broadcasts).toHaveLength(0)
 
     clock.mockReturnValue(recordedQuoteExpiry * 1000)
     const expired = purchaseHarness(admission.currency, admission.amount, { recorded: true })

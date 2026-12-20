@@ -116,7 +116,9 @@ export function bindEcvrfPurchaseChain<A extends EcvrfAdmission, D extends Ecvrf
         !Number.isSafeInteger(expiresAt) ||
         expiresAt <= Math.floor(Date.now() / 1000) ||
         !signedQuote.quoteSigner.equals(options.quoteSigner) ||
-        !ed25519.verify(signedQuote.signature, signedQuote.quote, options.quoteSigner.toBytes())
+        !ed25519.verify(signedQuote.signature, signedQuote.quote, options.quoteSigner.toBytes(), {
+          zip215: false,
+        })
       )
         throw new Error("Signed quote differs from the displayed purchase")
       const expected = await sdk.encodeEcvrfQuote(connection, pool, {

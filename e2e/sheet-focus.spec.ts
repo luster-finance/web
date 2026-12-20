@@ -353,6 +353,42 @@ test("design review Account restores focus after closing and signing out", async
   await expect(page.locator(".account .sign-in")).toBeFocused()
 })
 
+test("design review mobile Account hands off focus to Add SOL", async ({ page, isMobile }) => {
+  test.skip(
+    !reviewURL || !isMobile,
+    "Requires the mobile account sheet in the design-review Worker",
+  )
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const account = page.getByRole("button", { name: "Account", exact: true })
+  const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
+  const add = accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+
+  await open(page, account, "touch")
+  await add.tap()
+  await expect(deposit).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(deposit).toHaveCount(0)
+  await expect(accountSheet).toHaveCount(0)
+  expect(await focusState(account)).toMatchObject({
+    focused: true,
+    visible: true,
+    outlineColor: "rgb(168, 130, 58)",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineOffset: "3px",
+  })
+
+  await open(page, account, "keyboard")
+  await page.keyboard.press("ArrowDown")
+  await expect(add).toBeFocused()
+  await page.keyboard.press("Enter")
+  await closeButton(deposit).tap()
+  await expect(deposit).toHaveCount(0)
+  await expect(accountSheet).toHaveCount(0)
+  expect(await focusState(account)).toMatchObject({ visible: false, outlineStyle: "none" })
+})
+
 test("design review Profile opens the saved result and returns to its row", async ({ page }) => {
   test.skip(!reviewURL, "Requires the isolated design-review wallet fixture")
   await page.goto(new URL("/profile?review=history&lang=en", reviewURL).href)

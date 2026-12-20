@@ -46,3 +46,9 @@ Back時の絞り込みとスクロールを個別に確認した。chromium 1440
 
 - 商品詳細から同じタブのProfileへ文書移動した試行に、Gacha・Market・ProfileのRSCについて `due to access control checks` のpageerrorが3件あった。表示されたリンクと応答は同一originで、5画面すべてがHTTP 200、Profile本文とPulls操作も成功した。この収録は各GETの中断時刻・拒否元を個別に採っておらず、製品回帰との因果は未確認。
 - PC WebKitのカードで押下を保持したとき、220 ms後の補助サンプルはscale 0.990789、hover枠は維持した。補助判定（0.99未満）はfalse。押下確定後は0.98で、解除・中断・キーボード・モーション軽減の回帰は通過した。
+
+### 同じ経路でのWebKit対照
+
+17:51 JSTに単一のPC WebKitで、比較A→最終B、B→Aを交代させた。新しいゲストコンテキストでGachaのodds、MarketのIn gacha、#51のProof、ProfileのPullsを順に操作した。各版4回、全8件でProfile到達。要求開始・応答ヘッダー・終了・失敗、メインフレームcommit、pageerrorとconsoleを同じmonotonic clockで記録した。pageerror、console error、requestfailedは両版とも0。例外を記録した元の1試行は残しており、元の3本の応答・中断と因果は特定できない。[元の記録](profile-original.tsv)・[全8試行の通信とcommit](profile-control.tsv)・[比較版のProfile](profile-A-0.png)・[最終版のProfile](profile-B-0.png)
+
+同じ最終固定版で、PC WebKitのポインターをカードに押し続け、実際のtransformトランジションのfinishedを待った。観測開始から213 msで終了し、:activeのままscale 0.98だった。[完了時のカード](webkit-active-settled.png)。担当のブラウザー・Worker・ビルドは17:51:40 JSTに全停止した。

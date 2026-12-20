@@ -5,7 +5,7 @@ import { ticketPriceJpy } from "../worker/quote"
 import { AnalyticsScreen } from "./analytics/screen"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
-import { Switcher } from "./i18n/switcher"
+import { SiteMenu } from "./i18n/switcher"
 import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
 import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
@@ -40,6 +40,7 @@ export async function Site({ children }: { children: ReactNode }) {
       </style>
       <header className="site-header">
         <div className="bar">
+          <SiteMenu initial={d} />
           <a
             href={hrefFor("/")}
             data-locale-path="/"
@@ -85,7 +86,6 @@ export async function Site({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="header-controls">
-            <Switcher initial={d} />
             <div className="account" aria-busy="true">
               <span className="sk sk-pill" aria-hidden="true" />
             </div>

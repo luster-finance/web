@@ -1,0 +1,98 @@
+{
+  "chromium-pc": {
+    "keys": {
+      "afterEnter": "button.menu-language[menuitem] Language: English",
+      "expanded": "true",
+      "afterArrowDown": "button.[menuitemradio] English",
+      "afterArrowDown2": "button.[menuitemradio] 日本語",
+      "afterArrowLeft": "button.menu-language[menuitem] Language: English",
+      "collapsed": "false",
+      "afterEscape": "button.menu-trigger[] Menu",
+      "panelOpenAfterEscape": 0
+    },
+    "afterChoose": {
+      "lang": "ja",
+      "url": "http://localhost:5191/?lang=ja",
+      "cookie": "ja",
+      "focus": "button.menu-trigger[] メニュー"
+    },
+    "afterReload": {
+      "lang": "ja",
+      "currency": "JPY",
+      "menuLabel": "メニュー"
+    },
+    "errors": []
+  },
+  "chromium-sp": {
+    "keys": {
+      "afterEnter": "button.menu-language[menuitem] Language: English",
+      "expanded": "true",
+      "afterArrowDown": "button.[menuitemradio] English",
+      "afterArrowDown2": "button.[menuitemradio] 日本語",
+      "afterArrowLeft": "button.menu-language[menuitem] Language: English",
+      "collapsed": "false",
+      "afterEscape": "button.menu-trigger[] Menu",
+      "panelOpenAfterEscape": 0
+    },
+    "afterChoose": {
+      "lang": "ja",
+      "url": "http://localhost:5191/?lang=ja",
+      "cookie": "ja",
+      "focus": "button.menu-trigger[] メニュー"
+    },
+    "afterReload": {
+      "lang": "ja",
+      "currency": "JPY",
+      "menuLabel": "メニュー"
+    },
+    "errors": []
+  },
+  "webkit-pc": {
+    "keys": {
+      "afterEnter": "button.menu-language[menuitem] Language: English",
+      "expanded": "true",
+      "afterArrowDown": "button.[menuitemradio] English",
+      "afterArrowDown2": "button.[menuitemradio] 日本語",
+      "afterArrowLeft": "button.menu-language[menuitem] Language: English",
+      "collapsed": "false",
+      "afterEscape": "button.menu-trigger[] Menu",
+      "panelOpenAfterEscape": 0
+    },
+    "afterChoose": {
+      "lang": "ja",
+      "url": "http://localhost:5191/?lang=ja",
+      "cookie": "ja",
+      "focus": "button.menu-trigger[] メニュー"
+    },
+    "afterReload": {
+      "lang": "ja",
+      "currency": "JPY",
+      "menuLabel": "メニュー"
+    },
+    "errors": []
+  },
+  "webkit-sp": {
+    "keys": {
+      "afterEnter": "button.menu-language[menuitem] Language: English",
+      "expanded": "true",
+      "afterArrowDown": "button.[menuitemradio] English",
+      "afterArrowDown2": "button.[menuitemradio] 日本語",
+      "afterArrowLeft": "button.menu-language[menuitem] Language: English",
+      "collapsed": "false",
+      "afterEscape": "button.menu-trigger[] Menu",
+      "panelOpenAfterEscape": 0
+    },
+    "afterChoose": {
+      "lang": "ja",
+      "url": "http://localhost:5191/?lang=ja",
+      "cookie": "ja",
+      "focus": "button.menu-trigger[] メニュー"
+    },
+    "afterReload": {
+      "lang": "ja",
+      "currency": "JPY",
+      "menuLabel": "メニュー"
+    },
+    "errors": []
+  }
+}

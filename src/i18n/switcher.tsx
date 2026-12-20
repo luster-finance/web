@@ -1,6 +1,7 @@
 "use client"
 import { usePathname } from "next/navigation"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 
 import { asPagePath, metadataFor, type PagePath } from "../routes"
 import { updateDisplay } from "./browser"
@@ -50,7 +51,24 @@ function relabel(path: PagePath | null, locale: Locale) {
       )
 }
 
-export function Switcher({ initial }: { initial: Display }) {
+const globe = (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <ellipse cx="12" cy="12" rx="4" ry="9" />
+    <path d="M3 12h18" />
+  </svg>
+)
+
+// LUS-133 mock: the header's left-end menu. Its one section today is the language; the standalone globe is gone.
+export function SiteMenu({ initial }: { initial: Display }) {
   const path = asPagePath(usePathname() ?? "")
   const locale = useSyncExternalStore(
     subscribeToDisplay,
@@ -58,6 +76,7 @@ export function Switcher({ initial }: { initial: Display }) {
     () => initial.locale,
   )
   const [open, setOpen] = useState(false)
+  const [languages, setLanguages] = useState(false)
   const interactive = useSyncExternalStore(
     subscribeToHydration,
     () => true,
@@ -67,12 +86,10 @@ export function Switcher({ initial }: { initial: Display }) {
     trigger = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     document.dispatchEvent(new Event("luster-header-menu"))
-  }, [open])
+  }, [open, languages])
   useEffect(() => {
     if (!open) return
-    menu.current
-      ?.querySelector<HTMLButtonElement>("[aria-checked=true]")
-      ?.focus({ preventScroll: true })
+    menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true })
     const close = (e: PointerEvent) => {
       if (e.target instanceof Element && e.target.closest(".operation-toast")) return
       if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node))
@@ -90,8 +107,12 @@ export function Switcher({ initial }: { initial: Display }) {
       document.removeEventListener("keydown", escape)
     }
   }, [open])
+  function show(next: boolean) {
+    setOpen(next)
+    setLanguages(false)
+  }
   function choose(next: Locale) {
-    setOpen(false)
+    show(false)
     trigger.current?.focus()
     if (next === locale) return
     document.cookie =
@@ -104,73 +125,122 @@ export function Switcher({ initial }: { initial: Display }) {
     document.documentElement.dataset.currency = currencyFor(next)
     updateDisplay()
   }
-  const button = (
-    <button
-      ref={trigger}
-      type="button"
-      className="pref-trigger"
-      disabled={!interactive}
-      aria-label={message("Language", locale)}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      aria-controls="pref-panel"
-      onClick={() => setOpen(!open)}
-    >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="9" />
-        <ellipse cx="12" cy="12" rx="4" ry="9" />
-        <path d="M3 12h18" />
-      </svg>
-    </button>
-  )
-  const list = (
-    <div
-      ref={menu}
-      id={open ? "pref-panel" : undefined}
-      className="pref-panel"
-      data-open={open ? "" : undefined}
-      inert={!open}
-      role="menu"
-      aria-label={message("Language", locale)}
-    >
-      {locales.map((l, i) => (
-        <button
-          key={l}
-          type="button"
-          role="menuitemradio"
-          lang={l}
-          aria-checked={locale === l}
-          tabIndex={locale === l ? 0 : -1}
-          onClick={() => choose(l)}
-          onKeyDown={(e) => {
-            const step = { ArrowDown: 1, ArrowUp: -1, Home: -i, End: locales.length - 1 - i }[e.key]
-            if (step === undefined) return
+  // Roving focus over the visible rows: the language row, then the four languages while expanded.
+  function move(e: ReactKeyboardEvent) {
+    const rows = [
+      ...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not([hidden] *)") ?? []),
+    ]
+    const i = rows.indexOf(document.activeElement as HTMLElement)
+    const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    rows[(next + rows.length) % rows.length]?.focus()
+  }
+  const label = message("Language", locale)
+  return (
+    <div className="site-menu">
+      <button
+        ref={trigger}
+        type="button"
+        className="menu-trigger"
+        disabled={!interactive}
+        aria-label={message("Menu", locale)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls="site-menu-panel"
+        onClick={() => show(!open)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
             e.preventDefault()
-            menu.current
-              ?.querySelectorAll<HTMLButtonElement>("[role=menuitemradio]")
-              [(i + step + locales.length) % locales.length].focus()
+            show(true)
+          }
+        }}
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <div
+        ref={menu}
+        id="site-menu-panel"
+        className="site-menu-panel"
+        data-open={open ? "" : undefined}
+        inert={!open}
+        role="menu"
+        aria-label={message("Menu", locale)}
+        onKeyDown={move}
+      >
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-language"
+          tabIndex={-1}
+          aria-expanded={languages}
+          aria-controls="site-menu-languages"
+          aria-label={label + ": " + names[locale]}
+          onClick={() => setLanguages(!languages)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" && !languages) {
+              e.preventDefault()
+              setLanguages(true)
+            }
           }}
         >
-          {names[l]}
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          {globe}
+          <span className="menu-language-name" lang={locale}>
+            {names[locale]}
+          </span>
+          <svg
+            className="menu-chevron"
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+            aria-hidden="true"
+          >
+            <path
+              d="m4 6 4 4 4-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
-      ))}
-    </div>
-  )
-  return (
-    <div className="preferences">
-      {button}
-      {list}
+        <div id="site-menu-languages" role="group" aria-label={label} hidden={!languages}>
+          {locales.map((l) => (
+            <button
+              key={l}
+              type="button"
+              role="menuitemradio"
+              lang={l}
+              aria-checked={locale === l}
+              tabIndex={-1}
+              onClick={() => choose(l)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowLeft") return
+                e.preventDefault()
+                setLanguages(false)
+                menu.current?.querySelector<HTMLElement>(".menu-language")?.focus()
+              }}
+            >
+              {names[l]}
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { recordedDraw } from "../src/gacha/recorded-draw"
 import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
+import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
@@ -917,19 +918,19 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
     await paused
     await route.continue()
   })
-  const globe = page.locator(".pref-trigger")
+  const menu = page.locator(".menu-trigger")
   try {
     await page.goto("/market?lang=ja", { waitUntil: "commit" })
-    await expect(globe).toBeDisabled()
+    await expect(menu).toBeDisabled()
   } finally {
     allowScripts()
   }
-  await expect(globe).toBeEnabled()
+  await expect(menu).toBeEnabled()
   const gold = page
     .locator('[data-market-filter="metal"] label')
     .filter({ has: page.locator('input[value="Gold"]') })
   await expect(gold).toHaveText("金")
-  await globe.click()
+  await openLanguageMenu(page)
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
+import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
 // Phones use overlay scrollbars. Without mobile emulation, desktop Chromium on Linux keeps a 15px classic scrollbar
@@ -10,7 +11,7 @@ test.use({ isMobile: true, hasTouch: true })
 // Header parts sit side by side without one covering another (a covered pill would hand its taps to its neighbour).
 async function expectNoOverlap(page: Page) {
   const overlaps = await page
-    .locator(".bar :is(.brand, .pref-trigger, .account > button)")
+    .locator(".bar :is(.brand, .menu-trigger, .account > button)")
     .evaluateAll((els) =>
       els
         .map((el) => ({ label: el.className || el.textContent, box: el.getBoundingClientRect() }))
@@ -24,22 +25,42 @@ async function expectNoOverlap(page: Page) {
 }
 
 async function expectHeader(page: Page) {
-  const globe = page.locator(".pref-trigger")
+  const menu = page.locator(".menu-trigger")
   const nav = page.locator("#main-navigation")
   await expectNoOverlap(page)
-  await expect(globe).toBeVisible()
-  await globe.click()
+  await expect(menu).toBeVisible()
+  await openLanguageMenu(page)
   await expect(page.getByRole("menuitemradio")).toHaveCount(4)
   await expect(nav.getByRole("link")).toHaveCount(3)
   for (const link of await nav.getByRole("link").all()) await expect(link).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("menuitemradio")).toHaveCount(0)
-  await expect(globe).toBeFocused()
+  await expect(menu).toBeFocused()
   await expect(nav).toBeVisible()
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0)
 }
+
+test("the menu button precedes the home link at each header breakpoint", async ({ page }) => {
+  await page.goto("/?lang=en")
+  const menu = page.getByRole("button", { name: "Menu", exact: true })
+  const home = page.getByRole("link", { name: "Luster home", exact: true })
+  await expect
+    .poll(() => home.evaluate((link) => (link as HTMLAnchorElement).href))
+    .toBe(new URL("/?lang=en", page.url()).href)
+  for (const width of [390, 639, 640, 767, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    const [button, brand, bar] = await Promise.all([
+      menu.boundingBox(),
+      home.boundingBox(),
+      page.locator(".bar").boundingBox(),
+    ])
+    expect(button).toMatchObject({ width: 40, height: 40 })
+    expect(button!.x).toBeCloseTo(bar!.x, 0)
+    expect(brand!.x - button!.x - button!.width).toBeCloseTo(width <= 767 ? 8 : 12, 0)
+  }
+})
 
 for (const width of [360, 390])
   for (const locale of ["en", "ja", "zh-CN", "ko"])

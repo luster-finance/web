@@ -24,7 +24,26 @@ function lineIcon(size: number, d: string) {
   return icon
 }
 
-const avatar = () => h("span", { className: "account-avatar", ariaHidden: "true" })
+function avatar(wallet: ReturnType<typeof walletScope>, signal: AbortSignal, size: 32 | 40 = 40) {
+  const slot = h(
+    "span",
+    { className: "account-avatar", ariaHidden: "true" },
+    lineIcon(24, "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"),
+  )
+  if (wallet)
+    void import("@metamask/jazzicon")
+      .then(({ default: jazzicon }) => {
+        if (signal.aborted || !slot.isConnected || walletScope() !== wallet) return
+        const seed = Array.from(
+          new TextEncoder().encode(wallet.address.normalize("NFKC").toLowerCase()),
+        )
+        slot.replaceChildren(jazzicon(size - 4, seed))
+      })
+      .catch(() => {
+        // Keep the person icon if the chunk cannot load or the image cannot be drawn.
+      })
+  return slot
+}
 const addIcon = () => lineIcon(24, "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM8 12h8m-4-4v8")
 const coinsIcon = () =>
   lineIcon(
@@ -152,7 +171,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ? h(
             "div",
             { className: "account-identity", role: "presentation" },
-            avatar(),
+            avatar(openedFor, signal, 32),
             h("span", { className: "data" }, short(address)),
             copy,
           )
@@ -301,7 +320,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
             }
           },
         },
-        avatar(),
+        avatar(scope, signal),
       )
       account.replaceChildren(trigger, copyStatus)
     }

@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
+import { openLanguageMenu } from "./site-menu"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")
@@ -129,9 +130,7 @@ for (const lang of locales) {
         await expect(account.locator(slot)).toBeVisible()
         await page.evaluate(() => document.fonts.ready)
         await expect.soft(page.locator("#header-deposit")).toHaveCount(0)
-        await expect
-          .soft(page.locator(".header-controls button:visible"))
-          .toHaveCount(state === "auth-loading" ? 1 : 2)
+        await expect.soft(account.getByRole("button")).toHaveCount(state === "auth-loading" ? 0 : 1)
         await expect.soft(page.locator(".site-header")).not.toContainText("Devnet")
         await expect(page.locator("footer")).toContainText("Devnet")
 
@@ -155,8 +154,7 @@ for (const lang of locales) {
               ".bar",
               ".brand",
               "#main-navigation",
-              ".header-controls",
-              ".pref-trigger",
+              ".menu-trigger",
               ".account",
               ".account > *",
             ].map(box),
@@ -193,6 +191,9 @@ for (const lang of locales) {
             "true",
           )
           await expect(trigger(page)).toHaveText("")
+          if (state === "auth-no-wallet") {
+            await expect(trigger(page).locator(".account-avatar > svg")).toBeVisible()
+          }
         }
         const shifts = await page.evaluate(
           () => (window as Window & { shifts?: number[] | null }).shifts,
@@ -209,10 +210,10 @@ for (const lang of locales) {
       }
       expect(layouts[0]).toEqual(layouts[1])
       expect(layouts[2]).toEqual(layouts[3])
-      expect(layouts[2]!.slice(0, 3)).toEqual(layouts[0]!.slice(0, 3))
+      expect(layouts[2]!.slice(0, 4)).toEqual(layouts[0]!.slice(0, 4))
       expect(layouts[2]![4]![0]! - layouts[0]![4]![0]!).toBe(56)
       // Positions follow the bar, which centres in the width the scrollbar leaves.
-      const [bar, , , controls, pref, account] = layouts[0]!
+      const [bar, brand, , menu, account] = layouts[0]!
       const right = (box: number[]) => box[0]! + box[2]!
       if (isMobile) expect([bar![0], bar![2]]).toEqual([16, viewport - 32])
       else {
@@ -220,12 +221,10 @@ for (const lang of locales) {
         expect(bar![0]).toBe((viewport - 1200) / 2)
         expect(main).toEqual([bar![0], bar![2]])
       }
-      expect(controls![2]).toBe(144)
       expect(account![2]).toBe(96)
-      expect(right(controls!)).toBe(right(bar!))
       expect(right(account!)).toBe(right(bar!))
-      expect(pref![0]).toBe(controls![0])
-      expect(account![0]! - right(pref!)).toBe(8)
+      expect(menu![0]).toBe(bar![0])
+      expect(brand![0]! - right(menu!)).toBe(isMobile ? 8 : 12)
     }
   })
 
@@ -289,7 +288,7 @@ for (const lang of ["en", "ja"] as const) {
       page.evaluate(() =>
         [
           ...document.querySelectorAll(
-            ".bar .brand, .header-controls, .account, .account > :is(button,.sk-pill), #main-navigation, main",
+            ".bar .brand, .menu-trigger, .account, .account > :is(button,.sk-pill), #main-navigation, main",
           ),
         ].map((element) => {
           const { x, y, width, height } = element.getBoundingClientRect()
@@ -336,7 +335,7 @@ for (const lang of ["en", "ja"] as const) {
           "aria-current",
           "page",
         )
-        await page.locator(".pref-trigger").click()
+        await openLanguageMenu(page)
         await expect(page.getByRole("menuitemradio")).toHaveCount(4)
       }
     }
@@ -510,7 +509,7 @@ test("the guest header works when localStorage cannot be accessed", async ({ pag
   await expect(page.locator(".account")).toHaveCSS("width", "96px")
 })
 
-test("the account mark is preloaded and reused on every main route", async ({ page }) => {
+test("the home mark is preloaded and reused on every main route", async ({ page }) => {
   const asset = "/brand/mark-ink.svg"
   const transferred = () =>
     page.evaluate(
@@ -546,6 +545,31 @@ test("the account mark is preloaded and reused on every main route", async ({ pa
   expect(await transferred()).toEqual(["link"])
 })
 
+test("the signed-in avatar stays the same across routes and a reload", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  // A route change within this fixture drops the review query, so the reload uses its default wallet.
+  await visit(page, "signed-in", "en")
+  const avatar = trigger(page).locator(".account-avatar")
+  const icon = avatar.locator(":scope > div")
+  await expect(avatar).toHaveCSS("width", "40px")
+  await expect(icon).toHaveCSS("width", "36px")
+  const graphic = await icon.innerHTML()
+  await trigger(page).click()
+  const identity = page.locator("#account-menu .account-avatar")
+  await expect(identity).toHaveCSS("width", "32px")
+  await expect(identity.locator(":scope > div")).toHaveCSS("width", "28px")
+  await page.keyboard.press("Escape")
+  await expect(identity).toBeHidden()
+  await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+  await expect(page).toHaveURL(/\/market\?lang=en$/)
+  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await page.reload()
+  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+})
+
 test("new notifications stack above earlier errors and reveal them when space opens", async ({
   page,
 }) => {
@@ -570,10 +594,10 @@ test("persistent errors leave the account and language menus operable by pointer
   await page.clock.runFor(8600)
   const errors = page.locator(".operation-toast").getByRole("alert")
   await expect(errors).toHaveCount(2)
-  await page.getByRole("button", { name: "Language" }).click()
+  await openLanguageMenu(page)
   await page.getByRole("menuitemradio", { name: "日本語" }).click({ timeout: 3000 })
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
-  await expect(page.getByRole("button", { name: message("Language", "ja") })).toBeFocused()
+  await expect(page.getByRole("button", { name: message("Menu", "ja") })).toBeFocused()
   await page.evaluate(() =>
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } }),
   )
@@ -595,9 +619,11 @@ test("a queued error uses the current language when brought back by keyboard", a
   await sample.press("Enter")
   const notices = page.locator(".operation-toast")
   await expect(notices).toHaveCount(3)
-  const language = page.getByRole("button", { name: "Language" })
-  await language.press("Enter")
+  await page.getByRole("button", { name: "Menu", exact: true }).press("Enter")
+  await expect(page.getByRole("menuitem", { name: "Language: English" })).toBeFocused()
+  await page.keyboard.press("ArrowRight")
   const japanese = page.getByRole("menuitemradio", { name: "日本語" })
+  await page.keyboard.press("ArrowDown")
   await expect(page.getByRole("menuitemradio", { name: "English" })).toBeFocused()
   await page.keyboard.press("ArrowDown")
   await expect(japanese).toBeFocused()
@@ -678,8 +704,8 @@ test("three notices preserve menu and toast hit targets and respect reduced moti
   await expect(account).toBeHidden()
   await expect(notices).toHaveCount(3)
 
-  await page.getByRole("button", { name: "Language" }).click()
-  const language = page.getByRole("menu", { name: "Language" })
+  await openLanguageMenu(page)
+  const language = page.getByRole("menu", { name: "Menu", exact: true })
   await expect(language).toBeVisible()
   await expectPlacement(language, "menuitemradio")
   await closes.first().click()
@@ -699,7 +725,8 @@ test("opening a header menu moves the stack down in 220ms and returns in 150ms",
   await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
   const stack = page.locator(".toast-stack")
   const closed = (await stack.boundingBox())!.y
-  await page.getByRole("button", { name: "Language" }).press("Enter")
+  await page.getByRole("button", { name: "Menu", exact: true }).press("Enter")
+  await page.keyboard.press("ArrowRight")
   await expect(stack).toHaveCSS("transition-property", "translate")
   await expect(stack).toHaveCSS("transition-duration", "0.22s")
   await expect.poll(async () => (await stack.boundingBox())!.y).toBeGreaterThan(closed + 100)

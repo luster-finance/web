@@ -4,6 +4,7 @@ import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
 import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
+import { openLanguageMenu } from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
@@ -749,7 +750,7 @@ test("Back during a coin's motion after a language change still shows the list a
   await open(page, "/market?lang=en")
   // The language switch replaces the history entry without the router's state, so Back cannot restore a snapshot
   // and the router plans the page a second time.
-  await page.locator(".pref-trigger").click()
+  await openLanguageMenu(page)
   await page.getByRole("menuitemradio", { name: "日本語" }).click()
   await page.keyboard.press("Escape")
   await expect(page).toHaveURL("/market?lang=ja")

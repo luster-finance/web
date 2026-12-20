@@ -5,6 +5,7 @@ import { PublicKey } from "@solana/web3.js"
 import { assetAddress, inventoryProgram, poolAddress } from "../../src/contracts/inventory-draw"
 import { openSheet } from "../../src/edition/sheet"
 import { browserPaidPurchase, finalizedEcvrfPurchase } from "../../src/gacha/paid-purchase"
+import { SIZE } from "../../src/inventory/v3"
 import { SOL_MINT } from "../../src/pay/quote"
 import { h } from "../../src/ui"
 
@@ -148,5 +149,5 @@ export function fixedCheckoutFixture(refund: boolean, signal: AbortSignal) {
       )
     },
   })
-  return { flow, payment, price, fixture: true }
+  return { flow, payment, price, poolBefore: SIZE, fixture: true }
 }

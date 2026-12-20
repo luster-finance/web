@@ -247,6 +247,7 @@ export default async function market(signal: AbortSignal) {
       stickyButton,
       signal,
       beginOpening,
+      dismissOpening: () => reveal?.close(),
     })
     return
   }

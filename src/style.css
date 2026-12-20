@@ -684,7 +684,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .pack-link small {display:block;color:var(--secondary)}
 .market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
 .draw-bar {display:none}
-.draw-bar .btn[hidden] {display:none}
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-info h1 {font-size:clamp(30px,4vw,48px)}
 #coin-page .coin-view {gap:32px}
@@ -791,6 +790,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .pref-trigger {width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center}
 .btn-draw:not(.loading)::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
+.fixed-checkout-status {text-wrap:balance}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
 .gacha-stats,.market .coin-filters .chip {--mono:"Geist Mono","Geist Mono fallback",ui-monospace,monospace}
 .gacha-stats dt,.prize>.tier-label,.coin-filters .chip {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}

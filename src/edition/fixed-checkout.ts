@@ -1,9 +1,10 @@
 import { errorDetails } from "../errors"
 import type { browserPaidPurchase } from "../gacha/paid-purchase"
 import { prizeOf } from "../gacha/prizes"
-import { asset, coinDisplayName } from "../inventory/v3"
+import { setText, textNode } from "../i18n/browser"
 import { h, short } from "../ui"
 import { txLink } from "../v3/view"
+import { drawResultCard } from "./machine"
 import type { PackResult } from "./pack-reveal"
 
 type Flow = ReturnType<typeof browserPaidPurchase>
@@ -24,18 +25,22 @@ export function mountFixedCheckout({
   flow,
   payment,
   fixture,
+  poolBefore,
   machine,
   stickyButton,
   signal,
   beginOpening,
+  dismissOpening,
 }: {
   flow: Flow
   payment: Parameters<Flow["purchase"]>[0]
   fixture: boolean
+  poolBefore: number | null
   machine: HTMLElement
   stickyButton: HTMLButtonElement
   signal: AbortSignal
   beginOpening: (id: string, result: Promise<PackResult>) => void
+  dismissOpening: () => void
 }) {
   let outcome: Outcome | null = null
   let busy = false
@@ -43,11 +48,12 @@ export function mountFixedCheckout({
   let retry = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let opened: string | undefined
+  let actionLabel: string | undefined
+  let statusMessage: string | undefined
   const transaction = (signature: string, label: string) =>
     fixture ? h("span", {}, label, " ", short(signature)) : txLink(signature, label)
-  const action = h("div")
   const alert = h("div")
-  const status = h("p", { role: "status" })
+  const status = h("p", { className: "fixed-checkout-status", role: "status" })
   const transactions = h("div")
   const proof = h(
     "details",
@@ -55,7 +61,6 @@ export function mountFixedCheckout({
     h("summary", {}, "Proof"),
     transactions,
   )
-  const stickyProgress = h("span", { hidden: true, ariaHidden: "true" }, "Checking purchase…")
   const button = h("button", {
     type: "button",
     className: "btn btn-primary btn-draw",
@@ -63,19 +68,12 @@ export function mountFixedCheckout({
       if (busy) return
       const current = outcome
       if (retry) void check(() => flow.resume())
-      else if (current?.status === "refunded" || current?.status === "delivered") {
-        void check(async () => {
-          await flow.startNext(current.target.ticket)
-          outcome = null
-          proof.open = false
-          return flow.purchase(payment)
-        })
-      } else if (!current || current.status === "ready") void check(() => flow.purchase(payment))
+      else if (current?.status === "refunded" || current?.status === "delivered") drawAgain(current)
+      else if (!current || current.status === "ready") void check(() => flow.purchase(payment))
     },
   })
-  stickyButton.after(stickyProgress)
   machine.replaceChildren(
-    action,
+    button,
     fixture ? h("p", { className: "notice" }, "Simulated purchase. No transaction is sent.") : "",
     alert,
     status,
@@ -85,31 +83,28 @@ export function mountFixedCheckout({
   signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
   stickyButton.onclick = () => button.click()
 
+  function drawAgain(current: Extract<Outcome, { status: "delivered" | "refunded" }>) {
+    if (signal.aborted || busy || outcome !== current) return
+    dismissOpening()
+    void check(async () => {
+      await flow.startNext(current.target.ticket)
+      outcome = null
+      proof.open = false
+      return flow.purchase(payment)
+    })
+  }
+
   function reward(current: Delivery) {
     const serial = current.settlement.position
-    const coin = asset(serial)
-    const name = coinDisplayName(coin)
-    const tier = prizeOf(serial).tier
     return {
-      tier,
-      renderCard: () => ({
-        name,
-        title: h("h2", {}, name),
-        content: h(
-          "section",
-          { className: "result-card", ariaLabel: "Draw result" },
-          h(
-            "div",
-            { className: "result-img" },
-            h("img", {
-              src: `/inventory/v3/images/${coin.image}`,
-              width: 320,
-              height: 320,
-              alt: name,
-            }),
-          ),
-          h("p", {}, "Coin received"),
-          h(
+      tier: prizeOf(serial).tier,
+      renderCard: () =>
+        drawResultCard({
+          serial,
+          poolBefore,
+          receipt: messages.delivered,
+          again: () => drawAgain(current),
+          proof: h(
             "details",
             { className: "proof" },
             h("summary", {}, "Proof"),
@@ -118,13 +113,7 @@ export function mountFixedCheckout({
             h("p", {}, transaction(current.admission.signature, "Purchase")),
             h("p", {}, transaction(current.settlement.signature, "Transfer")),
           ),
-        ),
-        actions: h(
-          "div",
-          {},
-          h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
-        ),
-      }),
+        }),
     }
   }
 
@@ -132,28 +121,28 @@ export function mountFixedCheckout({
     if (signal.aborted) return
     const current = outcome
     const final = current?.status === "refunded" || current?.status === "delivered"
-    const canBuy = !current || current.status === "ready"
-    const label = busy ? "" : retry ? "Try again" : final || canBuy ? "Draw now" : ""
-    if (label) {
-      if (button.textContent !== label) button.textContent = label
-      if (!action.contains(button)) action.append(button)
-    } else button.remove()
-    action.hidden = !label
-    stickyButton.hidden = !label
-    stickyButton.disabled = !label
-    stickyProgress.hidden = !!label
-    stickyButton.textContent = label
+    const waiting = busy || (!retry && !!current && current.status !== "ready" && !final)
+    const label = waiting ? "Checking purchase…" : retry ? "Try again" : "Draw now"
+    if (actionLabel !== label) {
+      actionLabel = label
+      for (const control of [button, stickyButton]) {
+        control.disabled = waiting
+        control.classList.toggle("loading", waiting)
+        control.replaceChildren(
+          ...(waiting ? [h("span", { className: "spinner", ariaHidden: "true" })] : []),
+          textNode(label),
+        )
+      }
+    }
     alert.replaceChildren(
       ...(error ? [h("p", { className: "notice error", role: "alert" }, error)] : []),
     )
     alert.hidden = !error
-    const message =
-      current && current.status !== "ready"
-        ? messages[current.status]
-        : busy
-          ? "Checking purchase…"
-          : ""
-    if (status.textContent !== message) status.textContent = message
+    const message = current && current.status !== "ready" ? messages[current.status] : ""
+    if (statusMessage !== message) {
+      statusMessage = message
+      setText(status, message)
+    }
     status.hidden = !message
 
     const ticket = current && current.status !== "ready" ? current : null

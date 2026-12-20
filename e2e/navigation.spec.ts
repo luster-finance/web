@@ -841,49 +841,63 @@ test("a failed document fallback releases the pressed card on the surviving WebK
   }
 })
 
-test("Market does not start coin prefetch while a native coin document is on its way", async ({
+test("Market does not start coin prefetch after leaving while its module is still loading", async ({
   page,
   isMobile,
 }) => {
-  const scripts = Promise.withResolvers<void>()
+  const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
+  const module = "/" + manifest["src/edition/coin-grid.ts"].file
+  const start = Promise.withResolvers<void>()
+  const moduleRequested = Promise.withResolvers<void>()
   const detail = Promise.withResolvers<void>()
-  const requested: string[] = []
-  await page.route("**/*", async (route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    if (url.pathname.startsWith("/coins/") && isPayload(url)) requested.push(url.pathname)
-    if (request.resourceType() === "script") await scripts.promise
-    if (request.isNavigationRequest() && url.pathname === "/coins/51") await detail.promise
-    await route.continue().catch(() => {})
-  })
+  const destination = Promise.withResolvers<void>()
+  const requests: string[] = []
+  await page.route(
+    (url) => url.pathname === module,
+    async (route) => {
+      moduleRequested.resolve()
+      await start.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  await page.route(
+    (url) => url.pathname.startsWith("/coins/"),
+    async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (isPayload(url) || request.isNavigationRequest()) requests.push(url.pathname)
+      if (url.pathname === "/coins/51") {
+        destination.resolve()
+        await detail.promise
+      }
+      await route.continue().catch(() => {})
+    },
+  )
   try {
-    await page.goto("/market?lang=en", { waitUntil: "commit" })
+    await page.goto("/market?lang=en", { waitUntil: "domcontentloaded" })
+    await moduleRequested.promise
     const name = page.locator('.market-catalog [data-serial="51"] .prize-name')
-    await expect(name).toBeVisible()
-    const destination = page.waitForRequest(
-      (r) => r.isNavigationRequest() && new URL(r.url()).pathname === "/coins/51",
-    )
     const box = (await name.boundingBox())!
     if (isMobile) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
     else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await destination
-    scripts.resolve()
+    await destination.promise
+    start.resolve()
     await expect(page.locator("#market-sort-filter")).toBeEnabled()
-    // Give the resumed Market module its normal idle/IntersectionObserver delivery window
-    // while the browser is still displaying the source document.
+    // The selected detail request is outstanding; the resumed Market still gets its
+    // normal idle/IntersectionObserver delivery window.
     await page.waitForTimeout(650)
-    expect(requested).toEqual([])
+    expect(requests).toEqual(["/coins/51"])
     detail.resolve()
     await expect(page.locator("#coin-page h1")).toHaveText("Arethe Dolphin Nymph")
     const warmedOnReturn = page.waitForResponse((response) => {
       const url = new URL(response.url())
-      return url.pathname === "/coins/51" && isPayload(url)
+      return url.pathname === "/coins/52" && isPayload(url)
     })
     await page.goBack()
     await warmedOnReturn
     await expect(name).toBeVisible()
   } finally {
-    scripts.resolve()
+    start.resolve()
     detail.resolve()
   }
 })

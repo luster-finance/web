@@ -2,7 +2,7 @@ import { parseArgs } from "node:util"
 
 // LUS-135 evidence: signs in with a read-only Wallet Standard wallet (`?signer=injected`, the e2e path, never
 // Privy), serves fixed balance, coins and pulls, and screenshots Profile, the copy feedback and the Add SOL sheet.
-// bun run ./scripts/lus-135-mock/capture.ts --base <url> --out <dir> [--states]
+// bun run ./scripts/lus-135-mock/capture.ts --base <url> --out <dir> [--lang ja] [--states] [--widths 360,320]
 import { chromium, type Browser, type Page } from "@playwright/test"
 
 const { values } = parseArgs({
@@ -11,6 +11,7 @@ const { values } = parseArgs({
     out: { type: "string" },
     lang: { type: "string", default: "ja" },
     states: { type: "boolean", default: false },
+    widths: { type: "string" },
   },
 })
 if (!values.base || !values.out) throw new Error("--base and --out are required")
@@ -21,10 +22,12 @@ const lang = values.lang!
 const wallet = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
 const lamports = 421_500_000
 const coins = [3, 18, 27, 41, 56, 72]
-const widths = [
-  { name: "pc", width: 1440, height: 1000 },
-  { name: "sp", width: 390, height: 844 },
-] as const
+const widths = values.widths
+  ? values.widths.split(",").map((w) => ({ name: `w${w}`, width: Number(w), height: 740 }))
+  : [
+      { name: "pc", width: 1440, height: 1000 },
+      { name: "sp", width: 390, height: 844 },
+    ]
 
 type Options = { address?: string; balance?: number; holdData?: boolean; failCopy?: boolean }
 
@@ -168,12 +171,19 @@ try {
       const loading = await signedIn(browser, width, height, { holdData: true })
       await loading.page.waitForTimeout(500)
       await shot(loading.page, `state-loading-${name}`)
-      const before = await loading.page.locator("#p-wallet").boundingBox()
+      const boxes = (page: Page) =>
+        page.$$eval("#p-wallet, #p-wallet .wallet-actions > *", (nodes) =>
+          nodes.map((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect()
+            return { x, y, width, height, filled: node.classList.contains("btn-primary") }
+          }),
+        )
+      const before = await boxes(loading.page)
       loading.release()
       await loading.page.locator("#p-coins .prizes button").first().waitFor()
       await loading.page.waitForTimeout(500)
-      const after = await loading.page.locator("#p-wallet").boundingBox()
-      console.log(JSON.stringify({ width, walletBox: { before, after } }))
+      const after = await boxes(loading.page)
+      console.log(JSON.stringify({ width, before, after }))
       await loading.page.context().close()
 
       const huge = await signedIn(browser, width, height, { balance: Number.MAX_SAFE_INTEGER })

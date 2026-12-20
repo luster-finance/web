@@ -1,4 +1,5 @@
-// The one copy control: a 40px icon button named "Copy address". Success swaps the icon to a check for 2 s and
+// The one copy control, named "Copy address": a 40px icon button, or a filled button that also shows the value
+// where copying is the screen's main action (Add SOL). Success swaps the icon to a check for 2 s and
 // announces "Address copied" through the shared toast (role=status); failure announces "Copy failed" with the
 // full value so it can be selected by hand. Focus stays on the button unless `onCopied` moves it.
 import { showToast } from "./toast"
@@ -34,6 +35,9 @@ export type CopyButtonOptions = {
   onCopied?: () => void
   /** Selected on failure, so the value can be copied by hand where it is shown in full. */
   select?: Element
+  /** `filled`: the primary button with `content` before the icon. */
+  variant?: "icon" | "filled"
+  content?: Node
 }
 
 export const copiedFor = 2000
@@ -46,6 +50,8 @@ export function copyButton({
   isCurrent = () => true,
   onCopied,
   select,
+  variant = "icon",
+  content,
 }: CopyButtonOptions) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const button = h(
@@ -53,7 +59,9 @@ export function copyButton({
     {
       type: "button",
       ...attrs,
-      className: ["copy-button", className].filter(Boolean).join(" "),
+      className: ["copy-button", variant === "filled" && "btn btn-primary", className]
+        .filter(Boolean)
+        .join(" "),
       ariaLabel: label,
       onclick: async () => {
         try {
@@ -61,6 +69,7 @@ export function copyButton({
           await navigator.clipboard.writeText(value)
         } catch {
           if (!isCurrent()) return
+          button.dataset.copyFailed = ""
           if (select) {
             const range = document.createRange()
             range.selectNodeContents(select)
@@ -72,14 +81,16 @@ export function copyButton({
         }
         if (!isCurrent()) return
         clearTimeout(timer)
+        delete button.dataset.copyFailed
+        if (select) getSelection()?.removeAllRanges()
         button.dataset.copied = ""
         timer = setTimeout(() => delete button.dataset.copied, copiedFor)
         onCopied?.()
         showToast({ kind: "success", title: "Address copied", detail: short(value) })
       },
     },
-    icon("copy"),
-    icon("check"),
+    content,
+    h("span", { className: "copy-button-glyph", ariaHidden: "true" }, icon("copy"), icon("check")),
   )
   return button
 }

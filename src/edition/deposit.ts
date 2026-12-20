@@ -84,17 +84,15 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
   const addressText = h("code", {}, address)
-  // The address in full, selectable, with the shared copy button: the one thing this sheet asks for.
-  const copy = h(
-    "div",
-    { className: "deposit-address" },
-    addressText,
-    copyButton({
-      value: address,
-      select: addressText,
-      isCurrent: () => walletScope() === scope && sheet.isOpen,
-    }),
-  )
+  // Copying the address is all this sheet asks for, so it is the filled button and shows the address in full.
+  const copy = copyButton({
+    value: address,
+    variant: "filled",
+    content: addressText,
+    className: "deposit-copy",
+    select: addressText,
+    isCurrent: () => walletScope() === scope && sheet.isOpen,
+  })
   const sheet: Sheet = openSheet(
     "Add SOL",
     [

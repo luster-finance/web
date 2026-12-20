@@ -41,7 +41,7 @@ export function ProfilePage({ display }: { display: Display }) {
               {copy("Add SOL")}
             </button>
             <a
-              className="btn btn-primary"
+              className="btn btn-secondary"
               href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
               data-locale-path="/"
               data-free-draw=""

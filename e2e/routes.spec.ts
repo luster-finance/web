@@ -1767,8 +1767,10 @@ if (designReview) {
       await expect(sheet.getByRole("heading", { name: "Add SOL" })).toBeVisible()
       await visit("arrival")
       const copy = sheet.getByRole("button", { name: "Copy address" })
-      const address = await sheet.locator(".deposit-address code").innerText()
-      await copy.click()
+      const address = await copy.locator("code").innerText()
+      // Keyboard copy keeps focus on the button (WebKit does not focus a clicked button).
+      await copy.focus()
+      await page.keyboard.press("Enter")
       await expect(sheet).toContainText("Waiting for SOL")
       await expect(copy).toHaveAttribute("data-copied", "")
       await expect(copy).toBeFocused()

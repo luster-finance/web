@@ -95,18 +95,20 @@ export default function profile(signal: AbortSignal) {
   let balanceSlot: HTMLElement | undefined
   let addButton: HTMLElement | undefined
   let drawLink: HTMLElement | undefined
-  // The next step leads: Add SOL while the balance cannot pay for a draw, Draw now once it can. Only the fill
-  // changes, so neither button moves.
+  // The next step is the one filled button: Add SOL while the balance cannot pay for a draw, Draw now once it
+  // can. Both stay outlined until a balance arrives, so the fill never jumps between them. Only the fill changes.
+  const lead = (step: "add" | "draw" | null) => {
+    addButton?.classList.toggle("btn-primary", step === "add")
+    addButton?.classList.toggle("btn-secondary", step !== "add")
+    drawLink?.classList.toggle("btn-primary", step === "draw")
+    drawLink?.classList.toggle("btn-secondary", step !== "draw")
+  }
   const paintBalance = () => {
     if (!balanceSlot) return
     const value = walletBalance()
     balanceSlot.classList.toggle("sk", value === null)
     setText(balanceSlot, value === null ? "0.0000 SOL" : solBalance(value))
-    const needsSol = value !== null && value < feeReserve
-    addButton?.classList.toggle("btn-primary", needsSol)
-    addButton?.classList.toggle("btn-secondary", !needsSol)
-    drawLink?.classList.toggle("btn-primary", !needsSol)
-    drawLink?.classList.toggle("btn-secondary", needsSol)
+    lead(value === null ? null : value < feeReserve ? "add" : "draw")
   }
   document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
@@ -129,7 +131,7 @@ export default function profile(signal: AbortSignal) {
     )
     drawLink = h(
       "a",
-      { className: "btn btn-primary", href: "/", dataset: { freeDraw: "" } },
+      { className: "btn btn-secondary", href: "/", dataset: { freeDraw: "" } },
       "Draw now",
     )
     paintBalance()
@@ -309,6 +311,8 @@ export default function profile(signal: AbortSignal) {
       if (signal.aborted || walletScope() !== next || !balanceSlot) return
       balanceSlot.classList.remove("sk")
       setText(balanceSlot, solBalance(null))
+      // Unknown balance: Draw now still leads, and opens Add SOL itself when the balance is short.
+      lead("draw")
     })
   })
   signal.addEventListener(

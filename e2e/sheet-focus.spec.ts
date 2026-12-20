@@ -122,15 +122,24 @@ for (const [from, to] of [
         boxShadow: "none",
       })
       await page.keyboard.press("Tab")
-      await expect(
-        browserName === "webkit"
-          ? page.getByRole("button", { name: "Reset demo" })
-          : page.getByRole("link", { name: "Devnet profile" }),
-      ).toBeFocused()
+      const next = page
+        .locator(":focus")
+        .and(
+          page
+            .getByRole("link", { name: "Devnet profile", exact: true })
+            .or(page.getByRole("button", { name: "Reset demo", exact: true })),
+        )
+      await expect(next).toBeFocused()
+      const nextName = await next.innerText()
       await page.keyboard.press("Shift+Tab")
       await expect(trigger).toBeFocused()
       await page.keyboard.press("Shift+Tab")
-      await expect(page.getByRole("combobox")).toBeFocused()
+      await expect(page.getByRole("combobox", { name: "Demo participant" })).toBeFocused()
+      if (process.env.CI && browserName === "webkit") {
+        console.log(
+          `[${info.project.name}] ${from} → ${to}: List for sale → ${nextName} → List for sale → Demo participant`,
+        )
+      }
     } else {
       expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
     }

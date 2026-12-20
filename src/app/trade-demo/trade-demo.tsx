@@ -80,6 +80,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   const book = saved(value)
   const [price, setPrice] = useState("0.375")
   const complete = useRef<(() => void) | undefined>(undefined)
+  const purchaseClick = useRef<MouseEvent | undefined>(undefined)
   const dialog = useRef<HTMLDialogElement>(null)
   const motion = useRef<ReturnType<typeof bindSheet> | null>(null)
   useEffect(() => {
@@ -96,7 +97,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
   const amount = parseSol(price)
   const ask = book.listing
   const unit = (raw: string) => sol(raw) + " " + t("demo SOL")
-  function confirm() {
+  function confirm(event?: MouseEvent) {
     if (!motion.current?.isOpen) return
     let persisted = false
     if (owns && !ask && amount) persisted = save({ ...book, listing: amount.toString() })
@@ -107,7 +108,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         sales: [...book.sales, { buyer: book.person, lamports: ask }],
       })
     if (persisted) complete.current?.()
-    motion.current?.close()
+    motion.current?.close(event)
   }
   const amounts = book.sales.map((s) => BigInt(s.lamports))
   const low = amounts.reduce((a, b) => (a < b ? a : b))
@@ -261,15 +262,20 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         <button
           className="sheet-close"
           aria-label={t("Close")}
-          onClick={() => motion.current?.close()}
+          onClick={(event) => motion.current?.close(event.nativeEvent)}
         >
           ×
         </button>
         <form
           className="sheet-body"
+          onInvalid={() => {
+            purchaseClick.current = undefined
+          }}
           onSubmit={(e) => {
             e.preventDefault()
-            confirm()
+            const click = purchaseClick.current
+            purchaseClick.current = undefined
+            confirm(click)
           }}
         >
           <div className="demo-dialog-title">
@@ -295,7 +301,17 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             </p>
           )}
           <small>{t("This demo never moves real assets.")}</small>
-          <button className="btn btn-primary" disabled={owns ? !amount || !!ask : !ask}>
+          <button
+            className="btn btn-primary"
+            disabled={owns ? !amount || !!ask : !ask}
+            onClick={
+              owns
+                ? undefined
+                : (event) => {
+                    purchaseClick.current = event.nativeEvent
+                  }
+            }
+          >
             {t(owns ? "Confirm listing" : "Confirm purchase")}
           </button>
         </form>

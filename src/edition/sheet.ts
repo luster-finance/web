@@ -1,11 +1,13 @@
 import { h } from "../ui.ts"
 
 type Child = Parameters<typeof h>[2]
+type CloseSheet = (event?: MouseEvent | KeyboardEvent, animate?: boolean) => void
+
 export interface Sheet {
   dialog: HTMLDialogElement
   body: HTMLElement
   readonly isOpen: boolean
-  close(): void
+  close: CloseSheet
 }
 
 const modalSheets = new Set<HTMLDialogElement>()
@@ -23,7 +25,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   let closing: Promise<unknown> | undefined
   let opener: HTMLElement | null
   let modal: boolean
-  const finish = (restoreFocus = true) => {
+  const finish = (restoreFocus: "opener" | "pointer" | "none") => {
     if (!dialog.open) return
     const focus = document.activeElement
     closing = undefined
@@ -31,13 +33,28 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     sheetChanged(dialog)
     delete dialog.dataset.closing
     window.removeEventListener("pagehide", leave)
-    if (restoreFocus && (dialog.contains(focus) || focus === document.body))
+    if (restoreFocus !== "none" && (dialog.contains(focus) || focus === document.body)) {
       opener?.focus({ preventScroll: true })
+    }
+    if (
+      restoreFocus === "pointer" &&
+      opener === document.activeElement &&
+      opener?.matches(":focus-visible")
+    ) {
+      // Native dialog close can restore the old ring, and focusing again is a no-op until blur.
+      const pointerFocus = { preventScroll: true, focusVisible: false }
+      opener.blur()
+      opener.focus(pointerFocus)
+      if (opener.matches(":focus-visible")) opener.blur()
+    }
     onClose?.()
   }
-  const leave = () => finish(false)
-  const close = () => {
+  const leave = () => finish("none")
+  const close: CloseSheet = (event, animate = true) => {
     if (!dialog.open || closing) return
+    const pointer = event instanceof MouseEvent && (event.type !== "click" || event.detail > 0)
+    const restoreFocus = pointer ? "pointer" : "opener"
+    if (!animate) return finish(restoreFocus)
     dialog.dataset.closing = ""
     const transitions = dialog
       .getAnimations({ subtree: true })
@@ -48,13 +65,13 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
           (motion.effect.target === dialog || motion.effect.pseudoElement === "::backdrop"),
       )
     if (!transitions.length) {
-      finish()
+      finish(restoreFocus)
       return
     }
     const pending = Promise.allSettled(transitions.map((motion) => motion.finished))
     closing = pending
     void pending.then(() => {
-      if (closing === pending) finish()
+      if (closing === pending) finish(restoreFocus)
     })
   }
   dialog.addEventListener(
@@ -62,7 +79,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     (event) => {
       if (!dialog.open || event.defaultPrevented || event.key !== "Escape") return
       event.preventDefault()
-      close()
+      close(event)
     },
     { signal },
   )
@@ -85,7 +102,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   dialog.addEventListener(
     "click",
     (event) => {
-      if (modal && backdropDown && event.target === dialog) close()
+      if (modal && backdropDown && event.target === dialog) close(event)
       backdropDown = false
     },
     { signal },
@@ -129,7 +146,7 @@ type SheetOptions = {
   title?: string | HTMLHeadingElement
   actions?: HTMLElement
   onClose?: () => void
-  opener?: HTMLElement
+  opener?: HTMLElement | null
   entrance?: "sheet" | "media"
   fullHeight?: boolean
 }
@@ -139,7 +156,12 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
   const body = h("div", { className: "sheet-body" }, content)
   const close = h(
     "button",
-    { type: "button", className: "sheet-close", ariaLabel: "Close", onclick: () => motion.close() },
+    {
+      type: "button",
+      className: "sheet-close",
+      ariaLabel: "Close",
+      onclick: (event: MouseEvent) => motion.close(event),
+    },
     "×",
   )
   const header =
@@ -194,7 +216,7 @@ export function bindSheetDrag(
   heading: HTMLElement,
   phone: MediaQueryList,
   isOpen: () => boolean,
-  close: () => void,
+  close: (event: PointerEvent) => void,
 ) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)")
   let drag:
@@ -234,7 +256,7 @@ export function bindSheetDrag(
     const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
     drag = undefined
     delete dialog.dataset.dragging
-    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close()
+    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close(event)
     else {
       dialog.dataset.settling = ""
       dialog.style.removeProperty("--sheet-drag")

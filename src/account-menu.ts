@@ -69,14 +69,14 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     closing?.remove()
     closing = undefined
   }
-  const close = (focus = false, animate = true) => {
+  const close = (focus = false, animate = true, event?: MouseEvent | KeyboardEvent) => {
     const view = active
     if (!view) return
     active = undefined
     trigger?.setAttribute("aria-expanded", "false")
     if (view.sheet) {
       closingSheet = view.sheet
-      view.sheet.close()
+      view.sheet.close(event, animate)
     } else {
       finishClose()
       if (animate) {
@@ -86,16 +86,16 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         closeTimer = setTimeout(finishClose, 120)
       } else view.menu.remove()
       document.dispatchEvent(new Event("luster-header-menu"))
+      if (focus) trigger?.focus({ preventScroll: true })
     }
-    if (focus) trigger?.focus({ preventScroll: true })
   }
-  const requestSignOut = () => {
-    close(true)
+  const requestSignOut = (event: MouseEvent) => {
+    close(true, true, event)
     void signOut().catch(() => {})
   }
 
   const open = (event?: MouseEvent) => {
-    if (active) return close(true)
+    if (active) return close(true, true, event)
     finishClose()
     const address = scope?.address
     const openedFor = scope
@@ -112,13 +112,13 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         tabIndex: -1,
         className: "account-copy",
         ariaLabel: "Copy address",
-        onclick: () => {
+        onclick: (event: MouseEvent) => {
           if (!address) return
           if (!navigator.clipboard) return setText(copyStatus, "Copy failed")
           void navigator.clipboard.writeText(address).then(
             () => {
               if (walletScope() !== openedFor || signal.aborted) return
-              if (active?.menu === menu) close(true)
+              if (active?.menu === menu) close(true, true, event)
               showToast({ kind: "success", title: "Address copied", detail: short(address) })
             },
             () => setText(copyStatus, "Copy failed"),
@@ -136,7 +136,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ariaLabel: "Add SOL",
         ariaDescribedby: "account-balance",
         onclick: (event: MouseEvent) => {
-          close(true, false)
+          close(true, false, event)
           openDeposit(event, trigger)
         },
       },
@@ -151,7 +151,8 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         role: "menuitem",
         tabIndex: -1,
         onclick: (event: MouseEvent) => {
-          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) close(true)
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
+            close(true, true, event)
         },
       },
       coinsIcon(),
@@ -195,18 +196,21 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       } else if (event.key === "Escape") {
         event.preventDefault()
         event.stopPropagation()
-        close(true)
+        close(true, true, event)
       } else if (event.key === "Tab" && !phone.matches) {
         close(true)
       }
     }
     if (phone.matches) {
       if (event?.detail) menu.dataset.pointerOpen = ""
-      trigger?.focus({ preventScroll: true })
       const sheet = openSheet("Account", menu, {
         title: "",
+        opener: trigger,
         onClose: () => {
-          if (active?.menu === menu) close(true)
+          if (active?.menu === menu) {
+            active = undefined
+            trigger?.setAttribute("aria-expanded", "false")
+          }
           if (closingSheet === sheet) closingSheet = undefined
           focusGuest?.()
           focusGuest = undefined

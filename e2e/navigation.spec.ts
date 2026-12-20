@@ -724,3 +724,84 @@ test("the visible Market coin opens even when new detail requests stop respondin
     held.resolve()
   }
 })
+
+test("a confirmed Market card press is visible until detail arrives and clears on Back", async ({
+  page,
+}) => {
+  const held = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname.startsWith("/coins/") && isPayload(url),
+    async (route) => {
+      await held.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  try {
+    await page.goto("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    const cards = page.locator(".market-catalog a.prize")
+    const first = cards.first()
+    const second = cards.nth(1)
+    await first.focus()
+    await first.press("Enter")
+    await expect
+      .poll(
+        () =>
+          first.evaluate((card) => {
+            const transform = getComputedStyle(card).transform
+            return transform !== "none" && new DOMMatrixReadOnly(transform).a < 0.999
+          }),
+        { timeout: 2000 },
+      )
+      .toBe(true)
+    await expect(first).toBeFocused()
+    await second.click()
+    await expect
+      .poll(() =>
+        second.evaluate((card) => {
+          const transform = getComputedStyle(card).transform
+          return transform !== "none" && new DOMMatrixReadOnly(transform).a < 0.999
+        }),
+      )
+      .toBe(true)
+    const destination = await second.getAttribute("href")
+    held.resolve()
+    await page.waitForURL((url) => url.pathname + url.search === destination)
+    await expect(page.locator("#coin-page h1")).toBeVisible()
+    await page.goBack()
+    await expect(first).toBeVisible()
+    await expect
+      .poll(() => second.evaluate((card) => getComputedStyle(card).transform))
+      .toBe("none")
+  } finally {
+    held.resolve()
+  }
+})
+
+test("reduced motion confirms a Grail card with its border and preserves keyboard focus", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const release = await holdPayloads(page)
+  try {
+    await page.goto("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    const card = page.locator(".market-catalog a.prize[data-tier=grail]").first()
+    const initialBorder = await card.evaluate((el) => getComputedStyle(el).borderTopColor)
+    await card.focus()
+    await card.press("Space")
+    await expect(card).toHaveCSS("border-top-color", initialBorder)
+    await card.press("Enter")
+    await expect(card).not.toHaveCSS("border-top-color", initialBorder)
+    await expect(card).toHaveCSS("transform", "none")
+    await expect(card).toHaveCSS("outline-color", initialBorder)
+    await expect(card).toHaveCSS("outline-width", "2px")
+    await expect(card).toHaveCSS("outline-offset", "3px")
+    release()
+    await expect(page.locator("#coin-page")).toBeVisible()
+    await page.goBack()
+    await expect(card).toHaveCSS("border-top-color", initialBorder)
+  } finally {
+    release()
+  }
+})

@@ -153,6 +153,63 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
   }
 }
 
+function showMarketCardPress(signal: AbortSignal) {
+  const list = document.querySelector(".market-catalog .prizes")
+  let pending: HTMLAnchorElement | null = null
+  let contextMenu = false
+  const clear = () => {
+    pending?.removeAttribute("data-opening")
+    pending = null
+  }
+  const resetGesture = () => {
+    contextMenu = false
+  }
+  list?.addEventListener(
+    "contextmenu",
+    () => {
+      contextMenu = true
+    },
+    { signal },
+  )
+  for (const event of ["pointerdown", "keydown"])
+    list?.addEventListener(event, resetGesture, { signal })
+  // The site router handles the same ordinary click on document. Leave link activation,
+  // modifier keys and navigation ordering to the browser and router.
+  document.body.addEventListener(
+    "click",
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        event.button ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return
+      const link =
+        event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null
+      if (
+        !link ||
+        link.target ||
+        link.hasAttribute("download") ||
+        link.relList.contains("external")
+      )
+        return
+      clear()
+      if (!contextMenu && list?.contains(link) && link.matches("a.prize[data-serial]")) {
+        pending = link
+        link.setAttribute("data-opening", "")
+      }
+    },
+    { signal },
+  )
+  for (const event of ["pagehide", "pageshow", "popstate", "error", "unhandledrejection"])
+    window.addEventListener(event, clear, { signal })
+  window.navigation?.addEventListener("navigateerror", clear, { signal })
+  signal.addEventListener("abort", clear, { once: true })
+}
+
 function prefetchVisibleCoins(signal: AbortSignal) {
   const observer = new IntersectionObserver(
     (entries) => {
@@ -189,6 +246,7 @@ function prefetchVisibleCoins(signal: AbortSignal) {
 }
 
 export default function marketGrid(signal: AbortSignal) {
+  showMarketCardPress(signal)
   prefetchVisibleCoins(signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!

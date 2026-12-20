@@ -285,6 +285,48 @@ test("Profile discards an old copy result and hides wallet data after Account si
   await expect(toast(page)).toHaveCount(0)
 })
 
+test("clears a visible Profile copy failure when Account signs out", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+  })
+  await profile(page, "en", "history")
+  await wallet(page).getByRole("button", { name: "Copy address" }).click()
+  await expect(toast(page).getByRole("alert")).toContainText(fixtureWallet)
+  await page.getByRole("button", { name: "Account", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(page.locator(".account .sign-in")).toBeVisible()
+  await expect(toast(page).getByText(fixtureWallet, { exact: true })).toHaveCount(0, {
+    timeout: 1000,
+  })
+})
+
+test("clears visible Add SOL and Account copy feedback when the wallet changes", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => {} },
+    })
+  })
+  await profile(page, "en", "result")
+  const { copy } = await openAccountCopy(page, "Copy address")
+  await copy.press("Enter")
+  await expect(toast(page).getByRole("status")).toContainText("US51…ELFx")
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+  })
+  await wallet(page).getByRole("button", { name: "Add SOL" }).click()
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  await sheet.getByRole("button", { name: "Copy address" }).click()
+  await expect(toast(page).getByRole("alert")).toContainText(fixtureWallet)
+  await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+  await expect(sheet).not.toBeVisible()
+  await expect(toast(page).filter({ hasText: /Copy failed|Address copied/ })).toHaveCount(0, {
+    timeout: 1000,
+  })
+})
+
 test("Draw now leads to the existing Add SOL sheet for an empty wallet", async ({ page }) => {
   await profile(page, "en", "empty")
   await expect(wallet(page)).toContainText("0.0000 SOL")

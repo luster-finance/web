@@ -1,5 +1,7 @@
+import { onSession } from "./privy"
 import { showToast } from "./toast"
 import { h, short } from "./ui"
+import { walletScope } from "./wallet-scope"
 
 const icons = {
   copy: "M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16M5.5 8h9A1.5 1.5 0 0 1 16 9.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 18.5v-9A1.5 1.5 0 0 1 5.5 8Z",
@@ -16,6 +18,24 @@ function copyGlyph(name: keyof typeof icons) {
   path.setAttribute("d", icons[name])
   svg.append(path)
   return svg
+}
+
+function showCopyToast(kind: "success" | "error", title: string, detail: string) {
+  const scope = walletScope()
+  if (!scope) return
+  let unsubscribe: (() => void) | undefined
+  const dismiss = showToast({
+    kind,
+    title,
+    detail,
+    onVisibility: (visibility) => {
+      if (visibility === "dismissed") unsubscribe?.()
+    },
+  })
+  if (dismiss)
+    unsubscribe = onSession(() => {
+      if (walletScope() !== scope) dismiss()
+    })
 }
 
 type CopyButtonOptions = {
@@ -65,7 +85,7 @@ export function copyButton({
             selection?.removeAllRanges()
             selection?.addRange(range)
           }
-          showToast({ kind: "error", title: "Copy failed", detail: value })
+          showCopyToast("error", "Copy failed", value)
           return
         }
         if (!active()) return
@@ -76,7 +96,7 @@ export function copyButton({
         button.dataset.copied = ""
         timer = setTimeout(() => delete button.dataset.copied, 2000)
         onCopied?.(event)
-        showToast({ kind: "success", title: "Address copied", detail: short(value) })
+        showCopyToast("success", "Address copied", short(value))
       },
     },
     address,

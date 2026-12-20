@@ -1,0 +1,17 @@
+round	width	visit	dwell_ms	side	load1	native_document	market_bound	initial_reaction_ms	usable_ms	selected_document_starts_headers_ends	selected_RSC_starts_headers_ends	ownership_starts_headers_ends
+19	1440	first	0	before	3.63	True	False	110.9	294.9	2.1,54.1,54.5	none	158.0,184.9,185.2
+12	1440	first	0	coin	3.15	True	False	199.1	383.4	2.9,165.8,166.4	125.1,159.4,161.2	241.9,266.0,266.2
+10	1440	first	450	before	3.49	False	True	105.7	105.7	none	6.7,66.2,66.8	none
+9	1440	first	450	coin	4.42	False	True	31.9	54	none	-365.4,-335.6,-333.8	none
+7	1440	revisit	0	before	5.73	False	True	69.5	69.5	none	4.0,59.7,60.1	none
+5	1440	revisit	0	coin	9.32	False	True	10.2	64.7	none	3.3,58.7,60.5	none
+10	1440	revisit	450	before	3.49	False	True	80.5	80.5	none	7.4,63.0,64.3	n/a,n/a,n/a
+10	1440	revisit	450	coin	3.7	False	True	15	31.8	none	-448.2,-417.4,-415.7	n/a,n/a,n/a
+16	390	first	0	before	3.6	False	False	133.8	350.7	none	38.4,71.0,72.9	153.0,178.4,178.7
+5	390	first	0	coin	8.19	False	False	31.8	348.6	none	24.7,70.5,71.6	151.2,172.4,172.7
+4	390	first	450	before	6.71	False	True	133.7	350.3	none	31.3,73.1,75.2	153.6,176.1,176.5
+20	390	first	450	coin	2.88	False	True	36.9	299.6	none	-313.7,-280.6,-280.2	89.2,105.9,106.3
+4	390	revisit	0	before	5.97	False	True	149.4	362.8	none	24.9,85.7,87.7	none
+13	390	revisit	0	coin	3.16	False	True	32.7	351.4	none	-168.3,89.5,90.3	138.9,159.9,160.3
+18	390	revisit	450	before	3.99	False	True	145.6	346.8	none	24.7,89.5,90.5	none
+18	390	revisit	450	coin	3.99	False	True	34.5	287	none	-662.0,-630.3,-628.3	none

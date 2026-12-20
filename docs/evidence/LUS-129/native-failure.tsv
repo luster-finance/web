@@ -1,0 +1,25 @@
+SHA	engine	width	response	success	grid_bound_at_press	transform_while_held	surviving_path	opening_after_resume	old_beforeunload	old_pagehide	old_navigateerror	local_data_image_attempts	resume_HTTP_bytes
+5ea55c8716877348434ab12191fe4bc78e9159b6	chromium	1440	aborted	True	False		/	False	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	chromium	390	aborted	True	False		/	False	0	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	webkit	1440	aborted	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	True	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	webkit	390	aborted	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	True	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	chromium	1440	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	2	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	chromium	390	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	2	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	webkit	1440	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	True	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	webkit	390	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	True	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	chromium	390	normal	True	False		/coins/51	False	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	chromium	1440	normal	True	False		/coins/51	False	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	webkit	390	normal	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/coins/51	False	1	0	0	diagnostic probes	0
+5ea55c8716877348434ab12191fe4bc78e9159b6	webkit	1440	normal	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/coins/51	False	1	0	0	diagnostic probes	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	chromium	390	aborted	True	False		/	False	1	0	0	0	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	chromium	1440	aborted	True	False		/	False	1	0	0	0	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	webkit	1440	aborted	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	0	4	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	webkit	390	aborted	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	0	3	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	chromium	1440	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	2	0	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	chromium	390	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	2	0	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	webkit	390	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	0	3	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	webkit	1440	no-content	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/market	False	1	0	0	3	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	chromium	1440	normal	True	False		/coins/51	False	1	0	0	0	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	chromium	390	normal	True	False		/coins/51	False	1	0	0	0	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	webkit	390	normal	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/coins/51	False	1	0	0	3	0
+e10cb4278f2b8c375fa9392f0c6ab2ead5e4568a	webkit	1440	normal	True	False	matrix(0.98, 0, 0, 0.98, 0, 0)	/coins/51	False	1	0	0	3	0

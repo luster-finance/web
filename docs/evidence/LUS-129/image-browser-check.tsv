@@ -1,0 +1,17 @@
+engine	width	side	mode	local_resume_image_attempts	completed_HTTP_images	available_HTTP_response_body_bytes	missing_byte_sizes
+chromium	1440	before	untouched	0	9	250732	0
+webkit	1440	before	untouched	0	7	177583	0
+chromium	1440	after	untouched	0	10	360559	0
+webkit	1440	after	untouched	0	8	286793	0
+chromium	1440	before	tap	0	10	360591	0
+webkit	1440	before	tap	0	8	286781	0
+chromium	1440	after	tap	0	10	360583	0
+webkit	1440	after	tap	0	8	286777	0
+chromium	390	before	untouched	0	6	155450	0
+webkit	390	before	untouched	0	6	144591	0
+chromium	390	after	untouched	0	6	155367	0
+webkit	390	after	untouched	0	6	144581	0
+chromium	390	before	tap	0	6	155471	0
+webkit	390	before	tap	0	6	144595	0
+chromium	390	after	tap	0	6	155399	0
+webkit	390	after	tap	0	6	144590	0

@@ -1,0 +1,92 @@
+trial	successful	native	selected_RSC	kind	offset_ms	document_path	departing	grid_bound	browser_initiator	stack
+1	True	True	False	document	5.2	n/a	n/a	n/a	parser	n/a
+2	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+2	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+3	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+3	True	False	True	window.fetch	1.6	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+4	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+4	True	False	True	window.fetch	1.6	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+5	True	True	False	document	1.1	n/a	n/a	n/a	parser	n/a
+6	True	True	False	document	1.1	n/a	n/a	n/a	parser	n/a
+7	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+7	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+8	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+8	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+9	True	True	False	document	1.3	n/a	n/a	n/a	other	n/a
+10	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+10	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+11	True	True	False	document	1.0	n/a	n/a	n/a	parser	n/a
+12	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+12	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+13	True	True	False	document	1.1	n/a	n/a	n/a	parser	n/a
+14	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+14	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+15	True	True	False	document	1.5	n/a	n/a	n/a	other	n/a
+16	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+16	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+17	True	True	False	document	1.5	n/a	n/a	n/a	parser	n/a
+18	True	True	False	document	1.5	n/a	n/a	n/a	parser	n/a
+19	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+19	True	False	True	window.fetch	1.7	/market	True	True	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+20	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+20	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+21	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+22	True	True	False	document	1.3	n/a	n/a	n/a	other	n/a
+23	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+23	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+24	True	False	True	RSC	2.0	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+24	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+25	True	False	True	RSC	2.1	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+25	True	False	True	window.fetch	2	/market	True	True	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+26	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+26	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+27	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+27	True	False	True	window.fetch	1.6	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+28	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+28	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+29	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+29	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+30	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+30	True	False	True	window.fetch	1.6	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+31	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+32	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+33	True	False	True	RSC	2.0	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+33	True	False	True	window.fetch	1.9	/market	True	True	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+34	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+35	True	False	True	RSC	1.8	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+35	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+36	True	True	False	document	1.4	n/a	n/a	n/a	other	n/a
+37	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+38	True	True	False	document	1.5	n/a	n/a	n/a	parser	n/a
+39	True	True	False	document	1.2	n/a	n/a	n/a	parser	n/a
+40	True	False	True	RSC	2.1	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+40	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+41	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+42	True	True	False	document	1.6	n/a	n/a	n/a	parser	n/a
+43	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+43	True	False	True	window.fetch	1.6	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+44	True	True	False	document	1.2	n/a	n/a	n/a	parser	n/a
+45	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+46	True	True	False	document	1.1	n/a	n/a	n/a	parser	n/a
+47	True	True	False	document	1.3	n/a	n/a	n/a	other	n/a
+48	True	True	False	document	1.2	n/a	n/a	n/a	parser	n/a
+49	True	True	False	document	1.3	n/a	n/a	n/a	other	n/a
+50	True	True	False	document	1.3	n/a	n/a	n/a	other	n/a
+51	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+51	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+52	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+52	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+53	True	False	True	RSC	2.1	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+53	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+54	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+54	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+55	True	True	False	document	1.3	n/a	n/a	n/a	parser	n/a
+56	True	False	True	RSC	2.0	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+56	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+57	True	False	True	RSC	1.7	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+57	True	False	True	window.fetch	1.7	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+58	True	True	False	document	1.4	n/a	n/a	n/a	other	n/a
+59	True	False	True	RSC	1.9	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+59	True	False	True	window.fetch	1.8	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)
+60	True	False	True	RSC	2.0	n/a	n/a	n/a	script	:11:19 window.fetch | DJGPIaRS.js:3:52297 navigate
+60	True	False	True	window.fetch	1.9	/market	True	False	script	    at window.fetch (<anonymous>:10:226) |     at navigate (/_next/static/chunks/DJGPIaRS.js:3:52297) |     at async Cu (/_next/static/chunks/CUQyAt0x.js:2:95739)

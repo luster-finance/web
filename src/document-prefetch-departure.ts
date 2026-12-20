@@ -34,14 +34,6 @@ if (typeof window !== "undefined" && navigator.vendor === "Apple Computer, Inc."
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && departure) resume(departure)
   })
-  for (const event of ["pointerdown", "keydown", "wheel"])
-    window.addEventListener(
-      event,
-      (event) => {
-        if (event.isTrusted && departure) resume(departure)
-      },
-      { passive: true },
-    )
   window.addEventListener("beforeunload", () => {
     if (location.pathname === "/market") beginDeparture()
   })

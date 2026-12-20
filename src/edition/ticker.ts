@@ -21,6 +21,7 @@ export function ticker(
   let pulls: RecentDraw[] = []
   let next = 0
   let animation: Animation | null = null
+  let fillFrame: number | undefined
   let hovered = false,
     focused = false
 
@@ -83,6 +84,10 @@ export function ticker(
     fill()
   }
   const stop = () => {
+    if (fillFrame !== undefined) {
+      cancelAnimationFrame(fillFrame)
+      fillFrame = undefined
+    }
     animation?.cancel()
     animation = null
     for (const li of track.children) resize.unobserve(li)
@@ -112,7 +117,14 @@ export function ticker(
     return false
   }
   const timer = setInterval(() => live() && recycle(), 1000)
-  const resize = new ResizeObserver(() => live() && animation && fill())
+  const resize = new ResizeObserver(() => {
+    if (!live() || !animation || fillFrame !== undefined) return
+    // Refilling may add observed cards. Do it after the current resize notification cycle.
+    fillFrame = requestAnimationFrame(() => {
+      fillFrame = undefined
+      if (live() && animation) fill()
+    })
+  })
   resize.observe(view)
   view.addEventListener("pointerenter", (event) => {
     hovered = event.pointerType === "mouse"

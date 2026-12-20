@@ -153,8 +153,8 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
   }
 }
 
-function showMarketCardPress(signal: AbortSignal) {
-  const list = document.querySelector(".market-catalog .prizes")
+function showMarketCardPress(catalog: HTMLElement, signal: AbortSignal) {
+  const list = catalog.querySelector(".prizes")
   let pending: HTMLAnchorElement | null = null
   let contextMenu = false
   const clear = () => {
@@ -199,6 +199,7 @@ function showMarketCardPress(signal: AbortSignal) {
         return
       clear()
       if (!contextMenu && list?.contains(link) && link.matches("a.prize[data-serial]")) {
+        catalog.setAttribute("data-departing", "")
         pending = link
         link.setAttribute("data-opening", "")
         // WebKit can keep this document when both an RSC and its document fallback fail.
@@ -214,9 +215,10 @@ function showMarketCardPress(signal: AbortSignal) {
   signal.addEventListener("abort", clear, { once: true })
 }
 
-function prefetchVisibleCoins(signal: AbortSignal) {
+function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
   const observer = new IntersectionObserver(
     (entries) => {
+      if (catalog.hasAttribute("data-departing")) return
       for (const entry of entries) {
         const link = entry.target
         if (entry.intersectionRatio < 0.5 || !(link instanceof HTMLAnchorElement)) continue
@@ -227,10 +229,29 @@ function prefetchVisibleCoins(signal: AbortSignal) {
     { threshold: 0.5 },
   )
   const observe = () => {
-    for (const card of document.querySelectorAll(".market-catalog a.prize")) observer.observe(card)
+    if (catalog.hasAttribute("data-departing")) return
+    for (const card of catalog.querySelectorAll("a.prize")) observer.observe(card)
   }
   let language = document.documentElement.lang
   let cancel = whenIdle(observe)
+  const resume = () => {
+    if (!catalog.hasAttribute("data-departing")) return
+    catalog.removeAttribute("data-departing")
+    observer.disconnect()
+    cancel()
+    cancel = whenIdle(observe)
+  }
+  // A failed document request can leave WebKit on Market without pagehide. Resume
+  // on a new interaction there, or when Back restores the same document.
+  for (const event of ["pointerdown", "keydown", "wheel"])
+    catalog.addEventListener(event, resume, { passive: true, signal })
+  window.addEventListener(
+    "pageshow",
+    (event) => {
+      if (event.persisted) resume()
+    },
+    { signal },
+  )
   const changeLanguage = () => {
     if (language === document.documentElement.lang) return
     language = document.documentElement.lang
@@ -250,8 +271,9 @@ function prefetchVisibleCoins(signal: AbortSignal) {
 }
 
 export default function marketGrid(signal: AbortSignal) {
-  showMarketCardPress(signal)
-  prefetchVisibleCoins(signal)
+  const catalog = document.querySelector<HTMLElement>(".market-catalog")!
+  showMarketCardPress(catalog, signal)
+  prefetchVisibleCoins(catalog, signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!

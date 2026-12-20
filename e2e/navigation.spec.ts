@@ -840,3 +840,50 @@ test("a failed document fallback releases the pressed card on the surviving WebK
     held.resolve()
   }
 })
+
+test("Market does not start coin prefetch while a native coin document is on its way", async ({
+  page,
+  isMobile,
+}) => {
+  const scripts = Promise.withResolvers<void>()
+  const detail = Promise.withResolvers<void>()
+  const requested: string[] = []
+  await page.route("**/*", async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname.startsWith("/coins/") && isPayload(url)) requested.push(url.pathname)
+    if (request.resourceType() === "script") await scripts.promise
+    if (request.isNavigationRequest() && url.pathname === "/coins/51") await detail.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await page.goto("/market?lang=en", { waitUntil: "commit" })
+    const name = page.locator('.market-catalog [data-serial="51"] .prize-name')
+    await expect(name).toBeVisible()
+    const destination = page.waitForRequest(
+      (r) => r.isNavigationRequest() && new URL(r.url()).pathname === "/coins/51",
+    )
+    const box = (await name.boundingBox())!
+    if (isMobile) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await destination
+    scripts.resolve()
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    // Give the resumed Market module its normal idle/IntersectionObserver delivery window
+    // while the browser is still displaying the source document.
+    await page.waitForTimeout(650)
+    expect(requested).toEqual([])
+    detail.resolve()
+    await expect(page.locator("#coin-page h1")).toHaveText("Arethe Dolphin Nymph")
+    const warmedOnReturn = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === "/coins/51" && isPayload(url)
+    })
+    await page.goBack()
+    await warmedOnReturn
+    await expect(name).toBeVisible()
+  } finally {
+    scripts.resolve()
+    detail.resolve()
+  }
+})

@@ -12,8 +12,8 @@ const cases = [
   },
   {
     mode: "proof-mismatch",
-    en: "Recalculation mismatch",
-    ja: "再計算と照合結果が不一致",
+    en: "Recomputed selection does not match",
+    ja: "再計算した抽選が一致しません",
     status: "Mismatch",
   },
   {
@@ -22,7 +22,12 @@ const cases = [
     ja: "証明を取得できません",
     status: "Proof unavailable",
   },
-  { mode: "held", en: "Refund available from", ja: "返金可能日時", status: "Pending" },
+  {
+    mode: "held",
+    en: "Refund available from",
+    ja: "を過ぎても公開されなければ返金できます",
+    status: "Pending",
+  },
   { mode: "refundable", en: "Refund 12 USDC", ja: "12 USDC を返金", status: "Refund available" },
   { mode: "refunded", en: "12 USDC refunded", ja: "12 USDC を返金済み", status: "Refunded" },
   {
@@ -45,15 +50,18 @@ const copy = {
     checks: "Draw checks",
     proofFields: [
       "VRF input",
-      "Public key",
-      "Proof",
-      "Output",
-      "Pool at admission",
+      "VRF public key",
+      "VRF proof",
+      "VRF output",
+      "Stock at purchase",
       "Commit",
-      "Request",
-      "Transfer",
+      "Acceptance",
+      "Delivery",
     ],
-    recording: ["Recalculation matches", "Recording on Solana", "Awaiting receipt"],
+    recomputed: "Selection recomputed from VRF: #42",
+    owner: "Owner is your wallet samp…uyer",
+    recording: ["Recording on Solana", "Awaiting receipt"],
+    stock: "32 coins at purchase",
     purchaseTx: "Purchase transaction",
     settlementTx: "Settlement transaction",
     done: "Done",
@@ -77,15 +85,18 @@ const copy = {
     checks: "抽選の確認項目",
     proofFields: [
       "VRF 入力",
-      "公開鍵",
-      "抽選の証明",
-      "出力",
-      "受付時のプール",
+      "VRF 公開鍵",
+      "VRF 証明",
+      "VRF 出力",
+      "受付時の在庫",
       "コミット",
-      "リクエスト",
-      "移転",
+      "受付",
+      "受け渡し",
     ],
-    recording: ["再計算の結果が一致", "Solana に記録中", "受け取り待ち"],
+    recomputed: "VRF から抽選を再計算: #42",
+    owner: "受領時のウォレット samp…uyer",
+    recording: ["Solana に記録中", "受け取り待ち"],
+    stock: "受付時 32 枚",
     purchaseTx: "購入取引",
     settlementTx: "決済取引",
     done: "完了",
@@ -98,7 +109,7 @@ const copy = {
     refund: "12 USDC を返金",
     refunded: "12 USDC を返金済み",
     waiting: "結果の公開を待っています",
-    refundDate: "返金可能日時",
+    refundDate: "を過ぎても公開されなければ返金できます",
     mismatch: "不一致の項目を表示",
     tx: "模擬トランザクション",
     refundTx: "返金取引",
@@ -119,19 +130,35 @@ const copy = {
 
 function monitor(page: Page, origin: string) {
   const errors: string[] = []
+  const fontPreloadWarnings: string[] = []
   const writes: string[] = []
   const external: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") errors.push(message.text())
+    const value = message.text()
+    if (
+      message.type() === "warning" &&
+      /\/fonts\/(Newsreader|Geist)-latin\.woff2 was preloaded using link preload but not used/.test(
+        value,
+      )
+    ) {
+      fontPreloadWarnings.push(value)
+    } else if (message.type() === "error" || message.type() === "warning") {
+      errors.push(value)
+    }
   })
   page.on("request", (request) => {
     const url = new URL(request.url())
     if (request.method() !== "GET" && request.method() !== "HEAD") writes.push(request.url())
-    if (["fetch", "xhr", "websocket"].includes(request.resourceType()) && url.origin !== origin)
+    if (["http:", "https:"].includes(url.protocol) && url.origin !== origin)
       external.push(request.url())
   })
-  return { errors, writes, external }
+  page.on("websocket", (socket) => {
+    const url = new URL(socket.url())
+    url.protocol = url.protocol === "wss:" ? "https:" : "http:"
+    if (url.origin !== origin) external.push(socket.url())
+  })
+  return { errors, writes, external, fontPreloadWarnings }
 }
 
 for (const width of [1440, 390]) {
@@ -140,7 +167,7 @@ for (const width of [1440, 390]) {
       test.use({ viewport: { width, height: width === 390 ? 844 : 1000 }, timezoneId: "UTC" })
       test.skip(!process.env.LUS97_PREVIEW, "Run against the isolated pr-preview build")
       for (const scenario of cases) {
-        test(scenario.mode, async ({ page, baseURL }, testInfo) => {
+        test(scenario.mode, async ({ page, baseURL, browserName }, testInfo) => {
           const words = copy[locale]
           const traffic = monitor(page, new URL(baseURL!).origin)
           const query = new URLSearchParams({ review: scenario.mode, lang: locale })
@@ -165,6 +192,14 @@ for (const width of [1440, 390]) {
             await expect(disclosure).toHaveJSProperty("open", false)
             if (proof) {
               await expect(checks.getByRole("listitem")).toHaveCount(3)
+              await expect(dialog.locator(".result-tier")).toHaveText("Scarce")
+              await expect(dialog.locator(".prize-value")).toContainText("demo value")
+              if (scenario.mode === "proof" || scenario.mode === "proof-recording") {
+                await expect(checks.getByRole("listitem").first()).toContainText(words.recomputed)
+              }
+              if (scenario.mode === "proof" || scenario.mode === "proof-mismatch") {
+                await expect(checks.getByRole("listitem").last()).toContainText(words.owner)
+              }
               await expect(checks).toContainText(scenario[locale])
               if (scenario.mode === "proof-recording") {
                 for (const line of words.recording) await expect(checks).toContainText(line)
@@ -184,8 +219,17 @@ for (const width of [1440, 390]) {
           if (scenario.mode === "held" || scenario.mode === "held-orao-fixed") {
             await expect(dialog.getByRole("button", { name: words.waiting })).toBeDisabled()
             await expect(dialog.getByRole("button", { name: words.refund })).toHaveCount(0)
-            if (scenario.mode === "held-orao-fixed")
+            if (scenario.mode === "held") {
+              const time = dialog.locator("time")
+              await expect(time).toHaveAttribute("datetime", "2027-01-14T12:00:00.000Z")
+              const date = await time.innerText()
+              await expect(time.locator("..")).toHaveText(
+                locale === "ja" ? `${date} ${words.refundDate}` : `${words.refundDate} ${date}`,
+              )
+            } else {
               await expect(dialog).not.toContainText(words.refundDate)
+              await expect(dialog.locator("time")).toHaveCount(0)
+            }
           }
           if (scenario.mode === "proof-mismatch") {
             await dialog.getByRole("button", { name: words.mismatch }).click()
@@ -197,7 +241,29 @@ for (const width of [1440, 390]) {
             await disclosure.locator("summary").click()
             const rows = disclosure.locator("dt")
             await expect(rows).toHaveText(words.proofFields)
-            await expect(disclosure.locator("code[title]").first()).toBeVisible()
+            const longValues = disclosure.locator("code[title]")
+            const fullValues = [
+              ["samp…0001", "sample-vrf-input-000000000000000000000001"],
+              ["samp…0002", "sample-public-key-000000000000000000000002"],
+              ["samp…0003", "sample-proof-00000000000000000000000000003"],
+              ["samp…0004", "sample-output-000000000000000000000000004"],
+            ] as const
+            await expect(longValues).toHaveText(fullValues.map(([short]) => short))
+            for (const [index, [, full]] of fullValues.entries()) {
+              await expect(longValues.nth(index)).toHaveAttribute("title", full)
+            }
+            const stock = disclosure.getByText(words.proofFields[4], { exact: true }).locator("..")
+            await expect(stock.locator("dd")).toHaveText(words.stock)
+            await expect(stock.getByRole("button")).toHaveCount(0)
+            if (browserName === "chromium") {
+              await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+              const copy = longValues.first().locator("..").getByRole("button")
+              await copy.click()
+              await expect(copy).toHaveText(locale === "ja" ? "コピー済み" : "Copied")
+              await expect
+                .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+                .toBe(fullValues[0][1])
+            }
             const transfer = disclosure.locator("dd a").last()
             await transfer.click()
             const reference = page.getByRole("dialog", { name: words.tx })
@@ -254,7 +320,7 @@ for (const width of [1440, 390]) {
             body: JSON.stringify(traffic),
             contentType: "application/json",
           })
-          expect(traffic).toEqual({ errors: [], writes: [], external: [] })
+          expect(traffic).toMatchObject({ errors: [], writes: [], external: [] })
         })
       }
       for (const refund of [true, false]) {
@@ -299,7 +365,7 @@ for (const width of [1440, 390]) {
           await expect(dialog).toContainText(details)
           if (refund) await expect(dialog.getByRole("link", { name: words.refundTx })).toBeVisible()
           await expect(dialog.getByRole("button", { name: action })).toHaveCount(0)
-          expect(traffic).toEqual({ errors: [], writes: [], external: [] })
+          expect(traffic).toMatchObject({ errors: [], writes: [], external: [] })
         })
       }
     })

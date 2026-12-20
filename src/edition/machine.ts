@@ -143,6 +143,25 @@ export function pullRow(
   )
 }
 
+export function resultPrize(serial: number, poolBefore?: number | null) {
+  const prize = prizeOf(serial)
+  return [
+    h(
+      "p",
+      { className: "result-tier" },
+      tierLabel(prize.tier, prize.tierName),
+      poolBefore ? h("span", { className: "result-odds" }, "1/" + poolBefore) : "",
+    ),
+    h(
+      "p",
+      { className: "prize-value" },
+      h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+      " demo value",
+      poolBefore ? ` · 1 of ${poolBefore}, a ${percent(1 / poolBefore)} chance` : "",
+    ),
+  ]
+}
+
 export function resultCard(
   v: ResultView,
   indexed: Indexed,
@@ -153,9 +172,7 @@ export function resultCard(
     transaction: txLink,
   },
 ) {
-  const coin = asset(v.serial),
-    prize = prizeOf(v.serial)
-  const name = coinDisplayName(coin)
+  const name = coinDisplayName(asset(v.serial))
   const check = (ok: boolean | null, text: string) =>
     h(
       "li",
@@ -166,20 +183,7 @@ export function resultCard(
   const row = (label: string, ...value: (Node | string)[]) =>
     h("div", {}, h("dt", {}, label), h("dd", {}, value))
   const body = [
-    h(
-      "p",
-      { className: "result-tier" },
-      tierLabel(prize.tier, prize.tierName),
-      v.poolBefore ? h("span", { className: "result-odds" }, "1/" + v.poolBefore) : "",
-    ),
-
-    h(
-      "p",
-      { className: "prize-value" },
-      h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-      " demo value",
-      v.poolBefore ? ` · 1 of ${v.poolBefore}, a ${percent(1 / v.poolBefore)} chance` : "",
-    ),
+    ...resultPrize(v.serial, v.poolBefore),
     h(
       "details",
       { className: "proof" },

@@ -3,12 +3,14 @@ import {
   openResultSheet,
   pullRow,
   resultCard,
+  resultPrize,
   thumb,
 } from "../../src/edition/machine"
 import { openSheet, type Sheet } from "../../src/edition/sheet"
-import { setText } from "../../src/i18n/browser"
+import { display, setText } from "../../src/i18n/browser"
+import { message } from "../../src/i18n/messages"
 import { asset, coinDisplayName, PACK_NAME } from "../../src/inventory/v3"
-import { h, timeElement } from "../../src/ui"
+import { h, short, timeElement } from "../../src/ui"
 
 import "./draw-proof.css"
 
@@ -40,11 +42,13 @@ const settlement = "sample-settlement-0001"
 const refund = "sample-refund-0001"
 
 const proofSample = {
+  drawNumber: 42,
+  owner: "sample-buyer",
   input: "sample-vrf-input-000000000000000000000001",
   publicKey: "sample-public-key-000000000000000000000002",
   proof: "sample-proof-00000000000000000000000000003",
   output: "sample-output-000000000000000000000000004",
-  poolAtAdmission: "sample-pool-00000000000000000000000000005",
+  stockAtPurchase: 32,
 }
 
 type Reference = (id: string, label?: string) => HTMLAnchorElement
@@ -82,8 +86,8 @@ function proofDisclosure(view: ProofView, reference: Reference) {
       h(
         "dd",
         {},
-        h("code", { title: value }, value),
-        copyButton(value, "Copy", label === "draw.proof" ? "draw.copyProof" : `Copy ${label}`),
+        h("code", { title: value }, short(value)),
+        copyButton(value, "Copy", `Copy ${label}`),
       ),
     )
   const row = (label: string, value: Node | string) =>
@@ -109,10 +113,10 @@ function proofDisclosure(view: ProofView, reference: Reference) {
             "dl",
             { className: "facts proof-facts" },
             long("VRF input", values.input),
-            long("Public key", values.publicKey),
-            long("draw.proof", values.proof),
-            long("Output", values.output, view === "mismatch"),
-            long("Pool at admission", values.poolAtAdmission),
+            long("VRF public key", values.publicKey),
+            long("VRF proof", values.proof),
+            long("VRF output", values.output, view === "mismatch"),
+            row("Stock at purchase", `${values.stockAtPurchase} coins at purchase`),
             row("Commit", recorded ? reference(settlement) : "Recording"),
             row("draw.request", reference(request)),
             row("draw.transfer", recorded ? reference(settlement) : "Awaiting receipt"),
@@ -145,12 +149,13 @@ function proofBody(view: ProofView, retry: () => void, reference: Reference) {
     disclosure.open = true
     disclosure.querySelector<HTMLElement>("[aria-invalid=true]")?.focus()
   }
+  const recalculated = `Selection recomputed from VRF: #${proofSample.drawNumber}`
   const recalculation = {
-    recorded: check("ok", "Recalculation matches"),
-    recording: check("ok", "Recalculation matches"),
+    recorded: check("ok", recalculated),
+    recording: check("ok", recalculated),
     mismatch: check(
       "bad",
-      "Recalculation mismatch",
+      "Recomputed selection does not match",
       h(
         "button",
         { className: "link-button", type: "button", onclick: showMismatch },
@@ -176,7 +181,7 @@ function proofBody(view: ProofView, retry: () => void, reference: Reference) {
             view === "recording" ? "Recording on Solana" : "Solana record unavailable",
           ),
       recorded
-        ? check("ok", "Received by the buyer")
+        ? check("ok", `Owner is your wallet ${short(proofSample.owner)}`)
         : check("pending", view === "recording" ? "Awaiting receipt" : "Receipt unavailable"),
     ),
     disclosure,
@@ -186,6 +191,11 @@ function proofBody(view: ProofView, retry: () => void, reference: Reference) {
 function previewRoute(path: string, mode: Mode) {
   const query = new URLSearchParams({ review: mode, lang: document.documentElement.lang })
   return `${path}?${query}`
+}
+
+function refundDate() {
+  const [before, after] = message("draw.refundDate", display().locale).split("{date}")
+  return h("p", { className: "proof-date" }, before, timeElement(refundableFrom), after)
 }
 
 function drawCard(
@@ -234,26 +244,11 @@ function drawCard(
         return drawResultFrame(
           coinName,
           serial,
-          [marker, ...proofBody(state.view, retry, reference)],
+          [marker, ...resultPrize(serial), ...proofBody(state.view, retry, reference)],
           actions,
         )
       case "held":
-        return drawResultFrame(
-          PACK_NAME,
-          null,
-          [
-            marker,
-            wait(),
-            h(
-              "p",
-              { className: "proof-date" },
-              "Refund available from",
-              " ",
-              timeElement(refundableFrom),
-            ),
-          ],
-          actions,
-        )
+        return drawResultFrame(PACK_NAME, null, [marker, wait(), refundDate()], actions)
       case "legacy-held":
         return drawResultFrame(PACK_NAME, null, [marker, wait()], actions)
       case "refundable":
@@ -403,6 +398,11 @@ export function mountProofReview(
 
   renderEntry()
   if (source === "gacha") show()
+  document.addEventListener(
+    "luster-display",
+    () => sheet?.body.querySelector(".proof-date")?.replaceWith(refundDate()),
+    { signal },
+  )
   signal.addEventListener(
     "abort",
     () => {

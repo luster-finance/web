@@ -9,8 +9,16 @@ const drawReviewMessages = {
   ],
   "View draw details": ["抽選の詳細を表示", "查看抽取详情", "뽑기 상세 보기"],
   "Draw checks": ["抽選の確認項目", "抽取核验项目", "뽑기 확인 항목"],
-  "Recalculation matches": ["再計算の結果が一致", "复算结果一致", "재계산 결과 일치"],
-  "Recalculation mismatch": ["再計算と照合結果が不一致", "复算结果不一致", "재계산 결과 불일치"],
+  "Selection recomputed from VRF: #{1}": [
+    "VRF から抽選を再計算: #{1}",
+    "根据 VRF 重新计算抽取结果：#{1}",
+    "VRF에서 추첨 결과 재계산: #{1}",
+  ],
+  "Recomputed selection does not match": [
+    "再計算した抽選が一致しません",
+    "重新计算的抽取结果不一致",
+    "재계산한 추첨 결과가 일치하지 않습니다",
+  ],
   "Recorded on Solana": ["Solana に記録済み", "已记录到 Solana", "Solana에 기록됨"],
   "Recording on Solana": ["Solana に記録中", "正在记录到 Solana", "Solana에 기록 중"],
   "Solana record unavailable": [
@@ -18,14 +26,20 @@ const drawReviewMessages = {
     "无法获取 Solana 记录",
     "Solana 기록을 가져올 수 없음",
   ],
-  "Received by the buyer": ["購入者が受け取り済み", "买家已收到", "구매자 수령 완료"],
+  "Owner is your wallet {1}": [
+    "受領時のウォレット {1}",
+    "所有者为您的钱包 {1}",
+    "소유자는 내 지갑 {1}",
+  ],
   "Awaiting receipt": ["受け取り待ち", "等待接收", "수령 대기 중"],
   "Receipt unavailable": ["受け取りを確認できません", "无法确认接收", "수령 여부를 확인할 수 없음"],
   "Show mismatch": ["不一致の項目を表示", "显示不一致的项目", "불일치 항목 보기"],
   "VRF input": ["VRF 入力", "VRF 输入", "VRF 입력"],
-  "Public key": ["公開鍵", "公钥", "공개 키"],
-  Output: ["出力", "输出", "출력"],
-  "Pool at admission": ["受付時のプール", "受理时的奖池", "접수 시점의 풀"],
+  "VRF public key": ["VRF 公開鍵", "VRF 公钥", "VRF 공개 키"],
+  "VRF proof": ["VRF 証明", "VRF 证明", "VRF 증명"],
+  "VRF output": ["VRF 出力", "VRF 输出", "VRF 출력"],
+  "Stock at purchase": ["受付時の在庫", "购买时的库存", "구매 시 재고"],
+  "{1} coins at purchase": ["受付時 {1} 枚", "购买时 {1} 枚", "구매 시 {1}개"],
   Commit: ["コミット", "提交", "커밋"],
   "Purchase transaction": ["購入取引", "购买交易", "구매 트랜잭션"],
   "Settlement transaction": ["決済取引", "结算交易", "정산 트랜잭션"],
@@ -39,7 +53,6 @@ const drawReviewMessages = {
     "等待公布抽取结果",
     "결과 공개를 기다리고 있습니다",
   ],
-  "Refund available from": ["返金可能日時", "可退款时间", "환불 가능 시각"],
   "Refund {1}": ["{1} を返金", "退还 {1}", "{1} 환불"],
   "{1} refunded": ["{1} を返金済み", "已退还 {1}", "{1} 환불 완료"],
   Recorded: ["記録済み", "已记录", "기록 완료"],
@@ -829,10 +842,15 @@ const messages: Record<string, [string, string, string]> = {
 
 const drawReviewKeyedMessages = {
   "draw.proof": ["Proof", "抽選の証明", "抽取证明", "뽑기 증명"],
-  "draw.copyProof": ["Copy proof", "証明をコピー", "复制证明", "증명 복사"],
   "draw.retry": ["Retry", "再試行", "重试", "다시 시도"],
-  "draw.request": ["Request", "リクエスト", "请求", "요청"],
-  "draw.transfer": ["Transfer", "移転", "转移", "이전"],
+  "draw.request": ["Acceptance", "受付", "受理", "접수"],
+  "draw.transfer": ["Delivery", "受け渡し", "交付", "전달"],
+  "draw.refundDate": [
+    "Refund available from {date}",
+    "{date} を過ぎても公開されなければ返金できます",
+    "可退款时间 {date}",
+    "{date}부터 환불 가능",
+  ],
 } satisfies Record<string, [string, string, string, string]>
 
 const keyedMessages: Record<string, [string, string, string, string]> = {

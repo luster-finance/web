@@ -36,6 +36,24 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused()
 }
 
+async function expectTradeTabOrder(page: Page, trigger: Locator) {
+  await page.keyboard.press("Tab")
+  const next = page
+    .locator(":focus")
+    .and(
+      page
+        .getByRole("link", { name: "Devnet profile", exact: true })
+        .or(page.getByRole("button", { name: "Reset demo", exact: true })),
+    )
+  await expect(next).toBeFocused()
+  const nextName = await next.innerText()
+  await page.keyboard.press("Shift+Tab")
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(page.getByRole("combobox", { name: "Demo participant" })).toBeFocused()
+  return nextName
+}
+
 async function open(page: Page, trigger: Locator, input: "keyboard" | "mouse" | "touch") {
   if (input === "keyboard") {
     await tabTo(page, trigger)
@@ -121,20 +139,7 @@ for (const [from, to] of [
         outlineOffset: "3px",
         boxShadow: "none",
       })
-      await page.keyboard.press("Tab")
-      const next = page
-        .locator(":focus")
-        .and(
-          page
-            .getByRole("link", { name: "Devnet profile", exact: true })
-            .or(page.getByRole("button", { name: "Reset demo", exact: true })),
-        )
-      await expect(next).toBeFocused()
-      const nextName = await next.innerText()
-      await page.keyboard.press("Shift+Tab")
-      await expect(trigger).toBeFocused()
-      await page.keyboard.press("Shift+Tab")
-      await expect(page.getByRole("combobox", { name: "Demo participant" })).toBeFocused()
+      const nextName = await expectTradeTabOrder(page, trigger)
       if (process.env.CI && browserName === "webkit") {
         console.log(
           `[${info.project.name}] ${from} → ${to}: List for sale → ${nextName} → List for sale → Demo participant`,
@@ -145,6 +150,94 @@ for (const [from, to] of [
     }
   })
 }
+
+for (const input of ["mouse", "touch", "Enter", "Space"] as const) {
+  test(`trade purchase returns focus for keyboard → ${input}`, async ({ page }, info) => {
+    await page.goto(trade)
+    await expect(tradeOpener(page)).toBeEnabled()
+    await tradeOpener(page).click()
+    const listing = tradeSheet(page)
+    await listing.getByRole("button", { name: "Confirm listing" }).click()
+    await expect(listing).toBeHidden()
+    await page.getByRole("button", { name: "Switch to buyer" }).click()
+
+    const buy = page.getByRole("button", { name: "Buy now", exact: true })
+    await tabTo(page, buy)
+    const trigger = await buy.elementHandle()
+    await page.keyboard.press("Enter")
+    const dialog = page.getByRole("dialog", { name: "Buy now" })
+    const confirm = dialog.getByRole("button", { name: "Confirm purchase" })
+    await expect(confirm).toBeEnabled()
+    if (input === "mouse") await confirm.click()
+    else if (input === "touch") await confirm.tap()
+    else {
+      await tabTo(page, confirm)
+      await page.keyboard.press(input)
+    }
+    await expect(page.locator("dialog[open]")).toHaveCount(0)
+
+    const relist = tradeOpener(page)
+    await expect(relist).toBeEnabled()
+    expect(await relist.evaluate((element, original) => element === original, trigger)).toBe(true)
+    const facts = page.locator(".demo-facts")
+    await expect(facts.locator("strong").first()).toHaveText("Noor")
+    await expect(facts).not.toContainText("Asking price")
+    const history = page.locator(".demo-history li")
+    await expect(history).toHaveCount(3)
+    await expect(history.first()).toContainText("Mira → Noor")
+    await expect(history.first()).toContainText("0.375 demo SOL")
+
+    const state = await focusState(relist)
+    await info.attach("focus-after-purchase", {
+      body: JSON.stringify(state),
+      contentType: "application/json",
+    })
+    if (input === "mouse" || input === "touch") {
+      await page.mouse.move(8, 8)
+      await info.attach("keyboard-open-pointer-purchase", {
+        body: await page.screenshot({ scale: "css" }),
+        contentType: "image/png",
+      })
+      expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
+    } else {
+      expect(state).toMatchObject({
+        focused: true,
+        visible: true,
+        outlineColor: "rgb(168, 130, 58)",
+        outlineStyle: "solid",
+        outlineWidth: "2px",
+        outlineOffset: "3px",
+        boxShadow: "none",
+      })
+      await expectTradeTabOrder(page, relist)
+    }
+  })
+}
+
+test("trade listing preserves native validation and implicit Enter submission", async ({
+  page,
+}) => {
+  await page.goto(trade)
+  await open(page, tradeOpener(page), "keyboard")
+  const listing = tradeSheet(page)
+  const price = listing.getByRole("textbox")
+  await price.fill("0")
+  const confirm = listing.getByRole("button", { name: "Confirm listing" })
+  await expect(confirm).toBeDisabled()
+  await price.press("Enter")
+  await expect(listing).toBeVisible()
+
+  await price.fill("0.375")
+  await price.evaluate((element: HTMLInputElement) => element.setCustomValidity("Invalid price"))
+  await confirm.click()
+  await expect(listing).toBeVisible()
+  await expect(price).toBeFocused()
+  await price.evaluate((element: HTMLInputElement) => element.setCustomValidity(""))
+  await price.press("Enter")
+  await expect(listing).toBeHidden()
+  await expect(page.getByRole("button", { name: "Switch to buyer" })).toBeVisible()
+  await expect(page.locator(".demo-facts")).toContainText("Asking price")
+})
 
 for (const input of ["mouse", "touch"] as const) {
   test(`recent-pull coin returns to the pressed coin after ${input} → Escape`, async ({ page }) => {

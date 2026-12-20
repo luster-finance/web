@@ -34,3 +34,20 @@ Chromium と WebKit の各 1440 / 390 px で、直リンクの正しい商品・
 [修正前の隔離プレビュー](https://fa91c4b5-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en) の Web SHA は `34e53f1ff8c4bf3b9a2d08f8825b2b2bd6c92cd5`、Worker 版は `fa91c4b5-adf7-4082-86dd-d6bb265bdaaf`。公開基点とコミットは異なるが、双方の Git tree は `0e5dab9f89f66559bfcb3a6af76e014ea34194c4`。プレビューは為替取得を固定しており、同じ #51 の英語表記は ¥2,000。この固定版と修正後の固定版を同条件で比較する。公開版のドル価格は上表の公開計測にのみ使う。
 
 追加 E2E の修正前再現は `BASE_URL=https://testnet.luster.finance bun run playwright test navigation.spec.ts -g "the visible Market coin" --project=desktop-chromium`。公開 SHA ec892c2 の Market では操作前に #51 の RSC 応答が来ず、5秒の待機がタイムアウトした。
+
+## 修正後の固定 fixture と回帰
+
+[修正コードの固定版](https://ead7bbea-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en) は Web SHA `0fc5fb7038ca226857459458cfe213cef1b973f0`、Worker `ead7bbea-0271-47ef-a4c9-e220d77d11d3`。PR 番号付き URL と固定 URL の両方で `/__pr-preview` の SHA・version を照合した。
+
+固定版とローカルの Workers 起動で、可視範囲の先読み、日本語切替後の別コインの価格、Detail → Back、写真表示などの Playwright 10 件がそれぞれ通った。Vinext 1.4.4 は `kind === "full"` でナビゲーション用の RSC をキャッシュする。Vinext が公開する navigation shim の型で指定し、追加の型アサーションは不要になった。言語が変わったときだけ idle で監視をやり直す。テストは画面外の #10 と所有権 API が先読みされず、スクロール後には選んだ言語の正しい詳細で開けることを確認する。
+
+Chromium と WebKit の 1440 / 390 px で #51 の直リンク、Draw now のヒットテスト、Proof、Market に戻るスクロールと絞り込み、遅延した #51 を追い越す #52 を確認した。修正前と同じスクロール・絞り込み結果。Gacha・Market・コイン詳細・Profile・Trade Demo は全20条件で本文が表示され、各画面で操作できた。コンソール警告・エラー、例外、他オリジン応答、HTTP エラーはいずれも0件。[商品・履歴・連打](fixed-regression.tsv) · [各ページ](fixed-pages.tsv)
+
+以下は左が修正前、右が修正後。表示・動作の記録には固定 fixture を使い、採時は別セッションで行う。
+
+| 幅   | Market / 詳細                                         | 録画                                         | Playwright トレース                          |
+| ---- | ----------------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
+| 1440 | [Market](market-1440.webp) / [詳細](detail-1440.webp) | [前](before-1440.mp4) / [後](after-1440.mp4) | [前](before-1440.zip) / [後](after-1440.zip) |
+| 390  | [Market](market-390.webp) / [詳細](detail-390.webp)   | [前](before-390.mp4) / [後](after-390.mp4)   | [前](before-390.zip) / [後](after-390.zip)   |
+
+[PR の固定版比較表と生データ](https://github.com/luster-finance/web/pull/76#issuecomment-7879833998) に、最終 head の p50・p95、初期通信、早押しを集約する。共有 Mac の負荷条件を満たさなかった観測には区別を付ける。

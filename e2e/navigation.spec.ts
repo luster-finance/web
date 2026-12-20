@@ -335,7 +335,8 @@ test("pages answer from memory after the warm-up, in the current language", asyn
 }) => {
   let payloads = 0
   page.on("request", (request) => {
-    if (isPayload(new URL(request.url()))) payloads++
+    const url = new URL(request.url())
+    if (isPayload(url) && Object.hasOwn(h1, url.pathname)) payloads++
   })
   await page.goto("/?lang=en")
   await expect.poll(() => payloads).toBe(2)
@@ -366,7 +367,8 @@ test("a missing page warms the menu too, although it has no page module", async 
 }) => {
   let payloads = 0
   page.on("request", (request) => {
-    if (isPayload(new URL(request.url()))) payloads++
+    const url = new URL(request.url())
+    if (isPayload(url) && Object.hasOwn(h1, url.pathname)) payloads++
   })
   await page.goto("/no-such-page?lang=en")
   await expect(page.locator("#content h1")).toHaveText("Page not found")

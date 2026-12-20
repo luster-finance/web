@@ -8,6 +8,7 @@ import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./s
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
+const isMenuPayload = (url: URL) => url.searchParams.has("_rsc") && Object.hasOwn(h1, url.pathname)
 const lists = { "/": ".market", "/market": ".market-catalog" } as const
 
 async function press(page: Page, path: MenuPath, isMobile: boolean) {
@@ -76,7 +77,7 @@ async function open(page: Page, path: string) {
   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
   let warmed = 0
   const count = (response: Response) => {
-    if (new URL(response.url()).searchParams.has("_rsc") && response.ok()) warmed++
+    if (isMenuPayload(new URL(response.url())) && response.ok()) warmed++
   }
   page.on("response", count)
   await page.goto(path)
@@ -244,8 +245,7 @@ async function expectMotionAgain(page: Page) {
   const card = page.locator(".market-catalog .prize").first()
   const opened = await record(page, () => card.click())
   await expect(page.locator("#coin-page")).toBeVisible()
-  if (narrow(page)) expectSlide(opened, 1)
-  else expectFade(opened, opened.frames.at(-1)!.heads[0]!)
+  expectFade(opened, opened.frames.at(-1)!.heads[0]!, false, narrow(page))
 }
 
 const narrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640
@@ -276,8 +276,9 @@ function expectFade(
   { frames, fades, unchangedPaint }: { frames: Frame[]; fades: number[]; unchangedPaint?: Frame },
   destination: string,
   menu = false,
+  coin = false,
 ) {
-  expect(fades).toContain(menu ? 400 : 120)
+  expect(fades).toContain(menu ? 400 : coin ? 200 : 120)
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
@@ -290,7 +291,9 @@ function expectFade(
   expect(first.animation).toMatch(
     menu
       ? /^route-enter-menu-[ab] 0\.4s ease$/
-      : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
+      : coin
+        ? /^route-enter-coin-[ab] 0\.2s cubic-bezier\(0\.2, 0, 0, 1\)$/
+        : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
   expect(arrived.at(-1)!.filter).toBe("none")
   if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
@@ -374,7 +377,7 @@ test.describe("menu presses", () => {
   }) => {
     let payloads = 0
     page.on("request", (request) => {
-      if (new URL(request.url()).searchParams.has("_rsc")) payloads++
+      if (isMenuPayload(new URL(request.url()))) payloads++
     })
     await open(page, "/?lang=en")
     expect(payloads).toBe(2)
@@ -561,10 +564,10 @@ for (const from of ["/", "/market"] as const)
       await expect(page).toHaveURL(coin)
       const coinHead = opened.frames.at(-1)!.heads[0]!
       expectCleanFrames(opened.frames, coinHead)
-      if (narrow(page)) expectSlide(opened, 1)
+      if (narrow(page) && from === "/") expectSlide(opened, 1)
       else {
         expect(opened.transitions).toBe(0)
-        expectFade(opened, coinHead)
+        expectFade(opened, coinHead, false, narrow(page))
       }
 
       const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
@@ -892,7 +895,7 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
   await open(page, "/?lang=en")
   const payloads: string[] = []
   page.on("request", (request) => {
-    if (new URL(request.url()).searchParams.has("_rsc")) payloads.push(request.url())
+    if (isMenuPayload(new URL(request.url()))) payloads.push(request.url())
   })
   const observation = await page.evaluateHandle(() => {
     const content = document.getElementById("content")!
@@ -967,7 +970,7 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     const background: string[] = []
     page.on("request", (req) => {
       const url = new URL(req.url())
-      if (url.searchParams.has("_rsc")) background.push(url.pathname)
+      if (isMenuPayload(url)) background.push(url.pathname)
     })
     await page.evaluate(() => {
       document.addEventListener("luster-route", () => performance.mark("restored"), { once: true })
@@ -1006,7 +1009,7 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     const requests: string[] = []
     page.on("request", (request) => {
       const url = new URL(request.url())
-      if (url.searchParams.has("_rsc") || request.isNavigationRequest()) requests.push(url.pathname)
+      if (isMenuPayload(url) || request.isNavigationRequest()) requests.push(url.pathname)
     })
     await page.evaluate(() => (window as unknown as Recorder).motion.arm())
     await press(page, "/profile", isMobile)
@@ -1019,6 +1022,124 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     ])
   })
 }
+
+for (const hydrated of [false, true]) {
+  test(`the first visible Market coin accepts Draw now and sends one intent (${hydrated ? "router" : "document"})`, async ({
+    page,
+    isMobile,
+  }) => {
+    const release = Promise.withResolvers<void>()
+    if (!hydrated) {
+      await page.route(/\.js(?:\?|$)/, async (route) => {
+        if (new URL(page.url()).pathname !== "/") await release.promise
+        await route.continue().catch(() => {})
+      })
+    }
+    try {
+      await page.addInitScript(() => {
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest("#m-action button")?.textContent === "Draw now"
+            ) {
+              sessionStorage.setItem(
+                "draw-starts",
+                String(Number(sessionStorage.getItem("draw-starts")) + 1),
+              )
+            }
+          },
+          true,
+        )
+        const { value: write } = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem") as {
+          value: (this: Storage, key: string, value: string) => void
+        }
+        Storage.prototype.setItem = function (key, value) {
+          if (this === sessionStorage && key === "luster-open-free") {
+            write.call(this, "draw-writes", String(Number(this.getItem("draw-writes")) + 1))
+            write.call(this, "draw-request", value)
+          }
+          write.call(this, key, value)
+        }
+        const firstFrame = () => {
+          const coin = document.querySelector('#coin-page[data-serial="51"]')
+          const link = coin?.querySelector<HTMLAnchorElement>("a[data-free-draw]")
+          const box = link?.getBoundingClientRect()
+          if (
+            !link ||
+            !box?.width ||
+            !coin?.querySelector(".coin-price b")?.textContent ||
+            !coin.querySelector("h1")?.textContent
+          ) {
+            requestAnimationFrame(firstFrame)
+            return
+          }
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          sessionStorage.setItem("first-draw-hit", String(link.contains(hit)))
+        }
+        requestAnimationFrame(firstFrame)
+      })
+      await page.goto("/market?lang=en", { waitUntil: "commit" })
+      if (hydrated) await expect(page.locator("#market-sort-filter")).toBeEnabled()
+      await page.locator('a.prize[data-serial="51"] .prize-name').click({ noWaitAfter: true })
+      const draw = page.locator("#coin-page a[data-free-draw]")
+      await draw.waitFor({ state: "visible" })
+      await page.waitForFunction(() => sessionStorage.getItem("first-draw-hit") !== null)
+      const hit = await page.evaluate(() => sessionStorage.getItem("first-draw-hit"))
+      const box = (await draw.boundingBox())!
+      if (isMobile) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      expect.soft(hit, "the readable price and CTA share the first interactive frame").toBe("true")
+      await expect(page).toHaveURL(/\/\?lang=en$/, { timeout: 3000 })
+      release.resolve()
+      const intent = await page.evaluate(() => ({
+        count: sessionStorage.getItem("draw-writes"),
+        request: JSON.parse(sessionStorage.getItem("draw-request") ?? "null"),
+      }))
+      expect(intent).toMatchObject({
+        count: "1",
+        request: { source: "/coins/51", target: page.url() },
+      })
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem("draw-starts"))).toBe("1")
+    } finally {
+      release.resolve()
+    }
+  })
+}
+
+test("the whole Market card opens its coin through one named link", async ({ page, isMobile }) => {
+  await page.goto("/coins/51?lang=en")
+  const referencePrice = await page.locator("#coin-page .coin-price b").innerText()
+  expect(referencePrice).toMatch(/\d/)
+  await page.goto("/market?lang=en")
+  const card = page.locator('.market-catalog a.prize[data-serial="51"]')
+  await expect(card).toHaveAccessibleName(/Arethe Dolphin Nymph/)
+  await expect(card.locator("a, button, input, select, textarea, [tabindex]")).toHaveCount(0)
+  for (const area of ["img", ".prize-name", ".prize-left", "padding", "keyboard"]) {
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    if (area === "keyboard") {
+      await card.focus()
+      await card.press("Enter")
+    } else {
+      const part = area === "padding" ? card : card.locator(area)
+      await part.scrollIntoViewIfNeeded()
+      const { x, y } = await part.evaluate((element, padding) => {
+        const r = element.getBoundingClientRect()
+        return padding
+          ? { x: r.left + 5, y: r.top + r.height / 2 }
+          : { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, area === "padding")
+      if (isMobile) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+    }
+    const detail = page.locator('#coin-page[data-serial="51"]')
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
+    await expect(detail.locator(".coin-price b")).toHaveText(referencePrice)
+    await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=en")
+    await page.goBack()
+  }
+})
 
 for (const start of ["top", "scrolled"] as const) {
   for (const input of ["pointer", "keyboard"] as const) {

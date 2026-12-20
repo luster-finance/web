@@ -336,7 +336,8 @@ test("pages answer from memory after the warm-up, in the current language", asyn
 }) => {
   let payloads = 0
   page.on("request", (request) => {
-    if (isPayload(new URL(request.url()))) payloads++
+    const url = new URL(request.url())
+    if (isPayload(url) && Object.hasOwn(h1, url.pathname)) payloads++
   })
   await page.goto("/?lang=en")
   await expect.poll(() => payloads).toBe(2)
@@ -367,7 +368,8 @@ test("a missing page warms the menu too, although it has no page module", async 
 }) => {
   let payloads = 0
   page.on("request", (request) => {
-    if (isPayload(new URL(request.url()))) payloads++
+    const url = new URL(request.url())
+    if (isPayload(url) && Object.hasOwn(h1, url.pathname)) payloads++
   })
   await page.goto("/no-such-page?lang=en")
   await expect(page.locator("#content h1")).toHaveText("Page not found")
@@ -668,3 +670,312 @@ test("leaving Gacha adds no pulls to the row the visitor no longer sees", async 
   expect(await row.count()).toBeLessThanOrEqual(before)
   release()
 })
+
+test("the visible Market coin opens even when new detail requests stop responding", async ({
+  page,
+}) => {
+  const payloads: string[] = []
+  const assets: string[] = []
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith("/coins/") && isPayload(url))
+      payloads.push(url.pathname + "?lang=" + url.searchParams.get("lang"))
+    if (url.pathname.startsWith("/api/v3/assets/")) assets.push(url.pathname)
+  })
+  const waitForCoin = (serial: number, lang: string) =>
+    page
+      .waitForResponse((response) => {
+        const url = new URL(response.url())
+        return (
+          url.pathname === "/coins/" + serial &&
+          url.searchParams.get("lang") === lang &&
+          isPayload(url)
+        )
+      })
+      .then((response) => response.finished())
+
+  await Promise.all([waitForCoin(51, "en"), page.goto("/market?lang=en")])
+  await openLanguageMenu(page)
+  await Promise.all([
+    waitForCoin(51, "ja"),
+    page.getByRole("menuitemradio", { name: "日本語" }).click(),
+  ])
+  const coin = (url: URL) => url.pathname === "/coins/10" && isPayload(url)
+  const card = page.locator('.market-catalog a[data-serial="10"]')
+  await expect(card).not.toBeInViewport()
+  expect(payloads.some((href) => href.startsWith("/coins/10?"))).toBe(false)
+  await Promise.all([waitForCoin(10, "ja"), card.scrollIntoViewIfNeeded()])
+  expect(payloads.filter((href) => href === "/coins/51?lang=ja")).toHaveLength(1)
+  expect(assets).toEqual([])
+  const held = Promise.withResolvers<void>()
+  await page.route(coin, async (route) => {
+    await held.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await card.click()
+    const detail = page.locator('#coin-page[data-serial="10"]')
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Korvia Owl", {
+      timeout: 3_000,
+    })
+    await expect(detail.locator(".coin-price b")).toHaveText("￥300")
+    await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=ja")
+    await detail.locator("a[data-free-draw]").click({ trial: true })
+  } finally {
+    held.resolve()
+  }
+})
+
+test("a confirmed Market card press is visible until detail arrives and clears on Back", async ({
+  page,
+}) => {
+  const held = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname.startsWith("/coins/") && isPayload(url),
+    async (route) => {
+      await held.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  try {
+    await page.goto("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    const cards = page.locator(".market-catalog a.prize")
+    const first = cards.first()
+    const second = cards.nth(1)
+    // Read the actual border box in the first animation frame following a confirmed press.
+    // A held RSC keeps the same link on screen in both implementations.
+    const confirmedWidth = first.evaluate((card) => {
+      const width = card.getBoundingClientRect().width
+      return new Promise<number>((resolve) => {
+        card.addEventListener(
+          "click",
+          () => {
+            requestAnimationFrame(() => resolve(card.getBoundingClientRect().width / width))
+          },
+          { once: true },
+        )
+      })
+    })
+    await first.focus()
+    await first.press("Enter")
+    expect(await confirmedWidth).toBeCloseTo(0.98, 3)
+    await expect(first).toBeFocused()
+    await second.click()
+    await expect
+      .poll(() =>
+        second.evaluate((card) => {
+          const transform = getComputedStyle(card).transform
+          return transform !== "none" && new DOMMatrixReadOnly(transform).a < 0.999
+        }),
+      )
+      .toBe(true)
+    const destination = await second.getAttribute("href")
+    held.resolve()
+    await page.waitForURL((url) => url.pathname + url.search === destination)
+    await expect(page.locator("#coin-page h1")).toBeVisible()
+    await page.goBack()
+    await expect(first).toBeVisible()
+    await expect
+      .poll(() => second.evaluate((card) => getComputedStyle(card).transform))
+      .toBe("none")
+  } finally {
+    held.resolve()
+  }
+})
+
+test("reduced motion confirms a Grail card with its border and preserves keyboard focus", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const release = await holdPayloads(page)
+  try {
+    await page.goto("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    const card = page.locator(".market-catalog a.prize[data-tier=grail]").first()
+    const initialBorder = await card.evaluate((el) => getComputedStyle(el).borderTopColor)
+    await card.focus()
+    await card.press("Space")
+    await expect(card).toHaveCSS("border-top-color", initialBorder)
+    await card.press("Enter")
+    await expect(card).not.toHaveCSS("border-top-color", initialBorder)
+    await expect(card).toHaveCSS("transform", "none")
+    await expect(card).toHaveCSS("outline-color", initialBorder)
+    await expect(card).toHaveCSS("outline-width", "2px")
+    await expect(card).toHaveCSS("outline-offset", "3px")
+    release()
+    await expect(page.locator("#coin-page")).toBeVisible()
+    await page.goBack()
+    await expect(card).toHaveCSS("border-top-color", initialBorder)
+  } finally {
+    release()
+  }
+})
+
+test("a failed document fallback releases the pressed card on the surviving WebKit Market", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "webkit", "WebKit retains the current Market after this fallback fails")
+  const held = Promise.withResolvers<void>()
+  const fallback = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === "/coins/51",
+    async (route) => {
+      await held.promise
+      if (route.request().isNavigationRequest()) fallback.resolve()
+      await route.abort("failed").catch(() => {})
+    },
+  )
+  try {
+    await page.goto("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    const card = page.locator(".market-catalog a[data-serial='51']")
+    await card.press("Enter")
+    await expect(card).not.toHaveCSS("transform", "none")
+    held.resolve()
+    await fallback.promise
+    await expect(page).toHaveURL(/\/market\?lang=en$/)
+    await expect(card).toHaveCSS("transform", "none")
+  } finally {
+    held.resolve()
+  }
+})
+
+for (const entry of ["document", "menu"] as const) {
+  test(`Market does not start coin prefetch after leaving while its module is still loading (${entry})`, async ({
+    page,
+    isMobile,
+  }) => {
+    const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
+    const module = "/" + manifest["src/edition/coin-grid.ts"].file
+    const start = Promise.withResolvers<void>()
+    const moduleRequested = Promise.withResolvers<void>()
+    const detail = Promise.withResolvers<void>()
+    const destination = Promise.withResolvers<void>()
+    const requests: string[] = []
+    await page.route(
+      (url) => url.pathname === module,
+      async (route) => {
+        moduleRequested.resolve()
+        await start.promise
+        await route.continue().catch(() => {})
+      },
+    )
+    await page.route(
+      (url) => url.pathname.startsWith("/coins/"),
+      async (route) => {
+        const request = route.request()
+        const url = new URL(request.url())
+        if (isPayload(url) || request.isNavigationRequest()) requests.push(url.pathname)
+        if (url.pathname === "/coins/51") {
+          destination.resolve()
+          await detail.promise
+        }
+        await route.continue().catch(() => {})
+      },
+    )
+    try {
+      if (entry === "document") {
+        await page.goto("/market?lang=en", { waitUntil: "domcontentloaded" })
+      } else {
+        await page.goto("/profile?lang=en")
+        await expect(page.locator(".account .sign-in")).toBeEnabled()
+        const initialDocument = await page.evaluate(() => performance.timeOrigin)
+        await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+        await expect(page).toHaveURL(/\/market\?lang=en$/)
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument)
+      }
+      await moduleRequested.promise
+      const name = page.locator('.market-catalog [data-serial="51"] .prize-name')
+      const box = (await name.boundingBox())!
+      if (isMobile) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await destination.promise
+      const card = page.locator('.market-catalog a[data-serial="51"]')
+      await expect(card).toHaveCSS("transform", "matrix(0.98, 0, 0, 0.98, 0, 0)")
+      start.resolve()
+      await expect(page.locator("#market-sort-filter")).toBeEnabled()
+      // The selected detail request is outstanding; the resumed Market still gets its
+      // normal idle/IntersectionObserver delivery window.
+      await page.waitForTimeout(650)
+      expect(requests).toEqual(["/coins/51"])
+      detail.resolve()
+      await expect(page.locator("#coin-page h1")).toHaveText("Arethe Dolphin Nymph")
+      const warmedOnReturn = page.waitForResponse((response) => {
+        const url = new URL(response.url())
+        return url.pathname === "/coins/52" && isPayload(url)
+      })
+      await page.goBack()
+      await warmedOnReturn
+      await expect(name).toBeVisible()
+    } finally {
+      start.resolve()
+      detail.resolve()
+    }
+  })
+}
+
+for (const outcome of ["failed", "no content"] as const)
+  test(`an early native Market card press clears after a ${outcome} document on WebKit`, async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(
+      browserName !== "webkit",
+      "WebKit can keep the old document without a navigation error event",
+    )
+    const scripts = Promise.withResolvers<void>()
+    const arrived = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<void>()
+    await page.route("**/*", async (route) => {
+      const request = route.request()
+      if (request.resourceType() === "script") {
+        await scripts.promise
+        return route.continue().catch(() => {})
+      }
+      if (request.isNavigationRequest() && new URL(request.url()).pathname === "/coins/51") {
+        arrived.resolve()
+        await response.promise
+        return outcome === "failed" ? route.abort("failed") : route.fulfill({ status: 204 })
+      }
+      return route.continue()
+    })
+    try {
+      await page.goto("/market?lang=en", { waitUntil: "commit" })
+      const card = page.locator('.market-catalog a[data-serial="51"]')
+      const name = card.locator(".prize-name")
+      await expect(name).toBeVisible()
+      const origin = await page.evaluate(() => performance.timeOrigin)
+      const b = (await name.boundingBox())!
+      if (isMobile) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+      else await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+      await arrived.promise
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const card = document.querySelector('.market-catalog a[data-serial="51"]')!
+            return getComputedStyle(card).transform
+          }),
+        )
+        .toBe("matrix(0.98, 0, 0, 0.98, 0, 0)")
+      response.resolve()
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              document
+                .querySelector('.market-catalog a[data-serial="51"]')
+                ?.hasAttribute("data-opening"),
+            ),
+          { timeout: 3000 },
+        )
+        .toBe(false)
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
+      await expect(page).toHaveURL(/\/market\?lang=en$/)
+    } finally {
+      response.resolve()
+      scripts.resolve()
+    }
+  })

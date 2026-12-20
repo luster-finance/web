@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { firstWallet, useTestWallet } from "./read-only-wallet"
+import { openLanguageMenu } from "./site-menu"
 
 const secondWallet = "SysvarRent111111111111111111111111111111111"
 const clip = (address: string) => address.slice(0, 4) + "…" + address.slice(-4)
@@ -200,17 +201,22 @@ test("Profile never shows the last wallet's coins after sign-out or a wallet swi
     page.evaluate(() => (window as unknown as { shownNames: string[] }).shownNames.splice(0))
   await page.goto("/profile?lang=en&signer=injected")
   const signIn = page.locator(".account .sign-in")
+  const avatar = page.locator(".account-trigger .account-avatar > div")
   await signIn.click()
   await expect(page.locator("#p-coins")).toContainText(coins[firstWallet])
+  await expect(avatar).toBeVisible()
+  const firstAvatar = await avatar.innerHTML()
   await navigate(page, "/market")
   await navigate(page, "/profile")
   await expect(page.locator("#p-coins")).toContainText(coins[firstWallet])
+  await expect.poll(() => avatar.innerHTML()).toBe(firstAvatar)
 
   await navigate(page, "/market")
   await expect(page).toHaveURL(/\/market\?/)
   await page.locator(".account-trigger").click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await expect(signIn).toBeVisible()
+  await expect(avatar).toHaveCount(0)
   await shown()
   await navigate(page, "/profile")
   await expect(page.locator("#p-wallet")).toContainText("Not signed in")
@@ -219,7 +225,8 @@ test("Profile never shows the last wallet's coins after sign-out or a wallet swi
   await navigate(page, "/market")
   await page.evaluate((next) => sessionStorage.setItem("shell-test-wallet", next), secondWallet)
   await signIn.click()
-  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(avatar).toBeVisible()
+  expect(await avatar.innerHTML()).not.toBe(firstAvatar)
   await navigate(page, "/profile")
   await expect(page.locator("#p-wallet")).toContainText(secondWallet.slice(0, 4))
   second.resolve()
@@ -236,7 +243,7 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
   await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
   const coinPath = new URL(page.url()).pathname
-  await page.locator(".pref-trigger").click()
+  await openLanguageMenu(page)
   await page.getByRole("menuitemradio", { name: "日本語" }).click()
 
   const check = async (path: string, lang: "en" | "ja") => {

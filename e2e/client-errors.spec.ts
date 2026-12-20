@@ -66,18 +66,27 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const analytics = oldClient
     ? null
     : await capture(page, baseURL!, offlineTagId, Boolean(process.env.GA4_TAG_FILE))
-  await page.goto("/")
-  const preferences = page.getByRole("button", {
-    name: oldClient ? "Settings" : "Language",
+  await page.goto(oldClient ? "/" : "/?lang=en")
+  const trigger = page.getByRole("button", {
+    name: oldClient ? "Settings" : "Menu",
+    exact: !oldClient,
   })
+  const currentLanguage = oldClient
+    ? null
+    : page.getByRole("menuitem", { name: "Language: English", exact: true })
   await expect(async () => {
-    if ((await preferences.getAttribute("aria-expanded")) !== "true") await preferences.click()
-    await expect(preferences).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
+    await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
   }).toPass({ timeout: 30000 })
+  if (currentLanguage) {
+    await expect(currentLanguage).toBeVisible()
+    await expect(currentLanguage).toBeFocused()
+  }
   if (analytics)
     await expect.poll(() => analytics.names.filter((n) => n === "page_view")).toEqual(["page_view"])
-  await preferences.click()
-  await expect(preferences).toHaveAttribute("aria-expanded", "false")
+  await trigger.click()
+  await expect(trigger).toHaveAttribute("aria-expanded", "false")
+  if (currentLanguage) await expect(currentLanguage).toBeHidden()
   const url = baseURL + "/api/client-errors"
   const receive = () =>
     page.waitForResponse((res) => res.url() === url && res.request().method() === "POST")
@@ -107,7 +116,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const uncaught = await uncaughtReport
   expect(uncaught.status()).toBe(204)
   const second = receive()
-  // switcher.tsx calls focus in an effect. React routes this error to vinext's root boundary.
+  // Opening the menu focuses the current language row in a React effect.
   await page.evaluate(
     (current) => {
       HTMLButtonElement.prototype.focus = function (options) {
@@ -117,9 +126,9 @@ test("report an uncaught error, a rejection and a React boundary through the sam
         return HTMLElement.prototype.focus.call(this, options)
       }
     },
-    oldClient ? "[lang][aria-pressed=true]" : "[lang][aria-checked=true]",
+    oldClient ? "[lang][aria-pressed=true]" : ".menu-language",
   )
-  await preferences.click()
+  await trigger.click()
   const caught = await second
   expect(caught.status()).toBe(204)
   for (const [response, kind] of [
@@ -154,7 +163,11 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
       if (local) {
         const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
-        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll:"))
+        const line = lines.findIndex(
+          (text, index) =>
+            lines[index - 1]?.includes("useLayoutEffect(") &&
+            text.trimStart().startsWith("if (open) language.current?.focus("),
+        )
         expect(line).toBeGreaterThanOrEqual(0)
         await expect
           .poll(async () => {

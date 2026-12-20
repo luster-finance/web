@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { useTestWallet } from "./read-only-wallet"
+import { openLanguageMenu } from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
@@ -352,7 +353,7 @@ test("pages answer from memory after the warm-up, in the current language", asyn
   await page.goForward()
   await expect(page).toHaveURL("/?lang=en")
 
-  await page.locator(".pref-trigger").click()
+  await openLanguageMenu(page)
   await page.getByRole("menuitemradio", { name: "日本語" }).click()
   await page.keyboard.press("Escape")
   await press(page, "/profile", isMobile)
@@ -694,7 +695,7 @@ test("the visible Market coin opens even when new detail requests stop respondin
       .then((response) => response.finished())
 
   await Promise.all([waitForCoin(51, "en"), page.goto("/market?lang=en")])
-  await page.getByRole("button", { name: "Language" }).click()
+  await openLanguageMenu(page)
   await Promise.all([
     waitForCoin(51, "ja"),
     page.getByRole("menuitemradio", { name: "日本語" }).click(),

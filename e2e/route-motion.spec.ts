@@ -4,6 +4,7 @@ import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
 import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
+import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
@@ -752,7 +753,7 @@ test("Back during a coin's motion after a language change still shows the list a
   await open(page, "/market?lang=en")
   // The language switch replaces the history entry without the router's state, so Back cannot restore a snapshot
   // and the router plans the page a second time.
-  await page.locator(".pref-trigger").click()
+  await openLanguageMenu(page)
   await page.getByRole("menuitemradio", { name: "日本語" }).click()
   await page.keyboard.press("Escape")
   await expect(page).toHaveURL("/market?lang=ja")
@@ -1139,3 +1140,119 @@ test("the whole Market card opens its coin through one named link", async ({ pag
     await page.goBack()
   }
 })
+
+for (const start of ["top", "scrolled"] as const) {
+  for (const input of ["pointer", "keyboard"] as const) {
+    test(`opening the language menu keeps the ${start} position with ${input} input`, async ({
+      page,
+      hasTouch,
+    }, testInfo) => {
+      await page.goto("/?lang=en")
+      const trigger = page.locator(".menu-trigger")
+      const language = page.locator(".menu-language")
+      const panel = page.getByRole("menu", { name: "Menu", exact: true })
+      const japanese = page.getByRole("menuitemradio", { name: "日本語", exact: true })
+      await expect(trigger).toBeEnabled()
+      await expect(page.locator("#content .coin-filters")).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+
+      if (input === "keyboard") {
+        await page.keyboard.press("Tab")
+        if (!(await trigger.evaluate((button) => button === document.activeElement))) {
+          await expect(page.locator(".skip")).toBeFocused()
+          await page.keyboard.press("Tab")
+        }
+        await expect(trigger).toBeFocused()
+      }
+      // Set the initial scroll position before sending input.
+      const initialY = start === "scrolled" ? 320 : 0
+      if (initialY) await page.evaluate((y) => window.scrollTo(0, y), initialY)
+      const before = await readMenuPosition(page, "before")
+
+      const states = [before]
+      try {
+        expect(before.windowY).toBe(initialY)
+        if (input === "keyboard") await page.keyboard.press("Enter")
+        else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
+        states.push(await readMenuPosition(page, "menu-open"))
+        await expect(trigger).toHaveAttribute("aria-expanded", "true")
+        await expect(language).toBeFocused()
+        await expect(panel).toHaveCSS("transform", "none")
+        states.push(await readMenuPosition(page, "menu-open-settled"))
+
+        if (input === "keyboard") await page.keyboard.press("Space")
+        else await pressVisibleMenuControl(page, ".menu-language", hasTouch)
+        states.push(await readMenuPosition(page, "languages-expanded"))
+        await expect(language).toHaveAttribute("aria-expanded", "true")
+        await expect(language).toBeFocused()
+        await expect(japanese).toBeVisible()
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        )
+        states.push(await readMenuPosition(page, "languages-expanded-settled"))
+
+        await page.keyboard.press("Escape")
+        await expect(panel).toBeHidden()
+        await expect(trigger).toBeFocused()
+        states.push(await readMenuPosition(page, "escape"))
+        // The English layout should stay still while the menus open and close.
+        for (const state of states.slice(1)) {
+          expect
+            .soft(Math.abs(state.contentTop - before.contentTop), `${state.phase}: contentTop`)
+            .toBeLessThanOrEqual(1)
+          if (state.filtersTop != null && before.filtersTop != null) {
+            expect
+              .soft(Math.abs(state.filtersTop - before.filtersTop), `${state.phase}: filtersTop`)
+              .toBeLessThanOrEqual(1)
+          }
+        }
+
+        if (input === "keyboard") {
+          await page.keyboard.press("Enter")
+          await expect(language).toBeFocused()
+          await page.keyboard.press("Space")
+          await page.keyboard.press("ArrowDown")
+          await page.keyboard.press("ArrowDown")
+          await expect(japanese).toBeFocused()
+          await page.keyboard.press("Enter")
+        } else {
+          await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
+          await expect(panel).toHaveCSS("transform", "none")
+          await pressVisibleMenuControl(page, ".menu-language", hasTouch)
+          await expect(japanese).toBeVisible()
+          await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
+        }
+        states.push(await readMenuPosition(page, "japanese-selected"))
+        await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+        await expect(page.locator('#main-navigation a[data-locale-path="/market"]')).toHaveText(
+          "マーケット",
+        )
+        await expect(trigger).toBeFocused()
+        await page.evaluate(async () => {
+          await document.fonts.ready
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          )
+        })
+        states.push(await readMenuPosition(page, "japanese-selected-settled"))
+
+        // Translated content can reflow. Compare the scroll offsets through selection.
+        for (const state of states.slice(1)) {
+          for (const key of ["windowY", "rootY", "contentScrollY", "viewportY"] as const) {
+            expect
+              .soft(Math.abs(state[key] - before[key]), `${state.phase}: ${key}`)
+              .toBeLessThanOrEqual(1)
+          }
+        }
+      } finally {
+        await testInfo.attach("language-menu-position", {
+          body: JSON.stringify(states, null, 2),
+          contentType: "application/json",
+        })
+      }
+    })
+  }
+}

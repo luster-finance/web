@@ -22,7 +22,7 @@ type Entry = {
 }
 
 const entries: Entry[] = []
-const headerMenus = ".account > .account-menu:not([data-closing]), .pref-panel[data-open]"
+const headerMenus = ".account > .account-menu:not([data-closing]), .site-menu-panel[data-open]"
 const phone = () => matchMedia("(max-width: 639px)").matches
 let stack: HTMLElement | undefined
 let layoutEvents: AbortController | undefined

@@ -409,7 +409,74 @@ for (const dismissal of ["Escape", "pointer"] as const) {
   })
 }
 
-test("design review Account restores focus after closing and signing out", async ({
+for (const dismissal of [
+  "tap Close",
+  "click Close",
+  "tap backdrop",
+  "click backdrop",
+  "drag",
+  "Escape",
+  "Enter",
+  "Space",
+] as const) {
+  test(`design review mobile Account restores focus after ${dismissal}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(
+      !reviewURL || !isMobile,
+      "Requires the mobile account sheet in the design-review Worker",
+    )
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const dialog = page.getByRole("dialog", { name: "Account", exact: true })
+    await expect(account).toBeEnabled()
+    await open(page, account, dismissal === "Escape" ? "touch" : "keyboard")
+    await expect(dialog).toBeVisible()
+
+    if (dismissal === "tap Close") await closeButton(dialog).tap()
+    else if (dismissal === "click Close") await closeButton(dialog).click()
+    else if (dismissal === "tap backdrop") await page.touchscreen.tap(8, 8)
+    else if (dismissal === "click backdrop") await page.mouse.click(8, 8)
+    else if (dismissal === "drag") {
+      await expect(dialog).toHaveCSS("opacity", "1")
+      const handle = (await dialog.locator(".sheet-handle").boundingBox())!
+      const x = handle.x + handle.width / 2
+      const y = handle.y + handle.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, y + 160, { steps: 5 })
+      await page.mouse.up()
+    } else {
+      if (dismissal !== "Escape") await tabTo(page, closeButton(dialog))
+      await page.keyboard.press(dismissal)
+    }
+
+    await expect(dialog).toHaveCount(0)
+    const state = await focusState(account)
+    if (dismissal === "Escape" || dismissal === "Enter" || dismissal === "Space") {
+      expect(state).toMatchObject({
+        focused: true,
+        visible: true,
+        outlineColor: "rgb(168, 130, 58)",
+        outlineStyle: "solid",
+        outlineWidth: "2px",
+        outlineOffset: "3px",
+        boxShadow: "none",
+      })
+      await page.keyboard.press("Tab")
+      await expect(
+        page.locator("#content :is(a[href], button, input, summary, select):focus"),
+      ).toBeFocused()
+      await page.keyboard.press("Shift+Tab")
+      await expect(account).toBeFocused()
+    } else {
+      expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
+    }
+  })
+}
+
+test("design review mobile Account returns focus after language change and sign-out", async ({
   page,
   isMobile,
 }) => {
@@ -418,30 +485,20 @@ test("design review Account restores focus after closing and signing out", async
     "Requires the mobile account sheet in the design-review Worker",
   )
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
-  const account = page.getByRole("button", { name: "Account", exact: true })
-  const dialog = page.getByRole("dialog", { name: "Account", exact: true })
-  await expect(account).toBeEnabled()
-
-  await open(page, account, "keyboard")
-  await expect(dialog).toBeVisible()
-  await closeButton(dialog).tap()
-  await expect(dialog).toBeHidden()
-  expect(await focusState(account)).toMatchObject({ visible: false, outlineStyle: "none" })
-
-  await open(page, account, "touch")
-  await expect(dialog).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(dialog).toBeHidden()
-  expect(await focusState(account)).toMatchObject({ focused: true, visible: true })
-
-  await page.getByRole("button", { name: "Language" }).tap()
-  await page.getByRole("menuitemradio", { name: "日本語" }).tap()
+  await page.getByRole("button", { name: "Menu", exact: true }).tap()
+  await page.getByRole("menuitem", { name: "Language: English", exact: true }).tap()
+  const japanese = page.getByRole("menuitemradio", { name: "日本語", exact: true })
+  await japanese.tap()
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
-  await page.locator(".account-trigger").tap()
+  await expect(japanese).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "メニュー", exact: true })).toBeFocused()
+
+  const localizedAccount = page.locator(".account-trigger")
+  await localizedAccount.tap()
   const signOut = page.getByRole("dialog").getByRole("menuitem", { name: "サインアウト" })
   await expect(signOut).toBeVisible()
   await signOut.tap()
-  await expect(account).toHaveCount(0)
+  await expect(localizedAccount).toHaveCount(0)
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.locator(".account .sign-in")).toBeFocused()
 })

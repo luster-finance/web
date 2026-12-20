@@ -1,0 +1,5 @@
+condition	side	low_load_pairs	failed_trials	incomplete_pairs	load_excluded_pairs	first_p50_p95	body_p50_p95	usable_p50_p95	body_to_hit_p50_p95	send_to_header_p50_p95	documents	min_start_load	max_end_load
+pc-tap	A	32	0	0	0	79.9 / 215.8	79.9 / 215.8	112.9 / 399.5	0.0 / 183.7	37.9 / 161.3	15	5.65	8.33
+pc-tap	B	32	0	0	0	27.7 / 112.7	78.9 / 180.9	78.9 / 180.9	0.0 / 0.0	39.9 / 139.7	21	5.65	8.33
+sp-tap	A	32	0	0	0	110.7 / 137	110.7 / 137	308.1 / 353.7	199.9 / 219.3	38.9 / 84.3	12	5.97	8.33
+sp-tap	B	32	0	0	0	34.5 / 57.5	76.6 / 123.9	76.6 / 123.9	0.0 / 0	29.8 / 64.9	10	5.97	8.33

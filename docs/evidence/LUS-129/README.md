@@ -1,5 +1,7 @@
 # LUS-129 Market カードから商品詳細へ
 
+[最終Web head a6e9ea6の固定版・操作・例外・実測128件](final-a6e9ea6/README.md)
+
 ## Marketの商品を最初のフレームから操作できる版
 
 [固定プレビューの初回・再訪、独立再測定、実クリック、PC/SP画像と録画](live-fd29a75/README.md)

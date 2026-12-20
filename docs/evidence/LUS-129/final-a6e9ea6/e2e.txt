@@ -1,0 +1,4 @@
+BASE_URL=https://9f77fe70-luster-web-pr-preview.yamadaasuma.workers.dev
+BASE_URL="$base" bun run playwright test navigation.spec.ts coin-activity.spec.ts page-module.spec.ts route-motion.spec.ts routes.spec.ts -g 'early native Market card press|after leaving while its module|a confirmed Market|Grail card|a failed document fallback|whole Market card|the visible Market coin|pages answer from memory|a missing page warms|back within the same document|leaving coin and Profile|a page visited before fades again|after Forward, a warmed menu|after coin Back|the site is Gacha|photo placeholder' --timeout 35000 --workers=2 --output=shots/LUS-129/accepted-a6e9ea6/e2e-results --reporter=line
+3 skipped
+41 passed

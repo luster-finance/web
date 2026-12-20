@@ -1,0 +1,4 @@
+JST	stage	observation	evidence
+2026-12-20T17:46:26.827 JST	pin	Web SHA matches immutable Worker metadata	README.md
+2026-12-20T17:47:37.140 JST rc=0	regression	50 passed; separate navigation suite 41 passed, 3 skipped; WebKit exceptions listed separately	pages.tsv
+2026-12-20T17:48:38.494 JST rc=0	timing	32 fresh AB/BA pairs per width, 128 successful guest trials	independent-samples.tsv

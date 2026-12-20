@@ -1,0 +1,563 @@
+condition	block	order	position	version	path	doc	RSC	initiator	request_start_ms	send_end_ms	headers_ms	response_end_ms	send_to_header_ms	status	colo	edge	browser_cache	encoded_bytes	failed
+pc-tap	0	AB	0	A	/market	True	False	other	-314.97	-269.11	-168.86	-167.07	100.25	200	NRT		False	15234	False
+pc-tap	0	AB	0	A	/coins/51	False	True	script	2.56	2.83	38.39	39.81	35.56	200	NRT		False	4717	False
+pc-tap	0	AB	0	A	/	False	True	script	47.76								False		False
+pc-tap	0	AB	0	A	/profile	False	True	script	47.83								False		False
+pc-tap	0	AB	1	B	/market	True	False	other	-289.66	-256.48	-147.59	-145.95	108.89	200	NRT		False	16138	False
+pc-tap	0	AB	1	B	/coins/51	True	False	parser	2.21	2.55	62.11	62.3	59.56	200	NRT		False	9629	False
+sp-tap	0	AB	0	A	/market	True	False	other	-303.03	-274.19	-142.73	-141.17	131.46	200	NRT		False	15178	False
+sp-tap	0	AB	0	A	/coins/51	False	True	script	19.58	19.95	45.81	45.95	25.87	200	NRT		False	4734	False
+sp-tap	0	AB	0	A	/	False	True	script	55.69	56.06	259.34	261.58	203.28	200	NRT		False	11592	False
+sp-tap	0	AB	0	A	/profile	False	True	script	55.76	56.08	81.39	82.92	25.31	200	NRT		False	6700	False
+sp-tap	0	AB	0	A	/api/v3/assets/51	False	False	script	116.74	117.03	140.13	140.29	23.11	200	NRT		False	1065	False
+sp-tap	0	AB	1	B	/market	True	False	other	-220.59	-185.86	-126.64	-126.22	59.22	200	NRT		False	16222	False
+sp-tap	0	AB	1	B	/coins/51	True	False	other	32.35	32.73	97.6	99.22	64.87	200	NRT		False	9615	False
+sp-tap	0	AB	1	B	/api/v3/assets/51	False	False	script	181.77	182.05	207.16	207.27	25.11	200	NRT		False	1072	False
+sp-tap	0	AB	1	B	/	False	True	script	193.87								False		False
+sp-tap	0	AB	1	B	/market	False	True	script	193.94								False		False
+sp-tap	0	AB	1	B	/profile	False	True	script	194.06								False		False
+sp-tap	1	BA	0	B	/market	True	False	other	-227.63	-201.34	-122.73	-122.29	78.61	200	NRT		False	16197	False
+sp-tap	1	BA	0	B	/coins/51	False	True	script	31.1	31.38	54.03	55.62	22.64	200	NRT		False	5016	False
+sp-tap	1	BA	0	B	/	False	True	script	53.35								False		False
+sp-tap	1	BA	0	B	/profile	False	True	script	53.42								False		False
+sp-tap	1	BA	1	A	/market	True	False	other	-244.33	-211.29	-144.31	-143.91	66.98	200	NRT		False	15225	False
+sp-tap	1	BA	1	A	/coins/51	False	True	script	16.07	16.39	44.55	46.15	28.16	200	NRT		False	4723	False
+sp-tap	1	BA	1	A	/	False	True	script	33.94	34.36	64.91	66.51	30.55	200	NRT		False	11489	False
+sp-tap	1	BA	1	A	/profile	False	True	script	34.0	34.38	151.61	153.11	117.23	200	NRT		False	6637	False
+sp-tap	1	BA	1	A	/api/v3/assets/51	False	False	script	117.45	117.76	133.78	133.92	16.02	200	NRT		False	1065	False
+pc-tap	1	BA	0	B	/market	True	False	other	-263.71	-237.8	-139.12	-138.57	98.67	200	NRT		False	16181	False
+pc-tap	1	BA	0	B	/coins/51	True	False	other	2.98	3.35	73.78	74.12	70.44	200	NRT		False	9595	False
+pc-tap	1	BA	0	B	/	False	True	script	84.21								False		False
+pc-tap	1	BA	0	B	/profile	False	True	script	84.29								False		False
+pc-tap	1	BA	1	A	/market	True	False	other	-207.81	-180.2	-117.76	-116.16	62.44	200	NRT		False	15238	False
+pc-tap	1	BA	1	A	/coins/51	True	False	other	12.73	13.07	144.46	146.03	131.39	200	NRT		False	9116	False
+pc-tap	1	BA	1	A	/	False	True	script	43.28								False		False
+pc-tap	1	BA	1	A	/profile	False	True	script	43.39	43.71	80.86	82.46	37.15	200	NRT		False	6634	False
+pc-tap	1	BA	1	A	/api/v3/assets/51	False	False	script	225.36	225.59	250.64	250.77	25.04	200	NRT		False	1066	False
+pc-tap	1	BA	1	A	/	False	True	script	237.6								False		False
+pc-tap	1	BA	1	A	/market	False	True	script	237.67								False		False
+pc-tap	1	BA	1	A	/profile	False	True	script	237.72	238.05	270.38	270.56	32.33	200	NRT		False	6638	False
+pc-tap	2	AB	0	A	/market	True	False	other	-298.7	-262.29	-157.24	-155.5	105.05	200	NRT		False	15162	False
+pc-tap	2	AB	0	A	/	False	True	script	0.95	1.34	43.2	44.89	41.85	200	NRT		False	11654	False
+pc-tap	2	AB	0	A	/profile	False	True	script	1.03	1.38	30.93	32.46	29.56	200	NRT		False	6642	False
+pc-tap	2	AB	0	A	/coins/51	False	True	script	3.53	3.77	119.43	121.23	115.66	200	NRT		False	4732	False
+pc-tap	2	AB	1	B	/market	True	False	other	-187.45	-162.97	-98.72	-97.11	64.25	200	NRT		False	16171	False
+pc-tap	2	AB	1	B	/coins/51	True	False	parser	3.05	3.36	204.05	205.64	200.69	200	NRT		False	9598	False
+pc-tap	2	AB	1	B	/	False	True	script	99.06								False		False
+pc-tap	2	AB	1	B	/profile	False	True	script	99.14	99.47	125.81	127.36	26.34	200	NRT		False	6899	False
+sp-tap	2	AB	0	A	/market	True	False	other	-205.45	-178.75	-97.93	-97.65	80.83	200	NRT		False	15186	False
+sp-tap	2	AB	0	A	/coins/51	False	True	script	19.18	19.51	58.44	59.84	38.93	200	NRT		False	4784	False
+sp-tap	2	AB	0	A	/	False	True	script	54.64	55.07	127.61	129.41	72.53	200	NRT		False	11540	False
+sp-tap	2	AB	0	A	/profile	False	True	script	54.71	55.09	97.48	97.64	42.39	200	NRT		False	6702	False
+sp-tap	2	AB	0	A	/api/v3/assets/51	False	False	script	98.29	98.56	117.72	117.86	19.16	200	NRT		False	1069	False
+sp-tap	2	AB	1	B	/market	True	False	other	-277.55	-247.51	-129.89	-126.59	117.62	200	NRT		False	16140	False
+sp-tap	2	AB	1	B	/coins/51	False	True	script	19.48	19.74	52.37	52.53	32.64	200	NRT		False	5010	False
+sp-tap	2	AB	1	B	/	False	True	script	49.81								False		False
+sp-tap	2	AB	1	B	/profile	False	True	script	49.88								False		False
+sp-tap	3	BA	0	B	/market	True	False	other	-250.07	-224.02	-123.49	-123.07	100.53	200	NRT		False	16220	False
+sp-tap	3	BA	0	B	/coins/51	False	True	script	28.12	28.47	58.81	58.96	30.34	200	NRT		False	5007	False
+sp-tap	3	BA	0	B	/	False	True	script	72.79								False		False
+sp-tap	3	BA	0	B	/profile	False	True	script	72.85								False		False
+sp-tap	3	BA	1	A	/market	True	False	other	-205.11	-167.66	-105.42	-103.94	62.24	200	NRT		False	15148	False
+sp-tap	3	BA	1	A	/coins/51	True	False	parser	37.61	37.95	72.47	72.68	34.52	200	NRT		False	9124	False
+sp-tap	3	BA	1	A	/api/v3/assets/51	False	False	script	153.82	154.09	173.81	173.96	19.73	200	NRT		False	1067	False
+sp-tap	3	BA	1	A	/	False	True	script	162.14	162.5	285.94	287.9	123.44	200	NRT		False	11527	False
+sp-tap	3	BA	1	A	/market	False	True	script	162.21								False		False
+sp-tap	3	BA	1	A	/profile	False	True	script	162.26	162.62	187.66	189.32	25.04	200	NRT		False	6643	False
+pc-tap	3	BA	0	B	/market	True	False	other	-221.92	-193.84	-131.23	-130.77	62.62	200	NRT		False	16195	False
+pc-tap	3	BA	0	B	/coins/51	True	False	parser	2.46	2.75	142.45	142.67	139.69	200	NRT		False	9609	False
+pc-tap	3	BA	0	B	/	False	True	script	111.04								False		False
+pc-tap	3	BA	0	B	/profile	False	True	script	111.11	111.47	143.44		31.97	200	NRT		False		False
+pc-tap	3	BA	1	A	/market	True	False	other	-285.55	-256.42	-158.78	-157.19	97.64	200	NRT		False	15187	False
+pc-tap	3	BA	1	A	/coins/51	False	True	script	2.71	3.03	50.8	51.97	47.76	200	NRT		False	4790	False
+pc-tap	4	AB	0	A	/market	True	False	other	-215.29	-186.57	-119.22	-117.57	67.34	200	NRT		False	15200	False
+pc-tap	4	AB	0	A	/coins/51	False	True	script	2.48	2.81	27.95	28.09	25.14	200	NRT		False	4733	False
+pc-tap	4	AB	1	B	/market	True	False	other	-264.16	-234.3	-137.74	-136.19	96.56	200	NRT		False	16174	False
+pc-tap	4	AB	1	B	/coins/51	False	True	script	5.15	5.4	34.21	34.3	28.81	200	NRT		False	5022	False
+sp-tap	4	AB	0	A	/market	True	False	other	-207.36	-178.38	-98.47	-96.86	79.92	200	NRT		False	15185	False
+sp-tap	4	AB	0	A	/coins/51	True	False	other	25.15	25.52	101.24	102.89	75.72	200	NRT		False	9103	False
+sp-tap	4	AB	0	A	/	False	True	script	70.93	71.35	108.82		37.48	200	NRT		False		False
+sp-tap	4	AB	0	A	/profile	False	True	script	71.02								False		False
+sp-tap	4	AB	0	A	/api/v3/assets/51	False	False	script	161.37	161.62	201.06	201.17	39.44	200	NRT		False	1063	False
+sp-tap	4	AB	0	A	/	False	True	script	175.21	175.54	222.72	226.09	47.17	200	NRT		False	11651	False
+sp-tap	4	AB	0	A	/market	False	True	script	175.28	175.56	233.64	233.84	58.07	200	NRT		False	11420	False
+sp-tap	4	AB	0	A	/profile	False	True	script	175.33	175.64	233.5	233.75	57.86	200	NRT		False	6632	False
+sp-tap	4	AB	1	B	/market	True	False	other	-203.33	-162.83	-90.19	-88.06	72.63	200	NRT		False	16172	False
+sp-tap	4	AB	1	B	/coins/51	True	False	parser	29.08	29.49	62.92	63.13	33.43	200	NRT		False	9622	False
+sp-tap	4	AB	1	B	/api/v3/assets/51	False	False	script	162.19	162.43	185.35	185.51	22.92	200	NRT		False	1072	False
+sp-tap	4	AB	1	B	/	False	True	script	176.31								False		False
+sp-tap	4	AB	1	B	/market	False	True	script	176.39	176.71	207.74	209.61	31.02	200	NRT		False	12309	False
+sp-tap	4	AB	1	B	/profile	False	True	script	176.45								False		False
+sp-tap	5	BA	0	B	/market	True	False	other	-256.2	-224.45	-122.25	-120.45	102.2	200	NRT		False	16132	False
+sp-tap	5	BA	0	B	/coins/51	False	True	script	23.58	23.97	53.73	53.87	29.76	200	NRT		False	5021	False
+sp-tap	5	BA	0	B	/	False	True	script	50.52								False		False
+sp-tap	5	BA	0	B	/profile	False	True	script	50.59								False		False
+sp-tap	5	BA	1	A	/market	True	False	other	-239.03	-188.08	-131.1	-129.43	56.98	200	NRT		False	15233	False
+sp-tap	5	BA	1	A	/coins/51	False	True	script	14.87	15.18	49.54	51.32	34.37	200	NRT		False	4736	False
+sp-tap	5	BA	1	A	/	False	True	script	44.94	45.3	170.63	172.72	125.32	200	NRT		False	11541	False
+sp-tap	5	BA	1	A	/profile	False	True	script	45.02	45.32	80.1	81.77	34.77	200	NRT		False	6582	False
+sp-tap	5	BA	1	A	/api/v3/assets/51	False	False	script	111.62	111.91	132.01	132.13	20.1	200	NRT		False	1067	False
+pc-tap	5	BA	0	B	/market	True	False	other	-267.56	-237.18	-172.18	-170.33	65.01	200	NRT		False	16246	False
+pc-tap	5	BA	0	B	/coins/51	False	True	script	3.06	3.34	31.42	32.74	28.08	200	NRT		False	4997	False
+pc-tap	5	BA	1	A	/market	True	False	other	-266.78	-235.57	-130.07	-129.52	105.51	200	NRT		False	15231	False
+pc-tap	5	BA	1	A	/coins/51	True	False	parser	1.7	2.09	176.88	178.55	174.79	200	NRT		False	9105	False
+pc-tap	5	BA	1	A	/	False	True	script	100.39	100.76	166.64	168.35	65.88	200	NRT		False	11537	False
+pc-tap	5	BA	1	A	/profile	False	True	script	100.52	100.86	138.26	139.95	37.39	200	NRT		False	6638	False
+pc-tap	5	BA	1	A	/api/v3/assets/51	False	False	script	265.66	265.94	294.25	294.38	28.31	200	NRT		False	1071	False
+pc-tap	5	BA	1	A	/	False	True	script	272.73	273.19	362.09	363.72	88.91	200	NRT		False	11633	False
+pc-tap	5	BA	1	A	/market	False	True	script	272.8								False		False
+pc-tap	5	BA	1	A	/profile	False	True	script	272.86	273.31	327.81	327.98	54.5	200	NRT		False	6641	False
+pc-tap	6	AB	0	A	/market	True	False	other	-231.94	-205.1	-142.72	-142.33	62.38	200	NRT		False	15192	False
+pc-tap	6	AB	0	A	/coins/51	False	True	script	2.51	2.8	29.72	31.08	26.92	200	NRT		False	4771	False
+pc-tap	6	AB	1	B	/market	True	False	other	-252.78	-227.4	-135.68	-133.92	91.72	200	NRT		False	16166	False
+pc-tap	6	AB	1	B	/coins/51	False	True	script	2.97	3.32	36.78	38.35	33.45	200	NRT		False	5023	False
+sp-tap	6	AB	0	A	/market	True	False	other	-293.27	-260.37	-119.04	-117.6	141.32	200	NRT		False	15202	False
+sp-tap	6	AB	0	A	/coins/51	False	True	script	21.07	21.36	53.87	53.97	32.51	200	NRT		False	4727	False
+sp-tap	6	AB	0	A	/	False	True	script	65.12	65.46	222.37	223.61	156.91	200	NRT		False	11537	False
+sp-tap	6	AB	0	A	/profile	False	True	script	65.19	65.48	88.5	90.51	23.01	200	NRT		False	6704	False
+sp-tap	6	AB	0	A	/api/v3/assets/51	False	False	script	123.77	124.05	179.25	179.41	55.2	200	NRT		False	1069	False
+sp-tap	6	AB	1	B	/market	True	False	other	-218.44	-182.19	-114.37	-113.95	67.82	200	NRT		False	16168	False
+sp-tap	6	AB	1	B	/coins/51	False	True	script	26.28	26.55	78.2	81.3	51.64	200	NRT		False	5055	False
+sp-tap	7	BA	0	B	/market	True	False	other	-262.58	-233.22	-152.79	-151.02	80.44	200	NRT		False	16177	False
+sp-tap	7	BA	0	B	/coins/51	False	True	script	29.49	29.75	58.53	58.7	28.78	200	NRT		False	5007	False
+sp-tap	7	BA	1	A	/market	True	False	other	-277.45	-248.6	-123.99	-122.3	124.6	200	NRT		False	15198	False
+sp-tap	7	BA	1	A	/coins/51	True	False	parser	28.93	29.24	85.92	87.78	56.67	200	NRT		False	9124	False
+sp-tap	7	BA	1	A	/	False	True	script	108.09								False		False
+sp-tap	7	BA	1	A	/profile	False	True	script	108.17								False		False
+sp-tap	7	BA	1	A	/api/v3/assets/51	False	False	script	171.46	171.7	197.64	197.8	25.94	200	NRT		False	1063	False
+sp-tap	7	BA	1	A	/	False	True	script	176.28	176.6	238.3	238.48	61.7	200	NRT		False	11472	False
+sp-tap	7	BA	1	A	/market	False	True	script	176.35								False		False
+sp-tap	7	BA	1	A	/profile	False	True	script	176.41	176.71	232.32	232.5	55.61	200	NRT		False	6632	False
+pc-tap	7	BA	0	B	/market	True	False	other	-281.03	-253.47	-145.89	-145.33	107.59	200	NRT		False	16203	False
+pc-tap	7	BA	0	B	/coins/51	False	True	script	4.54	4.8	30.37	32.21	25.57	200	NRT		False	5029	False
+pc-tap	7	BA	1	A	/market	True	False	other	-200.13	-169.72	-108.82	-108.53	60.91	200	NRT		False	15250	False
+pc-tap	7	BA	1	A	/coins/51	True	False	parser	1.63	1.95	65.01	66.74	63.06	200	NRT		False	9139	False
+pc-tap	7	BA	1	A	/api/v3/assets/51	False	False	script	180.63	180.98	205.85	206.0	24.86	200	NRT		False	1066	False
+pc-tap	7	BA	1	A	/	False	True	script	186.12	186.55	222.97	224.8	36.41	200	NRT		False	11535	False
+pc-tap	7	BA	1	A	/market	False	True	script	186.19								False		False
+pc-tap	7	BA	1	A	/profile	False	True	script	186.31	186.67	230.69	232.22	44.02	200	NRT		False	6638	False
+pc-tap	8	AB	0	A	/market	True	False	other	-414.61	-386.67	-182.95	-182.47	203.72	200	NRT		False	15239	False
+pc-tap	8	AB	0	A	/	False	True	script	-0.8	-0.4	40.65	44.73	41.05	200	NRT		False	11522	False
+pc-tap	8	AB	0	A	/profile	False	True	script	-0.73								False		False
+pc-tap	8	AB	0	A	/coins/51	False	True	script	2.46	2.74	33.85	34.84	31.11	200	NRT		False	4730	False
+pc-tap	8	AB	1	B	/market	True	False	other	-210.59	-182.52	-94.73	-92.92	87.79	200	NRT		False	16153	False
+pc-tap	8	AB	1	B	/coins/51	True	False	parser	2.35	2.77	54.33	54.5	51.56	200	NRT		False	9586	False
+sp-tap	8	AB	0	A	/market	True	False	other	-272.69	-242.49	-132.35	-129.98	110.14	200	NRT		False	15232	False
+sp-tap	8	AB	0	A	/coins/51	True	False	parser	22.41	22.78	65.43	66.9	42.65	200	NRT		False	9142	False
+sp-tap	8	AB	0	A	/api/v3/assets/51	False	False	script	127.15	127.4	145.94	146.03	18.54	200	NRT		False	1062	False
+sp-tap	8	AB	0	A	/	False	True	script	144.72	145.08	200.38	201.57	55.3	200	NRT		False	11479	False
+sp-tap	8	AB	0	A	/market	False	True	script	144.8	145.12	210.1	211.94	64.97	200	NRT		False	11356	False
+sp-tap	8	AB	0	A	/profile	False	True	script	144.85	145.2	267.33	267.52	122.14	200	NRT		False	6635	False
+sp-tap	8	AB	1	B	/market	True	False	other	-277.85	-245.81	-114.94	-111.23	130.87	200	NRT		False	16138	False
+sp-tap	8	AB	1	B	/coins/51	False	True	script	35.28	35.51	70.48	71.8	34.97	200	NRT		False	5009	False
+sp-tap	9	BA	0	B	/market	True	False	other	-253.54	-225.89	-107.89	-107.37	117.99	200	NRT		False	16114	False
+sp-tap	9	BA	0	B	/coins/51	True	False	other	39.3	39.69	87.21	88.63	47.52	200	NRT		False	9638	False
+sp-tap	9	BA	0	B	/	False	True	script	72.38								False		False
+sp-tap	9	BA	0	B	/profile	False	True	script	72.45								False		False
+sp-tap	9	BA	0	B	/api/v3/assets/51	False	False	script	154.76	155.04	174.22	174.35	19.19	200	NRT		False	1062	False
+sp-tap	9	BA	0	B	/	False	True	script	164.6	164.93	201.34	201.71	36.41	200	NRT		False	11852	False
+sp-tap	9	BA	0	B	/market	False	True	script	164.67	164.96	201.51	201.79	36.55	200	NRT		False	12307	False
+sp-tap	9	BA	0	B	/profile	False	True	script	164.73	165.04	195.39	195.57	30.35	200	NRT		False	6899	False
+sp-tap	9	BA	1	A	/market	True	False	other	-286.67	-257.92	-137.32	-136.78	120.6	200	NRT		False	15179	False
+sp-tap	9	BA	1	A	/coins/51	False	True	script	9.91	10.19	40.88	41.02	30.69	200	NRT		False	4729	False
+sp-tap	9	BA	1	A	/	False	True	script	40.23	40.66	95.19	95.34	54.53	200	NRT		False	11625	False
+sp-tap	9	BA	1	A	/profile	False	True	script	40.3	40.68	235.49	235.71	194.81	200	NRT		False	6679	False
+sp-tap	9	BA	1	A	/api/v3/assets/51	False	False	script	105.78	106.09	134.97	135.11	28.87	200	NRT		False	1060	False
+pc-tap	9	BA	0	B	/market	True	False	other	-252.68	-222.46	-110.92	-109.12	111.54	200	NRT		False	16163	False
+pc-tap	9	BA	0	B	/coins/51	True	False	parser	2.27	2.61	36.12	37.84	33.51	200	NRT		False	9611	False
+pc-tap	9	BA	1	A	/market	True	False	other	-196.48	-171.27	-107.26	-106.91	64.01	200	NRT		False	15238	False
+pc-tap	9	BA	1	A	/coins/51	True	False	other	13.65	14.0	66.4	67.04	52.4	200	NRT		False	9137	False
+pc-tap	9	BA	1	A	/	False	True	script	58.86								False		False
+pc-tap	9	BA	1	A	/profile	False	True	script	58.94								False		False
+pc-tap	9	BA	1	A	/api/v3/assets/51	False	False	script	154.53	154.84	173.85	173.99	19.02	200	NRT		False	1070	False
+pc-tap	9	BA	1	A	/	False	True	script	166.04								False		False
+pc-tap	9	BA	1	A	/market	False	True	script	166.1	166.43	202.38	204.07	35.95	200	NRT		False	11341	False
+pc-tap	9	BA	1	A	/profile	False	True	script	166.15	166.51	281.0	282.65	114.49	200	NRT		False	6694	False
+pc-tap	10	AB	0	A	/market	True	False	other	-193.68	-167.76	-110.76	-109.14	56.99	200	NRT		False	15171	False
+pc-tap	10	AB	0	A	/coins/51	True	False	other	2.05	2.36	163.71	163.95	161.34	200	NRT		False	9107	False
+pc-tap	10	AB	0	A	/	False	True	script	84.52								False		False
+pc-tap	10	AB	0	A	/profile	False	True	script	84.59	84.94	123.23	123.43	38.29	200	NRT		False	6637	False
+pc-tap	10	AB	0	A	/api/v3/assets/51	False	False	script	271.2	271.47	303.65	303.8	32.18	200	NRT		False	1073	False
+pc-tap	10	AB	0	A	/	False	True	script	283.05	283.36	340.79	341.09	57.43	200	NRT		False	11507	False
+pc-tap	10	AB	0	A	/market	False	True	script	283.12	283.38	369.71	371.32	86.33	200	NRT		False	11396	False
+pc-tap	10	AB	0	A	/profile	False	True	script	283.17	283.46	318.27	340.65	34.81	200	NRT		False	6691	False
+pc-tap	10	AB	1	B	/market	True	False	other	-225.34	-193.97	-110.72	-109.09	83.25	200	NRT		False	16190	False
+pc-tap	10	AB	1	B	/coins/51	True	False	parser	2.46	2.78	42.63	44.31	39.85	200	NRT		False	9591	False
+sp-tap	10	AB	0	A	/market	True	False	other	-183.56	-156.42	-108.07	-107.73	48.34	200	NRT		False	15242	False
+sp-tap	10	AB	0	A	/coins/51	True	False	other	36.18	36.56	98.35	100.2	61.79	200	NRT		False	9102	False
+sp-tap	10	AB	0	A	/	False	True	script	66.49								False		False
+sp-tap	10	AB	0	A	/profile	False	True	script	66.55								False		False
+sp-tap	10	AB	0	A	/api/v3/assets/51	False	False	script	164.38	164.62	185.1	185.24	20.47	200	NRT		False	1063	False
+sp-tap	10	AB	0	A	/	False	True	script	181.68	182.07	256.22	256.41	74.16	200	NRT		False	11588	False
+sp-tap	10	AB	0	A	/market	False	True	script	181.75	182.09	244.28	246.75	62.19	200	NRT		False	11301	False
+sp-tap	10	AB	0	A	/profile	False	True	script	181.8	182.18	223.48	223.64	41.3	200	NRT		False	6693	False
+sp-tap	10	AB	1	B	/market	True	False	other	-167.54	-142.52	-90.26	-89.93	52.26	200	NRT		False	16122	False
+sp-tap	10	AB	1	B	/coins/51	True	False	parser	18.31	18.67	54.12	55.93	35.44	200	NRT		False	9588	False
+sp-tap	10	AB	1	B	/api/v3/assets/51	False	False	script	173.05								False		False
+sp-tap	10	AB	1	B	/	False	True	script	180.84								False		False
+sp-tap	10	AB	1	B	/market	False	True	script	180.92								False		False
+sp-tap	10	AB	1	B	/profile	False	True	script	180.98								False		False
+sp-tap	11	BA	0	B	/market	True	False	other	-248.99	-204.41	-144.81	-142.36	59.6	200	NRT		False	16150	False
+sp-tap	11	BA	0	B	/coins/51	False	True	script	21.88	22.27	54.56	56.33	32.3	200	NRT		False	4933	False
+sp-tap	11	BA	0	B	/	False	True	script	48.49								False		False
+sp-tap	11	BA	0	B	/profile	False	True	script	48.56								False		False
+sp-tap	11	BA	1	A	/market	True	False	other	-230.9	-203.58	-106.87	-106.44	96.71	200	NRT		False	15182	False
+sp-tap	11	BA	1	A	/coins/51	True	False	parser	31.63	32.02	68.39	69.95	36.37	200	NRT		False	9139	False
+sp-tap	11	BA	1	A	/api/v3/assets/51	False	False	script	134.58	134.86	154.01	154.12	19.15	200	NRT		False	1068	False
+sp-tap	11	BA	1	A	/	False	True	script	153.16								False		False
+sp-tap	11	BA	1	A	/market	False	True	script	153.25	153.58	239.99	240.22	86.41	200	NRT		False	11416	False
+sp-tap	11	BA	1	A	/profile	False	True	script	153.31	153.67	246.67	248.38	93.0	200	NRT		False	6636	False
+pc-tap	11	BA	0	B	/market	True	False	other	-279.27	-242.75	-127.61	-126.97	115.14	200	NRT		False	16130	False
+pc-tap	11	BA	0	B	/coins/51	True	False	parser	2.92	3.31	39.06	40.82	35.75	200	NRT		False	9615	False
+pc-tap	11	BA	1	A	/market	True	False	other	-319.76	-290.66	-117.63	-116.57	173.03	200	NRT		False	15168	False
+pc-tap	11	BA	1	A	/coins/51	True	False	parser	1.76	2.13	45.35	45.56	43.22	200	NRT		False	9132	False
+pc-tap	11	BA	1	A	/api/v3/assets/51	False	False	script	151.74	152.01	282.1	282.26	130.09	200	NRT		False	1071	False
+pc-tap	11	BA	1	A	/	False	True	script	159.18								False		False
+pc-tap	11	BA	1	A	/market	False	True	script	159.26	159.68	207.93	208.12	48.25	200	NRT		False	11370	False
+pc-tap	11	BA	1	A	/profile	False	True	script	159.32	159.78	196.6	198.3	36.81	200	NRT		False	6691	False
+pc-tap	12	AB	0	A	/market	True	False	other	-369.52	-303.52	-169.38	-168.37	134.14	200	NRT		False	15165	False
+pc-tap	12	AB	0	A	/coins/51	False	True	script	4.87	5.21	34.03	35.36	28.82	200	NRT		False	4735	False
+pc-tap	12	AB	1	B	/market	True	False	other	-243.15	-214.34	-133.7	-133.37	80.64	200	NRT		False	16216	False
+pc-tap	12	AB	1	B	/coins/51	True	False	other	13.84	14.24	91.28	91.48	77.04	200	NRT		False	9598	False
+pc-tap	12	AB	1	B	/	False	True	script	66.3	66.73	106.75		40.02	200	NRT		False		False
+pc-tap	12	AB	1	B	/profile	False	True	script	66.38	66.76	98.02	99.57	31.26	200	NRT		False	6904	False
+sp-tap	12	AB	0	A	/market	True	False	other	-321.44	-283.07	-148.62	-146.57	134.45	200	NRT		False	15246	False
+sp-tap	12	AB	0	A	/coins/51	False	True	script	20.8	21.07	63.07	64.67	41.99	200	NRT		False	4696	False
+sp-tap	12	AB	0	A	/	False	True	script	48.77	49.19	93.81	95.68	44.62	200	NRT		False	11643	False
+sp-tap	12	AB	0	A	/profile	False	True	script	48.84	49.21	80.68	82.0	31.47	200	NRT		False	6691	False
+sp-tap	12	AB	0	A	/api/v3/assets/51	False	False	script	112.34	112.61	132.14	132.29	19.53	200	NRT		False	1063	False
+sp-tap	12	AB	1	B	/market	True	False	other	-247.18	-208.12	-106.88	-104.83	101.24	200	NRT		False	16186	False
+sp-tap	12	AB	1	B	/coins/51	True	False	parser	23.33	23.65	64.19	64.43	40.54	200	NRT		False	9524	False
+sp-tap	12	AB	1	B	/api/v3/assets/51	False	False	script	147.55	147.82	174.9	175.06	27.08	200	NRT		False	1063	False
+sp-tap	12	AB	1	B	/	False	True	script	161.32								False		False
+sp-tap	12	AB	1	B	/market	False	True	script	161.39								False		False
+sp-tap	12	AB	1	B	/profile	False	True	script	161.45								False		False
+sp-tap	13	BA	0	B	/market	True	False	other	-196.25	-168.85	-106.25	-104.63	62.59	200	NRT		False	16196	False
+sp-tap	13	BA	0	B	/coins/51	True	False	parser	21.15	21.52	66.87	68.49	45.35	200	NRT		False	9612	False
+sp-tap	13	BA	0	B	/api/v3/assets/51	False	False	script	147.61	147.85	169.75	169.88	21.9	200	NRT		False	1064	False
+sp-tap	13	BA	0	B	/	False	True	script	161.99								False		False
+sp-tap	13	BA	0	B	/market	False	True	script	162.07								False		False
+sp-tap	13	BA	0	B	/profile	False	True	script	162.13	162.44	187.28	189.01	24.84	200	NRT		False	6845	False
+sp-tap	13	BA	1	A	/market	True	False	other	-202.1	-175.19	-108.12	-106.33	67.07	200	NRT		False	15226	False
+sp-tap	13	BA	1	A	/coins/51	True	False	parser	21.95	22.31	87.93	88.17	65.62	200	NRT		False	9138	False
+sp-tap	13	BA	1	A	/api/v3/assets/51	False	False	script	168.47	168.75	192.1	192.24	23.35	200	NRT		False	1064	False
+sp-tap	13	BA	1	A	/	False	True	script	185.46								False		False
+sp-tap	13	BA	1	A	/market	False	True	script	185.54								False		False
+sp-tap	13	BA	1	A	/profile	False	True	script	185.61	185.96	223.59	225.47	37.63	200	NRT		False	6585	False
+pc-tap	13	BA	0	B	/market	True	False	other	-232.48	-208.63	-130.14	-128.42	78.5	200	NRT		False	16158	False
+pc-tap	13	BA	0	B	/coins/51	True	False	parser	2.42	2.77	133.3	133.54	130.53	200	NRT		False	9601	False
+pc-tap	13	BA	0	B	/	False	True	script	123.57								False		False
+pc-tap	13	BA	0	B	/profile	False	True	script	123.65								False		False
+pc-tap	13	BA	1	A	/market	True	False	other	-260.59	-229.89	-143.26	-141.46	86.64	200	NRT		False	15177	False
+pc-tap	13	BA	1	A	/coins/51	False	True	script	2.65	3.0	40.94	42.51	37.94	200	NRT		False	4738	False
+pc-tap	14	AB	0	A	/market	True	False	other	-270.03	-241.62	-140.97	-139.26	100.65	200	NRT		False	15196	False
+pc-tap	14	AB	0	A	/coins/51	False	True	script	4.22	4.47	32.84	32.97	28.37	200	NRT		False	4746	False
+pc-tap	14	AB	1	B	/market	True	False	other	-262.45	-233.8	-108.43	-107.89	125.37	200	NRT		False	16133	False
+pc-tap	14	AB	1	B	/coins/51	True	False	parser	2.68	3.01	60.93	61.08	57.93	200	NRT		False	9523	False
+sp-tap	14	AB	0	A	/market	True	False	other	-244.07	-217.79	-111.83	-110.21	105.97	200	NRT		False	15182	False
+sp-tap	14	AB	0	A	/coins/51	True	False	parser	12.33	12.67	74.33	76.49	61.66	200	NRT		False	9102	False
+sp-tap	14	AB	0	A	/api/v3/assets/51	False	False	script	156.48	156.74	219.83	219.97	63.1	200	NRT		False	1062	False
+sp-tap	14	AB	0	A	/	False	True	script	162.02	162.43	202.28	204.17	39.85	200	NRT		False	11534	False
+sp-tap	14	AB	0	A	/market	False	True	script	162.09								False		False
+sp-tap	14	AB	0	A	/profile	False	True	script	162.15	162.55	194.57	196.27	32.02	200	NRT		False	6645	False
+sp-tap	14	AB	1	B	/market	True	False	other	-278.99	-249.79	-112.72	-110.84	137.07	200	NRT		False	16170	False
+sp-tap	14	AB	1	B	/coins/51	False	True	script	32.89	33.22	61.51	61.59	28.29	200	NRT		False	5011	False
+sp-tap	15	BA	0	B	/market	True	False	other	-244.44	-205.6	-130.79	-130.41	74.82	200	NRT		False	16117	False
+sp-tap	15	BA	0	B	/coins/51	False	True	script	15.77	16.12	45.62	47.27	29.5	200	NRT		False	5063	False
+sp-tap	15	BA	0	B	/	False	True	script	46.07								False		False
+sp-tap	15	BA	0	B	/profile	False	True	script	46.14								False		False
+sp-tap	15	BA	1	A	/market	True	False	other	-261.08	-233.31	-123.66	-121.97	109.65	200	NRT		False	15165	False
+sp-tap	15	BA	1	A	/	False	True	script	30.67	31.06	69.46	71.29	38.41	200	NRT		False	11534	False
+sp-tap	15	BA	1	A	/profile	False	True	script	30.74	31.07	61.28	61.45	30.21	200	NRT		False	6639	False
+sp-tap	15	BA	1	A	/coins/51	False	True	script	35.48	35.8	64.53	64.66	28.73	200	NRT		False	4725	False
+sp-tap	15	BA	1	A	/api/v3/assets/51	False	False	script	136.84	137.21	156.34	156.48	19.14	200	NRT		False	1067	False
+pc-tap	15	BA	0	B	/market	True	False	other	-256.52	-223.3	-125.69	-124.43	97.61	200	NRT		False	16184	False
+pc-tap	15	BA	0	B	/coins/51	True	False	other	13.99	14.36	44.58	46.15	30.21	200	NRT		False	9577	False
+pc-tap	15	BA	1	A	/market	True	False	other	-230.93	-201.91	-119.99	-118.21	81.92	200	NRT		False	15197	False
+pc-tap	15	BA	1	A	/coins/51	True	False	other	2.41	2.79	150.89	152.64	148.1	200	NRT		False	9115	False
+pc-tap	15	BA	1	A	/	False	True	script	93.22								False		False
+pc-tap	15	BA	1	A	/profile	False	True	script	93.29	93.63	128.45	128.61	34.81	200	NRT		False	6639	False
+pc-tap	15	BA	1	A	/api/v3/assets/51	False	False	script	222.99	223.28	241.47	241.59	18.19	200	NRT		False	1076	False
+pc-tap	15	BA	1	A	/	False	True	script	244.69								False		False
+pc-tap	15	BA	1	A	/market	False	True	script	244.76	245.04	280.96	282.31	35.92	200	NRT		False	11415	False
+pc-tap	15	BA	1	A	/profile	False	True	script	244.83	245.13	273.35	274.75	28.22	200	NRT		False	6639	False
+pc-tap	16	AB	0	A	/market	True	False	other	-223.36	-192.88	-115.44	-114.97	77.44	200	NRT		False	15226	False
+pc-tap	16	AB	0	A	/coins/51	True	False	other	12.92	13.31	73.39	74.21	60.09	200	NRT		False	9098	False
+pc-tap	16	AB	0	A	/api/v3/assets/51	False	False	script	155.25	155.55	176.37	176.49	20.82	200	NRT		False	1059	False
+pc-tap	16	AB	0	A	/	False	True	script	164.86	165.26	293.17		127.92	200	NRT		False		False
+pc-tap	16	AB	0	A	/market	False	True	script	164.94	165.28	250.76	252.63	85.48	200	NRT		False	11408	False
+pc-tap	16	AB	0	A	/profile	False	True	script	164.99								False		False
+pc-tap	16	AB	1	B	/market	True	False	other	-276.5	-240.77	-145.85	-144.07	94.91	200	NRT		False	16217	False
+pc-tap	16	AB	1	B	/coins/51	True	False	parser	2.3	2.65	42.75	43.19	40.1	200	NRT		False	9629	False
+sp-tap	16	AB	0	A	/market	True	False	other	-295.71	-267.94	-151.35	-149.66	116.59	200	NRT		False	15133	False
+sp-tap	16	AB	0	A	/coins/51	False	True	script	11.16	11.49	50.85	51.0	39.36	200	NRT		False	4732	False
+sp-tap	16	AB	0	A	/	False	True	script	91.7	92.13	304.39	306.7	212.27	200	NRT		False	11645	False
+sp-tap	16	AB	0	A	/profile	False	True	script	91.79	92.15	135.3	136.9	43.15	200	NRT		False	6641	False
+sp-tap	16	AB	0	A	/api/v3/assets/51	False	False	script	127.27	127.7	152.78	152.95	25.08	200	NRT		False	1067	False
+sp-tap	16	AB	1	B	/market	True	False	other	-363.86	-336.24	-153.33	-150.49	182.91	200	NRT		False	16134	False
+sp-tap	16	AB	1	B	/coins/51	False	True	script	18.17	18.49	44.74	46.26	26.24	200	NRT		False	5010	False
+sp-tap	16	AB	1	B	/	False	True	script	55.87								False		False
+sp-tap	16	AB	1	B	/profile	False	True	script	55.93								False		False
+sp-tap	17	BA	0	B	/market	True	False	other	-253.6	-215.81	-109.47	-107.62	106.34	200	NRT		False	16133	False
+sp-tap	17	BA	0	B	/coins/51	True	False	parser	18.87	19.24	70.43	70.74	51.18	200	NRT		False	9615	False
+sp-tap	17	BA	0	B	/api/v3/assets/51	False	False	script	179.63								False		False
+sp-tap	17	BA	0	B	/	False	True	script	190.71								False		False
+sp-tap	17	BA	0	B	/market	False	True	script	190.79								False		False
+sp-tap	17	BA	0	B	/profile	False	True	script	190.98								False		False
+sp-tap	17	BA	1	A	/market	True	False	other	-391.54	-347.42	-198.74	-194.9	148.68	200	NRT		False	15177	False
+sp-tap	17	BA	1	A	/coins/51	False	True	script	20.28	20.57	44.83	46.54	24.26	200	NRT		False	4726	False
+sp-tap	17	BA	1	A	/	False	True	script	46.84	47.21	176.3	176.52	129.09	200	NRT		False	11482	False
+sp-tap	17	BA	1	A	/profile	False	True	script	46.91	47.24	77.05	77.19	29.82	200	NRT		False	6691	False
+sp-tap	17	BA	1	A	/api/v3/assets/51	False	False	script	119.35	119.61	142.73	142.89	23.11	200	NRT		False	1066	False
+pc-tap	17	BA	0	B	/market	True	False	other	-224.83	-183.08	-122.26	-121.83	60.82	200	NRT		False	16164	False
+pc-tap	17	BA	0	B	/coins/51	True	False	parser	3.0	3.38	103.28	104.79	99.9	200	NRT		False	9604	False
+pc-tap	17	BA	0	B	/	False	True	script	75.59								False		False
+pc-tap	17	BA	0	B	/profile	False	True	script	75.66								False		False
+pc-tap	17	BA	0	B	/coins/51	False	True	script	86.2								False		False
+pc-tap	17	BA	0	B	/coins/52	False	True	script	86.28								False		False
+pc-tap	17	BA	1	A	/market	True	False	other	-250.23	-219.55	-125.66	-124.19	93.89	200	NRT		False	15189	False
+pc-tap	17	BA	1	A	/coins/51	False	True	script	4.14	4.39	39.92	41.68	35.53	200	NRT		False	4730	False
+pc-tap	18	AB	0	A	/market	True	False	other	-357.18	-283.03	-168.88	-166.8	114.15	200	NRT		False	15092	False
+pc-tap	18	AB	0	A	/coins/51	False	True	script	2.28	2.54	40.38	41.68	37.85	200	NRT		False	4780	False
+pc-tap	18	AB	1	B	/market	True	False	other	-287.04	-255.3	-136.6	-134.43	118.7	200	NRT		False	16171	False
+pc-tap	18	AB	1	B	/coins/51	True	False	parser	2.82	3.14	36.6	38.33	33.46	200	NRT		False	9624	False
+sp-tap	18	AB	0	A	/market	True	False	other	-313.87	-284.18	-142.65	-140.92	141.53	200	NRT		False	15196	False
+sp-tap	18	AB	0	A	/coins/51	False	True	script	24.73	24.99	75.4	75.57	50.41	200	NRT		False	4742	False
+sp-tap	18	AB	0	A	/	False	True	script	54.8	55.21	117.64	119.5	62.43	200	NRT		False	11575	False
+sp-tap	18	AB	0	A	/profile	False	True	script	54.86	55.23	101.5	102.98	46.27	200	NRT		False	6616	False
+sp-tap	18	AB	0	A	/api/v3/assets/51	False	False	script	136.78	137.02	157.9	158.12	20.88	200	NRT		False	1062	False
+sp-tap	18	AB	1	B	/market	True	False	other	-272.52	-235.93	-118.74	-114.32	117.19	200	NRT		False	16216	False
+sp-tap	18	AB	1	B	/coins/51	False	True	script	43.21	43.55	72.9	74.35	29.35	200	NRT		False	5008	False
+sp-tap	19	BA	0	B	/market	True	False	other	-283.38	-252.65	-178.71	-176.85	73.94	200	NRT		False	16148	False
+sp-tap	19	BA	0	B	/	False	True	script	-15.08	-14.66	24.82	35.03	39.48	200	NRT		False	11816	False
+sp-tap	19	BA	0	B	/profile	False	True	script	-15.0								False		False
+sp-tap	19	BA	0	B	/coins/51	False	True	script	-1.01	-0.6	27.65	29.16	28.25	200	NRT		False	7278	False
+sp-tap	19	BA	0	B	/coins/52	False	True	script	-0.93	-0.58	33.5	33.71	34.08	200	NRT		False	7340	False
+sp-tap	19	BA	0	B	/coins/53	False	True	script	29.45								False		False
+sp-tap	19	BA	0	B	/coins/54	False	True	script	37.2								False		False
+sp-tap	19	BA	1	A	/market	True	False	other	-227.24	-200.2	-121.39	-119.59	78.81	200	NRT		False	15186	False
+sp-tap	19	BA	1	A	/	False	True	script	23.79	24.09	60.52	60.7	36.43	200	NRT		False	11517	False
+sp-tap	19	BA	1	A	/profile	False	True	script	23.85	24.12	58.85	60.41	34.73	200	NRT		False	6641	False
+sp-tap	19	BA	1	A	/coins/51	False	True	script	46.73	47.0	80.6	80.77	33.59	200	NRT		False	4735	False
+sp-tap	19	BA	1	A	/api/v3/assets/51	False	False	script	139.68	140.01	158.24	158.38	18.23	200	NRT		False	1060	False
+pc-tap	19	BA	0	B	/market	True	False	other	-298.99	-269.6	-177.61	-175.98	91.99	200	NRT		False	16206	False
+pc-tap	19	BA	0	B	/coins/51	False	True	script	9.29	9.63	45.05	46.06	35.42	200	NRT		False	5008	False
+pc-tap	19	BA	1	A	/market	True	False	other	-209.51	-181.38	-113.37	-112.99	68.0	200	NRT		False	15173	False
+pc-tap	19	BA	1	A	/coins/51	True	False	parser	3.25	3.6	38.98	40.69	35.37	200	NRT		False	9098	False
+pc-tap	19	BA	1	A	/api/v3/assets/51	False	False	script	137.72	137.98	163.52	163.67	25.54	200	NRT		False	1066	False
+pc-tap	19	BA	1	A	/	False	True	script	153.22	153.67	196.64	196.86	42.98	200	NRT		False	11473	False
+pc-tap	19	BA	1	A	/market	False	True	script	153.29								False		False
+pc-tap	19	BA	1	A	/profile	False	True	script	153.35								False		False
+pc-tap	20	AB	0	A	/market	True	False	other	-194.85	-163.27	-106.73	-104.95	56.53	200	NRT		False	15150	False
+pc-tap	20	AB	0	A	/coins/51	True	False	parser	1.52	1.86	58.46	60.12	56.6	200	NRT		False	9137	False
+pc-tap	20	AB	0	A	/api/v3/assets/51	False	False	script	182.37	182.62	199.88	200.0	17.27	200	NRT		False	1059	False
+pc-tap	20	AB	0	A	/	False	True	script	196.28	196.71	243.18	245.1	46.47	200	NRT		False	11503	False
+pc-tap	20	AB	0	A	/market	False	True	script	196.34								False		False
+pc-tap	20	AB	0	A	/profile	False	True	script	196.4								False		False
+pc-tap	20	AB	1	B	/market	True	False	other	-217.37	-188.17	-115.19	-113.66	72.98	200	NRT		False	16140	False
+pc-tap	20	AB	1	B	/coins/51	False	True	script	2.86	3.15	27.1	27.23	23.95	200	NRT		False	5054	False
+sp-tap	20	AB	0	A	/market	True	False	other	-249.64	-224.37	-111.15	-109.44	113.22	200	NRT		False	15150	False
+sp-tap	20	AB	0	A	/coins/51	True	False	parser	12.34	12.69	96.97	97.1	84.28	200	NRT		False	9118	False
+sp-tap	20	AB	0	A	/api/v3/assets/51	False	False	script	169.04	169.32	194.52	194.64	25.2	200	NRT		False	1072	False
+sp-tap	20	AB	0	A	/	False	True	script	183.76	184.11	249.21	251.08	65.1	200	NRT		False	11636	False
+sp-tap	20	AB	0	A	/market	False	True	script	183.83								False		False
+sp-tap	20	AB	0	A	/profile	False	True	script	183.88	184.21	213.17	214.97	28.96	200	NRT		False	6638	False
+sp-tap	20	AB	1	B	/market	True	False	other	-272.79	-246.59	-125.94	-125.3	120.64	200	NRT		False	16145	False
+sp-tap	20	AB	1	B	/coins/51	True	False	parser	20.04	20.44	55.66	55.82	35.22	200	NRT		False	9614	False
+sp-tap	20	AB	1	B	/api/v3/assets/51	False	False	script	131.97	132.27	152.46	152.61	20.18	200	NRT		False	1063	False
+sp-tap	20	AB	1	B	/	False	True	script	137.34								False		False
+sp-tap	20	AB	1	B	/market	False	True	script	137.4	137.69	172.57	174.32	34.88	200	NRT		False	12312	False
+sp-tap	20	AB	1	B	/profile	False	True	script	137.47								False		False
+sp-tap	21	BA	0	B	/market	True	False	other	-215.66	-179.87	-123.47	-121.54	56.4	200	NRT		False	16150	False
+sp-tap	21	BA	0	B	/coins/51	True	False	other	40.39	40.76	99.36	101.12	58.59	200	NRT		False	9620	False
+sp-tap	21	BA	0	B	/	False	True	script	70.24								False		False
+sp-tap	21	BA	0	B	/profile	False	True	script	70.31								False		False
+sp-tap	21	BA	0	B	/api/v3/assets/51	False	False	script	168.03	168.31	189.24	189.4	20.93	200	NRT		False	1063	False
+sp-tap	21	BA	0	B	/	False	True	script	179.23								False		False
+sp-tap	21	BA	0	B	/market	False	True	script	179.31	179.66	213.71	215.58	34.05	200	NRT		False	12365	False
+sp-tap	21	BA	0	B	/profile	False	True	script	179.36								False		False
+sp-tap	21	BA	1	A	/market	True	False	other	-250.07	-216.22	-130.58	-128.96	85.65	200	NRT		False	15178	False
+sp-tap	21	BA	1	A	/coins/51	False	True	script	27.35	27.7	58.01	59.49	30.31	200	NRT		False	4728	False
+sp-tap	21	BA	1	A	/api/v3/assets/51	False	False	script	118.15	118.5	138.57	138.75	20.06	200	NRT		False	1064	False
+sp-tap	21	BA	1	A	/	False	True	script	119.09	119.32	155.46	155.65	36.14	200	NRT		False	11656	False
+sp-tap	21	BA	1	A	/profile	False	True	script	119.16	119.34	147.92	150.9	28.58	200	NRT		False	6633	False
+pc-tap	21	BA	0	B	/market	True	False	other	-287.39	-261.49	-123.96	-121.62	137.53	200	NRT		False	16139	False
+pc-tap	21	BA	0	B	/coins/51	True	False	parser	13.23	13.61	104.82	106.7	91.2	200	NRT		False	9586	False
+pc-tap	21	BA	0	B	/	False	True	script	45.4	45.82	84.11	85.82	38.3	200	NRT		False	11850	False
+pc-tap	21	BA	0	B	/profile	False	True	script	45.48	45.85	98.36	106.78	52.52	200	NRT		False	6938	False
+pc-tap	21	BA	1	A	/market	True	False	other	-307.04	-269.62	-153.07	-152.53	116.54	200	NRT		False	15193	False
+pc-tap	21	BA	1	A	/coins/51	False	True	script	2.62	2.98	33.19	34.82	30.21	200	NRT		False	4730	False
+pc-tap	21	BA	1	A	/	False	True	script	54.67								False		False
+pc-tap	21	BA	1	A	/profile	False	True	script	54.74								False		False
+pc-tap	22	AB	0	A	/market	True	False	other	-238.2	-208.18	-127.63	-125.98	80.56	200	NRT		False	15171	False
+pc-tap	22	AB	0	A	/coins/51	True	False	other	1.97	2.35	56.81	57.04	54.46	200	NRT		False	9122	False
+pc-tap	22	AB	0	A	/api/v3/assets/51	False	False	script	151.65	151.94	171.92	172.09	19.98	200	NRT		False	1060	False
+pc-tap	22	AB	0	A	/	False	True	script	159.25	159.67	220.46	221.84	60.79	200	NRT		False	11573	False
+pc-tap	22	AB	0	A	/market	False	True	script	159.33	159.69	210.25	210.45	50.56	200	NRT		False	11401	False
+pc-tap	22	AB	0	A	/profile	False	True	script	159.39	159.77	225.09	225.19	65.32	200	NRT		False	6684	False
+pc-tap	22	AB	1	B	/market	True	False	other	-359.64	-333.9	-152.69	-152.21	181.21	200	NRT		False	16099	False
+pc-tap	22	AB	1	B	/coins/51	False	True	script	2.8	3.1	40.47	40.59	37.37	200	NRT		False	5001	False
+sp-tap	22	AB	0	A	/market	True	False	other	-286.84	-261.69	-157.26	-156.84	104.42	200	NRT		False	15159	False
+sp-tap	22	AB	0	A	/coins/51	False	True	script	38.69	39.02	64.04	65.59	25.02	200	NRT		False	4737	False
+sp-tap	22	AB	0	A	/	False	True	script	48.02	48.35	197.3	199.06	148.95	200	NRT		False	11533	False
+sp-tap	22	AB	0	A	/profile	False	True	script	48.09	48.37	78.8	78.94	30.42	200	NRT		False	6700	False
+sp-tap	22	AB	0	A	/api/v3/assets/51	False	False	script	118.19	118.56	138.3	138.44	19.74	200	NRT		False	1058	False
+sp-tap	22	AB	1	B	/market	True	False	other	-341.13	-311.69	-132.24	-130.13	179.45	200	NRT		False	16225	False
+sp-tap	22	AB	1	B	/coins/51	False	True	script	20.84	21.09	62.13	62.29	41.04	200	NRT		False	5017	False
+sp-tap	22	AB	1	B	/	False	True	script	52.87								False		False
+sp-tap	22	AB	1	B	/profile	False	True	script	52.94								False		False
+sp-tap	23	BA	0	B	/market	True	False	other	-303.96	-273.26	-202.28	-201.88	70.98	200	NRT		False	16217	False
+sp-tap	23	BA	0	B	/	False	True	script	-14.93	-14.52	34.06	37.05	48.58	200	NRT		False	11838	False
+sp-tap	23	BA	0	B	/profile	False	True	script	-14.85	-14.5	13.56	15.38	28.06	200	NRT		False	6895	False
+sp-tap	23	BA	0	B	/coins/51	False	True	script	2.45	2.78	30.91	31.06	28.13	200	NRT		False	7327	False
+sp-tap	23	BA	0	B	/coins/52	False	True	script	2.51								False		False
+sp-tap	23	BA	0	B	/coins/53	False	True	script	26.55								False		False
+sp-tap	23	BA	0	B	/coins/54	False	True	script	31.34								False		False
+sp-tap	23	BA	1	A	/market	True	False	other	-228.15	-192.01	-109.52	-107.91	82.49	200	NRT		False	15240	False
+sp-tap	23	BA	1	A	/coins/51	True	False	parser	18.33	18.65	96.68	98.23	78.02	200	NRT		False	9107	False
+sp-tap	23	BA	1	A	/	False	True	script	109.64								False		False
+sp-tap	23	BA	1	A	/profile	False	True	script	109.71								False		False
+sp-tap	23	BA	1	A	/api/v3/assets/51	False	False	script	168.35	168.57	197.86	197.99	29.29	200	NRT		False	1068	False
+sp-tap	23	BA	1	A	/	False	True	script	182.73	183.1	225.23	226.92	42.13	200	NRT		False	11471	False
+sp-tap	23	BA	1	A	/market	False	True	script	182.81	183.13	229.25	230.95	46.12	200	NRT		False	11242	False
+sp-tap	23	BA	1	A	/profile	False	True	script	182.86	183.22	213.38	213.51	30.15	200	NRT		False	6645	False
+pc-tap	23	BA	0	B	/market	True	False	other	-228.94	-199.56	-107.32	-106.64	92.24	200	NRT		False	16233	False
+pc-tap	23	BA	0	B	/coins/51	True	False	parser	2.5	2.93	65.59	67.27	62.66	200	NRT		False	9540	False
+pc-tap	23	BA	1	A	/market	True	False	other	-275.53	-248.43	-125.16	-123.46	123.27	200	NRT		False	15159	False
+pc-tap	23	BA	1	A	/coins/51	False	True	script	2.92	3.21	33.14	34.45	29.93	200	NRT		False	4725	False
+pc-tap	24	AB	0	A	/market	True	False	other	-237.56	-213.65	-130.43	-129.99	83.22	200	NRT		False	15164	False
+pc-tap	24	AB	0	A	/coins/51	False	True	script	2.25	2.48	27.7	29.29	25.21	200	NRT		False	4740	False
+pc-tap	24	AB	1	B	/market	True	False	other	-432.2	-407.05	-348.53	-347.0	58.52	200	NRT		False	16196	False
+pc-tap	24	AB	1	B	/coins/51	False	True	script	3.65	3.91	45.5	45.65	41.59	200	NRT		False	5025	False
+pc-tap	24	AB	1	B	/	False	True	script	30.22								False		False
+pc-tap	24	AB	1	B	/profile	False	True	script	30.28								False		False
+sp-tap	24	AB	0	A	/market	True	False	other	-228.41	-196.91	-106.37	-104.65	90.54	200	NRT		False	15236	False
+sp-tap	24	AB	0	A	/coins/51	True	False	parser	24.79	25.14	67.76	67.9	42.61	200	NRT		False	9126	False
+sp-tap	24	AB	0	A	/	False	True	script	68.46								False		False
+sp-tap	24	AB	0	A	/profile	False	True	script	68.53								False		False
+sp-tap	24	AB	0	A	/api/v3/assets/51	False	False	script	136.63	136.9	184.08	184.39	47.19	200	NRT		False	1059	False
+sp-tap	24	AB	0	A	/	False	True	script	144.68	145.04	182.33	183.98	37.3	200	NRT		False	11590	False
+sp-tap	24	AB	0	A	/market	False	True	script	144.74	145.07	183.82	184.33	38.75	200	NRT		False	11385	False
+sp-tap	24	AB	0	A	/profile	False	True	script	144.8	145.18	274.07		128.89	200	NRT		False		False
+sp-tap	24	AB	1	B	/market	True	False	other	-415.05	-369.46	-160.65	-158.8	208.8	200	NRT		False	16125	False
+sp-tap	24	AB	1	B	/coins/51	False	True	script	37.64	37.87	65.93	67.21	28.05	200	NRT		False	5020	False
+sp-tap	24	AB	1	B	/	False	True	script	77.56								False		False
+sp-tap	24	AB	1	B	/profile	False	True	script	77.63								False		False
+sp-tap	25	BA	0	B	/market	True	False	other	-269.6	-239.85	-115.74	-113.95	124.12	200	NRT		False	16135	False
+sp-tap	25	BA	0	B	/coins/51	False	True	script	31.86	32.15	59.06	59.2	26.91	200	NRT		False	5013	False
+sp-tap	25	BA	0	B	/	False	True	script	58.02								False		False
+sp-tap	25	BA	0	B	/profile	False	True	script	58.08								False		False
+sp-tap	25	BA	1	A	/market	True	False	other	-380.48	-341.89	-137.58	-135.91	204.31	200	NRT		False	15158	False
+sp-tap	25	BA	1	A	/coins/51	False	True	script	25.94	26.3	67.42	67.58	41.12	200	NRT		False	4777	False
+sp-tap	25	BA	1	A	/	False	True	script	56.9	57.34	87.14	88.76	29.8	200	NRT		False	11641	False
+sp-tap	25	BA	1	A	/profile	False	True	script	56.97	57.35	176.75	176.92	119.4	200	NRT		False	6637	False
+sp-tap	25	BA	1	A	/api/v3/assets/51	False	False	script	124.84	125.23	147.59	147.73	22.36	200	NRT		False	1067	False
+pc-tap	25	BA	0	B	/market	True	False	other	-252.02	-223.49	-137.73	-136.07	85.76	200	NRT		False	16225	False
+pc-tap	25	BA	0	B	/coins/51	False	True	script	2.83	3.13	44.22	44.37	41.09	200	NRT		False	5006	False
+pc-tap	25	BA	0	B	/	False	True	script	42.56								False		False
+pc-tap	25	BA	0	B	/profile	False	True	script	42.64								False		False
+pc-tap	25	BA	1	A	/market	True	False	other	-264.61	-229.39	-123.27	-121.43	106.12	200	NRT		False	15250	False
+pc-tap	25	BA	1	A	/coins/51	True	False	parser	2.07	2.43	41.36	43.06	38.93	200	NRT		False	9048	False
+pc-tap	25	BA	1	A	/api/v3/assets/51	False	False	script	121.44	121.68	141.71	141.83	20.03	200	NRT		False	1060	False
+pc-tap	25	BA	1	A	/	False	True	script	139.54	139.97	185.77	185.96	45.8	200	NRT		False	11536	False
+pc-tap	25	BA	1	A	/market	False	True	script	139.62	140.0	191.29	193.11	51.3	200	NRT		False	11422	False
+pc-tap	25	BA	1	A	/profile	False	True	script	139.68	140.09	256.22	257.71	116.13	200	NRT		False	6521	False
+pc-tap	26	AB	0	A	/market	True	False	other	-262.6	-235.28	-119.08	-117.35	116.2	200	NRT		False	15174	False
+pc-tap	26	AB	0	A	/coins/51	False	True	script	2.44	2.75	30.14	30.23	27.39	200	NRT		False	4736	False
+pc-tap	26	AB	0	A	/	False	True	script	23.59								False		False
+pc-tap	26	AB	0	A	/profile	False	True	script	23.66								False		False
+pc-tap	26	AB	1	B	/market	True	False	other	-253.86	-225.54	-110.39	-109.01	115.15	200	NRT		False	16191	False
+pc-tap	26	AB	1	B	/coins/51	True	False	parser	2.42	2.77	44.29	46.02	41.52	200	NRT		False	9618	False
+sp-tap	26	AB	0	A	/market	True	False	other	-220.6	-193.71	-122.76	-122.39	70.95	200	NRT		False	15220	False
+sp-tap	26	AB	0	A	/coins/51	True	False	parser	26.59	26.9	85.33	86.77	58.42	200	NRT		False	9038	False
+sp-tap	26	AB	0	A	/api/v3/assets/51	False	False	script	161.77	162.03	196.77	196.91	34.74	200	NRT		False	1060	False
+sp-tap	26	AB	0	A	/	False	True	script	179.99	180.32	230.99	232.74	50.66	200	NRT		False	11494	False
+sp-tap	26	AB	0	A	/market	False	True	script	180.06	180.34	248.63	250.42	68.29	200	NRT		False	11482	False
+sp-tap	26	AB	0	A	/profile	False	True	script	180.12	180.42	213.63	215.63	33.21	200	NRT		False	6649	False
+sp-tap	26	AB	1	B	/market	True	False	other	-250.4	-223.18	-140.45	-139.98	82.73	200	NRT		False	16221	False
+sp-tap	26	AB	1	B	/coins/51	False	True	script	8.2	8.51	38.2	39.66	29.69	200	NRT		False	5011	False
+sp-tap	27	BA	0	B	/market	True	False	other	-292.51	-254.81	-153.53	-151.87	101.28	200	NRT		False	16163	False
+sp-tap	27	BA	0	B	/coins/51	False	True	script	25.97	26.28	49.36	50.81	23.07	200	NRT		False	5030	False
+sp-tap	27	BA	0	B	/	False	True	script	59.96								False		False
+sp-tap	27	BA	0	B	/profile	False	True	script	60.02								False		False
+sp-tap	27	BA	1	A	/market	True	False	other	-230.82	-198.59	-145.47	-143.76	53.12	200	NRT		False	15241	False
+sp-tap	27	BA	1	A	/coins/51	False	True	script	26.25	26.57	53.49	54.67	26.92	200	NRT		False	4782	False
+sp-tap	27	BA	1	A	/	False	True	script	29.51	29.8	231.39	232.95	201.59	200	NRT		False	11582	False
+sp-tap	27	BA	1	A	/profile	False	True	script	29.57	29.82	76.23	76.4	46.41	200	NRT		False	6584	False
+sp-tap	27	BA	1	A	/api/v3/assets/51	False	False	script	112.87	113.22	134.4	134.56	21.18	200	NRT		False	1071	False
+pc-tap	27	BA	0	B	/market	True	False	other	-279.12	-251.17	-132.32	-129.95	118.86	200	NRT		False	16127	False
+pc-tap	27	BA	0	B	/coins/51	True	False	other	13.16	13.55	47.48	49.26	33.93	200	NRT		False	9618	False
+pc-tap	27	BA	0	B	/	False	True	script	55.42								False		False
+pc-tap	27	BA	0	B	/profile	False	True	script	55.49								False		False
+pc-tap	27	BA	1	A	/market	True	False	other	-294.69	-261.95	-130.44	-128.58	131.51	200	NRT		False	15171	False
+pc-tap	27	BA	1	A	/coins/51	False	True	script	2.42	2.71	38.16	38.31	35.44	200	NRT		False	4743	False
+pc-tap	27	BA	1	A	/	False	True	script	36.53								False		False
+pc-tap	27	BA	1	A	/profile	False	True	script	36.63								False		False
+pc-tap	28	AB	0	A	/market	True	False	other	-239.09	-213.03	-133.66	-132.23	79.36	200	NRT		False	15195	False
+pc-tap	28	AB	0	A	/coins/51	True	False	other	2.18	2.51	53.28	54.71	50.77	200	NRT		False	9095	False
+pc-tap	28	AB	0	A	/api/v3/assets/51	False	False	script	145.39	145.6	169.34	169.5	23.74	200	NRT		False	1068	False
+pc-tap	28	AB	0	A	/	False	True	script	156.32								False		False
+pc-tap	28	AB	0	A	/market	False	True	script	156.39	156.78	218.99	220.68	62.21	200	NRT		False	11446	False
+pc-tap	28	AB	0	A	/profile	False	True	script	156.45	156.88	227.84	229.58	70.96	200	NRT		False	6640	False
+pc-tap	28	AB	1	B	/market	True	False	other	-204.17	-174.87	-107.1	-106.64	67.76	200	NRT		False	16221	False
+pc-tap	28	AB	1	B	/coins/51	True	False	parser	2.12	2.44	89.55	91.08	87.11	200	NRT		False	9559	False
+sp-tap	28	AB	0	A	/market	True	False	other	-231.82	-205.31	-130.22	-128.62	75.09	200	NRT		False	15138	False
+sp-tap	28	AB	0	A	/coins/51	False	True	script	17.74	18.02	117.93	119.56	99.91	200	NRT		False	4723	False
+sp-tap	28	AB	0	A	/	False	True	script	48.59	49.02	267.11	267.34	218.1	200	NRT		False	11541	False
+sp-tap	28	AB	0	A	/profile	False	True	script	48.66	49.04	76.93	77.09	27.9	200	NRT		False	6698	False
+sp-tap	28	AB	0	A	/api/v3/assets/51	False	False	script	180.54	180.85	202.52	202.65	21.67	200	NRT		False	1065	False
+sp-tap	28	AB	1	B	/market	True	False	other	-209.39	-183.07	-131.38	-129.74	51.69	200	NRT		False	16143	False
+sp-tap	28	AB	1	B	/coins/51	False	True	script	33.37	33.63	61.49	63.12	27.86	200	NRT		False	5004	False
+sp-tap	28	AB	1	B	/	False	True	script	46.92	47.24	79.14		31.9	200	NRT		False		False
+sp-tap	28	AB	1	B	/profile	False	True	script	46.99	47.26	77.56		30.3	200	NRT		False		False
+sp-tap	29	BA	0	B	/market	True	False	other	-233.23	-207.19	-118.19	-117.74	89.0	200	NRT		False	16175	False
+sp-tap	29	BA	0	B	/coins/51	False	True	script	23.24	23.52	47.74	49.3	24.23	200	NRT		False	5014	False
+sp-tap	29	BA	1	A	/market	True	False	other	-220.02	-194.41	-118.05	-116.38	76.36	200	NRT		False	15189	False
+sp-tap	29	BA	1	A	/coins/51	False	True	script	13.37	13.62	39.45	39.6	25.83	200	NRT		False	4745	False
+sp-tap	29	BA	1	A	/	False	True	script	40.12	40.44	85.65	87.5	45.22	200	NRT		False	11582	False
+sp-tap	29	BA	1	A	/profile	False	True	script	40.19	40.45	152.65	152.81	112.19	200	NRT		False	6640	False
+sp-tap	29	BA	1	A	/api/v3/assets/51	False	False	script	93.13	93.54	115.79	115.92	22.25	200	NRT		False	1058	False
+pc-tap	29	BA	0	B	/market	True	False	other	-316.03	-276.39	-150.95	-148.62	125.44	200	NRT		False	16130	False
+pc-tap	29	BA	0	B	/coins/51	False	True	script	2.99	3.34	34.57	36.44	31.23	200	NRT		False	5016	False
+pc-tap	29	BA	1	A	/market	True	False	other	-334.15	-305.91	-115.95	-113.7	189.96	200	NRT		False	15164	False
+pc-tap	29	BA	1	A	/coins/51	True	False	parser	1.78	2.11	146.75	240.34	144.64	200	NRT		False	9191	False
+pc-tap	29	BA	1	A	/	False	True	script	101.1								False		False
+pc-tap	29	BA	1	A	/profile	False	True	script	101.18	101.59	147.72	149.37	46.13	200	NRT		False	6624	False
+pc-tap	29	BA	1	A	/api/v3/assets/51	False	False	script	292.55	292.86	357.95	358.24	65.09	200	NRT		False	1064	False
+pc-tap	29	BA	1	A	/	False	True	script	306.68	307.13	366.91	367.12	59.78	200	NRT		False	11587	False
+pc-tap	29	BA	1	A	/market	False	True	script	306.76								False		False
+pc-tap	29	BA	1	A	/profile	False	True	script	306.81	307.25	358.1	358.42	50.85	200	NRT		False	6631	False
+pc-tap	30	AB	0	A	/market	True	False	other	-233.9	-206.86	-140.96	-140.48	65.9	200	NRT		False	15209	False
+pc-tap	30	AB	0	A	/coins/51	True	False	parser	1.62	1.97	40.15	40.34	38.18	200	NRT		False	9163	False
+pc-tap	30	AB	0	A	/api/v3/assets/51	False	False	script	123.58	123.81	142.96	143.07	19.15	200	NRT		False	1071	False
+pc-tap	30	AB	0	A	/	False	True	script	135.62								False		False
+pc-tap	30	AB	0	A	/market	False	True	script	135.7	136.02	180.24	180.45	44.22	200	NRT		False	11303	False
+pc-tap	30	AB	0	A	/profile	False	True	script	135.75	136.1	238.41	240.06	102.31	200	NRT		False	6637	False
+pc-tap	30	AB	1	B	/market	True	False	other	-252.66	-224.34	-145.07	-143.69	79.26	200	NRT		False	16166	False
+pc-tap	30	AB	1	B	/coins/51	False	True	script	2.94	3.21	34.57	34.74	31.36	200	NRT		False	5020	False
+sp-tap	30	AB	0	A	/market	True	False	other	-280.86	-243.65	-180.65	-178.63	63.0	200	NRT		False	15179	False
+sp-tap	30	AB	0	A	/coins/51	False	True	script	25.01	25.34	65.93	67.48	40.6	200	NRT		False	4630	False
+sp-tap	30	AB	0	A	/	False	True	script	70.5								False		False
+sp-tap	30	AB	0	A	/profile	False	True	script	70.57	70.88	123.16	123.44	52.28	200	NRT		False	6627	False
+sp-tap	30	AB	0	A	/api/v3/assets/51	False	False	script	144.44	144.77	249.15	249.34	104.39	200	NRT		False	1069	False
+sp-tap	30	AB	1	B	/market	True	False	other	-193.93	-163.9	-108.4	-106.66	55.5	200	NRT		False	16174	False
+sp-tap	30	AB	1	B	/coins/51	True	False	parser	21.45	21.81	151.86	153.57	130.05	200	NRT		False	9588	False
+sp-tap	30	AB	1	B	/	False	True	script	126.05								False		False
+sp-tap	30	AB	1	B	/profile	False	True	script	126.13	126.48	167.63	167.75	41.15	200	NRT		False	6908	False
+sp-tap	30	AB	1	B	/api/v3/assets/51	False	False	script	250.16	250.44	275.0	275.09	24.56	200	NRT		False	1068	False
+sp-tap	30	AB	1	B	/	False	True	script	263.2								False		False
+sp-tap	30	AB	1	B	/market	False	True	script	263.28								False		False
+sp-tap	30	AB	1	B	/profile	False	True	script	263.33								False		False
+sp-tap	31	BA	0	B	/market	True	False	other	-348.63	-309.76	-126.27	-124.64	183.49	200	NRT		False	16128	False
+sp-tap	31	BA	0	B	/coins/51	False	True	script	12.3	12.58	39.71	39.85	27.13	200	NRT		False	5076	False
+sp-tap	31	BA	1	A	/market	True	False	other	-285.58	-256.12	-149.73	-149.37	106.39	200	NRT		False	15243	False
+sp-tap	31	BA	1	A	/coins/51	False	True	script	14.4	14.72	39.98	40.15	25.26	200	NRT		False	4733	False
+sp-tap	31	BA	1	A	/	False	True	script	43.46	43.81	98.69	113.84	54.88	200	NRT		False	11523	False
+sp-tap	31	BA	1	A	/profile	False	True	script	43.52	43.83	110.7	110.83	66.88	200	NRT		False	6642	False
+sp-tap	31	BA	1	A	/api/v3/assets/51	False	False	script	105.86	106.17	127.52	127.62	21.35	200	NRT		False	1069	False
+pc-tap	31	BA	0	B	/market	True	False	other	-205.15	-177.84	-107.6	-107.12	70.24	200	NRT		False	16162	False
+pc-tap	31	BA	0	B	/coins/51	True	False	parser	2.43	2.74	40.79	42.53	38.05	200	NRT		False	9523	False
+pc-tap	31	BA	1	A	/market	True	False	other	-263.26	-234.04	-135.41	-134.95	98.63	200	NRT		False	15197	False
+pc-tap	31	BA	1	A	/coins/51	False	True	script	2.59	2.85	35.05	36.16	32.2	200	NRT		False	4735	False
+pc-tap	31	BA	1	A	/	False	True	script	50.89								False		False
+pc-tap	31	BA	1	A	/profile	False	True	script	50.96								False		False

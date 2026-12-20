@@ -44,6 +44,23 @@ async function open(page: Page, trigger: Locator, input: "keyboard" | "mouse" | 
   else await trigger.tap()
 }
 
+async function tabInside(page: Page, dialog: Locator, key: "Tab" | "Shift+Tab") {
+  for (let press = 0; press < 4; press++) {
+    await page.keyboard.press(key)
+    const focus = await dialog.evaluate((element) => {
+      const active = document.activeElement
+      if (active === element || active === document.body) return "boundary"
+      if (!element.contains(active)) return "background"
+      return active?.matches("button, a[href], input, select, textarea, summary, [tabindex]")
+        ? "control"
+        : "boundary"
+    })
+    expect(focus, `${key} must keep background controls inert`).not.toBe("background")
+    if (focus === "control") return
+  }
+  throw new Error(`${key} did not reach a control inside the dialog`)
+}
+
 test.beforeEach(async ({ page, isMobile }) => {
   await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 })
 })
@@ -143,15 +160,14 @@ for (const input of ["mouse", "touch"] as const) {
     await open(page, trigger, input)
     await expect(dialog).toBeVisible()
     await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
-    for (const key of ["Tab", "Shift+Tab", "Tab", "Tab"] as const) {
-      await page.keyboard.press(key)
-      expect(
-        await dialog.evaluate(
-          (element) =>
-            element.contains(document.activeElement) || document.activeElement === document.body,
-        ),
-      ).toBe(true)
-    }
+    const close = closeButton(dialog)
+    await expect(close).toBeFocused()
+    await tabInside(page, dialog, "Shift+Tab")
+    await expect(close).not.toBeFocused()
+    await tabInside(page, dialog, "Tab")
+    await expect(close).toBeFocused()
+    await tabInside(page, dialog, "Tab")
+    await expect(close).not.toBeFocused()
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()
     await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
@@ -188,32 +204,58 @@ test("a direct legacy coin link leaves the page without an opener ring", async (
   await expect(page.getByRole("heading", { name: "Market", exact: true })).toBeVisible()
 })
 
-test("mobile Sort & filter can swipe closed after opening with the keyboard", async ({
-  page,
-  isMobile,
-}, info) => {
-  test.skip(!isMobile, "Desktop Sort & filter is a popover with no swipe dismissal")
-  await page.goto("/market?lang=en")
-  const trigger = page.getByRole("button", { name: "Sort & filter" })
-  const dialog = page.getByRole("dialog", { name: "Sort & filter" })
-  await expect(trigger).toBeEnabled()
-  await open(page, trigger, "keyboard")
-  await expect(dialog).toHaveCSS("opacity", "1")
-  const heading = (await dialog.getByRole("heading").boundingBox())!
-  const x = heading.x + 40
-  const y = heading.y + heading.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x, y + 220, { steps: 5 })
-  await page.mouse.up()
-  await expect(dialog).toBeHidden()
-  const state = await focusState(trigger)
-  await info.attach("focus-after-swipe", {
-    body: JSON.stringify(state),
-    contentType: "application/json",
+for (const pointer of ["mouse", "touch"] as const) {
+  test(`mobile Sort & filter can swipe closed with ${pointer} after keyboard opening`, async ({
+    page,
+    isMobile,
+    browserName,
+  }, info) => {
+    test.skip(!isMobile, "Desktop Sort & filter is a popover with no swipe dismissal")
+    test.skip(
+      pointer === "touch" && browserName !== "chromium",
+      "Trusted touch swipes use Chromium CDP",
+    )
+    await page.goto("/market?lang=en")
+    const trigger = page.getByRole("button", { name: "Sort & filter" })
+    const dialog = page.getByRole("dialog", { name: "Sort & filter" })
+    await expect(trigger).toBeEnabled()
+    await open(page, trigger, "keyboard")
+    await expect(dialog).toHaveCSS("opacity", "1")
+    const heading = (await dialog.getByRole("heading").boundingBox())!
+    const x = heading.x + 40
+    const y = heading.y + heading.height / 2
+    if (pointer === "touch") {
+      const client = await page.context().newCDPSession(page)
+      try {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y }],
+        })
+        for (let step = 1; step <= 5; step++) {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y: y + step * 44 }],
+          })
+        }
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      } finally {
+        await client.detach()
+      }
+    } else {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, y + 220, { steps: 5 })
+      await page.mouse.up()
+    }
+    await expect(dialog).toBeHidden()
+    const state = await focusState(trigger)
+    await info.attach("focus-after-swipe", {
+      body: JSON.stringify(state),
+      contentType: "application/json",
+    })
+    expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
   })
-  expect(state).toMatchObject({ visible: false, outlineStyle: "none", boxShadow: "none" })
-})
+}
 
 test("a design review direct result closes without giving focus to Draw now", async ({ page }) => {
   test.skip(!reviewURL, "Requires the isolated design-review Worker")
@@ -238,6 +280,30 @@ test("a design review direct result closes without giving focus to Draw now", as
     true,
   )
 })
+
+for (const dismissal of ["Escape", "pointer"] as const) {
+  test(`design review draw returns to Draw now after ${dismissal}`, async ({ page, isMobile }) => {
+    test.skip(!reviewURL, "Requires the isolated design-review Worker")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.goto(new URL("/?review=pack-common&lang=en", reviewURL).href)
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+    await pack.getByRole("button", { name: "Open", exact: true }).press("Enter")
+    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    await expect(result.getByRole("heading")).toBeFocused()
+    const close = closeButton(result)
+    await expect(close).toBeEnabled()
+    if (dismissal === "Escape") await page.keyboard.press("Escape")
+    else if (isMobile) await close.tap()
+    else await close.click()
+    await expect(result).toBeHidden()
+    expect(await focusState(draw)).toMatchObject({
+      focused: true,
+      visible: dismissal === "Escape",
+      outlineStyle: dismissal === "Escape" ? "solid" : "none",
+    })
+  })
+}
 
 test("design review Account restores focus after closing and signing out", async ({
   page,

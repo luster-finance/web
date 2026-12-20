@@ -23,6 +23,10 @@ test("one simulated approval, reload, and delivery keep the same purchase", asyn
   const original = await ticket.textContent()
   await page.reload()
   await expect(ticket).toHaveText(original!)
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Open", exact: true })
+    .click()
   const result = page.getByRole("dialog", { name: "Korvia Owl" })
   await expect(result.getByText("Coin received", { exact: true })).toBeVisible()
   await expect(confirmation).toHaveCount(0)
@@ -52,6 +56,10 @@ test("refund waits for finalized claim; the recorded ORAO result keeps its proof
     page.locator("#m-action").getByRole("button", { name: "Your draw is in the queue." }),
   ).toBeDisabled()
   await page.goto(origin + scenarios + "&case=legacy")
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Open", exact: true })
+    .click()
   const result = page.getByRole("dialog", { name: "Korvia Owl" })
   await expect(result).toBeVisible()
   await result.getByText("Proof", { exact: true }).click()

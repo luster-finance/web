@@ -114,8 +114,8 @@ function proofDisclosure(view: ProofView, reference: Reference) {
             long("Output", values.output, view === "mismatch"),
             long("Pool at admission", values.poolAtAdmission),
             row("Commit", recorded ? reference(settlement) : "Recording"),
-            row("Request", reference(request)),
-            row("Transfer", recorded ? reference(settlement) : "Awaiting receipt"),
+            row("draw.request", reference(request)),
+            row("draw.transfer", recorded ? reference(settlement) : "Awaiting receipt"),
           ),
           h(
             "div",

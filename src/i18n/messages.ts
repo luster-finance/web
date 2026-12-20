@@ -1,5 +1,5 @@
 import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
-const messages = {
+const drawReviewMessages = {
   "Draw review · Sample data": [
     "抽選レビュー・模擬データ",
     "抽取评审 · 模拟数据",
@@ -25,8 +25,6 @@ const messages = {
   Output: ["出力", "输出", "출력"],
   "Pool at admission": ["受付時のプール", "受理时的奖池", "접수 시점의 풀"],
   Commit: ["コミット", "提交", "커밋"],
-  Request: ["リクエスト", "请求", "요청"],
-  Transfer: ["移転", "转移", "이전"],
   "Purchase transaction": ["購入取引", "购买交易", "구매 트랜잭션"],
   "Settlement transaction": ["決済取引", "结算交易", "정산 트랜잭션"],
   "Refund transaction": ["返金取引", "退款交易", "환불 트랜잭션"],
@@ -48,6 +46,10 @@ const messages = {
   Pending: ["保留中", "等待中", "대기 중"],
   "Refund available": ["返金可能", "可退款", "환불 가능"],
   Refunded: ["返金済み", "已退款", "환불 완료"],
+} satisfies Record<string, [string, string, string]>
+
+const messages: Record<string, [string, string, string]> = {
+  ...(import.meta.env.MODE === "pr-preview" ? drawReviewMessages : {}),
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
   Open: ["開封する", "拆包", "열기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
@@ -821,12 +823,18 @@ const messages = {
     "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 무료로 뽑으세요.",
   ],
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
-} satisfies Record<string, [string, string, string]>
+}
 
-const keyedMessages = {
+const drawReviewKeyedMessages = {
   "draw.proof": ["Proof", "抽選の証明", "抽取证明", "뽑기 증명"],
   "draw.copyProof": ["Copy proof", "証明をコピー", "复制证明", "증명 복사"],
   "draw.retry": ["Retry", "再試行", "重试", "다시 시도"],
+  "draw.request": ["Request", "リクエスト", "请求", "요청"],
+  "draw.transfer": ["Transfer", "移転", "转移", "이전"],
+} satisfies Record<string, [string, string, string, string]>
+
+const keyedMessages: Record<string, [string, string, string, string]> = {
+  ...(import.meta.env.MODE === "pr-preview" ? drawReviewKeyedMessages : {}),
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],
@@ -868,7 +876,7 @@ const keyedMessages = {
     "无法获取记录",
     "기록을 불러올 수 없습니다",
   ],
-} satisfies Record<string, [string, string, string, string]>
+}
 
 // Dynamic messages originate in the existing DOM views. Preserve the amount/address parameters verbatim.
 const templates = Object.entries(messages)
@@ -891,12 +899,11 @@ export function message(text: string, locale: Locale): string {
   const key = text.trim()
   if (Object.hasOwn(keyedMessages, key)) {
     const position = locale === "en" ? 0 : locale === "ja" ? 1 : locale === "zh-CN" ? 2 : 3
-    return text.replace(key, () => keyedMessages[key as keyof typeof keyedMessages][position])
+    return text.replace(key, () => keyedMessages[key][position])
   }
   if (locale === "en") return text
   const index = locale === "ja" ? 0 : locale === "zh-CN" ? 1 : 2
-  if (Object.hasOwn(messages, key))
-    return text.replace(key, () => messages[key as keyof typeof messages][index])
+  if (Object.hasOwn(messages, key)) return text.replace(key, () => messages[key][index])
   for (const { pattern, translations } of templates) {
     const match = pattern.exec(key)
     if (match)

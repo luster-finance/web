@@ -69,3 +69,11 @@ test("the payment sheet translates the complete wallet hint in Japanese", () => 
     "支払うには、このブラウザでSolana Devnet対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。",
   )
 })
+
+test("the normal build preserves existing draw labels without review copy", () => {
+  for (const locale of ["ja", "zh-CN", "ko"] as const) {
+    expect(message("Request ", locale)).toBe("Request ")
+    expect(message("Transfer", locale)).toBe("Transfer")
+    expect(message("Draw review · Sample data", locale)).toBe("Draw review · Sample data")
+  }
+})

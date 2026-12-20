@@ -24,11 +24,11 @@ export function bindSortFilter(options: SortFilterOptions) {
     className: "btn btn-primary",
     type: "button",
     hidden: applyLabel === undefined,
-    onclick: () => {
+    onclick: (event: MouseEvent) => {
       if (!motion.isOpen) return
       options.onApply?.()
       refresh()
-      close()
+      motion.close(event)
     },
   })
   const clear = h(
@@ -52,7 +52,12 @@ export function bindSortFilter(options: SortFilterOptions) {
     h("h2", {}, label),
     h(
       "button",
-      { type: "button", className: "sheet-close", ariaLabel: "Close", onclick: close },
+      {
+        type: "button",
+        className: "sheet-close",
+        ariaLabel: "Close",
+        onclick: (event: MouseEvent) => motion.close(event),
+      },
       "×",
     ),
   )
@@ -80,10 +85,7 @@ export function bindSortFilter(options: SortFilterOptions) {
     trigger.setAttribute("aria-expanded", "false")
     options.onClose?.()
   })
-  const resetDrag = bindSheetDrag(dialog, heading, phone, () => motion.isOpen, close)
-  function close() {
-    motion.close()
-  }
+  const resetDrag = bindSheetDrag(dialog, heading, phone, () => motion.isOpen, motion.close)
   function refresh() {
     if (typeof applyLabel === "function") apply.textContent = applyLabel()
     else if (applyLabel) apply.textContent = applyLabel
@@ -137,7 +139,7 @@ export function bindSortFilter(options: SortFilterOptions) {
             !dialog.contains(event.target) &&
             !trigger.contains(event.target)
           )
-            close()
+            motion.close(event)
         },
         { signal },
       )
@@ -151,7 +153,7 @@ export function bindSortFilter(options: SortFilterOptions) {
             event.target instanceof Element ? event.target.closest("dialog[open]") : null
           if (focusedSheet && focusedSheet !== host) return
           event.preventDefault()
-          close()
+          motion.close(event)
         },
         { capture: true, signal },
       )
@@ -187,8 +189,8 @@ export function bindSortFilter(options: SortFilterOptions) {
   trigger.setAttribute("aria-haspopup", "dialog")
   trigger.setAttribute("aria-controls", dialog.id)
   trigger.setAttribute("aria-expanded", "false")
-  const toggle = () => {
-    if (motion.isOpen) close()
+  const toggle = (event: MouseEvent) => {
+    if (motion.isOpen) motion.close(event)
     else open()
   }
   trigger.addEventListener("click", toggle)

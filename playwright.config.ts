@@ -31,7 +31,11 @@ export default defineConfig({
     },
     {
       name: "desktop-webkit",
-      testMatch: ["route-motion.spec.ts", "fixed-checkout.price.preview.spec.ts"],
+      testMatch: [
+        "route-motion.spec.ts",
+        "sheet-focus.spec.ts",
+        "fixed-checkout.price.preview.spec.ts",
+      ],
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 1000 } },
     },
     {
@@ -41,6 +45,7 @@ export default defineConfig({
         "opening.spec.ts",
         "pack-submission.spec.ts",
         "route-motion.spec.ts",
+        "sheet-focus.spec.ts",
       ],
       use: { ...devices["iPhone 14"], defaultBrowserType: "chromium" },
     },

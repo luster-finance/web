@@ -39,7 +39,7 @@ const signInButton = () =>
     "Sign in",
   )
 
-function coinCard(item: Asset, open: (serial: number) => void) {
+function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement) => void) {
   const coin = asset(item.serial),
     prize = prizeOf(item.serial)
   return h(
@@ -51,7 +51,9 @@ function coinCard(item: Asset, open: (serial: number) => void) {
         type: "button",
         className: "prize",
         dataset: { tier: prize.tier },
-        onclick: () => open(item.serial),
+        onclick(this: HTMLButtonElement) {
+          open(item.serial, this)
+        },
       },
       tierLabel(prize.tier, prize.tierName),
       h(
@@ -148,15 +150,15 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
-  function openPull(pull: Pull) {
+  function openPull(pull: Pull, opener: HTMLButtonElement) {
     if (!pull.receipt || !pull.asset || !pull.randomness || (pull.owner && pull.owner !== address))
-      return openDetail(pull.serial)
+      return openDetail(pull.serial, opener)
     const card = resultCard(pull, { slot: pull.indexedSlot ?? undefined }, null)
-    historySheet = openResultSheet(card)
+    historySheet = openResultSheet(card, { opener })
   }
 
-  function openDetail(serial: number) {
-    historySheet = openCoin(serial, undefined, undefined, signal)
+  function openDetail(serial: number, opener: HTMLButtonElement) {
+    historySheet = openCoin(serial, undefined, undefined, signal, opener)
   }
 
   function showPulls(wallet: string) {
@@ -180,7 +182,9 @@ export default function profile(signal: AbortSignal) {
                     {
                       type: "button",
                       className: "link-button",
-                      onclick: () => openPull(pull),
+                      onclick(this: HTMLButtonElement) {
+                        openPull(pull, this)
+                      },
                     },
                     coinDisplayName(asset(pull.serial)),
                   ),

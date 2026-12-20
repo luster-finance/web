@@ -46,6 +46,7 @@ jobs:
           BASE_URL=http://127.0.0.1:5179 bunx playwright test paid-purchase.spec.ts --project=desktop-chromium
           BASE_URL=http://127.0.0.1:5179 bunx playwright test page-module.spec.ts --project=mobile-webkit
           BASE_URL=http://127.0.0.1:5179 bunx playwright test sort-filter.spec.ts
+          BASE_URL=http://127.0.0.1:5179 bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
           BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts
       - name: Verify isolated pack opening
         env:
@@ -59,6 +60,7 @@ jobs:
             sleep 1
           done
           BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts
+          BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test sheet-focus.spec.ts --grep "design review"
       - name: Verify the read-only purchase preview
         run: |
           bun run build --mode pr-preview

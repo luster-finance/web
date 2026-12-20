@@ -31,7 +31,7 @@ export default defineConfig({
     },
     {
       name: "desktop-webkit",
-      testMatch: ["route-motion.spec.ts"],
+      testMatch: ["route-motion.spec.ts", "fixed-checkout.price.preview.spec.ts"],
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 1000 } },
     },
     {

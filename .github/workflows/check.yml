@@ -59,3 +59,20 @@ jobs:
             sleep 1
           done
           BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts
+      - name: Verify the read-only purchase preview
+        run: |
+          bun run build --mode pr-preview
+          node node_modules/vite/bin/vite.js preview --mode pr-preview --host 127.0.0.1 --port 5181 --strictPort &
+          trap 'kill "$!"' EXIT
+          for _ in {1..30}; do
+            curl -fsS http://127.0.0.1:5181/__pr-preview >/dev/null && break
+            sleep 1
+          done
+          BASE_URL=http://127.0.0.1:5181 FIXED_CHECKOUT_PREVIEW_URL=http://127.0.0.1:5181 bunx playwright test fixed-checkout.preview.spec.ts --project=desktop-chromium
+          BASE_URL=http://127.0.0.1:5181 FIXED_CHECKOUT_PREVIEW_URL=http://127.0.0.1:5181 bunx playwright test fixed-checkout.price.preview.spec.ts --project=desktop-chromium --project=desktop-webkit --output test-results/checkout-price
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: fixed-checkout-price-screens
+          path: test-results/checkout-price/**/price.png
+          if-no-files-found: ignore

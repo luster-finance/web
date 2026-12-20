@@ -161,6 +161,7 @@ export function mountFixedCheckout({
     }
     try {
       outcome = await operation()
+      error = null
       if (signal.aborted) return
       if (outcome?.status === "delivered" && opened !== outcome.target.ticket) {
         opened = outcome.target.ticket

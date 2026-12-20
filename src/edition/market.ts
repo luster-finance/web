@@ -238,10 +238,10 @@ export default async function market(signal: AbortSignal) {
       import("./fixed-checkout"),
     ])
     if (signal.aborted) return
-    const fixture = fixedCheckoutFixture(params.get("case") === "refund", signal)
-    slot("m-price").textContent = fixture.formattedPrice
+    const { price, ...checkout } = fixedCheckoutFixture(params.get("case") === "refund", signal)
+    slot("m-price").replaceChildren(h("b", {}, price.amount), " ", h("small", {}, price.unit))
     mountFixedCheckout({
-      ...fixture,
+      ...checkout,
       machine,
       stickyButton,
       signal,

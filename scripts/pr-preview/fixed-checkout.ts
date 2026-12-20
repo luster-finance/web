@@ -9,7 +9,8 @@ import { SOL_MINT } from "../../src/pay/quote"
 import { h } from "../../src/ui"
 
 const payment = { currency: SOL_MINT, amount: "120000" }
-const formattedPrice = "0.00012 SOL"
+const price = { amount: "0.00012", unit: "SOL" }
+const formattedPrice = `${price.amount} ${price.unit}`
 const buyer = new PublicKey("6rTkqfj3MHiBt5Rtp9oSp76pVqd3yrq4os8RYJ3rkvTT")
 const purchaseSignature = "2".repeat(88)
 const settleSignature = "3".repeat(88)
@@ -147,5 +148,5 @@ export function fixedCheckoutFixture(refund: boolean, signal: AbortSignal) {
       )
     },
   })
-  return { flow, payment, formattedPrice, fixture: true }
+  return { flow, payment, price, formattedPrice, fixture: true }
 }

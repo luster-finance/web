@@ -67,3 +67,38 @@ test("refund waits for finalized claim; the recorded ORAO result keeps its proof
   await expect(result.getByRole("link", { name: /4B8v/ })).toBeVisible()
   await expect(result.getByRole("button", { name: /refund/i })).toHaveCount(0)
 })
+
+test("automatic refund recovery clears the alert and keeps the same ticket", async ({ page }) => {
+  await page.goto(origin + scenarios + "&case=refund")
+  const machine = page.locator("#m-action")
+  const confirmation = page.getByRole("dialog", { name: "Simulated wallet approval" })
+  await machine.getByRole("button", { name: "Buy draw for 0.00012 SOL" }).click()
+  await confirmation.getByRole("button", { name: "Approve once" }).click()
+  const ticket = page.getByTestId("fixed-ticket")
+  await expect(ticket).toBeVisible()
+  const original = await ticket.textContent()
+  await expect(
+    machine.getByText("Refund confirmed. Waiting for the principal to return."),
+  ).toBeVisible()
+
+  await page.evaluate((id) => {
+    const getItem = Reflect.get(Storage.prototype, "getItem") as Storage["getItem"]
+    Storage.prototype.getItem = function (key) {
+      if (key === `luster-pr-preview:fixed-checkout:${id}`) {
+        Storage.prototype.getItem = getItem
+        throw new Error("Temporary ticket read failure")
+      }
+      return getItem.call(this, key)
+    }
+  }, original)
+
+  const alert = machine.getByRole("alert")
+  await expect(alert).toHaveText(
+    "The purchase could not be checked. Try again to check the same draw.",
+  )
+  await expect(ticket).toHaveText(original!)
+  await expect(machine.getByText("Principal returned.", { exact: true })).toBeVisible()
+  await expect(alert).toHaveCount(0, { timeout: 4000 })
+  await expect(ticket).toHaveText(original!)
+  await expect(confirmation).toHaveCount(0)
+})

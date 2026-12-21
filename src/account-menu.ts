@@ -96,6 +96,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   const open = (event?: MouseEvent) => {
     if (active) return close(true, true, event)
     finishClose()
+    trigger?.dispatchEvent(new Event("luster-header-menu-opening", { bubbles: true }))
     const address = scope?.address
     const openedFor = scope
     const balance = h(
@@ -227,16 +228,27 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   }
 
   document.addEventListener(
-    "pointerdown",
+    "click",
     (event) => {
       if (
         active &&
         !active.sheet &&
         event.target instanceof Element &&
-        !event.target.closest(".operation-toast") &&
+        !event.target.closest(".operation-toast, .menu-trigger") &&
         !account.contains(event.target)
       )
-        close()
+        close(
+          document.activeElement === document.body || active.menu.contains(document.activeElement),
+        )
+    },
+    { signal },
+  )
+  document.addEventListener(
+    "luster-header-menu-opening",
+    (event) => {
+      if (event.target === trigger) return
+      if (active) close(false, false)
+      else finishClose()
     },
     { signal },
   )

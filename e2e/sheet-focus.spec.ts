@@ -470,10 +470,15 @@ for (const dismissal of [
         outlineOffset: "3px",
         boxShadow: "none",
       })
+      const menu = page.getByRole("button", { name: "Menu", exact: true })
+      await page.keyboard.press("Tab")
+      await expect(menu).toBeFocused()
       await page.keyboard.press("Tab")
       await expect(
         page.locator("#content :is(a[href], button, input, summary, select):focus"),
       ).toBeFocused()
+      await page.keyboard.press("Shift+Tab")
+      await expect(menu).toBeFocused()
       await page.keyboard.press("Shift+Tab")
       await expect(account).toBeFocused()
     } else {

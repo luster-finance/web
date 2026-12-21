@@ -1,7 +1,7 @@
 // Turns the frames capture-sheet-motion.ts wrote into filmstrips, and two labels into before/after pairs.
 //
 //   bun e2e/compose-sheet-motion.ts strips <label>
-//   bun e2e/compose-sheet-motion.ts compare <before-label> <after-label>
+//   bun e2e/compose-sheet-motion.ts compare <before-label> <after-label> [before-name] [after-name]
 //
 // strips:  shots/lus-143/<label>/<config>/strips/<scenario>--<nn>-<beat>.png, one frame per 50 ms left to right,
 //          and summary.json with what the real-time run measured for every beat.
@@ -11,7 +11,8 @@ import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 
-const [mode, first = "", second = ""] = process.argv.slice(2)
+const [mode, first = "", second = "", beforeName = first, afterName = second] =
+  process.argv.slice(2)
 const root = "shots/lus-143"
 const font = "/System/Library/Fonts/Menlo.ttc"
 
@@ -179,8 +180,8 @@ async function compare(before: string, after: string) {
         ")",
       ]
       run("magick", [
-        ...labelled(`${side(before)}/strips/${file}`, `BEFORE  ${before}`),
-        ...labelled(`${side(after)}/strips/${pair}`, `AFTER   ${after}`),
+        ...labelled(`${side(before)}/strips/${file}`, `BEFORE  ${beforeName}`),
+        ...labelled(`${side(after)}/strips/${pair}`, `AFTER   ${afterName}`),
         "-background",
         "white",
         "-append",

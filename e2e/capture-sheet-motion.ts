@@ -28,6 +28,9 @@ const scenarioFilter = only("--scenarios")
 const passes = only("--pass") ?? ["video", "strips"]
 // The coin whose sheet the address opens. Its Activity tab needs history in the build's index.
 const coinPath = `/?coin=${flag("--coin") ?? "62"}&lang=en`
+// --review <url>: a design-review build whose own wallet fixture is signed in (?review=signed-in). The signed-in
+// scenarios then run there, with no test wallet and no sign-in press; the others stay on <url>.
+const reviewOrigin = flag("--review")
 // --no-clock leaves the page clock running: timers then fire in real time while animations are stepped.
 const holdClock = !args.includes("--no-clock")
 if (!holdClock) args.splice(args.indexOf("--no-clock"), 1)
@@ -44,7 +47,11 @@ const configs = [
   { id: "chromium-1440-reduce", browser: "chromium", width: 1440, reduce: true },
   { id: "webkit-390-reduce", browser: "webkit", width: 390, reduce: true },
 ] as const
-type Config = (typeof configs)[number]
+// Not part of the standard six; recorded only when --configs names it.
+const extraConfigs = [
+  { id: "webkit-1440-reduce", browser: "webkit", width: 1440, reduce: true },
+] as const
+type Config = (typeof configs)[number] | (typeof extraConfigs)[number]
 
 type Probe = {
   traceStart(): void
@@ -213,6 +220,9 @@ type Scenario = {
   id: string
   path: string
   wallet?: boolean
+  // Where the scenario runs on a design-review build. Without --review such a scenario is skipped when it has
+  // no path of its own.
+  reviewPath?: string
   ready: string
   beats(tools: Tools): Beat[] | Promise<Beat[]>
 }
@@ -237,10 +247,72 @@ function closers(t: Tools, dialog: string, heading: string, open: Beat) {
   ]
 }
 
+// The Sort & filter sheet inside an open coin sheet. A coin without history has no filter; its steps then fail
+// at once and say so.
+function nestedFilter(t: Tools): Beat[] {
+  const nested = `${coin} .coin-activity-filter`
+  let found = false
+  const need = () => {
+    if (!found) throw new Error("This coin has no history on this build, so no filter")
+  }
+  return [
+    {
+      name: "activity-tab",
+      strip: false,
+      act: async () => {
+        await t.press(`${coin} button:text-is("Activity")`)
+        // The history is read from the index and can take a few seconds.
+        found = await t.page
+          .locator(nested)
+          .waitFor({ timeout: 5000 })
+          .then(
+            () => true,
+            () => false,
+          )
+        need()
+      },
+    },
+    {
+      name: "nested-filter-open",
+      act: async () => {
+        need()
+        await t.page.evaluate(
+          (selector) => document.querySelector(selector)?.scrollIntoView({ block: "center" }),
+          nested,
+        )
+        await t.press(nested)
+      },
+    },
+    {
+      name: "nested-filter-close-button",
+      act: async () => {
+        need()
+        await t.press(`${filter} .sheet-close`)
+      },
+    },
+    {
+      name: "nested-filter-open-for-escape",
+      act: async () => {
+        need()
+        await t.press(nested)
+      },
+    },
+    {
+      name: "nested-filter-close-escape",
+      act: async () => {
+        need()
+        await t.key("Escape")
+      },
+    },
+    { name: "close-after-nested-escape", act: () => t.key("Escape") },
+  ]
+}
+
 const scenarios: Scenario[] = [
   {
     id: "wallet-mock",
     path: "/?lang=en&signer=injected",
+    reviewPath: "/?review=signed-in&lang=en",
     wallet: true,
     ready: ".account-trigger",
     beats(t) {
@@ -267,6 +339,7 @@ const scenarios: Scenario[] = [
   {
     id: "wallet-add-sol-mock",
     path: "/?lang=en&signer=injected",
+    reviewPath: "/?review=signed-in&lang=en",
     wallet: true,
     ready: ".account-trigger",
     beats(t) {
@@ -282,6 +355,22 @@ const scenarios: Scenario[] = [
         ...close("backdrop", () => t.point(8, 8)),
         ...close("escape", () => t.key("Escape")),
         ...(t.phone ? close("swipe", () => t.swipe(`${deposit} .sheet-heading`, deposit)) : []),
+        // Add SOL leaves and the avatar is pressed once during its exit: the wallet should open with its first
+        // row focused. The log keeps where the focus is after each step.
+        { ...wallet, name: "open-wallet-for-reopen", strip: false },
+        { ...handoff, name: "switch-to-add-sol-for-reopen", strip: false },
+        {
+          name: "close-add-sol-then-press-avatar",
+          strip: false,
+          settle: 1500,
+          act: async () => {
+            const { x, y, width, height } = await t.box(".account-trigger")
+            await t.press(`${deposit} .sheet-close`)
+            await t.wait(60)
+            await t.point(x + width / 2, y + height / 2)
+          },
+        },
+        { name: "close-wallet-after-reopen", strip: false, act: () => t.key("Escape") },
       ]
     },
   },
@@ -320,38 +409,18 @@ const scenarios: Scenario[] = [
               await t.page.locator(coin).waitFor()
             },
           }
-      const nested = `${coin} .coin-activity-filter`
       const all = closers(t, coin, ".sheet-heading", reopen)
       // The first close uses the sheet the address opened.
-      return [
-        ...all.slice(1),
-        { ...reopen, name: reopen.name + "-for-nested" },
-        // The filter lives in the Activity tab.
-        {
-          name: "activity-tab",
-          strip: false,
-          act: async () => {
-            await t.press(`${coin} button:text-is("Activity")`)
-            // The history is read from the index and can take a few seconds on a fresh local build.
-            await t.page.locator(nested).waitFor({ timeout: 20_000 })
-          },
-        },
-        {
-          name: "nested-filter-open",
-          act: async () => {
-            await t.page.evaluate(
-              (selector) => document.querySelector(selector)?.scrollIntoView({ block: "center" }),
-              nested,
-            )
-            await t.press(nested)
-          },
-        },
-        { name: "nested-filter-close-button", act: () => t.press(`${filter} .sheet-close`) },
-        { name: "nested-filter-open-for-escape", act: () => t.press(nested) },
-        { name: "nested-filter-close-escape", act: () => t.key("Escape") },
-        { name: "close-after-nested-escape", act: () => t.key("Escape") },
-      ]
+      return [...all.slice(1), { ...reopen, name: reopen.name + "-for-nested" }, ...nestedFilter(t)]
     },
+  },
+  {
+    // The filter inside the coin sheet on a design-review build, whose fixture gives coin 53 a history.
+    id: "coin-nested-mock",
+    path: "",
+    reviewPath: "/?coin=53&review=guest&lang=en",
+    ready: coin,
+    beats: (t) => nestedFilter(t),
   },
   {
     id: "sort-filter",
@@ -375,6 +444,7 @@ const scenarios: Scenario[] = [
   {
     id: "site-menu-mock",
     path: "/?lang=en&signer=injected",
+    reviewPath: "/?review=signed-in&lang=en",
     wallet: true,
     ready: ".account-trigger",
     beats(t) {
@@ -414,6 +484,7 @@ const scenarios: Scenario[] = [
   {
     id: "rapid-mock",
     path: "/?lang=en&signer=injected",
+    reviewPath: "/?review=signed-in&lang=en",
     wallet: true,
     ready: ".account-trigger",
     beats(t) {
@@ -447,6 +518,25 @@ const scenarios: Scenario[] = [
           act: () => burst(".menu-trigger", [90, 90, 90, 90, 90, 90]),
         },
         { name: "menu-settle", strip: false, act: () => t.key("Escape") },
+      ]
+    },
+  },
+  {
+    // The saved result in Profile's history, which only a design-review build can show.
+    id: "result-mock",
+    path: "",
+    reviewPath: "/profile?review=history&lang=en",
+    ready: "#p-pulls",
+    beats(t) {
+      const dialog = "dialog.sheet:has(.result-card)"
+      const open: Beat = { name: "open", act: () => t.press("#p-pulls button") }
+      return [
+        {
+          name: "show-pulls",
+          strip: false,
+          act: () => t.page.getByText("Pulls", { exact: true }).click({ timeout: 5000 }),
+        },
+        ...closers(t, dialog, ".sheet-heading", open),
       ]
     },
   },
@@ -549,10 +639,14 @@ async function start(config: Config, scenario: Scenario, pass: "video" | "strips
     if (message.type() === "error") problems.push("console: " + message.text().slice(0, 200))
   })
   await page.addInitScript(installProbe)
-  if (scenario.wallet) await useTestWallet(page)
+  const review =
+    reviewOrigin && scenario.reviewPath
+      ? new URL(scenario.reviewPath, reviewOrigin).href
+      : undefined
+  if (scenario.wallet && !review) await useTestWallet(page)
   if (pass === "strips" && holdClock) await page.clock.install()
-  await page.goto(origin + scenario.path, { waitUntil: "load" })
-  if (scenario.wallet) {
+  await page.goto(review ?? origin + scenario.path, { waitUntil: "load" })
+  if (scenario.wallet && !review) {
     await page.locator(".account .sign-in").click({ timeout: 20_000 })
     await page.locator(".account-trigger").waitFor({ timeout: 20_000 })
   }
@@ -686,13 +780,17 @@ async function strips(config: Config, scenario: Scenario, dir: string) {
   return { outcomes, problems: run.problems }
 }
 
-for (const config of configs) {
-  if (configFilter && !configFilter.includes(config.id)) continue
+for (const config of [...configs, ...extraConfigs] as Config[]) {
+  if (
+    configFilter ? !configFilter.includes(config.id) : !configs.some(({ id }) => id === config.id)
+  )
+    continue
   const dir = `${out}/${config.id}`
   for (const part of ["video", "trace", "frames", "failed"])
     await mkdir(`${dir}/${part}`, { recursive: true })
   for (const scenario of scenarios) {
     if (scenarioFilter && !scenarioFilter.includes(scenario.id)) continue
+    if (!scenario.path && !reviewOrigin) continue
     for (const pass of ["video", "strips"] as const) {
       if (!passes.includes(pass)) continue
       const began = Date.now()
@@ -704,7 +802,23 @@ for (const config of configs) {
       }
       await writeFile(
         `${dir}/log-${scenario.id}-${pass}.json`,
-        JSON.stringify({ url, config: config.id, scenario: scenario.id, pass, ...result }, null, 1),
+        JSON.stringify(
+          {
+            url: reviewOrigin && scenario.reviewPath ? reviewOrigin : url,
+            fixture:
+              reviewOrigin && scenario.reviewPath
+                ? "design-review wallet (cannot sign)"
+                : scenario.wallet
+                  ? "read-only test wallet (cannot sign)"
+                  : "none",
+            config: config.id,
+            scenario: scenario.id,
+            pass,
+            ...result,
+          },
+          null,
+          1,
+        ),
       )
       const failed = "error" in result ? "FAILED " + result.error : ""
       const bad = "outcomes" in result ? result.outcomes.filter((outcome) => !outcome.ok) : []

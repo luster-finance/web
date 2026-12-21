@@ -1065,6 +1065,43 @@ test("a visible Gacha coin opens with its name, price and live action while fres
   }
 })
 
+for (const dwell of [0, 450]) {
+  test(`a reduced-motion Gacha detail stays at its arrival position and Back restores the card (${dwell} ms)`, async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(browserName !== "webkit", "WebKit arrival scroll regression")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.addInitScript(() => {
+      const positions: number[] = []
+      Object.assign(window, { coinPositions: positions })
+      const frame = () => {
+        if (!document.querySelector('#coin-page[data-serial="51"]')) positions.length = 0
+        else if (positions.length < 4) positions.push(scrollY)
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+    await page.goto("/coins/51?lang=en")
+    await page.goto("/?lang=en")
+    const label = page.locator('.pool a[data-serial="51"] .prize-name')
+    await label.scrollIntoViewIfNeeded()
+    if (dwell) await page.waitForTimeout(dwell)
+    const listScroll = await page.evaluate(() => scrollY)
+    if (isMobile) await label.tap()
+    else await label.click()
+    await expect(page.locator('#coin-page[data-serial="51"]')).toBeVisible()
+    const data = () =>
+      page.evaluate(() => (window as unknown as { coinPositions: number[] }).coinPositions)
+    await expect.poll(async () => (await data()).length).toBe(4)
+    expect(await data()).toEqual([0, 0, 0, 0])
+    await page.goBack()
+    await expect(label).toBeInViewport()
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(listScroll)
+  })
+}
+
 for (const [target, motion] of [
   ["menu", "no-preference"],
   ["coin", "no-preference"],

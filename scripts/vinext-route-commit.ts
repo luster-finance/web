@@ -114,9 +114,18 @@ export function vinextRouteCommit(): Plugin {
     enforce: "pre",
     transform: {
       filter: {
-        id: /[/\\]vinext[/\\]dist[/\\](?:server[/\\]app-browser-(?:entry|navigation-controller)|shims[/\\]navigation)\.js$/,
+        id: /[/\\]vinext[/\\]dist[/\\](?:server[/\\]app-browser-(?:entry|navigation-controller)|shims[/\\](?:navigation|app-router-scroll))\.js$/,
       },
       handler(code, id) {
+        if (id.endsWith("/shims/app-router-scroll.js")) {
+          // The router has already positioned the page. A second scroll while focusing the
+          // detail's back link can move WebKit a frame later, underneath the fixed header.
+          return replaceOnce(
+            code,
+            "target.focus();",
+            `target.focus({ preventScroll: consumed.hash === null && target.matches('a.back-link[data-locale-path="/market"]') });`,
+          )
+        }
         if (id.endsWith("/shims/navigation.js")) return gateProgrammaticPrefetch(code)
         const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
         return (

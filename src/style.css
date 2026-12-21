@@ -587,8 +587,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 @media (min-width: 821px) { .bar nav { min-width: 296px } }
 .site-menu { position: relative; flex: none }
 .site-menu:has(.site-menu-panel[data-open]) { z-index: 2 }
-.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); color: var(--primary); cursor: pointer }
-.menu-trigger[aria-expanded=true] { border-color: var(--primary) }
+.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
 .site-menu-panel { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; width: 240px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; --menu-offset: scale(.96) }
 .site-menu-panel { opacity: 1; transform: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), display 150ms allow-discrete }
 .site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none; transition-duration: 120ms }

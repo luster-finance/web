@@ -106,7 +106,8 @@ function installProbe() {
     for (const animation of document.getAnimations()) {
       if (tracked.has(animation)) continue
       const end = animation.effect?.getComputedTiming().endTime
-      if (typeof end !== "number" || !Number.isFinite(end)) continue
+      // Long decorative runs (over a second) are not an overlay's motion; they keep playing.
+      if (typeof end !== "number" || !Number.isFinite(end) || end > 1000) continue
       tracked.set(animation, step)
       animation.pause()
       animation.currentTime = 0
@@ -317,12 +318,18 @@ const scenarios: Scenario[] = [
               await t.page.locator(coin).waitFor()
             },
           }
-      const nested = `${coin} .coin-activity-results > button`
+      const nested = `${coin} .coin-activity-filter`
       const all = closers(t, coin, ".sheet-heading", reopen)
       // The first close uses the sheet the address opened.
       return [
         ...all.slice(1),
         { ...reopen, name: reopen.name + "-for-nested" },
+        // The filter lives in the Activity tab.
+        {
+          name: "activity-tab",
+          strip: false,
+          act: () => t.press(`${coin} button:text-is("Activity")`),
+        },
         {
           name: "nested-filter-open",
           act: async () => {

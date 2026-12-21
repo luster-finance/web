@@ -5,12 +5,20 @@ import { displayTest } from "./display-worker"
 import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
-test("the document puts the menu before the home link", async ({ request }) => {
-  const response = await request.get("/?lang=en")
-  expect(response.ok()).toBe(true)
-  const html = await response.text()
-  expect(html).toMatch(/class="menu-trigger"[\s\S]*?class="brand"/)
-  expect(html).not.toContain('class="pref-trigger"')
+test("keyboard focus moves from sign in to the language menu and back", async ({ page }) => {
+  await page.goto("/?lang=en")
+  const signIn = page.getByRole("button", { name: "SIGN IN", exact: true })
+  const menu = page.getByRole("button", { name: "Menu", exact: true })
+  await expect(menu).toBeEnabled()
+  await signIn.focus()
+  await page.keyboard.press("Tab")
+  await expect(menu).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menuitem", { name: "Language: English" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(menu).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(signIn).toBeFocused()
 })
 
 test("all four language choices survive navigation, reload and a visit without lang", async ({
@@ -33,6 +41,8 @@ test("all four language choices survive navigation, reload and a visit without l
     await expect(root).toHaveAttribute("lang", locale)
     await expect(root).toHaveAttribute("data-currency", currency)
     await expect(market).toHaveText(marketLabel)
+    await expect(nav.locator('a[data-locale-path="/"]')).toHaveAttribute("aria-current", "page")
+    await expect(page.locator("#content #m-stage")).toBeVisible()
     await market.click()
     await expect(page).toHaveURL("/market?lang=" + locale)
     await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
@@ -40,9 +50,13 @@ test("all four language choices survive navigation, reload and a visit without l
     await expect(root).toHaveAttribute("lang", locale)
     await nav.locator('a[data-locale-path="/profile"]').click()
     await expect(page).toHaveURL("/profile?lang=" + locale)
+    await expect(page.locator("#content .profile h1")).toBeVisible()
     await page.reload()
     await expect(root).toHaveAttribute("lang", locale)
     await expect(market).toHaveText(marketLabel)
+    await nav.locator('a[data-locale-path="/"]').click()
+    await expect(page).toHaveURL("/?lang=" + locale)
+    await expect(page.locator("#content #m-stage")).toBeVisible()
     await page.goto("/")
     await expect(root).toHaveAttribute("lang", locale)
     await expect(market).toHaveText(marketLabel)

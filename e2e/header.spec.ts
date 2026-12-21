@@ -24,12 +24,33 @@ async function expectNoOverlap(page: Page) {
   expect(overlaps).toEqual([])
 }
 
+async function expectRightControls(page: Page, width: number, accountWidth: number) {
+  const [bar, brand, nav, account, menu] = await Promise.all(
+    [".bar", ".brand", "#main-navigation", ".account > button", ".menu-trigger"].map(
+      async (selector) => (await page.locator(selector).boundingBox())!,
+    ),
+  )
+  expect(brand!.x).toBeCloseTo(bar!.x, 0)
+  if (width === 1440) expect(nav!.x - brand!.x - brand!.width).toBeCloseTo(20, 0)
+  expect(account).toMatchObject({ width: accountWidth, height: 40 })
+  expect(menu).toMatchObject({ width: 40, height: 40 })
+  expect(menu!.x + menu!.width).toBeCloseTo(bar!.x + bar!.width, 0)
+  expect(menu!.x - account!.x - account!.width).toBeCloseTo(width < 640 ? 8 : 12, 0)
+  await page.locator(".menu-trigger").click({ trial: true })
+  await page.locator(".account > button").click({ trial: true })
+}
+
 async function expectHeader(page: Page) {
   const menu = page.locator(".menu-trigger")
   const nav = page.locator("#main-navigation")
   await expectNoOverlap(page)
   await expect(menu).toBeVisible()
   await openLanguageMenu(page)
+  const panel = page.locator("#site-menu-panel")
+  await expect(panel).toHaveCSS("transform", "none")
+  const [anchor, popup] = await Promise.all([menu.boundingBox(), panel.boundingBox()])
+  expect(popup!.x + popup!.width).toBeCloseTo(anchor!.x + anchor!.width, 0)
+  expect(popup!.x).toBeGreaterThanOrEqual(0)
   await expect(page.getByRole("menuitemradio")).toHaveCount(4)
   await expect(nav.getByRole("link")).toHaveCount(3)
   for (const link of await nav.getByRole("link").all()) await expect(link).toBeVisible()
@@ -42,24 +63,22 @@ async function expectHeader(page: Page) {
   ).toBeLessThanOrEqual(0)
 }
 
-test("the menu button precedes the home link at each header breakpoint", async ({ page }) => {
+test("the logo stays left and the menu stays right at each header breakpoint", async ({ page }) => {
   await page.goto("/?lang=en")
   const menu = page.getByRole("button", { name: "Menu", exact: true })
   const home = page.getByRole("link", { name: "Luster home", exact: true })
   await expect
     .poll(() => home.evaluate((link) => (link as HTMLAnchorElement).href))
     .toBe(new URL("/?lang=en", page.url()).href)
-  for (const width of [390, 639, 640, 767, 768, 1440]) {
+  for (const width of [360, 390, 639, 640, 767, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 })
-    const [button, brand, bar] = await Promise.all([
-      menu.boundingBox(),
-      home.boundingBox(),
-      page.locator(".bar").boundingBox(),
-    ])
-    expect(button).toMatchObject({ width: 40, height: 40 })
-    expect(button!.x).toBeCloseTo(bar!.x, 0)
-    expect(brand!.x - button!.x - button!.width).toBeCloseTo(width <= 767 ? 8 : 12, 0)
+    await expectRightControls(page, width, 96)
   }
+  await menu.click()
+  await expect(page.getByRole("menuitem", { name: "Language: English" })).toBeFocused()
+  await page.mouse.click(4, 24)
+  await expect(menu).toHaveAttribute("aria-expanded", "false")
+  await expect(menu).toBeFocused()
 })
 
 for (const width of [360, 390])
@@ -78,10 +97,12 @@ for (const width of [360, 390])
       await expect(signIn).toHaveCSS("background-color", "rgb(255, 255, 255)")
       await expect(signIn).toHaveCSS("border-top-color", "rgb(22, 20, 15)")
       expect((await signIn.boundingBox())!.height).toBe(40)
+      await expectRightControls(page, width, 96)
       await expectHeader(page)
 
       await signIn.click()
       await expect(page.locator(".account-trigger")).toBeVisible()
+      await expectRightControls(page, width, 40)
       await expectHeader(page)
     })
 

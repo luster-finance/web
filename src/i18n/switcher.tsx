@@ -83,10 +83,15 @@ export function SiteMenu({ initial }: { initial: Display }) {
   }, [open])
   useEffect(() => {
     if (!open) return
-    const close = (e: PointerEvent) => {
-      if (e.target instanceof Element && e.target.closest(".operation-toast")) return
-      if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node))
-        setMode("closed")
+    const close = (e: MouseEvent) => {
+      if (!(e.target instanceof Element)) return
+      if (e.target.closest(".operation-toast, .account-trigger")) return
+      if (menu.current?.contains(e.target) || trigger.current?.contains(e.target)) return
+      setMode("closed")
+      trigger.current?.focus({ preventScroll: true })
+    }
+    const handOff = (event: Event) => {
+      if (event.target !== trigger.current) setMode("closed")
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return
@@ -94,13 +99,19 @@ export function SiteMenu({ initial }: { initial: Display }) {
       setMode("closed")
       trigger.current?.focus({ preventScroll: true })
     }
-    document.addEventListener("pointerdown", close)
+    document.addEventListener("click", close)
+    document.addEventListener("luster-header-menu-opening", handOff)
     document.addEventListener("keydown", escape)
     return () => {
-      document.removeEventListener("pointerdown", close)
+      document.removeEventListener("click", close)
+      document.removeEventListener("luster-header-menu-opening", handOff)
       document.removeEventListener("keydown", escape)
     }
   }, [open])
+  function openMenu() {
+    trigger.current?.dispatchEvent(new Event("luster-header-menu-opening", { bubbles: true }))
+    setMode("menu")
+  }
   function choose(next: Locale) {
     setMode("closed")
     trigger.current?.focus({ preventScroll: true })
@@ -160,14 +171,16 @@ export function SiteMenu({ initial }: { initial: Display }) {
         aria-expanded={open}
         aria-controls="site-menu-panel"
         onClick={() => {
-          if (open) trigger.current?.focus({ preventScroll: true })
-          setMode(open ? "closed" : "menu")
+          if (open) {
+            trigger.current?.focus({ preventScroll: true })
+            setMode("closed")
+          } else openMenu()
         }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown") return
           event.preventDefault()
           if (open) language.current?.focus({ preventScroll: true })
-          else setMode("menu")
+          else openMenu()
         }}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">

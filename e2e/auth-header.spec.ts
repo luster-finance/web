@@ -222,9 +222,9 @@ for (const lang of locales) {
         expect(main).toEqual([bar![0], bar![2]])
       }
       expect(account![2]).toBe(96)
-      expect(right(account!)).toBe(right(bar!))
-      expect(menu![0]).toBe(bar![0])
-      expect(brand![0]! - right(menu!)).toBe(isMobile ? 8 : 12)
+      expect(right(menu!)).toBe(right(bar!))
+      expect(brand![0]).toBe(bar![0])
+      expect(menu![0]! - right(account!)).toBe(isMobile ? 8 : 12)
     }
   })
 
@@ -568,6 +568,68 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   await expect.poll(() => icon.innerHTML()).toBe(graphic)
   await page.reload()
   await expect.poll(() => icon.innerHTML()).toBe(graphic)
+
+  await visit(page, "result", "en", "/profile")
+  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+  await expect.poll(() => icon.innerHTML()).not.toBe(graphic)
+})
+
+test("the header menus hand off focus and close without moving the page", async ({
+  page,
+  isMobile,
+}) => {
+  for (const width of isMobile ? [390, 360] : [1440]) {
+    await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
+    await visit(page, "signed-in", "en", "/market")
+    const account = trigger(page)
+    const menu = page.getByRole("button", { name: "Menu", exact: true })
+    const language = page.getByRole("menuitem", { name: "Language: English", exact: true })
+    const copy = page.getByRole("menuitem", { name: "Copy address", exact: true })
+    await expect(account).toBeEnabled()
+    await expect(menu).toBeEnabled()
+    await expect(page.locator("#content .market-catalog")).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 320))
+    expect(await page.evaluate(() => window.scrollY)).toBe(320)
+
+    await menu.press("ArrowDown")
+    await expect(language).toBeFocused()
+    if (isMobile) await account.tap()
+    else await account.click()
+    await expect(menu).toHaveAttribute("aria-expanded", "false")
+    await expect(copy).toBeFocused()
+
+    if (isMobile) {
+      const sheet = page.getByRole("dialog", { name: "Account", exact: true })
+      await expect(sheet).toBeVisible()
+      await page.touchscreen.tap(8, 8)
+      await expect(sheet).toBeHidden()
+      await account.press("ArrowDown")
+      await page.keyboard.press("Escape")
+      await expect(sheet).toBeHidden()
+      await expect(account).toBeFocused()
+      await menu.tap()
+    } else {
+      const [panel, bar] = await Promise.all([
+        page.getByRole("menu", { name: "Account", exact: true }).boundingBox(),
+        page.locator(".bar").boundingBox(),
+      ])
+      expect(panel!.x + panel!.width).toBeCloseTo(bar!.x + bar!.width, 0)
+      expect(panel!.x).toBeGreaterThanOrEqual(0)
+      await copy.click({ trial: true })
+      await page.mouse.click(4, 24)
+      await expect(account).toHaveAttribute("aria-expanded", "false")
+      await expect(account).toBeFocused()
+      await account.press("ArrowDown")
+      await expect(copy).toBeFocused()
+      await menu.click()
+      await expect(account).toHaveAttribute("aria-expanded", "false")
+    }
+    await expect(language).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(menu).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY)).toBe(320)
+  }
 })
 
 test("new notifications stack above earlier errors and reveal them when space opens", async ({

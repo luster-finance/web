@@ -26,6 +26,9 @@ const only = (name: string) => flag(name)?.split(",")
 const configFilter = only("--configs")
 const scenarioFilter = only("--scenarios")
 const passes = only("--pass") ?? ["video", "strips"]
+// --no-clock leaves the page clock running: timers then fire in real time while animations are stepped.
+const holdClock = !args.includes("--no-clock")
+if (!holdClock) args.splice(args.indexOf("--no-clock"), 1)
 const [url = "", label = "run"] = args
 const origin = new URL(url).origin
 const out = `shots/lus-143/${label}`
@@ -285,18 +288,27 @@ const scenarios: Scenario[] = [
     ready: coin,
     async beats(t) {
       // The sheet is open from the address. A recent pull in view reopens it; without one the page is loaded again.
-      const pull = await t.page.evaluate(() => {
-        const button = [...document.querySelectorAll<HTMLElement>("#m-recent button")].find(
-          (button) => {
-            const { left, right } = button.getBoundingClientRect()
-            return left >= 0 && right <= innerWidth
-          },
-        )
-        button?.setAttribute("data-lus143-opener", "")
-        return !!button
-      })
-      const reopen: Beat = pull
-        ? { name: "open", act: () => t.press("[data-lus143-opener]") }
+      const pull = () =>
+        t.page.evaluate(() => {
+          const button = [...document.querySelectorAll<HTMLElement>("#m-recent button")].find(
+            (button) => {
+              const { left, right, top, bottom } = button.getBoundingClientRect()
+              return left >= 8 && right <= innerWidth - 8 && top >= 0 && bottom <= innerHeight
+            },
+          )
+          if (!button) return null
+          const { x, y, width, height } = button.getBoundingClientRect()
+          return { x: x + width / 2, y: y + height / 2 }
+        })
+      const reopen: Beat = (await pull())
+        ? {
+            name: "open",
+            act: async () => {
+              const spot = await pull()
+              if (!spot) throw new Error("No recent pull in view")
+              await t.point(spot.x, spot.y)
+            },
+          }
         : {
             name: "open-by-address",
             strip: false,
@@ -314,7 +326,10 @@ const scenarios: Scenario[] = [
         {
           name: "nested-filter-open",
           act: async () => {
-            await t.page.locator(nested).scrollIntoViewIfNeeded()
+            await t.page.evaluate(
+              (selector) => document.querySelector(selector)?.scrollIntoView({ block: "center" }),
+              nested,
+            )
             await t.press(nested)
           },
         },
@@ -466,7 +481,7 @@ function tools(page: Page, phone: boolean): Tools {
     async blank() {
       const spot = await page.evaluate(() => {
         const busy =
-          "a, button, input, select, textarea, summary, label, [role=button], [tabindex], dialog, .account-menu, .site-menu-panel, .site-header, .toast-stack, #main-navigation, .draw-bar"
+          "a, button, input, select, textarea, summary, label, [role=button], dialog, .account-menu, .site-menu-panel, .site-header, .toast-stack, #main-navigation, .draw-bar"
         for (let y = innerHeight - 140; y > 120; y -= 20)
           for (const x of [12, innerWidth - 12, innerWidth / 2, innerWidth / 4]) {
             const hit = document.elementFromPoint(x, y)
@@ -522,7 +537,7 @@ async function start(config: Config, scenario: Scenario, pass: "video" | "strips
   })
   await page.addInitScript(installProbe)
   if (scenario.wallet) await useTestWallet(page)
-  if (pass === "strips") await page.clock.install()
+  if (pass === "strips" && holdClock) await page.clock.install()
   await page.goto(origin + scenario.path, { waitUntil: "load" })
   if (scenario.wallet) {
     await page.locator(".account .sign-in").click({ timeout: 20_000 })
@@ -600,8 +615,10 @@ async function strips(config: Config, scenario: Scenario, dir: string) {
       await mkdir(folder, { recursive: true })
       let held = false
       try {
-        await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250)
-        held = true
+        if (holdClock) {
+          await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250)
+          held = true
+        }
         await page.evaluate(() => window.lus143.arm())
         await beat.act()
         // A framework can render one task after the press. Wait for the first held animation, in real time.
@@ -620,7 +637,7 @@ async function strips(config: Config, scenario: Scenario, dir: string) {
         await shoot(0)
         let tracked = await page.evaluate(() => window.lus143.count())
         for (let step = 1; step <= 14; step++) {
-          await page.clock.runFor(STEP)
+          if (held) await page.clock.runFor(STEP)
           const state = await page.evaluate((step) => window.lus143.advance(step), step)
           tracked = Math.max(tracked, state.tracked)
           await shoot(step)

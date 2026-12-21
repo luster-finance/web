@@ -1,5 +1,3 @@
-export const routeMotionCSS = "@view-transition { navigation: auto }"
-
 function skipIfIneligible(from: URL, to: URL) {
   const eligible = (url: URL) =>
     /^\/(?:market|profile|coins\/\d{1,3})?$/.test(url.pathname) &&
@@ -11,68 +9,67 @@ function skipIfIneligible(from: URL, to: URL) {
 }
 
 function installDocumentMotion(skip: typeof skipIfIneligible) {
-  function prepare(
-    transition: ViewTransition,
-    from: string,
-    to: string,
-    phase: "outgoing" | "incoming" | "restored",
-  ) {
-    const source = new URL(from)
-    const destination = new URL(to)
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || skip(source, destination)) {
-      void transition.ready.catch(() => {})
-      transition.skipTransition()
-      return
-    }
-    // A cached document retains the navigation timing from its first load.
-    const timing = phase === "incoming" && performance.getEntriesByType("navigation")[0]
-    if (timing instanceof PerformanceNavigationTiming && timing.responseStart > 700) {
-      void transition.ready.catch(() => {})
-      transition.skipTransition()
-      return
-    }
+  // Before hydration a menu link follows the browser's normal document navigation.
+  // A handled router click has already been cancelled by the time it reaches window.
+  let opening: HTMLAnchorElement | null = null
+  const clearPress = () => {
+    opening?.removeAttribute("data-opening")
+    opening = null
   }
-  window.addEventListener("pageswap", (e) => {
-    const to = e.activation?.entry?.url
-    if (e.viewTransition && to) prepare(e.viewTransition, location.href, to, "outgoing")
-  })
-  let cached = false
-  window.addEventListener("pagehide", (e) => {
-    cached = e.persisted
-  })
-  window.addEventListener("pagereveal", (e) => {
-    const phase = cached ? "restored" : "incoming"
-    cached = false
-    const activation = window.navigation?.activation
-    const from = activation?.from?.url
-    if (!e.viewTransition || !from) return
-    const source = new URL(from)
+  window.addEventListener("click", (event) => {
+    clearPress()
     if (
-      phase === "incoming" &&
-      activation?.navigationType === "push" &&
-      source.pathname === "/market" &&
-      /^\/coins\/\d{1,3}$/.test(location.pathname) &&
-      !skip(source, new URL(location.href))
-    ) {
-      // A captured body cannot receive pointer input. Fade the incoming live content instead.
-      void e.viewTransition.ready.catch(() => {})
-      e.viewTransition.skipTransition()
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const enter = () => {
-          const content = document.getElementById("content")
-          if (content) content.dataset.routeEnter = "coin-native"
-          return !!content
-        }
-        if (!enter()) {
-          const observer = new MutationObserver(() => {
-            if (enter()) observer.disconnect()
-          })
-          observer.observe(document.documentElement, { childList: true, subtree: true })
-        }
-      }
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !(event.target instanceof Element)
+    )
       return
+    const link = event.target.closest<HTMLAnchorElement>("#main-navigation a[href]")
+    if (
+      !link ||
+      link.target ||
+      link.hasAttribute("download") ||
+      link.relList.contains("external") ||
+      link.origin !== location.origin ||
+      link.href === location.href
+    )
+      return
+    opening = link
+    link.setAttribute("data-opening", "")
+  })
+  for (const event of ["pagehide", "pageshow", "popstate", "pointerdown", "keydown"])
+    window.addEventListener(event, clearPress)
+  window.navigation?.addEventListener("navigateerror", clearPress)
+  window.addEventListener("pagereveal", () => {
+    const activation = window.navigation?.activation
+    if (
+      activation?.navigationType !== "push" ||
+      !activation.from?.url ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return
+    const source = new URL(activation.from.url)
+    if (
+      source.pathname !== "/market" ||
+      !/^\/coins\/\d{1,3}$/.test(location.pathname) ||
+      skip(source, new URL(location.href))
+    )
+      return
+    const enter = () => {
+      const content = document.getElementById("content")
+      if (content) content.dataset.routeEnter = "coin-native"
+      return !!content
     }
-    prepare(e.viewTransition, from, location.href, phase)
+    if (!enter()) {
+      const observer = new MutationObserver(() => {
+        if (enter()) observer.disconnect()
+      })
+      observer.observe(document.documentElement, { childList: true, subtree: true })
+    }
   })
 }
 
@@ -80,17 +77,13 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
 export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
 
 /** How a page arrives inside the document. Only the new body moves; the old one leaves at once. */
-export type RouteMotion = "none" | "fade" | "coin-fade" | "menu-fade" | "open" | "back"
-export type Travel =
-  | { kind: "push" | "menu" }
-  | { kind: "traverse"; back: boolean | null; native: boolean }
+export type RouteMotion = "none" | "fade" | "coin-fade" | "menu-fade"
+export type Travel = { kind: "push" | "menu" } | { kind: "traverse"; native: boolean }
 export type Screen = { narrow: boolean; reduced: boolean; viewTransitions: boolean }
 
 const isCoin = (url: URL) => url.pathname.startsWith("/coins/")
 const isList = (url: URL) => url.pathname === "/" || url.pathname === "/market"
 
-// A new Market coin stays interactive during its live fade. On phones Gacha opens and list/coin history
-// slide in the direction of travel. Menu and desktop soft navigations keep their own fades.
 export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Screen): RouteMotion {
   if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
   // iOS already animated its swipe back.
@@ -99,12 +92,9 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
   const detail = isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
   if (!detail || !screen.narrow) return "fade"
   if (travel.kind === "push" && from.pathname === "/market" && isCoin(to)) return "coin-fade"
-  const opens = travel.kind === "traverse" && travel.back !== null ? !travel.back : isCoin(to)
-  return opens ? "open" : "back"
+  return "none"
 }
 
-let active: ViewTransition | undefined
-let latest = 0
 let planned: { path: string; motion: RouteMotion } | null = null
 
 export const currentScreen = (): Screen => ({
@@ -176,11 +166,10 @@ export function stopRouteMotion() {
       .find((item) => (item as CSSAnimation).animationName === fading)
     if (typeof animation?.currentTime === "number") cutsFade = animation.currentTime < 120
   }
-  interrupted = !!active || cutsFade || now - stillAt < 200
+  interrupted = cutsFade || now - stillAt < 200
   if (interrupted) stillAt = now
   if (fading || nativeCoin) content?.removeAttribute("data-route-enter")
   fading = null
-  active?.skipTransition()
 }
 
 /** Whether the latest action cut a motion short. It holds until the next action, however often the router plans
@@ -196,38 +185,5 @@ export function planRouteMotion(path: string, motion: RouteMotion) {
 export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
-  if (
-    content &&
-    plan?.path === path &&
-    (plan.motion === "fade" || plan.motion === "coin-fade" || plan.motion === "menu-fade")
-  )
-    fade(content, plan.motion)
-}
-
-// Call after the router has resolved data. The callback commits DOM, focus and scroll together.
-export async function runRouteTransition(
-  motion: "open" | "back",
-  commit: () => void | Promise<void>,
-): Promise<void> {
-  const attempt = ++latest
-  if (active || !document.startViewTransition) {
-    // A move during a slide shows its page at once.
-    active?.skipTransition()
-    await commit()
-    return
-  }
-  const root = document.documentElement
-  root.dataset.routeMotion = motion
-  const transition = document.startViewTransition(async () => {
-    if (attempt === latest) await commit()
-  })
-  active = transition
-  void transition.ready.catch(() => {})
-  const settle = () => {
-    if (active !== transition) return
-    active = undefined
-    delete root.dataset.routeMotion
-  }
-  void transition.finished.then(settle, settle)
-  await transition.updateCallbackDone
+  if (content && plan?.path === path && plan.motion !== "none") fade(content, plan.motion)
 }

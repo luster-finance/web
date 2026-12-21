@@ -4,6 +4,11 @@ import type { Page } from "@playwright/test"
 
 export type Frame = {
   t: number
+  mainLeft: number
+  mainOffsetX: number
+  rootX: number
+  overflowX: number
+  scrollY: number
   heads: string[]
   opening: boolean
   filter: string
@@ -172,8 +177,15 @@ export function installRecorder() {
       node = node.parentElement
     )
       chrome *= Number(getComputedStyle(node).opacity)
+    const main = content.getBoundingClientRect()
+    const root = document.documentElement
     motion.frames.push({
       t: Math.round(performance.now() - at),
+      mainLeft: main.left,
+      mainOffsetX: main.left - (root.clientWidth - main.width) / 2,
+      rootX: root.getBoundingClientRect().x,
+      overflowX: root.scrollWidth - root.clientWidth,
+      scrollY,
       heads: [...content.querySelectorAll("h1")]
         .filter((head) => head.checkVisibility())
         .map((head) => head.textContent ?? ""),

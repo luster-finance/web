@@ -8,13 +8,13 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
-Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に渡し、SP のコイン詳細の往復だけを `runRouteTransition` の View Transition で包む。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に通知する。Vinext の履歴復元と DOM の確定をそのまま使い、SP の Gacha と詳細の往復でページのスナップショットを撮影しない。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
 Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。コイン詳細と一覧（Gacha・Market）の間の遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
 
 ### メニューの切り替え
 
-Gacha、Market、Profile の RSC は URL、言語、為替レート、チケットの値段だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
+Gacha、Market、Profile の RSC は URL、言語、為替レート、チケットの値段だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。 Gacha と Market のコイン一覧では、読み込み後のアイドル時間にカードの可視範囲を監視し、半分以上見えたカードの詳細 RSC を同じ言語で先読みする。
 
 メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターも同じ押下で動き出す。React は最初の部分をそのクリックの終わりに描き、ルーターの画面は分割して描くため、最初の部分が次のフレームに出る。ルーターの最初の移動だけは、そのコードを初めて実行してフレームを遅らせるため、フレームの後に始める。全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。押下中に読み込みが終わった元の画面のモジュールは、文書全体から要素を探すため最初の画面にも作用してしまう。そこで押下が取り消されるまで待ち、画面が確定した場合は実行しない。先読みはページのモジュールが動き始めてから始める（モジュールのない画面では起動時から）。
 

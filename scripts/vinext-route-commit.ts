@@ -21,47 +21,11 @@ function navigationController(code: string) {
 		// A shallow language change can retain the previous server-rendered tree.
 		if (!sameRouteLocale(createSnapshotPathAndSearch(options.state.navigationSnapshot), options.targetHref)) return false;`,
   )
-  code = replaceOnce(
-    code,
-    "if (republishPendingRouterState) startTransition",
-    `if (visibleCommitMode === "synchronous") flushSync(() => setter(committedState));
-			else if (republishPendingRouterState) startTransition`,
-  )
-  code = replaceOnce(
-    code,
-    `options.beforeCommit?.();
-		dispatchVisibleCommit(approval.approvedCommit);`,
-    `const commit = () => {
-			options.beforeCommit?.();
-			dispatchVisibleCommit(approval.approvedCommit);
-		};
-		if (options.scheduleCommit) options.scheduleCommit(commit);
-		else commit();`,
-  )
   return replaceOnce(
     code,
     `dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, options.visibleCommitMode ?? "transition", shouldRepublishPendingRouterState(options));`,
-    `const from = createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot);
-			const transition = siteRouteTransition(from, options.targetHref, options.actionType === "traverse");
-			const publish = (mode) => dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, mode, shouldRepublishPendingRouterState(options));
-			if (transition) {
-				let published = false;
-				await transition(async () => {
-					if (!isCurrentNavigation(options.navId)) return;
-					published = true;
-					publish("synchronous");
-					await committed;
-				});
-				if (!published) {
-					pendingNavigationCommits.delete(renderId);
-					pendingNavigationPrePaintEffects.delete(renderId);
-					pendingNavigationFailureTargets.delete(renderId);
-					releaseRenderSnapshot(renderId);
-					settlePendingBrowserRouterState(options.pendingRouterState);
-					consumeAppRouterScrollIntent(options.scrollIntent ?? null);
-					return "no-commit";
-				}
-			} else publish(options.visibleCommitMode ?? "transition");`,
+    `siteRouteTransition(createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot), options.targetHref, options.actionType === "traverse");
+        dispatchApprovedVisibleCommit(renderId, approvedCommit, options.pendingRouterState, options.visibleCommitMode ?? "transition", shouldRepublishPendingRouterState(options));`,
   )
 }
 
@@ -113,80 +77,15 @@ function scheduleHistoryMenuPrefetch(navId) {
   )
   code = replaceOnce(
     code,
-    "function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false) {",
-    `function restoreHistoryStateSnapshot(historyState, navId, onApprovedBeforeCommit, restoreCopiedExternalHistoryEntry = false, scheduleCommit) {
-	const finishRestore = () => {
-		clientNavigationCacheGeneration += 1;
-		revokeHistoryRestoreNavigationReuse(visitedResponseCache);
-		disableNavigationResponsePrefetchCacheReuse();
-		if (restoreCopiedExternalHistoryEntry) commitClientNavigationState(navId, { releaseSnapshot: false });
-		else flushPendingHistoryRestoreCommit();
-		scheduleHistoryMenuPrefetch(navId);
-	};`,
-  )
-  code = replaceOnce(
-    code,
-    `targetHref: window.location.href
-			})
-		});
-	});
-	if (!restored) return false;
-	clientNavigationCacheGeneration += 1;
-	revokeHistoryRestoreNavigationReuse(visitedResponseCache);
-	disableNavigationResponsePrefetchCacheReuse();
-	if (restoreCopiedExternalHistoryEntry) commitClientNavigationState(navId, { releaseSnapshot: false });
-	else flushPendingHistoryRestoreCommit();`,
-    `targetHref: window.location.href,
-				scheduleCommit: scheduleCommit && ((commit) => scheduleCommit(() => {
-					flushSync(commit);
-					finishRestore();
-				}))
-			})
-		});
-	});
-	if (!restored) return false;
-	if (!scheduleCommit) finishRestore();`,
-  )
-  code = replaceOnce(
-    code,
-    `if (restoreHistoryStateSnapshot(event.state, snapshotNavigationId, () => {
-			navigationAbortCoordinator.abortActive();
-			notifyAppRouterTransitionStart(href, "traverse");
-		}, isExternalHistoryEntry)) {`,
-    `const transition = hasBrowserRouterState() && siteRouteTransition(
-			createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot), href, true);
-		const finish = () => {`,
+    "else flushPendingHistoryRestoreCommit();\n\treturn true;",
+    "else flushPendingHistoryRestoreCommit();\n\tscheduleHistoryMenuPrefetch(navId);\n\treturn true;",
   )
   return replaceOnce(
     code,
-    `browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
-			return;
-		}
-		browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
-		handlePopstate(event);`,
-    `browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
-		};
-		const scheduleCommit = transition && ((commit) => queueMicrotask(() => {
-			if (!browserNavigationController.isCurrentNavigation(snapshotNavigationId)) return;
-			void transition(() => {
-				if (!browserNavigationController.isCurrentNavigation(snapshotNavigationId)) return;
-				if (location.href !== href) {
-					browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
-					return;
-				}
-				commit();
-				finish();
-			});
-		}));
-		if (restoreHistoryStateSnapshot(event.state, snapshotNavigationId, () => {
-			navigationAbortCoordinator.abortActive();
-			notifyAppRouterTransitionStart(href, "traverse");
-		}, isExternalHistoryEntry, scheduleCommit)) {
-			if (!scheduleCommit) finish();
-			return;
-		}
-		browserNavigationController.finalizeNavigation(snapshotNavigationId, null);
-		handlePopstate(event);`,
+    "const snapshotNavigationId = browserNavigationController.beginNavigation();",
+    `const snapshotNavigationId = browserNavigationController.beginNavigation();
+        if (hasBrowserRouterState()) siteRouteTransition(
+            createSnapshotPathAndSearch(getBrowserRouterState().navigationSnapshot), href, true);`,
   )
 }
 

@@ -71,7 +71,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .bar nav { display: flex; gap: 4px; margin-right: auto }
 .bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: var(--secondary); padding: 10px 0; border-radius: var(--r-full) }
 .bar nav a:hover { color: var(--primary) }
-.bar nav a[aria-current] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
+.bar nav a:is([aria-current],[data-opening]) { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .account { position: relative; flex: none; width: 96px; height: 40px }
 .account:has(.account-trigger), html[data-session-hint=in] .account[aria-busy=true] { width: 40px }
 .account > :is(.btn, .sk-pill) { width: 100%; height: 100% }
@@ -682,15 +682,15 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prizes li[hidden],.draw-bar[hidden] {display:none}
 .market-catalog {display:grid;gap:16px}
 .market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start;transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
-.market-catalog .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
+.prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
 @media (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize[data-opening] {transform:scale(.98);transition-property:border-color}
+  .prize[data-opening] {transform:scale(.98);transition-property:border-color}
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize:active {transform:scale(.98)}
+  .prize:active {transform:scale(.98)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .market-catalog .prize[data-opening] {border-color:var(--primary);transition:none}
+  .prize[data-opening] {border-color:var(--primary);transition:none}
 }
 .market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
 .market-catalog .prize-row b {white-space:normal;font-size:12px}
@@ -744,9 +744,9 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
   .bar nav {position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);height:var(--tab-bar);padding-bottom:env(safe-area-inset-bottom);gap:0;background:var(--neutral);border-top:1px solid var(--outline)}
   .bar nav a {display:grid;align-content:center;justify-items:center;width:100%;height:auto;grid-template:28px 11px / 1fr;gap:3px;padding:0;border-radius:0;font:500 11px/1 var(--sans)}
   .bar nav [data-copy]:lang(ja,zh,ko) {font-family:sans-serif}
-  .bar nav a[aria-current] {background:none;box-shadow:none}
+  .bar nav a:is([aria-current],[data-opening]) {background:none;box-shadow:none}
   .tab-icon {display:grid;place-items:center;width:56px;height:28px;border-radius:var(--r-full)}
-  .bar nav a[aria-current] .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
+  .bar nav a:is([aria-current],[data-opening]) .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
   .bar nav a:focus-visible {outline-offset:-2px}
   .bar nav a::before,.bar nav a::after {display:none}
 }
@@ -865,21 +865,6 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 #content .sk { animation-delay: 300ms }
 .rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
 
-.site-header { view-transition-name: site-header }
-#content { view-transition-name: route-content }
-@media (max-width:639px) { #main-navigation { view-transition-name: bottom-tabs } }
-::view-transition { pointer-events: none }
-::view-transition-group(root), ::view-transition-group(route-content),
-::view-transition-group(site-header), ::view-transition-group(bottom-tabs),
-::view-transition-old(root), ::view-transition-new(root),
-::view-transition-old(site-header), ::view-transition-new(site-header),
-::view-transition-old(bottom-tabs), ::view-transition-new(bottom-tabs) { animation: none; mix-blend-mode: normal }
-::view-transition-old(root), ::view-transition-old(site-header), ::view-transition-new(bottom-tabs) { display: none }
-::view-transition-old(route-content) { animation: route-out 120ms var(--ease) both }
-::view-transition-new(route-content) { animation: route-in 160ms var(--ease-out) both }
-@keyframes route-out { to { opacity: 0 } }
-@keyframes route-in { from { opacity: 0 } }
-/* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
 #content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
 #content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
 @keyframes route-enter-a { from { opacity: .4 } }
@@ -900,14 +885,3 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }
-html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
-html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
-html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }
-html[data-route-motion=back]::view-transition-new(route-content) { animation: route-back 200ms var(--ease-out) both }
-@keyframes route-open { from { opacity: .4; transform: translateX(24px) } }
-@keyframes route-back { from { opacity: .4; transform: translateX(-24px) } }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(route-content), ::view-transition-new(route-content) { animation: none }
-  ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }
-  ::view-transition-new(bottom-tabs) { display: block }
-}

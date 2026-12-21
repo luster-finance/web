@@ -1,4 +1,5 @@
 import { CoinGrid } from "./coin-grid"
+import { marketDepartureScript } from "./edition/market-departure-entry"
 import { poolOdds } from "./gacha/prizes"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
@@ -112,6 +113,9 @@ export function MarketPage({
           <p id="m-fresh" className="machine-foot" role="status" />
         </section>
         <section className="pool" aria-labelledby="pool-title">
+          {first === undefined && (
+            <script dangerouslySetInnerHTML={{ __html: marketDepartureScript }} />
+          )}
           <h2 className="sr-only" id="pool-title">
             {copy("Prize pool")}
           </h2>

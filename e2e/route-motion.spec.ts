@@ -89,9 +89,6 @@ async function open(page: Page, path: string) {
   await page.waitForTimeout(300)
 }
 
-// The x offset of a computed transform, `none` or `matrix(a, b, c, d, x, y)`.
-const translateX = (transform: string) =>
-  transform === "none" ? 0 : Number(/matrix\(([^)]+)\)/.exec(transform)![1]!.split(",")[4])
 // In the page: calls `act` as soon as a page motion runs (the body's fade or a View Transition) while the URL starts
 // with `at`. It listens for the fade's start and polls with timers, so it does not depend on the runner painting a
 // frame. Fails after five seconds with what the page showed.
@@ -256,14 +253,10 @@ function expectCleanFrames(frames: Frame[], destination: string) {
   expect(frames.length).toBeGreaterThan(2)
   for (const frame of frames) {
     expect(frame.heads, `frame at ${frame.t} ms shows exactly one page`).toHaveLength(1)
-    if (frame.snapshot) {
-      expect(frame.snapshot.old, `old body at ${frame.t} ms`).toBe(false)
-      // The header and the tabs the transition shows stay where they were, fully opaque, as one image each.
-      const first = frames.find(({ snapshot }) => snapshot)!.snapshot!
-      expect(frame.snapshot.chrome).toEqual(first.chrome)
-      for (const part of frame.snapshot.chrome.filter((entry) => /^(old|new) /.test(entry)))
-        expect(part).toMatch(/^(old|new) 1 none$/)
-    }
+    expect(frame.snapshot, `live content at ${frame.t} ms`).toBeNull()
+    expect(Math.abs(frame.mainOffsetX)).toBeLessThanOrEqual(1)
+    expect(Math.abs(frame.rootX)).toBeLessThanOrEqual(1)
+    expect(frame.overflowX).toBeLessThanOrEqual(0)
     expect(frame.chrome).toBe(1)
     expect(frame.header).toEqual(frames[0]!.header)
     expect(frame.tabs).toEqual(frames[0]!.tabs)
@@ -332,24 +325,9 @@ function expectStill(frames: Frame[]) {
   }
 }
 
-// On a phone a coin and its list slide 24 px in the direction of travel while fading from 40%, over 200 ms.
-function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | -1) {
-  expect(result.transitions).toBe(1)
-  expect(result.durations).toEqual([200])
-  // The declared start, which headless WebKit may not paint: 40% and 24 px in the direction of travel.
-  const [start] = result.keyframes[0]!
-  expect(Number(start!.opacity)).toBe(0.4)
-  expect(start!.transform).toMatch(new RegExp(`^translateX?\\(${24 * direction}px\\)$`))
-  const moving = result.frames.filter((frame) => frame.snapshot)
-  // Headless WebKit can paint as few as two frames in 200 ms.
-  expect(moving.length).toBeGreaterThan(0)
-  const first = moving[0]!.snapshot!
-  expect(first.opacity).toBeGreaterThanOrEqual(0.4)
-  expect(first.opacity).toBeLessThan(1)
-  expect(translateX(first.transform) * direction).toBeGreaterThan(0)
-  expect(Math.abs(translateX(first.transform))).toBeLessThanOrEqual(24)
-  for (const frame of moving) expect(frame.snapshot!.old).toBe(false)
-  expect(result.frames.at(-1)!.snapshot).toBeNull()
+function expectStationaryArrival(result: Awaited<ReturnType<typeof record>>) {
+  expect(result.transitions).toBe(0)
+  expectStill(result.frames)
 }
 
 test.describe("menu presses", () => {
@@ -546,9 +524,7 @@ test.describe("menu presses", () => {
 
 for (const from of ["/", "/market"] as const)
   test.describe(`${from === "/" ? "Gacha" : "Market"} and a coin`, () => {
-    test("open, Back, Forward and the back link move in the direction of travel", async ({
-      page,
-    }) => {
+    test("open, Back, Forward and the back link keep the page in place", async ({ page }) => {
       await open(page, from + "?lang=en")
       const card = page.locator(`${lists[from]} .prize`).nth(4)
       const href = (await card.getAttribute("href"))!
@@ -563,7 +539,7 @@ for (const from of ["/", "/market"] as const)
       await expect(page).toHaveURL(coin)
       const coinHead = opened.frames.at(-1)!.heads[0]!
       expectCleanFrames(opened.frames, coinHead)
-      if (narrow(page) && from === "/") expectSlide(opened, 1)
+      if (narrow(page) && from === "/") expectStationaryArrival(opened)
       else {
         expect(opened.transitions).toBe(0)
         expectFade(opened, coinHead, false, narrow(page))
@@ -572,20 +548,20 @@ for (const from of ["/", "/market"] as const)
       const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
       await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
       expectCleanFrames(back.frames, listHead)
-      if (narrow(page)) expectSlide(back, -1)
+      if (narrow(page)) expectStationaryArrival(back)
       else expectFade(back, listHead)
       expect(Math.round(await page.evaluate(() => scrollY))).toBe(scroll)
 
       const forward = await record(page, () => page.goForward({ waitUntil: "commit" }))
       await expect(page).toHaveURL(coin)
       expectCleanFrames(forward.frames, coinHead)
-      if (narrow(page)) expectSlide(forward, 1)
+      if (narrow(page)) expectStationaryArrival(forward)
       else expectFade(forward, coinHead)
 
       const link = await record(page, () => page.locator("#content .back-link").click())
       await expect(page).toHaveURL(/\/market\?lang=en$/)
       expectCleanFrames(link.frames, h1["/market"])
-      if (narrow(page)) expectSlide(link, -1)
+      if (narrow(page)) expectStationaryArrival(link)
       else expectFade(link, h1["/market"])
     })
   })
@@ -665,7 +641,7 @@ test("a coin pressed on a menu page's opening screen moves as a coin, not as the
     expect([h1["/market"], coinHead]).toContain(frame.heads[0])
   }
   expect(result.frames[0]!.opening).toBe(true)
-  if (narrow(page)) expectSlide(result, 1)
+  if (narrow(page)) expectStationaryArrival(result)
   else {
     expect(result.transitions).toBe(0)
     expect(result.fades).toEqual([120])
@@ -749,18 +725,29 @@ for (const native of [false, true])
     await expect(page.locator("#coin-page")).toBeVisible()
     await page.waitForTimeout(400)
     const forward = await record(page, async () => {
-      await whileMoving(page, "forward", "/market", "back")
+      if (narrow(page)) {
+        await page.goBack({ waitUntil: "commit" })
+        await expect(page.locator(".market-catalog")).toBeVisible()
+        await page.evaluate(() => history.forward())
+      } else {
+        await whileMoving(page, "forward", "/market", "back")
+      }
       await page.waitForURL(coin)
     })
     const arrived =
       forward.frames.map(({ heads }) => heads[0] === h1["/market"]).lastIndexOf(true) + 1
     expect(forward.frames.length - arrived).toBeGreaterThan(0)
-    expectStill(forward.frames.slice(arrived))
+    if (narrow(page)) {
+      expect(forward.transitions).toBe(0)
+      expect(forward.frames.at(-1)?.heads).toEqual([
+        await page.locator("#coin-page h1").innerText(),
+      ])
+    } else expectStill(forward.frames.slice(arrived))
 
     // The next action moves as usual.
     const again = await record(page, () => page.locator("#content .back-link").click())
     await expect(page).toHaveURL(/\/market\?lang=en$/)
-    if (narrow(page)) expectSlide(again, -1)
+    if (narrow(page)) expectStationaryArrival(again)
     else expectFade(again, h1["/market"])
   })
 
@@ -1037,6 +1024,122 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
     expect(await page.evaluate(() => (window as unknown as Recorder).motion.fades)).toEqual([
       initial,
     ])
+  })
+}
+
+test("a visible Gacha coin opens with its name, price and live action while fresh detail requests wait", async ({
+  page,
+}) => {
+  const href = "/coins/51?lang=en"
+  const isCoinPayload = (url: URL) => url.pathname === "/coins/51" && url.searchParams.has("_rsc")
+  const warmed = page
+    .waitForResponse((response) => isCoinPayload(new URL(response.url())) && response.ok(), {
+      timeout: 5000,
+    })
+    .then((r) => r.finished())
+  const card = page.locator('.pool a[data-serial="51"]')
+  await Promise.all([
+    warmed,
+    (async () => {
+      await page.goto("/?lang=en", { waitUntil: "commit" })
+      await card.scrollIntoViewIfNeeded()
+    })(),
+  ])
+  const price = await card.locator("[data-jpy]").innerText()
+  const held = Promise.withResolvers<void>()
+  await page.route(isCoinPayload, async (route) => {
+    await held.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await card.locator(".prize-name").click()
+    await expect(page).toHaveURL(href)
+    const detail = page.locator('#coin-page[data-serial="51"]')
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
+    await expect(detail.locator(".coin-price b")).toHaveText(price)
+    await detail.locator("a[data-free-draw]").click({ trial: true })
+    await page.goBack()
+    await expect(card).toBeInViewport()
+  } finally {
+    held.resolve()
+  }
+})
+
+for (const target of ["menu", "coin"] as const) {
+  test(`the first Gacha ${target} press is visible while the native document is pending`, async ({
+    page,
+    isMobile,
+  }) => {
+    // Keep the initial HTML interactive before the client router takes ownership.
+    let allowModules = false
+    const destination = Promise.withResolvers<void>()
+    const requested = Promise.withResolvers<void>()
+    await page.route(/\.js(?:\?|$)/, (route) =>
+      allowModules
+        ? route.continue()
+        : route.fulfill({ contentType: "application/javascript", body: "" }),
+    )
+    const path = target === "menu" ? "/profile" : "/coins/51"
+    await page.route(
+      (url) => url.pathname === path && !url.searchParams.has("_rsc"),
+      async (route) => {
+        if (route.request().isNavigationRequest()) {
+          requested.resolve()
+          await destination.promise
+        }
+        await route.continue().catch(() => {})
+      },
+    )
+    try {
+      await page.goto("/?lang=en")
+      const selector =
+        target === "menu"
+          ? '#main-navigation a[data-locale-path="/profile"]'
+          : '.pool a[data-serial="51"]'
+      const link = page.locator(selector)
+      await link.scrollIntoViewIfNeeded()
+      const hitTarget = target === "coin" ? link.locator(".prize-name") : link
+      const before = await link.evaluate((a) => {
+        const surface = a.querySelector(".tab-icon") ?? a
+        const paint = () => [
+          getComputedStyle(a).transform,
+          getComputedStyle(a).backgroundColor,
+          getComputedStyle(surface).backgroundColor,
+        ]
+        // Read the outgoing document after its click listeners have updated the pressed link.
+        // WebKit can suspend animation frames while a native document request is pending.
+        window.addEventListener(
+          "click",
+          () => {
+            sessionStorage.setItem("first-native-press", JSON.stringify(paint()))
+          },
+          { once: true },
+        )
+        return paint()
+      })
+      const press = isMobile ? hitTarget.tap() : hitTarget.click()
+      await requested.promise
+      allowModules = true
+      destination.resolve()
+      await press
+      await expect(page).toHaveURL(path + "?lang=en")
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: target === "menu" ? "Profile" : "Arethe Dolphin Nymph",
+        }),
+      ).toBeVisible()
+      const pressed = await page.evaluate(() => sessionStorage.getItem("first-native-press"))
+      expect(pressed).not.toBeNull()
+      expect(JSON.parse(pressed!)).not.toEqual(before)
+      await page.goBack()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(link).toBeVisible()
+      await expect(link).not.toHaveAttribute("data-opening", "")
+    } finally {
+      destination.resolve()
+      allowModules = true
+    }
   })
 }
 

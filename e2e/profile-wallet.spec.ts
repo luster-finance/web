@@ -1,0 +1,410 @@
+import { expect, test, type Page } from "@playwright/test"
+
+import { fixtureWallet } from "../scripts/design-review/data"
+import { message } from "../src/i18n/messages"
+
+const review = process.env.DESIGN_REVIEW_URL
+test.skip(!review, "Requires the read-only design-review Worker")
+
+const profile = (page: Page, lang: string, state = "funded") =>
+  page.goto(new URL(`/profile?lang=${lang}&review=${state}`, review).href)
+const wallet = (page: Page) => page.locator("#p-wallet")
+const toast = (page: Page) => page.locator(".operation-toast")
+
+async function openAccountCopy(page: Page, name: string) {
+  const avatar = page.locator(".account-trigger")
+  const menu = page.locator("#account-menu")
+  const copy = menu.getByRole("menuitem", { name, exact: true })
+  await expect(avatar).toBeVisible()
+  await avatar.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(copy).toBeFocused()
+  return { avatar, menu, copy }
+}
+
+async function expectClipboard(page: Page, address: string) {
+  await page.evaluate(() => {
+    const input = document.createElement("input")
+    input.id = "verify-clipboard"
+    const host = document.querySelector("dialog[open]") ?? document.body
+    host.append(input)
+  })
+  const input = page.locator("#verify-clipboard")
+  try {
+    await input.focus()
+    await page.keyboard.press("ControlOrMeta+V")
+    await expect(input).toHaveValue(address)
+    await input.fill("Clipboard verification")
+    await input.selectText()
+    await page.keyboard.press("ControlOrMeta+C")
+  } finally {
+    await input.evaluate((element) => element.remove())
+  }
+}
+
+for (const locale of [
+  {
+    lang: "en",
+    copy: "Copy address",
+    add: "Add SOL",
+    copied: "Address copied",
+    failed: "Copy failed",
+  },
+  {
+    lang: "ja",
+    copy: "アドレスをコピー",
+    add: "SOL を入れる",
+    copied: "アドレスをコピーしました",
+    failed: "コピーできませんでした",
+  },
+]) {
+  test(`Profile and Add SOL copy the complete address in ${locale.lang}`, async ({
+    browserName,
+    context,
+    page,
+    isMobile,
+  }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: new URL(review!).origin,
+      })
+    }
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+    )
+    await profile(page, locale.lang)
+    const copy = wallet(page).getByRole("button", { name: locale.copy, exact: true })
+    const explorer = wallet(page).getByRole("link", { name: /^US51.*ELFx/ })
+    await expect(explorer).toHaveAttribute("href", new RegExp(fixtureWallet))
+    await expect(explorer).toHaveAttribute("target", "_blank")
+    await explorer.focus()
+    await page.keyboard.press("Tab")
+    await expect(copy).toBeFocused()
+    await expect(copy).toHaveCSS("width", "40px")
+    await expect(copy).toHaveCSS("height", "40px")
+    await expect(copy).toHaveCSS("outline-width", "2px")
+    await expect(copy).toHaveCSS("outline-offset", "3px")
+
+    await page.keyboard.press("Enter")
+    await expect(copy).toBeFocused()
+    await expect(toast(page).getByRole("status")).toContainText(locale.copied)
+    await expect(toast(page).getByRole("status")).toContainText("US51…ELFx")
+    await expect(copy).toHaveAttribute("data-copied", "")
+    await expect(copy).not.toHaveAttribute("data-copied", "", { timeout: 3000 })
+    await expectClipboard(page, fixtureWallet)
+
+    await wallet(page).getByRole("button", { name: locale.add, exact: true }).click()
+    const sheet = page.getByRole("dialog", { name: locale.add, exact: true })
+    const filled = sheet.getByRole("button", { name: locale.copy, exact: true })
+    await expect(filled).toContainText(fixtureWallet)
+    await filled.focus()
+    await page.keyboard.press("Space")
+    await expect(filled).toBeFocused()
+    await expect(filled).toHaveAttribute("data-copied", "")
+    await expectClipboard(page, fixtureWallet)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+      })
+    })
+    await filled.focus()
+    await page.keyboard.press("Enter")
+    const failure = toast(page).getByRole("alert").filter({ hasText: locale.failed })
+    await expect(failure).toContainText(fixtureWallet)
+    await expect(filled).toBeFocused()
+    await expect(filled).not.toHaveAttribute("data-copied", "")
+    expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(fixtureWallet)
+  })
+
+  test(`Account copies the complete address and returns to the avatar in ${locale.lang}`, async ({
+    browserName,
+    context,
+    isMobile,
+    page,
+  }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: new URL(review!).origin,
+      })
+    }
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+    )
+    await profile(page, locale.lang)
+    const { avatar, menu, copy } = await openAccountCopy(page, locale.copy)
+    await expect(copy).toHaveCSS("width", "40px")
+    await expect(copy).toHaveCSS("height", "40px")
+
+    await page.keyboard.press(locale.lang === "en" ? "Enter" : "Space")
+    await expect(menu).toBeHidden()
+    await expect(avatar).toBeFocused()
+    await expect(avatar).toHaveAttribute("aria-expanded", "false")
+    const status = toast(page).getByRole("status")
+    await expect(status).toContainText(locale.copied)
+    await expect(status).toContainText("US51…ELFx")
+    await expectClipboard(page, fixtureWallet)
+  })
+
+  test(`Account keeps the copy row usable after clipboard failure in ${locale.lang}`, async ({
+    isMobile,
+    page,
+  }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+    )
+    await page.clock.install()
+    await page.addInitScript((lang) => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value:
+          lang === "en"
+            ? undefined
+            : { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+      })
+    }, locale.lang)
+    await profile(page, locale.lang)
+    const { menu, copy } = await openAccountCopy(page, locale.copy)
+    await page.keyboard.press(locale.lang === "en" ? "Space" : "Enter")
+
+    const failure = toast(page).getByRole("alert").filter({ hasText: locale.failed })
+    await expect(failure).toContainText(fixtureWallet)
+    await expect(menu).toBeVisible()
+    await expect(copy).toBeFocused()
+    await expect(copy).not.toHaveAttribute("data-copied", "")
+    await page.clock.runFor(8500)
+    await expect(failure).toBeVisible()
+    await page.keyboard.press("ArrowDown")
+    await expect(menu.getByRole("menuitem", { name: locale.add, exact: true })).toBeFocused()
+  })
+}
+
+test("Account discards a pending copy when the wallet changes", async ({ isMobile, page }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: () => {
+          const pending = Promise.withResolvers<void>()
+          Object.assign(window, { finishAccountCopy: pending.resolve })
+          return pending.promise
+        },
+      },
+    })
+  })
+  await profile(page, "en", "result")
+  const { menu } = await openAccountCopy(page, "Copy address")
+  await page.keyboard.press("Enter")
+  await expect.poll(() => page.evaluate(() => "finishAccountCopy" in window)).toBe(true)
+  await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+  await expect(menu).toHaveCount(0)
+  await expect(wallet(page).locator(".wallet-id").getByRole("link")).toHaveAttribute(
+    "href",
+    /cGfHiC/,
+  )
+  const { copy } = await openAccountCopy(page, "Copy address")
+
+  await page.evaluate(() => {
+    ;(window as unknown as { finishAccountCopy: () => void }).finishAccountCopy()
+  })
+  await expect(toast(page)).toHaveCount(0)
+  await expect(menu).toBeVisible()
+  await expect(copy).toBeFocused()
+})
+
+for (const lang of ["en", "ja"] as const) {
+  test(`guest Profile keeps the description, sign-in and tabs in place at 390px (${lang})`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const scripts = Promise.withResolvers<void>()
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await scripts.promise
+      await route.continue()
+    })
+    const signIn = wallet(page).getByRole("button", { name: message("Sign in", lang), exact: true })
+    const description = wallet(page).locator(".wallet-sub")
+    const descriptionText = message("Sign in with email or a Solana wallet.", lang)
+    const tabs = page.locator(".profile .tabs")
+    const geometry = async () => ({
+      description: await description.boundingBox(),
+      signIn: await signIn.boundingBox(),
+      tabs: await tabs.boundingBox(),
+    })
+    try {
+      await page.goto(new URL(`/profile?lang=${lang}&review=guest`, review).href, {
+        waitUntil: "commit",
+      })
+      await expect(tabs).toHaveCSS("display", "flex")
+      // The shell already knows the visitor is signed out while the new Profile module is pending.
+      await page.evaluate(() => (document.documentElement.dataset.session = "out"))
+      await expect(description).toBeVisible()
+      await expect(description).toHaveText(descriptionText)
+      await expect(signIn).toBeVisible()
+      await expect(signIn).toBeDisabled()
+      await page.evaluate(() =>
+        Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 1500))]),
+      )
+      const before = await geometry()
+
+      scripts.resolve()
+      await expect(signIn).toBeEnabled()
+      await expect(description).toBeVisible()
+      await expect(description).toHaveText(descriptionText)
+      await expect(tabs).toBeVisible()
+      const after = await geometry()
+      await testInfo.attach("guest Profile geometry", {
+        body: JSON.stringify({ before, after }, null, 2),
+        contentType: "application/json",
+      })
+      for (const element of ["description", "signIn", "tabs"] as const) {
+        expect(after[element], element).toEqual(before[element])
+      }
+    } finally {
+      scripts.resolve()
+    }
+  })
+}
+
+const balanceSamples: {
+  lamports: number | null
+  display: string
+  primary: "Add SOL" | "Draw now"
+  lang: "en" | "ja"
+  narrow?: number
+}[] = [
+  { lamports: 0, display: "0.0000 SOL", primary: "Add SOL", narrow: 320, lang: "en" },
+  {
+    lamports: Number.MAX_SAFE_INTEGER,
+    display: "9007199.2547 SOL",
+    primary: "Draw now",
+    lang: "en",
+  },
+  { lamports: null, display: "— SOL", primary: "Draw now", lang: "en" },
+  ...(["en", "ja"] as const).flatMap(
+    (lang) =>
+      [
+        { lamports: 9_999_999, display: "0.009999999 SOL", primary: "Add SOL", narrow: 360, lang },
+        { lamports: 10_000_000, display: "0.0100 SOL", primary: "Draw now", lang },
+      ] as const,
+  ),
+]
+
+for (const sample of balanceSamples) {
+  const { lang } = sample
+  test(`Profile keeps control geometry when the balance is ${sample.lamports} (${lang})`, async ({
+    page,
+    isMobile,
+  }) => {
+    const width = isMobile ? (sample.narrow ?? 390) : 1440
+    await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
+    const reply = Promise.withResolvers<void>()
+    await page.route("**/api/design-rpc?**", async (route) => {
+      const { method } = route.request().postDataJSON() as { method: string }
+      if (method !== "getBalance") return route.continue()
+      await reply.promise
+      if (sample.lamports === null) return route.fulfill({ status: 503 })
+      await route.fulfill({ json: { result: { value: sample.lamports } } })
+    })
+    try {
+      await profile(page, lang)
+      const add = wallet(page).getByRole("button", { name: message("Add SOL", lang), exact: true })
+      const draw = wallet(page).getByRole("link", { name: message("Draw now", lang), exact: true })
+      await expect(add).toBeEnabled()
+      await expect(add).toHaveClass(/btn-secondary/)
+      await expect(draw).toHaveClass(/btn-secondary/)
+      const geometry = () =>
+        Promise.all([wallet(page).boundingBox(), add.boundingBox(), draw.boundingBox()])
+      const before = await geometry()
+      reply.resolve()
+      await expect(wallet(page).locator(".wallet-balance")).toHaveText(sample.display)
+      await expect(sample.primary === "Add SOL" ? add : draw).toHaveClass(/btn-primary/)
+      await expect(sample.primary === "Add SOL" ? draw : add).toHaveClass(/btn-secondary/)
+      expect(await geometry()).toEqual(before)
+      expect(await wallet(page).evaluate((card) => card.scrollWidth)).toBeLessThanOrEqual(width)
+    } finally {
+      reply.resolve()
+    }
+  })
+}
+
+test("Profile discards an old copy result and hides wallet data after Account signs out", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const pending = Promise.withResolvers<void>()
+    Object.assign(window, { finishCopy: pending.resolve })
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => pending.promise },
+    })
+  })
+  await profile(page, "en", "history")
+  await expect(page.locator("#p-pulls .rows").getByRole("button")).toBeVisible()
+  await page.getByRole("radio", { name: "Coins", exact: true }).focus()
+  await page.keyboard.press("Space")
+  await expect(page.locator("#p-coins button.prize")).toBeVisible()
+  await expect(wallet(page).getByRole("button", { name: "Sign out" })).toHaveCount(0)
+  await wallet(page).getByRole("button", { name: "Copy address" }).click()
+  await page.getByRole("button", { name: "Account", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(page.locator(".account .sign-in")).toBeVisible()
+  await expect(wallet(page)).toContainText("Not signed in")
+  await expect(wallet(page).getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await expect(page.locator("#p-coins .prize, #p-pulls .rows li")).toHaveCount(0)
+  await page.evaluate(() => {
+    ;(window as unknown as { finishCopy: () => void }).finishCopy()
+  })
+  await expect(toast(page)).toHaveCount(0)
+})
+
+test("clears a visible Profile copy failure when Account signs out", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+  })
+  await profile(page, "en", "history")
+  await wallet(page).getByRole("button", { name: "Copy address" }).click()
+  await expect(toast(page).getByRole("alert")).toContainText(fixtureWallet)
+  await page.getByRole("button", { name: "Account", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(page.locator(".account .sign-in")).toBeVisible()
+  await expect(toast(page).getByText(fixtureWallet, { exact: true })).toHaveCount(0, {
+    timeout: 1000,
+  })
+})
+
+test("clears visible Add SOL and Account copy feedback when the wallet changes", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => {} },
+    })
+  })
+  await profile(page, "en", "result")
+  const { copy } = await openAccountCopy(page, "Copy address")
+  await copy.press("Enter")
+  await expect(toast(page).getByRole("status")).toContainText("US51…ELFx")
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined })
+  })
+  await wallet(page).getByRole("button", { name: "Add SOL" }).click()
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  await sheet.getByRole("button", { name: "Copy address" }).click()
+  await expect(toast(page).getByRole("alert")).toContainText(fixtureWallet)
+  await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+  await expect(sheet).not.toBeVisible()
+  await expect(toast(page).filter({ hasText: /Copy failed|Address copied/ })).toHaveCount(0, {
+    timeout: 1000,
+  })
+})
+
+test("Draw now leads to the existing Add SOL sheet for an empty wallet", async ({ page }) => {
+  await profile(page, "en", "empty")
+  await expect(wallet(page)).toContainText("0.0000 SOL")
+  await wallet(page).getByRole("link", { name: "Draw now", exact: true }).click()
+  await expect(page).toHaveURL(new URL("/?lang=en", review).href)
+  await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+})

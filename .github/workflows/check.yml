@@ -58,5 +58,5 @@ jobs:
             curl -fsS http://127.0.0.1:5180/design-review >/dev/null && break
             sleep 1
           done
-          BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts
+          BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test opening.spec.ts pack-submission.spec.ts auth-header.spec.ts profile-wallet.spec.ts
           BASE_URL=http://127.0.0.1:5180 DESIGN_REVIEW_URL=http://127.0.0.1:5180 bunx playwright test sheet-focus.spec.ts --grep "design review"

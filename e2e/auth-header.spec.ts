@@ -556,7 +556,16 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   const icon = avatar.locator(":scope > div")
   await expect(avatar).toHaveCSS("width", "40px")
   await expect(icon).toHaveCSS("width", "36px")
-  const graphic = await icon.innerHTML()
+  const renderedGraphic = () =>
+    avatar.evaluate((slot) => {
+      const svg = slot.querySelector(":scope > div > svg")
+      if (!svg?.querySelector("rect[fill][transform]")) return null
+      const { width, height } = svg.getBoundingClientRect()
+      if (!width || !height || getComputedStyle(svg).visibility !== "visible") return null
+      return svg.outerHTML
+    })
+  await expect.poll(renderedGraphic).toEqual(expect.any(String))
+  const graphic = await renderedGraphic()
   await trigger(page).click()
   const identity = page.locator("#account-menu .account-avatar")
   await expect(identity).toHaveCSS("width", "32px")
@@ -565,14 +574,23 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   await expect(identity).toBeHidden()
   await page.locator('#main-navigation a[data-locale-path="/market"]').click()
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await expect.poll(renderedGraphic).toBe(graphic)
   await page.reload()
-  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await expect.poll(renderedGraphic).toBe(graphic)
 
   await visit(page, "result", "en", "/profile")
-  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await expect.poll(renderedGraphic).toBe(graphic)
   await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-  await expect.poll(() => icon.innerHTML()).not.toBe(graphic)
+  await expect
+    .poll(async () => {
+      const next = await renderedGraphic()
+      return next !== null && next !== graphic
+    })
+    .toBe(true)
+
+  await visit(page, "auth-no-wallet", "en", "/profile")
+  await expect(avatar.locator(":scope > svg")).toBeVisible()
+  expect(await renderedGraphic()).toBeNull()
 })
 
 test("the header menus hand off focus and close without moving the page", async ({

@@ -161,7 +161,7 @@ export function bindSortFilter(options: SortFilterOptions) {
     place()
     if (dialog.hasAttribute("data-closing")) {
       delete dialog.dataset.settling
-      dialog.style.removeProperty("--sheet-drag")
+      dialog.style.removeProperty("transform")
     }
     motion.open(phone.matches, trigger)
     trigger.setAttribute("aria-expanded", "true")

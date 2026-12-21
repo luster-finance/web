@@ -358,6 +358,7 @@ for (const { reducedMotion, exit, frame } of [
       mobile && reducedMotion === "no-preference" ? "matrix(1, 0, 0, 1, 0, 0)" : "none",
     )
     const scroll = await page.evaluate(() => scrollY)
+    const rest = await settings.evaluate((dialog) => dialog.getBoundingClientRect().top)
     const holdExit = (at: number) =>
       settings.evaluate((dialog, frame) => {
         // Hold a particular frame so the real tap can land during the short exit even on busy CI.
@@ -405,10 +406,17 @@ for (const { reducedMotion, exit, frame } of [
       before: JSON.parse(dialog.getAttribute("data-test-before-tap")!),
       after: JSON.parse(dialog.getAttribute("data-test-after-tap")!),
     }))
-    expect(before.opacity).toBeGreaterThan(0)
-    expect(before.opacity).toBeLessThan(1)
-    expect(after.opacity).toBeGreaterThanOrEqual(before.opacity - 0.01)
-    expect(after.opacity).toBeLessThan(1)
+    if (mobile && reducedMotion === "no-preference") {
+      // A bottom sheet only slides: it stays opaque and is caught part of the way down.
+      expect(before.opacity).toBe(1)
+      expect(after.opacity).toBe(1)
+      expect(before.top).toBeGreaterThan(rest + 1)
+    } else {
+      expect(before.opacity).toBeGreaterThan(0)
+      expect(before.opacity).toBeLessThan(1)
+      expect(after.opacity).toBeGreaterThanOrEqual(before.opacity - 0.01)
+      expect(after.opacity).toBeLessThan(1)
+    }
     expect(Math.abs(after.top - before.top)).toBeLessThan(1)
     if (mobile) expect(Math.abs(after.backdrop - before.backdrop)).toBeLessThan(0.01)
     await expect(settings).toHaveCSS("opacity", "1")

@@ -30,6 +30,9 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     const focus = document.activeElement
     closing = undefined
     dialog.close()
+    // A sheet that finishes closing under a newer one must leave the newer sheet's focus alone.
+    if (focus instanceof HTMLElement && focus !== document.activeElement && !dialog.contains(focus))
+      focus.focus({ preventScroll: true })
     sheetChanged(dialog)
     delete dialog.dataset.closing
     window.removeEventListener("pagehide", leave)
@@ -146,13 +149,15 @@ type SheetOptions = {
   title?: string | HTMLHeadingElement
   actions?: HTMLElement
   onClose?: () => void
+  /** Given when the owner can take the sheet back: a press on its opener while it closes reverses the exit. */
+  onReopen?: () => void
   opener?: HTMLElement | null
   entrance?: "sheet" | "media"
   fullHeight?: boolean
 }
 
 export function openSheet(label: string, content: Child, options: SheetOptions = {}): Sheet {
-  const { title, actions, onClose, opener, entrance = "sheet", fullHeight } = options
+  const { title, actions, onClose, onReopen, opener, entrance = "sheet", fullHeight } = options
   const body = h("div", { className: "sheet-body" }, content)
   const close = h(
     "button",
@@ -200,7 +205,20 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
       motion.close,
     )
   document.body.append(dialog)
+  const from =
+    opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
   motion.open(true, opener)
+  if (onReopen)
+    // The page is inert until the exit ends, so a press meant for the opener lands on the backdrop.
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog || !event.detail || !dialog.hasAttribute("data-closing")) return
+      if (!from?.isConnected || !dialog.matches(":modal")) return
+      const { left, right, top, bottom } = from.getBoundingClientRect()
+      if (event.clientX < left || event.clientX >= right) return
+      if (event.clientY < top || event.clientY >= bottom) return
+      motion.open(true, from)
+      onReopen()
+    })
   return {
     dialog,
     body,
@@ -248,7 +266,7 @@ export function bindSheetDrag(
     drag.last = event.clientY
     drag.time = event.timeStamp
     if (!reduced.matches)
-      dialog.style.setProperty("--sheet-drag", `${Math.max(0, event.clientY - drag.start)}px`)
+      dialog.style.transform = `translateY(${Math.max(0, event.clientY - drag.start)}px)`
   })
   function endDrag(event: PointerEvent) {
     if (drag?.pointer !== event.pointerId) return
@@ -256,11 +274,10 @@ export function bindSheetDrag(
     const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
     drag = undefined
     delete dialog.dataset.dragging
+    // The inline offset goes in the same style change as the exit or the return, which then starts from it.
+    dialog.style.removeProperty("transform")
     if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close(event)
-    else {
-      dialog.dataset.settling = ""
-      dialog.style.removeProperty("--sheet-drag")
-    }
+    else dialog.dataset.settling = ""
   }
   heading.addEventListener("pointerup", endDrag)
   heading.addEventListener("lostpointercapture", endDrag)
@@ -268,6 +285,6 @@ export function bindSheetDrag(
     drag = undefined
     delete dialog.dataset.dragging
     delete dialog.dataset.settling
-    dialog.style.removeProperty("--sheet-drag")
+    dialog.style.removeProperty("transform")
   }
 }

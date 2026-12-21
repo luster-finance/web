@@ -82,10 +82,11 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .account-identity .account-avatar { width: 32px; height: 32px }
 .account-identity .account-avatar > svg { width: 16px; height: 16px }
 .account-menu { padding: 4px; background: var(--surface); color: var(--primary) }
-.account > .account-menu { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: 264px; border: 1px solid var(--outline); border-radius: var(--r-md); box-shadow: var(--shadow); transform-origin: top right; animation: account-in 150ms var(--ease-out) }
-.account > .account-menu[data-closing] { animation: account-out 120ms var(--ease-out) both }
-@keyframes account-in { from { opacity: 0; transform: translateY(-4px) } }
-@keyframes account-out { to { opacity: 0; transform: translateY(-4px) } }
+.account > .account-menu { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: 264px; border: 1px solid var(--outline); border-radius: var(--r-md); box-shadow: var(--shadow); transform-origin: top right; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out) }
+.account > .account-menu[data-closing] { opacity: 0; transform: scale(.96); transition-duration: 120ms; pointer-events: none }
+@starting-style {
+  .account > .account-menu { opacity: 0; transform: scale(.96) }
+}
 .account-menu [role=menuitem] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: inherit; font: 400 15px/1.3 var(--sans); text-align: start; text-decoration: none; cursor: pointer }
 .account-menu [role=menuitem]:hover { background: var(--neutral) }
 .account-menu [role=menuitem]:focus-visible { outline-offset: -2px }
@@ -262,12 +263,13 @@ button.pull:hover { border-color: var(--primary) }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
-dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
+dialog.sheet { --sheet-offset: translateY(8px); --sheet-fade: 0; --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --backdrop-out: 200ms; --backdrop-out-ease: var(--ease-out); width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
 dialog.sheet::backdrop { background: rgb(22 20 15 / .45); transition: opacity 300ms var(--ease-out) }
-dialog.sheet[data-closing] { opacity: 0; transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
-dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms }
+dialog.sheet[data-closing] { opacity: var(--sheet-fade); transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
+/* The page stays inert until the exit ends, so the backdrop takes a press meant for the opener (sheet.ts). */
+dialog.sheet[data-closing]::backdrop { opacity: 0; transition: opacity var(--backdrop-out) var(--backdrop-out-ease); pointer-events: auto }
 @starting-style {
-  dialog.sheet[open]:not([data-sheet-entrance=media]) { opacity: 0; transform: var(--sheet-offset) }
+  dialog.sheet[open]:not([data-sheet-entrance=media]) { opacity: var(--sheet-fade); transform: var(--sheet-offset) }
   dialog.sheet[open]:not([data-sheet-entrance=media])::backdrop { opacity: 0 }
 }
 .sheet-close { position: sticky; top: 12px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; margin: 12px 12px -48px auto; border: 0; border-radius: var(--r-full); background: var(--neutral); font-size: 22px; line-height: 1; cursor: pointer }
@@ -537,7 +539,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
-  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 250ms; width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-fade: 1; --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 300ms; --backdrop-out: var(--sheet-out); --backdrop-out-ease: var(--sheet-ease); width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
   .coin-photo { min-width: 0 }
@@ -552,13 +554,13 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
   .result .art { width: 120px }
 }
 @media (max-width: 639px) {
-  dialog.sheet.framed-sheet { inset: auto 0 0; margin: 0; max-height: 90dvh; transform: translateY(var(--sheet-drag, 0px)) }
+  dialog.sheet.framed-sheet { inset: auto 0 0; margin: 0; max-height: 90dvh; transform: translateY(0) }
   dialog.sheet.framed-sheet[data-closing] { transform: translateY(100%) }
   dialog.sheet.framed-sheet[data-dragging]:not([data-closing]) { transition: none }
   dialog.sheet.framed-sheet[data-settling]:not([data-closing]) { transition-duration: 200ms }
   dialog.sheet.framed-sheet[data-sheet-full] { height: 100dvh; max-height: 100dvh; border-radius: 0 }
   @starting-style {
-    dialog.sheet.framed-sheet[open]:not([data-sheet-entrance=media]):not([data-closing]) { transform: translateY(100%); opacity: 0 }
+    dialog.sheet.framed-sheet[open]:not([data-sheet-entrance=media]):not([data-closing]) { transform: translateY(100%) }
   }
   .framed-sheet .sheet-heading { padding-top: 18px; touch-action: none }
   .framed-sheet[data-sheet-full] .sheet-heading { padding-top: max(18px, env(safe-area-inset-top)) }
@@ -598,7 +600,10 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .menu-language > svg { flex: none; color: var(--secondary) }
 .menu-chevron { margin-inline-start: auto; transition: transform 150ms var(--ease-out) }
 .menu-language[aria-expanded=true] .menu-chevron { transform: rotate(180deg) }
-#site-menu-languages { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--outline) }
+#site-menu-languages { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--outline); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out) }
+@starting-style {
+  #site-menu-languages { opacity: 0; transform: translateY(-4px) }
+}
 #site-menu-languages button { justify-content: space-between; height: 40px; padding-inline-start: 42px }
 #site-menu-languages [aria-checked=false] svg { visibility: hidden }
 @media (max-width: 639px) {
@@ -798,13 +803,13 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @media (max-width:639px) {
   #market-sort-filter {min-width:44px;justify-content:center}
   .sort-filter-trigger-label {display:none}
-  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:250ms;--sheet-ease:var(--ease-drawer);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom;transform:translateY(var(--sheet-drag,0px))}
+  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-fade:1;--sheet-in:400ms;--sheet-out:300ms;--sheet-ease:var(--ease-drawer);--backdrop-out:var(--sheet-out);--backdrop-out-ease:var(--sheet-ease);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom;transform:translateY(0)}
   dialog.sheet.sort-filter[data-closing] {transform:translateY(100%)}
   dialog.sheet.sort-filter[data-closing]::backdrop {pointer-events:auto}
   dialog.sheet.sort-filter[data-settling]:not([data-closing]) {transition-duration:200ms}
   dialog.sheet.sort-filter[data-dragging]:not([data-closing]) {transition:none}
   @starting-style {
-    dialog.sheet.sort-filter[open]:not([data-closing]) {transform:translateY(100%);opacity:0}
+    dialog.sheet.sort-filter[open]:not([data-closing]) {transform:translateY(100%)}
   }
   .sort-filter-heading {padding-top:28px;touch-action:none}
   .sort-filter-heading .sheet-close {top:18px}
@@ -853,14 +858,17 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 
 @media (prefers-reduced-motion: reduce) {
-  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel {
+  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel, .account > .account-menu {
+    --sheet-fade: 0 !important;
     transform: none !important;
     --menu-offset: none;
     transition: opacity 150ms var(--ease-out), display 150ms allow-discrete !important;
   }
+  #site-menu-languages { transform: none !important; transition: opacity 150ms var(--ease-out) !important }
   dialog.sheet[open]::backdrop { transition: opacity 150ms var(--ease-out) !important }
   dialog.sheet[open][data-closing], dialog.sheet[open][data-closing]::backdrop,
-  dialog.sheet.sort-filter[open][data-closing], .site-menu-panel:not([data-open]) {
+  dialog.sheet.sort-filter[open][data-closing], .site-menu-panel:not([data-open]),
+  .account > .account-menu[data-closing] {
     transition-duration: 100ms !important;
   }
   .spinner { animation: spin .8s linear infinite !important }

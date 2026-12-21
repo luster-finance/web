@@ -56,16 +56,22 @@ const signOutIcon = () =>
 export function mountAccountMenu(account: Element, signal: AbortSignal) {
   const phone = matchMedia("(max-width: 639px)")
   let trigger: HTMLButtonElement | undefined
-  let active: { menu: HTMLElement; sheet?: Sheet } | undefined
+  type View = {
+    menu: HTMLElement
+    rows: HTMLElement[]
+    scope: ReturnType<typeof walletScope>
+    sheet?: Sheet
+  }
+  let active: View | undefined
   let closingSheet: Sheet | undefined
-  let closing: HTMLElement | undefined
-  let closeTimer: ReturnType<typeof setTimeout> | undefined
+  // The desktop menu while its exit runs. Opening again in that time takes it back from where it is.
+  let closing: View | undefined
+  let exit = 0
   let focusGuest: (() => void) | undefined
   let scope: ReturnType<typeof walletScope>
   let state: "waiting" | "guest" | "member" | undefined
   const finishClose = () => {
-    clearTimeout(closeTimer)
-    closing?.remove()
+    closing?.menu.remove()
     closing = undefined
   }
   const close = (focus = false, animate = true, event?: MouseEvent | KeyboardEvent) => {
@@ -78,11 +84,18 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       view.sheet.close(event, animate)
     } else {
       finishClose()
-      if (animate) {
-        closing = view.menu
-        closing.inert = true
-        closing.dataset.closing = ""
-        closeTimer = setTimeout(finishClose, 120)
+      view.menu.inert = true
+      view.menu.dataset.closing = ""
+      const exits = animate
+        ? view.menu.getAnimations().filter((motion) => motion instanceof CSSTransition)
+        : []
+      if (exits.length) {
+        const turn = ++exit
+        closing = view
+        void Promise.allSettled(exits.map((motion) => motion.finished)).then(() => {
+          // A menu taken back during its exit, or closed again since, is no longer this exit's to remove.
+          if (closing === view && turn === exit) finishClose()
+        })
       } else view.menu.remove()
       document.dispatchEvent(new Event("luster-header-menu"))
       if (focus) trigger?.focus({ preventScroll: true })
@@ -95,8 +108,19 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
 
   const open = (event?: MouseEvent) => {
     if (active) return close(true, true, event)
-    finishClose()
     trigger?.dispatchEvent(new Event("luster-header-menu-opening", { bubbles: true }))
+    if (closing && closing.scope === scope && !phone.matches) {
+      const view = closing
+      closing = undefined
+      view.menu.inert = false
+      delete view.menu.dataset.closing
+      active = view
+      document.dispatchEvent(new Event("luster-header-menu"))
+      trigger?.setAttribute("aria-expanded", "true")
+      view.rows[0]?.focus({ preventScroll: true })
+      return
+    }
+    finishClose()
     const address = scope?.address
     const openedFor = scope
     const balance = h(
@@ -122,7 +146,8 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ariaLabel: "Add SOL",
         ariaDescribedby: "account-balance",
         onclick: (event: MouseEvent) => {
-          close(true, false, event)
+          // The wallet leaves with its own exit while Add SOL arrives over it.
+          close(true, true, event)
           openDeposit(event, trigger)
         },
       },
@@ -150,7 +175,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       signOutIcon(),
       h("span", {}, "Sign out"),
     )
-    const rows = copy ? [copy, add, profile, logout] : [profile, logout]
+    const rows: HTMLElement[] = copy ? [copy, add, profile, logout] : [profile, logout]
     const menu = h(
       "div",
       { id: "account-menu", className: "account-menu", role: "menu", ariaLabel: "Account" },
@@ -192,6 +217,11 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       const sheet = openSheet("Account", menu, {
         title: "",
         opener: trigger,
+        onReopen: () => {
+          if (closingSheet === sheet) closingSheet = undefined
+          active = view
+          trigger?.setAttribute("aria-expanded", "true")
+        },
         onClose: () => {
           if (active?.menu === menu) {
             active = undefined
@@ -209,10 +239,11 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
           capture: true,
           once: true,
         })
-      active = { menu, sheet }
+      const view: View = { menu, rows, scope: openedFor, sheet }
+      active = view
     } else {
       account.append(menu)
-      active = { menu }
+      active = { menu, rows, scope: openedFor }
       document.dispatchEvent(new Event("luster-header-menu"))
     }
     trigger?.setAttribute("aria-expanded", "true")
@@ -247,7 +278,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     "luster-header-menu-opening",
     (event) => {
       if (event.target === trigger) return
-      if (active) close(false, false)
+      if (active) close(false, !active.sheet)
       else finishClose()
     },
     { signal },

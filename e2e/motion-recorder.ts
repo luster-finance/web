@@ -182,7 +182,8 @@ export function installRecorder() {
     motion.frames.push({
       t: Math.round(performance.now() - at),
       mainLeft: main.left,
-      mainOffsetX: main.left - (root.clientWidth - main.width) / 2,
+      // Body layout excludes the reserved scrollbar gutter even when the page is too short to scroll.
+      mainOffsetX: main.left - (document.body.clientWidth - main.width) / 2,
       rootX: root.getBoundingClientRect().x,
       overflowX: root.scrollWidth - root.clientWidth,
       scrollY,

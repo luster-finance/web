@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 
+import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
@@ -35,6 +38,49 @@ test("keyboard focus moves from sign in to the language menu and back", async ({
   await page.keyboard.press("Shift+Tab")
   await expect(signIn).toBeFocused()
 })
+
+displayTest(
+  "a published menu link opens in a new tab and restores Menu focus",
+  async ({ page, context, displayURL }) => {
+    const href = "https://example.test/published-document"
+    const fixture = renderToStaticMarkup(
+      createElement(SiteLinks, {
+        display: { locale: "en", currency: "USD", rates: null, rateDate: null },
+        links: [{ label: "Published document", href }],
+        placement: "menu",
+      }),
+    )
+    await context.route(href, (route) => route.fulfill({ body: "Published document" }))
+    await page.goto(displayURL + "/?lang=en")
+    const trigger = page.getByRole("button", { name: "Menu", exact: true })
+    const panel = page.getByRole("menu", { name: "Menu", exact: true })
+    await openLanguageMenu(page)
+    const firstChoice = panel.getByRole("menuitem", { name: "日本語", exact: true })
+    await expect(firstChoice).toBeFocused()
+    await panel.evaluate(
+      (element, markup) => element.insertAdjacentHTML("beforeend", markup),
+      fixture,
+    )
+    const link = panel.getByRole("menuitem", { name: "Published document (opens in a new tab)" })
+
+    for (const input of ["keyboard", "pointer"]) {
+      if (input === "keyboard") {
+        await page.keyboard.press("ArrowUp")
+        await expect(link).toBeFocused()
+      } else {
+        await openLanguageMenu(page)
+      }
+      const [popup] = await Promise.all([
+        context.waitForEvent("page"),
+        input === "keyboard" ? page.keyboard.press("Space") : link.click(),
+      ])
+      await expect(popup).toHaveURL(href)
+      await expect(panel).toBeHidden()
+      await expect(trigger).toBeFocused()
+      await popup.close()
+    }
+  },
+)
 
 test("all four language choices survive navigation, reload and a visit without lang", async ({
   page,

@@ -336,7 +336,7 @@ for (const lang of ["en", "ja"] as const) {
           "page",
         )
         await openLanguageMenu(page)
-        await expect(page.getByRole("menuitemradio")).toHaveCount(4)
+        await expect(page.locator("#site-menu-panel").getByRole("menuitem")).toHaveCount(3)
       }
     }
   })
@@ -602,7 +602,10 @@ test("the header menus hand off focus and close without moving the page", async 
     await visit(page, "signed-in", "en", "/market")
     const account = trigger(page)
     const menu = page.getByRole("button", { name: "Menu", exact: true })
-    const language = page.getByRole("menuitem", { name: "Language: English", exact: true })
+    const language = page.locator("#site-menu-panel").getByRole("menuitem", {
+      name: "日本語",
+      exact: true,
+    })
     const copy = page.getByRole("menuitem", { name: "Copy address", exact: true })
     const openWithKey = async (opener: Locator) => {
       await opener.evaluate((button) => button.focus({ preventScroll: true }))
@@ -707,7 +710,10 @@ test("persistent errors leave the account and language menus operable by pointer
   const errors = page.locator(".operation-toast").getByRole("alert")
   await expect(errors).toHaveCount(2)
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "日本語" }).click({ timeout: 3000 })
+  await page
+    .locator("#site-menu-panel")
+    .getByRole("menuitem", { name: "日本語" })
+    .click({ timeout: 3000 })
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   await expect(page.getByRole("button", { name: message("Menu", "ja") })).toBeFocused()
   await page.evaluate(() =>
@@ -732,12 +738,7 @@ test("a queued error uses the current language when brought back by keyboard", a
   const notices = page.locator(".operation-toast")
   await expect(notices).toHaveCount(3)
   await page.getByRole("button", { name: "Menu", exact: true }).press("Enter")
-  await expect(page.getByRole("menuitem", { name: "Language: English" })).toBeFocused()
-  await page.keyboard.press("ArrowRight")
-  const japanese = page.getByRole("menuitemradio", { name: "日本語" })
-  await page.keyboard.press("ArrowDown")
-  await expect(page.getByRole("menuitemradio", { name: "English" })).toBeFocused()
-  await page.keyboard.press("ArrowDown")
+  const japanese = page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" })
   await expect(japanese).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
@@ -788,7 +789,7 @@ test("three notices preserve menu and toast hit targets and respect reduced moti
     : page.getByRole("menu", { name: "Account" })
   await expect(notices).toHaveCount(3)
   const closed = (await notices.first().boundingBox())!
-  async function expectPlacement(menu: Locator, row: "menuitem" | "menuitemradio") {
+  async function expectPlacement(menu: Locator, rowCount: number) {
     const panel = (await menu.boundingBox())!
     const toast = (await notices.first().boundingBox())!
     expect(toast.x).toBeCloseTo(closed.x, 0)
@@ -799,14 +800,15 @@ test("three notices preserve menu and toast hit targets and respect reduced moti
       expect(last.y + last.height).toBeLessThanOrEqual(panel.y)
     } else expect(toast.y - (panel.y + panel.height)).toBeCloseTo(isMobile ? 8 : 12, 0)
     await expect(notices).toHaveCount(3)
-    await expect(menu.getByRole(row)).toHaveCount(4)
-    await expectHitTargets(menu.getByRole(row))
+    const rows = menu.getByRole("menuitem")
+    await expect(rows).toHaveCount(rowCount)
+    await expectHitTargets(rows)
     await expectHitTargets(closes)
   }
 
   await trigger(page).click()
   await expect(account).toBeVisible()
-  await expectPlacement(account, "menuitem")
+  await expectPlacement(account, 4)
   await closes.first().click()
   await page.clock.runFor(180)
   await expect(account).toBeVisible()
@@ -819,11 +821,11 @@ test("three notices preserve menu and toast hit targets and respect reduced moti
   await openLanguageMenu(page)
   const language = page.getByRole("menu", { name: "Menu", exact: true })
   await expect(language).toBeVisible()
-  await expectPlacement(language, "menuitemradio")
+  await expectPlacement(language, 3)
   await closes.first().click()
   await page.clock.runFor(180)
   await expect(language).toBeVisible()
-  await language.getByRole("menuitemradio", { name: "English" }).focus()
+  await language.getByRole("menuitem", { name: "日本語", exact: true }).focus()
   await page.keyboard.press("Escape")
   await expect(language).toBeHidden()
   await expect(notices).toHaveCount(2)
@@ -838,7 +840,6 @@ test("opening a header menu moves the stack down in 220ms and returns in 150ms",
   const stack = page.locator(".toast-stack")
   const closed = (await stack.boundingBox())!.y
   await page.getByRole("button", { name: "Menu", exact: true }).press("Enter")
-  await page.keyboard.press("ArrowRight")
   await expect(stack).toHaveCSS("transition-property", "translate")
   await expect(stack).toHaveCSS("transition-duration", "0.22s")
   await expect.poll(async () => (await stack.boundingBox())!.y).toBeGreaterThan(closed + 100)

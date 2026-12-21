@@ -771,7 +771,7 @@ test("Back during a coin's motion after a language change still shows the list a
   // The language switch replaces the history entry without the router's state, so Back cannot restore a snapshot
   // and the router plans the page a second time.
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
   await page.keyboard.press("Escape")
   await expect(page).toHaveURL("/market?lang=ja")
   await page.waitForTimeout(400)
@@ -1206,8 +1206,9 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   const before = await readMenuPosition(page, "Japanese")
   await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
   await expect(panel).toHaveCSS("transform", "none")
-  await pressVisibleMenuControl(page, ".menu-language", hasTouch)
-  await expect(page.getByRole("menuitemradio", { name: "English", exact: true })).toBeVisible()
+  await expect(
+    page.locator("#site-menu-panel").getByRole("menuitem", { name: "English", exact: true }),
+  ).toBeVisible()
   await pressVisibleMenuControl(page, '.site-menu-panel button[lang="en"]', hasTouch)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(trigger).toBeFocused()
@@ -1239,9 +1240,8 @@ for (const start of ["top", "scrolled"] as const) {
     }, testInfo) => {
       await page.goto("/?lang=en")
       const trigger = page.locator(".menu-trigger")
-      const language = page.locator(".menu-language")
       const panel = page.getByRole("menu", { name: "Menu", exact: true })
-      const japanese = page.getByRole("menuitemradio", { name: "日本語", exact: true })
+      const japanese = panel.getByRole("menuitem", { name: "日本語", exact: true })
       await expect(trigger).toBeEnabled()
       await expect(page.locator("#content .coin-filters")).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
@@ -1265,23 +1265,9 @@ for (const start of ["top", "scrolled"] as const) {
         else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
         states.push(await readMenuPosition(page, "menu-open"))
         await expect(trigger).toHaveAttribute("aria-expanded", "true")
-        await expect(language).toBeFocused()
+        await expect(japanese).toBeFocused()
         await expect(panel).toHaveCSS("transform", "none")
         states.push(await readMenuPosition(page, "menu-open-settled"))
-
-        if (input === "keyboard") await page.keyboard.press("Space")
-        else await pressVisibleMenuControl(page, ".menu-language", hasTouch)
-        states.push(await readMenuPosition(page, "languages-expanded"))
-        await expect(language).toHaveAttribute("aria-expanded", "true")
-        await expect(language).toBeFocused()
-        await expect(japanese).toBeVisible()
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-            ),
-        )
-        states.push(await readMenuPosition(page, "languages-expanded-settled"))
 
         await page.keyboard.press("Escape")
         await expect(panel).toBeHidden()
@@ -1301,16 +1287,11 @@ for (const start of ["top", "scrolled"] as const) {
 
         if (input === "keyboard") {
           await page.keyboard.press("Enter")
-          await expect(language).toBeFocused()
-          await page.keyboard.press("Space")
-          await page.keyboard.press("ArrowDown")
-          await page.keyboard.press("ArrowDown")
           await expect(japanese).toBeFocused()
-          await page.keyboard.press("Enter")
+          await page.keyboard.press("Space")
         } else {
           await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
           await expect(panel).toHaveCSS("transform", "none")
-          await pressVisibleMenuControl(page, ".menu-language", hasTouch)
           await expect(japanese).toBeVisible()
           await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
         }

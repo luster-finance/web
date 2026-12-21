@@ -1,6 +1,6 @@
 // Records how the shared sheets, menus and popovers open and close (LUS-143) on one build.
 //
-//   bun e2e/capture-sheet-motion.ts <url> <label> [--configs a,b] [--scenarios a,b] [--pass video,strips]
+//   bun e2e/capture-sheet-motion.ts <url> <label> [--configs a,b] [--scenarios a,b] [--pass video,strips] [--coin n]
 //
 // Writes shots/lus-143/<label>/<browser>-<width>-<motion>/:
 //   video/<scenario>.webm            the real-time run, one clip per scenario
@@ -26,6 +26,8 @@ const only = (name: string) => flag(name)?.split(",")
 const configFilter = only("--configs")
 const scenarioFilter = only("--scenarios")
 const passes = only("--pass") ?? ["video", "strips"]
+// The coin whose sheet the address opens. Its Activity tab needs history in the build's index.
+const coinPath = `/?coin=${flag("--coin") ?? "62"}&lang=en`
 // --no-clock leaves the page clock running: timers then fire in real time while animations are stepped.
 const holdClock = !args.includes("--no-clock")
 if (!holdClock) args.splice(args.indexOf("--no-clock"), 1)
@@ -285,7 +287,7 @@ const scenarios: Scenario[] = [
   },
   {
     id: "coin",
-    path: "/?coin=62&lang=en",
+    path: coinPath,
     ready: coin,
     async beats(t) {
       // The sheet is open from the address. A recent pull in view reopens it; without one the page is loaded again.
@@ -314,7 +316,7 @@ const scenarios: Scenario[] = [
             name: "open-by-address",
             strip: false,
             act: async () => {
-              await t.page.goto(origin + "/?coin=62&lang=en")
+              await t.page.goto(origin + coinPath)
               await t.page.locator(coin).waitFor()
             },
           }
@@ -328,7 +330,11 @@ const scenarios: Scenario[] = [
         {
           name: "activity-tab",
           strip: false,
-          act: () => t.press(`${coin} button:text-is("Activity")`),
+          act: async () => {
+            await t.press(`${coin} button:text-is("Activity")`)
+            // The history is read from the index and can take a few seconds on a fresh local build.
+            await t.page.locator(nested).waitFor({ timeout: 20_000 })
+          },
         },
         {
           name: "nested-filter-open",

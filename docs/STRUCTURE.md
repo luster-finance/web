@@ -31,6 +31,8 @@
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 
+[docs/motion](motion) はオーバーレイの動きの仕様案（[LUS-143](motion/lus-143-sheet-motion.md)）。録画は `e2e/capture-sheet-motion.ts`、コマ割りと前後比較の合成は `e2e/compose-sheet-motion.ts`。
+
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、V3 メタデータの項目と公開条件は [inventory-v3](inventory-v3.md) に記録する。
 
 [src/copy-button.ts](../src/copy-button.ts) は Profile、Account、Add SOL のアドレスの全文コピーと結果通知を扱う。Profile と Account はアイコン、Add SOL はアドレス全文を表示する塗りのボタンを使う。

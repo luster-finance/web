@@ -331,6 +331,8 @@ for (const pointer of ["mouse", "touch"] as const) {
     await expect(trigger).toBeEnabled()
     await open(page, trigger, "keyboard")
     await expect(dialog).toHaveCSS("opacity", "1")
+    // A bottom sheet stays opaque while it slides in; it is ready to drag once it rests.
+    await expect(dialog).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
     const heading = (await dialog.getByRole("heading").boundingBox())!
     const x = heading.x + 40
     const y = heading.y + heading.height / 2
@@ -446,6 +448,7 @@ for (const dismissal of [
     else if (dismissal === "click backdrop") await page.mouse.click(8, 8)
     else if (dismissal === "drag") {
       await expect(dialog).toHaveCSS("opacity", "1")
+      await expect(dialog).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
       const handle = (await dialog.locator(".sheet-handle").boundingBox())!
       const x = handle.x + handle.width / 2
       const y = handle.y + handle.height / 2

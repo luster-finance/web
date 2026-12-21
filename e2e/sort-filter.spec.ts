@@ -420,6 +420,9 @@ for (const { reducedMotion, exit, frame } of [
     expect(Math.abs(after.top - before.top)).toBeLessThan(1)
     if (mobile) expect(Math.abs(after.backdrop - before.backdrop)).toBeLessThan(0.01)
     await expect(settings).toHaveCSS("opacity", "1")
+    // The bottom sheet is back when it has returned to its resting place.
+    if (mobile && reducedMotion === "no-preference")
+      await expect(settings).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
     await expect(settings.getByRole("radio", { name: "Highest demo value" })).toBeChecked()
     await expect(serial).not.toBeChecked()
     if (mobile) {

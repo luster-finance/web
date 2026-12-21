@@ -1065,11 +1065,16 @@ test("a visible Gacha coin opens with its name, price and live action while fres
   }
 })
 
-for (const target of ["menu", "coin"] as const) {
-  test(`the first Gacha ${target} press is visible while the native document is pending`, async ({
+for (const [target, motion] of [
+  ["menu", "no-preference"],
+  ["coin", "no-preference"],
+  ["coin", "reduce"],
+] as const) {
+  test(`the first Gacha ${target} press is visible while the native document is pending (${motion})`, async ({
     page,
     isMobile,
   }) => {
+    await page.emulateMedia({ reducedMotion: motion })
     // Keep the initial HTML interactive before the client router takes ownership.
     let allowModules = false
     const destination = Promise.withResolvers<void>()
@@ -1099,23 +1104,30 @@ for (const target of ["menu", "coin"] as const) {
       const link = page.locator(selector)
       await link.scrollIntoViewIfNeeded()
       const hitTarget = target === "coin" ? link.locator(".prize-name") : link
-      const before = await link.evaluate((a) => {
-        const surface = a.querySelector(".tab-icon") ?? a
-        const paint = () => [
-          getComputedStyle(a).transform,
-          getComputedStyle(a).backgroundColor,
-          getComputedStyle(surface).backgroundColor,
-        ]
-        // Read the outgoing document after its click listeners have updated the pressed link.
-        // WebKit can suspend animation frames while a native document request is pending.
+      const before = await link.evaluate((link) => {
+        const selected = document.querySelector("#main-navigation a[aria-current]")!
+        const paint = (element: Element) => {
+          const style = getComputedStyle(element)
+          const icon = getComputedStyle(element.querySelector(".tab-icon") ?? element)
+          return {
+            transform: style.transform,
+            border: style.borderTopColor,
+            surface: [style.backgroundColor, style.boxShadow, icon.backgroundColor, icon.boxShadow],
+          }
+        }
+        const snapshot = () => ({
+          target: paint(link),
+          current: paint(selected),
+          semantic: selected.getAttribute("aria-current"),
+        })
         window.addEventListener(
           "click",
           () => {
-            sessionStorage.setItem("first-native-press", JSON.stringify(paint()))
+            sessionStorage.setItem("first-native-press", JSON.stringify(snapshot()))
           },
           { once: true },
         )
-        return paint()
+        return snapshot()
       })
       const press = isMobile ? hitTarget.tap() : hitTarget.click()
       await requested.promise
@@ -1131,11 +1143,37 @@ for (const target of ["menu", "coin"] as const) {
       ).toBeVisible()
       const pressed = await page.evaluate(() => sessionStorage.getItem("first-native-press"))
       expect(pressed).not.toBeNull()
-      expect(JSON.parse(pressed!)).not.toEqual(before)
+      const after = JSON.parse(pressed!) as typeof before
+      expect(after.semantic).toBe("page")
+      if (target === "menu") {
+        expect(before.current.surface).not.toEqual(before.target.surface)
+        expect(after.target.surface).toEqual(before.current.surface)
+        expect(after.current.surface).toEqual(before.target.surface)
+      } else if (motion === "reduce") {
+        expect(after.target.border).not.toBe(before.target.border)
+        expect(after.target.transform).toBe("none")
+      } else {
+        expect(after.target.transform).not.toBe(before.target.transform)
+      }
       await page.goBack()
       await expect(page).toHaveURL("/?lang=en")
       await expect(link).toBeVisible()
       await expect(link).not.toHaveAttribute("data-opening", "")
+      await expect(page.locator('#main-navigation a[data-locale-path="/"]')).toHaveAttribute(
+        "aria-current",
+        "page",
+      )
+      if (target === "coin") await expect(link).toHaveCSS("border-top-color", before.target.border)
+      else {
+        const current = page.locator("#main-navigation a[aria-current]")
+        for (const [anchor, expected] of [
+          [current, before.current.surface],
+          [link, before.target.surface],
+        ] as const) {
+          await expect(anchor).toHaveCSS("background-color", expected[0])
+          await expect(anchor.locator(".tab-icon")).toHaveCSS("background-color", expected[2])
+        }
+      }
     } finally {
       destination.resolve()
       allowModules = true

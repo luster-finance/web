@@ -71,7 +71,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .bar nav { display: flex; gap: 4px; margin-right: auto }
 .bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: var(--secondary); padding: 10px 0; border-radius: var(--r-full) }
 .bar nav a:hover { color: var(--primary) }
-.bar nav a:is([aria-current],[data-opening]) { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
+.bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .account { position: relative; flex: none; width: 96px; height: 40px }
 .account:has(.account-trigger), html[data-session-hint=in] .account[aria-busy=true] { width: 40px }
 .account > :is(.btn, .sk-pill) { width: 100%; height: 100% }
@@ -744,9 +744,9 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
   .bar nav {position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);height:var(--tab-bar);padding-bottom:env(safe-area-inset-bottom);gap:0;background:var(--neutral);border-top:1px solid var(--outline)}
   .bar nav a {display:grid;align-content:center;justify-items:center;width:100%;height:auto;grid-template:28px 11px / 1fr;gap:3px;padding:0;border-radius:0;font:500 11px/1 var(--sans)}
   .bar nav [data-copy]:lang(ja,zh,ko) {font-family:sans-serif}
-  .bar nav a:is([aria-current],[data-opening]) {background:none;box-shadow:none}
+  .bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] {background:none;box-shadow:none}
   .tab-icon {display:grid;place-items:center;width:56px;height:28px;border-radius:var(--r-full)}
-  .bar nav a:is([aria-current],[data-opening]) .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
+  .bar nav:not(:has([data-opening])) a[aria-current] .tab-icon, .bar nav a[data-opening] .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
   .bar nav a:focus-visible {outline-offset:-2px}
   .bar nav a::before,.bar nav a::after {display:none}
 }

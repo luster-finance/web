@@ -252,7 +252,9 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         !event.target.closest(".operation-toast, .menu-trigger") &&
         !account.contains(event.target)
       )
-        close(true)
+        close(
+          document.activeElement === document.body || active.menu.contains(document.activeElement),
+        )
     },
     { signal },
   )

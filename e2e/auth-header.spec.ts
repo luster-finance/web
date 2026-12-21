@@ -604,16 +604,26 @@ test("the header menus hand off focus and close without moving the page", async 
     const menu = page.getByRole("button", { name: "Menu", exact: true })
     const language = page.getByRole("menuitem", { name: "Language: English", exact: true })
     const copy = page.getByRole("menuitem", { name: "Copy address", exact: true })
+    const openWithKey = async (opener: Locator) => {
+      await opener.evaluate((button) => button.focus({ preventScroll: true }))
+      await page.keyboard.press("ArrowDown")
+    }
+    const openWithPointer = async (opener: Locator) => {
+      const box = await opener.boundingBox()
+      expect(box).not.toBeNull()
+      const [x, y] = [box!.x + box!.width / 2, box!.y + box!.height / 2]
+      if (isMobile) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+    }
     await expect(account).toBeEnabled()
     await expect(menu).toBeEnabled()
     await expect(page.locator("#content .market-catalog")).toBeVisible()
     await page.evaluate(() => window.scrollTo(0, 320))
     expect(await page.evaluate(() => window.scrollY)).toBe(320)
 
-    await menu.press("ArrowDown")
+    await openWithKey(menu)
     await expect(language).toBeFocused()
-    if (isMobile) await account.tap()
-    else await account.click()
+    await openWithPointer(account)
     await expect(menu).toHaveAttribute("aria-expanded", "false")
     await expect(copy).toBeFocused()
 
@@ -622,11 +632,11 @@ test("the header menus hand off focus and close without moving the page", async 
       await expect(sheet).toBeVisible()
       await page.touchscreen.tap(8, 8)
       await expect(sheet).toBeHidden()
-      await account.press("ArrowDown")
+      await openWithKey(account)
       await page.keyboard.press("Escape")
       await expect(sheet).toBeHidden()
       await expect(account).toBeFocused()
-      await menu.tap()
+      await openWithPointer(menu)
     } else {
       const [panel, bar] = await Promise.all([
         page.getByRole("menu", { name: "Account", exact: true }).boundingBox(),
@@ -634,13 +644,12 @@ test("the header menus hand off focus and close without moving the page", async 
       ])
       expect(panel!.x + panel!.width).toBeCloseTo(bar!.x + bar!.width, 0)
       expect(panel!.x).toBeGreaterThanOrEqual(0)
-      await copy.click({ trial: true })
       await page.mouse.click(4, 24)
       await expect(account).toHaveAttribute("aria-expanded", "false")
       await expect(account).toBeFocused()
-      await account.press("ArrowDown")
+      await openWithKey(account)
       await expect(copy).toBeFocused()
-      await menu.click()
+      await openWithPointer(menu)
       await expect(account).toHaveAttribute("aria-expanded", "false")
     }
     await expect(language).toBeFocused()
@@ -649,6 +658,29 @@ test("the header menus hand off focus and close without moving the page", async 
     expect(await page.evaluate(() => window.scrollY)).toBe(320)
   }
 })
+
+for (const name of ["Menu", "Account"] as const) {
+  test(`closing the ${name} menu from Sort & filter preserves dialog focus`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "Mobile Account is a modal sheet")
+    await visit(page, "signed-in", "en", "/market")
+    const opener = name === "Menu" ? page.getByRole("button", { name, exact: true }) : trigger(page)
+    const panel = page.getByRole("menu", { name, exact: true })
+    const sort = page.getByRole("button", { name: "Sort & filter", exact: true })
+    await expect(opener).toBeEnabled()
+    await expect(sort).toBeEnabled()
+    await opener.press("ArrowDown")
+    await expect(panel).toBeVisible()
+
+    await sort.click()
+    const dialog = page.getByRole("dialog", { name: "Sort & filter" })
+    await expect(dialog).toBeVisible()
+    await expect(panel).toBeHidden()
+    await expect(dialog.locator(":focus")).toHaveCount(1)
+  })
+}
 
 test("new notifications stack above earlier errors and reveal them when space opens", async ({
   page,

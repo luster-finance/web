@@ -87,8 +87,10 @@ export function SiteMenu({ initial }: { initial: Display }) {
       if (!(e.target instanceof Element)) return
       if (e.target.closest(".operation-toast, .account-trigger")) return
       if (menu.current?.contains(e.target) || trigger.current?.contains(e.target)) return
+      const focus = document.activeElement
+      if (focus === document.body || menu.current?.contains(focus))
+        trigger.current?.focus({ preventScroll: true })
       setMode("closed")
-      trigger.current?.focus({ preventScroll: true })
     }
     const handOff = (event: Event) => {
       if (event.target !== trigger.current) setMode("closed")

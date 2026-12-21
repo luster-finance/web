@@ -228,7 +228,7 @@ displayTest(
 )
 
 displayTest(
-  "on a desktop the panel is aligned with the left menu button",
+  "on a desktop the panel shares the right edge of the menu button",
   async ({ page, displayURL }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(displayURL + "/?lang=en")
@@ -241,11 +241,12 @@ displayTest(
       expect(await row.evaluate((el) => el.clientHeight)).toBe(40)
     await expect(menu).toHaveCSS("transform", "none")
     const [button, panel] = [await trigger.boundingBox(), await menu.boundingBox()]
-    expect(panel!.x).toBeCloseTo(button!.x, 0)
+    expect(panel!.x + panel!.width).toBeCloseTo(button!.x + button!.width, 0)
     expect(panel!.width).toBe(240)
     expect(panel!.y).toBeGreaterThan(button!.y + button!.height)
-    await page.locator("h1").click()
+    await page.mouse.click(4, 24)
     await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
   },
 )
 

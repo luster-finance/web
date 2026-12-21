@@ -798,6 +798,105 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
+test.describe("desktop mouse handoff", () => {
+  test.use({ hasTouch: false })
+
+  for (const [preference, moveFocus] of [
+    ["no-preference", false],
+    ["reduce", false],
+    ["no-preference", true],
+  ] as const) {
+    const action = moveFocus ? "preserves user focus" : "focuses Wallet"
+    test(`design review ${action} after a mouse handoff from Add SOL with ${preference}`, async ({
+      page,
+      isMobile,
+    }, info) => {
+      test.skip(!reviewURL || isMobile, "Requires a desktop design-review Worker")
+      await page.emulateMedia({ reducedMotion: preference })
+      await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+      const account = page.getByRole("button", { name: "Account", exact: true })
+      const wallet = page.getByRole("menu", { name: "Account", exact: true })
+      const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+      const avatar = (await account.boundingBox())!
+      await account.click()
+      await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+      await expect(wallet).toHaveCount(0)
+      await expect(deposit).toHaveCSS("opacity", "1")
+
+      const trace = await page.evaluateHandle((moveFocus) => {
+        const events: { stage: string; focus: string | null; time: number }[] = []
+        const sample = (stage: string) =>
+          events.push({
+            stage,
+            focus:
+              document.activeElement?.getAttribute("aria-label") ??
+              document.activeElement?.tagName ??
+              null,
+            time: performance.now(),
+          })
+        document.addEventListener("focusin", () => sample("focusin"), { capture: true })
+        return {
+          events,
+          sample,
+          paints: new Promise<void>((resolve) => {
+            const observer = new MutationObserver(() => {
+              if (!document.querySelector("header #account-menu")) return
+              observer.disconnect()
+              sample("Wallet mounted")
+              if (moveFocus)
+                document
+                  .querySelector<HTMLElement>('#main-navigation a[data-locale-path="/market"]')
+                  ?.focus()
+              requestAnimationFrame(() => {
+                sample("next frame")
+                requestAnimationFrame(() => {
+                  sample("second frame")
+                  resolve()
+                })
+              })
+            })
+            observer.observe(document.querySelector(".account")!, { childList: true })
+          }),
+        }
+      }, moveFocus)
+      await closeButton(deposit).click()
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+      )
+      await page.mouse.click(avatar.x + avatar.width / 2, avatar.y + avatar.height / 2)
+      await expect(deposit).toHaveCount(0)
+      await expect(wallet).toHaveCSS("opacity", "1")
+      await info.attach("wallet-handoff-focus", {
+        body: JSON.stringify(
+          await trace.evaluate(async ({ events, sample, paints }) => {
+            await paints
+            sample("settled")
+            return events
+          }),
+        ),
+        contentType: "application/json",
+      })
+      await trace.dispose()
+
+      const marketLink = page.getByRole("link", { name: "Market", exact: true })
+      if (moveFocus) {
+        await expect(marketLink).toBeFocused()
+      } else {
+        const copy = wallet.getByRole("menuitem", { name: "Copy address", exact: true })
+        await expect(copy).toBeFocused({ timeout: 1_000 })
+        expect(await focusState(copy)).toMatchObject({ focused: true, visible: false })
+        await page.keyboard.press("ArrowDown")
+        await expect(wallet.getByRole("menuitem", { name: "Add SOL", exact: true })).toBeFocused()
+      }
+      await page.keyboard.press("Escape")
+      await expect(wallet).toHaveCount(0)
+      await expect(page.locator("dialog:modal")).toHaveCount(0)
+      await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+      await expect(moveFocus ? marketLink : account).toBeFocused()
+    })
+  }
+})
+
 for (const surface of ["Account", "Profile Add SOL"] as const) {
   test(`design review mobile ${surface} reverses from its own button`, async ({
     page,

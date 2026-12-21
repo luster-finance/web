@@ -156,6 +156,32 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
               // The previous Wallet can still be exiting if Add SOL was dismissed immediately.
               disposeMenu()
               open(press)
+              const view = active
+              if (!view || view.sheet || document.activeElement !== document.body) return
+
+              // WebKit can keep the page inert until it renders the dialog's removal.
+              const focusIfUnclaimed = () => {
+                document.removeEventListener("focusin", cancelFocus, true)
+                if (
+                  active === view &&
+                  !view.stopExit &&
+                  view.menu.isConnected &&
+                  document.activeElement === document.body &&
+                  !document.querySelector("dialog[open]")
+                )
+                  view.menu
+                    .querySelector<HTMLElement>('[role="menuitem"]')
+                    ?.focus({ preventScroll: true })
+              }
+              let frame = requestAnimationFrame(() => {
+                frame = requestAnimationFrame(focusIfUnclaimed)
+              })
+              const cancelFocus = () => cancelAnimationFrame(frame)
+              document.addEventListener("focusin", cancelFocus, {
+                capture: true,
+                once: true,
+                signal,
+              })
             },
           })
         },

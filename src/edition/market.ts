@@ -135,7 +135,7 @@ export default async function market(signal: AbortSignal) {
       pending?.target === location.href &&
       elapsed >= 0 &&
       elapsed < 30000 &&
-      /^(?:\/market|\/coins\/\d+)\/?$/.test(pending.source)
+      (pending.source === "/profile" || /^(?:\/market|\/coins\/\d+)\/?$/.test(pending.source))
   } catch {}
 
   document.addEventListener(

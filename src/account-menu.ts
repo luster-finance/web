@@ -1,8 +1,8 @@
+import { copyButton } from "./copy-button"
 import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
 import { openSheet, type Sheet } from "./edition/sheet"
 import { setText } from "./i18n/browser"
 import { onSession, signIn, signOut } from "./privy"
-import { showToast } from "./toast"
 import { h, short } from "./ui"
 import { walletScope } from "./wallet-scope"
 
@@ -63,7 +63,6 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   let focusGuest: (() => void) | undefined
   let scope: ReturnType<typeof walletScope>
   let state: "waiting" | "guest" | "member" | undefined
-  const copyStatus = h("span", { className: "sr-only", role: "status" })
   const finishClose = () => {
     clearTimeout(closeTimer)
     closing?.remove()
@@ -104,29 +103,15 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       { className: "data account-balance", id: "account-balance", ariaLive: "polite" },
       solBalance(walletBalance()),
     )
-    const copy = h(
-      "button",
-      {
-        role: "menuitem",
-        type: "button",
-        tabIndex: -1,
-        className: "account-copy",
-        ariaLabel: "Copy address",
-        onclick: (event: MouseEvent) => {
-          if (!address) return
-          if (!navigator.clipboard) return setText(copyStatus, "Copy failed")
-          void navigator.clipboard.writeText(address).then(
-            () => {
-              if (walletScope() !== openedFor || signal.aborted) return
-              if (active?.menu === menu) close(true, true, event)
-              showToast({ kind: "success", title: "Address copied", detail: short(address) })
-            },
-            () => setText(copyStatus, "Copy failed"),
-          )
-        },
-      },
-      h("span", { className: "account-copy-icon copy-icon", ariaHidden: "true" }),
-    )
+    const copy: HTMLButtonElement | null = address
+      ? copyButton({
+          value: address,
+          className: "account-copy",
+          attrs: { role: "menuitem", tabIndex: -1 },
+          isCurrent: () => active?.menu === menu && walletScope() === openedFor && !signal.aborted,
+          onCopied: (event) => close(true, true, event),
+        })
+      : null
     const add = h(
       "button",
       {
@@ -164,7 +149,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       signOutIcon(),
       h("span", {}, "Sign out"),
     )
-    const rows = address ? [copy, add, profile, logout] : [profile, logout]
+    const rows = copy ? [copy, add, profile, logout] : [profile, logout]
     const menu = h(
       "div",
       { id: "account-menu", className: "account-menu", role: "menu", ariaLabel: "Account" },
@@ -286,7 +271,6 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     scope = nextScope
     close(false, false)
     finishClose()
-    setText(copyStatus, "")
     trigger = undefined
     if (next === "waiting") {
       account.replaceChildren(h("span", { className: "sk sk-pill", ariaHidden: "true" }))
@@ -300,7 +284,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         },
         "SIGN IN",
       )
-      account.replaceChildren(button, copyStatus)
+      account.replaceChildren(button)
       if (restoreFocus) {
         const focus = () => button.focus({ preventScroll: true })
         if (closingSheet?.dialog.open) focusGuest = focus
@@ -326,7 +310,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         },
         avatar(scope, signal),
       )
-      account.replaceChildren(trigger, copyStatus)
+      account.replaceChildren(trigger)
     }
   })
   signal.addEventListener(

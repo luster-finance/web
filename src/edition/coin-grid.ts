@@ -1,11 +1,13 @@
 import { appRouterInstance } from "vinext/shims/navigation"
 
+import { documentPrefetchMayStart, prefetchResumedEvent } from "../document-prefetch-departure"
 import { display, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { whenIdle } from "../idle"
 import { h } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
 import type { Inventory } from "../v3/types"
+import { marketCardDepartureResumedEvent } from "./market-departure-entry"
 import { bindSortFilter } from "./sort-filter"
 
 function restoreResultsPosition(list: HTMLElement) {
@@ -154,13 +156,21 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
 }
 
 function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
+  const dropped = new Set<HTMLAnchorElement>()
   const observer = new IntersectionObserver(
     (entries) => {
       if (catalog.hasAttribute("data-departing")) return
       for (const entry of entries) {
         const link = entry.target
         if (entry.intersectionRatio < 0.5 || !(link instanceof HTMLAnchorElement)) continue
-        appRouterInstance.prefetch(link.pathname + link.search, { kind: "full" })
+        appRouterInstance.prefetch(link.pathname + link.search, {
+          kind: "full",
+          lusterPrefetchWanted: () => {
+            if (documentPrefetchMayStart()) return true
+            if (!signal.aborted) dropped.add(link)
+            return false
+          },
+        } as Parameters<typeof appRouterInstance.prefetch>[1])
         observer.unobserve(link)
       }
     },
@@ -170,15 +180,29 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
     if (catalog.hasAttribute("data-departing")) return
     for (const card of catalog.querySelectorAll("a.prize")) observer.observe(card)
   }
+  window.addEventListener(
+    prefetchResumedEvent,
+    () => {
+      if (!documentPrefetchMayStart() || catalog.hasAttribute("data-departing")) return
+      for (const link of dropped) if (catalog.contains(link)) observer.observe(link)
+      dropped.clear()
+    },
+    { signal },
+  )
   let language = document.documentElement.lang
   let cancel = whenIdle(observe)
-  const resume = () => {
-    if (!catalog.hasAttribute("data-departing")) return
-    catalog.removeAttribute("data-departing")
+  const restartObserving = () => {
+    dropped.clear()
     observer.disconnect()
     cancel()
     cancel = whenIdle(observe)
   }
+  const resume = () => {
+    if (!catalog.hasAttribute("data-departing")) return
+    catalog.removeAttribute("data-departing")
+    restartObserving()
+  }
+  catalog.addEventListener(marketCardDepartureResumedEvent, restartObserving, { signal })
   // A failed document request can leave WebKit on Market without pagehide. Resume
   // on a new interaction there, or when Back restores the same document.
   for (const event of ["pointerdown", "keydown", "wheel"])

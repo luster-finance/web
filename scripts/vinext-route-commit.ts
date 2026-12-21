@@ -190,15 +190,35 @@ function scheduleHistoryMenuPrefetch(navId) {
   )
 }
 
+function gateProgrammaticPrefetch(code: string) {
+  code = replaceOnce(
+    code,
+    '\t\t\tconst kind = options?.kind === "full" ? "full" : "auto";',
+    '\t\t\tconst kind = options?.kind === "full" ? "full" : "auto";\n\t\t\tconst isWanted = kind === "full" ? options?.lusterPrefetchWanted : undefined;',
+  )
+  code = replaceOnce(
+    code,
+    "\t\t\tif (setup.cancelled) return;\n\t\t\tconst cacheKey = AppElementsWire.encodeCacheKey(rscUrl, interceptionContext);",
+    "\t\t\tif (setup.cancelled || isWanted?.() === false) return;\n\t\t\tconst cacheKey = AppElementsWire.encodeCacheKey(rscUrl, interceptionContext);",
+  )
+  code = replaceOnce(
+    code,
+    '\t\t\t}), "low");\n\t\t\tprefetchRscResponse(rscUrl, reusable',
+    '\t\t\t}), "low", isWanted);\n\t\t\tprefetchRscResponse(rscUrl, reusable',
+  )
+  return code
+}
+
 export function vinextRouteCommit(): Plugin {
   return {
     name: "luster:vinext-route-commit",
     enforce: "pre",
     transform: {
       filter: {
-        id: /[/\\]vinext[/\\]dist[/\\]server[/\\]app-browser-(?:entry|navigation-controller)\.js$/,
+        id: /[/\\]vinext[/\\]dist[/\\](?:server[/\\]app-browser-(?:entry|navigation-controller)|shims[/\\]navigation)\.js$/,
       },
       handler(code, id) {
+        if (id.endsWith("/shims/navigation.js")) return gateProgrammaticPrefetch(code)
         const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
         return (
           `import { registerSettledPrefetch, sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +

@@ -1,16 +1,23 @@
 import { whenDocumentResumes } from "../document-resume"
 
+export const marketCardDepartureResumedEvent = "luster-market-card-departure-resumed"
+
 type MarketCatalogElement = HTMLElement & { stopCardPress?: () => void }
 
 // The parser starts this before it inserts the first card. A client-side Market
 // commit takes ownership of the same listeners before loading the grid module.
-function watchCardPress(catalog: MarketCatalogElement, onResume: typeof whenDocumentResumes) {
+function watchCardPress(
+  catalog: MarketCatalogElement,
+  onResume: typeof whenDocumentResumes,
+  resumedEvent: string,
+) {
   if (catalog.stopCardPress) return catalog.stopCardPress
   const lifetime = new AbortController()
   const { signal } = lifetime
   let pending: HTMLAnchorElement | null = null
   let activation: MouseEvent | null = null
   let contextMenu = false
+  let pressRevision = 0
   const clear = () => {
     window.removeEventListener("beforeunload", beforeUnload)
     activation = null
@@ -18,16 +25,24 @@ function watchCardPress(catalog: MarketCatalogElement, onResume: typeof whenDocu
     pending = null
   }
   const beforeUnload = () => {
-    // A router-handled click can fall back to a document request after an RSC
-    // failure. WebKit sometimes keeps this Market without firing pagehide.
-    // For a native click, the document request is the intended first navigation.
-    if (activation?.defaultPrevented) clear()
-    else if (navigator.vendor === "Apple Computer, Inc.") {
-      const click = activation
-      // WebKit supplies neither pagehide nor navigateerror for a failed native
-      // navigation. Probe after beforeunload, when its loader has been suspended.
-      window.setTimeout(() => onResume(() => activation === click && !signal.aborted, clear))
-    }
+    const click = activation
+    if (!click) return
+    if (click.defaultPrevented) clear()
+    if (navigator.vendor !== "Apple Computer, Inc.") return
+
+    // WebKit can keep the Market document after a failed or empty response.
+    const revision = pressRevision
+    window.setTimeout(() =>
+      onResume(
+        () => pressRevision === revision && !signal.aborted && catalog.isConnected,
+        () => {
+          clear()
+          if (!catalog.hasAttribute("data-departing")) return
+          catalog.removeAttribute("data-departing")
+          catalog.dispatchEvent(new Event(resumedEvent))
+        },
+      ),
+    )
   }
   const resetGesture = () => {
     contextMenu = false
@@ -64,6 +79,7 @@ function watchCardPress(catalog: MarketCatalogElement, onResume: typeof whenDocu
         link.relList.contains("external")
       )
         return
+      pressRevision++
       clear()
       if (!contextMenu && catalog.contains(link) && link.matches("a.prize[data-serial]")) {
         catalog.setAttribute("data-departing", "")
@@ -75,7 +91,16 @@ function watchCardPress(catalog: MarketCatalogElement, onResume: typeof whenDocu
     },
     { signal },
   )
-  for (const event of ["pagehide", "pageshow", "popstate", "error", "unhandledrejection"])
+  for (const event of ["pagehide", "pageshow", "popstate"])
+    window.addEventListener(
+      event,
+      () => {
+        pressRevision++
+        clear()
+      },
+      { signal },
+    )
+  for (const event of ["error", "unhandledrejection"])
     window.addEventListener(event, clear, { signal })
   window.navigation?.addEventListener("navigateerror", clear, { signal })
   catalog.stopCardPress = () => {
@@ -86,10 +111,14 @@ function watchCardPress(catalog: MarketCatalogElement, onResume: typeof whenDocu
   return catalog.stopCardPress
 }
 
-export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()});`
+export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()},${JSON.stringify(marketCardDepartureResumedEvent)});`
 
 export function bindMarketDeparture(signal: AbortSignal) {
   const catalog = document.querySelector<MarketCatalogElement>(".market-catalog")
   if (catalog)
-    signal.addEventListener("abort", watchCardPress(catalog, whenDocumentResumes), { once: true })
+    signal.addEventListener(
+      "abort",
+      watchCardPress(catalog, whenDocumentResumes, marketCardDepartureResumedEvent),
+      { once: true },
+    )
 }

@@ -282,9 +282,8 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
-  // Painted inside the fade, the page is not yet at full strength. Linux WebKit can paint its first frame after
-  // the 120 ms are over; the computed animation below still shows the fade ran.
-  if (first.fadeTime !== null) expect(first.opacity).toBeLessThan(1)
+  // WebKit can round computed opacity to 1 before the animation finishes.
+  // Check translucency on every early sample, including the first if it arrives in time.
   for (const frame of arrived)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
@@ -602,8 +601,26 @@ test("the restored Gacha draw bar stays above the bottom tabs throughout the men
   await expect(bar).toBeVisible()
   const bounds = (await bar.boundingBox())!
   await record(page, () => press(page, "/market", true))
-  const restored = await record(page, () => page.goBack())
-  await expect(page).toHaveURL("/?lang=en")
+  await expect(page).toHaveURL("/market?lang=en")
+  const restored = await record(
+    page,
+    async () => {
+      await page.goBack()
+      await expect(page).toHaveURL("/?lang=en")
+      // Scroll can be restored before the draw bar's observer reveals it in a frame.
+      await page.waitForFunction((heading) => {
+        const { motion } = window as unknown as Recorder
+        const frame = motion.frames.at(-1)
+        return (
+          frame?.heads[0] === heading &&
+          !frame.opening &&
+          frame.drawBar.length > 0 &&
+          frame.fadeTime === null
+        )
+      }, h1["/"])
+    },
+    0,
+  )
   expect(await page.evaluate(() => scrollY)).toBe(900)
   const visible = restored.frames.filter(
     (frame) => frame.heads[0] === h1["/"] && frame.drawBar.length,
@@ -1141,6 +1158,79 @@ test("the whole Market card opens its coin through one named link", async ({ pag
   }
 })
 
+test("switching to English refills the recent pulls ticker without a ResizeObserver loop", async ({
+  page,
+  hasTouch,
+}) => {
+  const warnings: string[] = []
+  page.on("pageerror", (error) => {
+    if (error.message.includes("ResizeObserver loop")) warnings.push(error.message)
+  })
+  const styleReady = Promise.withResolvers<void>()
+  const blockTime = Math.floor(Date.now() / 1000) - 600
+  await page.route("**/api/v3/events?**", async (route) => {
+    await styleReady.promise
+    await route.fulfill({
+      json: {
+        items: [{ kind: "settle", ok: true, serials: [62], signature: "e2e-pull-62", blockTime }],
+        pages: 1,
+      },
+    })
+  })
+  try {
+    await page.goto("/?lang=ja", { waitUntil: "domcontentloaded" })
+    // A controlled width difference makes the translation require new cards at both viewports.
+    await page.addStyleTag({
+      content: `
+        html:lang(ja) #m-recent > li { inline-size: 360px }
+        html:lang(en) #m-recent > li { inline-size: 240px }
+      `,
+    })
+  } finally {
+    styleReady.resolve()
+  }
+  const ticker = page.locator(".ticker")
+  const cards = ticker.locator("#m-recent > li")
+  await expect(ticker).toHaveAttribute("data-mode", "run")
+  // Hold the animation position so periodic recycling can't supply the missing cards.
+  await page.locator("#m-recent").evaluate((track) => {
+    for (const animation of track.getAnimations()) animation.updatePlaybackRate(0)
+  })
+  await expect(cards.first()).toHaveCSS("width", "360px")
+  const beforeCount = await cards.count()
+  expect(beforeCount).toBeGreaterThan(1)
+
+  const trigger = page.locator(".menu-trigger")
+  const panel = page.locator(".site-menu-panel")
+  await expect(trigger).toBeEnabled()
+  const before = await readMenuPosition(page, "Japanese")
+  await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
+  await expect(panel).toHaveCSS("transform", "none")
+  await pressVisibleMenuControl(page, ".menu-language", hasTouch)
+  await expect(page.getByRole("menuitemradio", { name: "English", exact: true })).toBeVisible()
+  await pressVisibleMenuControl(page, '.site-menu-panel button[lang="en"]', hasTouch)
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  await expect(trigger).toBeFocused()
+  await expect(cards.first()).toHaveCSS("width", "240px")
+  await expect.poll(() => cards.count()).toBeGreaterThan(beforeCount)
+  const after = await readMenuPosition(page, "English")
+  expect(after.windowY).toBe(before.windowY)
+  expect(after.rootY).toBe(before.rootY)
+
+  const name = "Wrenford Dragon Rider"
+  await ticker.getByRole("button", { name: new RegExp(name) }).click()
+  const coin = page.getByRole("dialog", { name })
+  await expect(coin.getByRole("heading", { level: 2 })).toHaveText(name)
+  await coin.getByRole("button", { name: "Close" }).click()
+  await expect(coin).toBeHidden()
+  await press(page, "/profile", hasTouch)
+  await expect(page).toHaveURL(/\/profile\?lang=en$/)
+  await expect(page.getByRole("heading", { name: "Profile", exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  expect(warnings).toEqual([])
+})
+
 for (const start of ["top", "scrolled"] as const) {
   for (const input of ["pointer", "keyboard"] as const) {
     test(`opening the language menu keeps the ${start} position with ${input} input`, async ({
@@ -1157,9 +1247,8 @@ for (const start of ["top", "scrolled"] as const) {
       await page.evaluate(() => document.fonts.ready)
 
       if (input === "keyboard") {
-        await page.keyboard.press("Tab")
-        if (!(await trigger.evaluate((button) => button === document.activeElement))) {
-          await expect(page.locator(".skip")).toBeFocused()
+        for (let step = 0; step < 8; step++) {
+          if (await trigger.evaluate((button) => button === document.activeElement)) break
           await page.keyboard.press("Tab")
         }
         await expect(trigger).toBeFocused()

@@ -1,4 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type PlaywrightWorkerOptions,
+} from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
 
@@ -28,10 +34,10 @@ function focusState(opener: Locator) {
   })
 }
 
-async function tabTo(page: Page, target: Locator) {
+async function tabTo(page: Page, target: Locator, key: "Tab" | "Alt+Tab" = "Tab") {
   for (let index = 0; index < 32; index++) {
     if (await target.evaluate((element) => document.activeElement === element)) return
-    await page.keyboard.press("Tab")
+    await page.keyboard.press(key)
   }
   await expect(target).toBeFocused()
 }
@@ -464,10 +470,15 @@ for (const dismissal of [
         outlineOffset: "3px",
         boxShadow: "none",
       })
+      const menu = page.getByRole("button", { name: "Menu", exact: true })
+      await page.keyboard.press("Tab")
+      await expect(menu).toBeFocused()
       await page.keyboard.press("Tab")
       await expect(
         page.locator("#content :is(a[href], button, input, summary, select):focus"),
       ).toBeFocused()
+      await page.keyboard.press("Shift+Tab")
+      await expect(menu).toBeFocused()
       await page.keyboard.press("Shift+Tab")
       await expect(account).toBeFocused()
     } else {
@@ -538,6 +549,80 @@ test("design review mobile Account hands off focus to Add SOL", async ({ page, i
   await expect(accountSheet).toHaveCount(0)
   expect(await focusState(account)).toMatchObject({ visible: false, outlineStyle: "none" })
 })
+
+async function openProfileDeposit(
+  page: Page,
+  balance: "funded" | "empty",
+  browserName: PlaywrightWorkerOptions["browserName"],
+) {
+  await page.goto(new URL(`/profile?review=${balance}&lang=en`, reviewURL).href)
+  const wallet = page.locator("#p-wallet")
+  const add = wallet.getByRole("button", { name: "Add SOL", exact: true, includeHidden: true })
+  const draw = page.locator("#m-action button")
+  await expect(add).toBeEnabled()
+  if (balance === "empty") {
+    await expect(wallet).toContainText("0.0000 SOL")
+    // In this macOS WebKit fixture, Option+Tab includes links in the focus order.
+    const key = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab"
+    await tabTo(page, wallet.getByRole("link", { name: "Draw now", exact: true }), key)
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(new URL("/?lang=en", reviewURL).href)
+  } else await open(page, add, "keyboard")
+
+  const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  await expect(sheet).toBeVisible()
+  return { sheet, opener: balance === "empty" ? draw : add }
+}
+
+for (const [balance, origin] of [
+  ["funded", "Profile Add SOL"],
+  ["empty", "empty Profile Draw now"],
+] as const) {
+  for (const input of ["Escape", "Enter", "Space", "click", "tap"] as const) {
+    test(`design review ${origin} restores Add SOL focus after ${input}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(!reviewURL, "Requires the isolated design-review Worker")
+      const { sheet, opener } = await openProfileDeposit(page, balance, browserName)
+      const close = closeButton(sheet)
+      if (input === "click") await close.click()
+      else if (input === "tap") await close.tap()
+      else if (input === "Escape") await page.keyboard.press(input)
+      else {
+        await tabTo(page, close)
+        await page.keyboard.press(input)
+      }
+      await expect(sheet).toHaveCount(0)
+      const focus = await focusState(opener)
+      if (input === "click" || input === "tap")
+        expect(focus).toMatchObject({ visible: false, outlineStyle: "none" })
+      else
+        expect(focus).toMatchObject({
+          focused: true,
+          visible: true,
+          outlineColor: "rgb(168, 130, 58)",
+          outlineStyle: "solid",
+          outlineWidth: "2px",
+          outlineOffset: "3px",
+        })
+    })
+  }
+
+  test(`design review ${origin} clears Add SOL and its opener on sign out`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(!reviewURL, "Requires the isolated design-review Worker")
+    const { sheet, opener } = await openProfileDeposit(page, balance, browserName)
+    const original = await opener.elementHandle()
+
+    await page.evaluate(() => document.dispatchEvent(new Event("design-review:sign-out")))
+    await expect(sheet).toHaveCount(0)
+    await expect(page.locator(".account .sign-in")).toBeVisible()
+    expect(await original.evaluate((element) => element.isConnected)).toBe(false)
+  })
+}
 
 test("design review Profile opens the saved result and returns to its row", async ({ page }) => {
   test.skip(!reviewURL, "Requires the isolated design-review wallet fixture")

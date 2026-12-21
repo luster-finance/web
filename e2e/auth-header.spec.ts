@@ -222,9 +222,9 @@ for (const lang of locales) {
         expect(main).toEqual([bar![0], bar![2]])
       }
       expect(account![2]).toBe(96)
-      expect(right(account!)).toBe(right(bar!))
-      expect(menu![0]).toBe(bar![0])
-      expect(brand![0]! - right(menu!)).toBe(isMobile ? 8 : 12)
+      expect(right(menu!)).toBe(right(bar!))
+      expect(brand![0]).toBe(bar![0])
+      expect(menu![0]! - right(account!)).toBe(isMobile ? 8 : 12)
     }
   })
 
@@ -556,7 +556,16 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   const icon = avatar.locator(":scope > div")
   await expect(avatar).toHaveCSS("width", "40px")
   await expect(icon).toHaveCSS("width", "36px")
-  const graphic = await icon.innerHTML()
+  const renderedGraphic = () =>
+    avatar.evaluate((slot) => {
+      const svg = slot.querySelector(":scope > div > svg")
+      if (!svg?.querySelector("rect[fill][transform]")) return null
+      const { width, height } = svg.getBoundingClientRect()
+      if (!width || !height || getComputedStyle(svg).visibility !== "visible") return null
+      return svg.outerHTML
+    })
+  await expect.poll(renderedGraphic).toEqual(expect.any(String))
+  const graphic = await renderedGraphic()
   await trigger(page).click()
   const identity = page.locator("#account-menu .account-avatar")
   await expect(identity).toHaveCSS("width", "32px")
@@ -565,10 +574,113 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   await expect(identity).toBeHidden()
   await page.locator('#main-navigation a[data-locale-path="/market"]').click()
   await expect(page).toHaveURL(/\/market\?lang=en$/)
-  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await expect.poll(renderedGraphic).toBe(graphic)
   await page.reload()
-  await expect.poll(() => icon.innerHTML()).toBe(graphic)
+  await expect.poll(renderedGraphic).toBe(graphic)
+
+  await visit(page, "result", "en", "/profile")
+  await expect.poll(renderedGraphic).toBe(graphic)
+  await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+  await expect
+    .poll(async () => {
+      const next = await renderedGraphic()
+      return next !== null && next !== graphic
+    })
+    .toBe(true)
+
+  await visit(page, "auth-no-wallet", "en", "/profile")
+  await expect(avatar.locator(":scope > svg")).toBeVisible()
+  expect(await renderedGraphic()).toBeNull()
 })
+
+test("the header menus hand off focus and close without moving the page", async ({
+  page,
+  isMobile,
+}) => {
+  for (const width of isMobile ? [390, 360] : [1440]) {
+    await page.setViewportSize({ width, height: isMobile ? 844 : 1000 })
+    await visit(page, "signed-in", "en", "/market")
+    const account = trigger(page)
+    const menu = page.getByRole("button", { name: "Menu", exact: true })
+    const language = page.getByRole("menuitem", { name: "Language: English", exact: true })
+    const copy = page.getByRole("menuitem", { name: "Copy address", exact: true })
+    const openWithKey = async (opener: Locator) => {
+      await opener.evaluate((button) => button.focus({ preventScroll: true }))
+      await page.keyboard.press("ArrowDown")
+    }
+    const openWithPointer = async (opener: Locator) => {
+      const box = await opener.boundingBox()
+      expect(box).not.toBeNull()
+      const [x, y] = [box!.x + box!.width / 2, box!.y + box!.height / 2]
+      if (isMobile) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+    }
+    await expect(account).toBeEnabled()
+    await expect(menu).toBeEnabled()
+    await expect(page.locator("#content .market-catalog")).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 320))
+    expect(await page.evaluate(() => window.scrollY)).toBe(320)
+
+    await openWithKey(menu)
+    await expect(language).toBeFocused()
+    await openWithPointer(account)
+    await expect(menu).toHaveAttribute("aria-expanded", "false")
+    await expect(copy).toBeFocused()
+
+    if (isMobile) {
+      const sheet = page.getByRole("dialog", { name: "Account", exact: true })
+      await expect(sheet).toBeVisible()
+      await page.touchscreen.tap(8, 8)
+      await expect(sheet).toBeHidden()
+      await openWithKey(account)
+      await page.keyboard.press("Escape")
+      await expect(sheet).toBeHidden()
+      await expect(account).toBeFocused()
+      await openWithPointer(menu)
+    } else {
+      const [panel, bar] = await Promise.all([
+        page.getByRole("menu", { name: "Account", exact: true }).boundingBox(),
+        page.locator(".bar").boundingBox(),
+      ])
+      expect(panel!.x + panel!.width).toBeCloseTo(bar!.x + bar!.width, 0)
+      expect(panel!.x).toBeGreaterThanOrEqual(0)
+      await page.mouse.click(4, 24)
+      await expect(account).toHaveAttribute("aria-expanded", "false")
+      await expect(account).toBeFocused()
+      await openWithKey(account)
+      await expect(copy).toBeFocused()
+      await openWithPointer(menu)
+      await expect(account).toHaveAttribute("aria-expanded", "false")
+    }
+    await expect(language).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(menu).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY)).toBe(320)
+  }
+})
+
+for (const name of ["Menu", "Account"] as const) {
+  test(`closing the ${name} menu from Sort & filter preserves dialog focus`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "Mobile Account is a modal sheet")
+    await visit(page, "signed-in", "en", "/market")
+    const opener = name === "Menu" ? page.getByRole("button", { name, exact: true }) : trigger(page)
+    const panel = page.getByRole("menu", { name, exact: true })
+    const sort = page.getByRole("button", { name: "Sort & filter", exact: true })
+    await expect(opener).toBeEnabled()
+    await expect(sort).toBeEnabled()
+    await opener.press("ArrowDown")
+    await expect(panel).toBeVisible()
+
+    await sort.click()
+    const dialog = page.getByRole("dialog", { name: "Sort & filter" })
+    await expect(dialog).toBeVisible()
+    await expect(panel).toBeHidden()
+    await expect(dialog.locator(":focus")).toHaveCount(1)
+  })
+}
 
 test("new notifications stack above earlier errors and reveal them when space opens", async ({
   page,

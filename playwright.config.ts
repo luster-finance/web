@@ -32,6 +32,7 @@ export default defineConfig({
     {
       name: "desktop-webkit",
       testMatch: [
+        "profile-wallet.spec.ts",
         "route-motion.spec.ts",
         "sheet-focus.spec.ts",
         "fixed-checkout.price.preview.spec.ts",
@@ -44,6 +45,7 @@ export default defineConfig({
         "sort-filter.spec.ts",
         "opening.spec.ts",
         "pack-submission.spec.ts",
+        "profile-wallet.spec.ts",
         "route-motion.spec.ts",
         "sheet-focus.spec.ts",
       ],

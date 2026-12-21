@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useLayoutEffect } from "react"
 import { mountShellControls, mountWalletControls } from "#wallet-controls"
 
 import { openingImages } from "./coin-grid"
+import { documentPrefetchMayStart, prefetchResumedEvent } from "./document-prefetch-departure"
 import { revealCoinPhoto } from "./edition/coin-photo"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
@@ -50,6 +51,7 @@ export function ShellControls() {
     const committed = () => {
       from = null
       started = false
+      retryWarm()
     }
     // React draws the pressed page's opening screen at the end of the click and renders the router's page in
     // slices after it, so the opening screen still reaches the next frame. The router's first navigation runs its
@@ -141,24 +143,47 @@ export function ShellControls() {
       go(target, from)
     }
     // Public markup only: the payload depends on the URL, its language and the exchange rate.
-    const warm = () => {
+    let retryMarketWarm = false
+    const wantedFromMarket = () => {
+      if (documentPrefetchMayStart()) return true
+      if (location.pathname === "/market") retryMarketWarm = true
+      return false
+    }
+    const warmMenu = (prefetchOptions: Parameters<typeof router.prefetch>[1]) => {
       for (const { pathname, search } of document.querySelectorAll<HTMLAnchorElement>(
         "#main-navigation a",
       ))
-        router.prefetch(pathname + search, options)
+        router.prefetch(pathname + search, prefetchOptions)
+    }
+    const warm = () => {
+      const market = location.pathname === "/market"
+      if (
+        market &&
+        retryMarketWarm &&
+        (!documentPrefetchMayStart() || pressedMenu() || document.visibilityState !== "visible")
+      )
+        return
+      retryMarketWarm = false
+      warmMenu(market ? marketOptions : options)
     }
     // A payload lasts five minutes. A hidden tab waits until the visitor returns.
     const renew = () => {
       if (document.visibilityState === "visible") warm()
     }
     const warmAfterHistory = () => {
-      if (!pressedMenu()) renew()
+      if (pressedMenu() || document.visibilityState !== "visible") return
+      warm()
+    }
+    const retryWarm = () => {
+      if (location.pathname !== "/market") retryMarketWarm = false
+      if (retryMarketWarm) warm()
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
+    const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
     const release = () => {
       cancelDeferred()
-      committed()
       pressMenu(null)
+      committed()
     }
     let rest = () => {}
     let gone = false
@@ -175,6 +200,7 @@ export function ShellControls() {
     document.addEventListener("luster-history-restored", warmAfterHistory)
     document.addEventListener("visibilitychange", renew)
     window.addEventListener("popstate", release)
+    window.addEventListener(prefetchResumedEvent, retryWarm)
     return () => {
       cancelDeferred()
       gone = true
@@ -185,6 +211,7 @@ export function ShellControls() {
       document.removeEventListener("luster-history-restored", warmAfterHistory)
       document.removeEventListener("visibilitychange", renew)
       window.removeEventListener("popstate", release)
+      window.removeEventListener(prefetchResumedEvent, retryWarm)
     }
   }, [router])
   return null

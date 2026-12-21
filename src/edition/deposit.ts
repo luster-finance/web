@@ -79,15 +79,14 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
   const { address } = scope
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe: (() => void) | undefined
-  const closeOnRoute = () => sheet.close()
+  const closeOnRoute = () => sheet.dispose()
   let initial = walletBalance()
   const amount = h("b", {}, solAmount(walletBalance()))
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
   const copy = copyButton({
     value: address,
     variant: "filled",
-    isCurrent: () =>
-      walletScope() === scope && sheet.isOpen && !sheet.dialog.hasAttribute("data-closing"),
+    isCurrent: () => walletScope() === scope && sheet.isOpen,
   })
   const sheet: Sheet = openSheet(
     "Add SOL",
@@ -116,7 +115,7 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
     })
   }
   unsubscribe = onSession(() => {
-    if (walletScope() !== scope) sheet.close()
+    if (walletScope() !== scope) sheet.dispose()
   })
   document.addEventListener("luster-route", closeOnRoute)
   const poll = async () => {

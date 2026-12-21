@@ -9,6 +9,7 @@ export type PackDraw = Readonly<{ id: string; result: Promise<PackResult | null>
 export type PackReveal = {
   readonly playing: boolean
   close(): void
+  dispose(): void
   refresh(): void
   suspend(): () => void
 }
@@ -39,13 +40,15 @@ export function presentPackReveal(
     playing = false
     onOpeningDone(failed)
   }
-  function close() {
+  function finish(dispose: boolean) {
     scope.abort()
-    sheet?.close()
+    if (dispose) sheet?.dispose()
+    else sheet?.close()
     done()
   }
-  window.addEventListener("pagehide", close, { signal })
-  window.addEventListener("popstate", close, { signal })
+  const dispose = () => finish(true)
+  window.addEventListener("pagehide", dispose, { signal })
+  window.addEventListener("popstate", dispose, { signal })
 
   function show(card: PackCard) {
     if (signal.aborted || !isCurrent()) return
@@ -105,7 +108,8 @@ export function presentPackReveal(
     get playing() {
       return playing
     },
-    close,
+    close: () => finish(false),
+    dispose,
     suspend() {
       suspended = true
       opening?.setSuspended(true)

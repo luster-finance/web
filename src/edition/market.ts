@@ -206,10 +206,10 @@ export default async function market(signal: AbortSignal) {
     () => {
       observer.disconnect()
       disposePaid?.()
-      coinSheet?.close()
-      paySheet?.close()
-      reveal?.close()
-      if (import.meta.env.MODE === "design-review") reviewSheet?.close()
+      coinSheet?.dispose()
+      paySheet?.dispose()
+      reveal?.dispose()
+      if (import.meta.env.MODE === "design-review") reviewSheet?.dispose()
     },
     { once: true },
   )
@@ -505,12 +505,12 @@ export default async function market(signal: AbortSignal) {
     wallet = address
     if (import.meta.env.MODE === "design-review") {
       reviewContinuation = null
-      reviewSheet?.close()
+      reviewSheet?.dispose()
       reviewSheet = undefined
     }
     // A finished reveal belongs to the wallet that drew it.
     shown = null
-    reveal?.close()
+    reveal?.dispose()
     reveal = null
     if (!busy) {
       phase = "idle"

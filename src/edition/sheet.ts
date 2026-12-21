@@ -1,16 +1,21 @@
 import { h } from "../ui.ts"
 
 type Child = Parameters<typeof h>[2]
-type CloseSheet = (event?: MouseEvent | KeyboardEvent, animate?: boolean) => void
+type CloseSheet = (event?: MouseEvent | KeyboardEvent) => void
 
 export interface Sheet {
   dialog: HTMLDialogElement
   body: HTMLElement
   readonly isOpen: boolean
   close: CloseSheet
+  dispose(): void
 }
 
 const modalSheets = new Set<HTMLDialogElement>()
+const pendingFocus = new WeakMap<
+  HTMLDialogElement,
+  { opener: HTMLElement; event?: MouseEvent | KeyboardEvent }
+>()
 export const topSheet = () => [...modalSheets].at(-1)
 
 function sheetChanged(dialog: HTMLDialogElement) {
@@ -19,60 +24,90 @@ function sheetChanged(dialog: HTMLDialogElement) {
   document.dispatchEvent(new Event("luster-sheet"))
 }
 
-export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
+export function waitForSheetExit(surface: HTMLElement, finish: () => void) {
+  surface.dataset.closing = ""
+  const transitions = surface.getAnimations({ subtree: true }).filter((motion) => {
+    const effect = motion.effect
+    return (
+      motion instanceof CSSTransition &&
+      effect instanceof KeyframeEffect &&
+      (effect.target === surface || effect.pseudoElement === "::backdrop")
+    )
+  })
+  if (!transitions.length) {
+    finish()
+    return
+  }
+  let canceled = false
+  void Promise.allSettled(transitions.map((motion) => motion.finished)).then(() => {
+    if (!canceled) finish()
+  })
+  return () => {
+    canceled = true
+    delete surface.dataset.closing
+  }
+}
+
+export function restoreSheetFocus(
+  opener: HTMLElement | null | undefined,
+  event?: MouseEvent | KeyboardEvent,
+) {
+  opener?.focus({ preventScroll: true })
+  const pointer = event instanceof MouseEvent && (event.type !== "click" || event.detail > 0)
+  if (pointer && opener === document.activeElement && opener?.matches(":focus-visible")) {
+    // Native dialog close can restore the old ring, and focusing again is a no-op until blur.
+    const options = { preventScroll: true, focusVisible: false }
+    opener.blur()
+    opener.focus(options)
+    if (opener.matches(":focus-visible")) opener.blur()
+  }
+}
+
+export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReopen?: () => void) {
   const scope = new AbortController()
   const { signal } = scope
-  let closing: Promise<unknown> | undefined
+  let stopExit: (() => void) | undefined
   let opener: HTMLElement | null
   let modal: boolean
-  const finish = (restoreFocus: "opener" | "pointer" | "none") => {
+  let backdropDown = false
+  const finish = (restoreFocus: boolean, event?: MouseEvent | KeyboardEvent) => {
     if (!dialog.open) return
     const focus = document.activeElement
-    closing = undefined
+    const canRestore = !modal || topSheet() === dialog
+    const deferred = pendingFocus.get(dialog)
+    pendingFocus.delete(dialog)
+    const returnTo = deferred?.opener ?? opener
+    const stop = stopExit
+    stopExit = undefined
     dialog.close()
+    stop?.()
     sheetChanged(dialog)
     delete dialog.dataset.closing
+    backdropDown = false
     window.removeEventListener("pagehide", leave)
-    if (restoreFocus !== "none" && (dialog.contains(focus) || focus === document.body)) {
-      opener?.focus({ preventScroll: true })
-    }
     if (
-      restoreFocus === "pointer" &&
-      opener === document.activeElement &&
-      opener?.matches(":focus-visible")
+      canRestore &&
+      restoreFocus &&
+      (dialog.contains(focus) || focus === document.body || returnTo === document.activeElement)
     ) {
-      // Native dialog close can restore the old ring, and focusing again is a no-op until blur.
-      const pointerFocus = { preventScroll: true, focusVisible: false }
-      opener.blur()
-      opener.focus(pointerFocus)
-      if (opener.matches(":focus-visible")) opener.blur()
+      const previous = topSheet()
+      const input = deferred ? deferred.event : event
+      // A quickly dismissed handoff may expose the old sheet while it is still exiting.
+      if (returnTo && previous?.hasAttribute("data-closing") && !previous.contains(returnTo))
+        pendingFocus.set(previous, { opener: returnTo, event: input })
+      else restoreSheetFocus(returnTo, input)
     }
     onClose?.()
   }
-  const leave = () => finish("none")
-  const close: CloseSheet = (event, animate = true) => {
-    if (!dialog.open || closing) return
-    const pointer = event instanceof MouseEvent && (event.type !== "click" || event.detail > 0)
-    const restoreFocus = pointer ? "pointer" : "opener"
-    if (!animate) return finish(restoreFocus)
-    dialog.dataset.closing = ""
-    const transitions = dialog
-      .getAnimations({ subtree: true })
-      .filter(
-        (motion) =>
-          motion instanceof CSSTransition &&
-          motion.effect instanceof KeyframeEffect &&
-          (motion.effect.target === dialog || motion.effect.pseudoElement === "::backdrop"),
-      )
-    if (!transitions.length) {
-      finish(restoreFocus)
-      return
+  const leave = () => finish(false)
+  const close: CloseSheet = (event) => {
+    if (!dialog.open || stopExit) return
+    if (dialog.hasAttribute("data-dragging")) {
+      void getComputedStyle(dialog).transform
+      dialog.style.removeProperty("transform")
+      delete dialog.dataset.dragging
     }
-    const pending = Promise.allSettled(transitions.map((motion) => motion.finished))
-    closing = pending
-    void pending.then(() => {
-      if (closing === pending) finish(restoreFocus)
-    })
+    stopExit = waitForSheetExit(dialog, () => finish(true, event))
   }
   dialog.addEventListener(
     "keydown",
@@ -91,7 +126,6 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
     },
     { signal },
   )
-  let backdropDown = false
   dialog.addEventListener(
     "pointerdown",
     (event) => {
@@ -102,42 +136,73 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void) {
   dialog.addEventListener(
     "click",
     (event) => {
-      if (modal && backdropDown && event.target === dialog) close(event)
+      const backdrop = modal && backdropDown && event.target === dialog
       backdropDown = false
+      if (stopExit) {
+        if (!backdrop) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          return
+        }
+        if (topSheet() !== dialog || !opener?.isConnected || opener.matches(":disabled")) return
+        const { left, right, top, bottom } = opener.getBoundingClientRect()
+        if (
+          event.clientX >= left &&
+          event.clientX < right &&
+          event.clientY >= top &&
+          event.clientY < bottom
+        ) {
+          if (onReopen) onReopen()
+          else open(modal, opener)
+        }
+      } else if (backdrop) close(event)
     },
-    { signal },
+    { capture: true, signal },
   )
+  dialog.addEventListener(
+    "submit",
+    (event) => {
+      if (!stopExit) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    { capture: true, signal },
+  )
+  function open(asModal = true, from = document.activeElement as HTMLElement | null) {
+    if (signal.aborted) return
+    stopExit?.()
+    stopExit = undefined
+    pendingFocus.delete(dialog)
+    backdropDown = false
+    if (dialog.open) {
+      if (modal !== asModal) {
+        const focused = document.activeElement
+        dialog.close()
+        modal = asModal
+        if (asModal) dialog.showModal()
+        else dialog.show()
+        sheetChanged(dialog)
+        if (focused instanceof HTMLElement && dialog.contains(focused))
+          focused.focus({ preventScroll: true })
+      }
+      return
+    }
+    opener = from
+    modal = asModal
+    if (asModal) dialog.showModal()
+    else dialog.show()
+    sheetChanged(dialog)
+    window.addEventListener("pagehide", leave)
+  }
   return {
     get isOpen() {
-      return dialog.open && !closing
+      return dialog.open && !stopExit
     },
-    open(asModal = true, from = document.activeElement as HTMLElement | null) {
-      if (dialog.open) {
-        if (modal !== asModal) {
-          const focused = document.activeElement
-          dialog.close()
-          modal = asModal
-          if (asModal) dialog.showModal()
-          else dialog.show()
-          sheetChanged(dialog)
-          if (focused instanceof HTMLElement && dialog.contains(focused))
-            focused.focus({ preventScroll: true })
-        }
-        closing = undefined
-        delete dialog.dataset.closing
-        return
-      }
-      opener = from
-      modal = asModal
-      if (asModal) dialog.showModal()
-      else dialog.show()
-      sheetChanged(dialog)
-      window.addEventListener("pagehide", leave)
-    },
+    open,
     close,
     dispose() {
-      leave()
       scope.abort()
+      leave()
     },
   }
 }
@@ -187,18 +252,27 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
     actions,
   )
   actions?.classList.add("sheet-actions")
-  const motion = bindSheet(dialog, () => {
-    dialog.remove()
-    onClose?.()
-  })
-  if (header)
-    bindSheetDrag(
-      dialog,
-      header,
-      matchMedia("(max-width: 639px)"),
-      () => motion.isOpen,
-      motion.close,
-    )
+  const motion = bindSheet(
+    dialog,
+    () => {
+      motion.dispose()
+      dialog.remove()
+      onClose?.()
+    },
+    () => {
+      resetDrag?.()
+      motion.open()
+    },
+  )
+  const resetDrag = header
+    ? bindSheetDrag(
+        dialog,
+        header,
+        matchMedia("(max-width: 639px)"),
+        () => motion.isOpen,
+        motion.close,
+      )
+    : undefined
   document.body.append(dialog)
   motion.open(true, opener)
   return {
@@ -208,6 +282,7 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
       return motion.isOpen
     },
     close: motion.close,
+    dispose: () => motion.dispose(),
   }
 }
 
@@ -220,7 +295,7 @@ export function bindSheetDrag(
 ) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)")
   let drag:
-    | { pointer: number; start: number; last: number; time: number; speed: number }
+    | { pointer: number; start: number; offset: number; last: number; time: number; speed: number }
     | undefined
   heading.addEventListener("pointerdown", (event) => {
     if (
@@ -232,35 +307,47 @@ export function bindSheetDrag(
     )
       return
     heading.setPointerCapture(event.pointerId)
+    const transform = getComputedStyle(dialog).transform
+    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42
     drag = {
       pointer: event.pointerId,
       start: event.clientY,
+      offset,
       last: event.clientY,
       time: event.timeStamp,
       speed: 0,
     }
     dialog.dataset.dragging = ""
     delete dialog.dataset.settling
+    if (!reduced.matches) dialog.style.transform = `translateY(${offset}px)`
   })
   heading.addEventListener("pointermove", (event) => {
-    if (drag?.pointer !== event.pointerId) return
+    if (drag?.pointer !== event.pointerId || !isOpen()) return
     drag.speed = (event.clientY - drag.last) / Math.max(1, event.timeStamp - drag.time)
     drag.last = event.clientY
     drag.time = event.timeStamp
-    if (!reduced.matches)
-      dialog.style.setProperty("--sheet-drag", `${Math.max(0, event.clientY - drag.start)}px`)
+    if (!reduced.matches) {
+      const offset = Math.max(0, drag.offset + event.clientY - drag.start)
+      dialog.style.transform = `translateY(${offset}px)`
+    }
   })
   function endDrag(event: PointerEvent) {
     if (drag?.pointer !== event.pointerId) return
     const distance = event.clientY - drag.start
     const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
     drag = undefined
-    delete dialog.dataset.dragging
-    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close(event)
-    else {
-      dialog.dataset.settling = ""
-      dialog.style.removeProperty("--sheet-drag")
+    if (!isOpen()) return
+    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) {
+      close(event)
+      return
     }
+    // Start the transition from the last painted drag offset.
+    if (dialog.style.transform) {
+      void getComputedStyle(dialog).transform
+      dialog.style.removeProperty("transform")
+    }
+    delete dialog.dataset.dragging
+    dialog.dataset.settling = ""
   }
   heading.addEventListener("pointerup", endDrag)
   heading.addEventListener("lostpointercapture", endDrag)
@@ -268,6 +355,6 @@ export function bindSheetDrag(
     drag = undefined
     delete dialog.dataset.dragging
     delete dialog.dataset.settling
-    dialog.style.removeProperty("--sheet-drag")
+    dialog.style.removeProperty("transform")
   }
 }

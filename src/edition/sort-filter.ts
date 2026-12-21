@@ -78,13 +78,17 @@ export function bindSortFilter(options: SortFilterOptions) {
       apply,
     ),
   )
-  const motion = bindSheet(dialog, () => {
-    listeners?.abort()
-    listeners = undefined
-    resetDrag()
-    trigger.setAttribute("aria-expanded", "false")
-    options.onClose?.()
-  })
+  const motion = bindSheet(
+    dialog,
+    () => {
+      listeners?.abort()
+      listeners = undefined
+      resetDrag()
+      trigger.setAttribute("aria-expanded", "false")
+      options.onClose?.()
+    },
+    open,
+  )
   const resetDrag = bindSheetDrag(dialog, heading, phone, () => motion.isOpen, motion.close)
   function refresh() {
     if (typeof applyLabel === "function") apply.textContent = applyLabel()
@@ -159,31 +163,10 @@ export function bindSortFilter(options: SortFilterOptions) {
       )
     }
     place()
-    if (dialog.hasAttribute("data-closing")) {
-      delete dialog.dataset.settling
-      dialog.style.removeProperty("--sheet-drag")
-    }
+    if (dialog.hasAttribute("data-closing")) resetDrag()
     motion.open(phone.matches, trigger)
     trigger.setAttribute("aria-expanded", "true")
   }
-  dialog.addEventListener("click", (event) => {
-    // The modal backdrop still receives taps while the actual trigger is inert.
-    if (
-      event.target !== dialog ||
-      !event.detail ||
-      !dialog.matches(":modal[data-closing]") ||
-      trigger.disabled
-    )
-      return
-    const { left, right, top, bottom } = trigger.getBoundingClientRect()
-    if (
-      event.clientX >= left &&
-      event.clientX < right &&
-      event.clientY >= top &&
-      event.clientY < bottom
-    )
-      open()
-  })
   content.addEventListener("input", refresh)
   content.addEventListener("change", refresh)
   trigger.setAttribute("aria-haspopup", "dialog")

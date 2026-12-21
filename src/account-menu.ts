@@ -139,8 +139,25 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ariaLabel: "Add SOL",
         ariaDescribedby: "account-balance",
         onclick: (event: MouseEvent) => {
+          const from = trigger
+          if (!from) return
+          const wasPhone = phone.matches
           close(false, event)
-          openDeposit(event, trigger)
+          openDeposit(event, {
+            trigger: from,
+            open(press) {
+              if (
+                signal.aborted ||
+                trigger !== from ||
+                walletScope() !== openedFor ||
+                phone.matches !== wasPhone
+              )
+                return
+              // The previous Wallet can still be exiting if Add SOL was dismissed immediately.
+              disposeMenu()
+              open(press)
+            },
+          })
         },
       },
       addIcon(),

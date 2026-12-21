@@ -151,7 +151,8 @@ async function pauseSheetExit(panel: Locator) {
     },
     async resume() {
       await exit.evaluate(async ({ paused }) => {
-        for (const transition of await paused) transition.play()
+        for (const transition of await paused)
+          if (transition.playState === "paused") transition.play()
       })
       await exit.dispose()
     },
@@ -742,6 +743,95 @@ test("design review desktop Account reverses a closing menu in place", async ({
   await outgoing.resume()
   await expect(page.locator("#account-menu")).toHaveCount(0)
 })
+
+for (const preference of ["no-preference", "reduce"] as const) {
+  test(`design review Account avatar opens Wallet once during ${preference} Add SOL exit`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL, "Requires the design-review Worker")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const wallet = page.getByRole(isMobile ? "dialog" : "menu", {
+      name: "Account",
+      exact: true,
+    })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    const avatar = (await account.boundingBox())!
+    const press = (control: Locator) => (isMobile ? control.tap() : control.click())
+    const pressAvatarPosition = () => {
+      const x = avatar.x + avatar.width / 2
+      const y = avatar.y + avatar.height / 2
+      return isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
+    }
+
+    await press(account)
+    await expect(wallet).toHaveCSS("opacity", "1")
+    const outgoingWallet = await pauseSheetExit(wallet)
+    await press(wallet.getByRole("menuitem", { name: "Add SOL", exact: true }))
+    await outgoingWallet.wait()
+    await expect(deposit).toBeVisible()
+    const outgoingDeposit = await pauseSheetExit(deposit)
+    await press(closeButton(deposit))
+    await outgoingDeposit.wait()
+
+    await pressAvatarPosition()
+    await expect(deposit).toHaveAttribute("data-closing", "", { timeout: 500 })
+    await pressAvatarPosition()
+    await expect(deposit).toHaveAttribute("data-closing", "", { timeout: 500 })
+    await outgoingDeposit.resume()
+    await expect(deposit).toHaveCount(0)
+    await expect(wallet).toHaveCount(1)
+    await expect(wallet.getByRole("menuitem", { name: "Copy address", exact: true })).toBeFocused()
+    await outgoingWallet.resume()
+    await expect(page.locator(isMobile ? "#account-sheet" : "#account-menu")).toHaveCount(1)
+
+    await page.keyboard.press("Escape")
+    await expect(wallet).toHaveCount(0)
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    expect(await focusState(account)).toMatchObject({ focused: true, visible: true })
+    await press(account)
+    await expect(wallet).toBeVisible()
+    await expect(deposit).toHaveCount(0)
+  })
+}
+
+for (const surface of ["Account", "Profile Add SOL"] as const) {
+  test(`design review mobile ${surface} reverses from its own button`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile design-review Worker")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const profile = surface === "Profile Add SOL"
+    const path = profile ? "/profile?review=funded&lang=en" : "/?review=signed-in&lang=en"
+    await page.goto(new URL(path, reviewURL).href)
+    const trigger = profile
+      ? page.locator("#p-wallet").getByRole("button", { name: "Add SOL", exact: true })
+      : page.getByRole("button", { name: "Account", exact: true })
+    const panel = page.getByRole("dialog", { name: profile ? "Add SOL" : "Account", exact: true })
+    if (profile) await expect(page.locator("#p-wallet")).toContainText("0.4200 SOL")
+    await trigger.scrollIntoViewIfNeeded()
+    const button = (await trigger.boundingBox())!
+    await trigger.tap()
+    await expect(panel).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
+    const original = await panel.elementHandle()
+    const exit = await pauseSheetExit(panel)
+    await closeButton(panel).tap()
+    await exit.wait()
+    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2)
+    await exit.resume()
+
+    await expect(panel).not.toHaveAttribute("data-closing", "")
+    expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)
+    await page.keyboard.press("Escape")
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  })
+}
 
 test("design review Account and Add SOL keep their separate width boundaries", async ({
   page,

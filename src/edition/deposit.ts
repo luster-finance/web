@@ -5,7 +5,7 @@ import { onSession } from "../privy"
 import { ReadCache } from "../read-cache"
 import { h } from "../ui"
 import { walletScope } from "../wallet-scope"
-import { openSheet, type Sheet } from "./sheet"
+import { openSheet, type Sheet, type SheetHandoff } from "./sheet"
 
 export const feeReserve = 10_000_000
 const balances = new WeakMap<
@@ -73,7 +73,7 @@ export const solAmount = (lamports: number | null) =>
 export const solBalance = (lamports: number | null) =>
   lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
 
-export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
+export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
   const scope = walletScope()
   if (!scope) return
   const { address } = scope
@@ -104,7 +104,9 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
         document.removeEventListener("luster-route", closeOnRoute)
       },
       opener:
-        opener ?? (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
+        handoff?.trigger ??
+        (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
+      handoff,
     },
   )
   if (event && event.detail > 0) {
@@ -121,7 +123,7 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
   const poll = async () => {
     try {
       const value = await readBalance(address)
-      if (value === null || !sheet.isOpen) return
+      if (value === null || !sheet.dialog.open) return
       setText(amount, solAmount(value))
       initial ??= value
       setText(
@@ -133,9 +135,9 @@ export function openDeposit(event?: MouseEvent, opener?: HTMLElement) {
             : "Waiting for SOL…",
       )
     } catch {
-      if (sheet.isOpen) setText(status, "Could not read the balance. Retrying…")
+      if (sheet.dialog.open) setText(status, "Could not read the balance. Retrying…")
     }
-    if (sheet.isOpen) timer = setTimeout(poll, 4500)
+    if (sheet.dialog.open) timer = setTimeout(poll, 4500)
   }
   void poll()
 }

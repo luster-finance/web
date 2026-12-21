@@ -3,6 +3,11 @@ import { h } from "../ui.ts"
 type Child = Parameters<typeof h>[2]
 type CloseSheet = (event?: MouseEvent | KeyboardEvent) => void
 
+export type SheetHandoff = {
+  trigger: HTMLElement
+  open(event: MouseEvent): void
+}
+
 export interface Sheet {
   dialog: HTMLDialogElement
   body: HTMLElement
@@ -63,10 +68,16 @@ export function restoreSheetFocus(
   }
 }
 
-export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReopen?: () => void) {
+export function bindSheet(
+  dialog: HTMLDialogElement,
+  onClose?: () => void,
+  onReopen?: () => void,
+  handoff?: SheetHandoff,
+) {
   const scope = new AbortController()
   const { signal } = scope
   let stopExit: (() => void) | undefined
+  let handoffPress: MouseEvent | undefined
   let opener: HTMLElement | null
   let modal: boolean
   let backdropDown = false
@@ -74,6 +85,8 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReo
     if (!dialog.open) return
     const focus = document.activeElement
     const canRestore = !modal || topSheet() === dialog
+    const transfer = canRestore && restoreFocus ? handoffPress : undefined
+    handoffPress = undefined
     const deferred = pendingFocus.get(dialog)
     pendingFocus.delete(dialog)
     const returnTo = deferred?.opener ?? opener
@@ -88,6 +101,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReo
     if (
       canRestore &&
       restoreFocus &&
+      !transfer &&
       (dialog.contains(focus) || focus === document.body || returnTo === document.activeElement)
     ) {
       const previous = topSheet()
@@ -98,6 +112,8 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReo
       else restoreSheetFocus(returnTo, input)
     }
     onClose?.()
+    if (handoff && transfer && handoff.trigger.isConnected && !handoff.trigger.matches(":disabled"))
+      handoff.open(transfer)
   }
   const leave = () => finish(false)
   const close: CloseSheet = (event) => {
@@ -144,15 +160,17 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReo
           event.stopImmediatePropagation()
           return
         }
-        if (topSheet() !== dialog || !opener?.isConnected || opener.matches(":disabled")) return
-        const { left, right, top, bottom } = opener.getBoundingClientRect()
+        const trigger = handoff?.trigger ?? opener
+        if (topSheet() !== dialog || !trigger?.isConnected || trigger.matches(":disabled")) return
+        const { left, right, top, bottom } = trigger.getBoundingClientRect()
         if (
           event.clientX >= left &&
           event.clientX < right &&
           event.clientY >= top &&
           event.clientY < bottom
         ) {
-          if (onReopen) onReopen()
+          if (handoff) handoffPress ??= event
+          else if (onReopen) onReopen()
           else open(modal, opener)
         }
       } else if (backdrop) close(event)
@@ -172,6 +190,7 @@ export function bindSheet(dialog: HTMLDialogElement, onClose?: () => void, onReo
     if (signal.aborted) return
     stopExit?.()
     stopExit = undefined
+    handoffPress = undefined
     pendingFocus.delete(dialog)
     backdropDown = false
     if (dialog.open) {
@@ -212,12 +231,13 @@ type SheetOptions = {
   actions?: HTMLElement
   onClose?: () => void
   opener?: HTMLElement | null
+  handoff?: SheetHandoff
   entrance?: "sheet" | "media"
   fullHeight?: boolean
 }
 
 export function openSheet(label: string, content: Child, options: SheetOptions = {}): Sheet {
-  const { title, actions, onClose, opener, entrance = "sheet", fullHeight } = options
+  const { title, actions, onClose, opener, handoff, entrance = "sheet", fullHeight } = options
   const body = h("div", { className: "sheet-body" }, content)
   const close = h(
     "button",
@@ -263,6 +283,7 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
       resetDrag?.()
       motion.open()
     },
+    handoff,
   )
   const resetDrag = header
     ? bindSheetDrag(

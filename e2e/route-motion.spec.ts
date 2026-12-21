@@ -1425,9 +1425,8 @@ for (const start of ["top", "scrolled"] as const) {
       await page.evaluate(() => document.fonts.ready)
 
       if (input === "keyboard") {
-        await page.keyboard.press("Tab")
-        if (!(await trigger.evaluate((button) => button === document.activeElement))) {
-          await expect(page.locator(".skip")).toBeFocused()
+        for (let step = 0; step < 8; step++) {
+          if (await trigger.evaluate((button) => button === document.activeElement)) break
           await page.keyboard.press("Tab")
         }
         await expect(trigger).toBeFocused()

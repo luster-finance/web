@@ -36,32 +36,29 @@ export async function Site({ children }: { children: ReactNode }) {
     <div id="app">
       <header className="site-header">
         <div className="bar">
-          <div className="header-brand">
-            <SiteMenu initial={d} />
-            <a
-              href={hrefFor("/")}
-              data-locale-path="/"
-              className="brand"
-              {...attrs({ "aria-label": "Luster home" })}
-            >
-              <img
-                src="/brand/lockup-ink.svg"
-                alt="Luster"
-                width="116"
-                height="26"
-                className="lockup"
-              />
-              <img
-                src="/brand/mark-ink.svg"
-                crossOrigin="anonymous"
-                alt=""
-                width="28"
-                height="28"
-                className="mark"
-                aria-hidden="true"
-              />
-            </a>
-          </div>
+          <a
+            href={hrefFor("/")}
+            data-locale-path="/"
+            className="brand"
+            {...attrs({ "aria-label": "Luster home" })}
+          >
+            <img
+              src="/brand/lockup-ink.svg"
+              alt="Luster"
+              width="116"
+              height="26"
+              className="lockup"
+            />
+            <img
+              src="/brand/mark-ink.svg"
+              crossOrigin="anonymous"
+              alt=""
+              width="28"
+              height="28"
+              className="mark"
+              aria-hidden="true"
+            />
+          </a>
           <nav id="main-navigation" {...attrs({ "aria-label": "Main" })}>
             {(Object.keys(pages) as (keyof typeof pages)[]).map((href) => (
               <SiteNavLink key={href} href={hrefFor(href)} path={href}>
@@ -83,8 +80,11 @@ export async function Site({ children }: { children: ReactNode }) {
               </SiteNavLink>
             ))}
           </nav>
-          <div className="account" aria-busy="true">
-            <span className="sk sk-pill" aria-hidden="true" />
+          <div className="header-controls">
+            <div className="account" aria-busy="true">
+              <span className="sk sk-pill" aria-hidden="true" />
+            </div>
+            <SiteMenu initial={d} />
           </div>
         </div>
       </header>

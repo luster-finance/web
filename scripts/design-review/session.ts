@@ -75,6 +75,8 @@ export function mountPrivy() {
     document.addEventListener("design-review:switch-wallet", () => connected(true, secondWallet), {
       once: true,
     })
+  if (state === "funded" || state === "empty")
+    document.addEventListener("design-review:sign-out", () => void signOut(), { once: true })
   setReviewBalance(
     ["empty", "deposit", "arrival"].includes(state ?? "")
       ? 0

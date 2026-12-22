@@ -866,7 +866,9 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .odds-chevron {position:absolute;right:4px;top:15px;width:8px;height:8px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg)}
 .odds[open] .odds-chevron {transform:rotate(225deg)}
 .market-catalog .prize-row [data-pool-odds],#market-fresh {color:var(--secondary);font:400 12px/1.4 var(--sans)}
-.market-catalog [data-pool-odds] {min-height:1lh}
+/* Every card keeps the height of one status line and one line of odds. Without odds, a status that wraps uses both. */
+.market-catalog .prize-row {min-height:calc(18px + 3px + 12px*1.4)}
+.market-catalog [data-pool-odds]:empty {display:none}
 .market-catalog #market-fresh {margin-top:-12px}
 .market-catalog .coin-filters {margin-block:-1px}
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}

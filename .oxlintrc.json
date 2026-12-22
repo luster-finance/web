@@ -4,7 +4,17 @@
   "categories": {
     "correctness": "error"
   },
-  "rules": { "typescript/no-explicit-any": "error" },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "performance",
+        "property": "timeOrigin",
+        "message": "WebKit rounds it differently from one read to the next. To check for a reload, use markDocument in e2e/same-document.ts."
+      }
+    ]
+  },
   "options": {
     "typeAware": true
   },

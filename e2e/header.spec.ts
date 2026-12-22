@@ -40,7 +40,7 @@ async function expectRightControls(page: Page, width: number, accountWidth: numb
   await page.locator(".account > button").click({ trial: true })
 }
 
-async function expectHeader(page: Page) {
+async function expectHeader(page: Page, width: number, locale: string) {
   const menu = page.locator(".menu-trigger")
   const nav = page.locator("#main-navigation")
   await expectNoOverlap(page)
@@ -49,13 +49,49 @@ async function expectHeader(page: Page) {
   const panel = page.locator("#site-menu-panel")
   await expect(panel).toHaveCSS("transform", "none")
   const [anchor, popup] = await Promise.all([menu.boundingBox(), panel.boundingBox()])
+  expect(popup!.width).toBe(width < 640 ? 280 : 240)
   expect(popup!.x + popup!.width).toBeCloseTo(anchor!.x + anchor!.width, 0)
   expect(popup!.x).toBeGreaterThanOrEqual(0)
-  await expect(page.getByRole("menuitemradio")).toHaveCount(4)
+  const languages = [
+    ["en", "English", "Language"],
+    ["ja", "日本語", "言語"],
+    ["zh-CN", "简体中文", "语言"],
+    ["ko", "한국어", "언어"],
+  ] as const
+  const groupName = languages.find(([tag]) => tag === locale)![2]
+  const group = panel.getByRole("group", { name: groupName, exact: true })
+  const choices = group.getByRole("menuitem")
+  const offered = languages.filter(([tag]) => tag !== locale)
+  await expect(choices).toHaveText(
+    offered.map(([, name]) => name),
+    { timeout: 3000 },
+  )
+  await expect(choices.first()).toBeFocused()
+  const globe = group.getByRole("img", { name: groupName, exact: true })
+  const icon = (await globe.boundingBox())!
+  expect(icon).toMatchObject({ width: 20, height: 20 })
+  expect(icon.y - (await choices.first().boundingBox())!.y).toBeCloseTo(12, 1)
+  const labels = await choices.evaluateAll((rows) =>
+    rows.map((row) => {
+      const label = document.createRange()
+      label.selectNodeContents(row)
+      return label.getBoundingClientRect().left
+    }),
+  )
+  for (const [index, [tag]] of offered.entries()) {
+    const row = choices.nth(index)
+    await expect(row).toHaveAttribute("lang", tag)
+    expect((await row.boundingBox())!.height).toBe(44)
+    expect(labels[index]).toBeCloseTo(labels[0]!, 1)
+  }
+  expect(labels[0]!).toBeGreaterThan(icon.x + icon.width)
+  await expect(panel.getByRole("separator")).toHaveCount(0)
+  await expect(panel.locator("a")).toHaveCount(0)
+  await expect(page.locator("footer a")).toHaveCount(0)
   await expect(nav.getByRole("link")).toHaveCount(3)
   for (const link of await nav.getByRole("link").all()) await expect(link).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(page.getByRole("menuitemradio")).toHaveCount(0)
+  await expect(choices).toHaveCount(0)
   await expect(menu).toBeFocused()
   await expect(nav).toBeVisible()
   expect(
@@ -75,7 +111,9 @@ test("the logo stays left and the menu stays right at each header breakpoint", a
     await expectRightControls(page, width, 96)
   }
   await menu.click()
-  await expect(page.getByRole("menuitem", { name: "Language: English" })).toBeFocused()
+  await expect(page.getByRole("menuitem", { name: "日本語", exact: true })).toBeFocused({
+    timeout: 3000,
+  })
   await page.mouse.click(4, 24)
   await expect(menu).toHaveAttribute("aria-expanded", "false")
   await expect(menu).toBeFocused()
@@ -98,12 +136,12 @@ for (const width of [360, 390])
       await expect(signIn).toHaveCSS("border-top-color", "rgb(22, 20, 15)")
       expect((await signIn.boundingBox())!.height).toBe(40)
       await expectRightControls(page, width, 96)
-      await expectHeader(page)
+      await expectHeader(page, width, locale)
 
       await signIn.click()
       await expect(page.locator(".account-trigger")).toBeVisible()
       await expectRightControls(page, width, 40)
-      await expectHeader(page)
+      await expectHeader(page, width, locale)
     })
 
 // Narrower than the target phones, and just above the 480px step where the lockup comes back: the

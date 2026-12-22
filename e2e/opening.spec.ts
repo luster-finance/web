@@ -263,6 +263,7 @@ test.describe("submitted pack opening", () => {
 
   for (const method of ["skip", "escape"] as const) {
     test(`${method} before the outcome keeps white waiting and the same id`, async ({ page }) => {
+      await pauseClockBeforeNavigation(page)
       const id = await visit(page, "pack-slow")
       if (method === "skip") await modal(page).getByRole("button", { name: "Skip" }).click()
       else {
@@ -270,10 +271,13 @@ test.describe("submitted pack opening", () => {
         await page.keyboard.down("Escape")
         await page.keyboard.up("Escape")
       }
+      await page.clock.runFor(350)
       await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
       await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
       await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+      // The fixture confirms at 4500 ms.
+      await page.clock.runFor(4500 - 350)
       await proof(page, id, "grail")
     })
   }
@@ -667,8 +671,11 @@ test.describe("submitted pack opening", () => {
   }
 
   test("the unconfirmed review continues only the same saved receipt", async ({ page }) => {
+    await pauseClockBeforeNavigation(page)
     const id = await visit(page, "pack-unknown")
     await modal(page).getByRole("button", { name: "Skip" }).click()
+    // The fixture answers without a receipt at 4500 ms.
+    await page.clock.runFor(4500)
     await expect(opening(page)).toHaveCount(0)
     await expect(page.getByRole("alert")).toHaveText(
       "Your request is saved. Continue this draw to check the result.",
@@ -676,6 +683,7 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
     const resume = page.locator("#m-action").getByRole("button", { name: "Continue this draw" })
     await expect(resume).toBeEnabled({ timeout: 1000 })
+    await page.clock.resume()
     await resume.click()
     await expect(opening(page)).toHaveAttribute("data-opening-id", id)
     await modal(page).getByRole("button", { name: "Open", exact: true }).click()

@@ -1050,7 +1050,7 @@ export function mountLivePaid(
     offRegister?.()
     offUnregister?.()
     disposed = true
-    reveal?.close()
+    reveal?.dispose()
     clearTimeout(timer)
   }
 }

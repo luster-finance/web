@@ -10,6 +10,7 @@ import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { installRecorder, record, type Recorder } from "./motion-recorder"
+import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
@@ -306,7 +307,7 @@ test("internal coin navigation keeps the photo placeholder until the image decod
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/market?lang=en")
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
   await expect(coin).toBeVisible()
   const photo = Promise.withResolvers<void>()
@@ -320,7 +321,7 @@ test("internal coin navigation keeps the photo placeholder until the image decod
     await expect(frame).toHaveAttribute("data-photo", "pending", { timeout: 3_000 })
     photo.resolve()
     await expect(frame).toHaveAttribute("data-photo", "ready")
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+    expect(await sameDocument()).toBe(true)
   } finally {
     photo.resolve()
   }
@@ -968,7 +969,7 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
     .filter({ has: page.locator('input[value="Gold"]') })
   await expect(gold).toHaveText("金")
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
   await page.getByRole("link", { name: "Draw now" }).click()

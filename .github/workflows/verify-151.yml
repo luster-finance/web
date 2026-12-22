@@ -1,4 +1,4 @@
-name: verify the remaining openings
+name: verify LUS-151
 on:
   pull_request:
 
@@ -6,8 +6,14 @@ permissions:
   contents: read
 
 jobs:
-  openings:
+  stress:
+    name: return to Gacha ${{ matrix.part }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,7 +22,7 @@ jobs:
       - run: bunx playwright install --with-deps chromium chrome webkit
       - name: Build and start the Worker
         env:
-          SERVER: design-review
+          SERVER: public
         run: |
           case "$SERVER" in
             public)
@@ -42,17 +48,5 @@ jobs:
           done
           echo "::error::The $SERVER Worker did not start on port $port"
           exit 1
-      - name: After, without a delay
-        run: |
-          cp verify/opening.after.txt e2e/opening.spec.ts
-          bunx playwright test opening.spec.ts --project=desktop-chromium --project=mobile-webkit --repeat-each=10 --reporter=list -g "Escape waits for the receipt with a static white ring|restores the draw button in reduced motion|pack-failure before tear"
-      - name: After, with a 5 s delay
-        if: always()
-        run: |
-          python3 verify/delay.py verify/opening.after.txt
-          bunx playwright test opening.spec.ts --project=desktop-chromium --project=mobile-webkit --repeat-each=5 --timeout=60000 --reporter=list -g "Escape waits for the receipt with a static white ring|restores the draw button in reduced motion|pack-failure before tear"
-      - name: Before, with a 5 s delay
-        if: always()
-        run: |
-          python3 verify/delay.py verify/opening.before.txt
-          bunx playwright test opening.spec.ts --project=desktop-chromium --project=mobile-webkit --repeat-each=2 --timeout=45000 --reporter=list -g "Escape waits for the receipt with a static white ring|restores the draw button in reduced motion|pack-failure before tear"
+      - name: Return to Gacha
+        run: bunx playwright test stress-151.spec.ts --project=mobile-webkit --repeat-each=3 --workers=3 --fully-parallel --reporter=list

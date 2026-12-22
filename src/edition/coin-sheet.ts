@@ -15,12 +15,12 @@ import { assetBySerial } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel } from "../v3/view.ts"
 import { coinActivity, type ActivityFilters } from "./coin-activity"
+import { coinDetails, coinTabs } from "./coin-details.ts"
 import { coinPhotoProps, revealCoinPhoto } from "./coin-photo"
 import { chartSkeleton, priceChart } from "./price-chart.ts"
 import { openSheet } from "./sheet.ts"
 
-const TABS = ["Details", "Proof", "Activity"] as const
-type Tab = (typeof TABS)[number]
+type Tab = (typeof coinTabs)[number]
 const sk = (text: string) => h("span", { className: "sk" }, text)
 
 /**
@@ -61,16 +61,25 @@ export function openCoin(
     actions.replaceChildren()
     const chart = info.querySelector(".chart-slot") ?? h("div", { className: "chart-slot" })
     chart.replaceChildren(chartSkeleton())
-    const panel = h("div", { className: "coin-panel", role: "tabpanel" })
+    const panel =
+      info.querySelector(".coin-panel") ?? h("div", { className: "coin-panel", role: "tabpanel" })
     let detail: Detail | null = null,
       failed: unknown = null
-    const tabs = TABS.map((name) =>
+    // On `/coins/NN` these are the server's own buttons, so focus and a press that began before this module survive.
+    const row =
+      info.querySelector(".tabs-row") ??
       h(
-        "button",
-        { type: "button", role: "tab", className: "tab", onclick: () => show(name) },
-        name,
-      ),
-    )
+        "div",
+        { className: "tabs-row", role: "tablist" },
+        coinTabs.map((name) =>
+          h("button", { type: "button", role: "tab", className: "tab" }, name),
+        ),
+      )
+    const tabs = [...row.querySelectorAll("button")]
+    for (const [i, name] of coinTabs.entries()) {
+      tabs[i]!.onclick = () => show(name)
+      tabs[i]!.removeAttribute("aria-disabled")
+    }
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
 
@@ -80,18 +89,13 @@ export function openCoin(
       disposeActivity?.()
       disposeActivity = undefined
       tab = next
-      tabs.forEach((button, i) => button.setAttribute("aria-selected", String(TABS[i] === tab)))
+      tabs.forEach((button, i) => button.setAttribute("aria-selected", String(coinTabs[i] === tab)))
       if (tab === "Details")
         return panel.replaceChildren(
           h(
             "dl",
             { className: "tiles" },
-            tile("Metal", coin.metal),
-            tile("Denomination", coin.denomination),
-            tile("Style", coin.culture),
-            tile("Period", coin.period),
-            tile("Motif", coin.motif),
-            tile("Mint", coin.issuer),
+            coinDetails(coin).map(([label, value]) => tile(label, value)),
           ),
         )
       if (tab === "Activity") {
@@ -143,10 +147,7 @@ export function openCoin(
       }
     }
 
-    if (root) {
-      info.querySelector(".tabs-row")?.remove()
-      info.querySelector(".coin-panel")?.remove()
-    } else {
+    if (!root)
       info.replaceChildren(
         h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
         h(
@@ -163,9 +164,9 @@ export function openCoin(
           h("span", {}, "gacha value, demo"),
         ),
         chart,
+        row,
+        panel,
       )
-    }
-    info.append(h("div", { className: "tabs-row", role: "tablist" }, tabs), panel)
     show(tab)
 
     void priceHistory(serial).then((history) => {

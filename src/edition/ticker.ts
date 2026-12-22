@@ -1,4 +1,5 @@
 import { h } from "../ui"
+import { showFocused } from "./focus-room"
 import type { RecentDraw } from "./machine"
 
 const speed = 40 // px per second
@@ -8,8 +9,9 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
  * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
  * endless stream that cycles through the pulls. The cards share a layout origin and are spaced with transforms
  * so removing an offscreen card doesn't change the layout position of the visible ones. Only the track is
- * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it. With reduced motion
- * the pulls are a still row that scrolls by hand.
+ * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it, and a card that keyboard
+ * focus finds past either edge is brought in whole. With reduced motion the pulls are a still row that scrolls by
+ * hand.
  */
 export function ticker(
   track: HTMLElement,
@@ -63,6 +65,19 @@ export function ticker(
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
+  // The browser cannot scroll left of the row's start, and leaves no room for the focus ring on the right.
+  const reveal = (target: HTMLElement) => {
+    const card = target.closest("li")
+    if (!animation || !card || !target.matches(":focus-visible")) return
+    const room = parseFloat(getComputedStyle(view).paddingLeft)
+    const edge = view.getBoundingClientRect()
+    const { left, right, width } = card.getBoundingClientRect()
+    if (left >= edge.left + room && right <= edge.right - room) return
+    const place = parseFloat(card.style.translate)
+    const past = left < edge.left + room ? place : place + width - (edge.width - 2 * room)
+    view.scrollLeft = 0
+    animation.currentTime = (Math.max(0, past) / speed) * 1000
+  }
   const recycle = () => {
     if (!animation || !shown()) return
     const time = Number(animation.currentTime ?? 0)
@@ -134,9 +149,11 @@ export function ticker(
     hovered = false
     sync()
   })
-  view.addEventListener("focusin", () => {
+  view.addEventListener("focusin", (event) => {
     focused = true
     sync()
+    if (animation) reveal(event.target as HTMLElement)
+    else showFocused(view, event.target)
   })
   view.addEventListener("focusout", (event) => {
     focused = view.contains(event.relatedTarget as Node | null)

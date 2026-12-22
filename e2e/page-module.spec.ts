@@ -62,6 +62,56 @@ test("leaving coin and Profile during a module load stays quiet, and Back restor
   await expect(proof).toHaveAttribute("aria-selected", "true")
 })
 
+for (const locale of ["en", "ja"] as const)
+  for (const held of ["focus", "press"] as const)
+    test(`the coin module takes over a tab that holds the ${held}, and the page keeps its size (${locale})`, async ({
+      page,
+    }) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text())
+      })
+      const file = chunk("coin-page")
+      const release = Promise.withResolvers<void>()
+      await page.route("**" + file, async (route) => {
+        await release.promise
+        await route.continue()
+      })
+      await page.goto("/coins/10?lang=" + locale, { waitUntil: "domcontentloaded" })
+      // WebKit can leave this promise open while the module's request is held.
+      await page.evaluate(() =>
+        Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 1500))]),
+      )
+      const proof = page.getByRole("tab").nth(1)
+      await expect(proof).toHaveAttribute("aria-disabled", "true")
+      await proof.scrollIntoViewIfNeeded()
+      const sizes = () =>
+        page.evaluate(() =>
+          ["html", ".tabs-row", ".coin-panel", ".coin-info"].map((selector) => {
+            const { height } = document.querySelector(selector)!.getBoundingClientRect()
+            return Math.round(height * 10) / 10
+          }),
+        )
+      const before = await sizes()
+      if (held === "focus") await proof.focus()
+      else {
+        const { x, y, width, height } = (await proof.boundingBox())!
+        await page.mouse.move(x + width / 2, y + height / 2)
+        await page.mouse.down()
+      }
+      release.resolve()
+      await expect(page.locator("#coin-page .chart-line")).toBeVisible()
+      await expect(proof).not.toHaveAttribute("aria-disabled")
+      expect(await sizes()).toEqual(before)
+      if (held === "focus") {
+        await expect(proof).toBeFocused()
+        await page.keyboard.press("Enter")
+      } else await page.mouse.up()
+      await expect(proof).toHaveAttribute("aria-selected", "true")
+      expect(errors).toEqual([])
+    })
+
 test("a failed module on returning to Profile logs the error and explains how to recover", async ({
   page,
 }) => {

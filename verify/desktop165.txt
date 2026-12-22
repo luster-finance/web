@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test"
+
+// Steps through Add SOL's entrance and exit at 1440 px, so the two products can be compared value by value.
+for (const preference of ["no-preference", "reduce"] as const)
+  test(`desktop Add SOL opens and closes with ${preference}`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", process.env.DESIGN_REVIEW_URL).href)
+    await page.getByRole("button", { name: "Account", exact: true }).click()
+    const steps = (press: string) =>
+      page.evaluate((press) => {
+        document.querySelector<HTMLElement>(press)!.click()
+        const sheet = [...document.querySelectorAll<HTMLDialogElement>("dialog.sheet")].at(-1)!
+        const motions = sheet.getAnimations({ subtree: true })
+        for (const motion of motions) motion.pause()
+        const rows = []
+        for (let t = 0; t <= 400; t += 25) {
+          for (const motion of motions)
+            motion.currentTime = Math.min(t, Number(motion.effect!.getComputedTiming().endTime) - 0.01)
+          const own = getComputedStyle(sheet)
+          const shade = getComputedStyle(sheet, "::backdrop")
+          rows.push([t, own.opacity, own.transform, shade.opacity, shade.backgroundColor])
+        }
+        const timing = motions.map((motion) => {
+          const { duration, easing } = motion.effect!.getComputedTiming()
+          return [(motion as CSSTransition).transitionProperty, duration, easing]
+        })
+        for (const motion of motions) motion.finish()
+        return { shade: sheet.dataset.shade ?? null, timing: timing.sort(), rows }
+      }, press)
+    const opened = await steps('[role="menuitem"][aria-label="Add SOL"]')
+    await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+    const closed = await steps('dialog[aria-label="Add SOL"] .sheet-close')
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    console.log("DESKTOP " + JSON.stringify({ browserName, preference, opened, closed }))
+  })

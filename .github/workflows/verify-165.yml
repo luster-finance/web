@@ -1,0 +1,110 @@
+name: verify LUS-165
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    env:
+      SPEC: sheet-focus
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {
+              name: "WebKit, idle",
+              project: mobile-webkit,
+              loads: "none:6",
+              title: "design review mobile Account hands off focus to Add SOL|one shade from mobile Account",
+            }
+          - {
+              name: "WebKit, busy",
+              project: mobile-webkit,
+              loads: "busy:3",
+              title: "design review mobile Account hands off focus to Add SOL|one shade from mobile Account",
+            }
+          - {
+              name: "WebKit, early, dismissed and gone",
+              project: mobile-webkit,
+              loads: "none:2 busy:1",
+              title: "Add SOL while mobile Account leaves|on the way to Add SOL|while mobile Account still opens",
+            }
+          - {
+              name: "Chromium and 1440",
+              project: mobile-chromium,
+              loads: "none:2 busy:1",
+              title: "design review mobile Account hands off focus to Add SOL|one shade from mobile Account|Add SOL while mobile Account leaves|on the way to Add SOL|while mobile Account still opens",
+            }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start both products
+        env:
+          SERVER: design-review
+        run: |
+          git fetch -q origin 70c03bca3c9abe9f428485bcc77bd909374d08fb e10e940f767bf7c27c02b97c6900548932e85d2b
+          serve() {
+            git worktree add -q "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            if [ "$SERVER" = design-review ]; then
+              CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            else
+              bun run build > build.log
+            fi
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/$4" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/$4" > /dev/null
+            sed -i 's#from "@playwright/test"#from "./diag"#' "e2e/$SPEC.spec.ts"
+            cp "$GITHUB_WORKSPACE/verify/diag.txt" e2e/diag.ts
+            sed -i 's/^export async function record(/async function recordFrames(/' e2e/motion-recorder.ts
+            cat "$GITHUB_WORKSPACE/verify/record.txt" >> e2e/motion-recorder.ts
+            cd "$GITHUB_WORKSPACE"
+          }
+          ready=api/pay/config
+          [ "$SERVER" = design-review ] && ready=design-review
+          serve release 70c03bca3c9abe9f428485bcc77bd909374d08fb 5181 "$ready"
+          serve fixed e10e940f767bf7c27c02b97c6900548932e85d2b 5182 "$ready"
+          # Both sides run the new tests: only the product differs.
+          cp "$RUNNER_TEMP/fixed/e2e/sheet-focus.spec.ts" "$RUNNER_TEMP/release/e2e/sheet-focus.spec.ts"
+      - name: The same tests on both products, in turn
+        env:
+          PROJECT: ${{ matrix.project }}
+          TITLE: ${{ matrix.title }}
+          LOADS: ${{ matrix.loads }}
+          SERVER: design-review
+          PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+        run: |
+          nproc
+          run() {
+            cd "$RUNNER_TEMP/$1"
+            export BASE_URL="http://127.0.0.1:$2"
+            [ "$SERVER" = design-review ] && export DESIGN_REVIEW_URL="$BASE_URL"
+            bunx playwright test "$SPEC.spec.ts" --project="$PROJECT" --repeat-each=5 --reporter=list -g "$TITLE" | sed "s/^/$load $1 | /" || true
+          }
+          for step in $LOADS; do
+            load=${step%:*}
+            pids=
+            if [ "$load" = busy ]; then for _ in $(seq $(nproc)); do (while :; do :; done) & pids="$pids $!"; done; fi
+            for _ in $(seq "${step#*:}"); do
+              run release 5181
+              run fixed 5182
+            done
+            if [ -n "$pids" ]; then kill $pids; fi
+          done
+          if [ "$PROJECT" = mobile-chromium ]; then
+            for side in "release 5181" "fixed 5182"; do
+              set -- $side
+              cd "$RUNNER_TEMP/$1"
+              cp "$GITHUB_WORKSPACE/verify/desktop165.txt" e2e/sheet-focus.spec.ts
+              DESIGN_REVIEW_URL="http://127.0.0.1:$2" BASE_URL="http://127.0.0.1:$2" bunx playwright test sheet-focus.spec.ts --project=desktop-chromium --project=desktop-webkit --reporter=list | sed "s/^/desktop $1 | /" || true
+            done
+          fi

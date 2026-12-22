@@ -1033,7 +1033,7 @@ for (const width of [1440, 1280, 1024, 768, 390]) {
       const dialog = (await payment.boundingBox())!
       const notice = (await notices.boundingBox())!
       const layout = (await page.locator("html").boundingBox())!
-      expect(dialog.width).toBe(540)
+      expect(dialog.width).toBe(600)
       expect(notice.width).toBe(360)
       expect(notice.x - (dialog.x + dialog.width)).toBeCloseTo(16, 0)
       expect(layout.x + layout.width - (notice.x + notice.width)).toBeGreaterThanOrEqual(16)

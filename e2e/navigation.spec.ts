@@ -812,7 +812,7 @@ test("reduced motion confirms a Grail card with its border and preserves keyboar
     await expect(card).toHaveCSS("transform", "none")
     await expect(card).toHaveCSS("outline-color", initialBorder)
     await expect(card).toHaveCSS("outline-width", "2px")
-    await expect(card).toHaveCSS("outline-offset", "3px")
+    await expect(card).toHaveCSS("outline-offset", "5px")
     release()
     await expect(page.locator("#coin-page")).toBeVisible()
     await page.goBack()

@@ -1795,31 +1795,32 @@ for (const start of ["top", "scrolled"] as const) {
   }
 }
 
-// What the page saw of one menu press: whether React had begun to hydrate the document and had reached the link, whether
-// the click came back up to window, and whether the link showed as pressed in each frame after it.
-type MenuPress = {
+// What the page saw of one menu press, reported with every frame after it. WebKit paints no frame while a page is
+// pending, so a timer reports too.
+type MenuSample = {
+  press: number
+  // When the press arrived: whether React had begun to hydrate the document, and whether it had reached the link.
   hydrating: boolean
   hydrated: boolean
+  // Whether the click came back up to window.
   bubbled: boolean
-  frames: boolean[]
-  // Every time the mark went on or off, painted or not.
+  // Whether the link shows as pressed now, and how often that went on or off, painted or not.
+  shown: boolean
   changes: number
+  // Whether React has reached the link by now.
+  ready: boolean
   // History entries replaced and navigations reported as aborted after the press.
   replaced: number
   aborted: number
+  stopped: boolean
 }
-const pressKey = "menu-press"
-const readPress = (page: Page) =>
-  page.evaluate(
-    (key) => JSON.parse(sessionStorage.getItem(key) ?? "null") as MenuPress | null,
-    pressKey,
-  )
+type StopAfter = "the press" | "the start-up"
+const menuSample = "menu-sample:"
 
-function recordMenuMark(key: string) {
-  let press: MenuPress | null = null
-  const save = () => sessionStorage.setItem(key, JSON.stringify(press))
-  const reactKey = (node: object, prefix: string) =>
-    Object.keys(node).some((name) => name.startsWith(prefix))
+function recordMenuMark({ prefix, stopAfter }: { prefix: string; stopAfter?: StopAfter }) {
+  let current: MenuSample | null = null
+  const reactKey = (node: object, name: string) =>
+    Object.keys(node).some((key) => key.startsWith(name))
   // First in line: React listens on document, below window.
   window.addEventListener(
     "click",
@@ -1827,47 +1828,74 @@ function recordMenuMark(key: string) {
       const link =
         event.target instanceof Element ? event.target.closest("#main-navigation a") : null
       if (!link) return
-      const current: MenuPress = {
+      const sample: MenuSample = {
+        press: (current?.press ?? 0) + 1,
         hydrating: reactKey(document, "_reactListening"),
         hydrated: reactKey(link, "__reactProps$"),
         bubbled: false,
-        frames: [],
+        shown: false,
         changes: 0,
+        ready: false,
         replaced: 0,
         aborted: 0,
+        stopped: false,
       }
-      press = current
+      current = sample
       new MutationObserver((records) => {
-        current.changes += records.length
-        save()
+        sample.changes += records.length
       }).observe(link, { attributeFilter: ["data-opening"] })
+      let settled = 0
+      const report = () => {
+        sample.shown = link.hasAttribute("data-opening")
+        sample.ready = reactKey(link, "__reactProps$")
+        console.debug(prefix + JSON.stringify(sample))
+        if (sample.stopped || !stopAfter) return
+        if (stopAfter === "the start-up" && !(sample.ready && sample.replaced)) return
+        if (++settled < 5) return
+        sample.stopped = true
+        window.stop()
+      }
+      const timer = setInterval(() => {
+        if (current === sample) report()
+        else clearInterval(timer)
+      }, 20)
       const frame = () => {
-        if (press !== current) return
-        current.frames.push(link.hasAttribute("data-opening"))
-        save()
+        if (current !== sample) return
+        report()
         requestAnimationFrame(frame)
       }
       requestAnimationFrame(frame)
-      save()
     },
     { capture: true },
   )
   window.addEventListener("click", () => {
-    if (press) press.bubbled = true
+    if (current) current.bubbled = true
   })
   window.navigation?.addEventListener("navigateerror", () => {
-    if (press) press.aborted++
+    if (current) current.aborted++
   })
   const replace = history.replaceState.bind(history)
   history.replaceState = (...args) => {
-    if (press) press.replaced++
+    if (current) current.replaced++
     replace(...args)
   }
 }
 
+// Chromium answers no question about the page while a document it asked for is held, so the page reports by itself, and
+// stops the load by itself.
+async function watchMenuMark(page: Page, stopAfter?: StopAfter) {
+  const samples: MenuSample[] = []
+  page.on("console", (message) => {
+    const text = message.text()
+    if (text.startsWith(menuSample)) samples.push(JSON.parse(text.slice(menuSample.length)))
+  })
+  await page.addInitScript(recordMenuMark, { prefix: menuSample, stopAfter })
+  return samples
+}
+
 // Opens Market with the shell's client components held back. The router has started and React listens on document, but
 // it cannot finish hydrating, so a press on the menu is still the browser's own.
-async function openWhileHydrating(page: Page) {
+async function openWhileHydrating(page: Page, stopAfter?: StopAfter) {
   const manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8")) as Record<
     string,
     { file: string; dynamicImports?: string[] }
@@ -1886,16 +1914,17 @@ async function openWhileHydrating(page: Page) {
       await route.continue().catch(() => {})
     },
   )
-  await page.addInitScript(recordMenuMark, pressKey)
+  const samples = await watchMenuMark(page, stopAfter)
   await page.goto("/market?lang=en", { waitUntil: "commit" })
   await page.waitForFunction(() =>
     Object.keys(document).some((name) => name.startsWith("_reactListening")),
   )
   return {
     link: page.locator('#main-navigation a[data-locale-path="/profile"]'),
+    samples,
     hydrate: async () => {
       held.resolve()
-      await expect(page.locator(".account .sign-in")).toBeEnabled()
+      await expect.poll(() => samples.at(-1)!.ready && samples.at(-1)!.replaced > 0).toBe(true)
     },
     release: held.resolve,
   }
@@ -1925,32 +1954,39 @@ async function holdDocument(page: Page, path: MenuPath) {
 
 test("a menu press while the page is still hydrating shows at once and stays until the next page", async ({
   page,
+  browserName,
   isMobile,
 }) => {
   const profile = await holdDocument(page, "/profile")
-  const { hydrate, release } = await openWhileHydrating(page)
+  const { samples, hydrate, release } = await openWhileHydrating(page)
   try {
     await press(page, "/profile", isMobile)
     await profile.requested
-    await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(2)
+    await expect.poll(() => samples.length).toBeGreaterThan(5)
     // The case under test: React had begun, had not reached the link, and kept the click from window.
-    expect(await readPress(page)).toMatchObject({
-      hydrating: true,
-      hydrated: false,
-      bubbled: false,
-    })
-    expect((await readPress(page))!.frames, "pressed from the first frame").not.toContain(false)
-    // The rest of the start-up replaces the history entry, which reports the pending page as aborted.
-    await hydrate()
-    await expect.poll(async () => (await readPress(page))!.replaced).toBeGreaterThan(0)
-    const frames = (await readPress(page))!.frames.length
-    await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(frames)
+    expect(samples.at(-1)).toMatchObject({ hydrating: true, hydrated: false, bubbled: false })
+    expect(
+      samples.map(({ shown }) => shown),
+      "pressed from the first frame",
+    ).not.toContain(false)
+    // The rest of the start-up replaces the history entry, which reports the pending page as aborted. WebKit drops the
+    // held components together with the page it leaves, so its start-up ends here.
+    if (browserName === "chromium") {
+      await hydrate()
+      expect(
+        samples.at(-1)!.aborted,
+        "the start-up aborts the reported navigation",
+      ).toBeGreaterThan(0)
+      const settled = samples.length
+      await expect.poll(() => samples.length).toBeGreaterThan(settled + 5)
+    }
     profile.answer("page")
     await expect(page).toHaveURL("/profile?lang=en")
-    const pressed = (await readPress(page))!
-    if (await page.evaluate(() => "navigation" in window))
-      expect(pressed.aborted, "the start-up aborts the reported navigation").toBeGreaterThan(0)
-    expect(pressed.frames, "pressed in every frame until the next page").not.toContain(false)
+    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+    expect(
+      samples.map(({ shown }) => shown),
+      "pressed in every frame until the next page",
+    ).not.toContain(false)
   } finally {
     release()
     profile.answer("page")
@@ -1958,40 +1994,40 @@ test("a menu press while the page is still hydrating shows at once and stays unt
 })
 
 test("a menu press the router handles never shows the native press", async ({ page, isMobile }) => {
-  await page.addInitScript(recordMenuMark, pressKey)
+  const samples = await watchMenuMark(page)
   await open(page, "/market?lang=en")
   await press(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=en")
-  await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(2)
-  const pressed = (await readPress(page))!
-  expect(pressed).toMatchObject({ hydrated: true, bubbled: true })
-  expect(pressed.frames).not.toContain(true)
+  await expect.poll(() => samples.length).toBeGreaterThan(5)
+  expect(samples.at(-1)).toMatchObject({ hydrated: true, bubbled: true })
+  expect(samples.map(({ shown }) => shown)).not.toContain(true)
 })
 
 test("a modified press, a new tab and the page's own link never show the native press", async ({
   page,
   context,
 }) => {
-  const { link, release } = await openWhileHydrating(page)
+  const { link, samples, release } = await openWhileHydrating(page)
   // The page's own link loads it again; held, so that this document stays to be read.
   const market = await holdDocument(page, "/market")
-  const still = async () => {
-    await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(2)
-    expect(await readPress(page)).toMatchObject({ hydrating: true, hydrated: false, changes: 0 })
-    expect((await readPress(page))!.frames).not.toContain(true)
+  const still = async (press: number) => {
+    const own = () => samples.filter((sample) => sample.press === press)
+    await expect.poll(() => own().length).toBeGreaterThan(5)
+    expect(own().at(-1)).toMatchObject({ hydrating: true, hydrated: false, changes: 0 })
+    expect(own().map(({ shown }) => shown)).not.toContain(true)
     for (const tab of context.pages()) if (tab !== page) await tab.close()
   }
   try {
     await link.click({ modifiers: ["ControlOrMeta"] })
-    await still()
+    await still(1)
     await link.evaluate((node: HTMLAnchorElement) => (node.target = "_blank"))
     await link.click()
-    await still()
+    await still(2)
     await page
       .locator('#main-navigation a[data-locale-path="/market"]')
       .click({ noWaitAfter: true })
     await market.requested
-    await still()
+    await still(3)
   } finally {
     release()
     market.answer("page")
@@ -2008,21 +2044,36 @@ for (const outcome of ["stopped", "stopped after the start-up", "no content", "f
       outcome === "failed" && browserName !== "webkit",
       "Chromium replaces the page with its own error page",
     )
+    test.skip(
+      outcome === "stopped after the start-up" && browserName === "webkit",
+      "WebKit drops the held components with the page it leaves, so its start-up never ends",
+    )
     const profile = await holdDocument(page, "/profile")
-    const { link, hydrate, release } = await openWhileHydrating(page)
+    const { samples, hydrate, release } = await openWhileHydrating(
+      page,
+      outcome === "stopped"
+        ? "the press"
+        : outcome === "stopped after the start-up"
+          ? "the start-up"
+          : undefined,
+    )
     try {
       const sameDocument = await markDocument(page)
       await press(page, "/profile", isMobile)
-      await profile.requested
-      await expect(link).toHaveAttribute("data-opening", "")
-      if (outcome === "stopped after the start-up") {
-        await hydrate()
-        await expect.poll(async () => (await readPress(page))!.replaced).toBeGreaterThan(0)
+      // A page that stops the load itself may do so before the request is out.
+      if (outcome === "no content" || outcome === "failed") await profile.requested
+      await expect.poll(() => samples.length).toBeGreaterThan(5)
+      expect(samples[0]).toMatchObject({ hydrating: true, hydrated: false, shown: true })
+      if (outcome === "stopped after the start-up") await hydrate()
+      if (outcome === "no content" || outcome === "failed") profile.answer(outcome)
+      else {
+        await expect.poll(() => samples.at(-1)!.stopped).toBe(true)
+        expect(
+          samples.filter(({ stopped }) => !stopped).map(({ shown }) => shown),
+          "pressed until the load stops",
+        ).not.toContain(false)
       }
-      if (outcome === "stopped" || outcome === "stopped after the start-up")
-        await page.evaluate(() => window.stop())
-      else profile.answer(outcome)
-      await expect(link).not.toHaveAttribute("data-opening", "")
+      await expect.poll(() => samples.at(-1)!.shown).toBe(false)
       expect(await sameDocument()).toBe(true)
       await expect(page).toHaveURL("/market?lang=en")
     } finally {

@@ -40,7 +40,7 @@ jobs:
         env:
           SERVER: ${{ matrix.server }}
         run: |
-          git fetch -q origin b3c0618debdaafc944e8b602d3d5371e453ab976 716bfea
+          git fetch -q origin b3c0618debdaafc944e8b602d3d5371e453ab976 1d46437be22b8034614c8bb9764f32bd98005808
           serve() {
             git worktree add -q "$RUNNER_TEMP/$1" "$2"
             cd "$RUNNER_TEMP/$1"
@@ -61,7 +61,7 @@ jobs:
           }
           ready=api/pay/config
           [ "$SERVER" = design-review ] && ready=design-review
-          serve release 716bfea 5181 "$ready"
+          serve release 1d46437be22b8034614c8bb9764f32bd98005808 5181 "$ready"
           serve head b3c0618debdaafc944e8b602d3d5371e453ab976 5182 "$ready"
       - name: The same test on the release and on the PR, in turn
         env:

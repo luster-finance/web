@@ -172,6 +172,9 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 main { padding: 16px 0 64px; min-height: calc(100svh - var(--header)) }
 main:focus { outline: none }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding: 20px 0 28px; border-top: 1px solid var(--outline); font-size: 13px; color: var(--secondary) }
+.footer-site-link { white-space: nowrap }
+.footer-site-link a { text-decoration: underline; text-underline-offset: 3px }
+.footer-site-link a:hover { color: var(--primary) }
 .empty h1 { color: var(--primary) }
 .empty { display: grid; justify-items: center; gap: 16px; text-align: center; font-size: 14px; color: var(--secondary); padding: 56px 16px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg) }
 
@@ -582,31 +585,23 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 @media (min-width: 821px) { .bar nav { min-width: 296px } }
 .site-menu { position: relative; flex: none }
 .site-menu:has(.site-menu-panel[data-open]) { z-index: 2 }
-.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); color: var(--primary); cursor: pointer }
-.menu-trigger[aria-expanded=true] { border-color: var(--primary) }
+.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
 .site-menu-panel { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; width: 240px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; --menu-offset: scale(.96) }
 .site-menu-panel { opacity: 1; transform: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), display 150ms allow-discrete }
 .site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none; transition-duration: 120ms }
 @starting-style {
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }
-.site-menu-panel button { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--primary); font: 400 15px/1 var(--sans); text-align: start; cursor: pointer }
-.site-menu-panel button:hover, .menu-language[aria-expanded=true] { background: var(--neutral) }
-.site-menu-panel button:focus-visible { outline-offset: -2px }
-.menu-language > svg { flex: none; color: var(--secondary) }
-.menu-chevron { margin-inline-start: auto; transition: transform 150ms var(--ease-out) }
-.menu-language[aria-expanded=true] .menu-chevron { transform: rotate(180deg) }
-#site-menu-languages { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--outline) }
-#site-menu-languages button { justify-content: space-between; height: 40px; padding-inline-start: 42px }
-#site-menu-languages:not([hidden]) button { transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out) }
-@starting-style {
-  #site-menu-languages:not([hidden]) button { opacity: 0; transform: translateY(-4px) }
-}
-#site-menu-languages [aria-checked=false] svg { visibility: hidden }
+.site-menu-panel [role=menuitem] { display: flex; align-items: center; gap: 4px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--primary); font: 400 15px/1 var(--sans); text-align: start; cursor: pointer }
+.site-menu-panel [role=menuitem]:hover { background: var(--neutral) }
+.site-menu-panel [role=menuitem]:focus-visible { outline-offset: -2px }
+.menu-languages { position: relative }
+.menu-languages [role=menuitem] { padding-inline-start: 44px }
+.menu-globe { position: absolute; inset-block-start: 12px; inset-inline-start: 12px; color: var(--secondary) }
+.site-menu-panel hr { margin: 0; border: 0; border-top: 1px solid var(--outline) }
 @media (max-width: 639px) {
   .header-controls { gap: 8px }
   .site-menu-panel { width: min(280px, calc(100vw - 32px)) }
-  .site-menu-panel button, #site-menu-languages button { height: 48px }
 }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
@@ -848,7 +843,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 
 @media (prefers-reduced-motion: reduce) {
-  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel, .account > .account-menu, #site-menu-languages:not([hidden]) button {
+  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel, .account > .account-menu {
     transform: none !important;
     --sheet-hidden-opacity: 0;
     --menu-offset: none;

@@ -142,7 +142,7 @@ test("a sheet takes the lp modal values", async ({ page }) => {
       ...expected,
       background: "rgb(246, 244, 238)",
       borderColor: "rgb(227, 223, 212)",
-      blur: "blur(4px)",
+      blur: "none",
     })
   }
 })

@@ -238,7 +238,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 
 ## Elevation & Depth
 
-階層は lp の [Elevation & Depth](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#elevation--depth) と同じく色の段差で表す。影は `--shadow` の 1 種類にして、浮いている要素（シート、ドロップダウン）にだけ付ける。シートの背後は墨色を薄く敷き、`blur(4px)` をかける。
+階層は lp の [Elevation & Depth](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#elevation--depth) と同じく色の段差で表す。影は `--shadow` の 1 種類にして、浮いている要素（シート、ドロップダウン）にだけ付ける。シートの背後は墨色を薄く敷く。lp と違い、`blur(4px)` はかけない。Linux の WebKit で 1 コマの最長が約 50ms から 110〜200ms に延び、シートの開閉で背後の暗さが途切れるためで、軽い方法が見つかれば戻す（[LUS-166](https://linear.app/luster-finance/issue/LUS-166)）。
 
 ## Shapes
 
@@ -251,7 +251,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 - **Focus**：ボタン、リンク、選択肢は `tertiary` の 2px の枠を要素から 5px 離して出す。
 - **Chips**：一覧の絞り込みとグラフの期間を選ぶのに使う。文字は `label-md`（等幅・大文字）で `secondary` の色にし、選択中は墨色の塗り（`chip-selected`）にする。円はコインの意味に使うので、チップは横長のピルに見える大きさにする。一覧の絞り込みは見える高さを 32px、押せる範囲を縦 44px にする。
 - **Cards**：Market の賞品と Profile のコインは同じカード（`card`）で出す。NFT ごとに写真・表示名・tier・値を載せる。もう無い賞品は写真をグレーにして薄くする。
-- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。例外はコインの詳細のシートの幅だけで、写真と情報を 2 列に並べるため最大 960px にする（面・枠・角丸・背後のぼかしはほかのシートと同じ）。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
+- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。例外はコインの詳細のシートの幅だけで、写真と情報を 2 列に並べるため最大 960px にする（面・枠・角丸・背後の暗さはほかのシートと同じ）。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
 - **Rows**：一覧の 1 行（`token-row`）は左にコインのサムネイル（40px の正円）を置く。`height` は最小の高さ、`padding` は左右の余白で、長いラベルは折り返し、行を伸ばして収める。
 - **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。記号は読み上げず、上昇・下落と読ませる。
 - **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。

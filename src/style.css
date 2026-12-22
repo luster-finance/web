@@ -281,7 +281,7 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
 dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --sheet-hidden-opacity: 0; width: min(600px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--neutral); color: var(--on-surface); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transform: var(--sheet-rest-transform, none); transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
-dialog.sheet::backdrop { background: rgb(22 20 15 / .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity 300ms var(--ease-out) }
+dialog.sheet::backdrop { background: rgb(22 20 15 / .45); transition: opacity 300ms var(--ease-out) }
 dialog.sheet[data-closing] { opacity: var(--sheet-hidden-opacity); transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
 dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms; pointer-events: auto }
 dialog.sheet[data-dragging]:not([data-closing]) { transition: none }

@@ -79,6 +79,19 @@ export function timeElement(seconds: number | null) {
   const dateTime = new Date(seconds * 1000).toISOString()
   return h("time", { dateTime }, timeLabel(dateTime))
 }
+// A price move (lp DESIGN.md Price): ▲ or ▼ in the positive or negative colour, spoken as Up or Down.
+export function priceTrend(percent: number) {
+  const value = Math.abs(percent).toFixed(1)
+  const direction = Number(value) === 0 ? null : percent > 0 ? "Up" : "Down"
+  if (!direction) return h("span", { className: "price-change" }, `${value}%`)
+  return h(
+    "span",
+    { className: `price-change price-${direction === "Up" ? "positive" : "negative"}` },
+    h("span", { ariaHidden: "true" }, direction === "Up" ? "▲ " : "▼ "),
+    h("span", { className: "sr-only" }, direction + " "),
+    `${value}%`,
+  )
+}
 export const status = (label: string, tone = "") =>
   h("span", { className: "label-status " + tone }, label)
 

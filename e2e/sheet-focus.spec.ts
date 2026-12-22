@@ -273,7 +273,7 @@ for (const [from, to] of [
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       const nextName = await expectTradeTabOrder(page, trigger)
@@ -351,7 +351,7 @@ for (const input of ["mouse", "touch", "Enter", "Space"] as const) {
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       await expectTradeTabOrder(page, relist)
@@ -606,7 +606,7 @@ for (const dismissal of [
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       const menu = page.getByRole("button", { name: "Menu", exact: true })
@@ -692,7 +692,7 @@ test("design review mobile Account hands off focus to Add SOL", async ({
     outlineColor: "rgb(168, 130, 58)",
     outlineStyle: "solid",
     outlineWidth: "2px",
-    outlineOffset: "3px",
+    outlineOffset: "5px",
   })
 
   await open(page, account, "keyboard")
@@ -935,6 +935,42 @@ test.describe("desktop mouse handoff", () => {
   }
 })
 
+for (const preference of ["no-preference", "reduce"] as const) {
+  test(`design review desktop Account shows a ring for keys and none for the mouse after Add SOL has closed with ${preference}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL || isMobile, "Requires a desktop design-review Worker")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const wallet = page.getByRole("menu", { name: "Account", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    const copy = wallet.getByRole("menuitem", { name: "Copy address", exact: true })
+    await account.click()
+    await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+    await expect(deposit).toHaveCSS("opacity", "1")
+    await closeButton(deposit).click()
+    await expect(deposit).toHaveCount(0)
+    await expect(account).toBeFocused()
+
+    await account.click()
+    await expect(copy).toBeFocused()
+    expect(await focusState(copy)).toMatchObject({ visible: false, outlineStyle: "none" })
+    await page.keyboard.press("Escape")
+    await expect(wallet).toHaveCount(0)
+    await expect(account).toBeFocused()
+
+    await page.keyboard.press("Enter")
+    await expect(copy).toBeFocused()
+    expect(await focusState(copy)).toMatchObject({
+      visible: true,
+      outlineColor: "rgb(168, 130, 58)",
+      outlineStyle: "solid",
+    })
+  })
+}
+
 for (const surface of ["Account", "Profile Add SOL"] as const) {
   test(`design review mobile ${surface} reverses from its own button`, async ({
     page,
@@ -1055,7 +1091,7 @@ for (const [balance, origin] of [
           outlineColor: "rgb(168, 130, 58)",
           outlineStyle: "solid",
           outlineWidth: "2px",
-          outlineOffset: "3px",
+          outlineOffset: "5px",
         })
     })
   }

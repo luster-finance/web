@@ -83,7 +83,7 @@ for (const locale of [
     await expect(copy).toHaveCSS("width", "40px")
     await expect(copy).toHaveCSS("height", "40px")
     await expect(copy).toHaveCSS("outline-width", "2px")
-    await expect(copy).toHaveCSS("outline-offset", "3px")
+    await expect(copy).toHaveCSS("outline-offset", "5px")
 
     await page.keyboard.press("Enter")
     await expect(copy).toBeFocused()

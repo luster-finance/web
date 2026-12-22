@@ -7,6 +7,7 @@ import {
 } from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
+import { markDocument } from "./same-document"
 
 test.use({ hasTouch: true })
 
@@ -1042,7 +1043,7 @@ test("design review browser Back clears Add SOL and unlocks the page", async ({ 
   test.skip(!reviewURL, "Requires the isolated design-review Worker")
   const home = new URL("/?review=funded&lang=en", reviewURL)
   await page.goto(home.href)
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Profile" })
@@ -1056,7 +1057,7 @@ test("design review browser Back clears Add SOL and unlocks the page", async ({ 
 
   await page.goBack()
   await expect(page).toHaveURL(home.href)
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  expect(await sameDocument()).toBe(true)
   await expect(page.locator("dialog:modal")).toHaveCount(0)
   await expect(page.locator('dialog[aria-label="Add SOL"]')).toHaveCount(0)
   await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")

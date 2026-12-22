@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import { markDocument } from "./same-document"
+
 const signature =
   "3NdRmTsz4cr8WueG7mhc1p7fy32YWsHENMgVwrbe8QE8aqrHVUkXgufW78nUvL8km9ST5SechCLY9VUqsXReeAAW"
 const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
@@ -42,7 +44,7 @@ test("shows the indexed mint, destination and transaction for the selected coin"
 test("back within the same document dismisses an open coin Activity filter", async ({ page }) => {
   await page.route("**/api/v3/assets/52", (route) => route.fulfill({ json: indexedMint }))
   await page.goto("/market?lang=en")
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   await page.locator('.market-catalog a.prize[href^="/coins/52"]').first().click()
   await page.getByRole("tab", { name: "Activity" }).click()
   await page.getByRole("button", { name: "Sort & filter" }).click()
@@ -51,7 +53,7 @@ test("back within the same document dismisses an open coin Activity filter", asy
   await page.goBack()
   await expect(page).toHaveURL(/\/market\?lang=en$/)
   await expect(page.locator("dialog.sort-filter[open]")).toHaveCount(0)
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  expect(await sameDocument()).toBe(true)
 })
 
 test("the coin sheet keeps Activity filters operable and clears the overlay when closed", async ({

@@ -10,6 +10,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises"
 import { chromium, devices, webkit, type Page } from "@playwright/test"
 
 import { installRecorder, record, type Frame } from "./motion-recorder"
+import { markDocument } from "./same-document"
 
 const [url = "", label = "run"] = process.argv.slice(2)
 const origin = new URL(url).origin
@@ -80,9 +81,7 @@ for (const { browser, width } of configs) {
   await page.locator(".account .sign-in").waitFor()
   await page.waitForLoadState("networkidle")
   await page.waitForTimeout(1_500)
-  // A mark on this document; a reload starts a document without it.
-  const mark = String(Math.random())
-  await page.evaluate((value) => Object.assign(window, { documentMark: value }), mark)
+  const sameDocument = await markDocument(page)
   const privyBefore = privy.length
   const steps: (ReturnType<typeof summarize> & { payloads: number })[] = []
   let payloads = 0
@@ -124,11 +123,7 @@ for (const { browser, width } of configs) {
     browser,
     width,
     at: new Date().toISOString(),
-    documentReloads:
-      (await page.evaluate(() => (window as unknown as { documentMark?: string }).documentMark)) ===
-      mark
-        ? 0
-        : 1,
+    documentReloads: (await sameDocument()) ? 0 : 1,
     privyRequests: privy.length - privyBefore,
     consoleErrors: errors,
     steps,

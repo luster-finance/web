@@ -137,7 +137,7 @@ export function fakeChain() {
     return chain.txs.at(-1)!.signature
   }
   // Synthetic transactions, not recorded ones. Instruction names, account order and calls follow
-  // programs/gacha/src/ecvrf.rs and machine_accounts.rs in luster-finance/contracts at e091f16. Anchor passes
+  // programs/gacha/src/ecvrf.rs and machine_accounts.rs in luster-finance/contracts at 43de8d9. Anchor passes
   // the program ID for an absent optional account. Instruction arguments and event data are left out.
   const none = config.programId
   const call = (

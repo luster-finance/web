@@ -155,6 +155,8 @@ export function bindSheet(
       const backdrop = modal && backdropDown && event.target === dialog
       backdropDown = false
       if (stopExit) {
+        // Notices sit inside the open sheet, but Retry and Close on them do not belong to the sheet that is leaving.
+        if (event.target instanceof Element && event.target.closest(".operation-toast")) return
         if (!backdrop) {
           event.preventDefault()
           event.stopImmediatePropagation()

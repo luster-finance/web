@@ -106,6 +106,7 @@ for (const [engine, browserType, profile] of [
           return {
             path: location.pathname,
             title: document.title,
+            // oxlint-disable-next-line no-restricted-properties -- Recorded in the report, never compared.
             document: performance.timeOrigin,
             header: header === document.querySelector(".site-header"),
             provider: provider

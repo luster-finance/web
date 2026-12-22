@@ -760,6 +760,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     }
   })
 
+test("a link to the page on screen keeps its position", async ({ page, isMobile }) => {
+  await open(page, "/?lang=en")
+  // At 40 px the page's top is still in view, so a navigation to it would now move it to 0.
+  await page.evaluate(() => scrollTo(0, 40))
+  for (const act of [
+    () => page.locator(".site-header .brand").click(),
+    () => press(page, "/", isMobile),
+  ]) {
+    const { frames } = await record(page, act)
+    expect(new Set(frames.map((frame) => Math.round(frame.scrollY)))).toEqual(new Set([40]))
+  }
+})
+
 test("a full document load from a coin to Market cross-fades only for a menu press", async ({
   page,
 }) => {

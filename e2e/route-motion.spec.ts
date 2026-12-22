@@ -693,6 +693,52 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     })
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
+  for (const from of ["/", "/market"] as const)
+    test(`Forward to a coin opened from deep in ${from === "/" ? "Gacha" : "Market"} lands where it was left and stays (${reducedMotion})`, async ({
+      page,
+      isMobile,
+    }) => {
+      // At the project's 1000 px the unfinished page already reaches this far, and nothing could move it.
+      if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 })
+      await page.emulateMedia({ reducedMotion })
+      await open(page, from + "?lang=en")
+      const card = page.locator(`${lists[from]} .prize:not(.gone)`).nth(20)
+      await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
+      await card.click()
+      await expect(page.locator("#coin-page .chart-line")).toBeVisible()
+      // The coin's top, and near its end, which only the finished page is long enough to reach.
+      for (const place of ["top", "near the end"] as const) {
+        const left = await page.evaluate((place) => {
+          const end = document.documentElement.scrollHeight - innerHeight
+          scrollTo(0, place === "top" ? 0 : Math.floor(end - 5))
+          return scrollY
+        }, place)
+        if (place !== "top") expect(left).toBeGreaterThan(0)
+        await page.waitForTimeout(300)
+        await page.goBack({ waitUntil: "commit" })
+        await expect(page.locator(lists[from])).toBeVisible()
+        await page.waitForTimeout(300)
+        const { frames } = await record(page, () => page.goForward({ waitUntil: "commit" }))
+        await expect(page.locator("#coin-page .chart-line")).toBeVisible()
+        const shown = frames.filter(({ backLink }) => backLink)
+        expect(shown.length).toBeGreaterThan(0)
+        expect
+          .soft(
+            shown
+              .filter(({ scrollY }) => Math.abs(scrollY - left) > 1)
+              .map(({ t, scrollY }) => ({ t, scrollY })),
+            `frames away from ${left}, left at ${place}`,
+          )
+          .toEqual([])
+        if (place === "top") {
+          const { top, headerBottom, pressable } = shown.at(-1)!.backLink!
+          expect.soft(top).toBeGreaterThanOrEqual(headerBottom)
+          expect.soft(pressable).toBe(true)
+        }
+      }
+    })
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`from deep in Market, a coin's Back and body link show the cards in place (${reducedMotion})`, async ({
     page,
   }) => {

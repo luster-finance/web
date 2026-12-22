@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { coinDetails, coinTabs } from "../../../../edition/coin-details"
 import { coinPhotoProps } from "../../../../edition/coin-photo"
 import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
 import { freeDrawIntentScript } from "../../../../edition/free-draw-intent"
@@ -77,6 +78,32 @@ export default async function Page(props: Props) {
             </div>
             <div className="chart-slot">
               <div className="chart sk" aria-hidden="true" />
+            </div>
+            {/* The coin module makes these tabs work. If it added them, the page would grow after Back or Forward had
+                restored its position. */}
+            <div className="tabs-row" role="tablist">
+              {coinTabs.map((name, index) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  className="tab"
+                  aria-selected={index === 0}
+                  aria-disabled="true"
+                >
+                  {copy(name)}
+                </button>
+              ))}
+            </div>
+            <div className="coin-panel" role="tabpanel">
+              <dl className="tiles">
+                {coinDetails(coin).map(([label, value]) => (
+                  <div key={label} className="tile">
+                    <dt>{copy(label)}</dt>
+                    <dd>{copy(value)}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </div>

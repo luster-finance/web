@@ -13,7 +13,7 @@ jobs:
       SPEC: sheet-focus
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 3
       matrix:
         include:
           - {
@@ -50,7 +50,7 @@ jobs:
         env:
           SERVER: design-review
         run: |
-          git fetch -q origin 70c03bca3c9abe9f428485bcc77bd909374d08fb e10e940f767bf7c27c02b97c6900548932e85d2b
+          git fetch -q origin 70c03bca3c9abe9f428485bcc77bd909374d08fb 3839df2a87b67efd537a7d976bf15342a5b9bd49
           serve() {
             git worktree add -q "$RUNNER_TEMP/$1" "$2"
             cd "$RUNNER_TEMP/$1"
@@ -72,7 +72,7 @@ jobs:
           ready=api/pay/config
           [ "$SERVER" = design-review ] && ready=design-review
           serve release 70c03bca3c9abe9f428485bcc77bd909374d08fb 5181 "$ready"
-          serve fixed e10e940f767bf7c27c02b97c6900548932e85d2b 5182 "$ready"
+          serve fixed 3839df2a87b67efd537a7d976bf15342a5b9bd49 5182 "$ready"
           # Both sides run the new tests: only the product differs.
           cp "$RUNNER_TEMP/fixed/e2e/sheet-focus.spec.ts" "$RUNNER_TEMP/release/e2e/sheet-focus.spec.ts"
       - name: The same tests on both products, in turn

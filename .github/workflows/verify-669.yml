@@ -1,0 +1,92 @@
+name: verify opening pilot
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - { name: "load 8 and 16", loads: "8 16" }
+          - { name: "load 32 and 64", loads: "32 64" }
+          - { name: "delayed input, before LUS-125", spec: old, repeat: 3 }
+          - { name: "delayed input, after LUS-125", spec: new, repeat: 5 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dabe1631eab54be01c5fe9cc6628c31e197956fa
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the Worker
+        env:
+          SERVER: design-review
+        run: |
+          case "$SERVER" in
+            public)
+              port=5179 ready=/api/pay/config
+              bun run build
+              ;;
+            design-review)
+              port=5180 ready=/design-review
+              CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
+              echo "DESIGN_REVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+              echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::Unknown server: $SERVER"
+              exit 1
+              ;;
+          esac
+          echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do
+            curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The $SERVER Worker did not start on port $port"
+          exit 1
+      - name: Run 669 under load
+        if: matrix.loads
+        env:
+          LOADS: ${{ matrix.loads }}
+        run: |
+          nproc
+          for load in $LOADS; do
+            echo "##### load $load"
+            pids=()
+            for _ in $(seq "$load"); do yes > /dev/null & pids+=("$!"); done
+            bunx playwright test opening.spec.ts --project=mobile-webkit --repeat-each=10 --reporter=list --timeout=40000 -g "the unconfirmed review continues only the same saved receipt" || true
+            kill "${pids[@]}"
+          done
+      # Holds the first input for 5 s of real time, past the fixture's 4500 ms answer.
+      - name: Delay the input
+        if: matrix.spec
+        env:
+          SPEC: ${{ matrix.spec }}
+          FIX: a21d72405fb84442c8d3e739105465016ea3b983
+        run: |
+          if [ "$SPEC" = new ]; then
+            git fetch --quiet --depth 1 origin "$FIX"
+            git checkout --quiet "$FIX" -- e2e/opening.spec.ts
+          fi
+          python3 - <<'PY'
+          import re
+          path = "e2e/opening.spec.ts"
+          text = open(path).read()
+          for state in ("pack-slow", "pack-unknown"):
+              line = re.search(r'^( *)const id = await visit\(page, "%s"\)\n' % state, text, re.M)
+              wait = line[1] + "await new Promise((resolve) => setTimeout(resolve, 5000))\n"
+              text = text[: line.end()] + wait + text[line.end() :]
+          open(path, "w").write(text)
+          PY
+          git diff dabe1631eab54be01c5fe9cc6628c31e197956fa -- e2e/opening.spec.ts
+      - name: Run the delayed tests
+        if: matrix.spec
+        run: bunx playwright test opening.spec.ts --project=mobile-webkit --project=desktop-chromium --repeat-each=${{ matrix.repeat }} --reporter=list --timeout=30000 -g "before the outcome keeps white waiting|the unconfirmed review continues"

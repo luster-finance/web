@@ -176,13 +176,15 @@ async function recordSheetExit(action: Locator, until: number | "closed" = 350) 
 }
 
 // Every transition from here on runs at a quarter of its speed, so a runner that paints rarely still shows enough frames.
+// Reduced motion takes a tenth: its 100 ms exit at a quarter lasts 400 ms, and WebKit has gone 300 ms without painting.
 async function slowTransitions(page: Page) {
-  await page.evaluate(() =>
+  await page.evaluate(() => {
+    const rate = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.1 : 0.25
     document.addEventListener("transitionrun", () => {
       for (const motion of document.getAnimations())
-        if (motion instanceof CSSTransition) motion.playbackRate = 0.25
-    }),
-  )
+        if (motion instanceof CSSTransition) motion.playbackRate = rate
+    })
+  })
 }
 
 const settled = (sheet: Locator) =>
@@ -708,7 +710,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
           document.body.append = (...nodes) => document.body.prepend(...nodes)
         })
       }
-      // Both sheets have come to rest by then: 400 ms at a quarter of the speed.
+      // Both sheets have come to rest by then: 400 ms at a quarter of the speed, or 150 ms at a tenth.
       const read = await recordSheetExit(add, 1800)
       await add.tap()
       const frames = await read()
@@ -759,6 +761,13 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await add.tap()
     await outgoing.wait()
     await expect(deposit).toBeVisible()
+    // Escape can otherwise arrive before the first frame with both sheets.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
     await page.keyboard.press("Escape")
     await expect(deposit).toHaveCount(0)
     await outgoing.resume()

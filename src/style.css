@@ -869,7 +869,8 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 /* Every card keeps the height of one status line and one line of odds. Without odds, a status that wraps uses both. */
 .market-catalog .prize-row {min-height:calc(18px + 3px + 12px*1.4)}
 .market-catalog [data-pool-odds]:empty {display:none}
-.market-catalog #market-fresh {margin-top:-12px}
+/* It sits in the gap above the list, which must not move when a failed read shows its message there. */
+.market-catalog #market-fresh {height:0;margin-top:-12px}
 .market-catalog .coin-filters {margin-block:-1px}
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}

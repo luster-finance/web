@@ -7,6 +7,7 @@ import {
 } from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
+import { markDocument } from "./same-document"
 
 test.use({ hasTouch: true })
 
@@ -91,9 +92,14 @@ function exitProgress(ms: number) {
   return bezier(low, 0.72, 1)
 }
 
-// WebKit can go 100 ms without painting, so no frame is required at a fixed time. Every painted frame must be opaque and
-// where the curve puts it, within one 17 ms frame. The motion may start as late as the first frame after the press.
+// WebKit can go 100 ms without painting, so no frame is required at a fixed time. Until the motion ends, every painted
+// frame must show the sheet, opaque and where the curve puts it, within one 17 ms frame. The motion may start as late as
+// the first frame after the press.
 function expectDrawerExit(frames: SheetFrame[], height: number) {
+  const gone = frames.find(({ ms, opacity }) => opacity === null && ms < 300 - 17)
+  expect(gone?.ms, "ms after the press when Account was gone, before its motion ended").toBe(
+    undefined,
+  )
   const painted = frames.filter(({ ms, opacity }) => opacity !== null && ms < 300)
   const telling = painted.filter(({ ms }) => exitProgress(ms) > 0.05 && exitProgress(ms) < 0.98)
   expect(telling.length, "painted frames while the sheet moves; too few to judge").toBeGreaterThan(
@@ -630,8 +636,9 @@ test("design review mobile Account returns focus after language change and sign-
   )
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
   await page.getByRole("button", { name: "Menu", exact: true }).tap()
-  await page.getByRole("menuitem", { name: "Language: English", exact: true }).tap()
-  const japanese = page.getByRole("menuitemradio", { name: "日本語", exact: true })
+  const japanese = page
+    .locator("#site-menu-panel")
+    .getByRole("menuitem", { name: "日本語", exact: true })
   await japanese.tap()
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   await expect(japanese).toHaveCount(0)
@@ -1072,7 +1079,7 @@ test("design review browser Back clears Add SOL and unlocks the page", async ({ 
   test.skip(!reviewURL, "Requires the isolated design-review Worker")
   const home = new URL("/?review=funded&lang=en", reviewURL)
   await page.goto(home.href)
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Profile" })
@@ -1086,7 +1093,7 @@ test("design review browser Back clears Add SOL and unlocks the page", async ({ 
 
   await page.goBack()
   await expect(page).toHaveURL(home.href)
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  expect(await sameDocument()).toBe(true)
   await expect(page.locator("dialog:modal")).toHaveCount(0)
   await expect(page.locator('dialog[aria-label="Add SOL"]')).toHaveCount(0)
   await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")

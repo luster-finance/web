@@ -215,7 +215,7 @@ export function renderSummary(state: State, upload: { outcome: string; url: stri
   }
 
   const taken = state.shots.filter((shot) => !shot.problem).length
-  // A page the candidate adds is a 404 on the base, so this is reported and not a problem.
+  // An error page can be what the comparison is about, so it is reported and is not a problem.
   const notOk = state.shots.filter(({ status }) => status && (status < 200 || status > 299))
   lines.push("## スクリーンショット", "")
   if (!plan?.paths.length) lines.push("撮影するパスの指定はありません。")

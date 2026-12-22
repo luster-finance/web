@@ -48,7 +48,7 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 - spec、Playwright の設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。
 - `build` は、公開ビルドの `public` か、`/design-review` を使う spec 向けの `design-review` を選ぶ。`design-review` は両方のコミットに `scripts/design-review/wrangler.pack.jsonc` が要る。`pr-preview` のビルド、localnet、Devnet の実取引には対応しない。
 - 試験の失敗は結果として表に出し、job は成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合は job を失敗にする。
-- 撮影したページの応答が200番台以外のときは、側、パス、HTTP ステータスを summary に出す。候補で足したページは基準で 404 になるため、job は失敗にしない。
+- 撮影したページの応答が200番台以外のときは、側、パス、HTTP ステータスを summary に出し、job は失敗にしない。存在しないパスは「Page not found」が 200 で返るため、この一覧には出ない。画像で確かめる。
 - 画像は1日で消える。保存に失敗しても summary の件数は残る。Linux の WebKit はフォントと描画が macOS と違うため、見た目の合否には使わない。
 
 ### 表示言語と参考為替レート

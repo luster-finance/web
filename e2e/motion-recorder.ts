@@ -30,6 +30,9 @@ export type Frame = {
   firstCard: Card | null
   openedCard: Card | null
   photo: number | null
+  // A coin's link back to Market against the header's measured bottom, and whether a press reaches it from its top edge
+  // to its bottom edge. A View Transition's snapshots take every press, so `pressable` is null while they show.
+  backLink: { top: number; headerBottom: number; pressable: boolean | null } | null
   // The body's own CSS animation as computed: name, duration and timing function.
   animation: string
   // How far the body's running fade is, in ms, or null when none runs.
@@ -174,6 +177,20 @@ export function installRecorder() {
       inView: uncovered ? Math.round(((bottom - top) / height) * 1000) / 1000 : 0,
     }
   }
+  const backLinkState = (): Frame["backLink"] => {
+    const link = document.querySelector("#content .back-link")
+    if (!link) return null
+    const { x, y, width, height } = link.getBoundingClientRect()
+    return {
+      top: y,
+      headerBottom: document.querySelector(".site-header")!.getBoundingClientRect().bottom,
+      pressable: motion.busy
+        ? null
+        : [y + 1, y + height / 2, y + height - 1].every(
+            (at) => document.elementFromPoint(x + width / 2, at)?.closest(".back-link") === link,
+          ),
+    }
+  }
   const frame = () => {
     requestAnimationFrame(frame)
     if (at === null) return
@@ -238,6 +255,7 @@ export function installRecorder() {
       scrollY,
       ...motion.cards(),
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
+      backLink: backLinkState(),
       fadeTime,
       filter,
       animation:

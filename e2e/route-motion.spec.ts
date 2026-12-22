@@ -639,6 +639,51 @@ for (const from of ["/", "/market"] as const)
   })
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
+  for (const from of ["/", "/market"] as const)
+    test(`a coin opened from any depth of ${from === "/" ? "Gacha" : "Market"} starts at its top (${reducedMotion})`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ reducedMotion })
+      await open(page, from + "?lang=en")
+      // The list's own top, a position the coin's page is long enough to keep, and a card far down.
+      for (const depth of ["deep", "slightly scrolled", "top"] as const) {
+        const card = page.locator(`${lists[from]} .prize:not(.gone)`).nth(depth === "deep" ? 20 : 0)
+        await card.evaluate((link, depth) => {
+          if (depth === "deep") link.scrollIntoView({ block: "center" })
+          else scrollTo(0, depth === "top" ? 0 : 40)
+        }, depth)
+        const left = await page.evaluate(() => Math.round(scrollY))
+        if (depth === "deep") expect(left).toBeGreaterThan(1000)
+        else expect(left).toBe(depth === "top" ? 0 : 40)
+        // Pressed in the page near the top: Playwright's own click could first scroll the card into view.
+        const opened = await record(page, () =>
+          depth === "deep" ? card.click() : card.evaluate((link: HTMLElement) => link.click()),
+        )
+        await expect(page.locator("#coin-page")).toBeVisible()
+        const shown = opened.frames.filter(({ backLink }) => backLink)
+        await testInfo.attach(`coin opened from ${depth}, scrolled ${left}`, {
+          contentType: "application/json",
+          body: JSON.stringify(shown.map(({ t, scrollY, backLink }) => ({ t, scrollY, backLink }))),
+        })
+        expect(shown.length).toBeGreaterThan(0)
+        for (const { t, scrollY, backLink } of shown) {
+          const at = `at ${t} ms, opened from ${depth}`
+          expect(scrollY, `coin's scroll position ${at}`).toBe(0)
+          expect(backLink!.top, `back link's top ${at}`).toBeGreaterThanOrEqual(
+            backLink!.headerBottom,
+          )
+          expect(backLink!.pressable, `back link takes a press ${at}`).not.toBe(false)
+        }
+        expect(shown.at(-1)!.backLink!.pressable).toBe(true)
+
+        await page.goBack({ waitUntil: "commit" })
+        await expect(page.locator(lists[from])).toBeVisible()
+        await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(left)
+        await page.waitForTimeout(300)
+      }
+    })
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`from deep in Market, a coin's Back and body link show the cards in place (${reducedMotion})`, async ({
     page,
   }) => {

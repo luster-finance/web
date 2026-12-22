@@ -218,11 +218,28 @@ test.describe("submitted pack opening", () => {
   test("Escape during the coin handoff keeps the same result open", async ({ page }) => {
     const id = await visit(page, "pack-common")
     await page.evaluate(() => {
+      // The time the page spent painting since Open, at most 50 ms a frame. A runner that stops painting delays every
+      // step of the opening, which says nothing about the opening itself.
+      let painted = 0
+      let last = 0
+      const frame = (now: number) => {
+        painted += Math.min(now - last, 50)
+        last = now
+        requestAnimationFrame(frame)
+      }
+      document.addEventListener(
+        "click",
+        () => {
+          last = performance.now()
+          requestAnimationFrame(frame)
+        },
+        { capture: true, once: true },
+      )
       const observer = new MutationObserver(() => {
         const handoff = document.querySelector("dialog[data-pack-handoff]")
         if (!handoff) return
         observer.disconnect()
-        document.body.dataset.handoffEscape = "sent"
+        document.body.dataset.handoffEscape = String(painted)
         handoff.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
         )
@@ -234,10 +251,10 @@ test.describe("submitted pack opening", () => {
       })
     })
     await modal(page).getByRole("button", { name: "Open", exact: true }).click()
-    await expect(page.locator("body")).toHaveAttribute("data-handoff-escape", "sent", {
-      timeout: 6000,
-    })
     await proof(page, id, "common")
+    const painted = Number(await page.locator("body").getAttribute("data-handoff-escape"))
+    expect(painted, "ms of painting before the handoff got Escape").toBeGreaterThan(0)
+    expect(painted, "ms of painting before the handoff got Escape").toBeLessThan(6000)
     await page.keyboard.press("Escape")
     await expect(result(page)).toHaveCount(0)
   })

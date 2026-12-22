@@ -92,9 +92,14 @@ function exitProgress(ms: number) {
   return bezier(low, 0.72, 1)
 }
 
-// WebKit can go 100 ms without painting, so no frame is required at a fixed time. Every painted frame must be opaque and
-// where the curve puts it, within one 17 ms frame. The motion may start as late as the first frame after the press.
+// WebKit can go 100 ms without painting, so no frame is required at a fixed time. Until the motion ends, every painted
+// frame must show the sheet, opaque and where the curve puts it, within one 17 ms frame. The motion may start as late as
+// the first frame after the press.
 function expectDrawerExit(frames: SheetFrame[], height: number) {
+  const gone = frames.find(({ ms, opacity }) => opacity === null && ms < 300 - 17)
+  expect(gone?.ms, "ms after the press when Account was gone, before its motion ended").toBe(
+    undefined,
+  )
   const painted = frames.filter(({ ms, opacity }) => opacity !== null && ms < 300)
   const telling = painted.filter(({ ms }) => exitProgress(ms) > 0.05 && exitProgress(ms) < 0.98)
   expect(telling.length, "painted frames while the sheet moves; too few to judge").toBeGreaterThan(

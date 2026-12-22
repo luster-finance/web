@@ -28,6 +28,8 @@
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-full: 9999px;
   --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 64px;
   --shadow: 0 12px 32px rgba(22, 20, 15, .08);
+  /* The focus ring's reach, 5px offset and 2px line. A row that clips pads by it and takes it back as margin. */
+  --ring: 7px;
   --ease: cubic-bezier(.4, 0, .2, 1); --quick: cubic-bezier(.2, 0, 0, 1);
   --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-drawer: cubic-bezier(.32, .72, 0, 1);
   --tier-grail: var(--tertiary); --tier-rare: var(--primary); --tier-scarce: var(--secondary); --tier-common: #b9b4a6;
@@ -194,9 +196,11 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
 
 /* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). */
-.ticker { height: 52px; margin-bottom: 16px; overflow: hidden }
-.ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent) }
-.ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
+.ticker { height: calc(52px + 2 * var(--ring)); margin: calc(-1 * var(--ring)) calc(-1 * var(--ring)) calc(16px - var(--ring)); padding: var(--ring); overflow: hidden; scroll-padding-inline: var(--ring) }
+.ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent var(--ring), #000 calc(32px + var(--ring)), #000 calc(100% - 32px - var(--ring)), transparent calc(100% - var(--ring))) }
+.ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px - var(--ring)), transparent calc(100% - var(--ring))) }
+/* The edge fade would hide the ring of a card at either end. */
+.ticker:has(:focus-visible) { mask-image: none }
 .ticker::-webkit-scrollbar { display: none }
 .pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
@@ -333,7 +337,8 @@ dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { 
 .chart-read { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; color: var(--secondary); white-space: nowrap }
 .chart-read b { font: 400 16px/20px var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 /* Price moves (lp DESIGN.md Price): data-md with ▲ ▼ and the positive or negative colour. */
-.price-change { font: var(--data-md); font-feature-settings: "tnum" 1; white-space: nowrap }
+.price-change { display: inline-flex; align-items: baseline; gap: 4px; font: var(--data-md); font-feature-settings: "tnum" 1; white-space: nowrap }
+.chart-read > span { display: inline-flex; align-items: baseline; gap: 8px }
 .price-positive { color: var(--positive) }
 .price-negative { color: var(--negative) }
 .chart-ranges { display: flex; gap: 4px; flex: none }
@@ -465,7 +470,7 @@ dd { overflow-wrap: anywhere }
 .quote-recovery > button { flex: none }
 .quote.stale { opacity: .6 }
 .quote-label { font-size: 13px; color: var(--secondary) }
-.pay-amount { font: 400 18px/1.2 var(--serif); margin: 2px 0 8px; overflow-wrap: anywhere }
+.pay-amount { font: 400 18px/1.2 var(--mono); margin: 2px 0 8px; overflow-wrap: anywhere }
 .pay-amount b { font: 400 36px/1.1 var(--mono); font-feature-settings: "tnum" 1 }
 .facts small { color: var(--secondary) }
 .verdict { border-left: 3px solid var(--positive); background: var(--surface); border-radius: var(--r-sm); padding: 8px 12px; margin: 12px 0 }
@@ -710,8 +715,11 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine-foot {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .machine .odds {border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
-.coin-filters {display:flex;align-items:center;gap:6px;margin-bottom:16px;overflow:auto;scrollbar-width:none}
-.coin-filters .chip {flex:none;min-width:44px;height:44px;width:auto}
+/* A 32px pill that takes presses over 44px. The row still occupies 44px: its ring room is 1px more than the pills leave. */
+.coin-filters {display:flex;align-items:center;gap:6px;margin:-1px calc(-1*var(--ring)) 15px;padding:var(--ring);overflow:auto;scrollbar-width:none;scroll-padding-inline:var(--ring)}
+.coin-filters .chip {position:relative;flex:none;min-width:44px;width:auto}
+.coin-filters .chip::before {content:"";position:absolute;inset:-7px 0}
+.coin-filters .chip:focus-visible {z-index:1}
 /* Whole-pixel widths, a hair over each label: the fallback and Geist Mono round differently, and the row must not move. */
 .coin-filters .chip[data-filter=""]:lang(en) {min-width:92px}
 .coin-filters .chip[data-filter=grail] {min-width:59px}
@@ -752,7 +760,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
-.deposit-balance {font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1}
+.deposit-balance {font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1;overflow-wrap:anywhere}
 .deposit-balance b {font-weight:inherit}
 dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
@@ -861,7 +869,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .market-catalog .prize-row [data-pool-odds],#market-fresh {color:var(--secondary);font:400 12px/1.4 var(--sans)}
 .market-catalog [data-pool-odds] {min-height:1lh}
 .market-catalog #market-fresh {margin-top:-12px}
-.market-catalog .coin-filters {margin:0}
+.market-catalog .coin-filters {margin-block:-1px}
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}
 @media(max-width:639px){

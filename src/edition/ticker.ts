@@ -8,8 +8,9 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
  * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
  * endless stream that cycles through the pulls. The cards share a layout origin and are spaced with transforms
  * so removing an offscreen card doesn't change the layout position of the visible ones. Only the track is
- * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it. With reduced motion
- * the pulls are a still row that scrolls by hand.
+ * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it, and a card that keyboard
+ * focus finds partly past the left edge is brought back whole. With reduced motion the pulls are a still row that
+ * scrolls by hand.
  */
 export function ticker(
   track: HTMLElement,
@@ -63,6 +64,15 @@ export function ticker(
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
+  // The browser scrolls to a card past the right edge. It cannot scroll left of the row's start, so the row moves.
+  const reveal = (target: HTMLElement) => {
+    const card = target.closest("li")
+    if (!animation || !card || !target.matches(":focus-visible")) return
+    const start = view.getBoundingClientRect().left + parseFloat(getComputedStyle(view).paddingLeft)
+    if (card.getBoundingClientRect().left >= start) return
+    view.scrollLeft = 0
+    animation.currentTime = (parseFloat(card.style.translate) / speed) * 1000
+  }
   const recycle = () => {
     if (!animation || !shown()) return
     const time = Number(animation.currentTime ?? 0)
@@ -134,9 +144,10 @@ export function ticker(
     hovered = false
     sync()
   })
-  view.addEventListener("focusin", () => {
+  view.addEventListener("focusin", (event) => {
     focused = true
     sync()
+    reveal(event.target as HTMLElement)
   })
   view.addEventListener("focusout", (event) => {
     focused = view.contains(event.relatedTarget as Node | null)

@@ -105,8 +105,9 @@ test("a sheet takes the lp modal values", async ({ page }) => {
   await page.goto("/?lang=en")
   await page.evaluate(() => document.fonts.ready)
   for (const [width, expected] of [
-    [1440, { width: 600, radius: "16px", border: "1px" }],
-    [390, { width: 390, radius: "16px 16px 0px 0px", border: "0px" }],
+    [1440, { width: "600px", radius: "16px", border: "1px" }],
+    // Linux Chromium keeps a scrollbar at this width, so the sheet fills what is left beside it.
+    [390, { width: "full", radius: "16px 16px 0px 0px", border: "0px" }],
   ] as const) {
     await page.setViewportSize({ width, height: 900 })
     const sheet = await page.evaluate(() => {
@@ -118,7 +119,10 @@ test("a sheet takes the lp modal values", async ({ page }) => {
       const style = getComputedStyle(dialog)
       const backdrop = getComputedStyle(dialog, "::backdrop")
       const result = {
-        width: Math.round(dialog.getBoundingClientRect().width),
+        width:
+          dialog.getBoundingClientRect().width === document.documentElement.clientWidth
+            ? "full"
+            : `${dialog.getBoundingClientRect().width}px`,
         background: style.backgroundColor,
         borderColor: style.borderTopColor,
         border: style.borderLeftWidth,
@@ -197,3 +201,168 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     topBorder: "0px",
   })
 })
+
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`coin chips are wide pills that take presses over 44px (${lang})`, async ({ page }) => {
+    // Tall enough that nothing fixed to the bottom covers the row.
+    await page.setViewportSize({ width: 390, height: 1400 })
+    for (const path of ["/", "/market"]) {
+      await page.goto(`${path}?lang=${lang}`)
+      await page.evaluate(() => document.fonts.ready)
+      const row = page.locator(".coin-filters")
+      const chips = await row.locator(".chip").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { left, top, width, height } = node.getBoundingClientRect()
+          const x = left + width / 2
+          const hit = (y: number) => document.elementFromPoint(x, y) === node
+          const inView = x > 0 && x < innerWidth
+          return {
+            text: node.textContent,
+            height,
+            ratio: width / height,
+            // 6px above and below the pill still press it; 8px away does not.
+            pressed: !inView || (hit(top - 5.5) && hit(top + height + 5.5)),
+            contained: !inView || (!hit(top - 8) && !hit(top + height + 8)),
+          }
+        }),
+      )
+      expect(chips.length).toBeGreaterThan(2)
+      for (const chip of chips) {
+        expect(chip, `${path} ${chip.text}`).toMatchObject({
+          height: 32,
+          pressed: true,
+          contained: true,
+        })
+        expect(chip.ratio, `${path} ${chip.text} is wider than tall`).toBeGreaterThanOrEqual(1.35)
+      }
+      // The row takes the 44px it always has: the margins give back the room its focus ring needs.
+      expect(
+        await row.evaluate((node) => {
+          const { marginTop, marginLeft, paddingLeft } = getComputedStyle(node)
+          return [
+            node.getBoundingClientRect().height + 2 * parseFloat(marginTop),
+            parseFloat(marginLeft) + parseFloat(paddingLeft),
+          ]
+        }),
+      ).toEqual([44, 0])
+    }
+  })
+
+// The ring reaches 7px past its control. Every side must stay inside each box that clips it, and nothing may fade it.
+const ringRoom = (page: Page) =>
+  page.evaluate(() => {
+    const target = document.activeElement!
+    const { outlineOffset, outlineWidth } = getComputedStyle(target)
+    const reach = parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    const box = target.getBoundingClientRect()
+    const clip = target.closest(".coin-filters, .ticker")!
+    const edge = clip.getBoundingClientRect()
+    return {
+      reach,
+      visible: target.matches(":focus-visible"),
+      sides: [
+        box.left - reach - edge.left,
+        box.top - reach - edge.top,
+        edge.right - box.right - reach,
+        edge.bottom - box.bottom - reach,
+      ].map((room) => room >= -0.5),
+      mask: getComputedStyle(clip).maskImage,
+    }
+  })
+const wholeRing = { reach: 7, visible: true, sides: [true, true, true, true], mask: "none" }
+
+for (const width of [1440, 390])
+  test(`the focus ring of every chip and recent pull is whole at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route("**/api/v3/events?**", async (route) => {
+      const now = Math.floor(Date.now() / 1000)
+      const items = [62, 15, 10, 79, 29].map((serial, i) => ({
+        kind: "settle",
+        ok: true,
+        serials: [serial],
+        signature: "ring-" + serial,
+        blockTime: now - 600 * (i + 1),
+      }))
+      await route.fulfill({ json: { items, pages: 1 } })
+    })
+    await page.goto("/?lang=en")
+    const cards = page.locator("#m-recent > li:not([aria-hidden]) button")
+    await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "run")
+    // Let the first card run partly past the left edge, where the browser cannot scroll to it.
+    await expect
+      .poll(
+        () =>
+          cards
+            .first()
+            .evaluate(
+              (card) =>
+                card.getBoundingClientRect().left -
+                card.closest(".ticker")!.getBoundingClientRect().left,
+            ),
+        { intervals: [100] },
+      )
+      .toBeLessThan(-30)
+    // From a keyboard focus, focus moved by script shows its ring too.
+    await page.keyboard.press("Tab")
+    for (let i = 0; i < (await cards.count()); i++) {
+      await cards.nth(i).focus()
+      await page.waitForTimeout(100)
+      expect(await ringRoom(page), `recent pull ${i}`).toEqual(wholeRing)
+    }
+    const chips = page.locator(".coin-filters .chip")
+    for (let i = 0; i < (await chips.count()); i++) {
+      await chips.nth(i).focus()
+      expect(await ringRoom(page), `chip ${i}`).toEqual(wholeRing)
+    }
+  })
+
+test("a long balance wraps inside Add SOL on a phone", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const overflow = await page.evaluate(() => {
+      const dialog = document.createElement("dialog")
+      dialog.className = "sheet framed-sheet"
+      dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
+        <div class="sheet-body"><p class="deposit-balance"><b>1,234.123456789 SOL</b></p></div>`
+      document.body.append(dialog)
+      dialog.showModal()
+      const body = dialog.querySelector(".sheet-body")!
+      const result = body.scrollWidth - body.clientWidth
+      dialog.remove()
+      return result
+    })
+    expect(overflow, `at ${width}px`).toBe(0)
+  }
+})
+
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`the price change keeps its sign, amount and period apart (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/?coin=79&lang=${lang}`)
+    const change = page.getByRole("figure").locator(".price-change")
+    await expect(change).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const gaps = await change.evaluate((node) => {
+      const box = (target: Node) => {
+        const range = document.createRange()
+        range.selectNodeContents(target)
+        return range.getBoundingClientRect()
+      }
+      const [sign] = node.querySelectorAll("[aria-hidden]")
+      const amount = box(node.lastChild!)
+      const period = box(node.parentElement!.lastChild!)
+      const ranges = node.closest("figcaption")!.querySelector(".chart-ranges")!
+      const buttons = ranges.getBoundingClientRect()
+      return {
+        sign: sign && amount.left - sign.getBoundingClientRect().right,
+        period: period.left - amount.right,
+        // Below the price on a second line, the period has the row to itself.
+        buttons: period.bottom <= buttons.top ? 8 : buttons.left - period.right,
+      }
+    })
+    expect(gaps.sign, "between the sign and the amount").toBeCloseTo(4, 0)
+    expect(gaps.period, "between the amount and the period").toBeCloseTo(8, 0)
+    expect(gaps.buttons, "between the period and the range buttons").toBeGreaterThanOrEqual(8)
+  })

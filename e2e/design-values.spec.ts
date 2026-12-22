@@ -100,3 +100,40 @@ test("buttons, focus and cards compute to the DESIGN.md values", async ({ page }
   await expect(card).toBeVisible()
   expect(await card.evaluate((node) => getComputedStyle(node).paddingTop)).toBe("24px")
 })
+
+test("a sheet takes the lp modal values", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, expected] of [
+    [1440, { width: 600, radius: "16px", border: "1px" }],
+    [390, { width: 390, radius: "16px 16px 0px 0px", border: "0px" }],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    const sheet = await page.evaluate(() => {
+      const dialog = document.createElement("dialog")
+      dialog.className = "sheet"
+      dialog.textContent = "Probe"
+      document.body.append(dialog)
+      dialog.showModal()
+      const style = getComputedStyle(dialog)
+      const backdrop = getComputedStyle(dialog, "::backdrop")
+      const result = {
+        width: Math.round(dialog.getBoundingClientRect().width),
+        background: style.backgroundColor,
+        borderColor: style.borderTopColor,
+        border: style.borderLeftWidth,
+        radius: style.borderRadius,
+        blur: backdrop.backdropFilter,
+      }
+      dialog.close()
+      dialog.remove()
+      return result
+    })
+    expect(sheet).toEqual({
+      ...expected,
+      background: "rgb(246, 244, 238)",
+      borderColor: "rgb(227, 223, 212)",
+      blur: "blur(4px)",
+    })
+  }
+})

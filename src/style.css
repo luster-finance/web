@@ -25,7 +25,7 @@
   /* lp DESIGN.md typography: headline-md, headline-sm, body-md, label-md, data-md. */
   --headline-md: 400 40px/1.1 var(--serif); --headline-sm: 400 28px/1.2 var(--serif);
   --label-md: 500 12px/1 var(--mono); --data-md: 400 14px/1.4 var(--mono);
-  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 20px; --r-full: 9999px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-full: 9999px;
   --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 64px;
   --shadow: 0 12px 32px rgba(22, 20, 15, .08);
   --ease: cubic-bezier(.4, 0, .2, 1); --quick: cubic-bezier(.2, 0, 0, 1);
@@ -273,8 +273,8 @@ button.pull:hover { border-color: var(--primary) }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
-dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --sheet-hidden-opacity: 0; width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transform: var(--sheet-rest-transform, none); transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
-dialog.sheet::backdrop { background: rgb(22 20 15 / .45); transition: opacity 300ms var(--ease-out) }
+dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --sheet-hidden-opacity: 0; width: min(600px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--neutral); color: var(--on-surface); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transform: var(--sheet-rest-transform, none); transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
+dialog.sheet::backdrop { background: rgb(22 20 15 / .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity 300ms var(--ease-out) }
 dialog.sheet[data-closing] { opacity: var(--sheet-hidden-opacity); transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
 dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms; pointer-events: auto }
 dialog.sheet[data-dragging]:not([data-closing]) { transition: none }
@@ -297,7 +297,9 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 .sheet-handle { display: none }
 .framed-sheet .sheet-close { position: static; grid-column: 2; grid-row: 1; margin: 0; width: 40px; height: 40px }
 .framed-sheet > .sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain }
-.sheet-actions { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; border-top: 1px solid var(--outline); background: var(--surface) }
+.sheet-actions { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; border-top: 1px solid var(--outline); background: var(--neutral) }
+/* The sheet is neutral (lp modal), so the panels inside it step up to surface. */
+dialog.sheet :is(.sheet-close, .quote, .tile, .result, .notice, .coin-activity-icon) { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
 .framed-sheet:has(.result-card) .sheet-heading h2 { grid-column: 1 / -1; grid-row: 1; margin-inline: 44px; text-align: center }
@@ -421,7 +423,6 @@ dd { overflow-wrap: anywhere }
   .coin-activity-skeleton .sk:nth-child(2) { justify-self: end }
   .coin-activity-skeleton .sk:nth-child(4) { display: none }
 }
-dialog.sheet:has(.result-card) { background: var(--neutral) }
 .result-card { display: grid; gap: 14px; justify-items: center; text-align: center }
 .result-card .proof { text-align: start }
 .result-card .proof summary { margin-inline:auto;display:flex;align-items:center;gap:6px;list-style:none }
@@ -556,7 +557,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
-  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 300ms; --sheet-hidden-opacity: 1; width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 300ms; --sheet-hidden-opacity: 1; width: 100%; max-width: 100%; margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; max-height: 92svh }
   dialog.sheet[data-closing]::backdrop { transition: opacity 300ms var(--ease-drawer) }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
@@ -798,7 +799,7 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 #market-sort-filter[aria-expanded=true] {border-color:var(--primary)}
 #market-sort-filter svg {stroke:currentColor;stroke-width:1.6;fill:none;flex:none}
 [data-sort-filter-count]:not([hidden]) {display:grid;place-items:center;min-width:20px;min-height:20px;padding-inline:4px;border-radius:var(--r-full);background:var(--primary);color:var(--surface);font-size:11px}
-dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);--sheet-hidden-opacity:0;position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline);border-radius:var(--r-xl)}
+dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);--sheet-hidden-opacity:0;position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline);border-radius:var(--r-lg)}
 dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .sort-filter-heading {position:relative;padding:16px 58px 12px 16px}
 .sort-filter-heading .sheet-close {position:absolute;top:8px;right:8px;margin:0;width:40px;height:40px}
@@ -816,7 +817,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @media (max-width:639px) {
   #market-sort-filter {min-width:44px;justify-content:center}
   .sort-filter-trigger-label {display:none}
-  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:300ms;--sheet-ease:var(--ease-drawer);--sheet-hidden-opacity:1;--sheet-rest-transform:translateY(0);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom}
+  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:300ms;--sheet-ease:var(--ease-drawer);--sheet-hidden-opacity:1;--sheet-rest-transform:translateY(0);inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-lg) var(--r-lg) 0 0;transform-origin:bottom}
   .sort-filter-heading {padding-top:28px;touch-action:none}
   .sort-filter-heading .sheet-close {top:18px}
   .sort-filter-handle {display:block;position:absolute;top:8px;left:calc(50% - 18px);width:36px;height:4px;border-radius:var(--r-full);background:var(--outline)}

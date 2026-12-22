@@ -49,9 +49,6 @@ const LEGACY_RAW_COLOURS: Record<string, number> = {
   "rgba(22, 20, 15, .1)": 1,
   "rgb(22 20 15 / .45)": 1,
 }
-// Removed from DESIGN.md but still on the sheets until the second item 269 change lands after LUS-143.
-const PENDING_ROUNDED = new Set(["xl"])
-
 describe("src/style.css holds the DESIGN.md tokens", () => {
   test("every DESIGN.md colour has the same value in :root", () => {
     for (const [name, value] of section("colors")) {
@@ -67,13 +64,13 @@ describe("src/style.css holds the DESIGN.md tokens", () => {
     const rounded = section("rounded")
     for (const [name, value] of variables) {
       const step = name.match(/^--r-(\w+)$/)?.[1]
-      if (!step || PENDING_ROUNDED.has(step)) continue
+      if (!step) continue
       expect([step, value]).toEqual([step, rounded.get(step) ?? "not in DESIGN.md"])
     }
   })
 
   test("retired token names are gone", () => {
-    expect(css.match(/--highlight\b/g)).toBeNull()
+    expect(css.match(/--highlight\b|--r-xl\b/g)).toBeNull()
   })
 
   test("no new raw colours outside :root", () => {

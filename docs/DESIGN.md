@@ -160,7 +160,7 @@ components:
 
 ブランド共通の正本は [lp の DESIGN.md](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md) で、色・書体・形・言葉のルールはそちらが上位になる。ブランドの考え方と言葉のルールは lp の [Overview](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#overview)、ロゴは [Logo](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#logo)、画像は [Imagery](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#imagery) に従う。このファイルには `testnet.luster.finance` のアプリ画面で使う値と使い方だけを書く。
 
-[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。ヘッダー（固定・透明から `neutral` 60% への切り替え）とシートの面・枠・角丸・幅・背後のぼかしは、まだ `src/style.css` が lp の値に揃っていない。
+[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。ヘッダー（固定・透明から `neutral` 60% への切り替え）は、まだ `src/style.css` が lp の値に揃っていない。
 
 ## Overview
 
@@ -249,7 +249,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 - **Focus**：ボタン、リンク、選択肢は `tertiary` の 2px の枠を要素から 5px 離して出す。
 - **Chips**：一覧の絞り込みとグラフの期間を選ぶのに使う。文字は `label-md`（等幅・大文字）で `secondary` の色にし、選択中は墨色の塗り（`chip-selected`）にする。
 - **Cards**：Market の賞品と Profile のコインは同じカード（`card`）で出す。NFT ごとに写真・表示名・tier・値を載せる。もう無い賞品は写真をグレーにして薄くする。
-- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
+- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。例外はコインの詳細のシートの幅だけで、写真と情報を 2 列に並べるため最大 960px にする（面・枠・角丸・背後のぼかしはほかのシートと同じ）。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
 - **Rows**：一覧の 1 行（`token-row`）は左にコインのサムネイル（40px の正円）を置く。`height` は最小の高さ、`padding` は左右の余白で、長いラベルは折り返し、行を伸ばして収める。
 - **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。記号は読み上げず、上昇・下落と読ませる。
 - **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。

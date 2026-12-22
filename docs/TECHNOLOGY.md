@@ -40,6 +40,16 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 
 `bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）、ビルド済み CSS で select がピル型と独自の矢印になること（`e2e/controls.spec.ts`）を確認する。単体テストの `tests/style.test.ts` は `src/style.css` の select・text 系 input の角丸と `appearance` を検査する。Devnet に実取引を送るテスト（`inventory-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。マーケットとライブフィードの Chromium テスト（`market.localnet`）はローカル validator と実インデクサーに対して実行し、Devnet には接続しない。CI では実行しない。起動方法は [README](../README.md#live-data-and-marketplace-lus-44-lus-49) にある。
 
+### 2つのコミットの比較
+
+[Compare](../.github/workflows/compare.yml) は、基準と候補のコミットを同じ runner でビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数を job summary に出す。Actions の Compare から **Run workflow** で起動する。
+
+- SHA は、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。fork や削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
+- spec、Playwright の設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。
+- `build` は、公開ビルドの `public` か、`/design-review` を使う spec 向けの `design-review` を選ぶ。`design-review` は両方のコミットに `scripts/design-review/wrangler.pack.jsonc` が要る。`pr-preview` のビルド、localnet、Devnet の実取引には対応しない。
+- 試験の失敗は結果として表に出し、job は成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合は job を失敗にする。
+- 画像は1日で消える。保存に失敗しても summary の件数は残る。Linux の WebKit はフォントと描画が macOS と違うため、見た目の合否には使わない。
+
 ### 表示言語と参考為替レート
 
 Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨を選ぶまでは、表示言語が日本語なら JPY、それ以外なら USD を使う。通貨を手動で選んだときだけ cookie に保存し、その後は言語を変えても選んだ通貨を使う。

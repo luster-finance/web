@@ -79,8 +79,8 @@ export const availableSerials = (mask: bigint, size: number) =>
   Array.from({ length: size }, (_, i) => i + 1).filter((s) => (mask >> BigInt(s - 1)) & 1n)
 
 // Reads a `getTransaction` result (encoding "json") into the Core instructions it ran, outer and inner,
-// plus the program's instruction names from its logs.
-export function readTransaction(tx: ChainTransaction) {
+// plus the instruction names `program` logged. Other programs in the transaction can log the same names.
+export function readTransaction(tx: ChainTransaction, program: string) {
   const message = tx.transaction.message
   const keys = [
     ...message.accountKeys,
@@ -101,15 +101,21 @@ export function readTransaction(tx: ChainTransaction) {
     // TransferV1 accounts: asset, collection, payer, authority, new_owner. CreateV1/V2: asset, collection, authority, payer, owner.
     core.push({ kind, asset: accounts[0], owner: kind === "burn" ? null : (accounts[4] ?? null) })
   }
-  const names = (tx.meta?.logMessages ?? [])
-    .map((line) => /^Program log: Instruction: (\w+)/.exec(line)?.[1])
-    .filter(Boolean)
+  const names: string[] = []
+  const running: string[] = []
+  for (const line of tx.meta?.logMessages ?? []) {
+    const invoked = /^Program (\w+) invoke \[\d+\]$/.exec(line)?.[1]
+    const name = /^Program log: Instruction: (\w+)$/.exec(line)?.[1]
+    if (invoked) running.push(invoked)
+    else if (/^Program \w+ (?:success$|failed: )/.test(line)) running.pop()
+    else if (name && running.at(-1) === program) names.push(name)
+  }
   return { keys, core, names, ok: !tx.meta?.err, slot: tx.slot, blockTime: tx.blockTime ?? null }
 }
 
 export function eventKind({ names, core }: ReturnType<typeof readTransaction>) {
-  if (names.includes("Settle")) return "settle"
-  if (names.includes("Request")) return "request"
+  if (names.includes("Settle") || names.includes("SettleEcvrf")) return "settle"
+  if (names.includes("Request") || names.includes("RequestEcvrf")) return "request"
   if (names.includes("Seed")) return "seed"
   if (names.includes("Initialize")) return "initialize"
   if (core.some((c) => c.kind === "transfer")) return "transfer"

@@ -44,6 +44,9 @@ img { max-width: 100%; height: auto; display: block }
 h1, h2, h3, p { margin: 0 }
 h1 { font: var(--headline-md); letter-spacing: -.01em }
 h2 { font: var(--headline-sm) }
+/* The larger lp headings can now wrap on a phone; break them evenly and, in Japanese, between phrases. */
+h1, h2 { text-wrap: balance }
+h1:lang(ja), h2:lang(ja) { word-break: auto-phrase }
 h3 { font: 500 16px/1.3 var(--sans) }
 button { font: inherit; color: inherit }
 code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wrap: anywhere }
@@ -328,7 +331,8 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 .price-positive { color: var(--positive) }
 .price-negative { color: var(--negative) }
 .chart-ranges { display: flex; gap: 4px; flex: none }
-.chart-ranges .chip { min-width: 44px; height: 28px; white-space: nowrap }
+/* Range buttons keep 12px on each side so 全期間 still has room around it (preferences.spec.ts). */
+.chart-ranges .chip { min-width: 44px; height: 28px; padding: 0 12px; white-space: nowrap }
 .chart-body { display: grid; grid-template-columns: minmax(0, 1fr) 52px; min-height: 0 }
 .chart-plot { position: relative; min-width: 0; touch-action: pan-y; cursor: crosshair }
 .chart-plot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible }
@@ -509,6 +513,8 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 .wallet-id .ext { text-decoration: none; white-space: nowrap }
 .wallet-network { margin-inline-start: 6px; font: 400 13px/20px var(--sans); color: var(--secondary) }
 .wallet-actions { display: flex; gap: 8px; align-self: flex-end }
+/* Add SOL and Draw now trade primary and secondary when the balance arrives, so both keep one padding and neither moves. */
+.wallet-actions .btn { padding-inline: 22px }
 .copy-button:not(.btn) { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--secondary); cursor: pointer; transition: transform 160ms var(--quick) }
 .copy-button:not(.btn):hover { background: var(--neutral); color: var(--primary) }
 .copy-button:not(.btn):active { transform: scale(.96) }

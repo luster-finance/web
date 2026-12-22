@@ -6,7 +6,8 @@ import { expect, test, type Page } from "@playwright/test"
 const widths = [1440, 390, 360]
 const langs = ["en", "ja"]
 
-async function fits(page: Page, selector: string) {
+// A chip row scrolls sideways (.coin-filters has overflow: auto), so its chips only need to show their whole label.
+async function fits(page: Page, selector: string, { scrolls = false } = {}) {
   const boxes = await page.locator(selector).evaluateAll((nodes) =>
     nodes
       .filter((node) => (node as HTMLElement).offsetParent)
@@ -20,7 +21,8 @@ async function fits(page: Page, selector: string) {
   const viewport = page.viewportSize()!.width
   for (const box of boxes) {
     expect(box.overflow, `${box.text} fits its box`).toBeLessThanOrEqual(0)
-    expect(box.right, `${box.text} stays inside the viewport`).toBeLessThanOrEqual(viewport)
+    if (!scrolls)
+      expect(box.right, `${box.text} stays inside the viewport`).toBeLessThanOrEqual(viewport)
   }
 }
 
@@ -52,14 +54,13 @@ for (const lang of langs)
         "0.96px",
         ["8px", "8px"],
       ])
-      // The coin list scrolls sideways; each chip still shows its whole label.
-      await fits(page, ".coin-filters .chip")
+      await fits(page, ".coin-filters .chip", { scrolls: true })
 
       await page.goto(`/market?lang=${lang}`)
       await page.evaluate(() => document.fonts.ready)
       await fits(page, ".catalog-head h1")
       await fits(page, ".pack-link .btn")
-      await fits(page, ".coin-filters .chip")
+      await fits(page, ".coin-filters .chip", { scrolls: true })
       expect(
         await page.locator(".catalog-head h1").evaluate((h1) => getComputedStyle(h1).fontSize),
       ).toBe("40px")

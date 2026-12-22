@@ -1546,13 +1546,18 @@ async function checkGachaLoading(
     await cdp.send("DOM.enable")
     await cdp.send("CSS.enable")
     const { root } = await cdp.send("DOM.getDocument")
-    for (const selector of [".pull-text b", ".pull-text small", ".pull-value"]) {
+    // Names and times are set in Geist; the price is data, set in Geist Mono (lp DESIGN.md).
+    for (const [selector, familyName] of [
+      [".pull-text b", "Geist"],
+      [".pull-text small", "Geist"],
+      [".pull-value", "Geist Mono"],
+    ]) {
       const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector })
       expect(nodeIds).toHaveLength(3)
       for (const nodeId of nodeIds) {
         const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
         expect(fonts, selector).toContainEqual(
-          expect.objectContaining({ familyName: "Geist", isCustomFont: true }),
+          expect.objectContaining({ familyName, isCustomFont: true }),
         )
       }
     }

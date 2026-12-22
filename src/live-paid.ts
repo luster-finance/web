@@ -358,7 +358,12 @@ export function mountLivePaid(
           "div",
           {},
           h("dt", {}, "1 " + d.token.symbol),
-          h("dd", {}, yen(d.priceJpy), h("small", {}, " market price")),
+          h(
+            "dd",
+            {},
+            h("span", { className: "data" }, yen(d.priceJpy)),
+            h("small", {}, " market price"),
+          ),
         ),
         h(
           "div",
@@ -367,7 +372,7 @@ export function mountLivePaid(
           h(
             "dd",
             {},
-            yen(d.onchainPriceJpy),
+            h("span", { className: "data" }, yen(d.onchainPriceJpy)),
             h("small", {}, ` ${(d.divergence * 100).toFixed(1)}% apart`),
           ),
         ),

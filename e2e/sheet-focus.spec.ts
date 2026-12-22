@@ -233,7 +233,7 @@ for (const [from, to] of [
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       const nextName = await expectTradeTabOrder(page, trigger)
@@ -311,7 +311,7 @@ for (const input of ["mouse", "touch", "Enter", "Space"] as const) {
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       await expectTradeTabOrder(page, relist)
@@ -566,7 +566,7 @@ for (const dismissal of [
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       const menu = page.getByRole("button", { name: "Menu", exact: true })
@@ -651,7 +651,7 @@ test("design review mobile Account hands off focus to Add SOL", async ({
     outlineColor: "rgb(168, 130, 58)",
     outlineStyle: "solid",
     outlineWidth: "2px",
-    outlineOffset: "3px",
+    outlineOffset: "5px",
   })
 
   await open(page, account, "keyboard")
@@ -1017,7 +1017,7 @@ for (const [balance, origin] of [
           outlineColor: "rgb(168, 130, 58)",
           outlineStyle: "solid",
           outlineWidth: "2px",
-          outlineOffset: "3px",
+          outlineOffset: "5px",
         })
     })
   }

@@ -176,6 +176,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     dialog.innerHTML = `<div class="account-menu"></div>
       <div class="quote"><div class="verdict"></div></div>
       <div class="chart-ref"><em>Gacha value</em></div>
+      <p class="notice">Plain</p><p class="notice error">Failed</p>
       <p class="deposit-balance"><b>0 SOL</b></p>`
     document.body.append(dialog)
     dialog.showModal()
@@ -186,6 +187,8 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
       quote: background(".quote"),
       verdict: background(".verdict"),
       chartLabel: background(".chart-ref em"),
+      notice: background(".notice:not(.error)"),
+      error: background(".notice.error"),
       balanceWeight: getComputedStyle(dialog.querySelector(".deposit-balance b")!).fontWeight,
       topBorder: getComputedStyle(dialog).borderTopWidth,
     }
@@ -197,6 +200,8 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     quote: "rgb(255, 255, 255)",
     verdict: "rgb(246, 244, 238)",
     chartLabel: "rgb(246, 244, 238)",
+    notice: "rgb(255, 255, 255)",
+    error: "rgb(251, 243, 240)",
     balanceWeight: "400",
     topBorder: "0px",
   })

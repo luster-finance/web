@@ -1,0 +1,147 @@
+name: verify Playwright 1.66.1
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: ${{ matrix.version }} (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - version: 1.66.1
+            name: routes
+            server: public
+            tests: |
+              bun run test:e2e
+              bunx playwright test page-module.spec.ts --project=mobile-webkit
+              bunx playwright test sort-filter.spec.ts
+              bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
+          - version: 1.66.1
+            name: navigation, desktop
+            server: public
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="desktop-*"
+          - version: 1.66.1
+            name: navigation, mobile
+            server: public
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
+          - version: 1.66.1
+            name: opening, chromium
+            server: design-review
+            tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-chromium"
+          - version: 1.66.1
+            name: opening, webkit
+            server: design-review
+            tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-webkit"
+          - version: 1.66.1
+            name: auth header
+            server: design-review
+            tests: bunx playwright test auth-header.spec.ts
+          - version: 1.66.1
+            name: sheets and profile
+            server: design-review
+            tests: |
+              bunx playwright test profile-wallet.spec.ts
+              bunx playwright test sheet-focus.spec.ts --grep "design review"
+          - version: 1.65.2
+            name: routes
+            server: public
+            tests: |
+              bun run test:e2e
+              bunx playwright test page-module.spec.ts --project=mobile-webkit
+              bunx playwright test sort-filter.spec.ts
+              bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
+          - version: 1.65.2
+            name: navigation, desktop
+            server: public
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="desktop-*"
+          - version: 1.65.2
+            name: navigation, mobile
+            server: public
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
+          - version: 1.65.2
+            name: opening, chromium
+            server: design-review
+            tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-chromium"
+          - version: 1.65.2
+            name: opening, webkit
+            server: design-review
+            tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-webkit"
+          - version: 1.65.2
+            name: auth header
+            server: design-review
+            tests: bunx playwright test auth-header.spec.ts
+          - version: 1.65.2
+            name: sheets and profile
+            server: design-review
+            tests: |
+              bunx playwright test profile-wallet.spec.ts
+              bunx playwright test sheet-focus.spec.ts --grep "design review"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      # The release, with only package.json and bun.lock changed for 1.66.1.
+      - name: Take the release and the version
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          cp verify/next/package.json verify/next/bun.lock "$RUNNER_TEMP"
+          git fetch -q --depth 1 origin d114636b358907f539a09e007647038f4c86fd5e
+          git checkout -q --detach FETCH_HEAD
+          git clean -fdq
+          if [ "$VERSION" = 1.66.1 ]; then cp "$RUNNER_TEMP/package.json" "$RUNNER_TEMP/bun.lock" .; fi
+          git rev-parse HEAD
+          git status --short
+      - uses: ./.github/actions/setup
+      - name: Check the version
+        run: test "$(bunx playwright --version)" = "Version ${{ matrix.version }}"
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the Worker
+        env:
+          SERVER: ${{ matrix.server }}
+        run: |
+          case "$SERVER" in
+            public)
+              port=5179 ready=/api/pay/config
+              bun run build
+              ;;
+            design-review)
+              port=5180 ready=/design-review
+              CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
+              echo "DESIGN_REVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+              echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::Unknown server: $SERVER"
+              exit 1
+              ;;
+          esac
+          echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do
+            curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The $SERVER Worker did not start on port $port"
+          exit 1
+      - name: Run the tests
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          failed=0
+          while IFS= read -r command; do
+            if [ -n "$command" ]; then
+              echo "+ $command"
+              bash -c "$command" < /dev/null || failed=1
+            fi
+          done <<< "$TESTS"
+          exit "$failed"
+      - name: Show the server log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/server.log"

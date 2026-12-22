@@ -524,6 +524,18 @@ const messages = {
   "Wallet to use": ["使用するウォレット", "选择钱包", "사용할 지갑"],
   "( opens in a new tab )": ["（新規タブ）", "（新标签页）", "(새 탭)"],
   "(opens in a new tab)": ["（新しいタブで開く）", "（在新标签页中打开）", "(새 탭에서 열기)"],
+  Terms: ["利用規約", "使用条款", "이용약관"],
+  Privacy: ["プライバシー", "隐私政策", "개인정보 처리방침"],
+  "https://luster.finance/terms": [
+    "https://luster.finance/ja/terms",
+    "https://luster.finance/terms",
+    "https://luster.finance/terms",
+  ],
+  "https://luster.finance/privacy": [
+    "https://luster.finance/ja/privacy",
+    "https://luster.finance/privacy",
+    "https://luster.finance/privacy",
+  ],
   Market: ["マーケット", "市场", "마켓"],
   Profile: ["マイページ", "个人主页", "프로필"],
   Language: ["言語", "语言", "언어"],

@@ -658,6 +658,37 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     expect(errors).toEqual([])
   })
 
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`a coin's body link lands at the top of Market from any scroll position (${reducedMotion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion })
+    await open(page, "/market?lang=en")
+    // The router leaves the page where it is while the new page's top is in view. 1 px and 65 px are how far WebKit
+    // moves a coin by itself on a wide window and on a phone; the last one is the end of the page.
+    for (const offset of [1, 65, Infinity]) {
+      await page.locator(".market-catalog .prize").first().click()
+      await expect(page.locator("#coin-page")).toBeVisible()
+      await page.waitForTimeout(400)
+      const left = await page.evaluate((y) => {
+        scrollTo(0, Math.min(y, document.documentElement.scrollHeight))
+        return Math.round(scrollY)
+      }, offset)
+      if (Number.isFinite(offset)) expect(left).toBe(offset)
+      else expect(left).toBeGreaterThan(65)
+      // Pressed in the page: Playwright's own click would first scroll the link back into view.
+      const link = await record(page, () =>
+        page.locator("#content .back-link").evaluate((node: HTMLElement) => node.click()),
+      )
+      await expect(page).toHaveURL("/market?lang=en")
+      expectMarketReturn(link, 0)
+      // The coin never jumps to its own top before Market replaces it.
+      for (const frame of link.frames)
+        if (frame.heads[0] !== h1["/market"])
+          expect(Math.round(frame.scrollY), `coin scroll at ${frame.t} ms`).toBe(left)
+    }
+  })
+
 test("a full document load from a coin to Market cross-fades only for a menu press", async ({
   page,
 }) => {
@@ -702,8 +733,13 @@ test("a full document load from a coin to Market cross-fades only for a menu pre
   await page.goBack()
   expect(await arrival()).toBe("still")
   await openCoin()
-  await load("#content .back-link")
+  await page.locator("#content .back-link").evaluate((link: HTMLAnchorElement) => {
+    scrollTo(0, 65)
+    link.target = "_self"
+    link.click()
+  })
   expect(await arrival()).toBe("still")
+  expect(await page.evaluate(() => scrollY)).toBe(0)
   await openCoin()
   await load('#main-navigation a[data-locale-path="/market"]')
   expect(await arrival()).toBe(
@@ -875,6 +911,8 @@ for (const native of [false, true])
     })
     const arrived = forward.frames.map(({ heads }) => heads[0] === h1["/"]).lastIndexOf(true) + 1
     expect(forward.frames.length - arrived).toBeGreaterThan(0)
+    // The phone's Back slide is the only one: Forward cuts it and starts none of its own.
+    expect(forward.transitions, "slides during Forward").toBe(narrow(page) ? 1 : 0)
     expectStill(forward.frames.slice(arrived))
 
     // A later body link returns to the top of Market at full strength.

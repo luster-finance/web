@@ -1,0 +1,8 @@
+
+export async function record(page: Page, act: () => Promise<unknown>, settle = 600) {
+  const result = await recordFrames(page, act, settle)
+  Object.assign(globalThis, {
+    lastFrames: result.frames.map(({ t, heads, opacity, fadeTime, filter, transform }) => [t, heads, opacity, fadeTime, filter, transform]),
+  })
+  return result
+}

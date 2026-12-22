@@ -1,0 +1,89 @@
+name: verify two WebKit failures
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    env:
+      SPEC: ${{ matrix.spec }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {
+              name: "opening 218",
+              spec: opening,
+              server: design-review,
+              project: mobile-webkit,
+              title: "Escape during the coin handoff keeps the same result open",
+            }
+          - {
+              name: "route-motion 427",
+              spec: route-motion,
+              server: public,
+              project: desktop-webkit,
+              title: "a press during a fade shows its page at full strength at once",
+            }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start both sides
+        env:
+          SERVER: ${{ matrix.server }}
+        run: |
+          git fetch -q origin b3c0618debdaafc944e8b602d3d5371e453ab976 716bfea
+          serve() {
+            git worktree add -q "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            if [ "$SERVER" = design-review ]; then
+              CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            else
+              bun run build > build.log
+            fi
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/$4" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/$4" > /dev/null
+            sed -i 's#from "@playwright/test"#from "./diag"#' "e2e/$SPEC.spec.ts"
+            cp "$GITHUB_WORKSPACE/verify/diag.txt" e2e/diag.ts
+            sed -i 's/^export async function record(/async function recordFrames(/' e2e/motion-recorder.ts
+            cat "$GITHUB_WORKSPACE/verify/record.txt" >> e2e/motion-recorder.ts
+            cd "$GITHUB_WORKSPACE"
+          }
+          ready=api/pay/config
+          [ "$SERVER" = design-review ] && ready=design-review
+          serve release 716bfea 5181 "$ready"
+          serve head b3c0618debdaafc944e8b602d3d5371e453ab976 5182 "$ready"
+      - name: The same test on the release and on the PR, in turn
+        env:
+          PROJECT: ${{ matrix.project }}
+          TITLE: ${{ matrix.title }}
+          SERVER: ${{ matrix.server }}
+          PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+        run: |
+          nproc
+          run() {
+            cd "$RUNNER_TEMP/$1"
+            export BASE_URL="http://127.0.0.1:$2"
+            [ "$SERVER" = design-review ] && export DESIGN_REVIEW_URL="$BASE_URL"
+            bunx playwright test "$SPEC.spec.ts" --project="$PROJECT" --repeat-each=5 --reporter=list -g "$TITLE" | sed "s/^/$load $1 | /" || true
+          }
+          for load in none busy; do
+            pids=
+            if [ "$load" = busy ]; then for _ in $(seq $(nproc)); do (while :; do :; done) & pids="$pids $!"; done; fi
+            until=$(( $(date +%s) + 14 * 60 ))
+            while [ "$(date +%s)" -lt "$until" ]; do
+              run release 5181
+              run head 5182
+            done
+            if [ -n "$pids" ]; then kill $pids; fi
+          done

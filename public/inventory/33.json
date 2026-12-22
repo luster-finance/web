@@ -1,0 +1,55 @@
+{
+  "name": "Valcarra Twin Pillars",
+  "symbol": "LDEMO",
+  "description": "Valcarra Twin Pillars is a fictional silver eight reales in the Colonial Spanish style, credited to the imaginary Valcarra mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/pillars.webp",
+  "external_url": "https://testnet.luster.finance/coins/33",
+  "attributes": [
+    {
+      "trait_type": "Edition",
+      "value": "Luster Coin Pack"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Twin Pillars"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Valcarra Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Colonial Spanish style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "18th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Eight reales"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Silver"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Twin pillars over two hemispheres"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/pillars.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

@@ -121,12 +121,7 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
   return "none"
 }
 
-/** Whether a coin's body link leads to Market. The router keeps the scroll position while the new page's top is in
- * view, so a coin scrolled a little would leave Market scrolled too. */
-export const landsOnMarketTop = (from: URL, to: URL, travel: Travel) =>
-  travel.kind === "push" && isCoin(from) && to.pathname === "/market"
-
-let planned: { path: string; motion: RouteMotion; top: boolean } | null = null
+let planned: { path: string; motion: RouteMotion } | null = null
 
 export const currentScreen = (): Screen => ({
   narrow: matchMedia("(max-width: 639px)").matches,
@@ -207,9 +202,9 @@ export function stopRouteMotion() {
  * that action's page (a Back whose snapshot cannot be restored is planned twice). */
 export const cutShort = () => interrupted
 
-/** Records the motion for the page the router is about to commit at `path`, and whether it starts at its top. */
-export function planRouteMotion(path: string, motion: RouteMotion, top: boolean) {
-  planned = { path, motion, top }
+/** Records the motion for the page the router is about to commit at `path`. */
+export function planRouteMotion(path: string, motion: RouteMotion) {
+  planned = { path, motion }
 }
 
 /** Called in the layout effect of a page the router committed at `path`. */
@@ -217,7 +212,5 @@ export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
   if (plan?.path !== path) return
-  // In the commit itself, so neither the coin nor Market is painted at the other's position.
-  if (plan.top) scrollTo(0, 0)
   if (content && plan.motion !== "none") fade(content, plan.motion)
 }

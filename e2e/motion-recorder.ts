@@ -34,6 +34,9 @@ export type Frame = {
   firstCard: Card | null
   openedCard: Card | null
   photo: number | null
+  // A coin's link back to Market against the header's measured bottom, and whether a press reaches it from its top edge
+  // to its bottom edge. A View Transition's snapshots take every press, so `pressable` is null while they show.
+  backLink: { top: number; headerBottom: number; pressable: boolean | null } | null
   // The body's own CSS animation as computed: name, duration and timing function.
   animation: string
   // How far the body's running fade is, in ms, or null when none runs.
@@ -178,6 +181,20 @@ export function installRecorder() {
       inView: uncovered ? Math.round(((bottom - top) / height) * 1000) / 1000 : 0,
     }
   }
+  const backLinkState = (): Frame["backLink"] => {
+    const link = document.querySelector("#content .back-link")
+    if (!link) return null
+    const { x, y, width, height } = link.getBoundingClientRect()
+    return {
+      top: y,
+      headerBottom: document.querySelector(".site-header")!.getBoundingClientRect().bottom,
+      pressable: motion.busy
+        ? null
+        : [y + 1, y + height / 2, y + height - 1].every(
+            (at) => document.elementFromPoint(x + width / 2, at)?.closest(".back-link") === link,
+          ),
+    }
+  }
   const frame = () => {
     requestAnimationFrame(frame)
     if (at === null) return
@@ -249,6 +266,7 @@ export function installRecorder() {
       scrollY,
       ...motion.cards(),
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
+      backLink: backLinkState(),
       fadeTime,
       filter,
       animation:
@@ -267,6 +285,18 @@ export async function record(page: Page, act: () => Promise<unknown>, settle = 6
   await page.waitForTimeout(settle)
   await page.waitForFunction(() => !(window as unknown as Recorder).motion.busy)
   await page.waitForTimeout(100)
+  // WebKit can go a second without painting, so the wait above can end on a fade's first frame. Record until no fade
+  // runs, to show where the page came to rest. The recorder's own callback comes first in each frame.
+  await page.evaluate(async () => {
+    const until = performance.now() + 5_000
+    const fading = () =>
+      document
+        .getElementById("content")!
+        .getAnimations()
+        .some(({ playState }) => playState === "running")
+    do await new Promise(requestAnimationFrame)
+    while (fading() && performance.now() < until)
+  })
   return page.evaluate(() => {
     const { motion } = window as unknown as Recorder
     return {

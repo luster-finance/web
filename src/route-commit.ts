@@ -5,7 +5,6 @@ import {
   planRouteMotion,
   stopRouteMotion,
   cutShort,
-  landsOnMarketTop,
   type Travel,
 } from "./route-motion"
 import { asPagePath } from "./routes"
@@ -38,5 +37,5 @@ export function siteRouteTransition(source: string, destination: string, travers
   const quiet = cutShort()
   const motion =
     quiet || travel.kind === "menu" ? "none" : chooseRouteMotion(from, to, travel, currentScreen())
-  planRouteMotion(path ?? to.pathname, motion, landsOnMarketTop(from, to, travel))
+  planRouteMotion(path ?? to.pathname, motion)
 }

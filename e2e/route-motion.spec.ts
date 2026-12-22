@@ -250,8 +250,10 @@ function finalFrames(frames: Frame[], head: string) {
 async function expectMotionAgain(page: Page) {
   await page.waitForTimeout(300)
   const card = page.locator(".market-catalog .prize").first()
-  const opened = await record(page, () => card.click())
-  await expect(page.locator("#coin-page")).toBeVisible()
+  const opened = await record(page, async () => {
+    await card.click()
+    await expect(page.locator("#coin-page")).toBeVisible()
+  })
   expectFade(opened, opened.frames.at(-1)!.heads[0]!, false, narrow(page))
 }
 
@@ -617,6 +619,104 @@ for (const from of ["/", "/market"] as const)
   })
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
+  for (const from of ["/", "/market"] as const)
+    test(`a coin opened from any depth of ${from === "/" ? "Gacha" : "Market"} starts at its top (${reducedMotion})`, async ({
+      page,
+    }, testInfo) => {
+      await page.emulateMedia({ reducedMotion })
+      await open(page, from + "?lang=en")
+      // The list's own top, a position the coin's page is long enough to keep, and a card far down.
+      for (const depth of ["deep", "slightly scrolled", "top"] as const) {
+        const card = page.locator(`${lists[from]} .prize:not(.gone)`).nth(depth === "deep" ? 20 : 0)
+        await card.evaluate((link, depth) => {
+          if (depth === "deep") link.scrollIntoView({ block: "center" })
+          else scrollTo(0, depth === "top" ? 0 : 40)
+        }, depth)
+        const left = await page.evaluate(() => Math.round(scrollY))
+        if (depth === "deep") expect(left).toBeGreaterThan(1000)
+        else expect(left).toBe(depth === "top" ? 0 : 40)
+        // Pressed in the page near the top: Playwright's own click could first scroll the card into view.
+        const opened = await record(page, () =>
+          depth === "deep" ? card.click() : card.evaluate((link: HTMLElement) => link.click()),
+        )
+        await expect(page.locator("#coin-page")).toBeVisible()
+        const shown = opened.frames.filter(({ backLink }) => backLink)
+        await testInfo.attach(`coin opened from ${depth}, scrolled ${left}`, {
+          contentType: "application/json",
+          body: JSON.stringify(shown.map(({ t, scrollY, backLink }) => ({ t, scrollY, backLink }))),
+        })
+        expect(shown.length).toBeGreaterThan(0)
+        // Soft, so each depth reports its own frames even when an earlier one is off.
+        const off = shown
+          .filter(
+            ({ scrollY, backLink }) =>
+              scrollY !== 0 ||
+              backLink!.top < backLink!.headerBottom ||
+              backLink!.pressable === false,
+          )
+          .map(({ t, scrollY, backLink }) => ({ t, scrollY, ...backLink }))
+        expect
+          .soft(off, `frames away from the coin's top, opened from ${depth} at ${left}`)
+          .toEqual([])
+        expect.soft(shown.at(-1)!.backLink!.pressable, `settled link, from ${depth}`).toBe(true)
+
+        await page.goBack({ waitUntil: "commit" })
+        await expect(page.locator(lists[from])).toBeVisible()
+        // Back restores the exact position; Gacha then settles 1 px further once its live values are in.
+        await expect
+          .poll(() => page.evaluate((y) => Math.abs(scrollY - y), left))
+          .toBeLessThanOrEqual(1)
+        await page.waitForTimeout(300)
+      }
+    })
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  for (const from of ["/", "/market"] as const)
+    test(`Forward to a coin opened from deep in ${from === "/" ? "Gacha" : "Market"} lands where it was left and stays (${reducedMotion})`, async ({
+      page,
+      isMobile,
+    }) => {
+      // At the project's 1000 px the unfinished page already reaches this far, and nothing could move it.
+      if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 })
+      await page.emulateMedia({ reducedMotion })
+      await open(page, from + "?lang=en")
+      const card = page.locator(`${lists[from]} .prize:not(.gone)`).nth(20)
+      await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
+      await card.click()
+      await expect(page.locator("#coin-page .chart-line")).toBeVisible()
+      // The coin's top, and near its end, which only the finished page is long enough to reach.
+      for (const place of ["top", "near the end"] as const) {
+        const left = await page.evaluate((place) => {
+          const end = document.documentElement.scrollHeight - innerHeight
+          scrollTo(0, place === "top" ? 0 : Math.floor(end - 5))
+          return scrollY
+        }, place)
+        if (place !== "top") expect(left).toBeGreaterThan(0)
+        await page.waitForTimeout(300)
+        await page.goBack({ waitUntil: "commit" })
+        await expect(page.locator(lists[from])).toBeVisible()
+        await page.waitForTimeout(300)
+        const { frames } = await record(page, () => page.goForward({ waitUntil: "commit" }))
+        await expect(page.locator("#coin-page .chart-line")).toBeVisible()
+        const shown = frames.filter(({ backLink }) => backLink)
+        expect(shown.length).toBeGreaterThan(0)
+        expect
+          .soft(
+            shown
+              .filter(({ scrollY }) => Math.abs(scrollY - left) > 1)
+              .map(({ t, scrollY }) => ({ t, scrollY })),
+            `frames away from ${left}, left at ${place}`,
+          )
+          .toEqual([])
+        if (place === "top") {
+          const { top, headerBottom, pressable } = shown.at(-1)!.backLink!
+          expect.soft(top).toBeGreaterThanOrEqual(headerBottom)
+          expect.soft(pressable).toBe(true)
+        }
+      }
+    })
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`from deep in Market, a coin's Back and body link show the cards in place (${reducedMotion})`, async ({
     page,
   }) => {
@@ -666,8 +766,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
   }) => {
     await page.emulateMedia({ reducedMotion })
     await open(page, "/market?lang=en")
-    // The router leaves the page where it is while the new page's top is in view. 1 px and 65 px are how far WebKit
-    // moves a coin by itself on a wide window and on a phone; the last one is the end of the page.
+    // At 1 px and 65 px Market's top is still in view, which alone must not count as having arrived there; the last one
+    // is the end of the page.
     for (const offset of [1, 65, Infinity]) {
       await page.locator(".market-catalog .prize").first().click()
       await expect(page.locator("#coin-page")).toBeVisible()
@@ -690,6 +790,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
           expect(Math.round(frame.scrollY), `coin scroll at ${frame.t} ms`).toBe(left)
     }
   })
+
+test("a link to the page on screen keeps its position", async ({ page, isMobile }) => {
+  await open(page, "/?lang=en")
+  // At 40 px the page's top is still in view, so a navigation to it would now move it to 0.
+  await page.evaluate(() => scrollTo(0, 40))
+  for (const act of [
+    () => page.locator(".site-header .brand").click(),
+    () => press(page, "/", isMobile),
+  ]) {
+    const { frames } = await record(page, act)
+    expect(new Set(frames.map((frame) => Math.round(frame.scrollY)))).toEqual(new Set([40]))
+  }
+})
 
 test("a full document load from a coin to Market shows it at once, without a cross-fade", async ({
   page,

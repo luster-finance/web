@@ -118,6 +118,13 @@ export function vinextRouteCommit(): Plugin {
       },
       handler(code, id) {
         if (id.endsWith("/shims/app-router-scroll.js")) {
+          // Vinext leaves the position alone while the new page's first element is inside the viewport, even behind
+          // the sticky header. A long list then leaves a shorter page scrolled as far as it goes. Always start at 0.
+          code = replaceOnce(
+            code,
+            "\tif (topOfElementInViewport(target, viewportHeight)) return;\n",
+            "",
+          )
           // The router has already positioned the page. A second scroll while focusing the
           // detail's back link can move WebKit a frame later, underneath the fixed header.
           return replaceOnce(

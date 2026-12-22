@@ -8,7 +8,7 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
-Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に通知する。Vinext の履歴復元と DOM の確定をそのまま使い、SP の Gacha と詳細の往復でページのスナップショットを撮影しない。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に通知する。Vinext の履歴復元と DOM の確定をそのまま使い、SP の Gacha と詳細の往復でページのスナップショットを撮影しない。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。リンクで開いた画面は、最初のコマからスクロール位置 0 で始める。Vinext は新しい画面の先頭がヘッダーの裏にあっても見えていると判定して位置を残すため、アダプターがその判定を外す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
 Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。ヘッダーとモバイルの下部タブは固定する。PCの一覧・詳細の文書内遷移は本文を120msでフェードさせる。SPではGachaから詳細を開くときと一覧・詳細を戻る・進むときは即時表示し、Marketから詳細を開くときは操作できる実際の本文を200msでフェードさせる。減速設定では即時表示する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
 

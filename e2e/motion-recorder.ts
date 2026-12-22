@@ -274,6 +274,18 @@ export async function record(page: Page, act: () => Promise<unknown>, settle = 6
   await page.waitForTimeout(settle)
   await page.waitForFunction(() => !(window as unknown as Recorder).motion.busy)
   await page.waitForTimeout(100)
+  // WebKit can go a second without painting, so the wait above can end on a fade's first frame. Record until no fade
+  // runs, to show where the page came to rest. The recorder's own callback comes first in each frame.
+  await page.evaluate(async () => {
+    const until = performance.now() + 5_000
+    const fading = () =>
+      document
+        .getElementById("content")!
+        .getAnimations()
+        .some(({ playState }) => playState === "running")
+    do await new Promise(requestAnimationFrame)
+    while (fading() && performance.now() < until)
+  })
   return page.evaluate(() => {
     const { motion } = window as unknown as Recorder
     return {

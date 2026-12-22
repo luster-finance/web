@@ -13,8 +13,10 @@ Each asset's on-chain `uri` points at a static JSON file served by this site:
 | Asset, serial 100  | `https://testnet.luster.finance/inventory/v3/100.json`                                  |
 | Images             | `https://testnet.luster.finance/inventory/v3/images/<design>.webp`                      |
 
-The on-chain asset `name` must equal the JSON `name`. Source of truth: `src/inventory/v3.ts`;
-`bun scripts/inventory-v3.ts` writes the files and refuses to change a published file (`FORCE=1` only before mint).
+The on-chain asset `name` must equal the JSON `name`. These files are frozen and have no generator: issued coins
+keep pointing at these URLs, and the inventory hash sealed on chain covers every asset JSON. Do not edit, move,
+redirect or delete them. `tests/inventory.test.ts` fails when any byte changes. The files for the next coins are in
+[inventory.md](inventory.md).
 
 ## Asset JSON
 

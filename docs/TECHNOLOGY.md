@@ -45,7 +45,7 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 [Compare](../.github/workflows/compare.yml) は、基準と候補のコミットを同じ runner でビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数を job summary に出す。Actions の Compare から **Run workflow** で起動する。
 
 - SHA は、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。fork や削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
-- spec、Playwright の設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。
+- spec、Playwright の設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。spec が `src/` から読む期待値も候補のものになる。`client-errors.spec.ts` は `src/i18n/switcher.tsx` の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
 - `build` は、公開ビルドの `public` か、`/design-review` を使う spec 向けの `design-review` を選ぶ。`design-review` は両方のコミットに `scripts/design-review/wrangler.pack.jsonc` が要る。`pr-preview` のビルド、localnet、Devnet の実取引には対応しない。
 - 試験の失敗は結果として表に出し、job は成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合は job を失敗にする。
 - 撮影したページの応答が200番台以外のときは、側、パス、HTTP ステータスを summary に出し、job は失敗にしない。存在しないパスは「Page not found」が 200 で返るため、この一覧には出ない。画像で確かめる。

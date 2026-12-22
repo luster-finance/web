@@ -1,0 +1,99 @@
+name: verify LUS-153
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { name: "correct product" }
+          - {
+              name: "fades while it leaves",
+              from: "--sheet-out: 300ms; --sheet-hidden-opacity: 1",
+              to: "--sheet-out: 300ms; --sheet-hidden-opacity: 0",
+            }
+          - {
+              name: "does not move",
+              from: "--sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer)",
+              to: "--sheet-offset: translateY(0px); --sheet-ease: var(--ease-drawer)",
+            }
+          - {
+              name: "stops, then jumps",
+              from: "--sheet-ease: var(--ease-drawer); --sheet-in: 400ms",
+              to: "--sheet-ease: linear(0, 0.5 15%, 0.5 60%, 1); --sheet-in: 400ms",
+            }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Break the exit in src/style.css
+        if: matrix.from
+        env:
+          FROM: ${{ matrix.from }}
+          TO: ${{ matrix.to }}
+        run: |
+          python3 - <<'PY'
+          import os
+          path = "src/style.css"
+          text = open(path).read()
+          assert text.count(os.environ["FROM"]) == 1
+          open(path, "w").write(text.replace(os.environ["FROM"], os.environ["TO"]))
+          PY
+      - name: Build and start the Worker
+        env:
+          SERVER: design-review
+        run: |
+          case "$SERVER" in
+            public)
+              port=5179 ready=/api/pay/config
+              bun run build
+              ;;
+            design-review)
+              port=5180 ready=/design-review
+              CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
+              echo "DESIGN_REVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+              echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::Unknown server: $SERVER"
+              exit 1
+              ;;
+          esac
+          echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do
+            curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The $SERVER Worker did not start on port $port"
+          exit 1
+      - name: The test before the fix
+        if: always()
+        run: |
+          cp verify/sheet-focus.before.txt e2e/sheet-focus.spec.ts
+          bunx playwright test sheet-focus.spec.ts --project=mobile-webkit --repeat-each=${{ matrix.from && 5 || 30 }} --reporter=list -g "mobile Account exits with no-preference motion" || true
+      - name: The test after the fix
+        if: always()
+        run: |
+          cp verify/sheet-focus.after.txt e2e/sheet-focus.spec.ts
+          bunx playwright test sheet-focus.spec.ts --project=mobile-webkit --project=mobile-chromium --repeat-each=${{ matrix.from && 5 || 30 }} --reporter=list -g "mobile Account exits with no-preference motion"
+      # Holds the main thread for 100 ms from 110 ms after the press, so 150-195 ms has no frame and the motion goes on.
+      - name: Drop frames, before and after the fix
+        if: always() && !matrix.from
+        run: |
+          for spec in before after; do
+            echo "##### $spec"
+            sed 's/^            const started = performance.now()$/&; setTimeout(() => { const end = performance.now() + 100; while (performance.now() < end); }, 110)/' "verify/sheet-focus.$spec.txt" > e2e/sheet-focus.spec.ts
+            grep -c "performance.now() + 100" e2e/sheet-focus.spec.ts
+            bunx playwright test sheet-focus.spec.ts --project=mobile-webkit --repeat-each=10 --reporter=list -g "mobile Account exits with no-preference motion" || true
+          done

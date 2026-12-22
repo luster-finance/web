@@ -1,4 +1,4 @@
-import { displayYen as yen, display, setText } from "../i18n/browser"
+import { displayYen as yen, display, setText, textNode } from "../i18n/browser"
 // The price chart of the coin detail: one step line (a price holds until the next sale), the gacha's declared
 // value as a dashed reference, range toggles and a crosshair that reads out the price under the pointer.
 import { message } from "../i18n/messages"
@@ -10,12 +10,10 @@ import {
   type PriceHistory,
   type RangeId,
 } from "../market/prices.ts"
-import { h } from "../ui.ts"
+import { h, priceTrend } from "../ui.ts"
 
 const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(display().locale, { month: "short", day: "numeric" })
-const signed = (change: number) =>
-  `${change > 0 ? "+" : change < 0 ? "−" : ""}${Math.abs(change * 100).toFixed(1)}%`
 
 /** A placeholder of the chart's exact size, shown until the history arrives. */
 export const chartSkeleton = () => h("div", { className: "chart sk", ariaHidden: "true" })
@@ -68,7 +66,11 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     const label = RANGES.find((r) => r.id === range)!.label
     const rest = () => {
       price.textContent = yen(stats.last)
-      setText(note, `${signed(stats.change)} ${range === "all" ? "all time" : "in " + label}`)
+      note.replaceChildren(
+        priceTrend(stats.change * 100),
+        " ",
+        textNode(range === "all" ? "all time" : `in ${label}`),
+      )
     }
     rest()
     const t0 = points[0].time,

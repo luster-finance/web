@@ -160,7 +160,7 @@ components:
 
 ブランド共通の正本は [lp の DESIGN.md](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md) で、色・書体・形・言葉のルールはそちらが上位になる。ブランドの考え方と言葉のルールは lp の [Overview](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#overview)、ロゴは [Logo](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#logo)、画像は [Imagery](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#imagery) に従う。このファイルには `testnet.luster.finance` のアプリ画面で使う値と使い方だけを書く。
 
-[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。web の画面は 12/21 のデモの後に lp の値へ揃える。それまでは `src/style.css` と値が違う所がある。
+[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。ヘッダー（固定・透明から `neutral` 60% への切り替え）とシートの面・枠・角丸・幅・背後のぼかしは、まだ `src/style.css` が lp の値に揃っていない。
 
 ## Overview
 
@@ -251,7 +251,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 - **Cards**：Market の賞品と Profile のコインは同じカード（`card`）で出す。NFT ごとに写真・表示名・tier・値を載せる。もう無い賞品は写真をグレーにして薄くする。
 - **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
 - **Rows**：一覧の 1 行（`token-row`）は左にコインのサムネイル（40px の正円）を置く。`height` は最小の高さ、`padding` は左右の余白で、長いラベルは折り返し、行を伸ばして収める。
-- **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。今の画面（コインの詳細シートの価格グラフ、Market の支払いシートの 24h）は `+` `−` の記号で、12/21 のデモの後に `▲` `▼` へ揃える。
+- **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。記号は読み上げず、上昇・下落と読ませる。
 - **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。
 - **Header**：Sign in は塗りの主要なボタン（`button-small` の高さ）にする。ページ上部では透明の背景にし、スクロール後は `neutral` を 60% の不透明度にした背景に `backdrop-filter: blur(16px) saturate(140%)` をかけ、下罫線を `outline` にする。今いるページのナビゲーションは `surface` の面と `outline` の枠で示す。
 - **Charts**：線は `primary` の 1 本、1.5px にし、下の塗りは付けないかごく薄くする。軸と罫線は `outline`、基準の価格は `tertiary` の破線で示し、値の目盛りは右に置く。

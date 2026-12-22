@@ -23,7 +23,7 @@ import {
 } from "./pay/api"
 import { decodeQuote, formatUnits } from "./pay/quote.ts"
 import type { ToastVisibility } from "./toast"
-import { h, ext, short } from "./ui"
+import { h, ext, priceTrend, short } from "./ui"
 import {
   supported,
   type SigningWallet,
@@ -371,12 +371,7 @@ export function mountLivePaid(
             h("small", {}, ` ${(d.divergence * 100).toFixed(1)}% apart`),
           ),
         ),
-        h(
-          "div",
-          {},
-          h("dt", {}, "24h"),
-          h("dd", {}, `${d.change24h >= 0 ? "+" : ""}${d.change24h.toFixed(1)}%`),
-        ),
+        h("div", {}, h("dt", {}, "24h"), h("dd", {}, priceTrend(d.change24h))),
       ),
       verdictBox,
       d.pools.length

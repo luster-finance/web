@@ -217,7 +217,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 
 ## Typography
 
-書体の役割と段階は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じにし、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は lp の値に合わせて詰める。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
+書体の役割と段階は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じにし、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`（コイン詳細のページは、767px 以下で名前が折り返して Draw now がタブの下に隠れないよう `headline-sm`）、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は lp の値に合わせて詰める。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
 
 - **差し替え**：書体が差し替わるときに文字を動かさない。英字の subset を先読みし、代替フォント（Georgia・Arial）の大きさと縦の寸法を web フォントに合わせる。文字の箱は行の高さを固定し、隣の要素の位置が文字の幅で変わらないようにする。
 - **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（Newsreader・Geist・Geist Mono）のままにする。

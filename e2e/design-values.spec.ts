@@ -386,3 +386,24 @@ for (const lang of ["en", "ja", "zh-CN", "ko"])
     expect(gaps.period, "between the amount and the period").toBeCloseTo(8, 0)
     expect(gaps.buttons, "between the period and the range buttons").toBeGreaterThanOrEqual(8)
   })
+
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`Draw now on a coin page stays above the tab bar on a short phone (${lang})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto(`/coins/51?lang=${lang}`)
+    await page.evaluate(() => document.fonts.ready)
+    const draw = page.locator("#coin-page a[data-free-draw]")
+    await expect(draw).toBeVisible()
+    expect(
+      await draw.evaluate((link) => {
+        const { left, top, width, height } = link.getBoundingClientRect()
+        const bar = document.querySelector("#main-navigation")!.getBoundingClientRect()
+        return {
+          pressable: link.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+          centreAboveBar: top + height / 2 < bar.top,
+        }
+      }),
+    ).toEqual({ pressable: true, centreAboveBar: true })
+  })

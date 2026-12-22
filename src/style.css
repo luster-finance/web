@@ -758,6 +758,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .draw-bar {display:none}
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-view {gap:32px}
+/* At 40px a two-word coin name wraps on a phone and pushes Draw now under the tab bar. */
+@media (max-width: 767px) { #coin-page h1 { font: var(--headline-sm) } }
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}

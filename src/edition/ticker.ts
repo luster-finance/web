@@ -9,8 +9,8 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
  * endless stream that cycles through the pulls. The cards share a layout origin and are spaced with transforms
  * so removing an offscreen card doesn't change the layout position of the visible ones. Only the track is
  * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it, and a card that keyboard
- * focus finds partly past the left edge is brought back whole. With reduced motion the pulls are a still row that
- * scrolls by hand.
+ * focus finds past either edge is brought in whole. With reduced motion the pulls are a still row that scrolls by
+ * hand.
  */
 export function ticker(
   track: HTMLElement,
@@ -64,14 +64,18 @@ export function ticker(
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
-  // The browser scrolls to a card past the right edge. It cannot scroll left of the row's start, so the row moves.
+  // The browser cannot scroll left of the row's start, and leaves no room for the focus ring on the right.
   const reveal = (target: HTMLElement) => {
     const card = target.closest("li")
     if (!animation || !card || !target.matches(":focus-visible")) return
-    const start = view.getBoundingClientRect().left + parseFloat(getComputedStyle(view).paddingLeft)
-    if (card.getBoundingClientRect().left >= start) return
+    const room = parseFloat(getComputedStyle(view).paddingLeft)
+    const edge = view.getBoundingClientRect()
+    const { left, right, width } = card.getBoundingClientRect()
+    if (left >= edge.left + room && right <= edge.right - room) return
+    const place = parseFloat(card.style.translate)
+    const past = left < edge.left + room ? place : place + width - (edge.width - 2 * room)
     view.scrollLeft = 0
-    animation.currentTime = (parseFloat(card.style.translate) / speed) * 1000
+    animation.currentTime = (Math.max(0, past) / speed) * 1000
   }
   const recycle = () => {
     if (!animation || !shown()) return

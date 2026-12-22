@@ -106,7 +106,7 @@ test("a sheet takes the lp modal values", async ({ page }) => {
   await page.evaluate(() => document.fonts.ready)
   for (const [width, expected] of [
     [1440, { width: "600px", radius: "16px", border: "1px" }],
-    // Linux Chromium keeps a scrollbar at this width, so the sheet fills what is left beside it.
+    // Linux Chromium keeps room for a scrollbar at this width, so the sheet fills what is left beside it.
     [390, { width: "full", radius: "16px 16px 0px 0px", border: "0px" }],
   ] as const) {
     await page.setViewportSize({ width, height: 900 })
@@ -116,11 +116,16 @@ test("a sheet takes the lp modal values", async ({ page }) => {
       dialog.textContent = "Probe"
       document.body.append(dialog)
       dialog.showModal()
+      const screen = document.createElement("div")
+      screen.style.cssText = "position: fixed; inset: 0"
+      document.body.append(screen)
+      const full = screen.getBoundingClientRect().width
+      screen.remove()
       const style = getComputedStyle(dialog)
       const backdrop = getComputedStyle(dialog, "::backdrop")
       const result = {
         width:
-          dialog.getBoundingClientRect().width === document.documentElement.clientWidth
+          dialog.getBoundingClientRect().width === full
             ? "full"
             : `${dialog.getBoundingClientRect().width}px`,
         background: style.backgroundColor,

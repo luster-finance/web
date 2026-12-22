@@ -53,6 +53,15 @@ const coinsIcon = () =>
 const signOutIcon = () =>
   lineIcon(24, "M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6m-1-8h11m-4-4 4 4-4 4")
 
+function focusFirst(menu: HTMLElement, press?: MouseEvent) {
+  // WebKit draws a ring on script focus unless the last focus came from a click, and pressing a trigger that already
+  // holds focus does not count. A key press on the trigger is a click with detail 0 and keeps its ring.
+  const options = press?.detail
+    ? { preventScroll: true, focusVisible: false }
+    : { preventScroll: true }
+  menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus(options)
+}
+
 export function mountAccountMenu(account: Element, signal: AbortSignal) {
   const phone = matchMedia("(max-width: 639px)")
   let trigger: HTMLButtonElement | undefined
@@ -105,7 +114,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       active.stopExit()
       active.stopExit = undefined
       active.menu.inert = false
-      active.menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+      focusFirst(active.menu, event)
       menuChanged(true)
       return
     }
@@ -169,9 +178,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
                   document.activeElement === document.body &&
                   !document.querySelector("dialog[open]")
                 )
-                  view.menu
-                    .querySelector<HTMLElement>('[role="menuitem"]')
-                    ?.focus({ preventScroll: true })
+                  focusFirst(view.menu, press)
               }
               let frame = requestAnimationFrame(() => {
                 frame = requestAnimationFrame(focusIfUnclaimed)
@@ -273,7 +280,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       menuChanged(true)
     }
     trigger?.setAttribute("aria-expanded", "true")
-    rows[0]?.focus({ preventScroll: true })
+    focusFirst(menu, event)
     if (address)
       void readBalance(address).then(
         (value) => {

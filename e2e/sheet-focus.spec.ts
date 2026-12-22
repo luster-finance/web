@@ -77,6 +77,40 @@ type SheetFrame = {
   layers: { name: string | null; opacity: number; color: string }[]
 }
 
+// The phone sheet leaves in 300 ms on --ease-drawer, cubic-bezier(.32, .72, 0, 1) in src/style.css.
+function exitProgress(ms: number) {
+  const x = Math.min(1, Math.max(0, ms / 300))
+  const bezier = (t: number, a: number, b: number) =>
+    3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 30; i++) {
+    const t = (low + high) / 2
+    if (bezier(t, 0.32, 0) < x) low = t
+    else high = t
+  }
+  return bezier(low, 0.72, 1)
+}
+
+// WebKit can go 100 ms without painting, so no frame is required at a fixed time. Every painted frame must be opaque and
+// where the curve puts it, within one 17 ms frame. The motion may start as late as the first frame after the press.
+function expectDrawerExit(frames: SheetFrame[], height: number) {
+  const painted = frames.filter(({ ms, opacity }) => opacity !== null && ms < 300)
+  const telling = painted.filter(({ ms }) => exitProgress(ms) > 0.05 && exitProgress(ms) < 0.98)
+  expect(telling.length, "painted frames while the sheet moves; too few to judge").toBeGreaterThan(
+    2,
+  )
+  for (const { ms, opacity, offset } of painted) {
+    const at = `${Math.round(ms)}ms after the press`
+    expect(opacity, `Account opacity ${at}`).toBe(1)
+    const moved = offset / height
+    expect(moved, `Account displacement ${at}`).toBeGreaterThanOrEqual(
+      exitProgress(ms - frames[0].ms - 17) - 0.001,
+    )
+    expect(moved, `Account displacement ${at}`).toBeLessThanOrEqual(exitProgress(ms + 17) + 0.001)
+  }
+}
+
 async function recordSheetExit(action: Locator) {
   const capture = await action.evaluateHandle((control) => {
     const panel = control.closest("dialog")!
@@ -685,6 +719,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await open(page, account, "touch")
     await expect(panel).toHaveCSS("opacity", "1")
     const close = closeButton(panel)
+    const { height } = (await panel.boundingBox())!
     const readExit = await recordSheetExit(close)
     await close.tap()
     const frames = await readExit()
@@ -698,11 +733,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
       expect(visible.some((frame) => frame.opacity! > 0 && frame.opacity! < 1)).toBe(true)
       expect(visible.every((frame) => frame.offset === 0)).toBe(true)
     } else {
-      for (const target of [50, 150]) {
-        const frame = frames.find(({ ms }) => ms >= target && ms < target + 45)
-        expect(frame?.opacity, `Account opacity near ${target}ms`).toBe(1)
-        expect(frame?.offset, `Account displacement near ${target}ms`).toBeGreaterThan(0)
-      }
+      expectDrawerExit(frames, height)
     }
     await expect(page.locator("#account-sheet")).toHaveCount(0)
     await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")

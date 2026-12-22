@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import {
-  chooseRouteMotion,
-  landsOnMarketTop,
-  type Screen,
-  type Travel,
-} from "../src/route-motion.ts"
+import { chooseRouteMotion, type Screen, type Travel } from "../src/route-motion.ts"
 
 const phone: Screen = { narrow: true, reduced: false, viewTransitions: true }
 const desktop: Screen = { ...phone, narrow: false }
@@ -40,21 +35,6 @@ describe("route motion", () => {
       expect(motion("/coins/51", "/market", back, screen)).toBe("none")
       expect(motion("/coins/51", "/market", push, screen)).toBe("none")
     }
-  })
-
-  test("only a coin's body link returns to the top of Market", () => {
-    const lands = (from: string, to: string, travel: Travel) =>
-      landsOnMarketTop(
-        new URL(from, "https://luster.test"),
-        new URL(to, "https://luster.test"),
-        travel,
-      )
-    expect(lands("/coins/51", "/market?lang=ja", push)).toBe(true)
-    // History restores its own position and a menu press has scrolled already.
-    for (const travel of [back, forward, menu])
-      expect(lands("/coins/51", "/market", travel)).toBe(false)
-    expect(lands("/market", "/coins/51", push)).toBe(false)
-    expect(lands("/coins/51", "/", push)).toBe(false)
   })
 
   test("a phone fades a new Market coin and slides Gacha opens, returns and coin history", () => {

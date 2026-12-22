@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 
+import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
@@ -10,22 +13,82 @@ test("keyboard focus moves from sign in to the language menu and back", async ({
   const signIn = page.getByRole("button", { name: "SIGN IN", exact: true })
   const menu = page.getByRole("button", { name: "Menu", exact: true })
   await expect(menu).toBeEnabled()
+  await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  await expect(menu).toHaveCSS("border-top-width", "0px")
+  await expect(menu).toHaveCSS("box-shadow", "none")
+  await expect(menu).toHaveCSS("width", "40px")
+  await expect(menu).toHaveCSS("height", "40px")
+  await expect(menu).toHaveCSS("outline-style", "none")
+  await expect(menu).toHaveAttribute("aria-expanded", "false")
   await signIn.focus()
   await page.keyboard.press("Tab")
   await expect(menu).toBeFocused()
-  await page.keyboard.press("Enter")
-  await expect(page.getByRole("menuitem", { name: "Language: English" })).toBeFocused()
-  await page.keyboard.press("Escape")
-  await expect(menu).toBeFocused()
+  await expect(menu).toHaveCSS("outline-style", "solid")
+  await expect(menu).toHaveCSS("outline-width", "2px")
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key)
+    await expect(menu).toHaveAttribute("aria-expanded", "true")
+    await expect(menu).toHaveCSS("border-top-width", "0px")
+    await expect(menu).toHaveCSS("box-shadow", "none")
+    await expect(page.getByRole("menuitem", { name: "日本語", exact: true })).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(menu).toHaveAttribute("aria-expanded", "false")
+    await expect(menu).toBeFocused()
+  }
   await page.keyboard.press("Shift+Tab")
   await expect(signIn).toBeFocused()
 })
+
+displayTest(
+  "a published menu link opens in a new tab and restores Menu focus",
+  async ({ page, context, displayURL }) => {
+    const href = "https://example.test/published-document"
+    const fixture = renderToStaticMarkup(
+      createElement(SiteLinks, {
+        display: { locale: "en", currency: "USD", rates: null, rateDate: null },
+        links: [{ label: "Published document", href }],
+        placement: "menu",
+      }),
+    )
+    await context.route(href, (route) => route.fulfill({ body: "Published document" }))
+    await page.goto(displayURL + "/?lang=en")
+    const trigger = page.getByRole("button", { name: "Menu", exact: true })
+    const panel = page.getByRole("menu", { name: "Menu", exact: true })
+    await openLanguageMenu(page)
+    const firstChoice = panel.getByRole("menuitem", { name: "日本語", exact: true })
+    await expect(firstChoice).toBeFocused()
+    await panel.evaluate(
+      (element, markup) => element.insertAdjacentHTML("beforeend", markup),
+      fixture,
+    )
+    const link = panel.getByRole("menuitem", { name: "Published document (opens in a new tab)" })
+
+    for (const input of ["keyboard", "pointer"]) {
+      if (input === "keyboard") {
+        await page.keyboard.press("ArrowUp")
+        await expect(link).toBeFocused()
+      } else {
+        await openLanguageMenu(page)
+      }
+      const [popup] = await Promise.all([
+        context.waitForEvent("page"),
+        input === "keyboard" ? page.keyboard.press("Space") : link.click(),
+      ])
+      await expect(popup).toHaveURL(href)
+      await expect(panel).toBeHidden()
+      await expect(trigger).toBeFocused()
+      await popup.close()
+    }
+  },
+)
 
 test("all four language choices survive navigation, reload and a visit without lang", async ({
   page,
 }) => {
   await page.goto("/?lang=ko")
   const root = page.locator("html")
+  const panel = page.locator("#site-menu-panel")
+  const menu = page.locator(".menu-trigger")
   const nav = page.locator("#main-navigation")
   const market = nav.locator('a[data-locale-path="/market"]')
   for (const [locale, name, marketLabel, currency] of [
@@ -35,9 +98,11 @@ test("all four language choices survive navigation, reload and a visit without l
     ["ko", "한국어", "마켓", "KRW"],
   ] as const) {
     await openLanguageMenu(page)
-    const choice = page.getByRole("menuitemradio", { name, exact: true })
-    await expect(choice).toHaveAttribute("aria-checked", "false")
+    const choice = panel.getByRole("menuitem", { name, exact: true })
+    await expect(choice).toHaveAttribute("lang", locale)
     await choice.click()
+    await expect(menu).toHaveAttribute("aria-expanded", "false")
+    await expect(menu).toBeFocused()
     await expect(root).toHaveAttribute("lang", locale)
     await expect(root).toHaveAttribute("data-currency", currency)
     await expect(market).toHaveText(marketLabel)
@@ -45,6 +110,8 @@ test("all four language choices survive navigation, reload and a visit without l
     await expect(page.locator("#content #m-stage")).toBeVisible()
     await market.click()
     await expect(page).toHaveURL("/market?lang=" + locale)
+    await page.reload()
+    await expect(root).toHaveAttribute("lang", locale)
     await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
     await expect(page).toHaveURL(/\/coins\/\d+\?lang=/)
     await expect(root).toHaveAttribute("lang", locale)
@@ -61,7 +128,7 @@ test("all four language choices survive navigation, reload and a visit without l
     await expect(root).toHaveAttribute("lang", locale)
     await expect(market).toHaveText(marketLabel)
     await openLanguageMenu(page)
-    await expect(choice).toHaveAttribute("aria-checked", "true")
+    await expect(choice).toHaveCount(0)
     await page.keyboard.press("Escape")
   }
   await page.goto("/?lang=ja")
@@ -75,7 +142,7 @@ test("a modified Market card click uses the selected language in a new tab", asy
   const owl = page.locator('.prize[data-serial="1"]')
   await expect(owl).toHaveAttribute("href", "/coins/01?lang=en")
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
   await expect(page).toHaveURL("/market?lang=ja")
   await expect(owl).toHaveAttribute("href", "/coins/01?lang=ja")
   const [detail] = await Promise.all([
@@ -150,7 +217,7 @@ displayTest(
 )
 
 displayTest(
-  "the keyboard can open the site menu, expand languages and select one",
+  "the keyboard opens directly on the available languages and can select with Enter or Space",
   async ({ browser, displayURL }) => {
     const context = await browser.newContext({
       baseURL: displayURL,
@@ -162,7 +229,6 @@ displayTest(
     await page.goto("/")
     const html = page.locator("html")
     const trigger = page.locator(".menu-trigger")
-    const language = page.getByRole("menuitem", { name: "언어: 한국어" })
     await expect(html).toHaveAttribute("lang", "ko")
     await expect(html).toHaveAttribute("data-currency", "KRW")
     await expect(trigger).toHaveAttribute("aria-haspopup", "menu")
@@ -170,24 +236,16 @@ displayTest(
     await trigger.press("Space")
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
     const menu = page.getByRole("menu")
-    const rows = menu.getByRole("menuitemradio")
-    await expect(language).toBeFocused()
-    await expect(language).toHaveAttribute("aria-expanded", "false")
-    await expect(rows).toHaveCount(0)
-    await page.keyboard.press("ArrowRight")
-    await expect(language).toHaveAttribute("aria-expanded", "true")
-    await expect(rows).toHaveText(["English", "日本語", "简体中文", "한국어"])
-    for (const row of await rows.all()) expect(await row.evaluate((el) => el.clientHeight)).toBe(48)
-    await expect(rows.last()).toHaveAttribute("aria-checked", "true")
+    const rows = menu.getByRole("menuitem")
+    await expect(menu.getByRole("group", { name: "언어" })).toBeVisible()
+    await expect(rows).toHaveText(["English", "日本語", "简体中文"])
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press("ArrowUp")
+    await expect(rows.last()).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(rows.first()).toBeFocused()
     await page.keyboard.press("End")
     await expect(rows.last()).toBeFocused()
-    await page.keyboard.press("ArrowLeft")
-    await expect(language).toBeFocused()
-    await expect(rows).toHaveCount(0)
-    await language.press("Enter")
-    await page.keyboard.press("End")
-    await page.keyboard.press("ArrowUp")
-    await expect(rows.nth(2)).toBeFocused()
     await page.keyboard.press("Enter")
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
     await expect(page.locator("h1")).toHaveText("Luster Coin Pack")
@@ -195,24 +253,29 @@ displayTest(
     await expect(html).toHaveAttribute("data-currency", "CNY")
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
-    await openLanguageMenu(page)
-    await rows.nth(1).click()
+    await trigger.press("ArrowDown")
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(rows.nth(1)).toBeFocused()
+    await page.keyboard.press("Space")
+    await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
     await expect(html).toHaveAttribute("data-currency", "JPY")
     await expect(page.locator("#m-price s")).toHaveText(/^[¥￥]500$/)
     await expect(page.locator("#m-price b")).toHaveText(/^[¥￥]0$/)
     await trigger.press("ArrowDown")
     await expect(menu).toBeVisible()
-    await expect(menu.getByRole("menuitem", { name: "言語: 日本語" })).toBeFocused()
-    await page.keyboard.press("ArrowRight")
+    await expect(rows.first()).toBeFocused()
     await page.keyboard.press("End")
     await page.keyboard.press("Home")
-    await expect(menu.getByRole("menuitem", { name: "言語: 日本語" })).toBeFocused()
+    await expect(rows.first()).toBeFocused()
     await page.keyboard.press("Escape")
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
     await trigger.click()
     await page.locator("h1").click()
     await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
     const cookies = await context.cookies()
     expect(cookies).toEqual(
       expect.arrayContaining([expect.objectContaining({ name: "luster_locale", value: "ja" })]),
@@ -236,9 +299,9 @@ displayTest(
     await expect(trigger).toHaveAttribute("aria-controls", "site-menu-panel")
     await openLanguageMenu(page)
     const menu = page.getByRole("menu", { name: "Menu", exact: true })
-    await expect(menu.getByRole("menuitemradio")).toHaveCount(4)
-    for (const row of await menu.getByRole("menuitemradio").all())
-      expect(await row.evaluate((el) => el.clientHeight)).toBe(40)
+    await expect(menu.getByRole("menuitem")).toHaveCount(3)
+    for (const row of await menu.getByRole("menuitem").all())
+      expect(await row.evaluate((el) => el.clientHeight)).toBe(44)
     await expect(menu).toHaveCSS("transform", "none")
     const [button, panel] = [await trigger.boundingBox(), await menu.boundingBox()]
     expect(panel!.x + panel!.width).toBeCloseTo(button!.x + button!.width, 0)
@@ -279,7 +342,7 @@ test("changing the language reformats an existing Profile pull timestamp", async
     )
   await expect(timestamp).toHaveText(await label("ja"))
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "English" }).click()
   await expect(timestamp).toHaveText(await label("en"))
 })
 

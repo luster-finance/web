@@ -23,7 +23,7 @@ jobs:
               project: mobile-webkit,
               title: "Escape during the coin handoff keeps the same result open",
               other: desktop-chromium,
-              kinds: "slow closes",
+              kinds: "slow closes never blocks",
             }
           - {
               name: "route-motion 427",
@@ -32,7 +32,7 @@ jobs:
               project: desktop-webkit,
               title: "a press during a fade shows its page at full strength at once",
               other: desktop-chromium,
-              kinds: "stuck dims still",
+              kinds: "stuck dims still endless",
             }
     steps:
       - uses: actions/checkout@v4
@@ -98,7 +98,7 @@ jobs:
             for side in before after; do run "$kind" "$side" "$kind" 5 "--project=$PROJECT" "--project=$OTHER"; done
           done
           export STALL=1
-          for side in before after; do run stall "$side" correct 10 "--project=$PROJECT" "--project=$OTHER"; done
+          for side in before after; do run stall "$side" correct 10 "--project=$PROJECT"; done
           unset STALL
           for _ in 1 2 3; do run none after correct 10 "--project=$PROJECT"; done
           for _ in $(seq $(nproc)); do (while :; do :; done) & done

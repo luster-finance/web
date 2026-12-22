@@ -39,26 +39,32 @@ export const test = base.extend<{ diag: void }>({
   diag: [
     async ({ page }, use, info) => {
       await page.addInitScript(install)
-      // Holds the main thread once, right after the recorder sampled the first frame of a coin's fade, or when the
-      // opening reaches its core.
+      // What the failed runs showed. A coin's fade paints its first frame and no other for 1.5 s while the page still
+      // answers; the opening loses 4 s of the main thread when it reaches its core.
       if (process.env.STALL)
         await page.addInitScript(() => {
-          let done = false
-          const hold = (ms: number) => {
-            if (done) return
-            done = true
-            const until = performance.now() + ms
-            while (performance.now() < until);
-          }
+          const real = window.requestAnimationFrame.bind(window)
+          let until = 0
+          window.requestAnimationFrame = (callback) =>
+            real(function step(now) {
+              if (performance.now() < until) setTimeout(() => real(step), 20)
+              else callback(now)
+            })
           addEventListener(
             "animationstart",
             ({ animationName }) => {
-              if (/^route-enter-[ab]$/.test(animationName)) requestAnimationFrame(() => hold(1500))
+              if (/^route-enter-[ab]$/.test(animationName))
+                real(() => {
+                  until = performance.now() + 1500
+                })
             },
             true,
           )
+          let held = false
           new MutationObserver(() => {
-            if (document.querySelector('.pack-opening[data-phase="core"]')) hold(4000)
+            if (held || !document.querySelector('.pack-opening[data-phase="core"]')) return
+            held = true
+            for (const end = performance.now() + 4000; performance.now() < end; );
           }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-phase"] })
         })
       await use()

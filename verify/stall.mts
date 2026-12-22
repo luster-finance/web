@@ -65,7 +65,7 @@ const stacks = () => {
       "bash",
       [
         "-c",
-        'for p in $(pgrep -x WPEWebProcess); do n=$(ps -o nlwp= -p "$p"); echo "== web process $p threads $n"; sudo timeout 60 gdb -p "$p" -batch -ex "set debuginfod enabled off" -ex "set pagination off" -ex "thread apply all bt 80" 2>&1 | grep -E "^(Thread|#)" | sed -E "s/0x[0-9a-f]+ in //" | cut -c1-150 | head -900; done',
+        'for p in $(pgrep -x WPEWebProcess); do n=$(ps -o nlwp= -p "$p"); echo "== web process $p threads $n"; sudo timeout 60 gdb -p "$p" -batch -ex "set debuginfod enabled off" -ex "set pagination off" -ex "thread apply all bt 12" -ex "echo OUTER FRAMES\n" -ex "thread apply all bt -14" 2>&1 | grep -E "^(Thread|#|OUTER)" | sed -E "s/0x[0-9a-f]+ in //" | cut -c1-150 | head -900; done',
       ],
       { timeout: 200_000, maxBuffer: 1 << 26 },
     ).toString()

@@ -407,3 +407,50 @@ for (const lang of ["en", "ja", "zh-CN", "ko"])
       }),
     ).toEqual({ pressable: true, centreAboveBar: true })
   })
+
+// Also runs in mobile WebKit (check.yml), which has no word-break: auto-phrase.
+test("Japanese headings wrap between phrases", async ({ page }) => {
+  const headings = () =>
+    page.locator("h1:visible, h2:visible").evaluateAll((nodes) =>
+      nodes
+        .filter((node) => /[ぁ-んァ-ヶ一-龠]/.test(node.textContent ?? ""))
+        .map((node) => {
+          const lines: string[] = []
+          let top: number | undefined
+          const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+          for (let text = texts.nextNode(); text; text = texts.nextNode())
+            for (let i = 0; i < text.textContent!.length; i++) {
+              const range = document.createRange()
+              range.setStart(text, i)
+              range.setEnd(text, i + 1)
+              const box = range.getBoundingClientRect()
+              if (!box.width) continue
+              if (top === undefined || box.top > top + box.height / 2) {
+                lines.push("")
+                top = box.top
+              }
+              lines[lines.length - 1] += range.toString()
+            }
+          return lines.map((line) => line.trim())
+        }),
+    )
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto("/?pay=1&lang=ja")
+    const pay = page.locator("dialog.sheet[open] h2")
+    await expect(pay).toContainText("500")
+    await page.evaluate(() => document.fonts.ready)
+    const lines = (await headings()).find((heading) => heading.join("").includes("支払う"))
+    expect(
+      lines?.map((line) => line.replace("￥", "¥")),
+      `payment at ${width}px`,
+    ).toEqual(["¥500を", "トークンで支払う"])
+    for (const path of ["/market", "/profile", "/trade-demo"]) {
+      await page.goto(`${path}?lang=ja`)
+      await expect(page.locator("h1").first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      for (const heading of await headings())
+        expect(heading, `${path} at ${width}px`).toHaveLength(1)
+    }
+  }
+})

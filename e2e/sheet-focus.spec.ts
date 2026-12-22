@@ -175,14 +175,14 @@ async function recordSheetExit(action: Locator, until: number | "closed" = 350) 
   }
 }
 
-// Every transition from here on runs at a quarter of its speed, so a runner that paints rarely still shows enough frames.
-async function slowTransitions(page: Page) {
-  await page.evaluate(() =>
+// Every transition from here on runs at this part of its speed, so a runner that paints rarely still shows enough frames.
+async function slowTransitions(page: Page, rate = 0.25) {
+  await page.evaluate((rate) => {
     document.addEventListener("transitionrun", () => {
       for (const motion of document.getAnimations())
-        if (motion instanceof CSSTransition) motion.playbackRate = 0.25
-    }),
-  )
+        if (motion instanceof CSSTransition) motion.playbackRate = rate
+    })
+  }, rate)
 }
 
 const settled = (sheet: Locator) =>
@@ -772,6 +772,78 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await expect(account).toBeFocused()
   })
 }
+
+test("design review Add SOL pressed while mobile Account still opens lets its shade finish", async ({
+  page,
+  isMobile,
+}, info) => {
+  test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
+  const add = accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true })
+  await slowTransitions(page, 0.05)
+  await open(page, page.getByRole("button", { name: "Account", exact: true }), "touch")
+  const read = await recordSheetExit(add, 1500)
+  const pressed = await accountSheet.evaluate(async (sheet) => {
+    const shade = () => Number(getComputedStyle(sheet, "::backdrop").opacity)
+    while (shade() < 0.1) await new Promise(requestAnimationFrame)
+    const now = shade()
+    // The sheet still moves, so Playwright's own tap would wait for it to stop.
+    sheet.querySelector<HTMLElement>('[role="menuitem"][aria-label="Add SOL"]')!.click()
+    for (const motion of document.getAnimations()) motion.playbackRate = 0.05
+    return now
+  })
+  const frames = await read()
+  await info.attach("wallet-add-sol-early", {
+    body: JSON.stringify({ pressed, frames }),
+    contentType: "application/json",
+  })
+  expect(pressed, "Account's shade at the press; opened too far to judge").toBeLessThan(0.7)
+  expect(frames.length, "painted frames after the press; too few to judge").toBeGreaterThan(2)
+  // At a twentieth of the speed the fade takes over 5 s, so a frame at full strength in the first 2 s is a jump.
+  let last = pressed - 0.001
+  for (const { ms, layers } of frames) {
+    const at = `${Math.round(ms)}ms after the press at ${pressed}: ${JSON.stringify(layers)}`
+    expect(layers[0]!.opacity, `Account's shade ${at}`).toBeGreaterThanOrEqual(last)
+    if (ms < 2000) expect(layers[0]!.opacity, `Account's shade ${at}`).toBeLessThan(0.97)
+    expect(layers[1]!.opacity, `Add SOL's shade ${at}`).toBe(0)
+    last = layers[0]!.opacity - 0.001
+  }
+})
+
+for (const [how, act] of [
+  ["the window widens", (page: Page) => page.setViewportSize({ width: 1024, height: 844 })],
+  [
+    "it is taken out of the page",
+    (page: Page) => page.locator("#account-sheet").evaluate((sheet) => sheet.remove()),
+  ],
+  [
+    "the wallet changes",
+    (page: Page) =>
+      page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet"))),
+  ],
+] as const)
+  test(`design review mobile Account leaves the page shaded or clear when ${how} on the way to Add SOL`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    await open(page, page.getByRole("button", { name: "Account", exact: true }), "touch")
+    await settled(accountSheet)
+    const outgoing = await pauseSheetExit(accountSheet)
+    await accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true }).tap()
+    await outgoing.wait()
+    const shade = () =>
+      deposit.evaluate((sheet) => Number(getComputedStyle(sheet, "::backdrop").opacity))
+    expect(await shade(), "Add SOL's shade while Account leaves").toBe(0)
+    await act(page)
+    await expect(page.locator("#account-sheet")).toHaveCount(0)
+    if (how === "the wallet changes") await expect(page.locator("dialog:modal")).toHaveCount(0)
+    else expect(await shade(), "Add SOL's shade once Account is gone").toBe(1)
+  })
 
 test("design review mobile Account hands off focus to Add SOL", async ({
   page,

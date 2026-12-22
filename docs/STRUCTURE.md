@@ -18,8 +18,8 @@
 | [src/contracts](../src/contracts)                                                                  | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                         |
 | [src/pay](../src/pay)                                                                              | 共有の見積りバイト形式、流動性判定、トークン一覧                                                     |
 | [worker](../worker)                                                                                | API の応答、CoinGecko 呼び出し、見積りの署名                                                         |
-| [src/inventory](../src/inventory)・[scripts](../scripts)                                           | V3 メタデータ定義、公開 JSON 生成、ソース検査                                                        |
-| [public](../public)                                                                                | 元の URL で配信する画像と V3 の公開 JSON                                                             |
+| [src/inventory](../src/inventory)・[scripts](../scripts)                                           | コインの定義、公開 JSON の生成、ソース検査                                                           |
+| [public](../public)                                                                                | 元の URL で配信する画像とコインの公開 JSON                                                           |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント      |
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
 | [src/live-paid.ts](../src/live-paid.ts)                                                            | 円建てチケットのトークン払い。画面からの入口はなく、旧 `/pay` と `/?pay=1` だけが開く                |
@@ -31,7 +31,7 @@
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 
-開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、V3 メタデータの項目と公開条件は [inventory-v3](inventory-v3.md) に記録する。
+開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、コインの公開 JSON の項目と公開条件は [inventory](inventory.md)、発行済みの V3 は [inventory-v3](inventory-v3.md) に記録する。
 
 [src/copy-button.ts](../src/copy-button.ts) は Profile、Account、Add SOL のアドレスの全文コピーと結果通知を扱う。Profile と Account はアイコン、Add SOL はアドレス全文を表示する塗りのボタンを使う。
 

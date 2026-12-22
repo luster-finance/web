@@ -1,6 +1,6 @@
 import { copyButton } from "./copy-button"
 import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
-import { openSheet, type Sheet } from "./edition/sheet"
+import { openSheet, restoreSheetFocus, type Sheet, waitForSheetExit } from "./edition/sheet"
 import { setText } from "./i18n/browser"
 import { onSession, signIn, signOut } from "./privy"
 import { h, short } from "./ui"
@@ -56,47 +56,59 @@ const signOutIcon = () =>
 export function mountAccountMenu(account: Element, signal: AbortSignal) {
   const phone = matchMedia("(max-width: 639px)")
   let trigger: HTMLButtonElement | undefined
-  let active: { menu: HTMLElement; sheet?: Sheet } | undefined
-  let closingSheet: Sheet | undefined
-  let closing: HTMLElement | undefined
-  let closeTimer: ReturnType<typeof setTimeout> | undefined
-  let focusGuest: (() => void) | undefined
+  let active: { menu: HTMLElement; sheet?: Sheet; stopExit?: () => void } | undefined
   let scope: ReturnType<typeof walletScope>
   let state: "waiting" | "guest" | "member" | undefined
-  const finishClose = () => {
-    clearTimeout(closeTimer)
-    closing?.remove()
-    closing = undefined
+  const menuChanged = (expanded: boolean) => {
+    trigger?.setAttribute("aria-expanded", String(expanded))
+    document.dispatchEvent(new Event("luster-header-menu"))
   }
-  const close = (focus = false, animate = true, event?: MouseEvent | KeyboardEvent) => {
+  const disposeMenu = () => {
     const view = active
     if (!view) return
     active = undefined
-    trigger?.setAttribute("aria-expanded", "false")
     if (view.sheet) {
-      closingSheet = view.sheet
-      view.sheet.close(event, animate)
+      view.sheet.dispose()
+      trigger?.setAttribute("aria-expanded", "false")
     } else {
-      finishClose()
-      if (animate) {
-        closing = view.menu
-        closing.inert = true
-        closing.dataset.closing = ""
-        closeTimer = setTimeout(finishClose, 120)
-      } else view.menu.remove()
-      document.dispatchEvent(new Event("luster-header-menu"))
-      if (focus) trigger?.focus({ preventScroll: true })
+      view.stopExit?.()
+      view.menu.remove()
+      menuChanged(false)
     }
   }
+  const close = (focus = false, event?: MouseEvent | KeyboardEvent) => {
+    const view = active
+    if (!view || view.stopExit) return
+    if (view.sheet) return view.sheet.close(event)
+    const from = trigger
+    const tab = event instanceof KeyboardEvent && event.key === "Tab"
+    if (focus && tab) restoreSheetFocus(from, event)
+    view.menu.inert = true
+    view.stopExit = waitForSheetExit(view.menu, () => {
+      const focused = document.activeElement
+      view.menu.remove()
+      if (active === view) active = undefined
+      if (focus && !tab && (focused === document.body || view.menu.contains(focused)))
+        restoreSheetFocus(from, event)
+    })
+    menuChanged(false)
+  }
   const requestSignOut = (event: MouseEvent) => {
-    close(true, true, event)
+    close(true, event)
     void signOut().catch(() => {})
   }
 
   const open = (event?: MouseEvent) => {
-    if (active) return close(true, true, event)
-    finishClose()
+    if (active && !active.stopExit) return close(true, event)
     trigger?.dispatchEvent(new Event("luster-header-menu-opening", { bubbles: true }))
+    if (active?.stopExit) {
+      active.stopExit()
+      active.stopExit = undefined
+      active.menu.inert = false
+      active.menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+      menuChanged(true)
+      return
+    }
     const address = scope?.address
     const openedFor = scope
     const balance = h(
@@ -109,8 +121,13 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
           value: address,
           className: "account-copy",
           attrs: { role: "menuitem", tabIndex: -1 },
-          isCurrent: () => active?.menu === menu && walletScope() === openedFor && !signal.aborted,
-          onCopied: (event) => close(true, true, event),
+          isCurrent: () =>
+            active?.menu === menu &&
+            !menu.inert &&
+            (!active.sheet || active.sheet.isOpen) &&
+            walletScope() === openedFor &&
+            !signal.aborted,
+          onCopied: (event) => close(true, event),
         })
       : null
     const add = h(
@@ -122,8 +139,51 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ariaLabel: "Add SOL",
         ariaDescribedby: "account-balance",
         onclick: (event: MouseEvent) => {
-          close(true, false, event)
-          openDeposit(event, trigger)
+          const from = trigger
+          if (!from) return
+          const wasPhone = phone.matches
+          close(false, event)
+          openDeposit(event, {
+            trigger: from,
+            open(press) {
+              if (
+                signal.aborted ||
+                trigger !== from ||
+                walletScope() !== openedFor ||
+                phone.matches !== wasPhone
+              )
+                return
+              // The previous Wallet can still be exiting if Add SOL was dismissed immediately.
+              disposeMenu()
+              open(press)
+              const view = active
+              if (!view || view.sheet || document.activeElement !== document.body) return
+
+              // WebKit can keep the page inert until it renders the dialog's removal.
+              const focusIfUnclaimed = () => {
+                document.removeEventListener("focusin", cancelFocus, true)
+                if (
+                  active === view &&
+                  !view.stopExit &&
+                  view.menu.isConnected &&
+                  document.activeElement === document.body &&
+                  !document.querySelector("dialog[open]")
+                )
+                  view.menu
+                    .querySelector<HTMLElement>('[role="menuitem"]')
+                    ?.focus({ preventScroll: true })
+              }
+              let frame = requestAnimationFrame(() => {
+                frame = requestAnimationFrame(focusIfUnclaimed)
+              })
+              const cancelFocus = () => cancelAnimationFrame(frame)
+              document.addEventListener("focusin", cancelFocus, {
+                capture: true,
+                once: true,
+                signal,
+              })
+            },
+          })
         },
       },
       addIcon(),
@@ -138,7 +198,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         tabIndex: -1,
         onclick: (event: MouseEvent) => {
           if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
-            close(true, true, event)
+            close(true, event)
         },
       },
       coinsIcon(),
@@ -182,9 +242,9 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       } else if (event.key === "Escape") {
         event.preventDefault()
         event.stopPropagation()
-        close(true, true, event)
+        close(true, event)
       } else if (event.key === "Tab" && !phone.matches) {
-        close(true)
+        close(true, event)
       }
     }
     if (phone.matches) {
@@ -197,9 +257,6 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
             active = undefined
             trigger?.setAttribute("aria-expanded", "false")
           }
-          if (closingSheet === sheet) closingSheet = undefined
-          focusGuest?.()
-          focusGuest = undefined
         },
       })
       sheet.dialog.id = "account-sheet"
@@ -213,7 +270,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     } else {
       account.append(menu)
       active = { menu }
-      document.dispatchEvent(new Event("luster-header-menu"))
+      menuChanged(true)
     }
     trigger?.setAttribute("aria-expanded", "true")
     rows[0]?.focus({ preventScroll: true })
@@ -239,6 +296,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       )
         close(
           document.activeElement === document.body || active.menu.contains(document.activeElement),
+          event,
         )
     },
     { signal },
@@ -247,26 +305,34 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     "luster-header-menu-opening",
     (event) => {
       if (event.target === trigger) return
-      if (active) close(false, false)
-      else finishClose()
+      close()
     },
     { signal },
   )
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape" && !event.defaultPrevented && active && !active.sheet) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        active &&
+        !active.sheet &&
+        !active.stopExit
+      ) {
         event.preventDefault()
-        close(true)
+        close(true, event)
       }
     },
     { signal },
   )
-  document.addEventListener("luster-route", () => close(false, false), { signal })
+  document.addEventListener("luster-route", disposeMenu, { signal })
+  window.addEventListener("pagehide", disposeMenu, { signal })
   phone.addEventListener(
     "change",
     () => {
-      close(true, false)
+      const restore = active?.menu.contains(document.activeElement) || active?.sheet?.dialog.open
+      disposeMenu()
+      if (restore) trigger?.focus({ preventScroll: true })
       trigger?.setAttribute("aria-haspopup", phone.matches ? "dialog" : "menu")
       trigger?.setAttribute("aria-controls", phone.matches ? "account-sheet" : "account-menu")
     },
@@ -276,13 +342,16 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     const next = session.authenticated ? "member" : session.ready ? "guest" : "waiting"
     const nextScope = walletScope()
     if (next === state && nextScope === scope) return
+    const hadModal = active?.sheet?.dialog.open
     const restoreFocus =
-      next === "guest" && (account.contains(document.activeElement) || closingSheet?.dialog.open)
+      next === "guest" &&
+      (account.contains(document.activeElement) ||
+        hadModal ||
+        (active?.stopExit && document.activeElement === document.body))
     state = next
     account.setAttribute("aria-busy", String(next === "waiting"))
     scope = nextScope
-    close(false, false)
-    finishClose()
+    disposeMenu()
     trigger = undefined
     if (next === "waiting") {
       account.replaceChildren(h("span", { className: "sk sk-pill", ariaHidden: "true" }))
@@ -298,9 +367,14 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       )
       account.replaceChildren(button)
       if (restoreFocus) {
-        const focus = () => button.focus({ preventScroll: true })
-        if (closingSheet?.dialog.open) focusGuest = focus
-        else focus()
+        button.focus({ preventScroll: true })
+        if (hadModal) {
+          requestAnimationFrame(() => {
+            // WebKit can reset focus after the touch that removed the modal.
+            if (!signal.aborted && button.isConnected && document.activeElement === document.body)
+              button.focus({ preventScroll: true })
+          })
+        }
       }
     } else {
       trigger = h(
@@ -314,7 +388,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
           ariaControls: phone.matches ? "account-sheet" : "account-menu",
           onclick: open,
           onkeydown: (event: KeyboardEvent) => {
-            if (event.key === "ArrowDown" && !active) {
+            if (event.key === "ArrowDown" && (!active || active.stopExit)) {
               event.preventDefault()
               open()
             }
@@ -329,8 +403,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     "abort",
     () => {
       stop()
-      close(false, false)
-      finishClose()
+      disposeMenu()
     },
     { once: true },
   )

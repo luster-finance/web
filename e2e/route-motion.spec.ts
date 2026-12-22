@@ -4,6 +4,7 @@ import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
 import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
+import { markDocument } from "./same-document"
 import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
@@ -849,10 +850,7 @@ test("every move stays in one document without Privy requests or layout shifts",
   isMobile,
 }) => {
   await open(page, "/?lang=en")
-  // A mark on this document; a reload would start a document without it. (WebKit rounds timeOrigin differently
-  // from one read to the next.)
-  const mark = String(Math.random())
-  await page.evaluate((value) => Object.assign(window, { documentMark: value }), mark)
+  const sameDocument = await markDocument(page)
   const privy: string[] = []
   page.on("request", (request) => {
     if (/privy/i.test(request.url())) privy.push(request.url())
@@ -895,9 +893,7 @@ test("every move stays in one document without Privy requests or layout shifts",
   await page.goForward()
   await expect(page.locator("#coin-page")).toBeVisible()
   await page.waitForTimeout(300)
-  expect(
-    await page.evaluate(() => (window as unknown as { documentMark?: string }).documentMark),
-  ).toBe(mark)
+  expect(await sameDocument()).toBe(true)
   expect(privy).toEqual([])
   if (measured)
     expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(

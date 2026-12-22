@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
+import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
 
 const review = process.env.DESIGN_REVIEW_URL
@@ -578,14 +579,14 @@ test("the home mark is preloaded and reused on every main route", async ({ page 
   // Chrome can report a separate cache hit for the CSS mask without transferring it.
   await expect.poll(transferred).toEqual(["link"])
   const initialRequests = requests
-  const start = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   for (const path of ["/market", "/profile", "/"]) {
     await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
     await expect.poll(() => new URL(page.url()).pathname).toBe(path)
     await expect(trigger(page)).toBeVisible()
     expect(requests).toBe(initialRequests)
   }
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(start)
+  expect(await sameDocument()).toBe(true)
   expect(await transferred()).toEqual(["link"])
 })
 

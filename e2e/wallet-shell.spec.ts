@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { firstWallet, useTestWallet } from "./read-only-wallet"
+import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
 
 const secondWallet = "SysvarRent111111111111111111111111111111111"
@@ -36,18 +37,18 @@ test("internal commits retain the header and wallet, with native history and lin
   await page.locator(".account .sign-in").click()
   const account = page.locator(".account-trigger")
   await expect(account).toBeVisible()
-  const initial = await page.evaluate(() => {
+  await page.evaluate(() => {
     const header = document.querySelector(".site-header") as HTMLElement
     const address = header.querySelector(".account-trigger") as HTMLElement
     header.dataset.identity = "header"
     address.dataset.identity = "address"
-    return performance.timeOrigin
   })
+  const sameDocument = await markDocument(page)
   const assertShell = async () => {
     await expect(page.locator(".site-header")).toHaveAttribute("data-identity", "header")
     await expect(account).toHaveAttribute("data-identity", "address")
     await expect(account).toBeVisible()
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial)
+    expect(await sameDocument()).toBe(true)
     await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   }
   await navigate(page, "/market")
@@ -236,7 +237,7 @@ test("Profile never shows the last wallet's coins after sign-out or a wallet swi
 
 test("history restores the chosen locale, canonical URL and internal links", async ({ page }) => {
   await page.goto("/?lang=en")
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   await navigate(page, "/market")
   // Back restores Market only after the router has committed its history entry.
   await expect(page).toHaveURL("/market?lang=en")
@@ -259,7 +260,7 @@ test("history restores the chosen locale, canonical URL and internal links", asy
       new URL("/profile?lang=" + lang, page.url()).href,
     )
     await expect(profile).toHaveText(lang === "en" ? "Profile" : "マイページ")
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+    expect(await sameDocument()).toBe(true)
   }
   await check(coinPath, "ja")
   await page.goBack()

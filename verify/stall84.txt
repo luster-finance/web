@@ -1,0 +1,120 @@
+import { test as base } from "@playwright/test"
+
+export { expect, type Locator, type Page, type PlaywrightWorkerOptions } from "@playwright/test"
+
+// Notes where each press landed and when the sheet began to leave and was gone, and prints one line a run. It
+// listens and keeps one light timer: no frame loop, nothing sent to the test while it runs.
+const install = () => {
+  if (window !== top) return
+  const log: unknown[] = []
+  const describe = (node: EventTarget | null | undefined) =>
+    node instanceof Element
+      ? node.tagName.toLowerCase() +
+        (node.id ? "#" + node.id : "") +
+        (node.getAttribute("aria-label") ? `[${node.getAttribute("aria-label")}]` : "")
+      : node === document
+        ? "document"
+        : String(node)
+  const state = (x: number, y: number) => ({
+    dialogs: Array.from(document.querySelectorAll("dialog"), (dialog) => ({
+      name: dialog.getAttribute("aria-label"),
+      open: dialog.open,
+      closing: dialog.hasAttribute("data-closing"),
+    })),
+    active: describe(document.activeElement),
+    menu: !!document.getElementById("account-menu"),
+    at: describe(document.elementFromPoint(x, y)),
+  })
+  Object.assign(window, { press84: { log, state } })
+  const now = () => Math.round(performance.now() * 10) / 10
+  performance.setResourceTimingBufferSize(2000)
+  let tick = performance.now()
+  setInterval(() => {
+    const at = performance.now()
+    if (at - tick >= 300) log.push({ t: Math.round(tick), type: "held", ms: Math.round(at - tick) })
+    tick = at
+  }, 50)
+  for (const type of ["pointerdown", "click"])
+    addEventListener(
+      type,
+      (event) => {
+        const { clientX, clientY, timeStamp, target } = event as MouseEvent
+        log.push({
+          t: now(),
+          type,
+          sent: Math.round(timeStamp * 10) / 10,
+          target: describe(target),
+          path: describe(event.composedPath()[0]),
+          ...state(clientX, clientY),
+        })
+      },
+      true,
+    )
+  new MutationObserver((records) => {
+    for (const { target, attributeName } of records)
+      log.push({
+        t: now(),
+        type: `${attributeName}=${(target as Element).getAttribute(attributeName!)}`,
+        target: describe(target),
+      })
+  }).observe(document, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-closing", "aria-expanded"],
+  })
+  // The sheets are children of the body.
+  addEventListener("DOMContentLoaded", () =>
+    new MutationObserver((records) => {
+      for (const { removedNodes, addedNodes } of records) {
+        for (const node of removedNodes)
+          if (node instanceof HTMLDialogElement) log.push({ t: now(), type: "removed", target: describe(node) })
+        for (const node of addedNodes)
+          if (node instanceof HTMLDialogElement) log.push({ t: now(), type: "added", target: describe(node) })
+      }
+    }).observe(document.body, { childList: true }),
+  )
+}
+
+export const test = base.extend<{ press84: void }>({
+  press84: [
+    async ({ page }, use, info) => {
+      await page.addInitScript(install)
+      await use()
+      const lines = info.errors.map(({ stack, message }) => ({
+        line: Number(/sheet-focus\.spec\.ts:(\d+)/.exec(stack ?? "")?.[1] ?? 0),
+        message: (message ?? "").replace(/\u001b\[[0-9;]*m/g, "").split("\n")[0],
+      }))
+      const read = await Promise.race([
+        page.evaluate(() => {
+          const { log, state } = (
+            window as never as {
+              press84: { log: unknown[]; state: (x: number, y: number) => unknown }
+            }
+          ).press84
+          const box = document.querySelector(".account-trigger")?.getBoundingClientRect()
+          return {
+            now: Math.round(performance.now()),
+            end: box ? state(box.x + box.width / 2, box.y + box.height / 2) : null,
+            log,
+            coins: performance
+              .getEntriesByType("resource")
+              .map((entry) => entry as PerformanceResourceTiming)
+              .filter(({ name }) => new URL(name).pathname.startsWith("/coins/"))
+              .map(({ name, initiatorType, startTime, responseEnd }) => [
+                new URL(name).pathname,
+                initiatorType,
+                Math.round(startTime),
+                Math.round(responseEnd),
+              ]),
+          }
+        }),
+        new Promise((done) => setTimeout(() => done("no answer in 5 s"), 5000)),
+      ]).catch((error: unknown) => String(error))
+      console.log(
+        "PRESS " +
+          JSON.stringify({ project: info.project.name, status: info.status, ms: info.duration, lines, read }),
+      )
+    },
+    { auto: true },
+  ],
+})

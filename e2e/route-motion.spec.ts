@@ -735,8 +735,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
   }) => {
     await page.emulateMedia({ reducedMotion })
     await open(page, "/market?lang=en")
-    // The router leaves the page where it is while the new page's top is in view. 1 px and 65 px are how far WebKit
-    // moves a coin by itself on a wide window and on a phone; the last one is the end of the page.
+    // At 1 px and 65 px Market's top is still in view, which alone must not count as having arrived there; the last one
+    // is the end of the page.
     for (const offset of [1, 65, Infinity]) {
       await page.locator(".market-catalog .prize").first().click()
       await expect(page.locator("#coin-page")).toBeVisible()

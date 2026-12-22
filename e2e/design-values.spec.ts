@@ -137,3 +137,63 @@ test("a sheet takes the lp modal values", async ({ page }) => {
     })
   }
 })
+
+test("reduced motion rests the Luster sweep lit over a hovered primary button", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/?lang=en")
+  await page
+    .locator("main")
+    .evaluate((main) =>
+      main.insertAdjacentHTML(
+        "afterbegin",
+        `<button id="probe" class="btn btn-primary">On</button>`,
+      ),
+    )
+  const sweep = () =>
+    page.locator("#probe").evaluate((button) => {
+      const { transform, opacity } = getComputedStyle(button, "::after")
+      return { transform, opacity }
+    })
+  await page.mouse.move(0, 0)
+  await expect.poll(sweep).toEqual({ transform: "none", opacity: "0" })
+  await page.locator("#probe").hover()
+  await expect.poll(sweep).toEqual({ transform: "none", opacity: "0.5" })
+})
+
+test("a sheet keeps its panels, menu and full height on the neutral surface", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/?lang=en")
+  const colours = await page.evaluate(() => {
+    const dialog = document.createElement("dialog")
+    dialog.className = "sheet framed-sheet"
+    dialog.dataset.sheetFull = ""
+    dialog.innerHTML = `<div class="account-menu"></div>
+      <div class="quote"><div class="verdict"></div></div>
+      <div class="chart-ref"><em>Gacha value</em></div>
+      <p class="deposit-balance"><b>0 SOL</b></p>`
+    document.body.append(dialog)
+    dialog.showModal()
+    const background = (selector: string) =>
+      getComputedStyle(dialog.querySelector(selector)!).backgroundColor
+    const result = {
+      menu: background(".account-menu"),
+      quote: background(".quote"),
+      verdict: background(".verdict"),
+      chartLabel: background(".chart-ref em"),
+      balanceWeight: getComputedStyle(dialog.querySelector(".deposit-balance b")!).fontWeight,
+      topBorder: getComputedStyle(dialog).borderTopWidth,
+    }
+    dialog.remove()
+    return result
+  })
+  expect(colours).toEqual({
+    menu: "rgba(0, 0, 0, 0)",
+    quote: "rgb(255, 255, 255)",
+    verdict: "rgb(246, 244, 238)",
+    chartLabel: "rgb(246, 244, 238)",
+    balanceWeight: "400",
+    topBorder: "0px",
+  })
+})

@@ -10,40 +10,64 @@ function skipIfIneligible(from: URL, to: URL) {
 
 function installDocumentMotion(skip: typeof skipIfIneligible) {
   // Before hydration a menu link follows the browser's normal document navigation.
-  // A handled router click has already been cancelled by the time it reaches window.
   let opening: HTMLAnchorElement | null = null
+  let expiry = 0
   const clearPress = () => {
+    clearTimeout(expiry)
     opening?.removeAttribute("data-opening")
     opening = null
   }
+  // React stops a click at document while it is still hydrating the link, so mark the press before React sees it.
+  window.addEventListener(
+    "click",
+    (event) => {
+      clearPress()
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        !(event.target instanceof Element)
+      )
+        return
+      const link = event.target.closest<HTMLAnchorElement>("#main-navigation a[href]")
+      if (
+        !link ||
+        link.target ||
+        link.hasAttribute("download") ||
+        link.relList.contains("external") ||
+        link.origin !== location.origin ||
+        link.href === location.href
+      )
+        return
+      opening = link
+      link.setAttribute("data-opening", "")
+      // Not every load that ends without a page is reported: an empty response is not, nor is a stop after start-up
+      // has replaced the history entry.
+      expiry = window.setTimeout(clearPress, 10_000)
+    },
+    { capture: true },
+  )
+  // A click the router handles comes back cancelled in the same task, before any frame shows the mark.
   window.addEventListener("click", (event) => {
-    clearPress()
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      !(event.target instanceof Element)
-    )
-      return
-    const link = event.target.closest<HTMLAnchorElement>("#main-navigation a[href]")
-    if (
-      !link ||
-      link.target ||
-      link.hasAttribute("download") ||
-      link.relList.contains("external") ||
-      link.origin !== location.origin ||
-      link.href === location.href
-    )
-      return
-    opening = link
-    link.setAttribute("data-opening", "")
+    if (event.defaultPrevented) clearPress()
   })
-  for (const event of ["pagehide", "pageshow", "popstate", "pointerdown", "keydown"])
+  for (const event of ["pagehide", "popstate", "pointerdown", "keydown"])
     window.addEventListener(event, clearPress)
-  window.navigation?.addEventListener("navigateerror", clearPress)
+  // Replacing the history entry during start-up reports the pending page as aborted although it keeps loading. The
+  // replacement announces itself in the same task; a stopped load announces nothing more.
+  let aborted = false
+  window.navigation?.addEventListener("navigateerror", () => {
+    aborted = true
+    setTimeout(() => {
+      if (aborted) clearPress()
+      aborted = false
+    })
+  })
+  window.navigation?.addEventListener("navigate", () => {
+    aborted = false
+  })
   window.addEventListener("pagereveal", () => {
     const activation = window.navigation?.activation
     if (

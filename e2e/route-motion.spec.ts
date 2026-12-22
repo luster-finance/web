@@ -1,5 +1,7 @@
 // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
 // Each test records every frame from the action until the motion is over and judges what those frames show.
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
@@ -1679,3 +1681,239 @@ for (const start of ["top", "scrolled"] as const) {
     })
   }
 }
+
+// What the page saw of one menu press: whether React had begun to hydrate the document and had reached the link, whether
+// the click came back up to window, and whether the link showed as pressed in each frame after it.
+type MenuPress = {
+  hydrating: boolean
+  hydrated: boolean
+  bubbled: boolean
+  frames: boolean[]
+  // Every time the mark went on or off, painted or not.
+  changes: number
+  // History entries replaced and navigations reported as aborted after the press.
+  replaced: number
+  aborted: number
+}
+const pressKey = "menu-press"
+const readPress = (page: Page) =>
+  page.evaluate(
+    (key) => JSON.parse(sessionStorage.getItem(key) ?? "null") as MenuPress | null,
+    pressKey,
+  )
+
+function recordMenuMark(key: string) {
+  let press: MenuPress | null = null
+  const save = () => sessionStorage.setItem(key, JSON.stringify(press))
+  const reactKey = (node: object, prefix: string) =>
+    Object.keys(node).some((name) => name.startsWith(prefix))
+  // First in line: React listens on document, below window.
+  window.addEventListener(
+    "click",
+    (event) => {
+      const link =
+        event.target instanceof Element ? event.target.closest("#main-navigation a") : null
+      if (!link) return
+      const current: MenuPress = {
+        hydrating: reactKey(document, "_reactListening"),
+        hydrated: reactKey(link, "__reactProps$"),
+        bubbled: false,
+        frames: [],
+        changes: 0,
+        replaced: 0,
+        aborted: 0,
+      }
+      press = current
+      new MutationObserver((records) => {
+        current.changes += records.length
+        save()
+      }).observe(link, { attributeFilter: ["data-opening"] })
+      const frame = () => {
+        if (press !== current) return
+        current.frames.push(link.hasAttribute("data-opening"))
+        save()
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+      save()
+    },
+    { capture: true },
+  )
+  window.addEventListener("click", () => {
+    if (press) press.bubbled = true
+  })
+  window.navigation?.addEventListener("navigateerror", () => {
+    if (press) press.aborted++
+  })
+  const replace = history.replaceState.bind(history)
+  history.replaceState = (...args) => {
+    if (press) press.replaced++
+    replace(...args)
+  }
+}
+
+// Opens Market with the shell's client components held back. The router has started and React listens on document, but
+// it cannot finish hydrating, so a press on the menu is still the browser's own.
+async function openWhileHydrating(page: Page) {
+  const manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8")) as Record<
+    string,
+    { file: string; dynamicImports?: string[] }
+  >
+  const shell = Object.entries(manifest).find(
+    ([name, { dynamicImports }]) =>
+      name.startsWith("virtual:vinext-client-reference-group") &&
+      dynamicImports?.includes("src/edition/market.ts"),
+  )
+  const file = "/" + shell![1].file
+  const held = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === file,
+    async (route) => {
+      await held.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  await page.addInitScript(recordMenuMark, pressKey)
+  await page.goto("/market?lang=en", { waitUntil: "commit" })
+  await page.waitForFunction(() =>
+    Object.keys(document).some((name) => name.startsWith("_reactListening")),
+  )
+  return {
+    link: page.locator('#main-navigation a[data-locale-path="/profile"]'),
+    hydrate: async () => {
+      held.resolve()
+      await expect(page.locator(".account .sign-in")).toBeEnabled()
+    },
+    release: held.resolve,
+  }
+}
+
+// Holds the document a menu press asks for until the test answers it.
+async function holdDocument(page: Page, path: MenuPath) {
+  const requested = Promise.withResolvers<void>()
+  const answer = Promise.withResolvers<"page" | "no content" | "failed">()
+  await page.route(
+    (url) => url.pathname === path && !url.searchParams.has("_rsc"),
+    async (route) => {
+      if (!route.request().isNavigationRequest()) return route.continue()
+      requested.resolve()
+      const outcome = await answer.promise
+      await (
+        outcome === "page"
+          ? route.continue()
+          : outcome === "failed"
+            ? route.abort("failed")
+            : route.fulfill({ status: 204 })
+      ).catch(() => {})
+    },
+  )
+  return { requested: requested.promise, answer: answer.resolve }
+}
+
+test("a menu press while the page is still hydrating shows at once and stays until the next page", async ({
+  page,
+  isMobile,
+}) => {
+  const profile = await holdDocument(page, "/profile")
+  const { hydrate, release } = await openWhileHydrating(page)
+  try {
+    await press(page, "/profile", isMobile)
+    await profile.requested
+    await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(2)
+    // The case under test: React had begun, had not reached the link, and kept the click from window.
+    expect(await readPress(page)).toMatchObject({
+      hydrating: true,
+      hydrated: false,
+      bubbled: false,
+    })
+    expect((await readPress(page))!.frames, "pressed from the first frame").not.toContain(false)
+    // The rest of the start-up replaces the history entry, which reports the pending page as aborted.
+    await hydrate()
+    await expect.poll(async () => (await readPress(page))!.replaced).toBeGreaterThan(0)
+    const frames = (await readPress(page))!.frames.length
+    await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(frames)
+    profile.answer("page")
+    await expect(page).toHaveURL("/profile?lang=en")
+    const pressed = (await readPress(page))!
+    if (await page.evaluate(() => "navigation" in window))
+      expect(pressed.aborted, "the start-up aborts the reported navigation").toBeGreaterThan(0)
+    expect(pressed.frames, "pressed in every frame until the next page").not.toContain(false)
+  } finally {
+    release()
+    profile.answer("page")
+  }
+})
+
+test("a menu press the router handles never shows the native press", async ({ page, isMobile }) => {
+  await page.addInitScript(recordMenuMark, pressKey)
+  await open(page, "/market?lang=en")
+  await press(page, "/profile", isMobile)
+  await expect(page).toHaveURL("/profile?lang=en")
+  await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(2)
+  const pressed = (await readPress(page))!
+  expect(pressed).toMatchObject({ hydrated: true, bubbled: true })
+  expect(pressed.frames).not.toContain(true)
+})
+
+test("a modified press, a new tab and the page's own link never show the native press", async ({
+  page,
+  context,
+}) => {
+  const { link, release } = await openWhileHydrating(page)
+  // The page's own link loads it again; held, so that this document stays to be read.
+  const market = await holdDocument(page, "/market")
+  const still = async () => {
+    await expect.poll(async () => (await readPress(page))!.frames.length).toBeGreaterThan(2)
+    expect(await readPress(page)).toMatchObject({ hydrating: true, hydrated: false, changes: 0 })
+    expect((await readPress(page))!.frames).not.toContain(true)
+    for (const tab of context.pages()) if (tab !== page) await tab.close()
+  }
+  try {
+    await link.click({ modifiers: ["ControlOrMeta"] })
+    await still()
+    await link.evaluate((node: HTMLAnchorElement) => (node.target = "_blank"))
+    await link.click()
+    await still()
+    await page
+      .locator('#main-navigation a[data-locale-path="/market"]')
+      .click({ noWaitAfter: true })
+    await market.requested
+    await still()
+  } finally {
+    release()
+    market.answer("page")
+  }
+})
+
+for (const outcome of ["stopped", "stopped after the start-up", "no content", "failed"] as const)
+  test(`a menu press does not stay when its page never arrives (${outcome})`, async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(
+      outcome === "failed" && browserName !== "webkit",
+      "Chromium replaces the page with its own error page",
+    )
+    const profile = await holdDocument(page, "/profile")
+    const { link, hydrate, release } = await openWhileHydrating(page)
+    try {
+      const sameDocument = await markDocument(page)
+      await press(page, "/profile", isMobile)
+      await profile.requested
+      await expect(link).toHaveAttribute("data-opening", "")
+      if (outcome === "stopped after the start-up") {
+        await hydrate()
+        await expect.poll(async () => (await readPress(page))!.replaced).toBeGreaterThan(0)
+      }
+      if (outcome === "stopped" || outcome === "stopped after the start-up")
+        await page.evaluate(() => window.stop())
+      else profile.answer(outcome)
+      await expect(link).not.toHaveAttribute("data-opening", "")
+      expect(await sameDocument()).toBe(true)
+      await expect(page).toHaveURL("/market?lang=en")
+    } finally {
+      release()
+      profile.answer("page")
+    }
+  })

@@ -712,6 +712,11 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
 .coin-filters {display:flex;align-items:center;gap:6px;margin-bottom:16px;overflow:auto;scrollbar-width:none}
 .coin-filters .chip {flex:none;min-width:44px;height:44px;width:auto}
+/* Whole-pixel widths, a hair over each label: the fallback and Geist Mono round differently, and the row must not move. */
+.coin-filters .chip[data-filter=""]:lang(en) {min-width:92px}
+.coin-filters .chip[data-filter=grail] {min-width:59px}
+.coin-filters .chip[data-filter=rare] {min-width:51px}
+.coin-filters .chip:is([data-filter=scarce],[data-filter=common]) {min-width:67px}
 .prize {height:100%;gap:6px}
 .prize-img {background:var(--neutral);border-radius:var(--r-md)}
 .prize-img img {width:76%}

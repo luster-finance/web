@@ -22,6 +22,10 @@ export type Frame = {
   barOpacity: number
   drawBar: number[]
   chrome: number
+  scrollY: number
+  // The first visible Market card: its opacity with every ancestor's, and its box.
+  marketCardOpacity: number | null
+  marketCardBox: number[]
   photo: number | null
   // The body's own CSS animation as computed: name, duration and timing function.
   animation: string
@@ -132,6 +136,12 @@ export function installRecorder() {
     return [x, y, width, height].map((value) => Math.round(value * 10) / 10)
   }
   const pseudo = (name: string) => getComputedStyle(document.documentElement, name)
+  const effectiveOpacity = (element: Element) => {
+    let opacity = 1
+    for (let node: Element | null = element; node; node = node.parentElement)
+      opacity *= Number(getComputedStyle(node).opacity)
+    return opacity
+  }
   const frame = () => {
     requestAnimationFrame(frame)
     if (at === null) return
@@ -165,13 +175,7 @@ export function installRecorder() {
     const opacity = Number(style.opacity)
     const filter = style.filter
     const photo = content.querySelector("#coin-page .coin-photo img")
-    let chrome = 1
-    for (
-      let node: Element | null = document.querySelector(".site-header");
-      node;
-      node = node.parentElement
-    )
-      chrome *= Number(getComputedStyle(node).opacity)
+    const marketCard = content.querySelector(".market-catalog li:not([hidden]) > .prize")
     motion.frames.push({
       t: Math.round(performance.now() - at),
       heads: [...content.querySelectorAll("h1")]
@@ -199,7 +203,10 @@ export function installRecorder() {
       tabs: box(document.getElementById("main-navigation")),
       barOpacity: Number(getComputedStyle(document.querySelector(".draw-bar-motion")!).opacity),
       drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
-      chrome,
+      chrome: effectiveOpacity(document.querySelector(".site-header")!),
+      scrollY,
+      marketCardOpacity: marketCard && effectiveOpacity(marketCard),
+      marketCardBox: box(marketCard),
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
       fadeTime,
       filter,

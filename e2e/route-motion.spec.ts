@@ -352,6 +352,29 @@ function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | 
   expect(result.frames.at(-1)!.snapshot).toBeNull()
 }
 
+// A coin's Back and body link show Market where it lands, at full strength from its first frame. `card` is the first
+// card's box before the visitor left; without it the box only has to hold still.
+function expectMarketReturn(
+  result: Awaited<ReturnType<typeof record>>,
+  landing: number,
+  card?: number[],
+) {
+  const arrived = result.frames.filter((frame) => frame.heads[0] === h1["/market"])
+  // One switch from the coin to Market, with no blank or second page after it.
+  expect(finalFrames(result.frames, h1["/market"])).toHaveLength(arrived.length)
+  for (const frame of arrived) {
+    expect(frame.opening, `opening screen at ${frame.t} ms`).toBe(false)
+    expect(frame.marketCardOpacity, `Market card opacity at ${frame.t} ms`).toBe(1)
+    expect(Math.round(frame.scrollY), `scroll at ${frame.t} ms`).toBe(landing)
+    expect(frame.marketCardBox, `Market card box at ${frame.t} ms`).toEqual(
+      card ?? arrived[0]!.marketCardBox,
+    )
+  }
+  expect(result.transitions).toBe(0)
+  expect(result.fades).toEqual([])
+  expectStill(result.frames)
+}
+
 test.describe("menu presses", () => {
   test("after the warm-up show only the new page, from 40% to full in 400 ms", async ({
     page,
@@ -572,7 +595,8 @@ for (const from of ["/", "/market"] as const)
       const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
       await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
       expectCleanFrames(back.frames, listHead)
-      if (narrow(page)) expectSlide(back, -1)
+      if (from === "/market") expectMarketReturn(back, scroll)
+      else if (narrow(page)) expectSlide(back, -1)
       else expectFade(back, listHead)
       expect(Math.round(await page.evaluate(() => scrollY))).toBe(scroll)
 
@@ -585,10 +609,107 @@ for (const from of ["/", "/market"] as const)
       const link = await record(page, () => page.locator("#content .back-link").click())
       await expect(page).toHaveURL(/\/market\?lang=en$/)
       expectCleanFrames(link.frames, h1["/market"])
-      if (narrow(page)) expectSlide(link, -1)
-      else expectFade(link, h1["/market"])
+      expectMarketReturn(link, 0)
     })
   })
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`from deep in Market, a coin's Back and body link show the cards in place (${reducedMotion})`, async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text())
+    })
+    await page.emulateMedia({ reducedMotion })
+    await open(page, "/market?lang=en")
+    const card = page.locator(".market-catalog .prize").nth(30)
+    await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
+    const place = () =>
+      page.evaluate(() => {
+        const { x, y, width, height } = document
+          .querySelector(".market-catalog li:not([hidden]) > .prize")!
+          .getBoundingClientRect()
+        return {
+          scroll: Math.round(scrollY),
+          box: [x, y, width, height].map((value) => Math.round(value * 10) / 10),
+        }
+      })
+    const left = await place()
+    expect(left.scroll).toBeGreaterThan(1000)
+    const openCoin = async () => {
+      await card.click()
+      await expect(page.locator("#coin-page")).toBeVisible()
+      await page.waitForTimeout(400)
+    }
+
+    await openCoin()
+    const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+    await expect(page).toHaveURL("/market?lang=en")
+    expectCleanFrames(back.frames, h1["/market"])
+    expectMarketReturn(back, left.scroll, left.box)
+
+    await openCoin()
+    const link = await record(page, () => page.locator("#content .back-link").click())
+    await expect(page).toHaveURL("/market?lang=en")
+    expectCleanFrames(link.frames, h1["/market"])
+    expectMarketReturn(link, 0)
+    expect(errors).toEqual([])
+  })
+
+test("a full document load from a coin to Market cross-fades only for a menu press", async ({
+  page,
+}) => {
+  // Before hydration, or with target=_self, the browser loads a new document and may cross-fade it.
+  await page.addInitScript(() => {
+    window.addEventListener("pagereveal", (event) => {
+      const report = (motion: string) => {
+        document.documentElement.dataset.revealed = motion
+      }
+      const fades = () => {
+        const bodies = document
+          .getAnimations()
+          .flatMap(({ effect }) =>
+            effect instanceof KeyframeEffect && effect.pseudoElement?.includes("(route-content)")
+              ? [`${effect.pseudoElement} ${Number(effect.getTiming().duration)}`]
+              : [],
+          )
+        report(bodies.sort().join(", "))
+      }
+      if (event.viewTransition) void event.viewTransition.ready.then(fades, () => report("still"))
+      else report("still")
+    })
+  })
+  await page.goto("/market?lang=en")
+  test.skip(!(await page.evaluate(() => "onpagereveal" in window)), "No document transitions")
+  const revealed = page.locator("html[data-revealed]")
+  const load = async (selector: string) => {
+    const link = page.locator(selector).first()
+    await link.evaluate((node) => node.setAttribute("target", "_self"))
+    await link.click()
+  }
+  const openCoin = async () => {
+    await load(".market-catalog .prize")
+    await expect(page.locator("#coin-page")).toBeVisible()
+  }
+  const arrival = async () => {
+    await expect(page).toHaveURL("/market?lang=en")
+    await expect(page.locator(".market-catalog .prize").first()).toBeVisible()
+    return revealed.getAttribute("data-revealed")
+  }
+  await openCoin()
+  await page.goBack()
+  expect(await arrival()).toBe("still")
+  await openCoin()
+  await load("#content .back-link")
+  expect(await arrival()).toBe("still")
+  await openCoin()
+  await load('#main-navigation a[data-locale-path="/market"]')
+  expect(await arrival()).toBe(
+    "::view-transition-new(route-content) 160, ::view-transition-old(route-content) 120",
+  )
+})
 
 test("the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance", async ({
   page,
@@ -713,8 +834,9 @@ for (const native of [false, true])
   test(`Back or Forward during a coin's motion shows its page at once${native ? ", also after a swipe" : ""}`, async ({
     page,
   }) => {
-    await open(page, "/market?lang=en")
-    const card = page.locator(".market-catalog .prize").first()
+    // Back to Gacha still moves at every width, so Forward can interrupt it. Back to Market has no motion to cut.
+    await open(page, "/?lang=en")
+    const card = page.locator(`${lists["/"]} .prize`).first()
     const coin = new URL((await card.getAttribute("href"))!, page.url()).href
     if (native)
       await page.evaluate(() =>
@@ -725,15 +847,14 @@ for (const native of [false, true])
     const back = await record(page, async () => {
       await card.click()
       await whileMoving(page, "back", "/coins/")
-      await page.waitForURL("**/market?lang=en")
+      await page.waitForURL("/?lang=en")
     })
     for (const frame of back.frames) {
       expect(frame.heads).toHaveLength(1)
       if (frame.snapshot) expect(frame.snapshot.old).toBe(false)
     }
     // From the frame after the coin was last on screen, if it ever was.
-    const returned =
-      back.frames.map(({ heads }) => heads[0] !== h1["/market"]).lastIndexOf(true) + 1
+    const returned = back.frames.map(({ heads }) => heads[0] !== h1["/"]).lastIndexOf(true) + 1
     expect(back.frames.length - returned).toBeGreaterThan(0)
     expectStill(back.frames.slice(returned))
 
@@ -749,19 +870,18 @@ for (const native of [false, true])
     await expect(page.locator("#coin-page")).toBeVisible()
     await page.waitForTimeout(400)
     const forward = await record(page, async () => {
-      await whileMoving(page, "forward", "/market", "back")
+      await whileMoving(page, "forward", "/", "back")
       await page.waitForURL(coin)
     })
-    const arrived =
-      forward.frames.map(({ heads }) => heads[0] === h1["/market"]).lastIndexOf(true) + 1
+    const arrived = forward.frames.map(({ heads }) => heads[0] === h1["/"]).lastIndexOf(true) + 1
     expect(forward.frames.length - arrived).toBeGreaterThan(0)
     expectStill(forward.frames.slice(arrived))
 
-    // The next action moves as usual.
+    // A later body link returns to the top of Market at full strength.
     const again = await record(page, () => page.locator("#content .back-link").click())
     await expect(page).toHaveURL(/\/market\?lang=en$/)
-    if (narrow(page)) expectSlide(again, -1)
-    else expectFade(again, h1["/market"])
+    expectMarketReturn(again, 0)
+    await expectMotionAgain(page)
   })
 
 test("Back during a coin's motion after a language change still shows the list at once", async ({

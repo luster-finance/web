@@ -1,4 +1,4 @@
-name: verify two WebKit failures
+name: verify LUS-155 and LUS-165
 on:
   pull_request:
 
@@ -10,41 +10,49 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     env:
-      SPEC: ${{ matrix.spec }}
+      SPEC: sheet-focus
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include:
-          - {
-              name: "opening 218",
-              spec: opening,
-              server: design-review,
-              project: mobile-webkit,
-              title: "Escape during the coin handoff keeps the same result open",
-            }
-          - {
-              name: "route-motion 427",
-              spec: route-motion,
-              server: public,
-              project: desktop-webkit,
-              title: "a press during a fade shows its page at full strength at once",
-            }
+          - name: LUS-155
+            project: desktop-webkit
+            title: design review focuses Wallet after a mouse handoff from Add SOL with reduce
+            from: "transition-property: opacity !important"
+            to: "transition: none !important"
+          - name: LUS-165
+            project: mobile-webkit
+            title: design review mobile Account hands off focus to Add SOL
+            from: "-webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity 300ms"
+            to: "transition: opacity 300ms"
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
       - uses: ./.github/actions/setup
       - run: bunx playwright install --with-deps chromium chrome webkit
-      - name: Build and start both sides
+      - name: Build and start the three versions
         env:
-          SERVER: ${{ matrix.server }}
+          FROM: ${{ matrix.from }}
+          TO: ${{ matrix.to }}
+          SERVER: design-review
         run: |
-          git fetch -q origin b3c0618debdaafc944e8b602d3d5371e453ab976 1d46437be22b8034614c8bb9764f32bd98005808
+          git fetch -q origin 1d46437be22b8034614c8bb9764f32bd98005808 e02f1f88b4e34de323f9155395353be3f489435c
           serve() {
             git worktree add -q "$RUNNER_TEMP/$1" "$2"
             cd "$RUNNER_TEMP/$1"
             bun install --frozen-lockfile --ignore-scripts > /dev/null
+            python3 - "$1" <<'PY'
+          import os, sys
+          def swap(path, old, new):
+              text = open(path).read()
+              assert text.count(old) == 1, (path, old, text.count(old))
+              open(path, "w").write(text.replace(old, new))
+          swap("src/account-menu.ts", "const focusIfUnclaimed = () => {", 'const focusIfUnclaimed = () => {\n                performance.mark("focusIfUnclaimed " + (document.activeElement === document.body))')
+          if sys.argv[1] == "without":
+              swap("src/style.css", os.environ["FROM"], os.environ["TO"])
+          PY
             if [ "$SERVER" = design-review ]; then
               CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
             else
@@ -62,12 +70,13 @@ jobs:
           ready=api/pay/config
           [ "$SERVER" = design-review ] && ready=design-review
           serve release 1d46437be22b8034614c8bb9764f32bd98005808 5181 "$ready"
-          serve head b3c0618debdaafc944e8b602d3d5371e453ab976 5182 "$ready"
-      - name: The same test on the release and on the PR, in turn
+          serve pr88 e02f1f88b4e34de323f9155395353be3f489435c 5182 "$ready"
+          serve without e02f1f88b4e34de323f9155395353be3f489435c 5183 "$ready"
+      - name: The same test on the three versions, in turn
         env:
           PROJECT: ${{ matrix.project }}
           TITLE: ${{ matrix.title }}
-          SERVER: ${{ matrix.server }}
+          SERVER: design-review
           PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
         run: |
           nproc
@@ -83,7 +92,8 @@ jobs:
             until=$(( $(date +%s) + 14 * 60 ))
             while [ "$(date +%s)" -lt "$until" ]; do
               run release 5181
-              run head 5182
+              run pr88 5182
+              run without 5183
             done
             if [ -n "$pids" ]; then kill $pids; fi
           done

@@ -40,6 +40,14 @@ export const test = base.extend<{ diag: void }>({
     async ({ page }, use, info) => {
       await page.addInitScript(install)
       await use()
+      for (const { name, body } of info.attachments)
+        if (/^wallet-(add-sol-frames|handoff-focus)$/.test(name) && body) {
+          const value = JSON.parse(body.toString())
+          const marks = await page
+            .evaluate(() => performance.getEntriesByType("mark").map(({ name, startTime }) => [name, Math.round(startTime)]))
+            .catch(() => "no answer")
+          console.log("ATTACH " + JSON.stringify({ name, status: info.status, marks, value: name.endsWith("frames") ? value.map((f: { ms: number; backdrop: number; opacity: number | null; layers: { opacity: number }[] }) => [Math.round(f.ms), Number(f.backdrop.toFixed(3)), f.opacity, ...f.layers.map((l) => Number(l.opacity.toFixed(3)))]) : value }))
+        }
       if (info.status === info.expectedStatus) return
       const read = await Promise.race([
         page.evaluate(() => {

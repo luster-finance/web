@@ -160,7 +160,7 @@ components:
 
 ブランド共通の正本は [lp の DESIGN.md](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md) で、色・書体・形・言葉のルールはそちらが上位になる。ブランドの考え方と言葉のルールは lp の [Overview](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#overview)、ロゴは [Logo](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#logo)、画像は [Imagery](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#imagery) に従う。このファイルには `testnet.luster.finance` のアプリ画面で使う値と使い方だけを書く。
 
-[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。web の画面は 12/21 のデモの後に lp の値へ揃える。それまでは `src/style.css` と値が違う所がある。
+[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。ヘッダー（固定・透明から `neutral` 60% への切り替え・PC の高さ 72px）は、まだ `src/style.css` が lp の値に揃っていない。
 
 ## Overview
 
@@ -219,10 +219,10 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 
 ## Typography
 
-書体の役割と段階は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じにし、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は lp の値に合わせて詰める。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
+書体の役割と段階は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じにし、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`（コイン詳細のページは、767px 以下で名前が折り返して Draw now がタブの下に隠れないよう `headline-sm`）、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は lp の値に合わせて詰める。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
 
 - **差し替え**：書体が差し替わるときに文字を動かさない。英字の subset を先読みし、代替フォント（Georgia・Arial）の大きさと縦の寸法を web フォントに合わせる。文字の箱は行の高さを固定し、隣の要素の位置が文字の幅で変わらないようにする。
-- **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（Newsreader・Geist・Geist Mono）のままにする。この表示は [LUS-60](https://linear.app/luster-finance/issue/LUS-60)（[PR #16](https://github.com/luster-finance/web/pull/16)）で実装した。
+- **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（Newsreader・Geist・Geist Mono）のままにする。日本語の見出しは語の途中で折らず、スマホで 2 行になるものは `src/i18n/messages.ts` に折ってよい位置（`\u200b`）を入れる。
 
 ## Layout
 
@@ -238,7 +238,7 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 
 ## Elevation & Depth
 
-階層は lp の [Elevation & Depth](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#elevation--depth) と同じく色の段差で表す。影は `--shadow` の 1 種類にして、浮いている要素（シート、ドロップダウン）にだけ付ける。シートの背後は墨色を薄く敷き、`blur(4px)` をかける。
+階層は lp の [Elevation & Depth](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#elevation--depth) と同じく色の段差で表す。影は `--shadow` の 1 種類にして、浮いている要素（シート、ドロップダウン）にだけ付ける。シートの背後は墨色を薄く敷く。lp と違い、`blur(4px)` はかけない。Linux の WebKit で 1 コマの最長が約 50ms から 110〜200ms に延び、シートの開閉で背後の暗さが途切れるためで、軽い方法が見つかれば戻す（[LUS-166](https://linear.app/luster-finance/issue/LUS-166)）。
 
 ## Shapes
 
@@ -249,11 +249,11 @@ Solana Devnet のコインガチャと円建てチケットのアプリで、画
 
 - **Buttons**：主要なボタン（`button-primary`）は 1 画面に 1 つにする。抽選と支払いの操作は、その一番大きい形（`button-draw`）にしてパネルの幅いっぱいに置く。ほかの操作は `button-secondary`、ヘッダーやシートの中の小さな操作は `button-small` の高さにする。ボタンの `padding` は左右の余白で、上下には余白を取らず `height` で高さを決める。ホバーでは Luster sweep を 1 回流し、押下中は `scale(0.98)` にする。読み込み中はスピナーを表示して無効にし、無効の主要なボタンは `secondary` の塗り（`button-primary-disabled`）にする。
 - **Focus**：ボタン、リンク、選択肢は `tertiary` の 2px の枠を要素から 5px 離して出す。
-- **Chips**：一覧の絞り込みとグラフの期間を選ぶのに使う。文字は `label-md`（等幅・大文字）で `secondary` の色にし、選択中は墨色の塗り（`chip-selected`）にする。
+- **Chips**：一覧の絞り込みとグラフの期間を選ぶのに使う。文字は `label-md`（等幅・大文字）で `secondary` の色にし、選択中は墨色の塗り（`chip-selected`）にする。円はコインの意味に使うので、チップは横長のピルに見える大きさにする。一覧の絞り込みは見える高さを 32px、押せる範囲を縦 44px にする。
 - **Cards**：Market の賞品と Profile のコインは同じカード（`card`）で出す。NFT ごとに写真・表示名・tier・値を載せる。もう無い賞品は写真をグレーにして薄くする。
-- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
+- **Sheets**：コインの詳細、抽選の結果、トークンでの支払い、抽選の決まり方は、ページを移らずにシート（`modal`）で開く。面は `neutral`、枠は `outline`、幅は最大 600px にする。例外はコインの詳細のシートの幅だけで、写真と情報を 2 列に並べるため最大 960px にする（面・枠・角丸・背後の暗さはほかのシートと同じ）。モバイルの幅では画面の下から出る全幅のシートにし、上の角だけ丸め、下に safe area の分を足す。閉じるボタンはスクロールしても右上に残す。
 - **Rows**：一覧の 1 行（`token-row`）は左にコインのサムネイル（40px の正円）を置く。`height` は最小の高さ、`padding` は左右の余白で、長いラベルは折り返し、行を伸ばして収める。
-- **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。今の画面（コインの詳細シートの価格グラフ、Market の支払いシートの 24h）は `+` `−` の記号で、12/21 のデモの後に `▲` `▼` へ揃える。
+- **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。記号は読み上げず、上昇・下落と読ませる。
 - **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。
 - **Header**：Sign in は塗りの主要なボタン（`button-small` の高さ）にする。ページ上部では透明の背景にし、スクロール後は `neutral` を 60% の不透明度にした背景に `backdrop-filter: blur(16px) saturate(140%)` をかけ、下罫線を `outline` にする。今いるページのナビゲーションは `surface` の面と `outline` の枠で示す。
 - **Charts**：線は `primary` の 1 本、1.5px にし、下の塗りは付けないかごく薄くする。軸と罫線は `outline`、基準の価格は `tertiary` の破線で示し、値の目盛りは右に置く。

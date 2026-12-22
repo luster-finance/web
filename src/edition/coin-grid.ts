@@ -7,6 +7,7 @@ import { whenIdle } from "../idle"
 import { h } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
 import type { Inventory } from "../v3/types"
+import { showFocused } from "./focus-room"
 import { marketCardDepartureResumedEvent } from "./market-departure-entry"
 import { bindSortFilter } from "./sort-filter"
 
@@ -40,6 +41,8 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
   if (catalog && signal) prefetchVisibleCoins(catalog, signal)
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
+  const row = document.querySelector<HTMLElement>(".coin-filters")
+  row?.addEventListener("focusin", (event) => showFocused(row, event.target), { signal })
   const content = document.getElementById("market-filter-fields")
   const trigger = document.querySelector<HTMLButtonElement>("#market-sort-filter")
   const list = document.querySelector<HTMLElement>(".market-catalog .prizes")

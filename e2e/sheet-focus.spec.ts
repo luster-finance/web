@@ -825,6 +825,18 @@ test("design review Add SOL pressed while mobile Account still opens lets its sh
     expect(layers[1]!.opacity, `Add SOL's shade ${at}`).toBe(0)
     last = layers[0]!.opacity - 0.001
   }
+  // Account may be all the way down by now. It stays until its shade is full, and then Add SOL's takes over.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        for (const motion of document.getAnimations())
+          if (motion instanceof CSSTransition) motion.finish()
+        return document.querySelectorAll("dialog.sheet:modal").length
+      }),
+    )
+    .toBe(1)
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  expect(await deposit.evaluate((sheet) => getComputedStyle(sheet, "::backdrop").opacity)).toBe("1")
 })
 
 for (const [how, act] of [
@@ -834,9 +846,9 @@ for (const [how, act] of [
     (page: Page) => page.locator("#account-sheet").evaluate((sheet) => sheet.remove()),
   ],
   [
-    "the wallet changes",
+    "the user signs out",
     (page: Page) =>
-      page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet"))),
+      page.evaluate(() => document.dispatchEvent(new Event("design-review:sign-out"))),
   ],
 ] as const)
   test(`design review mobile Account leaves the page shaded or clear when ${how} on the way to Add SOL`, async ({
@@ -844,7 +856,7 @@ for (const [how, act] of [
     isMobile,
   }) => {
     test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
-    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    await page.goto(new URL("/?review=funded&lang=en", reviewURL).href)
     const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
     const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
     await open(page, page.getByRole("button", { name: "Account", exact: true }), "touch")
@@ -857,7 +869,7 @@ for (const [how, act] of [
     expect(await shade(), "Add SOL's shade while Account leaves").toBe(0)
     await act(page)
     await expect(page.locator("#account-sheet")).toHaveCount(0)
-    if (how === "the wallet changes") await expect(page.locator("dialog:modal")).toHaveCount(0)
+    if (how === "the user signs out") await expect(page.locator("dialog:modal")).toHaveCount(0)
     else expect(await shade(), "Add SOL's shade once Account is gone").toBe(1)
   })
 

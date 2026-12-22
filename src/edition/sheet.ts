@@ -34,22 +34,29 @@ function sheetChanged(dialog: HTMLDialogElement) {
 
 export function waitForSheetExit(surface: HTMLElement, finish: () => void) {
   surface.dataset.closing = ""
-  const transitions = surface.getAnimations({ subtree: true }).filter((motion) => {
-    const effect = motion.effect
-    return (
-      motion instanceof CSSTransition &&
-      effect instanceof KeyframeEffect &&
-      (effect.target === surface || effect.pseudoElement === "::backdrop")
-    )
-  })
+  const running = () =>
+    surface.getAnimations({ subtree: true }).filter((motion) => {
+      const effect = motion.effect
+      return (
+        motion instanceof CSSTransition &&
+        effect instanceof KeyframeEffect &&
+        (effect.target === surface || effect.pseudoElement === "::backdrop")
+      )
+    })
+  const settle = (motions: Animation[]) =>
+    Promise.allSettled(motions.map((motion) => motion.finished))
+  const transitions = running()
   if (!transitions.length) {
     finish()
     return
   }
   let canceled = false
-  void Promise.allSettled(transitions.map((motion) => motion.finished)).then(() => {
-    if (!canceled) finish()
-  })
+  // A kept backdrop (open() below) that was still fading in reaches full strength before the next sheet's replaces it.
+  void settle(transitions)
+    .then(() => settle(running()))
+    .then(() => {
+      if (!canceled) finish()
+    })
   return () => {
     canceled = true
     delete surface.dataset.closing

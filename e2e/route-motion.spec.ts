@@ -251,8 +251,10 @@ function finalFrames(frames: Frame[], head: string) {
 async function expectMotionAgain(page: Page) {
   await page.waitForTimeout(300)
   const card = page.locator(".market-catalog .prize").first()
-  const opened = await record(page, () => card.click())
-  await expect(page.locator("#coin-page")).toBeVisible()
+  const opened = await record(page, async () => {
+    await card.click()
+    await expect(page.locator("#coin-page")).toBeVisible()
+  })
   expectFade(opened, opened.frames.at(-1)!.heads[0]!, false, narrow(page))
 }
 

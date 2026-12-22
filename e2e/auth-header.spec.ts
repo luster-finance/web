@@ -463,6 +463,33 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
+test("Retry on a notice works while the account sheet is still closing", async ({
+  context,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "The account opens as a sheet on phones only")
+  const page = await fixturePages(context)()
+  await visit(page, "logout-error", "en")
+  await page.locator(".account-trigger").click()
+  // Hold the exit where it starts, so the tap lands inside it at any machine speed.
+  await page.evaluate(() => {
+    const hold = () => {
+      const sheet = document.querySelector("dialog.sheet[data-closing]")
+      if (!sheet) return requestAnimationFrame(hold)
+      for (const motion of sheet.getAnimations({ subtree: true }))
+        if (motion instanceof CSSTransition) motion.pause()
+    }
+    requestAnimationFrame(hold)
+  })
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  const retry = page.locator("dialog.sheet[data-closing] .operation-toast").getByRole("button", {
+    name: "Retry",
+  })
+  await retry.click()
+  await expect(page.locator(".operation-toast")).toHaveCount(0)
+  await expect(page.locator(".account .sign-in")).toBeVisible()
+})
+
 test("a failed sign-in remains available until the visitor dismisses it", async ({ page }) => {
   await page.clock.install()
   await visit(page, "auth-error", "en")

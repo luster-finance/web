@@ -1,0 +1,48 @@
+name: verify cancelled job
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  build:
+    concurrency:
+      group: verify-cancel-${{ github.run_id }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 300
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  # Takes over the concurrency group, so GitHub cancels only the build job and the run goes on.
+  cancel-build:
+    needs: static
+    concurrency:
+      group: verify-cancel-${{ github.run_id }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 15
+  # The merge check. A failed, cancelled or skipped job fails it.
+  check:
+    if: always()
+    needs: [static, unit, build, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"

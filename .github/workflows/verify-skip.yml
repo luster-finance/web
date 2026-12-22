@@ -1,0 +1,37 @@
+name: verify skipped job
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  build:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  # The merge check. A failed, cancelled or skipped job fails it.
+  check:
+    if: always()
+    needs: [static, unit, build, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"

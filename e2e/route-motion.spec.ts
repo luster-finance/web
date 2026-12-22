@@ -791,6 +791,134 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     }
   })
 
+// The answers Market can get about who holds the coins. The page's own request decides, not the server's index.
+const everyCoin = Array.from({ length: 100 }, (_, index) => index + 1)
+const ownership = {
+  unavailable: null,
+  "all in gacha": everyCoin,
+  "half drawn": everyCoin.slice(50),
+}
+const answerOwnership = (page: Page, available: number[] | null, ready = Promise.resolve()) =>
+  page.route("**/api/v3/inventory?*", async (route) => {
+    await ready
+    await route.fulfill(
+      available
+        ? { json: { index: { indexedAt: 1, pool: { availableSerials: available } } } }
+        : { status: 503, json: { error: "Unavailable" } },
+    )
+  })
+
+for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
+  test(`the Market list and its cards keep their place and whole text whatever the index answers (${lang})`, async ({
+    page,
+    isMobile,
+  }) => {
+    const cards = () =>
+      page.locator(".market-catalog .prize").evaluateAll((links) =>
+        links.map((card) => {
+          const box = card.getBoundingClientRect()
+          const { paddingRight, paddingBottom } = getComputedStyle(card)
+          const outside = [...card.querySelectorAll(".prize-name, .prize-left, [data-pool-odds]")]
+            .filter((element) => element.textContent)
+            .filter((element) => {
+              const range = document.createRange()
+              range.selectNodeContents(element)
+              const text = range.getBoundingClientRect()
+              return (
+                text.right > box.right - parseFloat(paddingRight) + 0.5 ||
+                text.bottom > box.bottom - parseFloat(paddingBottom) + 0.5
+              )
+            })
+          return {
+            height: Math.round(box.height * 10) / 10,
+            outside: outside.map((element) => element.textContent),
+          }
+        }),
+      )
+    // The failed read's message lies between the list's heading and its filters.
+    const message = () =>
+      page.evaluate(() => {
+        const range = document.createRange()
+        range.selectNodeContents(document.getElementById("market-fresh")!)
+        const text = range.getBoundingClientRect()
+        const filters = document.querySelector(".coin-filters .chip")!.getBoundingClientRect()
+        return {
+          lines: Math.round(text.height / 16.8),
+          left: text.left,
+          right: innerWidth - text.right,
+          gap: filters.top - text.bottom,
+        }
+      })
+    const listTop = () =>
+      page.locator(".market-catalog .prizes").evaluate((list) => list.getBoundingClientRect().top)
+    // Only a phone's card is narrow enough to wrap its status; the failed read's message shows at every width.
+    for (const width of isMobile ? [390, 360] : [1440]) {
+      await page.setViewportSize({ width, height: isMobile ? 664 : 900 })
+      for (const [answer, available] of Object.entries(ownership)) {
+        const ready = Promise.withResolvers<void>()
+        await answerOwnership(page, available, ready.promise)
+        await page.goto("/market?lang=" + lang)
+        await page.evaluate(() => document.fonts.ready)
+        const status = page.locator(".market-catalog .prize-left").first()
+        await expect(status).toHaveText("—")
+        const before = await cards()
+        expect(before).toHaveLength(100)
+        const top = await listTop()
+        ready.resolve()
+        await expect(status).not.toHaveText("—")
+        const after = await cards()
+        expect
+          .soft(
+            after.map(({ height }) => height),
+            `card heights at ${width}px, ${answer}`,
+          )
+          .toEqual(before.map(({ height }) => height))
+        expect
+          .soft(
+            after.flatMap(({ outside }) => outside),
+            `text outside its card at ${width}px, ${answer}`,
+          )
+          .toEqual([])
+        expect.soft(await listTop(), `the list's top at ${width}px, ${answer}`).toBeCloseTo(top, 1)
+        if (!available) {
+          await expect(page.locator("#market-fresh")).not.toBeEmpty()
+          const normal = await message()
+          expect.soft(normal.lines).toBe(1)
+          expect.soft(Math.min(normal.left, normal.right)).toBeGreaterThanOrEqual(16)
+          expect.soft(normal.gap, `message to filters at ${width}px`).toBeGreaterThan(7)
+          // Enlarged text moves the filters down instead of covering them.
+          await page
+            .locator("#market-fresh")
+            .evaluate((element) => (element.style.fontSize = "24px"))
+          expect
+            .soft((await message()).gap, `enlarged message to filters at ${width}px`)
+            .toBeGreaterThan(7)
+        }
+        await page.unrouteAll({ behavior: "wait" })
+      }
+    }
+  })
+
+test("with ownership unavailable, Back from a coin shows the cards in place", async ({ page }) => {
+  await answerOwnership(page, null)
+  await open(page, "/market?lang=en")
+  await expect(page.locator(".market-catalog .prize-left").first()).toHaveText(
+    "Ownership unavailable",
+  )
+  const card = page.locator(".market-catalog .prize").nth(30)
+  const href = (await card.getAttribute("href"))!
+  await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
+  const left = await place(page, href)
+  expect(left.scroll).toBeGreaterThan(1000)
+  await card.click()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(400)
+  const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+  await expect(page).toHaveURL("/market?lang=en")
+  expectMarketReturn(back, left.scroll, { first: left.firstCard, opened: left.openedCard })
+  expect(Math.round(await page.evaluate(() => scrollY))).toBe(left.scroll)
+})
+
 test("a link to the page on screen keeps its position", async ({ page, isMobile }) => {
   await open(page, "/?lang=en")
   // At 40 px the page's top is still in view, so a navigation to it would now move it to 0.

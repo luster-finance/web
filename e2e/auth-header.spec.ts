@@ -463,6 +463,50 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
+for (const action of ["Retry", "Close"] as const) {
+  test(`${action} on a notice works while the account sheet is still closing`, async ({
+    context,
+  }) => {
+    const page = await fixturePages(context)()
+    // The account opens as a sheet at phone widths only.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await visit(page, "logout-error", "en")
+    await trigger(page).click()
+    // Hold the exit where it starts, so the tap lands inside it at any machine speed.
+    await page.evaluate(() => {
+      const hold = () => {
+        const sheet = document.querySelector("dialog.sheet[data-closing]")
+        if (!sheet) return requestAnimationFrame(hold)
+        for (const motion of sheet.getAnimations({ subtree: true }))
+          if (motion instanceof CSSTransition) motion.pause()
+      }
+      requestAnimationFrame(hold)
+    })
+    await page.getByRole("menuitem", { name: "Sign out" }).click()
+    const closing = page.locator("dialog.sheet[data-closing]")
+    const button = closing.locator(".operation-toast").getByRole("button", { name: action })
+    const presses = await button.evaluateHandle((element) => {
+      const count = { value: 0 }
+      element.addEventListener("click", () => count.value++)
+      return count
+    })
+    await button.click()
+    expect(await presses.evaluate((count) => count.value)).toBe(1)
+    await expect(page.locator(".operation-toast")).toHaveCount(0)
+    if (action === "Retry") {
+      await expect(page.locator(".account .sign-in")).toBeVisible()
+    } else {
+      // Dismissing the notice neither retries the sign-out nor cuts the exit short.
+      await expect(closing).toBeVisible()
+      await closing.evaluate((sheet) => {
+        for (const motion of sheet.getAnimations({ subtree: true })) motion.play()
+      })
+      await expect(trigger(page)).toBeVisible()
+    }
+    await expect(page.locator("dialog.sheet")).toHaveCount(0)
+  })
+}
+
 test("a failed sign-in remains available until the visitor dismisses it", async ({ page }) => {
   await page.clock.install()
   await visit(page, "auth-error", "en")

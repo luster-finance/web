@@ -2,6 +2,9 @@
 // the View Transition snapshot and the header and tab boxes. Shared by route-motion.spec.ts and capture-motion.ts.
 import type { Page } from "@playwright/test"
 
+// A card as a visitor sees it: its picture's opacity with every ancestor's, its box, and how much of its height shows
+// between the header and the tabs with nothing over it (0 to 1).
+export type Card = { opacity: number; box: number[]; inView: number }
 export type Frame = {
   t: number
   heads: string[]
@@ -23,9 +26,9 @@ export type Frame = {
   drawBar: number[]
   chrome: number
   scrollY: number
-  // The first visible Market card: its opacity with every ancestor's, and its box.
-  marketCardOpacity: number | null
-  marketCardBox: number[]
+  // Market's first visible card, and the card whose coin was opened (`motion.opened`).
+  firstCard: Card | null
+  openedCard: Card | null
   photo: number | null
   // The body's own CSS animation as computed: name, duration and timing function.
   animation: string
@@ -46,6 +49,9 @@ export type Recorder = {
     starts: Start[]
     // A stable id for an animation, shared with the test's own page scripts.
     idOf: (animation: Animation) => number
+    // The href of the Market card to follow. Deep in Market the first card is off screen, so it cannot stand for it.
+    opened: string | null
+    cards: () => Pick<Frame, "firstCard" | "openedCard">
     markFrame?: (number: number) => void
     removeMarker?: () => void
     busy: boolean
@@ -68,6 +74,14 @@ export function installRecorder() {
       return ids.get(animation)!
     },
     busy: false,
+    opened: null,
+    cards: () => {
+      const { opened } = motion
+      return {
+        firstCard: cardState(".market-catalog li:not([hidden]) > .prize"),
+        openedCard: opened ? cardState(`.market-catalog .prize[href="${opened}"]`) : null,
+      }
+    },
     arm: () => {
       motion.frames = []
       motion.transitions = 0
@@ -142,6 +156,24 @@ export function installRecorder() {
       opacity *= Number(getComputedStyle(node).opacity)
     return opacity
   }
+  const cardState = (selector: string): Card | null => {
+    const card = document.querySelector(selector)
+    if (!card) return null
+    const { x, y, width, height } = card.getBoundingClientRect()
+    const header = document.querySelector(".site-header")!.getBoundingClientRect()
+    const tabs = document.getElementById("main-navigation")!.getBoundingClientRect()
+    // The tabs sit at the bottom on a phone and inside the header on a wide window.
+    const top = Math.max(y, header.bottom)
+    const bottom = Math.min(y + height, tabs.top > header.bottom ? tabs.top : innerHeight)
+    const uncovered =
+      bottom > top &&
+      document.elementFromPoint(x + width / 2, (top + bottom) / 2)?.closest(".prize") === card
+    return {
+      opacity: effectiveOpacity(card.querySelector("img") ?? card),
+      box: box(card),
+      inView: uncovered ? Math.round(((bottom - top) / height) * 1000) / 1000 : 0,
+    }
+  }
   const frame = () => {
     requestAnimationFrame(frame)
     if (at === null) return
@@ -175,7 +207,6 @@ export function installRecorder() {
     const opacity = Number(style.opacity)
     const filter = style.filter
     const photo = content.querySelector("#coin-page .coin-photo img")
-    const marketCard = content.querySelector(".market-catalog li:not([hidden]) > .prize")
     motion.frames.push({
       t: Math.round(performance.now() - at),
       heads: [...content.querySelectorAll("h1")]
@@ -205,8 +236,7 @@ export function installRecorder() {
       drawBar: box(document.querySelector("#draw-bar:not([hidden])")),
       chrome: effectiveOpacity(document.querySelector(".site-header")!),
       scrollY,
-      marketCardOpacity: marketCard && effectiveOpacity(marketCard),
-      marketCardBox: box(marketCard),
+      ...motion.cards(),
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
       fadeTime,
       filter,

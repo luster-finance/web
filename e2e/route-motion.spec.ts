@@ -3,7 +3,14 @@
 import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
-import { installRecorder, record, type Frame, type Recorder, type Start } from "./motion-recorder"
+import {
+  installRecorder,
+  record,
+  type Card,
+  type Frame,
+  type Recorder,
+  type Start,
+} from "./motion-recorder"
 import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
@@ -352,23 +359,41 @@ function expectSlide(result: Awaited<ReturnType<typeof record>>, direction: 1 | 
   expect(result.frames.at(-1)!.snapshot).toBeNull()
 }
 
-// A coin's Back and body link show Market where it lands, at full strength from its first frame. `card` is the first
-// card's box before the visitor left; without it the box only has to hold still.
+// Where Market stands before the visitor leaves it. With `href` the recorder follows that card from here on.
+const place = (page: Page, href?: string) =>
+  page.evaluate((href) => {
+    const { motion } = window as unknown as Recorder
+    if (href) motion.opened = href
+    return { scroll: Math.round(scrollY), ...motion.cards() }
+  }, href)
+
+// A coin's Back and body link show Market where it lands, at full strength from its first frame. `first` and `opened`
+// are the first card and the opened card before the visitor left; without `first` its box only has to hold still.
 function expectMarketReturn(
   result: Awaited<ReturnType<typeof record>>,
   landing: number,
-  card?: number[],
+  { first, opened }: { first?: Card | null; opened?: Card | null } = {},
 ) {
   const arrived = result.frames.filter((frame) => frame.heads[0] === h1["/market"])
   // One switch from the coin to Market, with no blank or second page after it.
   expect(finalFrames(result.frames, h1["/market"])).toHaveLength(arrived.length)
   for (const frame of arrived) {
     expect(frame.opening, `opening screen at ${frame.t} ms`).toBe(false)
-    expect(frame.marketCardOpacity, `Market card opacity at ${frame.t} ms`).toBe(1)
     expect(Math.round(frame.scrollY), `scroll at ${frame.t} ms`).toBe(landing)
-    expect(frame.marketCardBox, `Market card box at ${frame.t} ms`).toEqual(
-      card ?? arrived[0]!.marketCardBox,
+    expect(frame.firstCard?.opacity, `first card's opacity at ${frame.t} ms`).toBe(1)
+    expect(frame.firstCard?.box, `first card's box at ${frame.t} ms`).toEqual(
+      (first ?? arrived[0]!.firstCard)?.box,
     )
+    // At the top of Market the first card is what the visitor sees.
+    if (landing === 0)
+      expect(frame.firstCard?.inView, `first card in view at ${frame.t} ms`).toBeGreaterThan(0)
+    // After Back it is the card they opened: whole, at full strength and where it was.
+    if (opened)
+      expect(frame.openedCard, `opened card at ${frame.t} ms`).toEqual({
+        opacity: 1,
+        box: opened.box,
+        inView: 1,
+      })
   }
   expect(result.transitions).toBe(0)
   expect(result.fades).toEqual([])
@@ -575,10 +600,8 @@ for (const from of ["/", "/market"] as const)
       await open(page, from + "?lang=en")
       const card = page.locator(`${lists[from]} .prize`).nth(4)
       const href = (await card.getAttribute("href"))!
-      const scroll = await card.evaluate((link) => {
-        link.scrollIntoView({ block: "center" })
-        return Math.round(scrollY)
-      })
+      await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
+      const left = await place(page, href)
       const coin = new URL(href, page.url()).href
       const listHead = h1[from]
 
@@ -595,10 +618,11 @@ for (const from of ["/", "/market"] as const)
       const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
       await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
       expectCleanFrames(back.frames, listHead)
-      if (from === "/market") expectMarketReturn(back, scroll)
+      if (from === "/market")
+        expectMarketReturn(back, left.scroll, { first: left.firstCard, opened: left.openedCard })
       else if (narrow(page)) expectSlide(back, -1)
       else expectFade(back, listHead)
-      expect(Math.round(await page.evaluate(() => scrollY))).toBe(scroll)
+      expect(Math.round(await page.evaluate(() => scrollY))).toBe(left.scroll)
 
       const forward = await record(page, () => page.goForward({ waitUntil: "commit" }))
       await expect(page).toHaveURL(coin)
@@ -624,20 +648,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     })
     await page.emulateMedia({ reducedMotion })
     await open(page, "/market?lang=en")
-    const card = page.locator(".market-catalog .prize").nth(30)
+    const top = await place(page)
+    // A sold-out card is dimmed on purpose, so open one that is not.
+    const href = (await page
+      .locator(".market-catalog .prize:not(.gone)")
+      .nth(30)
+      .getAttribute("href"))!
+    const card = page.locator(`.market-catalog .prize[href="${href}"]`)
     await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
-    const place = () =>
-      page.evaluate(() => {
-        const { x, y, width, height } = document
-          .querySelector(".market-catalog li:not([hidden]) > .prize")!
-          .getBoundingClientRect()
-        return {
-          scroll: Math.round(scrollY),
-          box: [x, y, width, height].map((value) => Math.round(value * 10) / 10),
-        }
-      })
-    const left = await place()
+    const left = await place(page, href)
     expect(left.scroll).toBeGreaterThan(1000)
+    // The first card is off screen here: only the opened one shows what the visitor sees.
+    expect(left.firstCard?.inView).toBe(0)
+    expect(left.openedCard).toMatchObject({ opacity: 1, inView: 1 })
     const openCoin = async () => {
       await card.click()
       await expect(page.locator("#coin-page")).toBeVisible()
@@ -648,13 +671,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
     await expect(page).toHaveURL("/market?lang=en")
     expectCleanFrames(back.frames, h1["/market"])
-    expectMarketReturn(back, left.scroll, left.box)
+    expectMarketReturn(back, left.scroll, { first: left.firstCard, opened: left.openedCard })
 
     await openCoin()
     const link = await record(page, () => page.locator("#content .back-link").click())
     await expect(page).toHaveURL("/market?lang=en")
     expectCleanFrames(link.frames, h1["/market"])
-    expectMarketReturn(link, 0)
+    expectMarketReturn(link, 0, { first: top.firstCard })
     expect(errors).toEqual([])
   })
 

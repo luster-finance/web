@@ -831,11 +831,10 @@ const answerOwnership = (page: Page, available: number[] | null, ready = Promise
   })
 
 for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
-  test(`Market cards keep their height and whole text whatever the index answers (${lang})`, async ({
+  test(`the Market list and its cards keep their place and whole text whatever the index answers (${lang})`, async ({
     page,
     isMobile,
   }) => {
-    test.skip(!isMobile, "Only a phone's card is narrow enough to wrap its status")
     const cards = () =>
       page.locator(".market-catalog .prize").evaluateAll((links) =>
         links.map((card) => {
@@ -874,8 +873,9 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
       })
     const listTop = () =>
       page.locator(".market-catalog .prizes").evaluate((list) => list.getBoundingClientRect().top)
-    for (const width of [390, 360]) {
-      await page.setViewportSize({ width, height: 664 })
+    // Only a phone's card is narrow enough to wrap its status; the failed read's message shows at every width.
+    for (const width of isMobile ? [390, 360] : [1440]) {
+      await page.setViewportSize({ width, height: isMobile ? 664 : 900 })
       for (const [answer, available] of Object.entries(ownership)) {
         const ready = Promise.withResolvers<void>()
         await answerOwnership(page, available, ready.promise)

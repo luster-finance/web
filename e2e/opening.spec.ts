@@ -655,7 +655,7 @@ test.describe("submitted pack opening", () => {
     test(`${state} ${afterTear ? "after" : "before"} tear returns to the existing error surface`, async ({
       page,
     }) => {
-      if (afterTear) await pauseClockBeforeNavigation(page)
+      await pauseClockBeforeNavigation(page)
       await visit(page, state)
       if (afterTear) {
         await modal(page).getByRole("button", { name: "Open", exact: true }).click()
@@ -663,7 +663,7 @@ test.describe("submitted pack opening", () => {
         await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
       }
       await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
-      if (afterTear) await page.clock.runFor(4500 - 1700)
+      await page.clock.runFor(afterTear ? 4500 - 1700 : 4500)
       await expect(opening(page)).toHaveCount(0)
       await expect(page.getByRole("alert")).toHaveText(error)
       await expect(result(page)).toHaveCount(0)

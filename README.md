@@ -2,7 +2,7 @@
 
 ## Two pages: Market and Profile (LUS-46)
 
-https://testnet.luster.finance (Solana Devnet). The whole UI is in English and follows the Luster design system (`luster-finance/lp` `docs/DESIGN.md`: Newsreader, Geist and Geist Mono; Limestone, Ink and Luster Gold; pill controls, 16px cards).
+https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system (`luster-finance/lp`, `docs/DESIGN.md`).
 
 | Page       | What it holds                                                                                                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -79,7 +79,10 @@ for (const locale of ["en", "ja"] as const)
         await route.continue()
       })
       await page.goto("/coins/10?lang=" + locale, { waitUntil: "domcontentloaded" })
-      await page.evaluate(() => document.fonts.ready)
+      // WebKit can leave this promise open while the module's request is held.
+      await page.evaluate(() =>
+        Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 1500))]),
+      )
       const proof = page.getByRole("tab").nth(1)
       await expect(proof).toHaveAttribute("aria-disabled", "true")
       await proof.scrollIntoViewIfNeeded()

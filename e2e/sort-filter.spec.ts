@@ -114,6 +114,8 @@ test("slow Market entry skips motion but a native history restore reuses the fas
     const html = routePage.locator("html")
     const timing = () =>
       routePage.evaluate(() => ({
+        // Compared for equality only after a BFCache restore, which only Chromium does here.
+        // oxlint-disable-next-line no-restricted-properties
         started: performance.timeOrigin,
         response: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)
           .responseStart,

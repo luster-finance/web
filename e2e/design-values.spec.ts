@@ -270,19 +270,27 @@ const ringRoom = (page: Page) =>
     return {
       reach,
       visible: target.matches(":focus-visible"),
-      sides: [
+      // Pixels cut off on the left, top, right and bottom.
+      cut: [
         box.left - reach - edge.left,
         box.top - reach - edge.top,
         edge.right - box.right - reach,
         edge.bottom - box.bottom - reach,
-      ].map((room) => room >= -0.5),
+      ].map((room) => Math.min(0, Math.round(room)) || 0),
       mask: getComputedStyle(clip).maskImage,
     }
   })
-const wholeRing = { reach: 7, visible: true, sides: [true, true, true, true], mask: "none" }
+const wholeRing = { reach: 7, visible: true, cut: [0, 0, 0, 0], mask: "none" }
 
-for (const width of [1440, 390])
-  test(`the focus ring of every chip and recent pull is whole at ${width}px`, async ({ page }) => {
+for (const [width, reducedMotion] of [
+  [1440, "no-preference"],
+  [390, "no-preference"],
+  [390, "reduce"],
+] as const)
+  test(`the focus ring of every chip and recent pull is whole at ${width}px, motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion })
     await page.setViewportSize({ width, height: 900 })
     await page.route("**/api/v3/events?**", async (route) => {
       const now = Math.floor(Date.now() / 1000)
@@ -297,21 +305,23 @@ for (const width of [1440, 390])
     })
     await page.goto("/?lang=en")
     const cards = page.locator("#m-recent > li:not([aria-hidden]) button")
-    await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "run")
+    const running = reducedMotion === "no-preference"
+    await expect(page.locator(".ticker")).toHaveAttribute("data-mode", running ? "run" : "still")
     // Let the first card run partly past the left edge, where the browser cannot scroll to it.
-    await expect
-      .poll(
-        () =>
-          cards
-            .first()
-            .evaluate(
-              (card) =>
-                card.getBoundingClientRect().left -
-                card.closest(".ticker")!.getBoundingClientRect().left,
-            ),
-        { intervals: [100] },
-      )
-      .toBeLessThan(-30)
+    if (running)
+      await expect
+        .poll(
+          () =>
+            cards
+              .first()
+              .evaluate(
+                (card) =>
+                  card.getBoundingClientRect().left -
+                  card.closest(".ticker")!.getBoundingClientRect().left,
+              ),
+          { intervals: [100] },
+        )
+        .toBeLessThan(-30)
     // From a keyboard focus, focus moved by script shows its ring too.
     await page.keyboard.press("Tab")
     for (let i = 0; i < (await cards.count()); i++) {

@@ -196,7 +196,7 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
 
 /* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). */
-.ticker { height: calc(52px + 2 * var(--ring)); margin: calc(-1 * var(--ring)) calc(-1 * var(--ring)) calc(16px - var(--ring)); padding: var(--ring); overflow: hidden; scroll-padding-inline: var(--ring) }
+.ticker { height: calc(52px + 2 * var(--ring)); margin: calc(-1 * var(--ring)) calc(-1 * var(--ring)) calc(16px - var(--ring)); padding: var(--ring); overflow: hidden }
 .ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent var(--ring), #000 calc(32px + var(--ring)), #000 calc(100% - 32px - var(--ring)), transparent calc(100% - var(--ring))) }
 .ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px - var(--ring)), transparent calc(100% - var(--ring))) }
 /* The edge fade would hide the ring of a card at either end. */
@@ -717,7 +717,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine .odds {border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
 /* A 32px pill that takes presses over 44px. The row still occupies 44px: its ring room is 1px more than the pills leave. */
-.coin-filters {display:flex;align-items:center;gap:6px;margin:-1px calc(-1*var(--ring)) 15px;padding:var(--ring);overflow:auto;scrollbar-width:none;scroll-padding-inline:var(--ring)}
+.coin-filters {display:flex;align-items:center;gap:6px;margin:-1px calc(-1*var(--ring)) 15px;padding:var(--ring);overflow:auto;scrollbar-width:none}
 .coin-filters .chip {position:relative;flex:none;min-width:44px;width:auto}
 .coin-filters .chip::before {content:"";position:absolute;inset:-7px 0}
 .coin-filters .chip:focus-visible {z-index:1}

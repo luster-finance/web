@@ -1,4 +1,5 @@
 import { h } from "../ui"
+import { showFocused } from "./focus-room"
 import type { RecentDraw } from "./machine"
 
 const speed = 40 // px per second
@@ -151,7 +152,8 @@ export function ticker(
   view.addEventListener("focusin", (event) => {
     focused = true
     sync()
-    reveal(event.target as HTMLElement)
+    if (animation) reveal(event.target as HTMLElement)
+    else showFocused(view, event.target)
   })
   view.addEventListener("focusout", (event) => {
     focused = view.contains(event.relatedTarget as Node | null)

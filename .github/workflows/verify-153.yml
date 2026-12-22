@@ -1,0 +1,48 @@
+name: verify LUS-153 probe
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the Worker
+        env:
+          SERVER: design-review
+        run: |
+          case "$SERVER" in
+            public)
+              port=5179 ready=/api/pay/config
+              bun run build
+              ;;
+            design-review)
+              port=5180 ready=/design-review
+              CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
+              echo "DESIGN_REVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+              echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::Unknown server: $SERVER"
+              exit 1
+              ;;
+          esac
+          echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do
+            curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The $SERVER Worker did not start on port $port"
+          exit 1
+      - name: Record the exits
+        run: bunx playwright test probe-153.spec.ts --project=mobile-webkit --repeat-each=60 --reporter=list
+      - name: The current test on the same runner
+        run: bunx playwright test sheet-focus.spec.ts --project=mobile-webkit --repeat-each=40 --reporter=list -g "mobile Account exits with no-preference motion"

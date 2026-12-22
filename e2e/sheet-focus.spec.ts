@@ -197,8 +197,8 @@ function expectOneShade(frames: SheetFrame[]) {
     const at = `${Math.round(ms)}ms after the press: ${JSON.stringify(layers)}`
     expect(backdrop, `darkness ${at}`).toBeGreaterThanOrEqual(0.43)
     expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(0.47)
-    if (layers.length === 2)
-      expect(layers[1]!.opacity, `shade over the leaving sheet ${at}`).toBe(0)
+    const next = layers.length === 2 ? layers.find(({ closing }) => !closing) : undefined
+    if (next) expect(next.opacity, `shade over the leaving sheet ${at}`).toBe(0)
   }
 }
 
@@ -691,36 +691,52 @@ for (const preference of ["no-preference", "reduce"] as const) {
     test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
     await page.emulateMedia({ reducedMotion: preference })
     await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
     const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
     const add = accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true })
-    await open(page, page.getByRole("button", { name: "Account", exact: true }), "touch")
+    await open(page, account, "touch")
     await settled(accountSheet)
     await slowTransitions(page)
-    // Both sheets have come to rest by then: 400 ms at a quarter of the speed.
-    const read = await recordSheetExit(add, 1800)
-    await add.tap()
-    const frames = await read()
-    await info.attach("wallet-add-sol-shade", {
-      body: JSON.stringify(frames),
-      contentType: "application/json",
-    })
-    const missed = frames.reduce(
-      (sum, { ms }, i) => sum + Math.max(0, Math.round((ms - (frames[i - 1]?.ms ?? 0)) / 16.7) - 1),
-      0,
-    )
-    info.annotations.push({
-      type: "frames",
-      description: `${frames.length} painted, ${missed} missed`,
-    })
-    const leaving = frames.filter(({ layers }) => layers.length === 2)
-    expect(leaving.length, "painted frames while Account leaves; too few to judge").toBeGreaterThan(
-      2,
-    )
-    expect(
-      frames.filter(({ layers }) => layers.length === 1).length,
-      "painted frames with Add SOL alone; too few to judge",
-    ).toBeGreaterThan(2)
-    expectOneShade(frames)
+    // Twice in a row, the second time with Add SOL before Account in the page: the order must not matter.
+    for (const place of ["after", "before"] as const) {
+      if (place === "before") {
+        await page.keyboard.press("Escape")
+        await expect(page.locator("dialog:modal")).toHaveCount(0)
+        await account.tap()
+        await settled(accountSheet)
+        await page.evaluate(() => {
+          document.body.append = (...nodes) => document.body.prepend(...nodes)
+        })
+      }
+      // Both sheets have come to rest by then: 400 ms at a quarter of the speed.
+      const read = await recordSheetExit(add, 1800)
+      await add.tap()
+      const frames = await read()
+      await info.attach("wallet-add-sol-shade", {
+        body: JSON.stringify(frames),
+        contentType: "application/json",
+      })
+      const missed = frames.reduce(
+        (sum, { ms }, i) =>
+          sum + Math.max(0, Math.round((ms - (frames[i - 1]?.ms ?? 0)) / 16.7) - 1),
+        0,
+      )
+      info.annotations.push({
+        type: "frames",
+        description: `${frames.length} painted, ${missed} missed, Add SOL ${place} Account`,
+      })
+      const leaving = frames.filter(({ layers }) => layers.length === 2)
+      expect(
+        leaving.length,
+        "painted frames while Account leaves; too few to judge",
+      ).toBeGreaterThan(2)
+      expect(
+        frames.filter(({ layers }) => layers.length === 1).length,
+        "painted frames with Add SOL alone; too few to judge",
+      ).toBeGreaterThan(2)
+      expect(leaving[0]!.layers[place === "after" ? 0 : 1]!.name).toBe("Account")
+      expectOneShade(frames)
+    }
   })
 
   test(`design review closing Add SOL while mobile Account leaves fades one shade with ${preference} motion`, async ({

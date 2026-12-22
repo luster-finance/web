@@ -286,11 +286,11 @@ dialog.sheet::backdrop { background: rgb(22 20 15 / .45); transition: opacity 30
 dialog.sheet[data-closing] { opacity: var(--sheet-hidden-opacity); transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
 dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms; pointer-events: auto }
 /* From one sheet to the next (sheet.ts): one backdrop at a time, swapped in one frame with no fade. The next sheet's
-   appears however the last sheet goes, because only an open sheet before it holds it back. A kept backdrop that is still
-   fading in goes on doing so. */
+   appears however the last sheet goes, because only an open sheet with a kept backdrop holds it back. A kept backdrop
+   that is still fading in goes on doing so. */
 dialog.sheet[open]:is([data-shade=waiting], [data-shade=gone])::backdrop { transition: none !important }
 dialog.sheet[open][data-shade=kept]::backdrop { opacity: 1 }
-dialog.sheet[open][data-shade=gone]::backdrop, dialog.sheet[open][data-shade=kept] ~ dialog.sheet[data-shade=waiting]::backdrop { opacity: 0 }
+dialog.sheet[open][data-shade=gone]::backdrop, body:has(dialog.sheet[open][data-shade=kept]) dialog.sheet[data-shade=waiting]::backdrop { opacity: 0 }
 dialog.sheet[data-dragging]:not([data-closing]) { transition: none }
 dialog.sheet[data-settling]:not([data-closing]) { transition-duration: 200ms }
 @starting-style {

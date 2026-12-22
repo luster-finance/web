@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from "react"
 
 import { asPagePath, metadataFor, type PagePath } from "../routes"
@@ -57,16 +58,15 @@ function relabel(path: PagePath | null, locale: Locale) {
       )
 }
 
-export function SiteMenu({ initial }: { initial: Display }) {
+export function SiteMenu({ initial, children }: { initial: Display; children: ReactNode }) {
   const path = asPagePath(usePathname() ?? "")
   const locale = useSyncExternalStore(
     subscribeToDisplay,
     () => document.documentElement.lang as Locale,
     () => initial.locale,
   )
-  const [mode, setMode] = useState<"closed" | "menu" | "languages">("closed")
-  const open = mode !== "closed"
-  const expanded = mode === "languages"
+  const [open, setOpen] = useState(false)
+  const choices = locales.filter((choice) => choice !== locale)
   const interactive = useSyncExternalStore(
     subscribeToHydration,
     () => true,
@@ -74,12 +74,12 @@ export function SiteMenu({ initial }: { initial: Display }) {
   )
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const language = useRef<HTMLButtonElement>(null)
+  const firstChoice = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     document.dispatchEvent(new Event("luster-header-menu"))
-  }, [mode])
+  }, [open])
   useLayoutEffect(() => {
-    if (open) language.current?.focus({ preventScroll: true })
+    if (open) firstChoice.current?.focus({ preventScroll: true })
   }, [open])
   useEffect(() => {
     if (!open) return
@@ -88,17 +88,17 @@ export function SiteMenu({ initial }: { initial: Display }) {
       if (e.target.closest(".operation-toast, .account-trigger")) return
       if (menu.current?.contains(e.target) || trigger.current?.contains(e.target)) return
       const focus = document.activeElement
-      if (focus === document.body || menu.current?.contains(focus))
+      if (focus === document.body || focus?.id === "content" || menu.current?.contains(focus))
         trigger.current?.focus({ preventScroll: true })
-      setMode("closed")
+      setOpen(false)
     }
     const handOff = (event: Event) => {
-      if (event.target !== trigger.current) setMode("closed")
+      if (event.target !== trigger.current) setOpen(false)
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return
       e.preventDefault()
-      setMode("closed")
+      setOpen(false)
       trigger.current?.focus({ preventScroll: true })
     }
     document.addEventListener("click", close)
@@ -112,12 +112,14 @@ export function SiteMenu({ initial }: { initial: Display }) {
   }, [open])
   function openMenu() {
     trigger.current?.dispatchEvent(new Event("luster-header-menu-opening", { bubbles: true }))
-    setMode("menu")
+    setOpen(true)
+  }
+  function closeMenu() {
+    trigger.current?.focus({ preventScroll: true })
+    setOpen(false)
   }
   function choose(next: Locale) {
-    setMode("closed")
-    trigger.current?.focus({ preventScroll: true })
-    if (next === locale) return
+    closeMenu()
     document.cookie =
       "luster_locale=" +
       next +
@@ -130,26 +132,15 @@ export function SiteMenu({ initial }: { initial: Display }) {
   }
   function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Tab") {
-      trigger.current?.focus({ preventScroll: true })
-      setMode("closed")
+      closeMenu()
       return
     }
-    if (event.key === "ArrowRight" && event.target === language.current) {
+    if (event.key === " " && event.target instanceof HTMLAnchorElement) {
       event.preventDefault()
-      setMode("languages")
+      event.target.click()
       return
     }
-    if (event.key === "ArrowLeft" && expanded) {
-      event.preventDefault()
-      language.current?.focus({ preventScroll: true })
-      setMode("menu")
-      return
-    }
-    const rows = Array.from(
-      menu.current?.querySelectorAll<HTMLButtonElement>(
-        expanded ? '[role="menuitem"], [role="menuitemradio"]' : '[role="menuitem"]',
-      ) ?? [],
-    )
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'))
     const index = rows.findIndex((row) => row === event.target)
     const next = {
       ArrowDown: (index + 1) % rows.length,
@@ -172,16 +163,11 @@ export function SiteMenu({ initial }: { initial: Display }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="site-menu-panel"
-        onClick={() => {
-          if (open) {
-            trigger.current?.focus({ preventScroll: true })
-            setMode("closed")
-          } else openMenu()
-        }}
+        onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown") return
           event.preventDefault()
-          if (open) language.current?.focus({ preventScroll: true })
+          if (open) firstChoice.current?.focus({ preventScroll: true })
           else openMenu()
         }}
       >
@@ -203,75 +189,42 @@ export function SiteMenu({ initial }: { initial: Display }) {
         role="menu"
         aria-label={message("Menu", locale)}
         onKeyDown={onMenuKeyDown}
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) closeMenu()
+        }}
       >
-        <button
-          ref={language}
-          type="button"
-          className="menu-language"
-          role="menuitem"
-          tabIndex={-1}
-          aria-label={message("Language", locale) + ": " + names[locale]}
-          aria-expanded={expanded}
-          aria-controls="site-menu-languages"
-          onClick={() => {
-            language.current?.focus({ preventScroll: true })
-            setMode(expanded ? "menu" : "languages")
-          }}
-        >
+        <div className="menu-languages" role="group" aria-labelledby="site-menu-language-label">
           <svg
-            width="18"
-            height="18"
+            id="site-menu-language-label"
+            className="menu-globe"
+            width="20"
+            height="20"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.6"
-            aria-hidden="true"
+            role="img"
+            aria-label={message("Language", locale)}
           >
             <circle cx="12" cy="12" r="9" />
             <ellipse cx="12" cy="12" rx="4" ry="9" />
             <path d="M3 12h18" />
           </svg>
-          <span lang={locale}>{names[locale]}</span>
-          <svg
-            className="menu-chevron"
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="m4 6 4 4 4-4"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-        <div
-          id="site-menu-languages"
-          role="group"
-          aria-label={message("Language", locale)}
-          hidden={!open || !expanded}
-        >
-          {locales.map((l) => (
+          {choices.map((choice, index) => (
             <button
-              key={l}
+              key={choice}
+              ref={index === 0 ? firstChoice : undefined}
               type="button"
-              role="menuitemradio"
-              lang={l}
-              aria-checked={locale === l}
+              role="menuitem"
+              lang={choice}
               tabIndex={-1}
-              onClick={() => choose(l)}
+              onClick={() => choose(choice)}
             >
-              {names[l]}
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
+              {names[choice]}
             </button>
           ))}
         </div>
+        {children}
       </div>
     </div>
   )

@@ -1,13 +1,13 @@
 {
   "name": "Sebastra Orb Solidus",
   "symbol": "LDEMO",
-  "description": "Sebastra Orb Solidus is a fictional gold solidus in the Byzantine style, credited to the imaginary Sebastra mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Sebastra Orb Solidus is a fictional gold solidus in the Byzantine style, credited to the imaginary Sebastra mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/solidus.webp",
   "external_url": "https://testnet.luster.finance/coins/87",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

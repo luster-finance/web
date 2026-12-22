@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 
 import { ORIGIN, SIZE, SYMBOL, asset, coinDisplayName, coinPath } from "../src/inventory/v3.ts"
 
-const COLLECTION = "Luster Demo Edition"
+const COLLECTION = "Luster Coin Pack"
 const SCHEMA = "luster.demo-coin"
 
 const picture = (file: string) => {
@@ -25,7 +25,7 @@ function coin(serial: number) {
     image,
     external_url: ORIGIN + coinPath(serial),
     attributes: [
-      { trait_type: "Edition", value: "Demo" },
+      { trait_type: "Edition", value: COLLECTION },
       { trait_type: "Design", value: a.designName },
       { trait_type: "Issuer", value: a.issuer },
       { trait_type: "Culture", value: a.culture },

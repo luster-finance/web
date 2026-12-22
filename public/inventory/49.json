@@ -1,13 +1,13 @@
 {
   "name": "Shuiyuan Open Origin",
   "symbol": "LDEMO",
-  "description": "Shuiyuan Open Origin is a fictional bronze one cash in the Tang Chinese style, credited to the imaginary Shuiyuan mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Shuiyuan Open Origin is a fictional bronze one cash in the Tang Chinese style, credited to the imaginary Shuiyuan mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/kaiyuan.webp",
   "external_url": "https://testnet.luster.finance/coins/49",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

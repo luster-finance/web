@@ -1,13 +1,13 @@
 {
   "name": "Galenia Dolphin Nymph",
   "symbol": "LDEMO",
-  "description": "Galenia Dolphin Nymph is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Galenia mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Galenia Dolphin Nymph is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Galenia mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/nymph.webp",
   "external_url": "https://testnet.luster.finance/coins/58",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

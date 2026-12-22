@@ -1,13 +1,13 @@
 {
   "name": "Kallira Owl",
   "symbol": "LDEMO",
-  "description": "Kallira Owl is a fictional silver tetradrachm in the Classical Greek style, credited to the imaginary Kallira mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Kallira Owl is a fictional silver tetradrachm in the Classical Greek style, credited to the imaginary Kallira mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/owl.webp",
   "external_url": "https://testnet.luster.finance/coins/03",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

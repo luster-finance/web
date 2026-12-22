@@ -34,7 +34,7 @@ const release = (): Release => ({
 })
 
 // What scripts/gacha-devnet.ts in contracts needs before it issues the coins, plus this site's own promises
-// about the text: every coin stands alone, so no serial number and no generation name.
+// about the text: every coin stands alone, so no serial number, and no generation or retired edition name.
 // Each message names the rule, so a test can tell which one failed.
 function check({ collection, coins, images }: Release) {
   const rule = (name: string, ok: unknown) => {
@@ -45,6 +45,7 @@ function check({ collection, coins, images }: Release) {
     rule("fictional", /fictional/i.test(data.description))
     rule("no value", /no value, not for sale/.test(data.description))
     rule("no generation", !/\bv\d|legacy/i.test(JSON.stringify(data)))
+    rule("no retired name", !/Demo Edition/i.test(JSON.stringify(data)))
     rule("image URL", data.image.startsWith(BASE + "/images/"))
     rule(
       "image file entry",
@@ -55,14 +56,14 @@ function check({ collection, coins, images }: Release) {
     rule("RIFF", image?.toString("ascii", 0, 4) === "RIFF")
     rule("WEBP", image?.toString("ascii", 8, 12) === "WEBP")
   }
-  rule("collection name", collection.name === "Luster Demo Edition")
+  rule("collection name", collection.name === "Luster Coin Pack")
   rule("collection size", collection.size === 100)
   rule("100 coins", coins.length === 100)
   rule("unique names", new Set(coins.map((coin) => coin.name)).size === 100)
   for (const [i, coin] of coins.entries()) {
     const traits = Object.fromEntries(coin.attributes.map((a) => [a.trait_type, a.value]))
     rule("no number", !/[#\d]/.test(coin.name + coin.description) && !("Serial" in traits))
-    rule("Edition", traits.Edition === "Demo")
+    rule("Edition", traits.Edition === "Luster Coin Pack")
     rule("Status", traits.Status === "Fictional demo coin")
     for (const key of ["Issuer", "Culture", "Period", "Denomination", "Metal", "Motif"])
       rule(key, traits[key])
@@ -89,20 +90,22 @@ const broken: [rule: string, change: (release: Release) => void][] = [
   ["no generation", coin((c) => (c.description += " Edition V3."))],
   ["no generation", (r) => (r.collection.name += " V3")],
   ["no generation", coin((c) => (c.image = c.image.replace("/images/", "/images/legacy-")))],
+  ["no retired name", coin((c) => (c.description += " Luster Demo Edition."))],
+  ["no retired name", (r) => (r.collection.name = "Luster Demo Edition")],
   ["image URL", coin((c) => (c.image = c.image.replace("/images/", "/")))],
   ["image file entry", coin((c) => (c.properties.files[0].uri += "?1"))],
   ["image file entry", coin((c) => (c.properties.files[0].type = "image/png"))],
   ["image exists", (r) => r.images.delete(r.coins[99].image)],
   ["RIFF", image((bytes) => bytes.write("JUNK", 0))],
   ["WEBP", image((bytes) => bytes.write("WAVE", 8))],
-  ["collection name", (r) => (r.collection.name = "Luster Demo")],
+  ["collection name", (r) => (r.collection.name = "Luster coin pack")],
   ["collection size", (r) => (r.collection.size = 99)],
   ["100 coins", (r) => r.coins.pop()],
   ["unique names", (r) => (r.coins[99].name = r.coins[98].name)],
   ["no number", coin((c) => (c.name += " #100"))],
   ["no number", coin((c) => (c.description += " It is entry 100 of 100."))],
   ["no number", coin((c) => c.attributes.push({ trait_type: "Serial", value: 100 }))],
-  ["Edition", trait("Edition", "Test")],
+  ["Edition", trait("Edition", "Demo")],
   ["Status", trait("Status", "Demo coin")],
   ["Issuer", trait("Issuer", "")],
   ["Culture", trait("Culture", "")],

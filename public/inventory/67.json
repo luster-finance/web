@@ -1,13 +1,13 @@
 {
   "name": "Oakhurst Dragon Rider",
   "symbol": "LDEMO",
-  "description": "Oakhurst Dragon Rider is a fictional gold sovereign in the Edwardian British style, credited to the imaginary Oakhurst mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Oakhurst Dragon Rider is a fictional gold sovereign in the Edwardian British style, credited to the imaginary Oakhurst mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/rider.webp",
   "external_url": "https://testnet.luster.finance/coins/67",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

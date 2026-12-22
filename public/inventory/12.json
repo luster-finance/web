@@ -1,13 +1,13 @@
 {
   "name": "Castorin Laureate",
   "symbol": "LDEMO",
-  "description": "Castorin Laureate is a fictional gold aureus in the Imperial Roman style, credited to the imaginary Castorin mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Castorin Laureate is a fictional gold aureus in the Imperial Roman style, credited to the imaginary Castorin mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/laureate.webp",
   "external_url": "https://testnet.luster.finance/coins/12",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

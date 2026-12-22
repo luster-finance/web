@@ -1,13 +1,13 @@
 {
   "name": "Dion Lion Helm",
   "symbol": "LDEMO",
-  "description": "Dion Lion Helm is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Dion mint. It belongs to the Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Dion Lion Helm is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Dion mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/lion.webp",
   "external_url": "https://testnet.luster.finance/coins/95",
   "attributes": [
     {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

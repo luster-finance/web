@@ -571,14 +571,18 @@ test.describe("submitted pack opening", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
+    await pauseClockBeforeNavigation(page)
     const id = await visit(page, "pack-slow")
     await page.keyboard.press("Escape")
+    await page.clock.runFor(350)
     await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
     await expect(opening(page)).not.toHaveAttribute("data-tier")
     await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
     const ring = opening(page).locator(".orb-wait")
     await expect(ring).toHaveCSS("opacity", "0.7")
     await expect(ring).toHaveCSS("animation-name", "none")
+    // The fixture confirms at 4500 ms.
+    await page.clock.runFor(4500 - 350)
     await proof(page, id, "grail")
   })
 
@@ -693,11 +697,19 @@ test.describe("submitted pack opening", () => {
   for (const input of ["click", "Enter"]) {
     test(`failure after ${input} restores the draw button in reduced motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" })
+      await pauseClockBeforeNavigation(page)
       await visit(page, "pack-failure", "ja")
       if (input === "Enter") await page.keyboard.press(input)
       else await opening(page).getByRole("button", { name: "開封する", exact: true }).click()
+      // The tear runs on the paused clock for 700 ms. The fades around it keep the browser's own time.
+      await page.clock.runFor(720)
+      await expect(opening(page)).toHaveAttribute("data-phase", "core")
+      await page.clock.runFor(1)
       await expect(opening(page).getByRole("status")).toBeVisible()
+      // The fixture fails the draw at 4500 ms.
+      await page.clock.runFor(4500)
       await expect(opening(page)).toHaveCount(0)
+      await page.clock.resume()
       const draw = page.locator("#m-action").getByRole("button", { name: "今すぐ引く" })
       await expect(draw).toBeEnabled()
       await expect(draw).toBeFocused({ timeout: 1500 })

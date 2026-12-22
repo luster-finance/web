@@ -668,15 +668,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
           body: JSON.stringify(shown.map(({ t, scrollY, backLink }) => ({ t, scrollY, backLink }))),
         })
         expect(shown.length).toBeGreaterThan(0)
-        for (const { t, scrollY, backLink } of shown) {
-          const at = `at ${t} ms, opened from ${depth}`
-          expect(scrollY, `coin's scroll position ${at}`).toBe(0)
-          expect(backLink!.top, `back link's top ${at}`).toBeGreaterThanOrEqual(
-            backLink!.headerBottom,
+        // Soft, so each depth reports its own frames even when an earlier one is off.
+        const off = shown
+          .filter(
+            ({ scrollY, backLink }) =>
+              scrollY !== 0 ||
+              backLink!.top < backLink!.headerBottom ||
+              backLink!.pressable === false,
           )
-          expect(backLink!.pressable, `back link takes a press ${at}`).not.toBe(false)
-        }
-        expect(shown.at(-1)!.backLink!.pressable).toBe(true)
+          .map(({ t, scrollY, backLink }) => ({ t, scrollY, ...backLink }))
+        expect
+          .soft(off, `frames away from the coin's top, opened from ${depth} at ${left}`)
+          .toEqual([])
+        expect.soft(shown.at(-1)!.backLink!.pressable, `settled link, from ${depth}`).toBe(true)
 
         await page.goBack({ waitUntil: "commit" })
         await expect(page.locator(lists[from])).toBeVisible()

@@ -1,0 +1,201 @@
+name: verify PR 84 and LUS-165
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  held:
+    name: PR 84, release and PR 100, held press
+    runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the three products
+        run: |
+          serve() {
+            git fetch -q origin "$2"
+            git worktree add -q "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null
+            cp "$GITHUB_WORKSPACE/verify/press84.txt" e2e/press84.ts
+            sed -i 's#from "@playwright/test"#from "./press84"#' e2e/sheet-focus.spec.ts
+            cat "$GITHUB_WORKSPACE/verify/held84.txt" >> e2e/sheet-focus.spec.ts
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve release 81c52739f4fd1b47d0a01f45e226d17e1a0a1320 5181
+          serve pr84 283825a71b53733a6e35cb5d4dda17528a9a0eff 5182
+          serve pr100 b5179a1ce1cfa8096706fcfecfaefac6f5370ec1 5183
+      - name: Ten runs of each, in turn
+        run: |
+          run() {
+            cd "$RUNNER_TEMP/$1"
+            BASE_URL="http://127.0.0.1:$2" DESIGN_REVIEW_URL="http://127.0.0.1:$2" \
+              bunx playwright test sheet-focus.spec.ts --project="$project" --repeat-each=5 --reporter=list -g "held press on Account" | sed "s/^/held $1 | /" || true
+          }
+          for project in desktop-webkit desktop-chromium; do
+            for _ in 1 2; do
+              run release 5181
+              run pr84 5182
+              run pr100 5183
+            done
+          done
+
+  compare:
+    name: PR 84 and release, runner ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    env:
+      RELEASE: 81c52739f4fd1b47d0a01f45e226d17e1a0a1320
+      PR84: 283825a71b53733a6e35cb5d4dda17528a9a0eff
+      TITLE: design review focuses Wallet after a mouse handoff from Add SOL with no-preference
+      PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start both products
+        run: |
+          git fetch -q origin "$RELEASE" "$PR84"
+          serve() {
+            git worktree add -q "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null
+            sha256sum e2e/sheet-focus.spec.ts playwright.config.ts
+            cp "$GITHUB_WORKSPACE/verify/press84.txt" e2e/press84.ts
+            sed -i 's#from "@playwright/test"#from "./press84"#' e2e/sheet-focus.spec.ts
+            BASE_URL="http://127.0.0.1:$3" DESIGN_REVIEW_URL="http://127.0.0.1:$3" bunx playwright test sheet-focus.spec.ts --project=desktop-webkit -g "$TITLE" --list | grep "Total: 1 test"
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve release "$RELEASE" 5181
+          serve pr84 "$PR84" 5182
+      - name: One run of each in turn, 50 pairs
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          nproc
+          mkdir -p "$RUNNER_TEMP/failed"
+          run() {
+            side=$1 port=$2 pair=$3 order=$4
+            cd "$RUNNER_TEMP/$side"
+            result=passed
+            BASE_URL="http://127.0.0.1:$port" DESIGN_REVIEW_URL="http://127.0.0.1:$port" \
+              bunx playwright test sheet-focus.spec.ts --project=desktop-webkit --reporter=list -g "$TITLE" > "$RUNNER_TEMP/out.txt" 2>&1 || result=failed
+            echo "RUN $side $pair $order $result"
+            if [ "$result" = failed ]; then
+              sed "s/^/$side $pair | /" "$RUNNER_TEMP/out.txt"
+              [ -d test-results ] && cp -r test-results "$RUNNER_TEMP/failed/$side-$PART-$pair"
+            else
+              grep "PRESS " "$RUNNER_TEMP/out.txt" | sed "s/^/$side $pair | /"
+            fi
+            return 0
+          }
+          for pair in $(seq 50); do
+            if [ $(( (pair + PART) % 2 )) = 0 ]; then
+              run release 5181 "$pair" first
+              run pr84 5182 "$pair" second
+            else
+              run pr84 5182 "$pair" first
+              run release 5181 "$pair" second
+            fi
+          done
+      - name: Keep the traces of failed runs for a day
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ matrix.part }}
+          path: ${{ runner.temp }}/failed
+          retention-days: 1
+          if-no-files-found: ignore
+
+  shades:
+    needs: held
+    if: ${{ !cancelled() }}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    env:
+      RELEASE: 81c52739f4fd1b47d0a01f45e226d17e1a0a1320
+      FIXED: b5179a1ce1cfa8096706fcfecfaefac6f5370ec1
+      PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - name: "WebKit, dismissed, and the margin when idle"
+            idle: "one shade from mobile Account|closing Add SOL while mobile Account leaves"
+            busy: "closing Add SOL while mobile Account leaves"
+          - name: "WebKit, early and gone"
+            idle: "while mobile Account still opens"
+            busy: "while mobile Account still opens|on the way to Add SOL"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start both products
+        run: |
+          git fetch -q origin "$RELEASE" "$FIXED"
+          serve() {
+            git worktree add -q "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null
+            # Both sides run the new tests: only the product differs.
+            cp "$GITHUB_WORKSPACE/verify/spec165.txt" e2e/sheet-focus.spec.ts
+            sed -i 's#from "@playwright/test"#from "./diag"#' e2e/sheet-focus.spec.ts
+            cp "$GITHUB_WORKSPACE/verify/diag165c.txt" e2e/diag.ts
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve release "$RELEASE" 5181
+          serve fixed "$FIXED" 5182
+      - name: The same tests on both products, in turn
+        env:
+          IDLE: ${{ matrix.idle }}
+          BUSY: ${{ matrix.busy }}
+        run: |
+          nproc
+          run() {
+            cd "$RUNNER_TEMP/$1"
+            BASE_URL="http://127.0.0.1:$2" DESIGN_REVIEW_URL="http://127.0.0.1:$2" \
+              bunx playwright test sheet-focus.spec.ts --project=mobile-webkit --repeat-each=5 --timeout=300000 --reporter=list -g "$3" | sed "s/^/$load $1 | /" || true
+          }
+          load=none
+          for _ in 1 2 3 4; do
+            run release 5181 "$IDLE"
+            run fixed 5182 "$IDLE"
+          done
+          for side in release fixed; do
+            python3 "$GITHUB_WORKSPACE/verify/slower165.py" "$RUNNER_TEMP/$side/e2e/sheet-focus.spec.ts"
+          done
+          load=busy
+          pids=
+          for _ in $(seq "$(nproc)"); do (while :; do :; done) & pids="$pids $!"; done
+          for _ in 1 2 3 4; do
+            run release 5181 "$BUSY"
+            run fixed 5182 "$BUSY"
+          done
+          kill $pids

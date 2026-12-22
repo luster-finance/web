@@ -1,0 +1,66 @@
+import { test as base } from "@playwright/test"
+
+export { expect, type Locator, type Page, type Response } from "@playwright/test"
+
+// Records what the page was doing, and prints it when a test fails.
+const install = () => {
+  if (window !== top) return
+  const log: string[] = []
+  Object.assign(window, { diag: log })
+  const note = (text: string) => log.push(`${Math.round(performance.now())} ${text}`)
+  let last = performance.now()
+  const frame = () => {
+    const now = performance.now()
+    if (now - last > 80) note(`no frame for ${Math.round(now - last)} ms`)
+    last = now
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  let tick = performance.now()
+  setInterval(() => {
+    const now = performance.now()
+    if (now - tick > 150) note(`main thread busy for ${Math.round(now - tick - 50)} ms`)
+    tick = now
+  }, 50)
+  new MutationObserver((records) => {
+    for (const { target, attributeName } of records)
+      note(`${(target as Element).className || (target as Element).tagName} ${attributeName}=${(target as Element).getAttribute(attributeName!)}`)
+  }).observe(document, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-phase", "data-tier", "data-pack-handoff", "data-route-motion", "data-handoff-escape", "open"],
+  })
+  addEventListener("load", (event) => event.target instanceof HTMLImageElement && note("image " + event.target.currentSrc.split("/").at(-1)), true)
+  addEventListener("click", (event) => note("click " + (event.target as Element).textContent?.trim().slice(0, 30)), true)
+  addEventListener("animationstart", (event) => note("animation " + event.animationName), true)
+}
+
+export const test = base.extend<{ diag: void }>({
+  diag: [
+    async ({ page }, use, info) => {
+      await page.addInitScript(install)
+      await use()
+      for (const { name, body } of info.attachments)
+        if (/^wallet-(add-sol-(frames|shade|dismissed|early)|handoff-focus)$/.test(name) && body) {
+          const read = JSON.parse(body.toString())
+          const value = name.endsWith("early")
+            ? read.frames.map(({ ms, shades }: { ms: number; shades: number[] }) => ({ ms, backdrop: 0, opacity: read.pressed, layers: shades.map((opacity) => ({ opacity })) }))
+            : read
+          const marks = await page
+            .evaluate(() => performance.getEntriesByType("mark").map(({ name, startTime }) => [name, Math.round(startTime)]))
+            .catch(() => "no answer")
+          console.log("ATTACH " + JSON.stringify({ name, title: info.title, status: info.status, marks, value: !name.endsWith("focus") ? value.map((f: { ms: number; backdrop: number; opacity: number | null; layers: { opacity: number }[] }) => [Math.round(f.ms), Number(f.backdrop.toFixed(3)), f.opacity, ...f.layers.map((l) => Number(l.opacity.toFixed(3)))]) : value }))
+        }
+      if (info.status === info.expectedStatus) return
+      const read = await Promise.race([
+        page.evaluate(() => {
+          const { diag, lastRecord } = window as never as { diag: string[]; lastRecord?: unknown }
+          return { now: Math.round(performance.now()), diag, lastRecord, resources: performance.getEntriesByType("resource").filter((entry) => /webp|mp4/.test(entry.name)).map((entry) => [entry.name.split("/").at(-1), Math.round(entry.startTime), Math.round((entry as PerformanceResourceTiming).responseEnd)]) }
+        }),
+        new Promise((done) => setTimeout(() => done("no answer in 5 s"), 5000)),
+      ]).catch((error: unknown) => String(error))
+      console.log("DIAG " + JSON.stringify({ file: info.file.split("/").at(-1), title: info.title, read, frames: (globalThis as { lastFrames?: unknown }).lastFrames }))
+    },
+    { auto: true },
+  ],
+})

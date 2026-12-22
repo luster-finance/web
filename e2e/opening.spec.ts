@@ -215,11 +215,13 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
   })
 
-  test("Escape during the coin handoff keeps the same result open", async ({ page }) => {
+  test("Escape during the coin handoff keeps the same result open", async ({
+    page,
+    browserName,
+  }) => {
     const id = await visit(page, "pack-common")
     await page.evaluate(() => {
-      // The time the page spent painting since Open, at most 50 ms a frame. A runner that stops painting delays every
-      // step of the opening, which says nothing about the opening itself.
+      let opened = 0
       let painted = 0
       let last = 0
       const frame = (now: number) => {
@@ -230,7 +232,7 @@ test.describe("submitted pack opening", () => {
       document.addEventListener(
         "click",
         () => {
-          last = performance.now()
+          opened = last = performance.now()
           requestAnimationFrame(frame)
         },
         { capture: true, once: true },
@@ -239,7 +241,10 @@ test.describe("submitted pack opening", () => {
         const handoff = document.querySelector("dialog[data-pack-handoff]")
         if (!handoff) return
         observer.disconnect()
-        document.body.dataset.handoffEscape = String(painted)
+        document.body.dataset.handoffEscape = JSON.stringify({
+          painted,
+          elapsed: performance.now() - opened,
+        })
         handoff.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
         )
@@ -252,9 +257,15 @@ test.describe("submitted pack opening", () => {
     })
     await modal(page).getByRole("button", { name: "Open", exact: true }).click()
     await proof(page, id, "common")
-    const painted = Number(await page.locator("body").getAttribute("data-handoff-escape"))
-    expect(painted, "ms of painting before the handoff got Escape").toBeGreaterThan(0)
-    expect(painted, "ms of painting before the handoff got Escape").toBeLessThan(6000)
+    const sent = await page.locator("body").getAttribute("data-handoff-escape")
+    expect(sent, "the handoff got Escape").not.toBeNull()
+    const { painted, elapsed } = JSON.parse(sent!) as { painted: number; elapsed: number }
+    // Headless WebKit on Linux can stop painting for seconds, which delays every step of the opening. There only the
+    // time spent painting counts, at most 50 ms a frame. Chromium paints steadily, so an app that blocks the page fails.
+    expect(
+      browserName === "webkit" ? painted : elapsed,
+      "ms from Open to the handoff",
+    ).toBeLessThan(6000)
     await page.keyboard.press("Escape")
     await expect(result(page)).toHaveCount(0)
   })

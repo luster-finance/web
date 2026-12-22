@@ -147,6 +147,17 @@ describe("results", () => {
     expect(summary).toContain("保存できませんでした")
   })
 
+  test("a screenshot of an error page is listed with its status and stays a valid result", () => {
+    const shots = [
+      { ...complete.shots[0], path: "/new", status: 404 },
+      { ...complete.shots[0], side: "candidate" as const, path: "/new", status: 200 },
+    ]
+    expect(problems({ ...complete, shots })).toEqual([])
+    const summary = renderSummary({ ...complete, shots }, saved)
+    expect(summary).toContain("- 基準 &#47;new(PC 1440): HTTP 404")
+    expect(summary).not.toContain("HTTP 200")
+  })
+
   test.each<[string, State]>([
     ["a failed build", { ...complete, failure: "候補のビルドに失敗しました" }],
     ["rejected inputs", { failure: "基準SHA", rounds: [], shots: [] }],

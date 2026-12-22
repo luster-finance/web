@@ -133,7 +133,7 @@ async function shoot(plan: Plan) {
         const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile })
         const page = await context.newPage()
         try {
-          await page.goto(origin(side) + path, { timeout: 30_000 })
+          const response = await page.goto(origin(side) + path, { timeout: 30_000 })
           // Live requests may never settle; what is on screen after ten seconds is good enough.
           await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {})
           await page.screenshot({
@@ -142,7 +142,7 @@ async function shoot(plan: Plan) {
             quality: 70,
             animations: "disabled",
           })
-          state.shots.push({ side, path, view, file })
+          state.shots.push({ side, path, view, file, status: response?.status() })
         } catch (error) {
           state.shots.push({ side, path, view, file, problem: firstLine(error) })
         }

@@ -20,7 +20,14 @@ export type TestRun = {
   result: "passed" | "failed" | "skipped"
 }
 export type Round = { side: Side; round: number; tests: TestRun[]; problem?: string }
-export type Shot = { side: Side; path: string; view: string; file: string; problem?: string }
+export type Shot = {
+  side: Side
+  path: string
+  view: string
+  file: string
+  status?: number
+  problem?: string
+}
 export type State = {
   plan?: Plan
   // An input, a build or a start that failed. A failed test is a result, not a failure of the comparison.
@@ -208,6 +215,8 @@ export function renderSummary(state: State, upload: { outcome: string; url: stri
   }
 
   const taken = state.shots.filter((shot) => !shot.problem).length
+  // A page the candidate adds is a 404 on the base, so this is reported and not a problem.
+  const notOk = state.shots.filter(({ status }) => status && (status < 200 || status > 299))
   lines.push("## スクリーンショット", "")
   if (!plan?.paths.length) lines.push("撮影するパスの指定はありません。")
   else if (!taken) lines.push("撮影できた画像はありません。")
@@ -216,6 +225,16 @@ export function renderSummary(state: State, upload: { outcome: string; url: stri
   else
     lines.push(
       `**${taken}枚を撮影しましたが、保存できませんでした。** 成果物のアップロードに失敗しました(容量不足など)。上の件数には影響しません。`,
+    )
+
+  if (notOk.length)
+    lines.push(
+      "",
+      "次の画像は、200番台以外の応答を撮影したものです。",
+      "",
+      ...notOk.map(
+        ({ side, path, view, status }) => `- ${label[side]} ${text(path)}(${view}): HTTP ${status}`,
+      ),
     )
 
   lines.push(

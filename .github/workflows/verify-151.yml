@@ -7,13 +7,13 @@ permissions:
 
 jobs:
   stress:
-    name: bare video ${{ matrix.part }}
+    name: bare video stacks ${{ matrix.part }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,5 +48,6 @@ jobs:
           done
           echo "::error::The $SERVER Worker did not start on port $port"
           exit 1
+      - run: sudo apt-get install -y gdb > /dev/null && gdb --version | head -1
       - name: Return to Gacha
-        run: bunx playwright test stress2-151.spec.ts --project=mobile-webkit --repeat-each=3 --workers=3 --fully-parallel --reporter=list
+        run: bunx playwright test stress3-151.spec.ts --project=mobile-webkit --repeat-each=3 --workers=3 --fully-parallel --reporter=list

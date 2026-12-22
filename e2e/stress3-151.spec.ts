@@ -3,9 +3,10 @@ import { execFileSync } from "node:child_process"
 import { devices, test, webkit, type Page } from "@playwright/test"
 
 // The Gacha video without the app: a bare page adds and removes it, with and without a View Transition around the swap.
-// The modes take turns, 40 swaps each, in one browser per worker, as the test runner reuses its browser.
-const modes = ["play+vt", "play", "load+vt", "block+vt", "none+vt"] as const
-const minutes = 20
+// The modes take turns, 40 swaps each, in one browser per worker, as the test runner reuses its browser. A stall prints the
+// page process's stacks; only this worker's stalled process has its browser closed afterwards.
+const modes = ["play+vt", "play", "none+vt"] as const
+const minutes = 25
 const limit = 15_000
 
 type Answer<T> = { value: T } | { failed: string }
@@ -20,12 +21,24 @@ const within = <T>(work: Promise<T>, ms: number): Promise<Answer<T>> =>
     ),
   ])
 
+// The Linux build's page process is WPEWebProcess. Prints each thread's state, whether it uses CPU over 2 s, and its stack.
 const threads = () => {
   try {
-    return execFileSync("bash", [
-      "-c",
-      'for p in $(pgrep -f WebKitWebProcess); do echo "== web process $p"; ps -L -p "$p" -o tid,stat,pcpu,time,wchan:24,comm; done',
-    ]).toString()
+    return execFileSync(
+      "bash",
+      [
+        "-c",
+        `for p in $(pgrep -x WPEWebProcess); do
+          echo "== web process $p"
+          ps -L -p "$p" -o tid,stat,time,wchan:24,comm
+          sleep 2
+          echo "-- 2 s later"
+          ps -L -p "$p" -o tid,stat,time,comm | sort -k3 | tail -4
+          sudo timeout 60 gdb -p "$p" -batch -ex "set debuginfod enabled off" -ex "set pagination off" -ex "thread apply all bt 30" 2>&1 | grep -E "^(Thread|#)" | cut -c1-240 | head -600
+        done`,
+      ],
+      { timeout: 240_000, maxBuffer: 1 << 26 },
+    ).toString()
   } catch (error) {
     return "no thread list: " + String(error).split("\n")[0]
   }
@@ -74,7 +87,7 @@ video { width: 100%; height: 100%; object-fit: cover }
 </style><div id="holder"></div>`
 
 test("LUS-151 bare video", async ({ baseURL }, info) => {
-  test.setTimeout((minutes + 5) * 60_000)
+  test.setTimeout((minutes + 10) * 60_000)
   const until = Date.now() + minutes * 60_000
   const total: Record<string, Record<string, number>> = {}
   let browser = await webkit.launch()

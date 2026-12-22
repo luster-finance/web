@@ -7,13 +7,13 @@ permissions:
 
 jobs:
   stress:
-    name: return to Gacha ${{ matrix.part }}
+    name: bare video ${{ matrix.part }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,4 +49,4 @@ jobs:
           echo "::error::The $SERVER Worker did not start on port $port"
           exit 1
       - name: Return to Gacha
-        run: bunx playwright test stress-151.spec.ts --project=mobile-webkit --repeat-each=3 --workers=3 --fully-parallel --reporter=list
+        run: bunx playwright test stress2-151.spec.ts --project=mobile-webkit --repeat-each=3 --workers=3 --fully-parallel --reporter=list

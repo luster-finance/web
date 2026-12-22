@@ -74,7 +74,7 @@ type SheetFrame = {
   opacity: number | null
   offset: number
   backdrop: number
-  layers: { name: string | null; opacity: number; color: string }[]
+  layers: { name: string | null; opacity: number; color: string; closing: boolean }[]
 }
 
 // The phone sheet leaves in 300 ms on --ease-drawer, cubic-bezier(.32, .72, 0, 1) in src/style.css.
@@ -116,8 +116,9 @@ function expectDrawerExit(frames: SheetFrame[], height: number) {
   }
 }
 
-async function recordSheetExit(action: Locator) {
-  const capture = await action.evaluateHandle((control) => {
+// Records every painted frame from the press on, for 350 ms or until no sheet is left open.
+async function recordSheetExit(action: Locator, until: number | "closed" = 350) {
+  const capture = await action.evaluateHandle((control, until) => {
     const panel = control.closest("dialog")!
     return {
       frames: new Promise<SheetFrame[]>((resolve) => {
@@ -140,6 +141,7 @@ async function recordSheetExit(action: Locator) {
                     name: sheet.getAttribute("aria-label"),
                     opacity: Number(backdrop.opacity),
                     color: backdrop.backgroundColor,
+                    closing: sheet.hasAttribute("data-closing"),
                   }
                 },
               )
@@ -154,7 +156,7 @@ async function recordSheetExit(action: Locator) {
                 backdrop: 1 - transmittedLight,
                 layers,
               })
-              if (ms >= 350) resolve(frames)
+              if (until === "closed" ? !layers.length : ms >= until) resolve(frames)
               else requestAnimationFrame(sample)
             }
             requestAnimationFrame(sample)
@@ -163,13 +165,40 @@ async function recordSheetExit(action: Locator) {
         )
       }),
     }
-  })
+  }, until)
   return async () => {
     try {
       return await capture.evaluate(({ frames }) => frames)
     } finally {
       await capture.dispose()
     }
+  }
+}
+
+// Every transition from here on runs at a quarter of its speed, so a runner that paints rarely still shows enough frames.
+async function slowTransitions(page: Page) {
+  await page.evaluate(() =>
+    document.addEventListener("transitionrun", () => {
+      for (const motion of document.getAnimations())
+        if (motion instanceof CSSTransition) motion.playbackRate = 0.25
+    }),
+  )
+}
+
+const settled = (sheet: Locator) =>
+  sheet.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((motion) => motion.finished)),
+  )
+
+// One backdrop at a time: the page stays at 0.45, and the leaving sheet keeps its brightness because the next sheet's
+// backdrop lies over it.
+function expectOneShade(frames: SheetFrame[]) {
+  for (const { ms, backdrop, layers } of frames) {
+    const at = `${Math.round(ms)}ms after the press: ${JSON.stringify(layers)}`
+    expect(backdrop, `darkness ${at}`).toBeGreaterThanOrEqual(0.43)
+    expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(0.47)
+    if (layers.length === 2)
+      expect(layers[1]!.opacity, `shade over the leaving sheet ${at}`).toBe(0)
   }
 }
 
@@ -654,6 +683,96 @@ test("design review mobile Account returns focus after language change and sign-
   await expect(page.locator(".account .sign-in")).toBeFocused()
 })
 
+for (const preference of ["no-preference", "reduce"] as const) {
+  test(`design review the page keeps one shade from mobile Account to Add SOL with ${preference} motion`, async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
+    const add = accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true })
+    await open(page, page.getByRole("button", { name: "Account", exact: true }), "touch")
+    await settled(accountSheet)
+    await slowTransitions(page)
+    // Both sheets have come to rest by then: 400 ms at a quarter of the speed.
+    const read = await recordSheetExit(add, 1800)
+    await add.tap()
+    const frames = await read()
+    await info.attach("wallet-add-sol-shade", {
+      body: JSON.stringify(frames),
+      contentType: "application/json",
+    })
+    const missed = frames.reduce(
+      (sum, { ms }, i) => sum + Math.max(0, Math.round((ms - (frames[i - 1]?.ms ?? 0)) / 16.7) - 1),
+      0,
+    )
+    info.annotations.push({
+      type: "frames",
+      description: `${frames.length} painted, ${missed} missed`,
+    })
+    const leaving = frames.filter(({ layers }) => layers.length === 2)
+    expect(leaving.length, "painted frames while Account leaves; too few to judge").toBeGreaterThan(
+      2,
+    )
+    expect(
+      frames.filter(({ layers }) => layers.length === 1).length,
+      "painted frames with Add SOL alone; too few to judge",
+    ).toBeGreaterThan(2)
+    expectOneShade(frames)
+  })
+
+  test(`design review closing Add SOL while mobile Account leaves fades one shade with ${preference} motion`, async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
+    const add = accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    await open(page, account, "touch")
+    await settled(accountSheet)
+    await slowTransitions(page)
+    // Account waits halfway out until Add SOL is gone, so the dismissal always lands in between.
+    const outgoing = await pauseSheetExit(accountSheet)
+    const read = await recordSheetExit(add, "closed")
+    await add.tap()
+    await outgoing.wait()
+    await expect(deposit).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(deposit).toHaveCount(0)
+    await outgoing.resume()
+    const frames = (await read()).filter(({ layers }) => layers.length)
+    await info.attach("wallet-add-sol-dismissed", {
+      body: JSON.stringify(frames),
+      contentType: "application/json",
+    })
+    const dismissed = frames.findIndex(({ layers }) => layers[1]?.closing)
+    expect(dismissed, "painted frames before Add SOL was closed; too few to judge").toBeGreaterThan(
+      0,
+    )
+    expectOneShade(frames.slice(0, dismissed))
+    const fading = frames.slice(dismissed)
+    expect(
+      fading.filter(({ layers }) => layers.length === 2).length,
+      "painted frames while Add SOL fades; too few to judge",
+    ).toBeGreaterThan(2)
+    let darkest = 0.47
+    for (const { ms, backdrop, layers } of fading) {
+      const at = `${Math.round(ms)}ms after the press: ${JSON.stringify(layers)}`
+      expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(darkest)
+      expect(layers[0]!.opacity, `Account's own shade ${at}`).toBe(0)
+      darkest = backdrop + 0.001
+    }
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(account).toBeFocused()
+  })
+}
+
 test("design review mobile Account hands off focus to Add SOL", async ({
   page,
   isMobile,
@@ -670,6 +789,7 @@ test("design review mobile Account hands off focus to Add SOL", async ({
   const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
 
   await open(page, account, "touch")
+  await settled(accountSheet)
   const readHandoff = await recordSheetExit(add)
   await add.tap()
   const handoff = await readHandoff()
@@ -679,7 +799,7 @@ test("design review mobile Account hands off focus to Add SOL", async ({
   })
   expect(handoff[0]?.opacity, "Account should remain visible when Add SOL starts to open").toBe(1)
   expect(handoff.some((frame) => frame.layers.length === 2)).toBe(true)
-  expect(Math.min(...handoff.map((frame) => frame.backdrop))).toBeGreaterThanOrEqual(0.4)
+  expectOneShade(handoff)
   await expect(deposit).toBeVisible()
   await expect(page.locator("#account-sheet")).toHaveCount(0)
   await page.keyboard.press("Escape")

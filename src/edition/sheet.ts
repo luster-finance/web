@@ -22,6 +22,9 @@ const pendingFocus = new WeakMap<
   { opener: HTMLElement; event?: MouseEvent | KeyboardEvent }
 >()
 export const topSheet = () => [...modalSheets].at(-1)
+// From one sheet to the next the page stays under one backdrop (style.css, data-shade): the leaving sheet keeps its own
+// until it is gone, while the next sheet's waits.
+const keptSheet = () => [...modalSheets].find((sheet) => sheet.dataset.shade === "kept")
 
 function sheetChanged(dialog: HTMLDialogElement) {
   modalSheets.delete(dialog)
@@ -92,9 +95,14 @@ export function bindSheet(
     const returnTo = deferred?.opener ?? opener
     const stop = stopExit
     stopExit = undefined
+    const kept = dialog.dataset.shade === "kept"
+    delete dialog.dataset.shade
     dialog.close()
     stop?.()
     sheetChanged(dialog)
+    // The next sheet's backdrop appears in the frame that drops this one.
+    const next = kept ? topSheet() : undefined
+    if (next?.dataset.shade === "waiting") next.dataset.shade = "full"
     delete dialog.dataset.closing
     backdropDown = false
     window.removeEventListener("pagehide", leave)
@@ -123,6 +131,14 @@ export function bindSheet(
       dialog.style.removeProperty("transform")
       delete dialog.dataset.dragging
     }
+    const kept = dialog.dataset.shade === "waiting" && keptSheet()
+    if (kept) {
+      // Dismissed before the last sheet has left: this backdrop replaces that one at full strength, then fades.
+      kept.dataset.shade = "gone"
+      dialog.dataset.shade = "full"
+      void getComputedStyle(dialog, "::backdrop").opacity
+    }
+    delete dialog.dataset.shade
     stopExit = waitForSheetExit(dialog, () => finish(true, event))
   }
   dialog.addEventListener(
@@ -195,6 +211,7 @@ export function bindSheet(
     handoffPress = undefined
     pendingFocus.delete(dialog)
     backdropDown = false
+    delete dialog.dataset.shade
     if (dialog.open) {
       if (modal !== asModal) {
         const focused = document.activeElement
@@ -210,6 +227,11 @@ export function bindSheet(
     }
     opener = from
     modal = asModal
+    const leaving = asModal ? topSheet() : undefined
+    if (leaving?.hasAttribute("data-closing")) {
+      leaving.dataset.shade = "kept"
+      dialog.dataset.shade = "waiting"
+    }
     if (asModal) dialog.showModal()
     else dialog.show()
     sheetChanged(dialog)

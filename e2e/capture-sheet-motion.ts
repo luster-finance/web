@@ -1,6 +1,7 @@
 // Records how the shared sheets, menus and popovers open and close (LUS-143) on one build.
 //
 //   bun e2e/capture-sheet-motion.ts <url> <label> [--configs a,b] [--scenarios a,b] [--pass video,strips] [--coin n]
+//       [--review <url>] [--by-scenario] [--brief] [--deadline HH:MM:SS]
 //
 // Writes shots/lus-143/<label>/<browser>-<width>-<motion>/:
 //   video/<scenario>.webm            the real-time run, one clip per scenario
@@ -34,6 +35,19 @@ const reviewOrigin = flag("--review")
 // --no-clock leaves the page clock running: timers then fire in real time while animations are stepped.
 const holdClock = !args.includes("--no-clock")
 if (!holdClock) args.splice(args.indexOf("--no-clock"), 1)
+// --by-scenario records one scenario on every configuration before the next, in the order --scenarios names
+// them, so a run that is cut short loses its last scenarios and never a whole configuration.
+const byScenario = args.includes("--by-scenario")
+if (byScenario) args.splice(args.indexOf("--by-scenario"), 1)
+// --brief keeps the site menu to one open and close and its hand-over with the wallet.
+const brief = args.includes("--brief")
+if (brief) args.splice(args.indexOf("--brief"), 1)
+// --deadline HH:MM:SS (local time, today): no pass starts after it; the passes left over are listed as skipped.
+const deadlineText = flag("--deadline")
+const deadline = deadlineText
+  ? new Date(new Date().toDateString() + " " + deadlineText).getTime()
+  : Infinity
+if (Number.isNaN(deadline)) throw new Error("--deadline takes HH:MM:SS")
 const [url = "", label = "run"] = args
 const origin = new URL(url).origin
 const out = `shots/lus-143/${label}`
@@ -454,6 +468,23 @@ const scenarios: Scenario[] = [
         name: `language-choose-${lang}`,
         act: () => t.press(`#site-menu-languages button[lang="${lang}"]`),
       })
+      const handOver: Beat[] = [
+        // One header menu at a time: opening the other closes this one.
+        { ...open, name: "open-for-wallet" },
+        { name: "switch-menu-to-wallet", act: () => t.press(".account-trigger") },
+        ...(t.phone
+          ? [{ name: "close-wallet-button", act: () => t.press(`${accountSheet} .sheet-close`) }]
+          : [
+              { name: "switch-wallet-to-menu", act: () => t.press(".menu-trigger") },
+              { name: "close-menu-escape", act: () => t.key("Escape") },
+            ]),
+      ]
+      if (brief)
+        return [
+          { ...open, name: "open-for-trigger" },
+          { name: "close-trigger", act: () => t.press(".menu-trigger") },
+          ...handOver,
+        ]
       return [
         { ...open, name: "open-for-trigger" },
         { name: "close-trigger", act: () => t.press(".menu-trigger") },
@@ -469,15 +500,7 @@ const scenarios: Scenario[] = [
         { ...open, name: "open-for-english", strip: false },
         { ...language, name: "language-open-for-english", strip: false },
         { ...choose("en"), strip: false },
-        // One header menu at a time: opening the other closes this one.
-        { ...open, name: "open-for-wallet" },
-        { name: "switch-menu-to-wallet", act: () => t.press(".account-trigger") },
-        ...(t.phone
-          ? [{ name: "close-wallet-button", act: () => t.press(`${accountSheet} .sheet-close`) }]
-          : [
-              { name: "switch-wallet-to-menu", act: () => t.press(".menu-trigger") },
-              { name: "close-menu-escape", act: () => t.key("Escape") },
-            ]),
+        ...handOver,
       ]
     },
   },
@@ -634,9 +657,15 @@ async function start(config: Config, scenario: Scenario, pass: "video" | "strips
   const page = await context.newPage()
   const born = Date.now()
   const problems: string[] = []
+  // What the browser reported while the scenario ran: errors, warnings and every address the page itself was at.
+  const seen = { warnings: [] as string[], addresses: [] as string[] }
   page.on("pageerror", (error) => problems.push("pageerror: " + error.message))
   page.on("console", (message) => {
     if (message.type() === "error") problems.push("console: " + message.text().slice(0, 200))
+    if (message.type() === "warning") seen.warnings.push(message.text().slice(0, 200))
+  })
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) seen.addresses.push(frame.url())
   })
   await page.addInitScript(installProbe)
   const review =
@@ -653,7 +682,19 @@ async function start(config: Config, scenario: Scenario, pass: "video" | "strips
   await page.locator(scenario.ready).first().waitFor({ timeout: 20_000 })
   await page.evaluate(() => document.fonts.ready)
   await sleep(1200)
-  return { browser, context, page, phone, born, problems }
+  const expected = new URL(review ?? origin).host
+  // Read before the page closes: where it ended, and whether it ever left the host it was sent to.
+  const observe = () => ({
+    finalUrl: page.url(),
+    expectedHost: expected,
+    stayedOnHost:
+      new URL(page.url()).host === expected &&
+      seen.addresses.every(
+        (address) => address === "about:blank" || new URL(address).host === expected,
+      ),
+    warnings: seen.warnings,
+  })
+  return { browser, context, page, phone, born, problems, observe }
 }
 
 type Outcome = {
@@ -671,6 +712,7 @@ async function video(config: Config, scenario: Scenario, dir: string) {
   const { page, phone, born } = run
   const outcomes: Outcome[] = []
   const traces: Record<string, unknown> = {}
+  let observed: ReturnType<typeof run.observe> | undefined
   try {
     for (const beat of await scenario.beats(tools(page, phone))) {
       const at = Date.now() - born
@@ -691,6 +733,7 @@ async function video(config: Config, scenario: Scenario, dir: string) {
       }
     }
   } finally {
+    observed = run.observe()
     const clip = page.video()
     await run.context.close()
     await run.browser.close()
@@ -698,13 +741,14 @@ async function video(config: Config, scenario: Scenario, dir: string) {
     if (path) await rename(path, `${dir}/video/${scenario.id}.webm`)
   }
   await writeFile(`${dir}/trace/${scenario.id}.json`, JSON.stringify(traces))
-  return { outcomes, problems: run.problems }
+  return { outcomes, problems: run.problems, observed }
 }
 
 async function strips(config: Config, scenario: Scenario, dir: string) {
   const run = await start(config, scenario, "strips", dir)
   const { page, phone } = run
   const outcomes: Outcome[] = []
+  let observed: ReturnType<typeof run.observe> | undefined
   try {
     const beats = await scenario.beats(tools(page, phone))
     for (const [index, beat] of beats.entries()) {
@@ -774,59 +818,110 @@ async function strips(config: Config, scenario: Scenario, dir: string) {
       }
     }
   } finally {
+    observed = run.observe()
     await run.context.close()
     await run.browser.close()
   }
-  return { outcomes, problems: run.problems }
+  return { outcomes, problems: run.problems, observed }
 }
 
-for (const config of [...configs, ...extraConfigs] as Config[]) {
-  if (
-    configFilter ? !configFilter.includes(config.id) : !configs.some(({ id }) => id === config.id)
-  )
-    continue
+const chosenConfigs = ([...configs, ...extraConfigs] as Config[]).filter((config) =>
+  configFilter ? configFilter.includes(config.id) : configs.some(({ id }) => id === config.id),
+)
+const chosenScenarios = (
+  scenarioFilter
+    ? scenarioFilter.flatMap((id) => scenarios.filter((scenario) => scenario.id === id))
+    : scenarios
+).filter((scenario) => scenario.path || reviewOrigin)
+const jobs = byScenario
+  ? chosenScenarios.flatMap((scenario) => chosenConfigs.map((config) => ({ config, scenario })))
+  : chosenConfigs.flatMap((config) => chosenScenarios.map((scenario) => ({ config, scenario })))
+const clock = () => new Date().toTimeString().slice(0, 8)
+const summary = {
+  url,
+  review: reviewOrigin ?? null,
+  started: clock(),
+  ended: "",
+  deadline: deadlineText ?? null,
+  passes: [] as Record<string, unknown>[],
+  skipped: [] as string[],
+}
+for (const { config, scenario } of jobs) {
   const dir = `${out}/${config.id}`
   for (const part of ["video", "trace", "frames", "failed"])
     await mkdir(`${dir}/${part}`, { recursive: true })
-  for (const scenario of scenarios) {
-    if (scenarioFilter && !scenarioFilter.includes(scenario.id)) continue
-    if (!scenario.path && !reviewOrigin) continue
-    for (const pass of ["video", "strips"] as const) {
-      if (!passes.includes(pass)) continue
-      const began = Date.now()
-      let result: Awaited<ReturnType<typeof video>> | { error: string }
-      try {
-        result = await (pass === "video" ? video : strips)(config, scenario, dir)
-      } catch (error) {
-        result = { error: String(error).slice(0, 400) }
-      }
-      await writeFile(
-        `${dir}/log-${scenario.id}-${pass}.json`,
-        JSON.stringify(
-          {
-            url: reviewOrigin && scenario.reviewPath ? reviewOrigin : url,
-            fixture:
-              reviewOrigin && scenario.reviewPath
-                ? "design-review wallet (cannot sign)"
-                : scenario.wallet
-                  ? "read-only test wallet (cannot sign)"
-                  : "none",
-            config: config.id,
-            scenario: scenario.id,
-            pass,
-            ...result,
-          },
-          null,
-          1,
-        ),
-      )
-      const failed = "error" in result ? "FAILED " + result.error : ""
-      const bad = "outcomes" in result ? result.outcomes.filter((outcome) => !outcome.ok) : []
-      console.log(
-        `${config.id} ${scenario.id} ${pass} ${Math.round((Date.now() - began) / 1000)}s`,
-        failed,
-        bad.map((outcome) => `${outcome.beat}: ${outcome.error}`).join(" | "),
-      )
+  for (const pass of ["video", "strips"] as const) {
+    if (!passes.includes(pass)) continue
+    if (Date.now() > deadline) {
+      summary.skipped.push(`${config.id} ${scenario.id} ${pass}`)
+      continue
     }
+    const began = Date.now()
+    let result: Awaited<ReturnType<typeof video>> | { error: string }
+    try {
+      result = await (pass === "video" ? video : strips)(config, scenario, dir)
+    } catch (error) {
+      result = { error: String(error).slice(0, 400) }
+    }
+    const target = reviewOrigin && scenario.reviewPath ? reviewOrigin : url
+    await writeFile(
+      `${dir}/log-${scenario.id}-${pass}.json`,
+      JSON.stringify(
+        {
+          url: target,
+          fixture:
+            reviewOrigin && scenario.reviewPath
+              ? "design-review wallet (cannot sign)"
+              : scenario.wallet
+                ? "read-only test wallet (cannot sign)"
+                : "none",
+          config: config.id,
+          scenario: scenario.id,
+          pass,
+          ...result,
+        },
+        null,
+        1,
+      ),
+    )
+    const failed = "error" in result ? "FAILED " + result.error : ""
+    const bad = "outcomes" in result ? result.outcomes.filter((outcome) => !outcome.ok) : []
+    const seconds = Math.round((Date.now() - began) / 1000)
+    summary.passes.push({
+      at: clock(),
+      config: config.id,
+      scenario: scenario.id,
+      pass,
+      seconds,
+      error: "error" in result ? result.error : undefined,
+      steps: "outcomes" in result ? result.outcomes.length : 0,
+      failedSteps: bad.map((outcome) => outcome.beat),
+      finalUrl: "observed" in result ? result.observed?.finalUrl : undefined,
+      stayedOnHost: "observed" in result ? result.observed?.stayedOnHost : undefined,
+      consoleErrorsAndPageErrors: "problems" in result ? result.problems : undefined,
+      consoleWarnings: "observed" in result ? result.observed?.warnings : undefined,
+    })
+    console.log(
+      `${clock()} ${config.id} ${scenario.id} ${pass} ${seconds}s`,
+      failed,
+      bad.map((outcome) => `${outcome.beat}: ${outcome.error}`).join(" | "),
+    )
   }
 }
+summary.ended = clock()
+await mkdir(out, { recursive: true })
+await writeFile(`${out}/run-summary.json`, JSON.stringify(summary, null, 1))
+const count = (pick: (pass: Record<string, unknown>) => unknown) =>
+  summary.passes.filter((pass) => {
+    const value = pick(pass)
+    return Array.isArray(value) ? value.length > 0 : Boolean(value)
+  }).length
+console.log(
+  `${summary.started}-${summary.ended}: ${summary.passes.length} passes, ` +
+    `${count((pass) => pass.error)} failed to run, ` +
+    `${count((pass) => pass.failedSteps)} with failed steps, ` +
+    `${count((pass) => pass.stayedOnHost === false)} left the host, ` +
+    `${count((pass) => pass.consoleErrorsAndPageErrors)} with console or page errors, ` +
+    `${count((pass) => pass.consoleWarnings)} with warnings, ` +
+    `${summary.skipped.length} skipped at the deadline`,
+)

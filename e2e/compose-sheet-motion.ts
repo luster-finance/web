@@ -2,11 +2,15 @@
 //
 //   bun e2e/compose-sheet-motion.ts strips <label>
 //   bun e2e/compose-sheet-motion.ts compare <before-label> <after-label> [before-name] [after-name]
+//   bun e2e/compose-sheet-motion.ts stack <out> <label>=<name> <label>=<name> ... [--configs a,b] [--scenarios a,b]
 //
 // strips:  shots/lus-143/<label>/<config>/strips/<scenario>--<nn>-<beat>.png, one frame per 50 ms left to right,
 //          and summary.json with what the real-time run measured for every beat.
 // compare: shots/lus-143/compare-<before>-<after>/<config>/<scenario>--<nn>-<beat>.png (before above after) and
-//          <scenario>.mp4 (before left, after right). Needs ImageMagick (`magick`) and ffmpeg on the PATH.
+//          <scenario>.mp4 (before left, after right).
+// stack:   shots/lus-143/<out>/<config>/ with the same two kinds of file for any number of labels, top to bottom
+//          and left to right in the order given. Only what the last label recorded is stacked.
+// Needs ImageMagick (`magick`) and ffmpeg on the PATH. No browser is started.
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
@@ -230,9 +234,123 @@ async function compare(before: string, after: string) {
   }
 }
 
+// The same step from several builds, one above the other, and their clips side by side.
+async function stack(out: string, entries: string[]) {
+  const pick = (name: string) => {
+    const at = entries.indexOf(name)
+    return at < 0 ? undefined : entries.splice(at, 2)[1]?.split(",")
+  }
+  const configsWanted = pick("--configs")
+  const scenariosWanted = pick("--scenarios")
+  const labels = entries.map((entry) => {
+    const [label = "", name = label] = entry.split("=")
+    return { label, name }
+  })
+  const last = labels.at(-1)
+  if (!last || labels.length < 2) throw new Error("stack needs at least two <label>=<name>")
+  const plain = (file: string) => file.replace(/--\d+-/, "--")
+  for (const config of await dirs(`${root}/${last.label}`)) {
+    if (configsWanted && !configsWanted.includes(config)) continue
+    const side = (label: string) => `${root}/${label}/${config}`
+    if (!existsSync(`${side(last.label)}/strips`)) continue
+    await mkdir(`${root}/${out}/${config}`, { recursive: true })
+    const listed = new Map<string, string[]>()
+    for (const { label } of labels)
+      listed.set(
+        label,
+        existsSync(`${side(label)}/strips`) ? await readdir(`${side(label)}/strips`) : [],
+      )
+    for (const file of (listed.get(last.label) ?? []).sort()) {
+      const name = plain(file)
+      if (scenariosWanted && !scenariosWanted.includes(name.split("--")[0] ?? "")) continue
+      const rows = labels.flatMap(({ label, name: title }) => {
+        const match = listed.get(label)?.find((other) => plain(other) === name)
+        return match ? [{ path: `${side(label)}/strips/${match}`, title }] : []
+      })
+      if (rows.length < 2) continue
+      run("magick", [
+        ...rows.flatMap(({ path, title }) => [
+          "(",
+          path,
+          "-background",
+          "#16140f",
+          "-gravity",
+          "north",
+          "-splice",
+          "0x26",
+          "-fill",
+          "white",
+          "-font",
+          font,
+          "-pointsize",
+          "15",
+          "-gravity",
+          "northwest",
+          "-annotate",
+          "+8+4",
+          title,
+          ")",
+        ]),
+        "-background",
+        "white",
+        "-append",
+        `${root}/${out}/${config}/${name}`,
+      ])
+    }
+    const clips = existsSync(`${side(last.label)}/video`)
+      ? (await readdir(`${side(last.label)}/video`)).filter((file) => file.endsWith(".webm")).sort()
+      : []
+    for (const clip of clips) {
+      const scenario = clip.replace(".webm", "")
+      if (scenariosWanted && !scenariosWanted.includes(scenario)) continue
+      const sources = labels.filter(({ label }) => existsSync(`${side(label)}/video/${clip}`))
+      if (sources.length < 2) continue
+      const inputs: string[] = []
+      for (const { label } of sources) {
+        // Every clip starts half a second before its first press.
+        const log = `${side(label)}/log-${scenario}-video.json`
+        const first = existsSync(log)
+          ? JSON.parse(await readFile(log, "utf8")).outcomes?.[0]?.at
+          : undefined
+        inputs.push("-ss", String(Math.max(0, ((first ?? 500) - 500) / 1000)))
+        inputs.push("-i", `${side(label)}/video/${clip}`)
+      }
+      // Three desktop clips side by side pass the encoder's width, so each is narrowed to 960 at most.
+      const scaled = sources
+        .map(
+          (_, index) =>
+            `[${index}:v]scale='min(960,iw)':-2,pad=iw+${index < sources.length - 1 ? 12 : 0}:ih:0:0:white[s${index}]`,
+        )
+        .join(";")
+      const row = sources.map((_, index) => `[s${index}]`).join("")
+      run("ffmpeg", [
+        "-y",
+        "-loglevel",
+        "error",
+        ...inputs,
+        "-filter_complex",
+        `${scaled};${row}hstack=inputs=${sources.length}:shortest=1,pad=ceil(iw/2)*2:ceil(ih/2)*2[v]`,
+        "-map",
+        "[v]",
+        "-c:v",
+        "h264_videotoolbox",
+        "-b:v",
+        "6M",
+        "-pix_fmt",
+        "yuv420p",
+        `${root}/${out}/${config}/${scenario}.mp4`,
+      ])
+    }
+    console.log(`${root}/${out}/${config}`, "stacked")
+  }
+}
+
 if (mode === "strips" && first) await strips(first)
+else if (mode === "stack" && first) await stack(first, process.argv.slice(4))
 else if (mode === "compare" && first && second) await compare(first, second)
 else {
-  console.error("usage: compose-sheet-motion.ts strips <label> | compare <before> <after>")
+  console.error(
+    "usage: compose-sheet-motion.ts strips <label> | compare <before> <after> | stack <out> <label>=<name>...",
+  )
   process.exit(1)
 }

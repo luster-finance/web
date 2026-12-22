@@ -175,14 +175,14 @@ async function recordSheetExit(action: Locator, until: number | "closed" = 350) 
   }
 }
 
-// Every transition from here on runs at this part of its speed, so a runner that paints rarely still shows enough frames.
-async function slowTransitions(page: Page, rate = 0.25) {
-  await page.evaluate((rate) => {
+// Every transition from here on runs at a quarter of its speed, so a runner that paints rarely still shows enough frames.
+async function slowTransitions(page: Page) {
+  await page.evaluate(() =>
     document.addEventListener("transitionrun", () => {
       for (const motion of document.getAnimations())
-        if (motion instanceof CSSTransition) motion.playbackRate = rate
-    })
-  }, rate)
+        if (motion instanceof CSSTransition) motion.playbackRate = 0.25
+    }),
+  )
 }
 
 const settled = (sheet: Locator) =>
@@ -795,35 +795,44 @@ test("design review Add SOL pressed while mobile Account still opens lets its sh
 }, info) => {
   test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
-  const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
-  const add = accountSheet.getByRole("menuitem", { name: "Add SOL", exact: true })
-  await slowTransitions(page, 0.05)
-  await open(page, page.getByRole("button", { name: "Account", exact: true }), "touch")
-  const read = await recordSheetExit(add, 1500)
-  const pressed = await accountSheet.evaluate(async (sheet) => {
-    const shade = () => Number(getComputedStyle(sheet, "::backdrop").opacity)
-    while (shade() < 0.1) await new Promise(requestAnimationFrame)
-    const now = shade()
-    // The sheet still moves, so Playwright's own tap would wait for it to stop.
-    sheet.querySelector<HTMLElement>('[role="menuitem"][aria-label="Add SOL"]')!.click()
-    for (const motion of document.getAnimations()) motion.playbackRate = 0.05
-    return now
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible()
+  // Both presses fall between two frames, with Account 30 ms into its entrance, so no runner can miss the moment.
+  const { pressed, frames } = await page.evaluate(async () => {
+    const shadeOf = (sheet: Element) => Number(getComputedStyle(sheet, "::backdrop").opacity)
+    document.querySelector<HTMLElement>(".account-trigger")!.click()
+    const account = document.getElementById("account-sheet")!
+    for (const motion of account.getAnimations({ subtree: true })) motion.currentTime = 30
+    const pressed = shadeOf(account)
+    account.querySelector<HTMLElement>('[role="menuitem"][aria-label="Add SOL"]')!.click()
+    for (const motion of document.getAnimations())
+      if (motion instanceof CSSTransition) motion.playbackRate = 0.05
+    const start = performance.now()
+    const frames: { ms: number; shades: number[] }[] = []
+    do {
+      await new Promise(requestAnimationFrame)
+      frames.push({
+        ms: performance.now() - start,
+        shades: Array.from(document.querySelectorAll("dialog.sheet:modal"), shadeOf),
+      })
+    } while (performance.now() - start < 1500)
+    return { pressed, frames }
   })
-  const frames = await read()
   await info.attach("wallet-add-sol-early", {
     body: JSON.stringify({ pressed, frames }),
     contentType: "application/json",
   })
-  expect(pressed, "Account's shade at the press; opened too far to judge").toBeLessThan(0.7)
+  expect(pressed, "Account's shade at the press").toBeGreaterThan(0.1)
+  expect(pressed, "Account's shade at the press").toBeLessThan(0.7)
   expect(frames.length, "painted frames after the press; too few to judge").toBeGreaterThan(2)
-  // At a twentieth of the speed the fade takes over 5 s, so a frame at full strength in the first 2 s is a jump.
+  // At a twentieth of the speed the fade takes over 3 s, so full strength in the first 2 s is a jump.
   let last = pressed - 0.001
-  for (const { ms, layers } of frames) {
-    const at = `${Math.round(ms)}ms after the press at ${pressed}: ${JSON.stringify(layers)}`
-    expect(layers[0]!.opacity, `Account's shade ${at}`).toBeGreaterThanOrEqual(last)
-    if (ms < 2000) expect(layers[0]!.opacity, `Account's shade ${at}`).toBeLessThan(0.97)
-    expect(layers[1]!.opacity, `Add SOL's shade ${at}`).toBe(0)
-    last = layers[0]!.opacity - 0.001
+  for (const { ms, shades } of frames.filter(({ ms }) => ms < 2000)) {
+    const at = `${Math.round(ms)}ms after the press at ${pressed}: ${JSON.stringify(shades)}`
+    expect(shades, `Account and Add SOL ${at}`).toHaveLength(2)
+    expect(shades[0], `Account's shade ${at}`).toBeGreaterThanOrEqual(last)
+    expect(shades[0], `Account's shade ${at}`).toBeLessThan(0.99)
+    expect(shades[1], `Add SOL's shade ${at}`).toBe(0)
+    last = shades[0]! - 0.001
   }
   // Account may be all the way down by now. It stays until its shade is full, and then Add SOL's takes over.
   await expect

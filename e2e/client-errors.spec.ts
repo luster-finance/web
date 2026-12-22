@@ -73,7 +73,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   })
   const currentLanguage = oldClient
     ? null
-    : page.getByRole("menuitem", { name: "Language: English", exact: true })
+    : page.getByRole("menuitem", { name: "日本語", exact: true })
   await expect(async () => {
     if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
     await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
@@ -116,7 +116,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const uncaught = await uncaughtReport
   expect(uncaught.status()).toBe(204)
   const second = receive()
-  // Opening the menu focuses the current language row in a React effect.
+  // Opening the menu focuses the first available language in a React effect.
   await page.evaluate(
     (current) => {
       HTMLButtonElement.prototype.focus = function (options) {
@@ -126,7 +126,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
         return HTMLElement.prototype.focus.call(this, options)
       }
     },
-    oldClient ? "[lang][aria-pressed=true]" : ".menu-language",
+    oldClient ? "[lang][aria-pressed=true]" : ".menu-languages button[lang=ja]",
   )
   await trigger.click()
   const caught = await second
@@ -166,7 +166,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
         const line = lines.findIndex(
           (text, index) =>
             lines[index - 1]?.includes("useLayoutEffect(") &&
-            text.trimStart().startsWith("if (open) language.current?.focus("),
+            text.trimStart().startsWith("if (open) firstChoice.current?.focus("),
         )
         expect(line).toBeGreaterThanOrEqual(0)
         await expect

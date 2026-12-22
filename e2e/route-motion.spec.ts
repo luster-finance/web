@@ -684,7 +684,10 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
 
         await page.goBack({ waitUntil: "commit" })
         await expect(page.locator(lists[from])).toBeVisible()
-        await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(left)
+        // Back restores the exact position; Gacha then settles 1 px further once its live values are in.
+        await expect
+          .poll(() => page.evaluate((y) => Math.abs(scrollY - y), left))
+          .toBeLessThanOrEqual(1)
         await page.waitForTimeout(300)
       }
     })

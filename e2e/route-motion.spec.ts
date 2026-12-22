@@ -858,6 +858,22 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
           }
         }),
       )
+    // The failed read's message lies between the list's heading and its filters.
+    const message = () =>
+      page.evaluate(() => {
+        const range = document.createRange()
+        range.selectNodeContents(document.getElementById("market-fresh")!)
+        const text = range.getBoundingClientRect()
+        const filters = document.querySelector(".coin-filters .chip")!.getBoundingClientRect()
+        return {
+          lines: Math.round(text.height / 16.8),
+          left: text.left,
+          right: innerWidth - text.right,
+          gap: filters.top - text.bottom,
+        }
+      })
+    const listTop = () =>
+      page.locator(".market-catalog .prizes").evaluate((list) => list.getBoundingClientRect().top)
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 664 })
       for (const [answer, available] of Object.entries(ownership)) {
@@ -869,6 +885,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
         await expect(status).toHaveText("—")
         const before = await cards()
         expect(before).toHaveLength(100)
+        const top = await listTop()
         ready.resolve()
         await expect(status).not.toHaveText("—")
         const after = await cards()
@@ -884,6 +901,21 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
             `text outside its card at ${width}px, ${answer}`,
           )
           .toEqual([])
+        expect.soft(await listTop(), `the list's top at ${width}px, ${answer}`).toBeCloseTo(top, 1)
+        if (!available) {
+          await expect(page.locator("#market-fresh")).not.toBeEmpty()
+          const normal = await message()
+          expect.soft(normal.lines).toBe(1)
+          expect.soft(Math.min(normal.left, normal.right)).toBeGreaterThanOrEqual(16)
+          expect.soft(normal.gap, `message to filters at ${width}px`).toBeGreaterThan(7)
+          // Enlarged text moves the filters down instead of covering them.
+          await page
+            .locator("#market-fresh")
+            .evaluate((element) => (element.style.fontSize = "24px"))
+          expect
+            .soft((await message()).gap, `enlarged message to filters at ${width}px`)
+            .toBeGreaterThan(7)
+        }
         await page.unrouteAll({ behavior: "wait" })
       }
     }

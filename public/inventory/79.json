@@ -1,0 +1,55 @@
+{
+  "name": "Rialva Mandorla Ducat",
+  "symbol": "LDEMO",
+  "description": "Rialva Mandorla Ducat is a fictional gold ducat in the Venetian Republic style, credited to the imaginary Rialva mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/ducat.webp",
+  "external_url": "https://testnet.luster.finance/coins/79",
+  "attributes": [
+    {
+      "trait_type": "Edition",
+      "value": "Luster Coin Pack"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Mandorla Ducat"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Rialva Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Venetian Republic style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "15th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Ducat"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Standing figure in a starry mandorla"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/ducat.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

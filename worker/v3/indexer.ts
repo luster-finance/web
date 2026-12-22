@@ -451,7 +451,7 @@ export async function runIndex({
             continue
           }
           processed++
-          const read = readTransaction(tx)
+          const read = readTransaction(tx, config.programId)
           const touched = [...new Set(read.keys.filter((k) => addr.serialOf.has(k)))]
           writes.push(
             db

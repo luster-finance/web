@@ -2,7 +2,8 @@ import { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
-import type { Inventory, Transfer, Detail } from "../src/v3/types"
+import { settlements } from "../src/edition/recent-draws"
+import type { Inventory, Transfer, Detail, Events } from "../src/v3/types"
 import { handleV3 } from "../worker/v3/api.ts"
 import {
   availableSerials,
@@ -14,7 +15,17 @@ import {
 import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
 import type { IndexDb, IndexEnv, Statement } from "../worker/v3/types"
-import { ALL, addr, assetBytes, buyer, config, fakeChain, poolBytes } from "./v3-chain"
+import {
+  ALL,
+  addr,
+  assetBytes,
+  buyer,
+  config,
+  fakeChain,
+  poolBytes,
+  ran,
+  stranger,
+} from "./v3-chain"
 
 const fetchMetadata = async (uri: string) => ({
   name: "Coin " + uri.match(/(\d+)\.json$/)![1],
@@ -56,8 +67,11 @@ const api = async <const P extends string>(env: IndexEnv, path: P, at = 2_000_00
             serial: number
           })[]
         }
-      : Inventory
+      : P extends `/events${string}`
+        ? Events
+        : Inventory
 }
+const log = (name: string) => `Program log: Instruction: ${name}`
 
 describe("decoders", () => {
   test("the index follows the same PDAs as the drawing wallet", async () => {
@@ -90,9 +104,57 @@ describe("decoders", () => {
   test("transactions: inner Core transfers and program instruction names", () => {
     const chain = fakeChain()
     chain.settle(10)
-    const read = readTransaction(chain.txs[0].json)
+    const read = readTransaction(chain.txs[0].json, config.programId)
     expect(read.core).toEqual([{ kind: "transfer", asset: addr.assets[9], owner: buyer }])
     expect(eventKind(read)).toBe("settle")
+  })
+  for (const [name, core, kind] of [
+    ["Settle", "transfer", "settle"],
+    ["SettleEcvrf", "transfer", "settle"],
+    ["Request", null, "request"],
+    ["RequestEcvrf", null, "request"],
+    ["Seed", "create", "seed"],
+    ["Initialize", null, "initialize"],
+    ["RefundEcvrf", null, "other"],
+    ["ClaimPayment", null, "other"],
+    ["SettleEcvrfLater", "transfer", "transfer"],
+    ["PreSettle", "transfer", "transfer"],
+    [null, "transfer", "transfer"],
+    [null, "burn", "burn"],
+    [null, null, "other"],
+  ] as const)
+    test(`${name ?? "no instruction"} with ${core ?? "no Core call"} is ${kind}`, () => {
+      expect(
+        eventKind({
+          ...readTransaction(fakeChain().transfer(10, buyer).json, config.programId),
+          names: name ? [name] : [],
+          core: core ? [{ kind: core, asset: addr.assets[9], owner: buyer }] : [],
+        }),
+      ).toBe(kind)
+    })
+  test("instruction names count only when this program logged them", () => {
+    const chain = fakeChain()
+    const kind = (json: (typeof chain.txs)[number]["json"], logs: string[]) =>
+      eventKind(
+        readTransaction({ ...json, meta: { ...json.meta, logMessages: logs } }, config.programId),
+      )
+    const settled = chain.ecvrf.settle(10).json
+    const own = settled.meta!.logMessages!
+    expect(kind(settled, [...ran(stranger, [log("Request")]), ...own])).toBe("settle")
+    expect(kind(settled, [...own, ...ran(stranger, [log("Seed")])])).toBe("settle")
+    // Called by another program, whose own name does not count.
+    const nested = own.map((line) => line.replace("[2]", "[3]").replace("[1]", "[2]"))
+    expect(kind(settled, ran(stranger, [log("Request"), ...nested]))).toBe("settle")
+    // A name logged by a program this one calls does not count, and its own next lines still do.
+    const requested = chain.ecvrf.request().json
+    expect(
+      kind(
+        requested,
+        ran(config.programId, [...ran(stranger, [log("Settle")], 2), log("RequestEcvrf")]),
+      ),
+    ).toBe("request")
+    for (const name of ["Settle", "SettleEcvrf"])
+      expect(kind(settled, ran(stranger, [log(name)]))).toBe("transfer")
   })
 })
 
@@ -341,6 +403,85 @@ describe("index runs", () => {
     expect((await api(env, `/inventory?owner=${buyer}`)).total).toBe(1)
     expect((await api(env, "/inventory?status=escrow")).total).toBe(99)
     expect((await api(env, "/inventory")).index.pool?.pending).toBe(0)
+  })
+  test("an ECVRF settlement is one arrival of its coin in the history, the API and recent pulls", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const requested = chain.ecvrf.request()
+    const settled = chain.ecvrf.settle(10)
+    const claimed = chain.ecvrf.claim()
+    await run()
+    await run()
+    const list = await api(env, "/events?limit=50")
+    expect(list.items.map(({ signature, kind, ok }) => ({ signature, kind, ok }))).toEqual([
+      { signature: claimed.signature, kind: "other", ok: true },
+      { signature: settled.signature, kind: "settle", ok: true },
+      { signature: requested.signature, kind: "request", ok: true },
+      { signature: chain.txs[0].signature, kind: "seed", ok: true },
+    ])
+    expect(settlements(list)).toEqual([
+      { signature: settled.signature, serial: 10, blockTime: settled.json.blockTime! },
+    ])
+    expect((await api(env, `/tx/${settled.signature}`)).transfers).toEqual([
+      {
+        asset: addr.assets[9],
+        serial: 10,
+        from: addr.pool,
+        to: buyer,
+        kind: "transfer",
+        slot: settled.slot,
+      },
+    ])
+    const inventory = await api(env, "/inventory?status=claimed")
+    expect(inventory.total).toBe(1)
+    expect(inventory.items[0]).toMatchObject({
+      serial: 10,
+      owner: buyer,
+      inEscrow: false,
+      lastSignature: settled.signature,
+    })
+    // The next transfer starts from the winner, and is not another draw.
+    const next = chain.transfer(10, stranger, ran(stranger, [log("SettleEcvrf")]))
+    await run()
+    expect((await api(env, "/assets/10")).history.map(({ from, to }) => [from, to])).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+    const later = await api(env, "/events?limit=50")
+    expect(later.items[0]).toMatchObject({ signature: next.signature, kind: "transfer" })
+    expect(settlements(later)).toEqual(settlements(list))
+  })
+  test("an ECVRF request, refund and claim are recorded but never shown as recent pulls", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    chain.ecvrf.request()
+    chain.ecvrf.refund()
+    chain.ecvrf.claim()
+    await run()
+    const list = await api(env, "/events?limit=50")
+    expect(list.items.map((event) => event.kind)).toEqual(["other", "other", "request", "seed"])
+    expect(settlements(list)).toEqual([])
+    expect((await api(env, "/inventory")).counts.inEscrow).toBe(100)
+  })
+  test("a failed ECVRF settlement moves nothing and is not a recent pull", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const failed = chain.ecvrf.settle(10, { fails: true })
+    await run()
+    const list = await api(env, "/events?limit=50")
+    expect(list.items[0]).toMatchObject({
+      signature: failed.signature,
+      kind: "settle",
+      ok: false,
+      serials: [10],
+    })
+    expect(settlements(list)).toEqual([])
+    expect((await api(env, `/tx/${failed.signature}`)).transfers).toEqual([])
+    expect((await api(env, "/assets/10")).history).toHaveLength(1)
   })
   test("cursors: a second run with nothing new reads no transactions again", async () => {
     const { chain, run } = setup()

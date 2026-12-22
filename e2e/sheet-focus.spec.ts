@@ -597,8 +597,9 @@ test("design review mobile Account returns focus after language change and sign-
   )
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
   await page.getByRole("button", { name: "Menu", exact: true }).tap()
-  await page.getByRole("menuitem", { name: "Language: English", exact: true }).tap()
-  const japanese = page.getByRole("menuitemradio", { name: "日本語", exact: true })
+  const japanese = page
+    .locator("#site-menu-panel")
+    .getByRole("menuitem", { name: "日本語", exact: true })
   await japanese.tap()
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   await expect(japanese).toHaveCount(0)

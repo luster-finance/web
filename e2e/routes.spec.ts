@@ -932,7 +932,7 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
     .filter({ has: page.locator('input[value="Gold"]') })
   await expect(gold).toHaveText("金")
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
   await page.getByRole("link", { name: "Draw now" }).click()

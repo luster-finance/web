@@ -11,6 +11,7 @@ import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
 import { routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
+import { publicSiteLinks, SiteLinks } from "./site-links"
 
 const navIcons = {
   "/": "M12 22v-7m7-3v6.5a1 1 0 0 1-.5.9l-6 3a1 1 0 0 1-1 0l-6-3a1 1 0 0 1-.5-.9V12m7-9L4 7.5l8 4.5 8-4.5L12 3ZM4 7.5l-3 4 8 4.5 3-4 3 4 8-4.5-3-4",
@@ -88,7 +89,9 @@ export async function Site({ children }: { children: ReactNode }) {
             <div className="account" aria-busy="true">
               <span className="sk sk-pill" aria-hidden="true" />
             </div>
-            <SiteMenu initial={d} />
+            <SiteMenu initial={d}>
+              <SiteLinks display={d} links={publicSiteLinks} placement="menu" />
+            </SiteMenu>
           </div>
         </div>
       </header>
@@ -108,7 +111,10 @@ export async function Site({ children }: { children: ReactNode }) {
             )}
           </p>
         </div>
-        <p>© Luster Finance</p>
+        <p>
+          © Luster Finance
+          <SiteLinks display={d} links={publicSiteLinks} placement="footer" />
+        </p>
       </footer>
       <div id="privy-root" />
       <div id="operation-notices" />

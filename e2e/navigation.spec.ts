@@ -364,7 +364,7 @@ test("pages answer from memory after the warm-up, in the current language", asyn
   await expect(page).toHaveURL("/?lang=en")
 
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
   await page.keyboard.press("Escape")
   await press(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=ja")
@@ -708,7 +708,7 @@ test("the visible Market coin opens even when new detail requests stop respondin
   await openLanguageMenu(page)
   await Promise.all([
     waitForCoin(51, "ja"),
-    page.getByRole("menuitemradio", { name: "日本語" }).click(),
+    page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click(),
   ])
   const coin = (url: URL) => url.pathname === "/coins/10" && isPayload(url)
   const card = page.locator('.market-catalog a[data-serial="10"]')

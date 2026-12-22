@@ -245,7 +245,7 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
   const coinPath = new URL(page.url()).pathname
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
 
   const check = async (path: string, lang: "en" | "ja") => {
     await expect(page).toHaveURL(path + "?lang=" + lang)

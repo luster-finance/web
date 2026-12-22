@@ -590,36 +590,8 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
       true,
     )
     const observe = (transition: ViewTransition) => {
-      const data = document.documentElement.dataset
-      delete data.routeFinished
-      void transition.finished.then(
-        () => (data.routeFinished = "yes"),
-        () => (data.routeFinished = "skipped"),
-      )
       void transition.ready.then(
-        () => {
-          const motions = document.getAnimations().flatMap((animation) => {
-            const effect = animation.effect
-            if (
-              !(effect instanceof KeyframeEffect) ||
-              !effect.pseudoElement?.startsWith("::view-transition")
-            )
-              return []
-            const time = animation.currentTime
-            const pseudo = effect.pseudoElement
-            const sample = (at: number) => {
-              animation.currentTime = at
-              const style = getComputedStyle(document.documentElement, pseudo)
-              return { opacity: Number(style.opacity), transform: style.transform }
-            }
-            const duration = Number(effect.getTiming().duration)
-            const initial = sample(0)
-            const middle = sample(duration / 2)
-            animation.currentTime = time
-            return [{ pseudo, duration, initial, middle }]
-          })
-          data.routeProof = JSON.stringify({ motions, scroll: scrollY })
-        },
+        () => (document.documentElement.dataset.routeSnapshot = "shown"),
         () => {},
       )
     }
@@ -642,7 +614,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
       native,
     )
     if (!supported) continue
-    // Back keeps the document cross-fade or the phone slide and restores the list position.
+    // Back shows the list at once, without a snapshot over the live content, and restores its position.
     const phone = await page.evaluate(() => innerWidth < 640)
     const market = page.locator(".market-catalog .prize").first()
     const expected = await market.getAttribute("href")
@@ -653,38 +625,6 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
     })
     if (native) await market.evaluate((link) => link.setAttribute("target", "_self"))
     const html = page.locator("html")
-    const assertFade = async (expectedScroll?: number) => {
-      if (!native && !phone) {
-        await page.waitForTimeout(400)
-        await expect(html).not.toHaveAttribute("data-route-proof")
-        expect(await page.locator(".account").boundingBox()).toEqual(header)
-        return
-      }
-      await expect(html).toHaveAttribute("data-route-proof", /opacity/, { timeout: 3_000 })
-      const { motions, scroll } = JSON.parse((await html.getAttribute("data-route-proof"))!)
-      expect(
-        motions
-          .map(({ pseudo, duration }: { pseudo: string; duration: number }) => [pseudo, duration])
-          .sort(),
-      ).toEqual(
-        native
-          ? [
-              ["::view-transition-new(route-content)", 160],
-              ["::view-transition-old(route-content)", 120],
-            ]
-          : [["::view-transition-new(route-content)", 200]],
-      )
-      if (expectedScroll !== undefined) expect(scroll).toBe(expectedScroll)
-      for (const sample of motions) {
-        // The whole body slides on a phone; nothing scales.
-        if (native) expect(sample.middle.transform).toBe("none")
-        else expect(sample.middle.transform).toMatch(/^matrix\(1, 0, 0, 1, -?[\d.]+, 0\)$/)
-        expect(sample.middle.opacity).toBeGreaterThan(0)
-        expect(sample.middle.opacity).toBeLessThan(1)
-      }
-      expect(await page.locator(".account").boundingBox()).toEqual(header)
-      await expect(html).toHaveAttribute("data-route-finished", "yes")
-    }
     await market.click()
     await expect(page).toHaveURL(new URL(expected!, page.url()).href)
     await expect(page.locator("#coin-page .coin-photo img")).toBeVisible()
@@ -698,7 +638,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
         filter: "none",
       })
     await page.locator("#coin-page a[data-free-draw]").click({ trial: true })
-    await expect(html).not.toHaveAttribute("data-route-proof")
+    await expect(html).not.toHaveAttribute("data-route-snapshot")
     expect(await page.locator(".account").boundingBox()).toEqual(header)
     // This case measures Back on its own. A Back during the live entrance has its own
     // route-motion regression and intentionally interrupts both animations.
@@ -714,12 +654,13 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
           .map((animation) => animation.finished),
       )
     })
-    await html.evaluate((node) => node.removeAttribute("data-route-proof"))
     await page.goBack({ waitUntil: "commit" })
     await expect(page).toHaveURL(/\/market\?lang=en$/)
     await expect(market).toBeVisible()
-    await assertFade(native ? undefined : scroll)
-    if (!native && !phone) expect(await page.evaluate(() => scrollY)).toBe(scroll)
+    await page.waitForTimeout(400)
+    await expect(html).not.toHaveAttribute("data-route-snapshot")
+    expect(await page.locator(".account").boundingBox()).toEqual(header)
+    if (!native) expect(await page.evaluate(() => scrollY)).toBe(scroll)
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -729,7 +670,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
   await expect(page.locator("#coin-page")).toBeVisible()
   await page.goBack({ waitUntil: "commit" })
   await expect(first).toBeVisible()
-  await expect(page.locator("html")).not.toHaveAttribute("data-route-proof")
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-snapshot")
 })
 
 test("the next document holds the account rectangle while waiting for auth", async ({ page }) => {

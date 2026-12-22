@@ -15,11 +15,15 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
     transition: ViewTransition,
     from: string,
     to: string,
-    phase: "outgoing" | "incoming" | "restored",
+    phase: "outgoing" | "returning" | "incoming" | "restored",
   ) {
     const source = new URL(from)
     const destination = new URL(to)
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || skip(source, destination)) {
+    if (
+      phase === "returning" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      skip(source, destination)
+    ) {
       void transition.ready.catch(() => {})
       transition.skipTransition()
       return
@@ -32,9 +36,21 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
       return
     }
   }
+  let backLink = false
+  window.addEventListener("click", (e) => {
+    backLink = e.target instanceof Element && e.target.closest(".back-link") !== null
+  })
   window.addEventListener("pageswap", (e) => {
-    const to = e.activation?.entry?.url
-    if (e.viewTransition && to) prepare(e.viewTransition, location.href, to, "outgoing")
+    const { activation, viewTransition } = e
+    const to = activation?.entry?.url
+    if (!viewTransition || !to) return
+    // Only this document knows whether Market was reached by Back or the body link, or by a menu press, which keeps
+    // its cross-fade.
+    const returning =
+      /^\/coins\/\d{1,3}$/.test(location.pathname) &&
+      new URL(to).pathname === "/market" &&
+      (backLink || activation.navigationType === "traverse")
+    prepare(viewTransition, location.href, to, returning ? "returning" : "outgoing")
   })
   let cached = false
   window.addEventListener("pagehide", (e) => {
@@ -89,13 +105,15 @@ export type Screen = { narrow: boolean; reduced: boolean; viewTransitions: boole
 const isCoin = (url: URL) => url.pathname.startsWith("/coins/")
 const isList = (url: URL) => url.pathname === "/" || url.pathname === "/market"
 
-// A new Market coin stays interactive during its live fade. On phones Gacha opens and list/coin history
-// slide in the direction of travel. Menu and desktop soft navigations keep their own fades.
+// A coin's return to Market, by history or its body link, shows the list at once. A new Market coin stays interactive
+// during its live fade. On phones Gacha opens and the other list/coin history slide in the direction of travel. Menu
+// and desktop soft navigations keep their own fades.
 export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Screen): RouteMotion {
   if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
   // iOS already animated its swipe back.
   if (travel.kind === "traverse" && travel.native) return "none"
   if (travel.kind === "menu" || (!isCoin(from) && !isCoin(to))) return "menu-fade"
+  if (isCoin(from) && to.pathname === "/market") return "none"
   const detail = isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
   if (!detail || !screen.narrow) return "fade"
   if (travel.kind === "push" && from.pathname === "/market" && isCoin(to)) return "coin-fade"
@@ -103,9 +121,14 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
   return opens ? "open" : "back"
 }
 
+/** Whether a coin's body link leads to Market. The router keeps the scroll position while the new page's top is in
+ * view, so a coin scrolled a little would leave Market scrolled too. */
+export const landsOnMarketTop = (from: URL, to: URL, travel: Travel) =>
+  travel.kind === "push" && isCoin(from) && to.pathname === "/market"
+
 let active: ViewTransition | undefined
 let latest = 0
-let planned: { path: string; motion: RouteMotion } | null = null
+let planned: { path: string; motion: RouteMotion; top: boolean } | null = null
 
 export const currentScreen = (): Screen => ({
   narrow: matchMedia("(max-width: 639px)").matches,
@@ -187,18 +210,20 @@ export function stopRouteMotion() {
  * that action's page (a Back whose snapshot cannot be restored is planned twice). */
 export const cutShort = () => interrupted
 
-/** Records the motion for the page the router is about to commit at `path`. */
-export function planRouteMotion(path: string, motion: RouteMotion) {
-  planned = { path, motion }
+/** Records the motion for the page the router is about to commit at `path`, and whether it starts at its top. */
+export function planRouteMotion(path: string, motion: RouteMotion, top: boolean) {
+  planned = { path, motion, top }
 }
 
 /** Called in the layout effect of a page the router committed at `path`. */
 export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
+  if (plan?.path !== path) return
+  // In the commit itself, so neither the coin nor Market is painted at the other's position.
+  if (plan.top) scrollTo(0, 0)
   if (
     content &&
-    plan?.path === path &&
     (plan.motion === "fade" || plan.motion === "coin-fade" || plan.motion === "menu-fade")
   )
     fade(content, plan.motion)

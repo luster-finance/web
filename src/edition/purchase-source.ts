@@ -73,6 +73,7 @@ export async function purchaseSource({
         canPay: async () => false,
         buy: async () => "unprepared",
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
+        close() {},
       },
       checkBlock: async () => null,
       indexDelivery: async () => {},

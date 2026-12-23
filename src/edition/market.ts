@@ -306,6 +306,7 @@ export default function market(signal: AbortSignal) {
       price: price ?? 0,
       start: source.start,
       signal: flowSignal,
+      hidden: () => document.hidden,
       onChange(next) {
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
@@ -314,6 +315,10 @@ export default function market(signal: AbortSignal) {
       },
       onDelivered: deliver,
       onShort: addSol,
+    })
+    const { resume } = flow
+    document.addEventListener("visibilitychange", () => document.hidden || resume(), {
+      signal: flowSignal,
     })
     void source.replaced?.then(() => {
       if (!active()) return

@@ -182,6 +182,7 @@ function sampleServices(
       if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) } }
     },
+    close() {},
   }
 }
 

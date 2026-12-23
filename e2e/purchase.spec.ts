@@ -130,6 +130,51 @@ test("nothing opens the wallet while the buyer cannot draw", async ({ page }) =>
   expect(control.quoted).toHaveLength(0)
 })
 
+test("a chain that goes silent does not keep the button waiting", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.silent.add("getMinimumBalanceForRentExemption")
+  await press(page)
+  await expect(button(page)).toHaveText("Checking…")
+  await expect(button(page)).toHaveText("Check again")
+  expect(signed).toHaveLength(0)
+  // The read that hangs is not waited for again.
+  control.silent.clear()
+  await press(page)
+  await expect(button(page)).toHaveText("Draw now")
+  // A balance that cannot be read stops nothing: the wallet opens.
+  control.silent.add("getBalance")
+  control.decline = true
+  await press(page)
+  await expect(spoken(page)).toContainText("Signature cancelled.")
+  // Nor does the next press wait for that balance.
+  control.silent.clear()
+  control.balance = 0
+  await press(page)
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 4_000 })
+  expect(signed).toHaveLength(0)
+})
+
+test("a hidden tab stops asking whether the buyer can draw until it is back", async ({ page }) => {
+  const { chain, control } = await serve(page)
+  await connect(page)
+  const show = (visible: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: hidden })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }, !visible)
+  await show(false)
+  // A read that began before may still be on its way.
+  await page.waitForTimeout(1_000)
+  const before = control.asked.status!
+  await page.waitForTimeout(7_000)
+  expect(control.asked.status).toBe(before)
+  await chain.set({ busy: true })
+  await show(true)
+  await expect(button(page)).toHaveText("Someone is drawing", { timeout: 2_000 })
+  expect(control.asked.status).toBe(before + 1)
+})
+
 test("a declined signature and a refusal both leave the draw to the buyer", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await connect(page)

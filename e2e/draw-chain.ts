@@ -21,9 +21,14 @@ export async function serve(page: Page, chain = testChain()) {
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
     decline: false,
+    /** Methods of the chain that never answer, as on a connection that went silent. */
+    silent: new Set<string>(),
+    /** Requests so far, by method of the chain or path of the site. */
+    asked: {} as Record<string, number>,
     balance: 1_000_000_000,
     quoted: [] as bigint[],
   }
+  const count = (name: string) => (control.asked[name] = (control.asked[name] ?? 0) + 1)
   await injectWallet(page, chain.wallet, {
     beforeSign(bytes) {
       if (control.decline) throw new Error("User rejected the request.")
@@ -85,6 +90,8 @@ export async function serve(page: Page, chain = testChain()) {
   }
   await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
+    count(method)
+    if (control.silent.has(method)) return
     if (control.unreadable && method !== "getBalance")
       return route.fulfill({ status: 429, body: "Too many requests" })
     if (!Object.hasOwn(methods, method)) throw new Error(`The chain has no ${method}`)
@@ -99,12 +106,13 @@ export async function serve(page: Page, chain = testChain()) {
       })
     }
   })
-  await page.route("**/api/gacha/status", (route) =>
-    route.fulfill({
+  await page.route("**/api/gacha/status", (route) => {
+    count("status")
+    return route.fulfill({
       status: control.intake === "unavailable" ? 503 : 200,
       json: { state: control.intake },
-    }),
-  )
+    })
+  })
   await page.route("**/api/gacha/quote", async (route) => {
     if (control.intake !== "open")
       return route.fulfill({ status: 503, json: { state: control.intake } })

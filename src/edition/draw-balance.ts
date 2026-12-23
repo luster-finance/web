@@ -1,13 +1,13 @@
 import { clusters } from "../clusters"
 import { drawPrice } from "../gacha/draw-price"
 import { readNetworkCost, type NetworkCost } from "../gacha/network-cost"
-import { ReadCache } from "../read-cache"
+import { ReadCache, SHARED_READ_MS } from "../read-cache"
 
 const reads = new ReadCache<NetworkCost>(60_000)
 /** The rent moves rarely, so screens share one answer. A purchase asks for its own. */
 export const networkCost = (reuse = true) => {
   const { rpc } = clusters.devnet
-  return reads.read(rpc, () => readNetworkCost(rpc), reuse)
+  return reads.read(rpc, () => readNetworkCost(rpc, AbortSignal.timeout(SHARED_READ_MS)), reuse)
 }
 
 /**

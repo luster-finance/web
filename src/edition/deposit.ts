@@ -2,7 +2,7 @@ import { clusters } from "../clusters"
 import { copyButton } from "../copy-button"
 import { setText } from "../i18n/browser"
 import { onSession } from "../privy"
-import { ReadCache } from "../read-cache"
+import { ReadCache, SHARED_READ_MS } from "../read-cache"
 import { h } from "../ui"
 import { walletScope } from "../wallet-scope"
 import { readBalanceForDraw } from "./draw-balance"
@@ -48,6 +48,7 @@ export async function readBalance(address: string, reuse = true) {
           method: "getBalance",
           params: [address, { commitment: "confirmed" }],
         }),
+        signal: AbortSignal.timeout(SHARED_READ_MS),
       })
       const body: { result?: { value?: unknown } } = await response.json()
       const value = body.result?.value

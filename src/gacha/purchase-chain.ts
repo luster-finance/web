@@ -28,6 +28,7 @@ import {
   type SignedQuote,
 } from "../contracts/idl/sdk/payments.mts"
 import { savedBlockValue } from "./block-value"
+import { within } from "./deadline"
 import type { PurchaseRead, PurchaseServices } from "./purchase"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
 
@@ -36,6 +37,8 @@ globalThis.Buffer ??= Buffer
 
 /** The Worker signs for 90 seconds. A longer quote is not one it issued. */
 const LONGEST_QUOTE_SECONDS = 120
+/** The longest wait between the press and the wallet once the buyer can draw. The Worker takes up to 5 seconds to quote. */
+export const PREPARE_MS = 15_000
 
 type IssuedQuote = SignedQuote & { serverTime: number }
 export type PurchaseChainOptions = {
@@ -122,15 +125,19 @@ export function purchaseChain({
   lock,
 }: PurchaseChainOptions): Pick<
   PurchaseServices<SavedPurchase>,
-  "readPool" | "buy" | "readPurchase"
+  "readPool" | "buy" | "readPurchase" | "close"
 > {
   const buyer = new PublicKey(address)
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
+  /** Closes the purchase whose end was read. */
+  let close = () => {}
 
-  async function prepare() {
+  async function prepare(signal: AbortSignal) {
     if ((await connection.getGenesisHash()) !== genesisHash)
       throw new Error("The RPC is on another network")
+    // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+    signal.throwIfAborted()
     const requestId = crypto.getRandomValues(new Uint8Array(16))
     const ticket = machineTicket(poolAddress, buyer, requestId)
     const hex = Buffer.from(requestId).toString("hex")
@@ -159,12 +166,15 @@ export function purchaseChain({
       if (saved) {
         // Another tab started this purchase. Follow it instead of asking for a second signature.
         current = saved
+        signed(saved.signature)
         return "sent"
       }
       let prepared: Awaited<ReturnType<typeof prepare>>
+      const preparation = new AbortController()
       try {
-        prepared = await prepare()
+        prepared = await within(PREPARE_MS, prepare(preparation.signal))
       } catch (error) {
+        preparation.abort()
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
@@ -251,7 +261,7 @@ export function purchaseChain({
       minContextSlot: slot,
     })
     if (account) return { stage: "sent", signature }
-    end(ticket)
+    close = () => end(ticket)
     return status ? { refused: true } : { notReceived: true }
   }
 
@@ -289,7 +299,8 @@ export function purchaseChain({
       if (!claim.refunded || claim.recipient !== address)
         throw new Error("The refund went to another wallet")
       const refunded = { paid: Number(claim.payment.amount), signature: claim.signature }
-      end(open.ticket, { refunded: { ...refunded, ticket: open.ticket, at: Date.now() } })
+      const saved = { ...refunded, ticket: open.ticket, at: Date.now() }
+      close = () => end(open.ticket, { refunded: saved })
       return { refunded }
     }
     let delivered: SavedPurchase
@@ -299,11 +310,19 @@ export function purchaseChain({
       reportError(error)
       throw error
     }
-    end(open.ticket, { delivered })
+    close = () => end(open.ticket, { delivered })
     return { delivered }
   }
 
-  return { readPool: () => readPool(connection), buy, readPurchase }
+  return {
+    readPool: () => readPool(connection),
+    buy,
+    readPurchase,
+    close() {
+      close()
+      close = () => {}
+    },
+  }
 }
 
 /**

@@ -297,6 +297,33 @@ test("a refusal that was closed is not told again by a check", async ({ page }) 
   await expect(toast).toHaveCount(0)
 })
 
+test("a refusal stays as it was told when the draw comes back", async ({ page }) => {
+  await open(page, { purchase: "refused-busy" })
+  const { button, toast } = panel(page)
+  const first = await toast.elementHandle()
+  await send(page, { move: { pool: "open" } })
+  await expect(button).toHaveText("Draw now")
+  await page.waitForTimeout(500)
+  await expect(toast).toHaveCount(1)
+  await expect(toast).toContainText("You weren’t charged for the draw")
+  expect(await first!.evaluate((element) => element.isConnected)).toBe(true)
+})
+
+test("a refund stays, with its link, when the buyer checks again", async ({ page }) => {
+  await open(page, { purchase: "refunded" })
+  const { button, toast } = panel(page)
+  await expect(toast).toHaveCount(1)
+  await send(page, { move: { pool: "unreadable" } })
+  await expect(button).toHaveText("Check again", { timeout: 20_000 })
+  await button.click()
+  await expect(button).toHaveText("Checking…")
+  await expect(button).toHaveText("Check again")
+  await page.waitForTimeout(500)
+  await expect(toast).toHaveCount(1)
+  await expect(toast).toContainText("returned")
+  await expect(toast.getByRole("link", { name: "Transaction" })).toBeVisible()
+})
+
 test("what was told once is not told again in another language", async ({ page }) => {
   await open(page, { purchase: "refunded" })
   const { toast } = panel(page)

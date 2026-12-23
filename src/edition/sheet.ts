@@ -23,6 +23,9 @@ const pendingFocus = new WeakMap<
   { opener: HTMLElement; event?: MouseEvent | KeyboardEvent }
 >()
 export const topSheet = () => [...modalSheets].at(-1)
+// From one sheet to the next the page stays under one backdrop (style.css, data-shade). The leaving sheet keeps its own.
+// The next sheet's waits for as long as that one is open.
+const keptSheet = () => [...modalSheets].find((sheet) => sheet.dataset.shade === "kept")
 
 function sheetChanged(dialog: HTMLDialogElement) {
   modalSheets.delete(dialog)
@@ -32,22 +35,29 @@ function sheetChanged(dialog: HTMLDialogElement) {
 
 export function waitForSheetExit(surface: HTMLElement, finish: () => void) {
   surface.dataset.closing = ""
-  const transitions = surface.getAnimations({ subtree: true }).filter((motion) => {
-    const effect = motion.effect
-    return (
-      motion instanceof CSSTransition &&
-      effect instanceof KeyframeEffect &&
-      (effect.target === surface || effect.pseudoElement === "::backdrop")
-    )
-  })
+  const running = () =>
+    surface.getAnimations({ subtree: true }).filter((motion) => {
+      const effect = motion.effect
+      return (
+        motion instanceof CSSTransition &&
+        effect instanceof KeyframeEffect &&
+        (effect.target === surface || effect.pseudoElement === "::backdrop")
+      )
+    })
+  const settle = (motions: Animation[]) =>
+    Promise.allSettled(motions.map((motion) => motion.finished))
+  const transitions = running()
   if (!transitions.length) {
     finish()
     return
   }
   let canceled = false
-  void Promise.allSettled(transitions.map((motion) => motion.finished)).then(() => {
-    if (!canceled) finish()
-  })
+  // A kept backdrop (open() below) that was still fading in reaches full strength before the next sheet's replaces it.
+  void settle(transitions)
+    .then(() => settle(running()))
+    .then(() => {
+      if (!canceled) finish()
+    })
   return () => {
     canceled = true
     delete surface.dataset.closing
@@ -93,6 +103,7 @@ export function bindSheet(
     const returnTo = deferred?.opener ?? opener
     const stop = stopExit
     stopExit = undefined
+    delete dialog.dataset.shade
     dialog.close()
     stop?.()
     sheetChanged(dialog)
@@ -124,6 +135,13 @@ export function bindSheet(
       dialog.style.removeProperty("transform")
       delete dialog.dataset.dragging
     }
+    const kept = dialog.dataset.shade === "waiting" && keptSheet()
+    if (kept) {
+      // Dismissed before the last sheet has left: this backdrop replaces that one at full strength, then fades.
+      kept.dataset.shade = "gone"
+      void getComputedStyle(dialog, "::backdrop").opacity
+    }
+    delete dialog.dataset.shade
     stopExit = waitForSheetExit(dialog, () => finish(true, event))
   }
   dialog.addEventListener(
@@ -200,6 +218,7 @@ export function bindSheet(
     handoffPress = undefined
     pendingFocus.delete(dialog)
     backdropDown = false
+    delete dialog.dataset.shade
     if (dialog.open) {
       if (modal !== asModal) {
         const focused = document.activeElement
@@ -215,6 +234,11 @@ export function bindSheet(
     }
     opener = from
     modal = asModal
+    const leaving = asModal ? topSheet() : undefined
+    if (leaving?.hasAttribute("data-closing")) {
+      leaving.dataset.shade = "kept"
+      dialog.dataset.shade = "waiting"
+    }
     if (asModal) dialog.showModal()
     else dialog.show()
     sheetChanged(dialog)

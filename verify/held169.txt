@@ -74,7 +74,12 @@ async function run(page: Page, width: number, action: "Retry" | "Close", when: "
   await down()
   if (when === "across") {
     await go()
-    await view.waitFor({ state: "detached" })
+    // The release takes the view away here. The fix leaves it, with its exit over, until the press ends.
+    await page.waitForFunction((leaving) => {
+      const view = document.querySelector(leaving)
+      return !view || !view.getAnimations({ subtree: true }).some((motion) => motion instanceof CSSTransition)
+    }, leaving)
+    await page.waitForTimeout(150)
   }
   const to = await parent()
   await up()

@@ -43,20 +43,7 @@ jobs:
           done
           # Both sides are judged by the newest tests of the PR.
           for side in before after; do cp -R "$GITHUB_WORKSPACE/e2e/." "$RUNNER_TEMP/$side/e2e/"; done
-      - name: The tests of the fix, ten times, on the release and on the fix
-        # Named, so that pipefail is on and a failed test is not hidden by tee.
-        shell: bash
-        run: |
-          port=5181
-          for side in before after; do
-            cd "$RUNNER_TEMP/$side"
-            export BASE_URL=http://127.0.0.1:$port DESIGN_REVIEW_URL=http://127.0.0.1:$port
-            echo "== $side"
-            # The release never waits for a press, so the tests of when to stop waiting mean nothing there.
-            [ $side = before ] && skip="lets the sheet go|keeps the sheet" || skip="^$"
-            bunx playwright test sheet-focus.spec.ts auth-header.spec.ts --project="${{ matrix.project }}" --grep "outlasts|on a notice works" --grep-invert "$skip" --repeat-each=10 --retries=0 --max-failures=0 --timeout=15000 --reporter=list --trace=off | tee "$RUNNER_TEMP/$side-tests.txt" || [ $side = before ]
-            port=$((port + 1))
-          done
+      # The ten-run comparison is done: run 51408467748 on 14e2763.
       - name: Every way to press a notice, and a held touch, ten times
         if: ${{ !cancelled() }}
         run: |
@@ -73,5 +60,8 @@ jobs:
       - name: Each part of the wait taken away, one at a time
         if: ${{ !cancelled() }}
         run: |
+          # One checkout can serve only once at a time.
+          fuser -k 5181/tcp 5182/tcp || true
+          sleep 2
           cp "$GITHUB_WORKSPACE/e2e/sheet-focus.spec.ts" "$RUNNER_TEMP/after/e2e/"
           python3 verify/mutants.py "$RUNNER_TEMP/after" "${{ matrix.project }}"

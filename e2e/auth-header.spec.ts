@@ -377,10 +377,17 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
-for (const action of ["Retry", "Close"] as const) {
-  test(`${action} on a notice works while the account sheet is still closing`, async ({
-    context,
-  }) => {
+for (const [action, held] of [
+  ["Retry", false],
+  ["Close", false],
+  ["Retry", true],
+  ["Close", true],
+] as const) {
+  // LUS-169: the browser sends no click when the notice changes its place in the page between the press and the release.
+  const when = held
+    ? "when the account sheet goes during the press"
+    : "while the account sheet is still closing"
+  test(`${action} on a notice works ${when}`, async ({ context }) => {
     const page = await fixturePages(context)()
     // The account opens as a sheet at phone widths only.
     await page.setViewportSize({ width: 390, height: 844 })
@@ -404,11 +411,23 @@ for (const action of ["Retry", "Close"] as const) {
       element.addEventListener("click", () => count.value++)
       return count
     })
-    await button.click()
+    if (held) {
+      await button.hover()
+      await page.mouse.down()
+      await closing.evaluate(async (sheet) => {
+        const motions = sheet.getAnimations({ subtree: true })
+        for (const motion of motions) if (motion instanceof CSSTransition) motion.finish()
+        // Time for the page to take the sheet away.
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+      })
+      await page.mouse.up()
+    } else await button.click()
     expect(await presses.evaluate((count) => count.value)).toBe(1)
     await expect(page.locator(".operation-toast")).toHaveCount(0)
     if (action === "Retry") {
       await expect(page.locator(".account .sign-in")).toBeVisible()
+    } else if (held) {
+      await expect(trigger(page)).toBeVisible()
     } else {
       // Dismissing the notice neither retries the sign-out nor cuts the exit short.
       await expect(closing).toBeVisible()

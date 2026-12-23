@@ -340,6 +340,7 @@ async function expectShadeReturns(
 
 async function pauseSheetExit(panel: Locator) {
   const exit = await panel.evaluateHandle((element) => ({
+    element,
     paused: new Promise<Animation[]>((resolve) => {
       const observer = new MutationObserver(() => {
         observer.disconnect()
@@ -358,6 +359,15 @@ async function pauseSheetExit(panel: Locator) {
       await exit.evaluate(async ({ paused }) => {
         for (const transition of await paused)
           if (transition.playState === "paused") transition.play()
+      })
+      await exit.dispose()
+    },
+    /** Ends the exit now, the backdrop's too, and gives the page time to take the sheet away. */
+    async finish() {
+      await exit.evaluate(async ({ element, paused }) => {
+        await paused
+        for (const motion of element.getAnimations({ subtree: true })) motion.finish()
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
       })
       await exit.dispose()
     },
@@ -1254,6 +1264,59 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
+// LUS-178: the press lands on the sheet that is leaving, and the sheet is gone before the pointer lifts.
+for (const [how, presses, releases] of [
+  ["on the avatar", "avatar", "avatar"],
+  ["beside the avatar", "avatar", "beside"],
+  ["on the avatar after a press beside it", "beside", "avatar"],
+] as const) {
+  const opens = presses === "avatar" && releases === "avatar"
+  test(`design review a press that outlasts Add SOL's exit ${opens ? "opens Wallet" : "opens nothing"} when released ${how}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL, "Requires the design-review Worker")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const wallet = page.getByRole(isMobile ? "dialog" : "menu", { name: "Account", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    const avatar = (await account.boundingBox())!
+    const at = {
+      avatar: [avatar.x + avatar.width / 2, avatar.y + avatar.height / 2],
+      beside: [avatar.x - 24, avatar.y + avatar.height / 2],
+    } as const
+    await account.click()
+    await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+    await expect(wallet).toHaveCount(0)
+    await settled(deposit)
+    const exit = await pauseSheetExit(deposit)
+    await closeButton(deposit).click()
+    await exit.wait()
+
+    await page.mouse.move(...at[presses])
+    await page.mouse.down()
+    await exit.finish()
+    await page.mouse.move(...at[releases])
+    await page.mouse.up()
+
+    await expect(deposit).toHaveCount(0)
+    if (opens) {
+      await expect(wallet).toHaveCount(1)
+      await expect(
+        wallet.getByRole("menuitem", { name: "Copy address", exact: true }),
+      ).toBeFocused()
+      await page.keyboard.press("Escape")
+    }
+    await expect(wallet).toHaveCount(0)
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    await expect(account).toBeFocused()
+    await account.click()
+    await expect(wallet).toBeVisible()
+  })
+}
+
 test.describe("desktop mouse handoff", () => {
   test.use({ hasTouch: false })
 
@@ -1389,8 +1452,13 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
-for (const surface of ["Account", "Profile Add SOL"] as const) {
-  test(`design review mobile ${surface} reverses from its own button`, async ({
+for (const [surface, press] of [
+  ["Account", "a tap"],
+  ["Account", "a press that outlasts the exit"],
+  ["Profile Add SOL", "a tap"],
+  ["Profile Add SOL", "a press that outlasts the exit"],
+] as const) {
+  test(`design review mobile ${surface} reverses from its own button with ${press}`, async ({
     page,
     isMobile,
   }) => {
@@ -1412,8 +1480,16 @@ for (const surface of ["Account", "Profile Add SOL"] as const) {
     const exit = await pauseSheetExit(panel)
     await closeButton(panel).tap()
     await exit.wait()
-    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2)
-    await exit.resume()
+    const at = [button.x + button.width / 2, button.y + button.height / 2] as const
+    if (press === "a tap") {
+      await page.touchscreen.tap(...at)
+      await exit.resume()
+    } else {
+      await page.mouse.move(...at)
+      await page.mouse.down()
+      await exit.finish()
+      await page.mouse.up()
+    }
 
     await expect(panel).not.toHaveAttribute("data-closing", "")
     expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)

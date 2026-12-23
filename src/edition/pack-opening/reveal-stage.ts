@@ -52,7 +52,7 @@ export function revealStage(signal: AbortSignal) {
   const [ring, ringLate] = [div("ring"), div("ring")]
   const glow = div("glowset", halo, raysBox, prismCanvas, ring, ringLate)
   const name = div("tier-name", nameWindow, nameLight)
-  const stage = div("stage")
+  const stage = div("pack-stage")
   const field = showerCanvas(fieldCanvas, signal)
   const [, silver, gold, rainbow] = swell.children as unknown as HTMLElement[]
   const parts: Record<Part, HTMLElement> = {

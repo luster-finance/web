@@ -63,11 +63,11 @@ dialog.pack-opening[data-tier="common"] {
   --t3: 174, 182, 194;
 }
 dialog.pack-opening > *,
-dialog.pack-opening .stage > * {
+dialog.pack-opening .pack-stage > * {
   position: absolute;
 }
 /* Everything a hit shakes. The buttons and the background stay still. */
-dialog.pack-opening .stage {
+dialog.pack-opening .pack-stage {
   inset: 0;
   pointer-events: none;
   will-change: transform;

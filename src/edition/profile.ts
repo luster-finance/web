@@ -189,7 +189,13 @@ export default function profile(signal: AbortSignal) {
                     width: 40,
                     height: 40,
                   }),
-                  summary: [h("small", { className: "refund" }, `Refunded ${sol(pull.paid)}`)],
+                  summary: [
+                    h(
+                      "small",
+                      { className: "refund" },
+                      `Refunded ${sol(pull.paid).replace(" ", "\u00a0")}`,
+                    ),
+                  ],
                   meta,
                 })
               const prize = prizeOf(pull.serial)

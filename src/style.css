@@ -438,7 +438,8 @@ dd { overflow-wrap: anywhere }
 #p-pulls .rows li { position: relative }
 #p-pulls .rows .link-button::after { content: ""; position: absolute; inset: 0 }
 #p-pulls .rows .ext { position: relative }
-#p-pulls .rows .refund { white-space: nowrap }
+/* Beside the time on a phone it takes a second line, and never breaks a word or the amount. */
+#p-pulls .rows .refund { word-break: keep-all }
 .result-img { display: grid; place-items: center; height: clamp(200px, 32svh, 320px); aspect-ratio: 840 / 1176; border: 4px double #b49c61; border-radius: 10px; color: #d5bd78; background: radial-gradient(ellipse at center, #474337, #1e1c18 72%); box-shadow: 0 8px 22px #16140f29 }
 .result-img img { width: 83%; height: auto; filter: drop-shadow(0 4px 8px #0006) }
 .result-tier { display: flex; align-items: center; gap: 8px }
@@ -668,7 +669,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .gacha-stats dd {margin:4px 0 0;font:500 20px/1.15 var(--mono)}
 .machine .action {gap:4px}
 .machine-foot {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.machine .odds {border-block:1px solid var(--outline);padding:0}
+.machine .odds {margin-top:4px;border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
 /* A 32px pill that takes presses over 44px. The row still occupies 44px: its ring room is 1px more than the pills leave. */
 .coin-filters {display:flex;align-items:center;gap:6px;margin:-1px calc(-1*var(--ring)) 15px;padding:var(--ring);overflow:auto;scrollbar-width:none}

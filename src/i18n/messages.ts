@@ -318,7 +318,11 @@ const messages = {
     "抽取未能按时完成。网络费用不予退还。",
     "제시간에 추첨이 끝나지 않았습니다. 네트워크 비용은 환불되지 않습니다.",
   ],
-  "Refunded {1} SOL": ["返金済み {1} SOL", "已退款 {1} SOL", "환불 완료 {1} SOL"],
+  "Refunded {1}\u00a0SOL": [
+    "返金済み {1}\u00a0SOL",
+    "已退款 {1}\u00a0SOL",
+    "환불 완료 {1}\u00a0SOL",
+  ],
   "The draw didn’t finish in time. Returning {1} SOL to you.": [
     "時間内に抽選が終わりませんでした。{1} SOLを返金しています。",
     "抽取未能按时完成，正在退还 {1} SOL。",

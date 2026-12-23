@@ -105,6 +105,9 @@ const measure = (page: Page, names: ScenarioName[]) =>
         },
         // Nothing on screen, and no room for it, below the button.
         below: action.getBoundingClientRect().bottom - button!.getBoundingClientRect().bottom,
+        toOdds:
+          machine.querySelector(".odds")!.getBoundingClientRect().top -
+          button!.getBoundingClientRect().bottom,
         rooms: [room(button!), ...(phone ? [room(barButton)] : [])],
         same: !phone || button!.textContent === barButton.textContent,
         overflow: document.documentElement.scrollWidth - innerWidth,
@@ -129,6 +132,7 @@ for (const lang of languages)
         const name = `${state.scenario} ${at}`
         expect.soft(state.size, name).toEqual(states[0]!.size)
         expect.soft(state.below, name).toBe(0)
+        expect.soft(state.toOdds, name).toBeCloseTo(viewport.width < 1024 ? 11 : 12)
         for (const room of state.rooms) {
           expect.soft(Math.min(room.left, room.right), name).toBeGreaterThanOrEqual(0)
           expect.soft(room.lines, name).toBe(1)
@@ -359,34 +363,53 @@ test("a refund that comes while a coin is open is there once it closes", async (
 for (const lang of languages)
   test(`a refund stays in the pulls, with no result to open (${lang})`, async ({ browser }) => {
     await onEveryScreen(browser, async (page, { width }) => {
-      await open(
-        page,
-        { check: "matched", ending: "refunded", paid: "1234567890", lang },
-        "/profile",
-      )
-      await page.locator("input[value=pulls]").check({ force: true })
-      const rows = page.locator("#p-pulls .rows li")
-      await expect(rows).toHaveCount(2)
-      const refund = rows.nth(1)
-      const words = { en: "Refunded", ja: "返金済み", "zh-CN": "已退款", ko: "환불 완료" }[lang]
-      await expect(refund.getByText(`${words} 1.23456789 SOL`, { exact: true })).toBeVisible()
-      const names = await rows.evaluateAll((items) =>
-        items.map((item) => {
-          const { fontFamily, fontSize, fontWeight, color } = getComputedStyle(
-            item.querySelector(".grow > :first-child")!,
-          )
-          return { fontFamily, fontSize, fontWeight, color }
-        }),
-      )
-      await expect(refund.locator(".grow > :first-child")).toHaveText("Luster Coin Pack")
-      expect(names[1], "the pack is named the way a coin is").toEqual(names[0])
-      await expect(refund.locator("img")).toHaveCSS("object-fit", "contain")
-      await expect(refund.getByRole("link")).toHaveCount(1)
-      await expect(refund.getByRole("button")).toHaveCount(0)
-      const overflow = await rows.evaluateAll((items) =>
-        items.some((item) => item.scrollWidth > item.clientWidth),
-      )
-      expect(overflow, `${lang} at ${width}px`).toBe(false)
+      for (const paid of [drawPrice()!, 1_234_567_890]) {
+        await open(
+          page,
+          { check: "matched", ending: "refunded", paid: String(paid), lang },
+          "/profile",
+        )
+        await page.locator("input[value=pulls]").check({ force: true })
+        const rows = page.locator("#p-pulls .rows li")
+        await expect(rows).toHaveCount(2)
+        const refund = rows.nth(1)
+        const words = { en: "Refunded", ja: "返金済み", "zh-CN": "已退款", ko: "환불 완료" }[lang]
+        await expect(refund.getByText(`${words} ${sol(paid)}`, { exact: true })).toBeVisible()
+        const names = await rows.evaluateAll((items) =>
+          items.map((item) => {
+            const { fontFamily, fontSize, fontWeight, color } = getComputedStyle(
+              item.querySelector(".grow > :first-child")!,
+            )
+            return { fontFamily, fontSize, fontWeight, color }
+          }),
+        )
+        await expect(refund.locator(".grow > :first-child")).toHaveText("Luster Coin Pack")
+        expect(names[1], "the pack is named the way a coin is").toEqual(names[0])
+        await expect(refund.locator("img")).toHaveCSS("object-fit", "contain")
+        await expect(refund.getByRole("link")).toHaveCount(1)
+        await expect(refund.getByRole("button")).toHaveCount(0)
+        const row = await refund.evaluate((item, digits) => {
+          const range = document.createRange()
+          const text = item.querySelector(".refund")!.firstChild as Text
+          const amount = text.data.indexOf(digits)
+          range.setStart(text, amount)
+          range.setEnd(text, text.data.length)
+          const lines = new Set([...range.getClientRects()].map(({ top }) => top)).size
+          range.selectNodeContents(item.querySelector(".refund")!)
+          const words = range.getBoundingClientRect()
+          const time = item.querySelector("time")!.getBoundingClientRect()
+          return {
+            lines,
+            overflow: item.scrollWidth > item.clientWidth,
+            overlaps: words.right > time.left && words.top < time.bottom && words.bottom > time.top,
+          }
+        }, solAmount(paid))
+        expect(row, `${paid} ${lang} at ${width}px`).toEqual({
+          lines: 1,
+          overflow: false,
+          overlaps: false,
+        })
+      }
     })
   })
 

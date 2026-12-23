@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { useTestWallet } from "./read-only-wallet"
+import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
@@ -363,7 +364,7 @@ test("pages answer from memory after the warm-up, in the current language", asyn
   await expect(page).toHaveURL("/?lang=en")
 
   await openLanguageMenu(page)
-  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
   await page.keyboard.press("Escape")
   await press(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=ja")
@@ -707,7 +708,7 @@ test("the visible Market coin opens even when new detail requests stop respondin
   await openLanguageMenu(page)
   await Promise.all([
     waitForCoin(51, "ja"),
-    page.getByRole("menuitemradio", { name: "日本語" }).click(),
+    page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click(),
   ])
   const coin = (url: URL) => url.pathname === "/coins/10" && isPayload(url)
   const card = page.locator('.market-catalog a[data-serial="10"]')
@@ -811,7 +812,7 @@ test("reduced motion confirms a Grail card with its border and preserves keyboar
     await expect(card).toHaveCSS("transform", "none")
     await expect(card).toHaveCSS("outline-color", initialBorder)
     await expect(card).toHaveCSS("outline-width", "2px")
-    await expect(card).toHaveCSS("outline-offset", "3px")
+    await expect(card).toHaveCSS("outline-offset", "5px")
     release()
     await expect(page.locator("#coin-page")).toBeVisible()
     await page.goBack()
@@ -890,10 +891,10 @@ for (const entry of ["document", "menu"] as const) {
       } else {
         await page.goto("/profile?lang=en")
         await expect(page.locator(".account .sign-in")).toBeEnabled()
-        const initialDocument = await page.evaluate(() => performance.timeOrigin)
+        const sameDocument = await markDocument(page)
         await page.locator('#main-navigation a[data-locale-path="/market"]').click()
         await expect(page).toHaveURL(/\/market\?lang=en$/)
-        expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument)
+        expect(await sameDocument()).toBe(true)
       }
       await moduleRequested.promise
       const name = page.locator('.market-catalog [data-serial="51"] .prize-name')
@@ -956,7 +957,7 @@ for (const outcome of ["failed", "no content"] as const)
       const card = page.locator('.market-catalog a[data-serial="51"]')
       const name = card.locator(".prize-name")
       await expect(name).toBeVisible()
-      const origin = await page.evaluate(() => performance.timeOrigin)
+      const sameDocument = await markDocument(page)
       const b = (await name.boundingBox())!
       if (isMobile) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
       else await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
@@ -981,7 +982,7 @@ for (const outcome of ["failed", "no content"] as const)
           { timeout: 3000 },
         )
         .toBe(false)
-      expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
+      expect(await sameDocument()).toBe(true)
       await expect(page).toHaveURL(/\/market\?lang=en$/)
     } finally {
       response.resolve()
@@ -1090,7 +1091,7 @@ test.describe("Market prefetch queue", () => {
           page,
           entry === "document" ? 5 : 6,
         )
-        const source = await page.evaluate(() => performance.timeOrigin)
+        const sameDocument = await markDocument(page)
         const boundary = Promise.withResolvers<boolean>()
         await page.exposeBinding("checkDepartureQueue", (_, catalogDeparting: boolean) => {
           boundary.resolve(catalogDeparting)
@@ -1181,7 +1182,7 @@ test.describe("Market prefetch queue", () => {
           [],
         )
         await expect(page).toHaveURL(/\/market\?lang=en$/)
-        expect(await page.evaluate(() => performance.timeOrigin)).toBe(source)
+        expect(await sameDocument()).toBe(true)
         const response = await warmed
         expect(response.headers()["content-type"]).toContain("text/x-component")
         expect(await response.finished()).toBeNull()
@@ -1201,7 +1202,7 @@ test.describe("Market prefetch queue", () => {
       isMobile,
     }) => {
       const [{ path, card }] = await holdFourCardPrefetches(page)
-      const documentOrigin = await page.evaluate(() => performance.timeOrigin)
+      const sameDocument = await markDocument(page)
       const releaseCardRsc = Promise.withResolvers<void>()
       const releaseDocument = Promise.withResolvers<void>()
       await page.route(
@@ -1263,7 +1264,7 @@ test.describe("Market prefetch queue", () => {
 
         releaseCardRsc.resolve()
         await fallback
-        expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentOrigin)
+        expect(await sameDocument()).toBe(true)
         expect(
           await page.evaluate(() =>
             document.querySelector(".market-catalog")?.hasAttribute("data-departing"),
@@ -1301,7 +1302,7 @@ test.describe("Market prefetch queue", () => {
         expect(response.headers()["content-type"]).toContain("text/x-component")
         expect(await response.finished()).toBeNull()
         await expect(page).toHaveURL(/\/market\?lang=en$/)
-        expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentOrigin)
+        expect(await sameDocument()).toBe(true)
         expect(await starts()).toEqual([{ url: queuedUrl, priority: "low" }])
       } finally {
         releaseCardRsc.resolve()
@@ -1315,12 +1316,12 @@ test.describe("Market prefetch queue", () => {
     isMobile,
   }) => {
     const [{ path, card }] = await holdFourCardPrefetches(page)
-    const source = await page.evaluate(() => performance.timeOrigin)
+    const sameDocument = await markDocument(page)
     if (isMobile) await card.tap()
     else await card.click()
     await expect(page.locator("#coin-page h1")).toBeVisible()
     await expect(page).toHaveURL(new RegExp(path + "\\?lang=en$"))
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(source)
+    expect(await sameDocument()).toBe(true)
     const starts = await page.evaluate((path) => {
       const queue = (window as unknown as FixtureWindow).marketQueue
       return queue.started
@@ -1329,4 +1330,15 @@ test.describe("Market prefetch queue", () => {
     }, path)
     expect(starts).toEqual(["low"])
   })
+})
+
+test("the document check fails after a reload and passes after a menu press", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await expect(page.locator(".account .sign-in")).toBeEnabled()
+  const sameDocument = await markDocument(page)
+  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+  await expect(page).toHaveURL(/\/profile\?lang=en$/)
+  expect(await sameDocument()).toBe(true)
+  await page.reload()
+  expect(await sameDocument()).toBe(false)
 })

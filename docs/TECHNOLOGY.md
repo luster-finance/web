@@ -8,7 +8,7 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
-Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に渡し、SP のコイン詳細の往復だけを `runRouteTransition` の View Transition で包む。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に渡し、SP のコイン詳細の往復だけを `runRouteTransition` の View Transition で包む。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。リンクで開いた画面は、最初のコマからスクロール位置 0 で始める。Vinext は新しい画面の先頭がヘッダーの裏にあっても見えていると判定して位置を残すため、アダプターがその判定を外す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
 Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。コイン詳細と一覧（Gacha・Market）の間の遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
 
@@ -50,7 +50,11 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 
 ## 検証
 
-`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium と WebKit のテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
+
+[check.yml](../.github/workflows/check.yml) は `static`（整形、lint、型）、`unit`、`build`、`e2e` を並列に動かし、最後の `check` が全 job の成功を確かめる。1つでも失敗・取り消し・スキップになると `check` は失敗する。マージの条件に使うのは `check` だけ。
+
+`e2e` の各行は、自分の runner で Worker をビルドして起動し、`tests` のコマンドを上から順に実行する。`server` は、公開ビルドの `public`（5179）か、確認用ビルドの `design-review`（5180）を選ぶ。E2E のファイルを増やすときは、同じ `server` で所要時間の短い行に追記する。別のビルドが要るときは、起動 step の `case` に1つ、行を1つ足す。`check` の `needs` は変えなくてよい。
 
 ### 開封のレビュー用 Worker
 

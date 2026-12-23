@@ -1,0 +1,456 @@
+import { expect, test, type Page } from "@playwright/test"
+
+// docs/DESIGN.md (lp's values) as Chromium computes them from the build, at the widths where text decides the fit.
+// tests/design-tokens.test.ts checks the source tokens; this checks that labels and headings still fit with the
+// installed fonts, so CI's Linux fonts check the fit as well as macOS.
+const widths = [1440, 390, 360]
+const langs = ["en", "ja"]
+
+// A chip row scrolls sideways (.coin-filters has overflow: auto), so its chips only need to show their whole label.
+async function fits(page: Page, selector: string, { scrolls = false } = {}) {
+  const boxes = await page.locator(selector).evaluateAll((nodes) =>
+    nodes
+      .filter((node) => (node as HTMLElement).offsetParent)
+      .map((node) => ({
+        text: node.textContent?.trim(),
+        overflow: node.scrollWidth - node.clientWidth,
+        right: node.getBoundingClientRect().right,
+      })),
+  )
+  expect(boxes.length, `${selector} is on the page`).toBeGreaterThan(0)
+  const viewport = page.viewportSize()!.width
+  for (const box of boxes) {
+    expect(box.overflow, `${box.text} fits its box`).toBeLessThanOrEqual(0)
+    if (!scrolls)
+      expect(box.right, `${box.text} stays inside the viewport`).toBeLessThanOrEqual(viewport)
+  }
+}
+
+for (const lang of langs)
+  for (const width of widths)
+    test(`chips, headings and Draw now fit at ${width}px (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/?lang=${lang}`)
+      await page.evaluate(() => document.fonts.ready)
+      await fits(page, ".machine h1")
+      await fits(page, "#m-action .btn-draw")
+      const chip = await page
+        .locator('.coin-filters .chip:not([data-filter=""])')
+        .first()
+        .evaluate((node) => {
+          const style = getComputedStyle(node)
+          return {
+            family: style.fontFamily,
+            size: style.fontSize,
+            transform: style.textTransform,
+            spacing: style.letterSpacing,
+            padding: [style.paddingLeft, style.paddingRight],
+          }
+        })
+      expect(chip.family).toMatch(/^"Geist Mono"/)
+      expect([chip.size, chip.transform, chip.spacing, chip.padding]).toEqual([
+        "12px",
+        "uppercase",
+        "0.96px",
+        ["8px", "8px"],
+      ])
+      await fits(page, ".coin-filters .chip", { scrolls: true })
+
+      await page.goto(`/market?lang=${lang}`)
+      await page.evaluate(() => document.fonts.ready)
+      await fits(page, ".catalog-head h1")
+      await fits(page, ".pack-link .btn")
+      await fits(page, ".coin-filters .chip", { scrolls: true })
+      expect(
+        await page.locator(".catalog-head h1").evaluate((h1) => getComputedStyle(h1).fontSize),
+      ).toBe("40px")
+    })
+
+test("buttons, focus and cards compute to the DESIGN.md values", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.locator("main").evaluate((main) =>
+    main.insertAdjacentHTML(
+      "afterbegin",
+      `<div id="probe"><button class="btn btn-primary" disabled>Off</button>
+        <button class="btn btn-secondary">Second</button></div>`,
+    ),
+  )
+  const disabled = await page
+    .locator("#probe .btn-primary")
+    .evaluate((button) => [
+      getComputedStyle(button).backgroundColor,
+      getComputedStyle(button).opacity,
+    ])
+  expect(disabled, "a disabled primary button takes the secondary fill").toEqual([
+    "rgb(110, 106, 96)",
+    "1",
+  ])
+  const secondary = page.locator("#probe .btn-secondary")
+  expect(await secondary.evaluate((button) => getComputedStyle(button).paddingLeft)).toBe("16px")
+  await secondary.focus()
+  await page.keyboard.press("Shift+Tab")
+  await page.keyboard.press("Tab")
+  expect(
+    await secondary.evaluate((button) => [
+      getComputedStyle(button).outlineOffset,
+      button.matches(":focus-visible"),
+    ]),
+  ).toEqual(["5px", true])
+  const card = page.locator(".prize:not(.sk)").first()
+  await expect(card).toBeVisible()
+  expect(await card.evaluate((node) => getComputedStyle(node).paddingTop)).toBe("24px")
+})
+
+test("a sheet takes the lp modal values", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, expected] of [
+    [1440, { width: "600px", radius: "16px", border: "1px" }],
+    // Linux Chromium keeps room for a scrollbar at this width, so the sheet fills what is left beside it.
+    [390, { width: "full", radius: "16px 16px 0px 0px", border: "0px" }],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    const sheet = await page.evaluate(() => {
+      const dialog = document.createElement("dialog")
+      dialog.className = "sheet"
+      dialog.textContent = "Probe"
+      document.body.append(dialog)
+      dialog.showModal()
+      const screen = document.createElement("div")
+      screen.style.cssText = "position: fixed; inset: 0"
+      document.body.append(screen)
+      const full = screen.getBoundingClientRect().width
+      screen.remove()
+      const style = getComputedStyle(dialog)
+      const backdrop = getComputedStyle(dialog, "::backdrop")
+      const result = {
+        width:
+          dialog.getBoundingClientRect().width === full
+            ? "full"
+            : `${dialog.getBoundingClientRect().width}px`,
+        background: style.backgroundColor,
+        borderColor: style.borderTopColor,
+        border: style.borderLeftWidth,
+        radius: style.borderRadius,
+        blur: backdrop.backdropFilter,
+      }
+      dialog.close()
+      dialog.remove()
+      return result
+    })
+    expect(sheet).toEqual({
+      ...expected,
+      background: "rgb(246, 244, 238)",
+      borderColor: "rgb(227, 223, 212)",
+      blur: "none",
+    })
+  }
+})
+
+test("reduced motion rests the Luster sweep lit over a hovered primary button", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/?lang=en")
+  await page
+    .locator("main")
+    .evaluate((main) =>
+      main.insertAdjacentHTML(
+        "afterbegin",
+        `<button id="probe" class="btn btn-primary">On</button>`,
+      ),
+    )
+  const sweep = () =>
+    page.locator("#probe").evaluate((button) => {
+      const { transform, opacity } = getComputedStyle(button, "::after")
+      return { transform, opacity }
+    })
+  await page.mouse.move(0, 0)
+  await expect.poll(sweep).toEqual({ transform: "none", opacity: "0" })
+  await page.locator("#probe").hover()
+  await expect.poll(sweep).toEqual({ transform: "none", opacity: "0.5" })
+})
+
+test("a sheet keeps its panels, menu and full height on the neutral surface", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/?lang=en")
+  const colours = await page.evaluate(() => {
+    const dialog = document.createElement("dialog")
+    dialog.className = "sheet framed-sheet"
+    dialog.dataset.sheetFull = ""
+    dialog.innerHTML = `<div class="account-menu"></div>
+      <div class="quote"><div class="verdict"></div></div>
+      <div class="chart-ref"><em>Gacha value</em></div>
+      <p class="notice">Plain</p><p class="notice error">Failed</p>
+      <p class="deposit-balance"><b>0 SOL</b></p>`
+    document.body.append(dialog)
+    dialog.showModal()
+    const background = (selector: string) =>
+      getComputedStyle(dialog.querySelector(selector)!).backgroundColor
+    const result = {
+      menu: background(".account-menu"),
+      quote: background(".quote"),
+      verdict: background(".verdict"),
+      chartLabel: background(".chart-ref em"),
+      notice: background(".notice:not(.error)"),
+      error: background(".notice.error"),
+      balanceWeight: getComputedStyle(dialog.querySelector(".deposit-balance b")!).fontWeight,
+      topBorder: getComputedStyle(dialog).borderTopWidth,
+    }
+    dialog.remove()
+    return result
+  })
+  expect(colours).toEqual({
+    menu: "rgba(0, 0, 0, 0)",
+    quote: "rgb(255, 255, 255)",
+    verdict: "rgb(246, 244, 238)",
+    chartLabel: "rgb(246, 244, 238)",
+    notice: "rgb(255, 255, 255)",
+    error: "rgb(251, 243, 240)",
+    balanceWeight: "400",
+    topBorder: "0px",
+  })
+})
+
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`coin chips are wide pills that take presses over 44px (${lang})`, async ({ page }) => {
+    // Tall enough that nothing fixed to the bottom covers the row.
+    await page.setViewportSize({ width: 390, height: 1400 })
+    for (const path of ["/", "/market"]) {
+      await page.goto(`${path}?lang=${lang}`)
+      await page.evaluate(() => document.fonts.ready)
+      const row = page.locator(".coin-filters")
+      const chips = await row.locator(".chip").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { left, top, width, height } = node.getBoundingClientRect()
+          const x = left + width / 2
+          const hit = (y: number) => document.elementFromPoint(x, y) === node
+          const inView = x > 0 && x < innerWidth
+          return {
+            text: node.textContent,
+            height,
+            ratio: width / height,
+            // 6px above and below the pill still press it; 8px away does not.
+            pressed: !inView || (hit(top - 5.5) && hit(top + height + 5.5)),
+            contained: !inView || (!hit(top - 8) && !hit(top + height + 8)),
+          }
+        }),
+      )
+      expect(chips.length).toBeGreaterThan(2)
+      for (const chip of chips) {
+        expect(chip, `${path} ${chip.text}`).toMatchObject({
+          height: 32,
+          pressed: true,
+          contained: true,
+        })
+        expect(chip.ratio, `${path} ${chip.text} is wider than tall`).toBeGreaterThanOrEqual(1.35)
+      }
+      // The row takes the 44px it always has: the margins give back the room its focus ring needs.
+      expect(
+        await row.evaluate((node) => {
+          const { marginTop, marginLeft, paddingLeft } = getComputedStyle(node)
+          return [
+            node.getBoundingClientRect().height + 2 * parseFloat(marginTop),
+            parseFloat(marginLeft) + parseFloat(paddingLeft),
+          ]
+        }),
+      ).toEqual([44, 0])
+    }
+  })
+
+// The ring reaches 7px past its control. Every side must stay inside each box that clips it, and nothing may fade it.
+const ringRoom = (page: Page) =>
+  page.evaluate(() => {
+    const target = document.activeElement!
+    const { outlineOffset, outlineWidth } = getComputedStyle(target)
+    const reach = parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    const box = target.getBoundingClientRect()
+    const clip = target.closest(".coin-filters, .ticker")!
+    const edge = clip.getBoundingClientRect()
+    return {
+      reach,
+      visible: target.matches(":focus-visible"),
+      // Pixels cut off on the left, top, right and bottom.
+      cut: [
+        box.left - reach - edge.left,
+        box.top - reach - edge.top,
+        edge.right - box.right - reach,
+        edge.bottom - box.bottom - reach,
+      ].map((room) => Math.min(0, Math.round(room)) || 0),
+      mask: getComputedStyle(clip).maskImage,
+    }
+  })
+const wholeRing = { reach: 7, visible: true, cut: [0, 0, 0, 0], mask: "none" }
+
+for (const [width, reducedMotion] of [
+  [1440, "no-preference"],
+  [390, "no-preference"],
+  [390, "reduce"],
+] as const)
+  test(`the focus ring of every chip and recent pull is whole at ${width}px, motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion })
+    await page.setViewportSize({ width, height: 900 })
+    await page.route("**/api/v3/events?**", async (route) => {
+      const now = Math.floor(Date.now() / 1000)
+      const items = [62, 15, 10, 79, 29].map((serial, i) => ({
+        kind: "settle",
+        ok: true,
+        serials: [serial],
+        signature: "ring-" + serial,
+        blockTime: now - 600 * (i + 1),
+      }))
+      await route.fulfill({ json: { items, pages: 1 } })
+    })
+    await page.goto("/?lang=en")
+    const cards = page.locator("#m-recent > li:not([aria-hidden]) button")
+    const running = reducedMotion === "no-preference"
+    await expect(page.locator(".ticker")).toHaveAttribute("data-mode", running ? "run" : "still")
+    // Let the first card run partly past the left edge, where the browser cannot scroll to it.
+    if (running)
+      await expect
+        .poll(
+          () =>
+            cards
+              .first()
+              .evaluate(
+                (card) =>
+                  card.getBoundingClientRect().left -
+                  card.closest(".ticker")!.getBoundingClientRect().left,
+              ),
+          { intervals: [100] },
+        )
+        .toBeLessThan(-30)
+    // From a keyboard focus, focus moved by script shows its ring too.
+    await page.keyboard.press("Tab")
+    for (let i = 0; i < (await cards.count()); i++) {
+      await cards.nth(i).focus()
+      await page.waitForTimeout(100)
+      expect(await ringRoom(page), `recent pull ${i}`).toEqual(wholeRing)
+    }
+    const chips = page.locator(".coin-filters .chip")
+    for (let i = 0; i < (await chips.count()); i++) {
+      await chips.nth(i).focus()
+      expect(await ringRoom(page), `chip ${i}`).toEqual(wholeRing)
+    }
+  })
+
+test("a long balance wraps inside Add SOL on a phone", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const overflow = await page.evaluate(() => {
+      const dialog = document.createElement("dialog")
+      dialog.className = "sheet framed-sheet"
+      dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
+        <div class="sheet-body"><p class="deposit-balance"><b>1,234.123456789 SOL</b></p></div>`
+      document.body.append(dialog)
+      dialog.showModal()
+      const body = dialog.querySelector(".sheet-body")!
+      const result = body.scrollWidth - body.clientWidth
+      dialog.remove()
+      return result
+    })
+    expect(overflow, `at ${width}px`).toBe(0)
+  }
+})
+
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`the price change keeps its sign, amount and period apart (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/?coin=79&lang=${lang}`)
+    const change = page.getByRole("figure").locator(".price-change")
+    await expect(change).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const gaps = await change.evaluate((node) => {
+      const box = (target: Node) => {
+        const range = document.createRange()
+        range.selectNodeContents(target)
+        return range.getBoundingClientRect()
+      }
+      const [sign] = node.querySelectorAll("[aria-hidden]")
+      const amount = box(node.lastChild!)
+      const period = box(node.parentElement!.lastChild!)
+      const ranges = node.closest("figcaption")!.querySelector(".chart-ranges")!
+      const buttons = ranges.getBoundingClientRect()
+      return {
+        sign: sign && amount.left - sign.getBoundingClientRect().right,
+        period: period.left - amount.right,
+        // Below the price on a second line, the period has the row to itself.
+        buttons: period.bottom <= buttons.top ? 8 : buttons.left - period.right,
+      }
+    })
+    expect(gaps.sign, "between the sign and the amount").toBeCloseTo(4, 0)
+    expect(gaps.period, "between the amount and the period").toBeCloseTo(8, 0)
+    expect(gaps.buttons, "between the period and the range buttons").toBeGreaterThanOrEqual(8)
+  })
+
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`Draw now on a coin page stays above the tab bar on a short phone (${lang})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto(`/coins/51?lang=${lang}`)
+    await page.evaluate(() => document.fonts.ready)
+    const draw = page.locator("#coin-page a[data-free-draw]")
+    await expect(draw).toBeVisible()
+    expect(
+      await draw.evaluate((link) => {
+        const { left, top, width, height } = link.getBoundingClientRect()
+        const bar = document.querySelector("#main-navigation")!.getBoundingClientRect()
+        return {
+          pressable: link.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+          centreAboveBar: top + height / 2 < bar.top,
+        }
+      }),
+    ).toEqual({ pressable: true, centreAboveBar: true })
+  })
+
+// Also runs in mobile WebKit (check.yml), which has no word-break: auto-phrase.
+test("Japanese headings wrap between phrases", async ({ page }) => {
+  const headings = () =>
+    page.locator("h1:visible, h2:visible").evaluateAll((nodes) =>
+      nodes
+        .filter((node) => /[ぁ-んァ-ヶ一-龠]/.test(node.textContent ?? ""))
+        .map((node) => {
+          const lines: string[] = []
+          let top: number | undefined
+          const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+          for (let text = texts.nextNode(); text; text = texts.nextNode())
+            for (let i = 0; i < text.textContent!.length; i++) {
+              const range = document.createRange()
+              range.setStart(text, i)
+              range.setEnd(text, i + 1)
+              const box = range.getBoundingClientRect()
+              if (!box.width) continue
+              if (top === undefined || box.top > top + box.height / 2) {
+                lines.push("")
+                top = box.top
+              }
+              lines[lines.length - 1] += range.toString()
+            }
+          return lines.map((line) => line.trim())
+        }),
+    )
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto("/?pay=1&lang=ja")
+    const pay = page.locator("dialog.sheet[open] h2")
+    await expect(pay).toContainText("500")
+    await page.evaluate(() => document.fonts.ready)
+    const lines = (await headings()).find((heading) => heading.join("").includes("支払う"))
+    expect(
+      lines?.map((line) => line.replace("￥", "¥")),
+      `payment at ${width}px`,
+    ).toEqual(["¥500を", "トークンで支払う"])
+    for (const path of ["/market", "/profile", "/trade-demo"]) {
+      await page.goto(`${path}?lang=ja`)
+      await expect(page.locator("h1").first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      for (const heading of await headings())
+        expect(heading, `${path} at ${width}px`).toHaveLength(1)
+    }
+  }
+})

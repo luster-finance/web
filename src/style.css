@@ -8,43 +8,55 @@
 @font-face { font-family: "Geist"; src: url("/fonts/Geist-latin.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF; }
 @font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF; }
 /* System fallbacks scaled to the web fonts' average width and vertical metrics, so the swap barely moves a glyph. */
-@font-face { font-family: "Newsreader fallback"; src: local("Georgia"); size-adjust: 93.54%; ascent-override: 78.58%; descent-override: 28.33%; line-gap-override: 0% }
-@font-face { font-family: "Geist fallback"; src: local("Arial"); size-adjust: 105.2%; ascent-override: 95.53%; descent-override: 28.04%; line-gap-override: 0% }
-/* Match Geist Mono's .6em advance and vertical metrics during the initial Gacha paint. */
-@font-face { font-family: "Geist Mono fallback"; src: local("Courier New"), local("Liberation Mono"); ascent-override: 100.5%; descent-override: 29.5%; line-gap-override: 0% }
+@font-face { font-family: "Newsreader fallback"; src: local("Georgia"); size-adjust: 101.0778%; ascent-override: 72.7163%; descent-override: 26.2174%; line-gap-override: 0% }
+/* Linux and Android lack Georgia; Times New Roman and Liberation Serif share these metrics. */
+@font-face { font-family: "Newsreader fallback Times"; src: local("Times New Roman"), local("Liberation Serif"); size-adjust: 101.4737%; ascent-override: 72.4325%; descent-override: 26.1151%; line-gap-override: 0% }
+@font-face { font-family: "Geist fallback"; src: local("Arial"); size-adjust: 101.6749%; ascent-override: 98.8445%; descent-override: 29.014%; line-gap-override: 0% }
+/* Geist Mono advances .6em; Menlo and DejaVu Sans Mono .60205em, Liberation Mono and Courier New .6001em. */
+@font-face { font-family: "Geist Mono fallback"; src: local("Menlo Regular"), local("Menlo-Regular"), local("DejaVu Sans Mono"); size-adjust: 99.6594%; ascent-override: 100.5%; descent-override: 29.5%; line-gap-override: 0% }
+@font-face { font-family: "Geist Mono fallback Liberation"; src: local("Liberation Mono"), local("Courier New"); size-adjust: 99.9837%; ascent-override: 100.5%; descent-override: 29.5%; line-gap-override: 0% }
 
 :root {
   color-scheme: light;
   --primary: #16140f; --on-primary: #fff; --secondary: #6e6a60; --tertiary: #a8823a; --neutral: #f6f4ee; --surface: #fff;
-  --outline: #e3dfd4; --highlight: #f3e3b5; --positive: #2f6f55; --negative: #a8432f; --error: #b4442e; --sk: #e9e5da;
-  --serif: "Newsreader", "Newsreader fallback", Georgia, serif; --sans: "Geist", "Geist fallback", Arial, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
-  --r-sm: 6px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px; --r-full: 9999px;
+  --on-surface: #16140f; --outline: #e3dfd4; --luster-highlight: #f3e3b5; --positive: #2f6f55; --negative: #a8432f; --error: #b4442e; --sk: #e9e5da;
+  --serif: "Newsreader", "Newsreader fallback", "Newsreader fallback Times", Georgia, serif; --sans: "Geist", "Geist fallback", Arial, sans-serif;
+  --mono: "Geist Mono", "Geist Mono fallback", "Geist Mono fallback Liberation", ui-monospace, monospace;
+  /* lp DESIGN.md typography: headline-md, headline-sm, body-md, label-md, data-md. */
+  --headline-md: 400 40px/1.1 var(--serif); --headline-sm: 400 28px/1.2 var(--serif);
+  --label-md: 500 12px/1 var(--mono); --data-md: 400 14px/1.4 var(--mono);
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-full: 9999px;
   --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 64px;
   --shadow: 0 12px 32px rgba(22, 20, 15, .08);
+  /* The focus ring's reach, 5px offset and 2px line. A row that clips pads by it and takes it back as margin. */
+  --ring: 7px;
   --ease: cubic-bezier(.4, 0, .2, 1); --quick: cubic-bezier(.2, 0, 0, 1);
   --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-drawer: cubic-bezier(.32, .72, 0, 1);
   --tier-grail: var(--tertiary); --tier-rare: var(--primary); --tier-scarce: var(--secondary); --tier-common: #b9b4a6;
-  font: 400 16px/1.5 var(--sans); color: var(--primary); background: var(--neutral); font-synthesis: none; -webkit-font-smoothing: antialiased;
+  font: 400 16px/1.55 var(--sans); color: var(--on-surface); background: var(--neutral); font-synthesis: none; -webkit-font-smoothing: antialiased;
   scrollbar-gutter: stable;
 }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--neutral) }
 html:has(dialog:modal) { overflow: hidden }
-::selection { background: var(--highlight); color: var(--primary) }
+::selection { background: var(--luster-highlight); color: var(--primary) }
 a { color: inherit; text-decoration: none }
 /* `height: auto` keeps the intrinsic ratio whenever CSS sets only the width (the squashed hero coin). */
 img { max-width: 100%; height: auto; display: block }
 h1, h2, h3, p { margin: 0 }
-h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em }
-h1 { font-size: 30px; line-height: 1.1 }
-h2 { font-size: 22px; line-height: 1.2 }
+h1 { font: var(--headline-md); letter-spacing: -.01em }
+h2 { font: var(--headline-sm) }
+/* The larger lp headings can now wrap on a phone; break them evenly. WebKit has no
+   word-break: auto-phrase, so a Japanese heading breaks only at spaces, punctuation and the \u200b marks in messages.ts. */
+h1, h2 { text-wrap: balance }
+h1:lang(ja), h2:lang(ja) { word-break: keep-all; overflow-wrap: anywhere }
 h3 { font: 500 16px/1.3 var(--sans) }
 button { font: inherit; color: inherit }
-code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; overflow-wrap: anywhere }
+code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wrap: anywhere }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 .skip { position: absolute; left: 16px; top: -80px; background: var(--surface); padding: 16px; border-radius: var(--r-sm); z-index: 60 }
 .skip:focus { top: 16px }
-:focus-visible { outline: 2px solid var(--tertiary); outline-offset: 3px }
+:focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
 [data-pack-result-heading]:focus-visible { outline: none }
 .fine { font-size: 13px; color: var(--secondary) }
 .muted { color: var(--secondary); font-size: 14px }
@@ -81,7 +93,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .account-avatar > svg { width: 20px; height: 20px }
 .account-identity .account-avatar { width: 32px; height: 32px }
 .account-identity .account-avatar > svg { width: 16px; height: 16px }
-.account-menu { padding: 4px; background: var(--surface); color: var(--primary) }
+.account-menu { padding: 4px; background: var(--surface); color: var(--on-surface) }
 .account > .account-menu { position: absolute; z-index: 3; top: calc(100% + 8px); right: 0; width: 264px; border: 1px solid var(--outline); border-radius: var(--r-md); box-shadow: var(--shadow); transform-origin: top right; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out) }
 .account > .account-menu[data-closing] { opacity: 0; transform: scale(.96); transition-duration: 120ms; pointer-events: none }
 @starting-style {
@@ -107,12 +119,13 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 .btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: var(--r-full); font: 500 15px/1 var(--sans); cursor: pointer; border: 1px solid var(--primary); white-space: nowrap; transition: transform 200ms var(--quick) }
 .btn:active { transform: scale(.98) }
 .btn-primary { background: var(--primary); color: var(--on-primary) }
-.btn-primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(243, 227, 181, .55) 50%, transparent 70%); transform: translateX(-100%); pointer-events: none }
+.btn-primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--luster-highlight) 55%, transparent) 50%, transparent 70%); transform: translateX(-100%); pointer-events: none }
 .btn-primary:hover::after { transform: translateX(100%); transition: transform 450ms var(--ease) }
-.btn-secondary { background: var(--surface); color: var(--primary); border-color: var(--outline) }
+.btn-secondary { padding-inline: 16px; background: var(--surface); color: var(--primary); border-color: var(--outline) }
 .btn-secondary:hover { border-color: var(--primary) }
 .btn:disabled { cursor: not-allowed; transform: none; opacity: .55 }
 .btn:disabled::after { display: none }
+.btn-primary:disabled { background: var(--secondary); border-color: var(--secondary); opacity: 1 }
 /* Looks settled, starts nothing: the page's module has not taken it over yet. */
 .btn[aria-disabled=true] { cursor: default; transform: none }
 .btn[aria-disabled=true]::after { display: none }
@@ -134,7 +147,7 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 }
 .toast-stack:is([data-header-menu], [data-sheet-offset]) { transition-duration: 220ms }
 .operation-toast { --toast-slide: 20px; min-width: 0; pointer-events: auto }
-.toast-card { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); font: 400 14px/1.3 var(--sans); animation: notice-in 220ms var(--ease-out) both }
+.toast-card { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); background: var(--surface); color: var(--on-surface); box-shadow: var(--shadow); font: 400 14px/1.3 var(--sans); animation: notice-in 220ms var(--ease-out) both }
 .operation-toast[data-closing] .toast-card { animation: notice-out 150ms var(--ease-out) both }
 .toast-card > svg, .operation-inline > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
 .operation-toast[data-kind=success] svg { stroke: var(--positive) }
@@ -172,7 +185,10 @@ code, .data { font: 400 13px/1.4 var(--mono); font-feature-settings: "tnum" 1; o
 main { padding: 16px 0 64px; min-height: calc(100svh - var(--header)) }
 main:focus { outline: none }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding: 20px 0 28px; border-top: 1px solid var(--outline); font-size: 13px; color: var(--secondary) }
-.empty h1 { color: var(--primary) }
+.footer-site-link { white-space: nowrap }
+.footer-site-link a { text-decoration: underline; text-underline-offset: 3px }
+.footer-site-link a:hover { color: var(--primary) }
+.empty h1 { color: var(--on-surface) }
 .empty { display: grid; justify-items: center; gap: 16px; text-align: center; font-size: 14px; color: var(--secondary); padding: 56px 16px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg) }
 
 /* Tiers */
@@ -184,9 +200,11 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8p
 .tier-label::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--tier) }
 
 /* Market: recent pulls, a right-to-left ticker (src/edition/ticker.ts). */
-.ticker { height: 52px; margin-bottom: 16px; overflow: hidden }
-.ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent) }
-.ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
+.ticker { height: calc(52px + 2 * var(--ring)); margin: calc(-1 * var(--ring)) calc(-1 * var(--ring)) calc(16px - var(--ring)); padding: var(--ring); overflow: hidden }
+.ticker[data-mode=run] { mask-image: linear-gradient(90deg, transparent var(--ring), #000 calc(32px + var(--ring)), #000 calc(100% - 32px - var(--ring)), transparent calc(100% - var(--ring))) }
+.ticker[data-mode=still] { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 32px - var(--ring)), transparent calc(100% - var(--ring))) }
+/* The edge fade would hide the ring of a card at either end. */
+.ticker:has(:focus-visible) { mask-image: none }
 .ticker::-webkit-scrollbar { display: none }
 .pulls { display: flex; gap: 8px; width: max-content; height: 52px; margin: 0; padding: 0; list-style: none }
 .pulls li { flex: none }
@@ -206,7 +224,7 @@ button.pull:hover { border-color: var(--primary) }
 .pull-text .tier-label { flex: 0 0 56px }
 .pull-text .tier-label[data-tier=common] { flex-basis: 68px }
 /* Reserve space for the full localized price using a local font with room for wider Geist glyphs. */
-.pull-price { display: grid; flex: none; min-inline-size: 52px; font: 500 13px/1 var(--sans); font-feature-settings: "tnum" 1; white-space: nowrap }
+.pull-price { display: grid; flex: none; min-inline-size: 52px; font: var(--data-md); font-feature-settings: "tnum" 1; white-space: nowrap }
 .pull-price:lang(en) { min-inline-size: 42px }
 .pull-price > span { grid-area: 1 / 1 }
 .pull-price > [aria-hidden] { visibility: hidden; font-family: Arial, sans-serif; letter-spacing: .1em }
@@ -214,7 +232,7 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Market: the machine */
 .market-grid { display: grid; gap: 24px; align-items: start }
-.machine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl); padding: 16px }
+.machine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); padding: 16px }
 .stage { display: grid; place-items: center; height: 216px; border-radius: var(--r-md); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%); overflow: hidden }
 .stage-coin { width: 188px; height: 188px; filter: drop-shadow(0 14px 14px rgba(22, 20, 15, .14)) }
 .machine-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px }
@@ -229,7 +247,7 @@ button.pull:hover { border-color: var(--primary) }
 .tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0 }
 .tickets label { display: grid; padding: 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }
 .tickets label:has(input:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
-.tickets label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 3px }
+.tickets label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 5px }
 .tickets label:has(input:disabled) { opacity: .55; cursor: not-allowed }
 .tickets input, .tabs input, .token input { position: absolute; opacity: 0; pointer-events: none }
 .tickets b { font: 500 15px/20px var(--sans) }
@@ -239,11 +257,11 @@ button.pull:hover { border-color: var(--primary) }
 .odds h2 { font: 500 13px/20px var(--sans); letter-spacing: 0; color: var(--secondary) }
 .odds ul { display: grid; grid-template-columns: max-content max-content minmax(24px, 1fr) 3.4em; column-gap: 10px; list-style: none; margin: 4px 0 0; padding: 0 }
 .odds li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; align-items: center; height: 36px; border-top: 1px solid var(--outline) }
-.odds .tier-label { color: var(--primary); font-size: 13px }
+.odds .tier-label { color: var(--on-surface); font-size: 13px }
 .rate-range { font-size: 12px; color: var(--secondary); font-feature-settings: "tnum" 1; white-space: nowrap }
 .rate-bar { display: block; height: 4px; background: var(--outline); border-radius: var(--r-full); overflow: hidden }
 .rate-bar i { display: block; width: 0; height: 100%; background: var(--tier); border-radius: var(--r-full); transition: width 450ms var(--ease) }
-.odds b { width: 100%; text-align: right; font: 500 13px/20px var(--sans); font-feature-settings: "tnum" 1 }
+.odds b { width: 100%; text-align: right; font: var(--data-md); font-feature-settings: "tnum" 1 }
 .machine-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 20px; font-size: 13px; line-height: 20px; color: var(--secondary) }
 
 /* Prize cards (Market pool and Profile coins) */
@@ -252,18 +270,18 @@ button.pull:hover { border-color: var(--primary) }
 .pool-head .btn { flex: none }
 .pool-head p { font-size: 13px; color: var(--secondary) }
 .prizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0 }
-.prize { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 12px; text-align: left; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); cursor: pointer; transition: border-color 200ms var(--ease) }
+.prize { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 24px; text-align: left; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); cursor: pointer; transition: border-color 200ms var(--ease) }
 .prize:hover { border-color: var(--primary) }
 .prize[data-tier=grail] { border-color: var(--tertiary) }
 .prize-img { display: grid; place-items: center; aspect-ratio: 1 }
 .prize-img img { width: 82%; filter: drop-shadow(0 8px 8px rgba(22, 20, 15, .1)) }
 .prize-name { font: 400 18px/24px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .prize-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; line-height: 18px; color: var(--secondary) }
-.prize-row b { font: 500 14px/18px var(--sans); color: var(--primary); font-feature-settings: "tnum" 1 }
+.prize-row b { font: var(--data-md); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 .prize.gone .prize-img img { filter: grayscale(1); opacity: .35 }
 
 /* Sheets: coin, result, token payment, how a draw is decided */
-dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --sheet-hidden-opacity: 0; width: min(540px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 0; border-radius: var(--r-xl); background: var(--surface); color: var(--primary); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transform: var(--sheet-rest-transform, none); transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
+dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --sheet-hidden-opacity: 0; width: min(600px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--neutral); color: var(--on-surface); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transform: var(--sheet-rest-transform, none); transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
 dialog.sheet::backdrop { background: rgb(22 20 15 / .45); transition: opacity 300ms var(--ease-out) }
 dialog.sheet[data-closing] { opacity: var(--sheet-hidden-opacity); transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
 dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms; pointer-events: auto }
@@ -277,7 +295,7 @@ dialog.sheet[data-settling]:not([data-closing]) { transition-duration: 200ms }
 .sheet-body { display: grid; gap: 16px; padding: 24px }
 .sheet-body > h2:first-child { padding-right: 40px }
 .how { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; font-size: 14px; color: var(--secondary) }
-.how b { color: var(--primary); font-weight: 500 }
+.how b { color: var(--on-surface); font-weight: 500 }
 /* Coin detail: image and its ten serials on one side; identity, value, action, chart and tabs on the other. */
 dialog.sheet:has(.coin-view) { width: min(960px, calc(100vw - 32px)); inset-block: max(6svh, calc((100svh - 780px) / 2)) auto; margin: 0 auto }
 dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
@@ -287,7 +305,14 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 .sheet-handle { display: none }
 .framed-sheet .sheet-close { position: static; grid-column: 2; grid-row: 1; margin: 0; width: 40px; height: 40px }
 .framed-sheet > .sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain }
-.sheet-actions { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; border-top: 1px solid var(--outline); background: var(--surface) }
+.sheet-actions { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; border-top: 1px solid var(--outline); background: var(--neutral) }
+/* The sheet is neutral (lp modal), so the panels and hover fills on it step up to surface, and what sits on those panels
+   steps back to neutral. The account menu is the sheet itself, not a panel on it.
+   :where keeps the colours of an error or success notice on top. */
+dialog.sheet :where(.sheet-close, .quote, .tile, .result, .notice) { background: var(--surface) }
+dialog.sheet :is(.quote .verdict, .result .art) { background: var(--neutral) }
+dialog.sheet .account-menu { background: transparent }
+dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
 .framed-sheet:has(.result-card) .sheet-heading h2 { grid-column: 1 / -1; grid-row: 1; margin-inline: 44px; text-align: center }
@@ -301,33 +326,39 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 .coin-photo img { width: 240px; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 16px 16px rgba(22, 20, 15, .14)) }
 .coin-photo:is([data-photo="pending"], [data-photo="failed"]) { background: var(--sk) }
 .coin-photo:is([data-photo="pending"], [data-photo="failed"]) img { opacity: 0 }
-.chip { height: 32px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); font: 500 12px/1 var(--sans); font-feature-settings: "tnum" 1; cursor: pointer }
+.chip { height: 32px; padding: 0 8px; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); color: var(--secondary); font: var(--label-md); letter-spacing: .08em; text-transform: uppercase; font-feature-settings: "tnum" 1; cursor: pointer }
 .chip:enabled:not([aria-disabled=true]):hover { border-color: var(--primary) }
 .chip[aria-pressed=true] { background: var(--primary); border-color: var(--primary); border-style: solid; color: var(--on-primary) }
 .coin-info { display: grid; gap: 4px; align-content: start; min-width: 0 }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
-.coin-info h2 { font-size: 30px; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.coin-info h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .coin-kind { font-size: 14px; line-height: 20px; color: var(--secondary) }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }
-.coin-price b { font: 400 40px/44px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
+.coin-price b { font: 400 40px/44px var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 .chart-slot { height: 236px }
 .chart { display: grid; grid-template-rows: 32px 1fr 20px; gap: 8px; height: 236px; margin: 0; padding: 12px 12px 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .chart.sk { border: 0 }
 .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px }
 .chart-read { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; color: var(--secondary); white-space: nowrap }
-.chart-read b { font: 500 16px/20px var(--sans); color: var(--primary); font-feature-settings: "tnum" 1 }
+.chart-read b { font: 400 16px/20px var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
+/* Price moves (lp DESIGN.md Price): data-md with ▲ ▼ and the positive or negative colour. */
+.price-change { display: inline-flex; align-items: baseline; gap: 4px; font: var(--data-md); font-feature-settings: "tnum" 1; white-space: nowrap }
+.chart-read > span { display: inline-flex; align-items: baseline; gap: 8px }
+.price-positive { color: var(--positive) }
+.price-negative { color: var(--negative) }
 .chart-ranges { display: flex; gap: 4px; flex: none }
+/* Range buttons keep 12px on each side so 全期間 still has room around it (preferences.spec.ts). */
 .chart-ranges .chip { min-width: 44px; height: 28px; padding: 0 12px; white-space: nowrap }
 .chart-body { display: grid; grid-template-columns: minmax(0, 1fr) 52px; min-height: 0 }
 .chart-plot { position: relative; min-width: 0; touch-action: pan-y; cursor: crosshair }
 .chart-plot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible }
-.chart-line { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke }
+.chart-line { fill: none; stroke: var(--primary); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke }
 .chart-area { fill: var(--primary); opacity: .05 }
 .chart-ref { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--tertiary); pointer-events: none }
-.chart-ref em { position: absolute; left: 0; bottom: 3px; padding: 0 4px 0 0; font: 400 11px/14px var(--sans); color: var(--secondary); background: var(--surface) }
-.chart-end { position: absolute; right: -4px; width: 8px; height: 8px; margin-top: -4px; border-radius: var(--r-full); background: var(--primary); box-shadow: 0 0 0 2px var(--surface); pointer-events: none }
+.chart-ref em { position: absolute; left: 0; bottom: 3px; padding: 0 4px 0 0; font: 400 11px/14px var(--sans); color: var(--secondary); background: var(--neutral) }
+.chart-end { position: absolute; right: -4px; width: 8px; height: 8px; margin-top: -4px; border-radius: var(--r-full); background: var(--primary); box-shadow: 0 0 0 2px var(--neutral); pointer-events: none }
 .chart-cross { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--secondary); pointer-events: none }
-.chart-cross i { position: absolute; left: -5px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: var(--r-full); background: var(--primary); box-shadow: 0 0 0 2px var(--surface) }
+.chart-cross i { position: absolute; left: -5px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: var(--r-full); background: var(--primary); box-shadow: 0 0 0 2px var(--neutral) }
 .chart-gutter { position: relative }
 .chart-gutter span { position: absolute; right: 0; margin-top: -8px; font: 400 11px/16px var(--sans); color: var(--secondary); font-feature-settings: "tnum" 1 }
 .chart-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-right: 52px; font-size: 11px; line-height: 20px; color: var(--secondary); white-space: nowrap }
@@ -341,11 +372,11 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 .tile dt { font-size: 12px; line-height: 16px }
 .tile dd { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .prize-value { font-size: 13px; color: var(--secondary) }
-.prize-value b { font: 400 26px/1.2 var(--serif); color: var(--primary); font-feature-settings: "tnum" 1 }
+.prize-value b { font: 400 26px/1.2 var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 .chip-status { display: inline-flex; align-items: center; gap: 6px; width: fit-content; font-size: 13px; color: var(--secondary) }
 .chip-status::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--outline) }
 .chip-status.ok::before { background: var(--positive) }
-.chip-status.mine { color: var(--primary) }
+.chip-status.mine { color: var(--on-surface) }
 .chip-status.mine::before { background: var(--tertiary) }
 .chip-status.warn::before { background: var(--negative) }
 dl, dd { margin: 0 }
@@ -406,7 +437,6 @@ dd { overflow-wrap: anywhere }
   .coin-activity-skeleton .sk:nth-child(2) { justify-self: end }
   .coin-activity-skeleton .sk:nth-child(4) { display: none }
 }
-dialog.sheet:has(.result-card) { background: var(--neutral) }
 .result-card { display: grid; gap: 14px; justify-items: center; text-align: center }
 .result-card .proof { text-align: start }
 .result-card .proof summary { margin-inline:auto;display:flex;align-items:center;gap:6px;list-style:none }
@@ -422,7 +452,6 @@ dialog.sheet:has(.result-card) { background: var(--neutral) }
 .result-img img { width: 83%; height: auto; filter: drop-shadow(0 4px 8px #0006) }
 .result-tier { display: flex; align-items: center; gap: 8px }
 .result-odds { padding: 3px 8px; border: 1px solid var(--outline); border-radius: var(--r-full); font: 500 12px/16px var(--mono) }
-.framed-sheet:has(.result-card) .sheet-heading h2 { font-size: 28px }
 .checks { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; font-size: 14px }
 .checks .ok { color: var(--positive) }
 .checks .bad { color: var(--error) }
@@ -440,14 +469,14 @@ dialog.sheet:has(.result-card) { background: var(--neutral) }
 .token b { font: 500 14px/18px var(--sans) }
 .token small { font-size: 11px; line-height: 14px; color: var(--secondary) }
 .token.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
-.token:focus-within { outline: 2px solid var(--tertiary); outline-offset: 3px }
+.token:focus-within { outline: 2px solid var(--tertiary); outline-offset: 5px }
 .quote { background: var(--neutral); border-radius: var(--r-lg); padding: 16px }
 .quote-recovery { display: flex; align-items: center; gap: 8px }
 .quote-recovery > button { flex: none }
 .quote.stale { opacity: .6 }
 .quote-label { font-size: 13px; color: var(--secondary) }
-.pay-amount { font: 400 18px/1.2 var(--serif); margin: 2px 0 8px; overflow-wrap: anywhere }
-.pay-amount b { font: 400 36px/1.1 var(--serif); letter-spacing: -.01em; font-feature-settings: "tnum" 1 }
+.pay-amount { font: 400 18px/1.2 var(--mono); margin: 2px 0 8px; overflow-wrap: anywhere }
+.pay-amount b { font: 400 36px/1.1 var(--mono); font-feature-settings: "tnum" 1 }
 .facts small { color: var(--secondary) }
 .verdict { border-left: 3px solid var(--positive); background: var(--surface); border-radius: var(--r-sm); padding: 8px 12px; margin: 12px 0 }
 .verdict[data-level=caution] { border-color: var(--tertiary) }
@@ -488,17 +517,19 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 
 /* Profile */
 .profile { display: grid; gap: 16px }
-.profile h1 { margin-top: 8px; font-size: 40px }
-.wallet-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px 24px; min-height: 144px; padding: 20px 24px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-xl) }
+.profile h1 { margin-top: 8px }
+.wallet-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px 24px; min-height: 144px; padding: 20px 24px; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .wallet-address { font: 500 16px/28px var(--sans) }
 .wallet-sub { font-size: 13px; line-height: 20px; color: var(--secondary) }
 .wallet-summary { display: grid; gap: 2px; min-width: 0 }
 .wallet-label { font-size: 13px; line-height: 20px; color: var(--secondary) }
-.wallet-balance { font: 400 28px/36px var(--serif); letter-spacing: -.01em; font-feature-settings: "tnum" 1; overflow-wrap: anywhere }
+.wallet-balance { font: 400 28px/36px var(--mono); font-feature-settings: "tnum" 1; overflow-wrap: anywhere }
 .wallet-id { display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; font: 400 14px/20px var(--mono); font-feature-settings: "tnum" 1 }
 .wallet-id .ext { text-decoration: none; white-space: nowrap }
 .wallet-network { margin-inline-start: 6px; font: 400 13px/20px var(--sans); color: var(--secondary) }
 .wallet-actions { display: flex; gap: 8px; align-self: flex-end }
+/* Add SOL and Draw now trade primary and secondary when the balance arrives, so both keep one padding and neither moves. */
+.wallet-actions .btn { padding-inline: 22px }
 .copy-button:not(.btn) { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--secondary); cursor: pointer; transition: transform 160ms var(--quick) }
 .copy-button:not(.btn):hover { background: var(--neutral); color: var(--primary) }
 .copy-button:not(.btn):active { transform: scale(.96) }
@@ -511,7 +542,7 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 .tabs { display: flex; gap: 4px; width: fit-content; min-width: 0; margin: 4px 0 0; padding: 4px; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface) }
 .tabs label { padding: 8px 18px; border-radius: var(--r-full); font: 500 14px/20px var(--sans); color: var(--secondary); cursor: pointer }
 .tabs label:has(input:checked) { background: var(--primary); color: var(--on-primary) }
-.tabs label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 3px }
+.tabs label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 5px }
 .profile:has(input[value=pulls]:checked) #p-coins, .profile:has(input[value=coins]:checked) #p-pulls { display: none }
 .tab-panel { display: grid; gap: 16px }
 /* Before Profile's module fills a panel: its signed-out notes once the visitor is known to be signed out. */
@@ -540,7 +571,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
   .prizes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 @media (max-width: 767px) {
-  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 300ms; --sheet-hidden-opacity: 1; width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92svh }
+  dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 300ms; --sheet-hidden-opacity: 1; width: 100%; max-width: 100%; margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; max-height: 92svh }
   dialog.sheet[data-closing]::backdrop { transition: opacity 300ms var(--ease-drawer) }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
@@ -557,7 +588,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 }
 @media (max-width: 639px) {
   dialog.sheet.framed-sheet { --sheet-rest-transform: translateY(0); inset: auto 0 0; margin: 0; max-height: 90dvh }
-  dialog.sheet.framed-sheet[data-sheet-full] { height: 100dvh; max-height: 100dvh; border-radius: 0 }
+  dialog.sheet.framed-sheet[data-sheet-full] { height: 100dvh; max-height: 100dvh; border-width: 0; border-radius: 0 }
   .framed-sheet .sheet-heading { padding-top: 18px; touch-action: none }
   .framed-sheet[data-sheet-full] .sheet-heading { padding-top: max(18px, env(safe-area-inset-top)) }
   .sheet-handle { display: block; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; transform: translateX(-50%); border-radius: var(--r-full); background: var(--outline) }
@@ -582,31 +613,23 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 @media (min-width: 821px) { .bar nav { min-width: 296px } }
 .site-menu { position: relative; flex: none }
 .site-menu:has(.site-menu-panel[data-open]) { z-index: 2 }
-.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--outline); border-radius: var(--r-full); background: var(--surface); color: var(--primary); cursor: pointer }
-.menu-trigger[aria-expanded=true] { border-color: var(--primary) }
+.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
 .site-menu-panel { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; width: 240px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; --menu-offset: scale(.96) }
 .site-menu-panel { opacity: 1; transform: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), display 150ms allow-discrete }
 .site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none; transition-duration: 120ms }
 @starting-style {
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }
-.site-menu-panel button { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--primary); font: 400 15px/1 var(--sans); text-align: start; cursor: pointer }
-.site-menu-panel button:hover, .menu-language[aria-expanded=true] { background: var(--neutral) }
-.site-menu-panel button:focus-visible { outline-offset: -2px }
-.menu-language > svg { flex: none; color: var(--secondary) }
-.menu-chevron { margin-inline-start: auto; transition: transform 150ms var(--ease-out) }
-.menu-language[aria-expanded=true] .menu-chevron { transform: rotate(180deg) }
-#site-menu-languages { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--outline) }
-#site-menu-languages button { justify-content: space-between; height: 40px; padding-inline-start: 42px }
-#site-menu-languages:not([hidden]) button { transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out) }
-@starting-style {
-  #site-menu-languages:not([hidden]) button { opacity: 0; transform: translateY(-4px) }
-}
-#site-menu-languages [aria-checked=false] svg { visibility: hidden }
+.site-menu-panel [role=menuitem] { display: flex; align-items: center; gap: 4px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--primary); font: 400 15px/1 var(--sans); text-align: start; cursor: pointer }
+.site-menu-panel [role=menuitem]:hover { background: var(--neutral) }
+.site-menu-panel [role=menuitem]:focus-visible { outline-offset: -2px }
+.menu-languages { position: relative }
+.menu-languages [role=menuitem] { padding-inline-start: 44px }
+.menu-globe { position: absolute; inset-block-start: 12px; inset-inline-start: 12px; color: var(--secondary) }
+.site-menu-panel hr { margin: 0; border: 0; border-top: 1px solid var(--outline) }
 @media (max-width: 639px) {
   .header-controls { gap: 8px }
   .site-menu-panel { width: min(280px, calc(100vw - 32px)) }
-  .site-menu-panel button, #site-menu-languages button { height: 48px }
 }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
@@ -624,9 +647,13 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .bar .brand .mark { display: block }
   .bar nav a { width:auto; padding-inline:8px }
 }
+/* Reduced motion (lp DESIGN.md): loops and movement stop at their final state, opacity fades stay, and the Luster sweep
+   rests lit over the button instead of travelling across it. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important }
-  .btn-primary::after, .face.coin::after { display: none }
+  *, *::before, *::after { animation: none !important; transition-property: opacity !important }
+  .btn-primary::after { transform: none; opacity: 0 }
+  /* Half strength: unlike the moving sweep, this band stays over the label, which must keep its contrast. */
+  .btn-primary:hover::after { transform: none; opacity: .5 }
 }
 
 .trade-demo { max-width: 768px; padding: 0 var(--margin) 48px; margin: auto }
@@ -671,7 +698,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 /* The pack panel and individual inventory cards share the approved pack art. */
 .market-grid {gap:40px}
 .machine {padding:12px 20px;gap:8px;background:var(--neutral);border-radius:var(--r-lg)}
-.machine h1 {text-align:center}
+.machine h1 {font:var(--headline-sm);text-align:center}
 .machine .stage {--pack-width:clamp(170px, min(19vw, 29svh), 280px);position:relative;height:calc(var(--pack-width) * 1.61 + 8px);background:var(--neutral)}
 .stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
 .stage > img {width:calc(var(--pack-width) / .545);transform:translate(-50%,-49.3%)}
@@ -685,9 +712,17 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine-foot {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .machine .odds {border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
-.coin-filters {display:flex;align-items:center;gap:6px;margin-bottom:16px;overflow:auto;scrollbar-width:none}
-.coin-filters .chip {flex:none;height:44px;width:auto;padding:0 15px;border-radius:var(--r-full)}
-.prize {height:100%;padding:10px;gap:6px}
+/* A 32px pill that takes presses over 44px. The row still occupies 44px: its ring room is 1px more than the pills leave. */
+.coin-filters {display:flex;align-items:center;gap:6px;margin:-1px calc(-1*var(--ring)) 15px;padding:var(--ring);overflow:auto;scrollbar-width:none}
+.coin-filters .chip {position:relative;flex:none;min-width:44px;width:auto}
+.coin-filters .chip::before {content:"";position:absolute;inset:-7px 0}
+.coin-filters .chip:focus-visible {z-index:1}
+/* Whole-pixel widths, a hair over each label: the fallback and Geist Mono round differently, and the row must not move. */
+.coin-filters .chip[data-filter=""]:lang(en) {min-width:92px}
+.coin-filters .chip[data-filter=grail] {min-width:59px}
+.coin-filters .chip[data-filter=rare] {min-width:51px}
+.coin-filters .chip:is([data-filter=scarce],[data-filter=common]) {min-width:67px}
+.prize {height:100%;gap:6px}
 .prize-img {background:var(--neutral);border-radius:var(--r-md)}
 .prize-img img {width:76%}
 .prize[data-tier=grail] {border-color:var(--tier-grail)}
@@ -711,7 +746,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-catalog>.btn {justify-self:start}
 .catalog-head,.pack-link {display:flex;align-items:center;justify-content:space-between;gap:16px}
 .catalog-head {padding:12px 0 20px;border-bottom:1px solid var(--outline)}
-.catalog-head h1 {font-size:40px}
 .pack-link {padding:6px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg)}
 .catalog-head .pack-link {min-height:74px}
 .catalog-head .pack-link:not(:has(.btn)) {visibility:hidden}
@@ -719,12 +753,14 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
 .draw-bar {display:none}
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
-#coin-page .coin-info h1 {font-size:clamp(30px,4vw,48px)}
 #coin-page .coin-view {gap:32px}
+/* At 40px a two-word coin name wraps on a phone and pushes Draw now under the tab bar. */
+@media (max-width: 767px) { #coin-page h1 { font: var(--headline-sm) } }
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
-.deposit-balance {font:400 40px/1.3 var(--serif)}
+.deposit-balance {font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1;overflow-wrap:anywhere}
+.deposit-balance b {font-weight:inherit}
 dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){
@@ -746,7 +782,6 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
   .pack-link > .btn {flex:none;max-width:50%;height:auto;min-height:48px;padding:8px 12px;white-space:normal;text-align:center}
   dialog.sheet.framed-sheet[data-sheet-full] {width:100%;height:100dvh;max-height:100dvh;border-radius:0}
   .coin-filters {gap:4px}
-  .coin-filters .chip {padding:0 12px}
 }
 @media(max-width:639px){
   #app {--tab-bar:calc(56px + env(safe-area-inset-bottom));padding-bottom:var(--tab-bar)}
@@ -782,7 +817,7 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 #market-sort-filter[aria-expanded=true] {border-color:var(--primary)}
 #market-sort-filter svg {stroke:currentColor;stroke-width:1.6;fill:none;flex:none}
 [data-sort-filter-count]:not([hidden]) {display:grid;place-items:center;min-width:20px;min-height:20px;padding-inline:4px;border-radius:var(--r-full);background:var(--primary);color:var(--surface);font-size:11px}
-dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);--sheet-hidden-opacity:0;position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline);border-radius:var(--r-xl)}
+dialog.sheet.sort-filter {--sheet-offset:scale(.96);--sheet-in:150ms;--sheet-out:120ms;--sheet-ease:var(--ease-out);--sheet-hidden-opacity:0;position:fixed;inset:var(--popover-top) var(--popover-right) var(--popover-bottom) auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(85dvh,var(--popover-space));overflow:hidden;transform-origin:top right;border:1px solid var(--outline);border-radius:var(--r-lg)}
 dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .sort-filter-heading {position:relative;padding:16px 58px 12px 16px}
 .sort-filter-heading .sheet-close {position:absolute;top:8px;right:8px;margin:0;width:40px;height:40px}
@@ -800,7 +835,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 @media (max-width:639px) {
   #market-sort-filter {min-width:44px;justify-content:center}
   .sort-filter-trigger-label {display:none}
-  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:300ms;--sheet-ease:var(--ease-drawer);--sheet-hidden-opacity:1;--sheet-rest-transform:translateY(0);inset:auto 0 0;width:100%;max-height:85dvh;border:0;border-radius:var(--r-xl) var(--r-xl) 0 0;transform-origin:bottom}
+  dialog.sheet.sort-filter {--sheet-offset:translateY(100%);--sheet-in:400ms;--sheet-out:300ms;--sheet-ease:var(--ease-drawer);--sheet-hidden-opacity:1;--sheet-rest-transform:translateY(0);inset:auto 0 0;width:100%;max-height:85dvh;border-width:1px 0 0;border-radius:var(--r-lg) var(--r-lg) 0 0;transform-origin:bottom}
   .sort-filter-heading {padding-top:28px;touch-action:none}
   .sort-filter-heading .sheet-close {top:18px}
   .sort-filter-handle {display:block;position:absolute;top:8px;left:calc(50% - 18px);width:36px;height:4px;border-radius:var(--r-full);background:var(--outline)}
@@ -812,8 +847,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
 .fixed-checkout-status {text-wrap:balance}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
-.gacha-stats,.market .coin-filters .chip {--mono:"Geist Mono","Geist Mono fallback",ui-monospace,monospace}
-.gacha-stats dt,.prize>.tier-label,.coin-filters .chip {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}
+.gacha-stats dt,.prize>.tier-label {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}
 .market .coin-filters [data-filter=""]:lang(ja,zh,ko) {font-family:ui-monospace,monospace}
 .gacha-stats dt {white-space:nowrap}
 .gacha-stats dd {margin:0}
@@ -827,29 +861,30 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .price-cut {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;white-space:nowrap}
 .price-cut s {font-size:14px;color:var(--secondary);text-decoration:line-through}
 .gacha-stats div:has(.price-cut) {grid-template-rows:16px minmax(25px,auto) 4px}
-.price-cut b {font-weight:inherit;color:var(--primary)}
+.price-cut b {font-weight:inherit;color:var(--on-surface)}
 .odds summary {position:relative;list-style:none;padding-right:24px}
 .odds summary::-webkit-details-marker {display:none}
 .odds-chevron {position:absolute;right:4px;top:15px;width:8px;height:8px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg)}
 .odds[open] .odds-chevron {transform:rotate(225deg)}
 .market-catalog .prize-row [data-pool-odds],#market-fresh {color:var(--secondary);font:400 12px/1.4 var(--sans)}
-.market-catalog [data-pool-odds] {min-height:1lh}
-.market-catalog #market-fresh {margin-top:-12px}
-.market-catalog .coin-filters {margin:0}
+/* Every card keeps the height of one status line and one line of odds. Without odds, a status that wraps uses both. */
+.market-catalog .prize-row {min-height:calc(18px + 3px + 12px*1.4)}
+.market-catalog [data-pool-odds]:empty {display:none}
+/* One line of a failed read's message fits the gap above the list, which stays where it was. Taller text makes room. */
+.market-catalog #market-fresh {margin-block:-12px calc(12px - 12px*1.4)}
+.market-catalog .coin-filters {margin-block:-1px}
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}
-.coin-filters .chip {font-size:12px}
 @media(max-width:639px){
   .pack-link {gap:6px}
   .pack-link b,.pack-link small,.pack-link>.btn,.draw-bar>.btn {white-space:nowrap}
   .pack-link b {font-size:14px}
   .pack-link small {font-size:11px}
   .pack-link>.btn {max-width:none;padding-inline:12px;font-size:14px}
-  .market-catalog .coin-filters .chip {padding:0 10px}
 }
 
 @media (prefers-reduced-motion: reduce) {
-  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel, .account > .account-menu, #site-menu-languages:not([hidden]) button {
+  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel, .account > .account-menu {
     transform: none !important;
     --sheet-hidden-opacity: 0;
     --menu-offset: none;
@@ -861,7 +896,6 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
     transition-duration: 100ms !important;
   }
   .spinner { animation: spin .8s linear infinite !important }
-  .btn-primary:hover::after { opacity: 0 }
 }
 
 #content[data-pending] > :not([data-route-skeleton]) { content-visibility: hidden; contain-intrinsic-size: none; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important }

@@ -215,14 +215,36 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
   })
 
-  test("Escape during the coin handoff keeps the same result open", async ({ page }) => {
+  test("Escape during the coin handoff keeps the same result open", async ({
+    page,
+    browserName,
+  }) => {
     const id = await visit(page, "pack-common")
     await page.evaluate(() => {
+      let opened = 0
+      let painted = 0
+      let last = 0
+      const frame = (now: number) => {
+        painted += Math.min(now - last, 50)
+        last = now
+        requestAnimationFrame(frame)
+      }
+      document.addEventListener(
+        "click",
+        () => {
+          opened = last = performance.now()
+          requestAnimationFrame(frame)
+        },
+        { capture: true, once: true },
+      )
       const observer = new MutationObserver(() => {
         const handoff = document.querySelector("dialog[data-pack-handoff]")
         if (!handoff) return
         observer.disconnect()
-        document.body.dataset.handoffEscape = "sent"
+        document.body.dataset.handoffEscape = JSON.stringify({
+          painted,
+          elapsed: performance.now() - opened,
+        })
         handoff.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
         )
@@ -234,10 +256,16 @@ test.describe("submitted pack opening", () => {
       })
     })
     await modal(page).getByRole("button", { name: "Open", exact: true }).click()
-    await expect(page.locator("body")).toHaveAttribute("data-handoff-escape", "sent", {
-      timeout: 6000,
-    })
     await proof(page, id, "common")
+    const sent = await page.locator("body").getAttribute("data-handoff-escape")
+    expect(sent, "the handoff got Escape").not.toBeNull()
+    const { painted, elapsed } = JSON.parse(sent!) as { painted: number; elapsed: number }
+    // Headless WebKit on Linux can stop painting for seconds, which delays every step of the opening. There only the
+    // time spent painting counts, at most 50 ms a frame. Chromium paints steadily, so an app that blocks the page fails.
+    expect(
+      browserName === "webkit" ? painted : elapsed,
+      "ms from Open to the handoff",
+    ).toBeLessThan(6000)
     await page.keyboard.press("Escape")
     await expect(result(page)).toHaveCount(0)
   })
@@ -272,6 +300,7 @@ test.describe("submitted pack opening", () => {
 
   for (const method of ["skip", "escape"] as const) {
     test(`${method} before the outcome keeps white waiting and the same id`, async ({ page }) => {
+      await pauseClockBeforeNavigation(page)
       const id = await visit(page, "pack-slow")
       if (method === "skip") await modal(page).getByRole("button", { name: "Skip" }).click()
       else {
@@ -279,10 +308,13 @@ test.describe("submitted pack opening", () => {
         await page.keyboard.down("Escape")
         await page.keyboard.up("Escape")
       }
+      await page.clock.runFor(350)
       await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
       await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
       await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+      // The fixture confirms at 4500 ms.
+      await page.clock.runFor(4500 - 350)
       await proof(page, id, "grail")
     })
   }
@@ -576,14 +608,18 @@ test.describe("submitted pack opening", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
+    await pauseClockBeforeNavigation(page)
     const id = await visit(page, "pack-slow")
     await page.keyboard.press("Escape")
+    await page.clock.runFor(350)
     await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
     await expect(opening(page)).not.toHaveAttribute("data-tier")
     await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
     const ring = opening(page).locator(".orb-wait")
     await expect(ring).toHaveCSS("opacity", "0.7")
     await expect(ring).toHaveCSS("animation-name", "none")
+    // The fixture confirms at 4500 ms.
+    await page.clock.runFor(4500 - 350)
     await proof(page, id, "grail")
   })
 
@@ -656,7 +692,7 @@ test.describe("submitted pack opening", () => {
     test(`${state} ${afterTear ? "after" : "before"} tear returns to the existing error surface`, async ({
       page,
     }) => {
-      if (afterTear) await pauseClockBeforeNavigation(page)
+      await pauseClockBeforeNavigation(page)
       await visit(page, state)
       if (afterTear) {
         await modal(page).getByRole("button", { name: "Open", exact: true }).click()
@@ -664,7 +700,7 @@ test.describe("submitted pack opening", () => {
         await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
       }
       await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
-      if (afterTear) await page.clock.runFor(4500 - 1700)
+      await page.clock.runFor(afterTear ? 4500 - 1700 : 4500)
       await expect(opening(page)).toHaveCount(0)
       await expect(page.getByRole("alert")).toHaveText(error)
       await expect(result(page)).toHaveCount(0)
@@ -676,8 +712,11 @@ test.describe("submitted pack opening", () => {
   }
 
   test("the unconfirmed review continues only the same saved receipt", async ({ page }) => {
+    await pauseClockBeforeNavigation(page)
     const id = await visit(page, "pack-unknown")
     await modal(page).getByRole("button", { name: "Skip" }).click()
+    // The fixture answers without a receipt at 4500 ms.
+    await page.clock.runFor(4500)
     await expect(opening(page)).toHaveCount(0)
     await expect(page.getByRole("alert")).toHaveText(
       "Your request is saved. Continue this draw to check the result.",
@@ -685,6 +724,7 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
     const resume = page.locator("#m-action").getByRole("button", { name: "Continue this draw" })
     await expect(resume).toBeEnabled({ timeout: 1000 })
+    await page.clock.resume()
     await resume.click()
     await expect(opening(page)).toHaveAttribute("data-opening-id", id)
     await modal(page).getByRole("button", { name: "Open", exact: true }).click()
@@ -694,11 +734,19 @@ test.describe("submitted pack opening", () => {
   for (const input of ["click", "Enter"]) {
     test(`failure after ${input} restores the draw button in reduced motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" })
+      await pauseClockBeforeNavigation(page)
       await visit(page, "pack-failure", "ja")
       if (input === "Enter") await page.keyboard.press(input)
       else await opening(page).getByRole("button", { name: "開封する", exact: true }).click()
+      // The tear runs on the paused clock for 700 ms. The fades around it keep the browser's own time.
+      await page.clock.runFor(720)
+      await expect(opening(page)).toHaveAttribute("data-phase", "core")
+      await page.clock.runFor(1)
       await expect(opening(page).getByRole("status")).toBeVisible()
+      // The fixture fails the draw at 4500 ms.
+      await page.clock.runFor(4500)
       await expect(opening(page)).toHaveCount(0)
+      await page.clock.resume()
       const draw = page.locator("#m-action").getByRole("button", { name: "今すぐ引く" })
       await expect(draw).toBeEnabled()
       await expect(draw).toBeFocused({ timeout: 1500 })

@@ -7,6 +7,7 @@ import {
 } from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
+import { markDocument } from "./same-document"
 
 test.use({ hasTouch: true })
 
@@ -74,6 +75,45 @@ type SheetFrame = {
   offset: number
   backdrop: number
   layers: { name: string | null; opacity: number; color: string }[]
+}
+
+// The phone sheet leaves in 300 ms on --ease-drawer, cubic-bezier(.32, .72, 0, 1) in src/style.css.
+function exitProgress(ms: number) {
+  const x = Math.min(1, Math.max(0, ms / 300))
+  const bezier = (t: number, a: number, b: number) =>
+    3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 30; i++) {
+    const t = (low + high) / 2
+    if (bezier(t, 0.32, 0) < x) low = t
+    else high = t
+  }
+  return bezier(low, 0.72, 1)
+}
+
+// WebKit can go 100 ms without painting, so no frame is required at a fixed time. Until the motion ends, every painted
+// frame must show the sheet, opaque and where the curve puts it, within one 17 ms frame. The motion may start as late as
+// the first frame after the press.
+function expectDrawerExit(frames: SheetFrame[], height: number) {
+  const gone = frames.find(({ ms, opacity }) => opacity === null && ms < 300 - 17)
+  expect(gone?.ms, "ms after the press when Account was gone, before its motion ended").toBe(
+    undefined,
+  )
+  const painted = frames.filter(({ ms, opacity }) => opacity !== null && ms < 300)
+  const telling = painted.filter(({ ms }) => exitProgress(ms) > 0.05 && exitProgress(ms) < 0.98)
+  expect(telling.length, "painted frames while the sheet moves; too few to judge").toBeGreaterThan(
+    2,
+  )
+  for (const { ms, opacity, offset } of painted) {
+    const at = `${Math.round(ms)}ms after the press`
+    expect(opacity, `Account opacity ${at}`).toBe(1)
+    const moved = offset / height
+    expect(moved, `Account displacement ${at}`).toBeGreaterThanOrEqual(
+      exitProgress(ms - frames[0].ms - 17) - 0.001,
+    )
+    expect(moved, `Account displacement ${at}`).toBeLessThanOrEqual(exitProgress(ms + 17) + 0.001)
+  }
 }
 
 async function recordSheetExit(action: Locator) {
@@ -233,7 +273,7 @@ for (const [from, to] of [
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       const nextName = await expectTradeTabOrder(page, trigger)
@@ -311,7 +351,7 @@ for (const input of ["mouse", "touch", "Enter", "Space"] as const) {
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       await expectTradeTabOrder(page, relist)
@@ -566,7 +606,7 @@ for (const dismissal of [
         outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
         outlineWidth: "2px",
-        outlineOffset: "3px",
+        outlineOffset: "5px",
         boxShadow: "none",
       })
       const menu = page.getByRole("button", { name: "Menu", exact: true })
@@ -596,8 +636,9 @@ test("design review mobile Account returns focus after language change and sign-
   )
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
   await page.getByRole("button", { name: "Menu", exact: true }).tap()
-  await page.getByRole("menuitem", { name: "Language: English", exact: true }).tap()
-  const japanese = page.getByRole("menuitemradio", { name: "日本語", exact: true })
+  const japanese = page
+    .locator("#site-menu-panel")
+    .getByRole("menuitem", { name: "日本語", exact: true })
   await japanese.tap()
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   await expect(japanese).toHaveCount(0)
@@ -651,7 +692,7 @@ test("design review mobile Account hands off focus to Add SOL", async ({
     outlineColor: "rgb(168, 130, 58)",
     outlineStyle: "solid",
     outlineWidth: "2px",
-    outlineOffset: "3px",
+    outlineOffset: "5px",
   })
 
   await open(page, account, "keyboard")
@@ -683,6 +724,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await open(page, account, "touch")
     await expect(panel).toHaveCSS("opacity", "1")
     const close = closeButton(panel)
+    const { height } = (await panel.boundingBox())!
     const readExit = await recordSheetExit(close)
     await close.tap()
     const frames = await readExit()
@@ -696,11 +738,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
       expect(visible.some((frame) => frame.opacity! > 0 && frame.opacity! < 1)).toBe(true)
       expect(visible.every((frame) => frame.offset === 0)).toBe(true)
     } else {
-      for (const target of [50, 150]) {
-        const frame = frames.find(({ ms }) => ms >= target && ms < target + 45)
-        expect(frame?.opacity, `Account opacity near ${target}ms`).toBe(1)
-        expect(frame?.offset, `Account displacement near ${target}ms`).toBeGreaterThan(0)
-      }
+      expectDrawerExit(frames, height)
     }
     await expect(page.locator("#account-sheet")).toHaveCount(0)
     await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
@@ -897,6 +935,42 @@ test.describe("desktop mouse handoff", () => {
   }
 })
 
+for (const preference of ["no-preference", "reduce"] as const) {
+  test(`design review desktop Account shows a ring for keys and none for the mouse after Add SOL has closed with ${preference}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL || isMobile, "Requires a desktop design-review Worker")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const wallet = page.getByRole("menu", { name: "Account", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    const copy = wallet.getByRole("menuitem", { name: "Copy address", exact: true })
+    await account.click()
+    await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+    await expect(deposit).toHaveCSS("opacity", "1")
+    await closeButton(deposit).click()
+    await expect(deposit).toHaveCount(0)
+    await expect(account).toBeFocused()
+
+    await account.click()
+    await expect(copy).toBeFocused()
+    expect(await focusState(copy)).toMatchObject({ visible: false, outlineStyle: "none" })
+    await page.keyboard.press("Escape")
+    await expect(wallet).toHaveCount(0)
+    await expect(account).toBeFocused()
+
+    await page.keyboard.press("Enter")
+    await expect(copy).toBeFocused()
+    expect(await focusState(copy)).toMatchObject({
+      visible: true,
+      outlineColor: "rgb(168, 130, 58)",
+      outlineStyle: "solid",
+    })
+  })
+}
+
 for (const surface of ["Account", "Profile Add SOL"] as const) {
   test(`design review mobile ${surface} reverses from its own button`, async ({
     page,
@@ -1017,7 +1091,7 @@ for (const [balance, origin] of [
           outlineColor: "rgb(168, 130, 58)",
           outlineStyle: "solid",
           outlineWidth: "2px",
-          outlineOffset: "3px",
+          outlineOffset: "5px",
         })
     })
   }
@@ -1041,7 +1115,7 @@ test("design review browser Back clears Add SOL and unlocks the page", async ({ 
   test.skip(!reviewURL, "Requires the isolated design-review Worker")
   const home = new URL("/?review=funded&lang=en", reviewURL)
   await page.goto(home.href)
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Profile" })
@@ -1055,7 +1129,7 @@ test("design review browser Back clears Add SOL and unlocks the page", async ({ 
 
   await page.goBack()
   await expect(page).toHaveURL(home.href)
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  expect(await sameDocument()).toBe(true)
   await expect(page.locator("dialog:modal")).toHaveCount(0)
   await expect(page.locator('dialog[aria-label="Add SOL"]')).toHaveCount(0)
   await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")

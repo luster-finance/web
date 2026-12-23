@@ -25,17 +25,22 @@ describe("route motion", () => {
     }
   })
 
-  test("history between menu pages uses the menu entrance while coin history keeps its detail motion", () => {
+  test("history between menu pages uses the menu entrance", () => {
     expect(motion("/profile", "/", back, phone)).toBe("menu-fade")
     expect(motion("/", "/market", forward, desktop)).toBe("menu-fade")
-    expect(motion("/coins/5", "/market", back, desktop)).toBe("fade")
+  })
+
+  test("Back and the body link from a coin show Market at full strength, without a slide", () => {
+    for (const screen of [phone, desktop]) {
+      expect(motion("/coins/51", "/market", back, screen)).toBe("none")
+      expect(motion("/coins/51", "/market", push, screen)).toBe("none")
+    }
   })
 
   test("a phone fades a new Market coin and slides Gacha opens, returns and coin history", () => {
     expect(motion("/market", "/coins/5", push, phone)).toBe("coin-fade")
     expect(motion("/?lang=ja", "/coins/5?lang=ja", push, phone)).toBe("open")
-    expect(motion("/coins/5", "/market", push, phone)).toBe("back")
-    expect(motion("/coins/5", "/market", back, phone)).toBe("back")
+    expect(motion("/coins/5", "/", back, phone)).toBe("back")
     expect(motion("/market", "/coins/5", forward, phone)).toBe("open")
     // Back to a coin from a list reached by its back link still moves backwards.
     expect(motion("/market", "/coins/5", back, phone)).toBe("back")

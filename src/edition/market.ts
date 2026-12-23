@@ -66,7 +66,6 @@ import {
   latestPool,
   latestPulls,
 } from "../v3/api.ts"
-import type { Events } from "../v3/types.ts"
 import { loading, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
@@ -74,6 +73,7 @@ import { openCoin } from "./coin-sheet.ts"
 import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
 import { openResultSheet, pullItem, resultCard, type RecentDraw } from "./machine.ts"
 import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
+import { settlements } from "./recent-draws"
 import { openSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -109,11 +109,6 @@ const fill = (node: Element | null | undefined, text: string) => {
 }
 
 const activeDraws = new Map<string, Promise<void>>()
-
-const settlements = ({ items }: Events): RecentDraw[] =>
-  items
-    .filter(({ kind, ok, serials }) => kind === "settle" && ok && serials.length === 1)
-    .map(({ signature, serials, blockTime }) => ({ signature, serial: serials[0], blockTime }))
 
 export default async function market(signal: AbortSignal) {
   const machine = slot("m-action"),

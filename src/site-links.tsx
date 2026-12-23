@@ -34,7 +34,9 @@ export function SiteLinks({
           >
             {copy(label)}
             <span className="sr-only"> {copy("(opens in a new tab)")}</span>
-            <span aria-hidden="true"> ↗</span>
+            <span className="link-arrow" aria-hidden="true">
+              {" ↗"}
+            </span>
           </a>
         )
         return menu ? (

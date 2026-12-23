@@ -1744,3 +1744,31 @@ for (const input of ["touch", "keyboard"] as const) {
     expect(await sheetFocus(deposit)).toEqual({ inside: true, ring: input === "keyboard" })
   })
 }
+
+for (const [from, to] of [
+  [390, 700],
+  [700, 390],
+] as const) {
+  for (const input of ["touch", "mouse", "keyboard", "touch, then Tab"] as const) {
+    test(`Sort & filter opened by ${input} keeps its focus ring as it was from ${from}px to ${to}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: from, height: 844 })
+      await page.goto("/market?lang=en")
+      const trigger = page.getByRole("button", { name: "Sort & filter" })
+      const dialog = page.getByRole("dialog", { name: "Sort & filter" })
+      const modal = () => dialog.evaluate((element) => element.matches(":modal"))
+      await expect(trigger).toBeEnabled()
+      await open(page, trigger, input === "touch, then Tab" ? "touch" : input)
+      await expect(dialog).toBeVisible()
+      expect(await modal()).toBe(from === 390)
+      if (input === "touch, then Tab") await page.keyboard.press("Tab")
+      const ring = input === "keyboard" || input === "touch, then Tab"
+      expect(await sheetFocus(dialog)).toEqual({ inside: true, ring })
+
+      await page.setViewportSize({ width: to, height: 844 })
+      await expect.poll(modal).toBe(to === 390)
+      expect(await sheetFocus(dialog)).toEqual({ inside: true, ring })
+    })
+  }
+}

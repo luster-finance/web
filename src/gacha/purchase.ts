@@ -22,7 +22,7 @@ export type BuyOutcome =
   | "cancelled"
   /** The contract refused it, and that is certain. */
   | "refused"
-  /** It could not be prepared, so the wallet was not asked. */
+  /** There was no valid quote or no usable signature, so nothing was sent. */
   | "unprepared"
 
 export interface PurchaseServices<Result> {
@@ -141,8 +141,12 @@ export function purchaseFlow<Result>({
     buying = false
     if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
-    // The reads succeed, so without the hold the next one would take the message away at once.
-    if (outcome === "unprepared") return answer(read, { held: true })
+    if (outcome === "unprepared") {
+      // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
+      // keeps the message until the buyer checks: the next read would take it away at once.
+      const next = await readConditions()
+      return answer(next, { held: canDraw(next) })
+    }
     purchaseFailures = 0
     set({ own: { stage: "sent", paid: price, signature, unread: outcome === "unknown" } })
     wake()

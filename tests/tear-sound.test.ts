@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test"
 
 import { tearEngine, type Voice } from "../scripts/design-review/tear-sound/engine"
+import { band, spectrum } from "../scripts/design-review/tear-sound/measure/analysis"
+import { render } from "../scripts/design-review/tear-sound/measure/render"
 import { envelope } from "../scripts/design-review/tear-sound/player"
+import { synthesized } from "../scripts/design-review/tear-sound/synthesized"
 
 const frame = 1000 / 60
 const isRip = ({ sample }: Voice) => sample === "rip"
@@ -113,4 +116,15 @@ test("no sound starts to fall before it is at its peak, which would cut the rise
       expect(fall).toBeGreaterThanOrEqual(full)
       expect(end).toBeGreaterThan(fall)
     }
+})
+
+test("a slow tear crackles instead of knocking: its low end stays 10 dB under the rest", () => {
+  const { material, steps } = synthesized(48_000)
+  for (const _ of steps);
+  for (const speed of [0.25, 0.35, 0.5]) {
+    const voices = sounds(pull(tearEngine(material.grains.length, 1), 0, 0.98, speed))
+    const power = spectrum(render(voices, material, 0.98 / speed + 0.1))
+    const level = (from: number, to: number) => 10 * Math.log10(band(power, 48_000, from, to))
+    expect(level(500, 900)).toBeLessThan(level(1500, 9000) - 10)
+  }
 })

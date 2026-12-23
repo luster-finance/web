@@ -7,7 +7,7 @@ import { join } from "node:path"
 
 import { chromium, type Browser, type CDPSession, type Page } from "@playwright/test"
 
-import { lastLoud } from "./analysis"
+import { db, lastLoud, peakOf } from "./analysis"
 import { wav } from "./render"
 
 const [base, folder, mode, chosen = "a,b,now", again] = process.argv.slice(2)
@@ -356,39 +356,60 @@ async function measureFrames(browser: Browser) {
       }
 }
 
-/** The sound switch and Skip in the middle of a tear. */
+/** The sound switch and Skip, pressed while a grain sounds and more are due. */
 async function measureStops(browser: Browser) {
-  for (const way of ["mute", "Skip"]) {
-    const { page, client, close } = await visit(browser, "mouse", "b", { capture: true })
-    void drag(page, client, "mouse", [{ to: 0.7, speed: 1, pause: 1500 }], 0)
-    await page.waitForTimeout(450)
-    const pressed = await page.evaluate(
-      (selector) => {
-        document.querySelector<HTMLElement>(`dialog.pack-opening ${selector}`)!.click()
-        return performance.now()
-      },
-      way === "mute" ? ".sound" : ".pack-skip",
-    )
-    await page.waitForTimeout(600)
-    const { tap, log } = await page.evaluate(() => ({
-      tap: globalThis.tap,
-      log: globalThis.tearSoundLog!,
-    }))
-    const { samples, first } = samplesOf(tap)
-    const last = lastLoud(samples)
-    const { offset } = clockBetween(tap, pressed - 300, pressed)
-    const at = ((first + last) / tap.sampleRate - offset) * 1000
-    keep({
-      check: "stopped by",
-      way,
-      msToSilence: Math.round(at - pressed),
-      pressed: Math.round(pressed),
-      lastAsked: Math.round(Number(log.filter(({ sample }) => sample !== undefined).at(-1)?.now)),
-    })
-    writeFileSync(join(folder, `check-${way}.wav`), wav(samples, tap.sampleRate))
-    await Bun.sleep(1300)
-    await close()
-  }
+  for (const sound of ["a", "b"] as const)
+    for (const way of ["mute", "Skip"]) {
+      const { page, client, close } = await visit(browser, "mouse", sound, { capture: true })
+      const pressing = page.evaluate(
+        (selector) =>
+          new Promise<{ pressed: number; due: number }>((resolve) => {
+            const look = () => {
+              const offset = Math.max(
+                ...tap.clocks.slice(-30).map(({ now, time }) => time - now / 1000),
+              )
+              const time = performance.now() / 1000 + offset
+              const voices = (tearSoundLog as { at?: number; length: number }[]).flatMap(
+                ({ at, length }) => (at === undefined ? [] : [{ at, end: at + length / 1000 }]),
+              )
+              const isSounding = voices.some(
+                ({ at, end }) => at + 0.002 < time && time < end - 0.004,
+              )
+              const due = Math.max(0, ...voices.map(({ end }) => end)) - time
+              if (!isSounding || due < 0.02) return void setTimeout(look)
+              const pressed = performance.now()
+              document.querySelector<HTMLElement>(`dialog.pack-opening ${selector}`)!.click()
+              resolve({ pressed, due: due * 1000 })
+            }
+            look()
+          }),
+        way === "mute" ? ".sound" : ".pack-skip",
+      )
+      void drag(page, client, "mouse", [{ to: 0.7, speed: 1.5, pause: 1500 }], 0)
+      const { pressed, due } = await pressing
+      await page.waitForTimeout(600)
+      const tap = await page.evaluate(() => globalThis.tap)
+      const { samples, first } = samplesOf(tap)
+      const { offset } = clockBetween(tap, pressed - 300, pressed)
+      const press = Math.round((pressed / 1000 + offset) * tap.sampleRate) - first
+      const ms = tap.sampleRate / 1000
+      const levels = Array.from({ length: 30 }, (_, i) =>
+        Math.round(db(peakOf(samples.subarray(press + (i - 5) * ms, press + (i - 4) * ms)))),
+      )
+      keep({
+        check: "stopped by",
+        sound,
+        way,
+        /** How long the grains already asked for would have sounded. */
+        due: Math.round(due),
+        msToSilence: Math.round((lastLoud(samples.slice(0, press + 300 * ms)) - press) / ms),
+        /** Peak (dBFS) of each millisecond, from 5 ms before the press. */
+        levels: levels.join(" "),
+      })
+      writeFileSync(join(folder, `check-${sound}-${way}.wav`), wav(samples, tap.sampleRate))
+      await Bun.sleep(1300)
+      await close()
+    }
 }
 
 /** The behaviour that needs no recording. */

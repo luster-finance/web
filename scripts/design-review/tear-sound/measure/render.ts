@@ -1,16 +1,16 @@
 // Renders voices without a browser, the way player.ts asks Web Audio to.
 import type { Voice } from "../engine"
 import { biquad, gainOf, type Material } from "../material"
-import { lowpassQ } from "../player"
+import { flatQ } from "../player"
 
 export function addVoice(out: Float32Array, voice: Voice, material: Material) {
   const { sampleRate } = material
   const samples = voice.sample === "rip" ? material.rip : material.grains[voice.sample].samples
   const gain = gainOf(voice, material)
-  const filter =
-    voice.cutoff === null
-      ? (x: number) => x
-      : biquad("lowpass", voice.cutoff, 10 ** (lowpassQ / 20), sampleRate)
+  const q = 10 ** (flatQ / 20)
+  const low = voice.cutoff && biquad("lowpass", voice.cutoff, q, sampleRate)
+  const high = biquad("highpass", voice.floor, q, sampleRate)
+  const filter = (x: number) => (low ? high(low(x)) : x)
   const start = (voice.at / 1000) * sampleRate
   const length = (voice.length / 1000) * sampleRate
   const attack = (voice.attack / 1000) * sampleRate

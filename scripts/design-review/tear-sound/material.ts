@@ -52,18 +52,19 @@ export function biquad(
 }
 
 /**
- * The low-pass of a tear takes more off some grains than off others. This measures each grain the way it will sound at
+ * The filters of a tear take more off some grains than off others. This measures each grain the way it will sound at
  * the three speeds the engine knows, so that the engine's peak is what comes out.
  */
 export function levelGrain(samples: Float32Array<ArrayBuffer>, sampleRate: number): Grain {
-  const gains = feels.map(([, { cutoff, length, attack }]) => {
-    const heard = biquad("lowpass", cutoff, 0.71, sampleRate)
+  const gains = feels.map(([, { floor, cutoff, length, attack }]) => {
+    const low = biquad("lowpass", cutoff, 0.71, sampleRate)
+    const high = biquad("highpass", floor, 0.71, sampleRate)
     const rise = (attack / 1000) * sampleRate
     const end = (length / 1000) * sampleRate
     let peak = 0
     for (let i = 0; i < end; i++) {
       const envelope = Math.min(1, i / rise, (end - i) / (end - rise))
-      peak = Math.max(peak, Math.abs(heard(samples[i])) * envelope)
+      peak = Math.max(peak, Math.abs(high(low(samples[i]))) * envelope)
     }
     return 1 / Math.max(peak, 1e-3)
   })

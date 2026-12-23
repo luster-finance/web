@@ -14,7 +14,8 @@ export type Voice = {
   rate: number
   /** Peak it should reach, 1 = full scale. */
   peak: number
-  /** Low-pass cutoff (Hz). `null` plays the sample as it is. */
+  /** Lets through what lies between `floor` and `cutoff` (Hz). A `cutoff` of `null` plays the sample as it is. */
+  floor: number
   cutoff: number | null
 }
 
@@ -46,6 +47,8 @@ export const rip = { length: 200, release: 60, peak: decibels(-9) }
 type Feel = {
   /** Peak of one grain (dBFS). */
   level: number
+  /** Hz. A slow tear is dull, so its low end would come forward as a knock. The floor takes that away. */
+  floor: number
   cutoff: number
   /** Milliseconds. `gap` is the time between two grains of one pop. */
   length: number
@@ -55,9 +58,9 @@ type Feel = {
 }
 /** How a tear sounds at three speeds (pack widths per second). Speeds in between are blended. */
 export const feels: readonly (readonly [speed: number, feel: Feel])[] = [
-  [0.25, { level: -26, cutoff: 2100, length: 14, attack: 1, gapMin: 5, gapMax: 9 }],
-  [1, { level: -20, cutoff: 4700, length: 9, attack: 0.6, gapMin: 3.2, gapMax: 6 }],
-  [3, { level: -15, cutoff: 12_000, length: 5.5, attack: 0.3, gapMin: 2, gapMax: 4 }],
+  [0.25, { level: -26, floor: 1500, cutoff: 1800, length: 14, attack: 1, gapMin: 5, gapMax: 9 }],
+  [1, { level: -20, floor: 100, cutoff: 4700, length: 9, attack: 0.6, gapMin: 3.2, gapMax: 6 }],
+  [3, { level: -15, floor: 100, cutoff: 12_000, length: 5.5, attack: 0.3, gapMin: 2, gapMax: 4 }],
 ]
 
 export function decibels(level: number) {
@@ -86,6 +89,8 @@ export function feelAt(speed: number): Feel {
   const blend = (key: keyof Feel) => a[key] + (b[key] - a[key]) * t
   return {
     level: blend("level"),
+    // Stays up until close to the next speed: half way, the sound is still too dull to do without it.
+    floor: a.floor * (b.floor / a.floor) ** (t ** 3),
     cutoff: a.cutoff * (b.cutoff / a.cutoff) ** t,
     length: blend("length"),
     attack: blend("attack"),
@@ -131,6 +136,7 @@ export function tearEngine(grainCount: number, seed: number): TearEngine {
         release: length - feel.attack,
         rate: 0.85 * (1.18 / 0.85) ** random(),
         peak: decibels(feel.level + between(-3, 3)),
+        floor: feel.floor,
         cutoff: feel.cutoff,
       })
       offset += between(feel.gapMin, feel.gapMax)
@@ -189,6 +195,7 @@ export function tearEngine(grainCount: number, seed: number): TearEngine {
           release: rip.release,
           rate: 1,
           peak: rip.peak,
+          floor: 0,
           cutoff: null,
         })
       }

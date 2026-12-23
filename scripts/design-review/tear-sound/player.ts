@@ -33,6 +33,13 @@ export function tearPlayer(
     result.copyToChannel(samples, 0)
     return result
   }
+  const filter = (type: "lowpass" | "highpass", frequency: number) => {
+    const result = context.createBiquadFilter()
+    result.type = type
+    result.frequency.value = frequency
+    result.Q.value = flatQ
+    return result
+  }
   const grains = material.grains.map(({ samples }) => buffer(samples))
   const rip = buffer(material.rip)
   let output = context.createGain()
@@ -66,11 +73,8 @@ export function tearPlayer(
         gain.gain.linearRampToValueAtTime(0, end)
         if (voice.cutoff === null) source.connect(gain)
         else {
-          const filter = context.createBiquadFilter()
-          filter.type = "lowpass"
-          filter.frequency.value = voice.cutoff
-          filter.Q.value = lowpassQ
-          source.connect(filter).connect(gain)
+          const low = filter("lowpass", voice.cutoff)
+          source.connect(low).connect(filter("highpass", voice.floor)).connect(gain)
         }
         gain.connect(output)
         source.start(at)
@@ -92,5 +96,5 @@ export function tearPlayer(
   }
 }
 
-/** Web Audio reads the Q of a low-pass in decibels. This is 0.71: no peak at the cutoff. */
-export const lowpassQ = -3
+/** Web Audio reads the Q of a low-pass and a high-pass in decibels. This is 0.71: no peak at the cutoff. */
+export const flatQ = -3

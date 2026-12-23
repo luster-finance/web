@@ -78,6 +78,8 @@ async function film(browser: Browser, engine: string, size: Size, answer: Answer
     if (rate !== 1) {
       document.addEventListener("transitionrun", slow)
       window.addEventListener("click", slow)
+      // A sheet that opens once the balance has come is slow from its first moment too.
+      new MutationObserver(slow).observe(document, { subtree: true, attributeFilter: ["open"] })
     }
     document.addEventListener("click", () => {
       const start = (state.pressed = performance.now())

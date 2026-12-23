@@ -91,6 +91,12 @@ jobs:
           name: raw-${{ matrix.engine }}
           path: raw
           retention-days: 1
+      # The new tests must fail on the release, which has no fix.
+      - name: The quick test on the release
+        env:
+          DESIGN_REVIEW_URL: http://127.0.0.1:5181
+          BASE_URL: http://127.0.0.1:5181
+        run: bunx playwright test sheet-focus.spec.ts --grep "balance check" --repeat-each 3 --project="*-${{ matrix.engine }}" --output release-results --reporter=list || true
       - name: Judge the frames and join the videos
         run: |
           bun sheet165.ts headers raw

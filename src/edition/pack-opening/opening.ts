@@ -318,10 +318,8 @@ export function playOpening(
     flapInner.style.transform = translate(width - hinge, 0)
     const fly = 1 - (1 - flight) ** 2
     const flip = Math.cos(flight * Math.PI * 1.7)
-    flap.style.transform = `${translate(hinge + fly * width * 0.28, tearY - fly * width * 0.9)} rotate(${(reduced ? 0 : flapAngle + flight * 150).toFixed(2)}deg) scaleY(${Math.max(0.05, Math.abs(flip)).toFixed(3)})`
-    flap.style.opacity = String(
-      peeled ? (reduced ? 0.3 : 1) * (1 - clamp((flight - 0.55) / 0.45)) : 0,
-    )
+    flap.style.transform = `${translate(hinge + fly * width * 0.28, tearY - fly * width * 0.9)} rotate(${(flapAngle + flight * 150).toFixed(2)}deg) scaleY(${Math.max(0.05, Math.abs(flip)).toFixed(3)})`
+    flap.style.opacity = String(peeled && !reduced ? 1 - clamp((flight - 0.55) / 0.45) : 0)
     front.style.opacity = flip >= 0 ? "1" : "0"
     back.style.opacity = flip < 0 ? "1" : "0"
     const light = reduced ? 0 : progress
@@ -506,7 +504,7 @@ export function playOpening(
     await tween(
       320,
       (t) => {
-        progress = t === 1 ? 0 : from * Math.exp(-14 * t) * (1 + 14 * t)
+        progress = t === 1 || reduceMotion() ? 0 : from * Math.exp(-14 * t) * (1 + 14 * t)
         flapAngle *= 1 - t
         paintTear()
       },
@@ -541,22 +539,24 @@ export function playOpening(
     const stage = restart()
     setPhase("tear")
     const from = progress
-    await tween(
-      auto ? 700 : Math.max(90, (1 - from) * 240),
-      (t) => {
-        const p = auto ? autoTear(t) : outCubic(t)
-        flapAngle = 24 - 12 * progress
-        tear(from + (1 - from) * p)
-      },
-      stage,
-    )
+    // With reduced motion the pack fades where it is, cut as far as the finger went.
+    if (!reduceMotion())
+      await tween(
+        auto ? 700 : Math.max(90, (1 - from) * 240),
+        (t) => {
+          if (reduceMotion()) return
+          const p = auto ? autoTear(t) : outCubic(t)
+          flapAngle = 24 - 12 * progress
+          tear(from + (1 - from) * p)
+        },
+        stage,
+      )
     if (stage.aborted) return
 
     torn = true
     setPhase("open")
     if (outcome === "confirmed") vibration(14)
-    if (reduceMotion()) await animate(flap, opacity(0.3, 0), { duration: 220 }, stage)
-    else {
+    if (!reduceMotion()) {
       void animate(
         flash,
         [{ opacity: 0 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }],

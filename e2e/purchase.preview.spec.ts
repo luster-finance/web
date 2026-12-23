@@ -424,6 +424,14 @@ for (const [balance, opens] of [
     await expect(sheet).toContainText("0.0035 SOL to draw")
     await expect(sheet).not.toContainText("Ready to draw")
     await expect(button).toHaveText("Draw now")
+    for (const width of [360, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      const line = await sheet.locator(".deposit-balance").evaluate((p) => ({
+        height: p.getBoundingClientRect().height,
+        fits: p.firstElementChild!.getBoundingClientRect().width <= p.clientWidth,
+      }))
+      expect(line, `the balance at ${width}px`).toEqual({ height: 52, fits: true })
+    }
     await page.keyboard.press("Escape")
     await expect(button).toBeFocused()
   })

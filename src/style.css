@@ -716,8 +716,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
-.deposit-balance {font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1;overflow-wrap:anywhere}
-.deposit-balance b {font-weight:inherit}
+.deposit-balance {container-type:inline-size;font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1}
+/* A balance with nine decimals keeps one line on a phone. */
+.deposit-balance b {font-weight:inherit;font-size:min(40px,calc(100cqi/(.6*var(--characters))));line-height:0;white-space:nowrap}
 dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){

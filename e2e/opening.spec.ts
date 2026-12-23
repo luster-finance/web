@@ -614,6 +614,77 @@ test.describe("submitted pack opening", () => {
     })
   }
 
+  for (const reducedMotion of ["reduce", "no-preference"] as const)
+    for (const action of ["Open", "Skip"] as const)
+      test(`${action} with ${reducedMotion} ${reducedMotion === "reduce" ? "fades the pack where it is" : "keeps its motion"}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion })
+        await visit(page, "pack-rare")
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        // Every frame until the pack is gone: where its visible pieces are, and how strong the pack is.
+        await page.evaluate(() => {
+          const pack = document.querySelector("dialog.pack-opening .scene")!
+          const strength = (element: Element) => {
+            let value = 1
+            for (let e: Element | null = element; e?.closest(".pack-opening"); e = e.parentElement)
+              value *= Number(getComputedStyle(e).opacity)
+            return value
+          }
+          const seen = { lefts: {} as Record<string, number[]>, strengths: [] as number[] }
+          Object.assign(window, { seen })
+          const look = () => {
+            if (!pack.isConnected) return
+            for (const piece of [".body", ".rest", ".flap"]) {
+              const element = pack.querySelector(piece)!
+              if (strength(element) > 0.01)
+                (seen.lefts[piece] ??= []).push(element.getBoundingClientRect().left)
+            }
+            seen.strengths.push(strength(pack.querySelector(".body")!))
+            requestAnimationFrame(look)
+          }
+          look()
+        })
+        await modal(page).getByRole("button", { name: action, exact: true }).click()
+        await expect(result(page)).toBeVisible()
+        const { lefts, strengths } = await page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                seen: { lefts: Record<string, number[]>; strengths: number[] }
+              }
+            ).seen,
+        )
+        const travel = (piece: string) =>
+          lefts[piece] ? Math.max(...lefts[piece]) - Math.min(...lefts[piece]) : null
+        if (reducedMotion === "reduce") {
+          expect(travel(".body")).toBeLessThan(0.5)
+          expect(travel(".rest")).toBeLessThan(0.5)
+          expect(travel(".flap"), "the torn strip never shows").toBeNull()
+          expect(strengths.some((value) => value > 0.05 && value < 0.95)).toBe(true)
+        } else if (action === "Open") expect(travel(".flap")).toBeGreaterThan(100)
+      })
+
+  test("with reduced motion the cut follows the finger, and leaves with it", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(isMobile && browserName !== "chromium", "Uses Chromium's native touch driver")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await visit(page, "pack-rare")
+    const pack = opening(page)
+    await expect(pack).toHaveAttribute("data-phase", "idle")
+    const cut = () =>
+      pack.locator(".rest").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).e)
+    await swipe(page, 0.4, isMobile, async () => {
+      expect(await cut()).toBeGreaterThan(50)
+      await expect(pack.locator(".flap")).toHaveCSS("opacity", "0")
+    })
+    await expect(pack).toHaveAttribute("data-phase", "idle")
+    expect(await cut()).toBe(0)
+  })
+
   test("changing reduced motion during an opening keeps one draw and skips sound", async ({
     page,
   }) => {
@@ -634,7 +705,7 @@ test.describe("submitted pack opening", () => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const id = await visit(page, "pack-grail")
     await page.keyboard.press("Enter")
-    await expect(opening(page)).toHaveAttribute("data-phase", "tear")
+    await expect(opening(page)).toHaveAttribute("data-phase", "core")
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.waitForTimeout(250)
     await page.emulateMedia({ reducedMotion: "reduce" })

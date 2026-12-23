@@ -81,7 +81,13 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
   let unsubscribe: (() => void) | undefined
   const closeOnRoute = () => sheet.dispose()
   let initial = walletBalance()
-  const amount = h("b", {}, solAmount(walletBalance()))
+  const amount = h("b")
+  const showAmount = (lamports: number | null) => {
+    const text = solAmount(lamports)
+    amount.style.setProperty("--characters", String(text.length))
+    setText(amount, text)
+  }
+  showAmount(walletBalance())
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
   let needed: number | undefined
   const required = h(
@@ -133,7 +139,7 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
     try {
       const value = await readBalance(address)
       if (value === null || !sheet.dialog.open) return
-      setText(amount, solAmount(value))
+      showAmount(value)
       initial ??= value
       setText(
         status,

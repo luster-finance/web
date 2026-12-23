@@ -406,6 +406,8 @@ test("clears visible Add SOL and Account copy feedback when the wallet changes",
 
 test("Draw now leads to the existing Add SOL sheet for an empty wallet", async ({ page }) => {
   await profile(page, "en", "empty")
+  // The placeholder of the balance has the same text, and is there before the page answers a press.
+  await expect(wallet(page).locator(".wallet-balance .sk")).toHaveCount(0)
   await expect(wallet(page)).toContainText("0.0000 SOL")
   await wallet(page).getByRole("link", { name: "Draw now", exact: true }).click()
   await expect(page).toHaveURL(new URL("/?lang=en", review).href)

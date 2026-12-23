@@ -50,16 +50,29 @@ anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inven
 
 ### 抽選の見積もり
 
-`GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable` を返す。停止の理由と、使えない原因は Workers Logs の `draw-stopped` と `draw-unavailable` で確かめる。
+`GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
 
 代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
 
-| 設定                | 種類            | 内容                                                                                                                                                                 |
-| ------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SETTLER`           | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)。Worker を配信するまで `wrangler.jsonc` に書かない |
-| `QUOTE_BUYERS`      | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない                                            |
-| `QUOTE_SIGNING_KEY` | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                                                                         |
-| `V3_RPC_URLS`       | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                                                                     |
+| 設定                                                             | 種類            | 内容                                                                                                                      |
+| ---------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `SETTLER`                                                        | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)         |
+| `QUOTE_BUYERS`                                                   | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない |
+| `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                              |
+| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                          |
+| `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                       |
+
+`SETTLER` は精算 Worker を配信するまで `wrangler.jsonc` に書かない。存在しない Worker への binding があると配信できない。回数の上限は、全員に開く前に次の形で足す。`namespace_id` は Cloudflare のアカウント内で重ならない整数にする。
+
+```jsonc
+"ratelimits": [
+  { "name": "QUOTE_IP_LIMITER", "namespace_id": "12701", "simple": { "limit": 10, "period": 60 } },
+  { "name": "QUOTE_BUYER_LIMITER", "namespace_id": "12702", "simple": { "limit": 10, "period": 60 } },
+  { "name": "QUOTE_TOTAL_LIMITER", "namespace_id": "12703", "simple": { "limit": 30, "period": 60 } },
+],
+```
+
+IP アドレス、買い手、全体の順に数え、先に断った分は後の数に入れない。IPv6 は /64 を1つと数える。数は Cloudflare の拠点ごとに分かれ、遅れて反映されるので、`QUOTE_TOTAL_LIMITER` も拠点ごとのおおよその上限になる（[Cloudflare の説明](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy)）。厳密な全体の上限にはならないので、それは精算Workerの側で設ける。
 
 ### 抽選の SDK
 

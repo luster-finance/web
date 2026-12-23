@@ -15,7 +15,8 @@ export type DrawQuoteReply =
       signature: string
       signer: string
     }
-  | { state: "stopped" | "unavailable" }
+  /** "limited": too many requests from this buyer or network in the last minute. */
+  | { state: "stopped" | "unavailable" | "limited" }
 
 /** The Worker signs for 90 seconds. A longer quote is not one it issued. */
 const LONGEST_SECONDS = 120

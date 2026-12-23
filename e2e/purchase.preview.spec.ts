@@ -161,9 +161,12 @@ for (const lang of languages)
         }
         const outside = await page.locator("#m-price").evaluate((price) => {
           const cell = price.parentElement!.getBoundingClientRect()
-          return price.querySelector("b")!.getBoundingClientRect().right - cell.right
+          const number = price.querySelector("b")!.getBoundingClientRect()
+          const beside = document.getElementById("m-ev")!.getBoundingClientRect()
+          return { right: number.right - cell.right, bottom: number.bottom - beside.bottom }
         })
-        expect.soft(outside, `price ${at}`).toBeLessThanOrEqual(0)
+        expect.soft(outside.right, `price ${at}`).toBeLessThanOrEqual(0)
+        expect.soft(Math.abs(outside.bottom), `the numbers' line ${at}`).toBeLessThan(0.5)
       }
     })
   })
@@ -457,6 +460,25 @@ test.describe("the block check in the proof", () => {
       ).toBeFocused()
     }
   })
+
+  for (const lang of languages)
+    test(`nothing below a late answer moves on any screen (${lang})`, async ({ browser }) => {
+      await onEveryScreen(browser, async (page, { width }) => {
+        await open(page, { check: "checking", lang })
+        const sheet = resultSheet(page)
+        await sheet
+          .locator("details.proof")
+          .evaluate((proof: HTMLDetailsElement) => (proof.open = true))
+        const heights = () =>
+          sheet
+            .locator(".draw-checks li")
+            .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))
+        const waiting = await heights()
+        await send(page, { check: "matched" })
+        await expect(sheet.locator(".draw-checks .sk")).toHaveCount(0)
+        expect(await heights(), `${width}px`).toEqual(waiting)
+      })
+    })
 
   for (const lang of languages)
     test(`fits a 360 px phone, with every sentence in line (${lang})`, async ({ browser }) => {

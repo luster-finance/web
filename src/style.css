@@ -815,6 +815,9 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .machine .status {display:block;height:40px;text-wrap:balance}
 /* A long price shrinks to its column on one line. Geist Mono is 0.6em wide per character. */
 .gacha-stats div:has(.sol-price) {container-type:inline-size}
+/* The number sits on the line of the two beside it, and the unit stays where it was. */
+.sol-price {padding-top:2px}
+.sol-price small {margin-top:-2px}
 .sol-price b {font-weight:inherit;color:var(--on-surface);font-size:min(20px,calc(100cqi/(.6*var(--characters))));line-height:23px}
 .network-cost {display:flex;justify-content:space-between;gap:8px;height:20px;margin:0 0 4px;font-size:13px;line-height:20px;white-space:nowrap}
 .network-cost dt {color:var(--secondary)}

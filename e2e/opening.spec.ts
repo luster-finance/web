@@ -273,31 +273,32 @@ test.describe("submitted pack opening", () => {
     const audio = await watchAudio(page)
     await visit(page, "pack-common")
     await recordingReady(page, audio)
+    const now = Date.now()
+    await page.clock.install({ time: now })
+    await page.clock.pauseAt(now + 60_000)
     const pack = opening(page)
-    const scene = (await pack.locator(".scene").boundingBox())!
+    const sceneLocator = pack.locator(".scene")
+    const scene = (await sceneLocator.boundingBox())!
+    const width = await sceneLocator.evaluate((element) => (element as HTMLElement).offsetWidth)
     const x = scene.x + 8
     const y = scene.y + scene.height * 0.1
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(x + scene.width * 0.6, y, { steps: 12 })
+    await page.mouse.move(x + width * 0.45, y, { steps: 12 })
+    await page.clock.runFor(32)
     await expect.poll(async () => (await audio.read()).sources.length).toBeGreaterThan(0)
     await page.mouse.up()
     await expect(pack).toHaveAttribute("data-phase", "returning")
-    // The return has passed the previous midpoint but the seal has not finished closing.
-    await page.waitForTimeout(75)
+    await page.clock.runFor(96)
     const before = (await audio.read()).sources.length
     await page.mouse.move(x, y)
     await expect(pack).toHaveAttribute("data-phase", "returning")
     await page.mouse.down()
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-        }),
-    )
+    await page.clock.runFor(32)
     expect((await audio.read()).sources).toHaveLength(before)
 
-    await page.mouse.move(x + scene.width * 0.2, y, { steps: 8 })
+    await page.mouse.move(x + width * 0.2, y, { steps: 8 })
+    await page.clock.runFor(32)
     await expect
       .poll(async () => (await audio.read()).sources.length, { timeout: 1500 })
       .toBeGreaterThan(before)

@@ -245,6 +245,30 @@ test("a hidden tab stops asking whether the buyer can draw until it is back", as
 
 test("a declined signature and a refusal both leave the draw to the buyer", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
+  await page.addInitScript(() => {
+    const BrowserAudio = window.AudioContext
+    const contexts: AudioContext[] = []
+    let suspends = 0
+    window.AudioContext = class extends BrowserAudio {
+      constructor() {
+        super()
+        contexts.push(this)
+      }
+      override suspend() {
+        suspends++
+        return super.suspend()
+      }
+    }
+    Object.assign(window, {
+      testDrawAudio: () => ({ states: contexts.map((context) => context.state), suspends }),
+    })
+  })
+  const audio = () =>
+    page.evaluate(() =>
+      (
+        window as typeof window & { testDrawAudio: () => { states: string[]; suspends: number } }
+      ).testDrawAudio(),
+    )
   await connect(page)
   control.decline = true
   await button(page).click()
@@ -252,11 +276,13 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await expect(button(page)).toHaveText("Draw now")
   await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
+  await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 1 })
   control.decline = false
   chain.network.send = 7005
   await button(page).click()
   await expect(toast(page)).toContainText("You can draw now")
   await expect(toast(page)).toHaveCount(1)
+  await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 2 })
   await page.waitForTimeout(1_000)
   expect(signed).toHaveLength(1)
 })
@@ -326,6 +352,37 @@ test("one lamport decides between buying and adding SOL", async ({ page }) => {
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
   expect(signed).toHaveLength(1)
+})
+
+test("one Draw now press during Add SOL exit works after Draw again", async ({ page }) => {
+  const { chain, signed, control } = await serve(page)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await connect(page)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  await chain.settle()
+  await page.getByRole("button", { name: "Skip", exact: true }).click()
+
+  control.balance = 0
+  await page.getByRole("button", { name: "Draw again", exact: true }).click()
+  const deposit = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(deposit).toHaveCSS("opacity", "1")
+  const target = (await button(page).boundingBox())!
+  expect(signed).toHaveLength(1)
+
+  control.balance = 1_000_000_000
+  await expect(deposit).toContainText("arrived")
+  // Give a trusted press a full exit transition to reach the backdrop under test.
+  await page.addStyleTag({
+    content: "dialog.sheet[data-closing] { transition-duration: 1s !important }",
+  })
+  await page.keyboard.press("Escape")
+  await expect(deposit).toHaveAttribute("data-closing", "")
+  await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
+  await expect(deposit).toHaveCount(0)
+  await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 5_000 })
+  expect(signed).toHaveLength(2)
+  expect(chain.calls.sent).toBe(2)
 })
 
 test("an unreadable result keeps its transaction and asks for no second signature", async ({

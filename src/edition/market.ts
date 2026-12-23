@@ -364,7 +364,8 @@ export default function market(signal: AbortSignal) {
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
         reveal?.close()
-        draw(event)
+        if (event.isTrusted) drawAudio.activate()
+        draw()
       }
       beginOpening(
         result.ticket,

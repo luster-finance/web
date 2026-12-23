@@ -1,0 +1,103 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+
+import { packSpeaker } from "../src/edition/pack-opening/audio-context"
+
+class ControlledAudio {
+  state: AudioContextState = "suspended"
+  resumes = 0
+  resumeWhen?: Promise<void>
+  suspension?: ReturnType<typeof Promise.withResolvers<void>>
+
+  async resume() {
+    this.resumes++
+    if (this.resumeWhen) await this.resumeWhen
+    this.state = "running"
+  }
+
+  async suspend() {
+    this.suspension = Promise.withResolvers<void>()
+    await this.suspension.promise
+    this.state = "suspended"
+    this.suspension = undefined
+  }
+
+  async finishSuspending() {
+    this.suspension?.resolve()
+    await Promise.resolve()
+  }
+}
+
+const bindings = {
+  AudioContext: ControlledAudio,
+  matchMedia: () => ({ matches: false }),
+}
+const originals = new Map(
+  Object.keys(bindings).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]),
+)
+
+beforeAll(() => Object.assign(globalThis, bindings))
+afterAll(() => {
+  for (const [name, descriptor] of originals) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+    else Reflect.deleteProperty(globalThis, name)
+  }
+})
+
+test("restarting during suspension requests resume synchronously and wins", async () => {
+  const speaker = packSpeaker()
+  speaker.activate(true)
+  const context = speaker.context as unknown as ControlledAudio
+  speaker.rest()
+  const before = context.resumes
+  try {
+    expect(context.state).toBe("running")
+    speaker.activate(true)
+    expect(context.resumes).toBeGreaterThan(before)
+    await context.finishSuspending()
+    expect(context.state).toBe("running")
+  } finally {
+    await context.finishSuspending()
+    speaker.rest()
+    await context.finishSuspending()
+  }
+})
+
+test("a previous pack's fade cannot suspend the next pack", async () => {
+  const previous = packSpeaker()
+  const next = packSpeaker()
+  const fade = Promise.withResolvers<void>()
+  previous.activate(true)
+  previous.rest(fade.promise)
+  next.activate(true)
+  const context = next.context as unknown as ControlledAudio
+  try {
+    fade.resolve()
+    await fade.promise
+    expect(context.suspension).toBeUndefined()
+    expect(context.state).toBe("running")
+  } finally {
+    next.rest()
+    await context.finishSuspending()
+  }
+})
+
+test("stopping before a late resume finishes leaves the context suspended", async () => {
+  const old = packSpeaker()
+  old.activate(true)
+  const context = old.context as unknown as ControlledAudio
+  old.rest()
+  await context.finishSuspending()
+
+  const permission = Promise.withResolvers<void>()
+  context.resumeWhen = permission.promise
+  const speaker = packSpeaker()
+  speaker.activate(true)
+  speaker.rest()
+  await context.finishSuspending()
+  permission.resolve()
+  await permission.promise
+  await Promise.resolve()
+  context.resumeWhen = undefined
+  await context.finishSuspending()
+  expect(context.state).toBe("suspended")
+})

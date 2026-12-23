@@ -91,12 +91,12 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       const previous = lastTime ?? time
       lastTime = time
       furthest = Math.max(furthest, progress)
-      if (!playback || !allowed() || speaker.context?.state !== "running") {
-        needsAnchor = true
-        return
-      }
-      const { player, engine } = playback
       try {
+        if (!playback || !allowed() || speaker.context?.state !== "running") {
+          needsAnchor = true
+          return
+        }
+        const { player, engine } = playback
         if (needsAnchor) {
           // Skip movement that happened while the player was unavailable.
           engine.reseal()
@@ -104,7 +104,9 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
           needsAnchor = false
         }
         player.play(engine.move(progress, time))
-      } catch {}
+      } catch {
+        needsAnchor = true
+      }
     },
     reseal(progress = 0) {
       furthest = progress
@@ -112,12 +114,10 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       needsAnchor = true
     },
     reveal(tier: TierId) {
-      const context = speaker.context
-      if (allowed() && context?.state === "running") {
-        try {
-          fadeBell = revealBell(context, tier)
-        } catch {}
-      }
+      try {
+        const context = speaker.context
+        if (allowed() && context?.state === "running") fadeBell = revealBell(context, tier)
+      } catch {}
     },
   }
 }

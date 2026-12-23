@@ -1,6 +1,7 @@
 const soundKey = "luster-pack-audio"
 let context: AudioContext | undefined
 let owner: symbol | undefined
+let suspending: Promise<void> | undefined
 
 export function packSoundEnabled() {
   try {
@@ -18,7 +19,29 @@ export function savePackSound(enabled: boolean) {
 
 function suspend(audio: AudioContext) {
   try {
-    void audio.suspend().catch(() => {})
+    const request = audio.suspend()
+    suspending = request
+    const settled = () => {
+      if (suspending !== request) return
+      suspending = undefined
+      if (owner) resume(audio)
+    }
+    void request.then(settled, settled)
+  } catch {}
+}
+
+function resume(audio: AudioContext) {
+  try {
+    // A pending suspend can leave state as running until the audio thread has stopped.
+    if (!suspending && audio.state === "running") return
+    void audio.resume().then(
+      () => {
+        try {
+          if (!owner && !suspending && audio.state === "running") suspend(audio)
+        } catch {}
+      },
+      () => {},
+    )
   } catch {}
 }
 
@@ -43,14 +66,7 @@ export function packSpeaker() {
         }
         owner = id
         turn++
-        const audio = context
-        if (audio.state !== "running")
-          void audio.resume().then(
-            () => {
-              if (!owner && audio.state === "running") suspend(audio)
-            },
-            () => {},
-          )
+        resume(context)
       } catch {}
     },
     rest(fade?: Promise<unknown>) {

@@ -6,12 +6,12 @@ const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const resultDialog = (page: Page) => page.getByRole("dialog").filter({ has: result(page) })
 
-const rareArt = /\/(?:images\/coins\/laureate-320|inventory\/v3\/images\/laureate)\.webp(?:\?.*)?$/
+const rareArt = /\/(?:images\/coins\/laureate-320|inventory\/images\/laureate)\.webp(?:\?.*)?$/
 const winners = {
-  grail: { serial: 55, image: "nymph" },
-  rare: { serial: 15, image: "laureate" },
-  scarce: { serial: 10, image: "owl" },
-  common: { serial: 35, image: "pillars" },
+  grail: { image: "nymph" },
+  rare: { image: "laureate" },
+  scarce: { image: "owl" },
+  common: { image: "pillars" },
 } as const
 type Winner = keyof typeof winners
 
@@ -30,7 +30,7 @@ async function pauseClockBeforeNavigation(page: Page) {
 }
 
 async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
-  const { serial, image } = winners[tier]
+  const { image } = winners[tier]
   const card = result(page)
   await expect(resultDialog(page).getByRole("heading")).toBeFocused()
   await expect(card).toHaveAttribute("data-tier", tier)
@@ -38,7 +38,7 @@ async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
     await expect(card.getByRole("img")).toHaveAttribute("src", new RegExp(`/${image}\\.webp$`))
   else await expect(card.getByRole("img")).toHaveCount(0)
   await card.getByText("Proof", { exact: true }).click()
-  await expect(card).toContainText(`Selection replayed from ORAO: #${String(serial)}`)
+  await expect(card).toContainText("Draw calculation verified with Luster’s proof")
   await expect(card.getByText("Receipt", { exact: true }).locator("+ dd a")).toHaveAttribute(
     "href",
     new RegExp(`/${id}(?:\\?|$)`),
@@ -298,27 +298,6 @@ test.describe("submitted pack opening", () => {
     await expect(page.getByRole("menu", { name: "Account" })).toContainText("cGf")
   })
 
-  for (const method of ["skip", "escape"] as const) {
-    test(`${method} before the outcome keeps white waiting and the same id`, async ({ page }) => {
-      await pauseClockBeforeNavigation(page)
-      const id = await visit(page, "pack-slow")
-      if (method === "skip") await modal(page).getByRole("button", { name: "Skip" }).click()
-      else {
-        await page.keyboard.down("Escape")
-        await page.keyboard.down("Escape")
-        await page.keyboard.up("Escape")
-      }
-      await page.clock.runFor(350)
-      await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
-      await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
-      await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
-      await expect(opening(page)).toHaveAttribute("data-opening-id", id)
-      // The fixture confirms at 4500 ms.
-      await page.clock.runFor(4500 - 350)
-      await proof(page, id, "grail")
-    })
-  }
-
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
     await visit(page)
     await expect(modal(page)).toBeFocused()
@@ -388,7 +367,7 @@ test.describe("submitted pack opening", () => {
       ),
     ).toBeGreaterThan(0)
     await draw.click()
-    await page.getByRole("button", { name: "Approve", exact: true }).click()
+    await page.getByRole("button", { name: "Approve once", exact: true }).click()
     await expect(opening(page)).toBeVisible()
     const id = (await opening(page).getAttribute("data-opening-id"))!
     const during = await background()
@@ -551,12 +530,11 @@ test.describe("submitted pack opening", () => {
       })
       const id = await visit(page, "pack-rare")
       try {
-        // The fixture confirms at 1000 ms. The detached winning image starts its decode budget then.
-        await page.clock.runFor(1000)
+        // The result is known when the pack opens, and the detached winning image starts its decode budget then.
         await resultArt.promise
         expect([...requested].sort()).toEqual([
           "/images/coins/laureate-320.webp",
-          "/inventory/v3/images/laureate.webp",
+          "/inventory/images/laureate.webp",
         ])
         // Start the 700 ms case after the image has been held for 500 ms, leaving 200 ms after input.
         if (delay === 700) await page.clock.runFor(500)
@@ -604,25 +582,6 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("Escape waits for the receipt with a static white ring in reduced motion", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" })
-    await pauseClockBeforeNavigation(page)
-    const id = await visit(page, "pack-slow")
-    await page.keyboard.press("Escape")
-    await page.clock.runFor(350)
-    await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
-    await expect(opening(page)).not.toHaveAttribute("data-tier")
-    await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
-    const ring = opening(page).locator(".orb-wait")
-    await expect(ring).toHaveCSS("opacity", "0.7")
-    await expect(ring).toHaveCSS("animation-name", "none")
-    // The fixture confirms at 4500 ms.
-    await page.clock.runFor(4500 - 350)
-    await proof(page, id, "grail")
-  })
-
   for (const exit of ["dismissal", "wallet switch"] as const) {
     test(`Late art leaves the old result untouched after ${exit}`, async ({ page }) => {
       const release = Promise.withResolvers<void>()
@@ -655,7 +614,7 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("changing reduced motion during a slow opening keeps one draw and skips sound", async ({
+  test("changing reduced motion during an opening keeps one draw and skips sound", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -673,7 +632,7 @@ test.describe("submitted pack opening", () => {
       })
     })
     await page.emulateMedia({ reducedMotion: "reduce" })
-    const id = await visit(page, "pack-slow")
+    const id = await visit(page, "pack-grail")
     await page.keyboard.press("Enter")
     await expect(opening(page)).toHaveAttribute("data-phase", "tear")
     await page.emulateMedia({ reducedMotion: "no-preference" })
@@ -685,77 +644,9 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("body")).not.toHaveAttribute("data-vibrated", "true")
   })
 
-  for (const [state, afterTear, error] of [
-    ["pack-failure", false, "The draw could not finish."],
-    ["pack-failure", true, "The draw could not finish."],
-  ] as const) {
-    test(`${state} ${afterTear ? "after" : "before"} tear returns to the existing error surface`, async ({
-      page,
-    }) => {
-      await pauseClockBeforeNavigation(page)
-      await visit(page, state)
-      if (afterTear) {
-        await modal(page).getByRole("button", { name: "Open", exact: true }).click()
-        await page.clock.runFor(1700)
-        await expect(modal(page).getByRole("status")).toHaveText("Checking your result…")
-      }
-      await expect(opening(page)).not.toHaveAttribute("data-tier", /./)
-      await page.clock.runFor(afterTear ? 4500 - 1700 : 4500)
-      await expect(opening(page)).toHaveCount(0)
-      await expect(page.getByRole("alert")).toHaveText(error)
-      await expect(result(page)).toHaveCount(0)
-      if (afterTear) {
-        await page.clock.runFor(20)
-        await expect(page.locator("#m-action button")).toBeFocused()
-      }
-    })
-  }
-
-  test("the unconfirmed review continues only the same saved receipt", async ({ page }) => {
-    await pauseClockBeforeNavigation(page)
-    const id = await visit(page, "pack-unknown")
-    await modal(page).getByRole("button", { name: "Skip" }).click()
-    // The fixture answers without a receipt at 4500 ms.
-    await page.clock.runFor(4500)
-    await expect(opening(page)).toHaveCount(0)
-    await expect(page.getByRole("alert")).toHaveText(
-      "Your request is saved. Continue this draw to check the result.",
-    )
-    await expect(result(page)).toHaveCount(0)
-    const resume = page.locator("#m-action").getByRole("button", { name: "Continue this draw" })
-    await expect(resume).toBeEnabled({ timeout: 1000 })
-    await page.clock.resume()
-    await resume.click()
-    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
-    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
-    await proof(page, id, "grail")
-  })
-
-  for (const input of ["click", "Enter"]) {
-    test(`failure after ${input} restores the draw button in reduced motion`, async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: "reduce" })
-      await pauseClockBeforeNavigation(page)
-      await visit(page, "pack-failure", "ja")
-      if (input === "Enter") await page.keyboard.press(input)
-      else await opening(page).getByRole("button", { name: "開封する", exact: true }).click()
-      // The tear runs on the paused clock for 700 ms. The fades around it keep the browser's own time.
-      await page.clock.runFor(720)
-      await expect(opening(page)).toHaveAttribute("data-phase", "core")
-      await page.clock.runFor(1)
-      await expect(opening(page).getByRole("status")).toBeVisible()
-      // The fixture fails the draw at 4500 ms.
-      await page.clock.runFor(4500)
-      await expect(opening(page)).toHaveCount(0)
-      await page.clock.resume()
-      const draw = page.locator("#m-action").getByRole("button", { name: "今すぐ引く" })
-      await expect(draw).toBeEnabled()
-      await expect(draw).toBeFocused({ timeout: 1500 })
-    })
-  }
-
-  test("navigation during a pending opening cannot reveal a stale coin", async ({ page }) => {
+  test("navigation during an opening cannot reveal a stale coin", async ({ page }) => {
     await page.goto(new URL("/profile?lang=en", review).href)
-    await visit(page, "pack-slow")
+    await visit(page, "pack-grail")
     await modal(page).getByRole("button", { name: "Skip" }).click()
     await page.goBack()
     await expect(page).toHaveURL(/\/profile\?lang=en$/)

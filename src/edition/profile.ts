@@ -276,7 +276,7 @@ export default function profile(signal: AbortSignal) {
     if (!s.ready && s.authenticated) return
     const next = walletScope()
     if (next !== scope || !s.authenticated) {
-      historySheet?.close()
+      historySheet?.dispose()
       historySheet = null
       polling?.abort()
     }
@@ -329,7 +329,7 @@ export default function profile(signal: AbortSignal) {
     () => {
       off()
       polling?.abort()
-      historySheet?.close()
+      historySheet?.dispose()
     },
     { once: true },
   )

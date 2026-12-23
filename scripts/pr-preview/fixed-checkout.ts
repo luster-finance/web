@@ -38,11 +38,19 @@ function approve(signal: AbortSignal) {
         "Cancel",
       ),
     ],
-    { title: "Simulated wallet approval", onClose: () => approval.resolve(false) },
+    {
+      title: "Simulated wallet approval",
+      // The answer is final: a tap on the draw button during the exit must not reopen this request.
+      opener: null,
+      onClose() {
+        signal.removeEventListener("abort", dispose)
+        approval.resolve(false)
+      },
+    },
   )
-  const close = () => choose(false)
-  signal.addEventListener("abort", close, { once: true })
-  return approval.promise.finally(() => signal.removeEventListener("abort", close))
+  const dispose = () => sheet.dispose()
+  signal.addEventListener("abort", dispose, { once: true })
+  return approval.promise
 }
 
 /** The preview synthesizes chain observations only. It never calls an RPC or wallet. */

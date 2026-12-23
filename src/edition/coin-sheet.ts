@@ -231,7 +231,7 @@ export function openCoin(
       onClose() {
         start()
         disposeActivity?.()
-        if (drawAfterClose) onDraw?.()
+        if (drawAfterClose && !signal?.aborted) onDraw?.()
       },
     })
   }

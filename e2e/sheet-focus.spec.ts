@@ -68,6 +68,97 @@ async function open(page: Page, trigger: Locator, input: "keyboard" | "mouse" | 
   else await trigger.tap()
 }
 
+type SheetFrame = {
+  ms: number
+  opacity: number | null
+  offset: number
+  backdrop: number
+  layers: { name: string | null; opacity: number; color: string }[]
+}
+
+async function recordSheetExit(action: Locator) {
+  const capture = await action.evaluateHandle((control) => {
+    const panel = control.closest("dialog")!
+    return {
+      frames: new Promise<SheetFrame[]>((resolve) => {
+        control.addEventListener(
+          "click",
+          () => {
+            const started = performance.now()
+            const frames: SheetFrame[] = []
+            const sample = () => {
+              const ms = performance.now() - started
+              const style = panel.open ? getComputedStyle(panel) : null
+              const transform = style?.transform
+              const offset =
+                !transform || transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42
+              const layers = Array.from(
+                document.querySelectorAll("dialog.sheet:modal"),
+                (sheet) => {
+                  const backdrop = getComputedStyle(sheet, "::backdrop")
+                  return {
+                    name: sheet.getAttribute("aria-label"),
+                    opacity: Number(backdrop.opacity),
+                    color: backdrop.backgroundColor,
+                  }
+                },
+              )
+              const transmittedLight = layers.reduce((light, layer) => {
+                const alpha = layer.color.match(/^rgba\([\d., ]+,\s*([\d.]+)\)$/)?.[1]
+                return light * (1 - Number(alpha ?? 1) * layer.opacity)
+              }, 1)
+              frames.push({
+                ms,
+                opacity: style ? Number(style.opacity) : null,
+                offset,
+                backdrop: 1 - transmittedLight,
+                layers,
+              })
+              if (ms >= 350) resolve(frames)
+              else requestAnimationFrame(sample)
+            }
+            requestAnimationFrame(sample)
+          },
+          { once: true },
+        )
+      }),
+    }
+  })
+  return async () => {
+    try {
+      return await capture.evaluate(({ frames }) => frames)
+    } finally {
+      await capture.dispose()
+    }
+  }
+}
+
+async function pauseSheetExit(panel: Locator) {
+  const exit = await panel.evaluateHandle((element) => ({
+    paused: new Promise<Animation[]>((resolve) => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        const transitions = element.getAnimations()
+        for (const transition of transitions) transition.pause()
+        resolve(transitions)
+      })
+      observer.observe(element, { attributes: true, attributeFilter: ["data-closing"] })
+    }),
+  }))
+  return {
+    async wait() {
+      expect(await exit.evaluate(async ({ paused }) => (await paused).length)).toBeGreaterThan(0)
+    },
+    async resume() {
+      await exit.evaluate(async ({ paused }) => {
+        for (const transition of await paused)
+          if (transition.playState === "paused") transition.play()
+      })
+      await exit.dispose()
+    },
+  }
+}
+
 async function tabInside(page: Page, dialog: Locator, key: "Tab" | "Shift+Tab") {
   for (let press = 0; press < 4; press++) {
     await page.keyboard.press(key)
@@ -178,7 +269,15 @@ for (const input of ["mouse", "touch", "Enter", "Space"] as const) {
     else if (input === "touch") await confirm.tap()
     else {
       await tabTo(page, confirm)
-      await page.keyboard.press(input)
+      if (input === "Enter") {
+        await expect(dialog).toHaveCSS("transform", "none")
+        const exit = await pauseSheetExit(dialog)
+        await page.keyboard.down(input)
+        await exit.wait()
+        await page.keyboard.down(input)
+        await page.keyboard.up(input)
+        await exit.resume()
+      } else await page.keyboard.press(input)
     }
     await expect(page.locator("dialog[open]")).toHaveCount(0)
 
@@ -330,7 +429,7 @@ for (const pointer of ["mouse", "touch"] as const) {
     const dialog = page.getByRole("dialog", { name: "Sort & filter" })
     await expect(trigger).toBeEnabled()
     await open(page, trigger, "keyboard")
-    await expect(dialog).toHaveCSS("opacity", "1")
+    await expect(dialog).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
     const heading = (await dialog.getByRole("heading").boundingBox())!
     const x = heading.x + 40
     const y = heading.y + heading.height / 2
@@ -445,7 +544,7 @@ for (const dismissal of [
     else if (dismissal === "tap backdrop") await page.touchscreen.tap(8, 8)
     else if (dismissal === "click backdrop") await page.mouse.click(8, 8)
     else if (dismissal === "drag") {
-      await expect(dialog).toHaveCSS("opacity", "1")
+      await expect(dialog).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
       const handle = (await dialog.locator(".sheet-handle").boundingBox())!
       const x = handle.x + handle.width / 2
       const y = handle.y + handle.height / 2
@@ -514,11 +613,15 @@ test("design review mobile Account returns focus after language change and sign-
   await expect(page.locator(".account .sign-in")).toBeFocused()
 })
 
-test("design review mobile Account hands off focus to Add SOL", async ({ page, isMobile }) => {
+test("design review mobile Account hands off focus to Add SOL", async ({
+  page,
+  isMobile,
+}, info) => {
   test.skip(
     !reviewURL || !isMobile,
     "Requires the mobile account sheet in the design-review Worker",
   )
+  await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
   const account = page.getByRole("button", { name: "Account", exact: true })
   const accountSheet = page.getByRole("dialog", { name: "Account", exact: true })
@@ -526,11 +629,22 @@ test("design review mobile Account hands off focus to Add SOL", async ({ page, i
   const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
 
   await open(page, account, "touch")
+  const readHandoff = await recordSheetExit(add)
   await add.tap()
+  const handoff = await readHandoff()
+  await info.attach("wallet-add-sol-frames", {
+    body: JSON.stringify(handoff),
+    contentType: "application/json",
+  })
+  expect(handoff[0]?.opacity, "Account should remain visible when Add SOL starts to open").toBe(1)
+  expect(handoff.some((frame) => frame.layers.length === 2)).toBe(true)
+  expect(Math.min(...handoff.map((frame) => frame.backdrop))).toBeGreaterThanOrEqual(0.4)
   await expect(deposit).toBeVisible()
+  await expect(page.locator("#account-sheet")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(deposit).toHaveCount(0)
-  await expect(accountSheet).toHaveCount(0)
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
   expect(await focusState(account)).toMatchObject({
     focused: true,
     visible: true,
@@ -548,6 +662,305 @@ test("design review mobile Account hands off focus to Add SOL", async ({ page, i
   await expect(deposit).toHaveCount(0)
   await expect(accountSheet).toHaveCount(0)
   expect(await focusState(account)).toMatchObject({ visible: false, outlineStyle: "none" })
+
+  await open(page, account, "touch")
+  await add.tap()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  expect(await focusState(account)).toMatchObject({ focused: true, visible: true })
+})
+
+for (const preference of ["no-preference", "reduce"] as const) {
+  test(`design review mobile Account exits with ${preference} motion`, async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const panel = page.getByRole("dialog", { name: "Account", exact: true })
+    await open(page, account, "touch")
+    await expect(panel).toHaveCSS("opacity", "1")
+    const close = closeButton(panel)
+    const readExit = await recordSheetExit(close)
+    await close.tap()
+    const frames = await readExit()
+    await info.attach("wallet-exit-frames", {
+      body: JSON.stringify(frames),
+      contentType: "application/json",
+    })
+
+    if (preference === "reduce") {
+      const visible = frames.filter((frame) => frame.opacity !== null)
+      expect(visible.some((frame) => frame.opacity! > 0 && frame.opacity! < 1)).toBe(true)
+      expect(visible.every((frame) => frame.offset === 0)).toBe(true)
+    } else {
+      for (const target of [50, 150]) {
+        const frame = frames.find(({ ms }) => ms >= target && ms < target + 45)
+        expect(frame?.opacity, `Account opacity near ${target}ms`).toBe(1)
+        expect(frame?.offset, `Account displacement near ${target}ms`).toBeGreaterThan(0)
+      }
+    }
+    await expect(page.locator("#account-sheet")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    expect(await focusState(account)).toMatchObject({ visible: false })
+  })
+}
+
+test("design review desktop Account reverses a closing menu in place", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL || isMobile, "Requires the desktop Account fixture")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const account = page.getByRole("button", { name: "Account", exact: true })
+  const panel = page.getByRole("menu", { name: "Account", exact: true })
+  await account.click()
+  await expect(panel).toHaveCSS("opacity", "1")
+  const original = await panel.elementHandle()
+  const box = (await account.boundingBox())!
+  const repress = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await repress()
+  await repress()
+  await expect(panel).toBeVisible()
+  expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)
+  await expect(account).toHaveAttribute("aria-expanded", "true")
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#account-menu")).toHaveCount(0)
+  await expect(account).toBeFocused()
+
+  await account.click()
+  await expect(panel).toHaveCSS("opacity", "1")
+  const outgoing = await pauseSheetExit(panel)
+  const siteMenu = page.getByRole("button", { name: "Menu", exact: true })
+  await siteMenu.click()
+  await outgoing.wait()
+  await page.keyboard.press("Escape")
+  await expect(siteMenu).toHaveAttribute("aria-expanded", "false")
+  await expect(siteMenu).toBeFocused()
+  await outgoing.resume()
+  await expect(page.locator("#account-menu")).toHaveCount(0)
+})
+
+for (const preference of ["no-preference", "reduce"] as const) {
+  test(`design review Account avatar opens Wallet once during ${preference} Add SOL exit`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL, "Requires the design-review Worker")
+    await page.emulateMedia({ reducedMotion: preference })
+    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+    const account = page.getByRole("button", { name: "Account", exact: true })
+    const wallet = page.getByRole(isMobile ? "dialog" : "menu", {
+      name: "Account",
+      exact: true,
+    })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    const avatar = (await account.boundingBox())!
+    const press = (control: Locator) => (isMobile ? control.tap() : control.click())
+    const pressAvatarPosition = () => {
+      const x = avatar.x + avatar.width / 2
+      const y = avatar.y + avatar.height / 2
+      return isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
+    }
+
+    await press(account)
+    await expect(wallet).toHaveCSS("opacity", "1")
+    const outgoingWallet = await pauseSheetExit(wallet)
+    await press(wallet.getByRole("menuitem", { name: "Add SOL", exact: true }))
+    await outgoingWallet.wait()
+    await expect(deposit).toBeVisible()
+    const outgoingDeposit = await pauseSheetExit(deposit)
+    await press(closeButton(deposit))
+    await outgoingDeposit.wait()
+
+    await pressAvatarPosition()
+    await expect(deposit).toHaveAttribute("data-closing", "", { timeout: 500 })
+    await pressAvatarPosition()
+    await expect(deposit).toHaveAttribute("data-closing", "", { timeout: 500 })
+    await outgoingDeposit.resume()
+    await expect(deposit).toHaveCount(0)
+    await expect(wallet).toHaveCount(1)
+    await expect(wallet.getByRole("menuitem", { name: "Copy address", exact: true })).toBeFocused()
+    await outgoingWallet.resume()
+    await expect(page.locator(isMobile ? "#account-sheet" : "#account-menu")).toHaveCount(1)
+
+    await page.keyboard.press("Escape")
+    await expect(wallet).toHaveCount(0)
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    expect(await focusState(account)).toMatchObject({ focused: true, visible: true })
+    await press(account)
+    await expect(wallet).toBeVisible()
+    await expect(deposit).toHaveCount(0)
+  })
+}
+
+test.describe("desktop mouse handoff", () => {
+  test.use({ hasTouch: false })
+
+  for (const [preference, moveFocus] of [
+    ["no-preference", false],
+    ["reduce", false],
+    ["no-preference", true],
+  ] as const) {
+    const action = moveFocus ? "preserves user focus" : "focuses Wallet"
+    test(`design review ${action} after a mouse handoff from Add SOL with ${preference}`, async ({
+      page,
+      isMobile,
+    }, info) => {
+      test.skip(!reviewURL || isMobile, "Requires a desktop design-review Worker")
+      await page.emulateMedia({ reducedMotion: preference })
+      await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+      const account = page.getByRole("button", { name: "Account", exact: true })
+      const wallet = page.getByRole("menu", { name: "Account", exact: true })
+      const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+      const avatar = (await account.boundingBox())!
+      await account.click()
+      await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+      await expect(wallet).toHaveCount(0)
+      await expect(deposit).toHaveCSS("opacity", "1")
+
+      const trace = await page.evaluateHandle((moveFocus) => {
+        const events: { stage: string; focus: string | null; time: number }[] = []
+        const sample = (stage: string) =>
+          events.push({
+            stage,
+            focus:
+              document.activeElement?.getAttribute("aria-label") ??
+              document.activeElement?.tagName ??
+              null,
+            time: performance.now(),
+          })
+        document.addEventListener("focusin", () => sample("focusin"), { capture: true })
+        return {
+          events,
+          sample,
+          paints: new Promise<void>((resolve) => {
+            const observer = new MutationObserver(() => {
+              if (!document.querySelector("header #account-menu")) return
+              observer.disconnect()
+              sample("Wallet mounted")
+              if (moveFocus)
+                document
+                  .querySelector<HTMLElement>('#main-navigation a[data-locale-path="/market"]')
+                  ?.focus()
+              requestAnimationFrame(() => {
+                sample("next frame")
+                requestAnimationFrame(() => {
+                  sample("second frame")
+                  resolve()
+                })
+              })
+            })
+            observer.observe(document.querySelector(".account")!, { childList: true })
+          }),
+        }
+      }, moveFocus)
+      await closeButton(deposit).click()
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+      )
+      await page.mouse.click(avatar.x + avatar.width / 2, avatar.y + avatar.height / 2)
+      await expect(deposit).toHaveCount(0)
+      await expect(wallet).toHaveCSS("opacity", "1")
+      await info.attach("wallet-handoff-focus", {
+        body: JSON.stringify(
+          await trace.evaluate(async ({ events, sample, paints }) => {
+            await paints
+            sample("settled")
+            return events
+          }),
+        ),
+        contentType: "application/json",
+      })
+      await trace.dispose()
+
+      const marketLink = page.getByRole("link", { name: "Market", exact: true })
+      if (moveFocus) {
+        await expect(marketLink).toBeFocused()
+      } else {
+        const copy = wallet.getByRole("menuitem", { name: "Copy address", exact: true })
+        await expect(copy).toBeFocused({ timeout: 1_000 })
+        expect(await focusState(copy)).toMatchObject({ focused: true, visible: false })
+        await page.keyboard.press("ArrowDown")
+        await expect(wallet.getByRole("menuitem", { name: "Add SOL", exact: true })).toBeFocused()
+      }
+      await page.keyboard.press("Escape")
+      await expect(wallet).toHaveCount(0)
+      await expect(page.locator("dialog:modal")).toHaveCount(0)
+      await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+      await expect(moveFocus ? marketLink : account).toBeFocused()
+    })
+  }
+})
+
+for (const surface of ["Account", "Profile Add SOL"] as const) {
+  test(`design review mobile ${surface} reverses from its own button`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile design-review Worker")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const profile = surface === "Profile Add SOL"
+    const path = profile ? "/profile?review=funded&lang=en" : "/?review=signed-in&lang=en"
+    await page.goto(new URL(path, reviewURL).href)
+    const trigger = profile
+      ? page.locator("#p-wallet").getByRole("button", { name: "Add SOL", exact: true })
+      : page.getByRole("button", { name: "Account", exact: true })
+    const panel = page.getByRole("dialog", { name: profile ? "Add SOL" : "Account", exact: true })
+    if (profile) await expect(page.locator("#p-wallet")).toContainText("0.4200 SOL")
+    await trigger.scrollIntoViewIfNeeded()
+    const button = (await trigger.boundingBox())!
+    await trigger.tap()
+    await expect(panel).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
+    const original = await panel.elementHandle()
+    const exit = await pauseSheetExit(panel)
+    await closeButton(panel).tap()
+    await exit.wait()
+    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2)
+    await exit.resume()
+
+    await expect(panel).not.toHaveAttribute("data-closing", "")
+    expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)
+    await page.keyboard.press("Escape")
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  })
+}
+
+test("design review Account and Add SOL keep their separate width boundaries", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL || isMobile, "Requires the resizable desktop fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const account = page.getByRole("button", { name: "Account", exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+
+  for (const width of [639, 640, 767, 768]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(account).toHaveAttribute("aria-haspopup", width <= 639 ? "dialog" : "menu")
+    await account.click()
+    const wallet = page.getByRole(width <= 639 ? "dialog" : "menu", {
+      name: "Account",
+      exact: true,
+    })
+    await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+    await expect(deposit).toBeVisible()
+    const bottomGap = await deposit.evaluate(
+      (sheet) => innerHeight - sheet.getBoundingClientRect().bottom,
+    )
+    if (width <= 767) expect(bottomGap).toBeCloseTo(0)
+    else expect(bottomGap).toBeGreaterThan(0)
+    await page.keyboard.press("Escape")
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(account).toBeFocused()
+  }
 })
 
 async function openProfileDeposit(
@@ -623,6 +1036,33 @@ for (const [balance, origin] of [
     expect(await original.evaluate((element) => element.isConnected)).toBe(false)
   })
 }
+
+test("design review browser Back clears Add SOL and unlocks the page", async ({ page }) => {
+  test.skip(!reviewURL, "Requires the isolated design-review Worker")
+  const home = new URL("/?review=funded&lang=en", reviewURL)
+  await page.goto(home.href)
+  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Profile" })
+    .click()
+  await expect(page).toHaveURL(new URL("/profile?lang=en", reviewURL).href)
+
+  const add = page.locator("#p-wallet").getByRole("button", { name: "Add SOL", exact: true })
+  await add.click()
+  await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
+
+  await page.goBack()
+  await expect(page).toHaveURL(home.href)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(page.locator('dialog[aria-label="Add SOL"]')).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  await expect(add).toHaveCount(0)
+  await page.getByRole("button", { name: "Menu", exact: true }).click()
+  await expect(page.getByRole("menu", { name: "Menu", exact: true })).toBeVisible()
+})
 
 test("design review Profile opens the saved result and returns to its row", async ({ page }) => {
   test.skip(!reviewURL, "Requires the isolated design-review wallet fixture")

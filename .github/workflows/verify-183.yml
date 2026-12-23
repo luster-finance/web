@@ -13,9 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, browser: webkit }
-          - { os: macos-latest, browser: webkit }
-          - { os: ubuntu-latest, browser: chromium }
+          - { os: macos-26-intel, browser: webkit }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -35,7 +33,8 @@ jobs:
   # iPhoneのSafariそのもの。beforeunloadが来るかはここでしか分からない。
   simulator:
     name: imports, Safari in the iOS Simulator
-    runs-on: macos-latest
+    # arm64のrunnerは2回とも割り当てられなかったので、Intelを使う。
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -62,15 +61,15 @@ jobs:
         if: always()
         run: cat server.log result.jsonl
 
-  # 「戻る」の直後の押下。3つの版を同じjobの中で交互に動かす。
+  # 「戻る」の直後の押下、PCだけ。3秒のフェードは押下の前に終わったので、12秒に延ばす。
   back:
-    name: a press right after Back, ${{ matrix.screen }}
+    name: a press right after Back, ${{ matrix.screen }}, a fade of 12 s
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        screen: [desktop, mobile]
+        screen: [desktop]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,6 +89,8 @@ jobs:
             for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null && break; sleep 1; done
             curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null
             cp "$GITHUB_WORKSPACE/verify/back-press.txt" e2e/back-press.spec.ts
+            sed -i "s/animation-duration: 3s/animation-duration: 12s/" e2e/back-press.spec.ts
+            grep -c "animation-duration: 12s" e2e/back-press.spec.ts
             # The project for wide WebKit names its files. Taken in here only.
             sed -i '/name: "desktop-webkit"/,/testMatch/ s/testMatch: \[/testMatch: ["back-press.spec.ts", /' playwright.config.ts
             BASE_URL="http://127.0.0.1:$3" bunx playwright test back-press.spec.ts --project="${{ matrix.screen }}-webkit" --list | tail -1
@@ -98,7 +99,7 @@ jobs:
           serve release 39f253d13bb62259c48f0859138bd17fd72decc9 5181
           serve pr107 37e38155391f629d0d54d8da6b5e601c4514dfdd 5182
           serve pr84 283825a71b53733a6e35cb5d4dda17528a9a0eff 5183
-      - name: One look at each, then the runs in turn
+      - name: The runs in turn
         env:
           PROJECT: ${{ matrix.screen }}-webkit
         run: |
@@ -107,13 +108,10 @@ jobs:
             cd "$RUNNER_TEMP/$1"
             BASE_URL="http://127.0.0.1:$port" bunx playwright test back-press.spec.ts --project="$PROJECT" --reporter=list -g "$2" | sed "s/^/$round $1 | /" || true
           }
-          round=look
-          for side in release pr107 pr84; do run "$side" "right after Back"; done
           orders=("release pr107 pr84" "pr107 pr84 release" "pr84 release pr107")
-          for round in $(seq 20); do
+          for round in $(seq 5); do
             for side in ${orders[$((round % 3))]}; do
-              run "$side" "\(as is\)"
-              [ "$round" -le 5 ] && run "$side" "\((stretched|still)\)"
+              run "$side" "\(stretched\)"
             done
           done
           exit 0

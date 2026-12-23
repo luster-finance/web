@@ -93,10 +93,10 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const first = receive()
   await page.evaluate(async () => {
     history.replaceState(null, "", "/?token=synthetic_private_marker")
-    await fetch("/api/pay/config?token=synthetic_private_marker")
+    await fetch("/api/gacha/status?token=synthetic_private_marker")
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open("GET", "/api/pay/config")
+      xhr.open("GET", "/api/gacha/status")
       xhr.onload = () => resolve()
       xhr.onerror = reject
       xhr.send()

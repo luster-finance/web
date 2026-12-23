@@ -15,16 +15,14 @@
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                  |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                     |
 | [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                                   |
-| [src/contracts](../src/contracts)                                                                  | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                         |
+| [src/contracts](../src/contracts)                                                                  | 接続先とプログラム ID、抽選 SDK の写し                                                               |
 | [src/contracts/idl/sdk](../src/contracts/idl/sdk)                                                  | contracts の抽選 SDK の写し。手で直さず[入れ替える](TECHNOLOGY.md#抽選の-sdk)                        |
-| [src/pay](../src/pay)                                                                              | 共有の見積りバイト形式、流動性判定、トークン一覧                                                     |
-| [worker](../worker)                                                                                | API の応答、CoinGecko 呼び出し、見積りの署名                                                         |
+| [worker](../worker)                                                                                | API の応答と索引                                                                                     |
 | [worker/gacha.ts](../worker/gacha.ts)                                                              | 抽選の受付状態と、固定額の見積もりの署名（`/api/gacha/*`）                                           |
 | [src/inventory](../src/inventory)・[scripts](../scripts)                                           | コインの定義、公開 JSON の生成、ソース検査                                                           |
 | [public](../public)                                                                                | 元の URL で配信する画像とコインの公開 JSON                                                           |
-| [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント      |
+| [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果）、インデックス API クライアント              |
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
-| [src/live-paid.ts](../src/live-paid.ts)                                                            | 円建てチケットのトークン払い。画面からの入口はなく、旧 `/pay` と `/?pay=1` だけが開く                |
 | [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                                 |
 | [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表、排出率と期待値の計算、抽選の代金と見積もりの取得                            |
 | [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                |
@@ -47,6 +45,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
-購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)と `src/edition/purchase-result.ts`(結果の Proof)にある。今は PR プレビューだけが模擬データ(`scripts/pr-preview/purchase.ts`)で開き、本番の抽選は `src/edition/market.ts` の処理のまま。
+購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)と `src/edition/purchase-result.ts`(結果の Proof)にある。チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
 
-[`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名・受領確認は Market の抽選処理が行う。
+[`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名と結果の確認は `src/gacha/purchase-chain.ts` が行う。

@@ -20,9 +20,9 @@ const event = {
     { category: "navigation", data: { from: "/?token=" + secret, to: "/profile" } },
     {
       category: "fetch",
-      data: { method: "GET", url: "/api/pay/config?key=" + secret, body: secret },
+      data: { method: "GET", url: "/api/gacha/status?key=" + secret, body: secret },
     },
-    { category: "xhr", data: { method: "GET", url: "/api/pay/config" } },
+    { category: "xhr", data: { method: "GET", url: "/api/gacha/status" } },
     { category: "fetch", data: { url: "/api/client-errors" } },
     { category: "fetch", data: { url: "https://www.google-analytics.com/g/collect" } },
   ],

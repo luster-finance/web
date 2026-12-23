@@ -53,7 +53,7 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
 })
 
-test("public metadata, images and uncached payment responses share one origin", async ({
+test("public metadata, images and uncached draw responses share one origin", async ({
   request,
 }) => {
   const metadata = await request.get("/inventory/v3/01.json")
@@ -64,16 +64,12 @@ test("public metadata, images and uncached payment responses share one origin", 
   })
   const image = await request.get("/inventory/v3/images/owl.webp")
   expect(image.headers()["content-type"]).toContain("image/webp")
-  const config = await request.get("/api/pay/config")
-  expect(await config.json()).toMatchObject({
-    tokens: expect.arrayContaining([expect.objectContaining({ id: "sol" })]),
-  })
-  expect(config.headers()["cache-control"]).toBe("no-store")
-  const bad = await request.post("/api/pay/quote", { data: "{" })
-  expect(bad.status()).toBe(400)
-  expect(await bad.json()).toMatchObject({ code: "bad_request" })
   const drawStatus = await request.get("/api/gacha/status")
   expect(await drawStatus.json()).toEqual({ state: "unavailable" })
+  expect(drawStatus.headers()["cache-control"]).toBe("no-store")
+  const bad = await request.post("/api/gacha/quote", { data: "{" })
+  expect(bad.status()).toBe(400)
+  expect(await bad.json()).toMatchObject({ code: "bad_request" })
   const drawQuote = await request.post("/api/gacha/quote", {
     data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(32) },
   })
@@ -84,12 +80,12 @@ test("public metadata, images and uncached payment responses share one origin", 
   expect(await postedPage.text()).toBe("")
   const trailingPage = await request.get("/profile/", { maxRedirects: 0 })
   expect(trailingPage.status()).toBe(200)
-  for (const path of ["/api/", "/api/pay/config/"]) {
+  for (const path of ["/api/", "/api/gacha/status/", "/api/pay/config", "/api/pay/quote"]) {
     const missing = await request.get(path, { maxRedirects: 0 })
     expect(missing.status()).toBe(404)
     expect(await missing.json()).toEqual({ error: "Not found" })
   }
-  const wrongMethod = await request.get("/api/pay/quote")
+  const wrongMethod = await request.get("/api/gacha/quote")
   expect(wrongMethod.status()).toBe(404)
   expect(await wrongMethod.json()).toEqual({ error: "Not found" })
 })

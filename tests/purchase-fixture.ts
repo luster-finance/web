@@ -322,6 +322,34 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
     connection: rpc as unknown as Connection,
     ready: store,
     slot: () => slot,
+    /** The answer of `getTransaction` as an RPC writes it. */
+    transaction(signature: string) {
+      const tx = transactions.find((tx) => tx.signature === signature)
+      if (!tx) return null
+      const message = tx.transaction.compileMessage()
+      return {
+        slot: tx.slot,
+        blockTime: 1,
+        version: "legacy",
+        meta: {
+          err: tx.err,
+          fee: 0,
+          innerInstructions: [],
+          preBalances: [],
+          postBalances: [],
+          logMessages: [],
+        },
+        transaction: {
+          signatures: [signature],
+          message: {
+            header: message.header,
+            accountKeys: message.accountKeys.map((account) => account.toBase58()),
+            recentBlockhash: message.recentBlockhash,
+            instructions: message.instructions,
+          },
+        },
+      }
+    },
     async quote(
       { requestId, price }: { requestId: string; price: number },
       { left = 90, serverTime = 1_800_000_000 } = {},

@@ -590,8 +590,9 @@ dialog.pack-opening .ray {
   opacity: 0;
   will-change: transform;
 }
+/* The colours run around the coin and its name, clear of the letters. */
 dialog.pack-opening .prism {
-  --d: calc(var(--coin) * 2.3);
+  --d: calc((var(--coin) + 260px) * 1.22);
 }
 dialog.pack-opening .ring {
   --d: calc(var(--coin) * 1.05);
@@ -923,6 +924,10 @@ dialog.pack-opening .sound,
 dialog.pack-opening .pack-skip {
   z-index: 2;
   opacity: 1;
+}
+/* Coins and light pass behind the buttons. */
+dialog.pack-opening:is([data-phase="core"], [data-phase="reveal"]) :is(.sound, .pack-skip) {
+  background: rgba(22, 20, 15, 0.78);
 }
 dialog.pack-opening .open {
   top: min(calc(var(--top) + var(--ph) + 48px), calc(100% - 54px - env(safe-area-inset-bottom)));

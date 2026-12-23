@@ -19,18 +19,22 @@ export function paint(canvas: HTMLCanvasElement, size: number, draw: Paint) {
 export function rays(bright: boolean, count: number, width: number): Paint {
   return (context, size) => {
     const middle = size / 2
-    const tone = context.createRadialGradient(middle, middle, 0, middle, middle, middle)
     const color = bright ? gold : silver
-    tone.addColorStop(0, rgba(pale, 0.9))
-    tone.addColorStop(0.32, rgba(color, 0.6))
-    tone.addColorStop(0.7, rgba(color, 0.18))
-    tone.addColorStop(1, rgba(color, 0))
-    context.fillStyle = tone
+    // A beam has faded out where it ends, however short it is.
+    const fading = (reach: number) => {
+      const tone = context.createRadialGradient(middle, middle, 0, middle, middle, reach)
+      tone.addColorStop(0, rgba(pale, 0.9))
+      tone.addColorStop(0.32, rgba(color, 0.6))
+      tone.addColorStop(0.7, rgba(color, 0.18))
+      tone.addColorStop(1, rgba(color, 0))
+      return tone
+    }
     const share = (Math.PI * 2) / count
     for (let i = 0; i < count; i++) {
       // Long and short beams take turns. Layers of narrowing beams give each a soft edge.
       const half = (share * width * (i % 2 ? 0.6 : 1)) / 2
       const reach = middle * (i % 3 === 1 ? 0.8 : 1)
+      context.fillStyle = fading(reach)
       for (const part of [1, 0.75, 0.5, 0.28]) {
         context.globalAlpha = 0.34
         context.beginPath()

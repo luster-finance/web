@@ -595,8 +595,9 @@ export function playOpening(
     void wait(260, stage).then(() => {
       if (stage.aborted) return
       if (phase === "open") setPhase("core")
-      for (const node of [ambient, pillar])
-        void animate(node, opacity(1, 0), { duration: 420 }, stage)
+      // The beam is gone before the falling pack leaves its foot in the air.
+      void animate(ambient, opacity(1, 0), { duration: 420 }, stage)
+      void animate(pillar, opacity(1, 0), { duration: 200 }, stage)
     })
     await reveal(stage, rise, tornAt)
   }

@@ -37,8 +37,10 @@ const both = "cubic-bezier(.65,0,.35,1)"
 /** The coin freezes on a hit for this long, this large. */
 export const hitStop = 90
 export const hitScale = 1.25
-/** The coin is in the air for this long before it lands. Until then the hush shows nothing. */
-export const flight = 75
+/** The coin is in the air for this long before it lands. */
+const flight = 75
+/** The light is gone, and the coin not yet there, around the middle of a hush: this share of it at either end shows. */
+const shown = 0.45
 const dimmed = 0.78
 
 /** How large the light is on each step, and how much of it is gold. Every tier climbs the same ladder. */
@@ -76,12 +78,14 @@ export function choreography(
   const first = hits[0]
   const second = hits[1]
   const rank = steps.length
+  const gone = hush + Math.min(130, (first - hush) * shown)
+  const thrown = first - Math.min(flight, (first - hush) * shown)
   const tracks: Track[] = []
   const add = (part: Part, ...stops: Stop[]) => tracks.push({ part, stops })
 
   // The climb.
   add("orb", { at: 330, transform: orb.from, easing: both }, { at: 860, transform: orb.to })
-  add("orb", { at: first - 60, opacity: 1 }, { at: first - 20, opacity: 0 })
+  add("orb", { at: gone - 20, opacity: 1 }, { at: gone, opacity: 0 })
   const swell: Stop[] = [{ at: 0, transform: scale(orb.size) }]
   const gold: Stop[] = [{ at: 0, opacity: 0 }]
   const ripple: Stop[] = []
@@ -106,7 +110,7 @@ export function choreography(
   }
   swell.push(
     { at: hush, transform: scale(ladder[rank - 1]!.scale * 1.05), easing: inwards },
-    { at: hush + Math.min(130, (first - hush) * 0.5), transform: scale(0.03) },
+    { at: gone, transform: scale(0.03) },
   )
   add("swell", ...swell)
   add("gold", ...gold)
@@ -122,7 +126,7 @@ export function choreography(
   // The hush: the page sinks into the dark until the hit.
   const dark = (from: number, hit: number): Stop[] => [
     { at: from, opacity: 0, easing: out },
-    { at: from + Math.min(120, (hit - from) * 0.5), opacity: dimmed },
+    { at: from + Math.min(120, (hit - from) * shown), opacity: dimmed },
     { at: hit, opacity: dimmed },
     { at: hit, opacity: 0 },
   ]
@@ -216,10 +220,10 @@ export function choreography(
     { at: hit + hitStop, transform: scale(hitScale), easing: out },
     { at: hit + hitStop + 380, transform: scale(rest) },
   ]
-  add("coin", { at: first - flight, opacity: 0 }, { at: first - flight * 0.45, opacity: 1 })
+  add("coin", { at: thrown, opacity: 0 }, { at: (thrown + first) / 2, opacity: 1 })
   add(
     "coin",
-    { at: first - flight, transform: scale(3.2), easing: inwards },
+    { at: thrown, transform: scale(3.2), easing: inwards },
     ...land(first, 1),
     ...(second
       ? [

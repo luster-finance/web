@@ -20,10 +20,16 @@ function scene(name, run, next) {
     (type === "visibilitychange" ? document : window).addEventListener(type, (e) => note(type, { persisted: e.persisted }))
   window.navigation?.addEventListener("navigate", () => note("navigate"))
   window.navigation?.addEventListener("navigateerror", () => note("navigateerror"))
-  const send = () => fetch("/report", { method: "POST", body: sessionStorage.getItem("log") }).then(
-    () => (location.href = next),
-    (error) => (note("report fails", { message: String(error) }), (location.href = `/next?case=${name}&run=${run}`)),
-  )
+  // While a page is leaving its own requests fail too. It asks again every 500 ms and goes nowhere else meanwhile:
+  // window.stop() in the "stop" scene would call off a move to another page.
+  const send = () =>
+    fetch("/report", { method: "POST", body: sessionStorage.getItem("log") }).then(
+      () => (location.href = next),
+      (error) => {
+        note("report fails", { message: String(error) })
+        setTimeout(send, 500)
+      },
+    )
   const file = `/module.js?case=${name}&run=${run}`
   let probed
   const probe = (done) => {
@@ -67,6 +73,7 @@ function scene(name, run, next) {
 
 if (action === "serve") {
   const asked = new Map()
+  const reported = new Set()
   let left = cases.length * Number(repeat)
   const later = (ms, run) => setTimeout(() => run(), ms)
   let current = "最初のページ"
@@ -106,7 +113,10 @@ if (action === "serve") {
         appendFileSync(target, JSON.stringify({ ...row, asked: asked.get(`?case=${row.name}&run=${row.run}`) }) + "\n")
         console.log(row.name, row.run, row.log.map(({ at, type }) => `${type}@${at}`).join("  "))
         response.writeHead(200).end()
-        if (--left === 0) later(500, () => process.exit(0))
+        // A page that is leaving can be told its report failed although it arrived, and sends it again.
+        const scene = `${String(row.name)} ${String(row.run)}`
+        if (!reported.has(scene) && --left === 0) later(500, () => process.exit(0))
+        reported.add(scene)
       })
     }
     return html(page("終わり"))

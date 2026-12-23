@@ -100,11 +100,12 @@ dialog.pack-opening[data-tier="scarce"] .blast {
   background: radial-gradient(
     circle at 50% var(--stand),
     #fff 0,
-    #fff 25%,
-    rgba(240, 243, 248, 0.66) 33%,
-    rgba(214, 220, 230, 0.26) 46%,
-    rgba(190, 197, 208, 0.06) 64%,
-    rgba(190, 197, 208, 0) 80%
+    #fff 21%,
+    rgba(250, 251, 253, 0.86) 27%,
+    rgba(236, 240, 246, 0.46) 36%,
+    rgba(214, 220, 230, 0.16) 48%,
+    rgba(200, 207, 218, 0.04) 62%,
+    rgba(200, 207, 218, 0) 74%
   );
 }
 dialog.pack-opening .bg,

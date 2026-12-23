@@ -119,11 +119,12 @@ export function shower(tier: TierId, stage: Stage, seed: number): Particle[] {
     const coins = i + 1 < hits.length ? fanfares.rare.particles.coins : particles.coins
     for (let place = 0; place < coins; place++) {
       const share = (place + 0.5) / coins
-      const layer = share < layers[0].share ? 0 : share < layers[0].share + layers[1].share ? 1 : 2
+      const far = layers[0].share * (larger ? 0.55 : 1)
+      const layer = share < far ? 0 : share < far + layers[1].share ? 1 : 2
       const { size, fall } = layers[layer]
       let throwing = larger && place % 5 < 3
       let born = throwing
-        ? hit + between(0, 1) ** 2 * 800
+        ? hit + between(0, 1) ** 2 * 600
         : hit + 60 + between(0, 1) ** 1.3 * Math.min(fall, stop - hit)
       for (let n = 0; born < stop; n++) {
         const speed = between(0.88, 1.14)
@@ -159,7 +160,7 @@ function toss(between: (from: number, to: number) => number, scale: number) {
   const force = between(0.2, 0.85) * scale
   return {
     vx: Math.cos(angle) * force,
-    vy: Math.sin(angle) * force - 0.04 * scale,
+    vy: Math.sin(angle) * force + 0.1 * scale,
     pull: between(0.0003, 0.0009) * scale,
   }
 }

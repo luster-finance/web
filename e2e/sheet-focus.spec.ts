@@ -831,10 +831,11 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion: preference })
     const { again, name, answerBalance } = await openResultWithoutSol(page)
     const reduced = preference === "reduce"
-    // On a wide screen WebKit stands still for up to 2 s in all as Add SOL opens.
-    const rate = isMobile ? (reduced ? 0.1 : 0.25) : 0.05
+    // WebKit stands still for up to 2 s in all as Add SOL opens on a wide screen, and paints only a few frames of the
+    // 100 ms return of reduced motion on a phone.
+    const rate = isMobile && !reduced ? 0.25 : 0.05
     await slowTransitions(page, rate)
-    const read = await recordSheetExit(again, isMobile ? 3500 : 9000)
+    const read = await recordSheetExit(again, rate === 0.25 ? 3500 : 9000)
     // About 100 ms into the exit, or halfway through the 100 ms one of reduced motion. The page itself looks at every
     // frame: a question from outside can come after the exit. Once the result is gone it is too late, and the frames say so.
     const leaving = page.evaluate(

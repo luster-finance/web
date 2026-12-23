@@ -87,11 +87,12 @@ export const refusals = {
 } as const
 export type Refusal = keyof typeof refusals
 
-/** How an approved sample purchase ends when nothing refuses it. */
+/** How a sample purchase ends when nothing refuses it. */
 export const endings = {
   delivered: "コインが届く",
   refunded: "返金される",
   unknown: "結果を読めない",
+  unprepared: "見積もりを用意できない(ウォレットは開かない)",
 } as const
 export type Ending = keyof typeof endings
 

@@ -12,6 +12,8 @@ export type PurchaseRead<Result> =
   | { stage: string; paid?: number; signature?: string }
   | { delivered: Result }
   | { refunded: { paid: number; signature?: string } }
+  /** The chain confirms the contract refused it, which `buy` could not tell. */
+  | { refused: true }
   /** The signed purchase expired and the chain confirms it never arrived. */
   | { notReceived: true }
 
@@ -29,10 +31,13 @@ export interface PurchaseServices<Result> {
   /** Lamports besides the price, at the chain's current rates. */
   readCost(): Promise<number>
   /**
-   * Asks the wallet for one signature with a fresh quote. `signed` runs before the purchase is sent. A rejection
-   * means nobody can tell whether it was sent.
+   * Gets a fresh quote and asks the wallet for one signature. `walletOpens` runs right before the wallet is asked,
+   * `signed` before the purchase is sent. A rejection means nobody can tell whether it was sent.
    */
-  buy(signed: (signature: string) => void): Promise<BuyOutcome>
+  buy(progress: {
+    walletOpens: () => void
+    signed: (signature: string) => void
+  }): Promise<BuyOutcome>
   /** Reads the purchase that `buy` started. It never signs and never starts another. */
   readPurchase(): Promise<PurchaseRead<Result>>
 }
@@ -103,6 +108,12 @@ export function purchaseFlow<Result>({
     wake()
   }
 
+  async function refused() {
+    refusals++
+    const next = await readConditions()
+    answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
+  }
+
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
     turn++
@@ -111,27 +122,27 @@ export function purchaseFlow<Result>({
     if (signal.aborted) return
     if (!canDraw(read)) return answer(read)
     // The page shows the cost of this purchase before the wallet asks for it.
-    set({ ...read, own: { stage: "wallet", paid: price } })
+    set(read)
     let outcome: BuyOutcome | "unknown"
     let signature: string | undefined
     buying = true
     try {
-      outcome = await services.buy((value) => {
-        signature = value
-        set({ own: { stage: "sent", paid: price, signature } })
+      outcome = await services.buy({
+        walletOpens: () => set({ own: { stage: "wallet", paid: price } }),
+        signed(value) {
+          signature = value
+          set({ own: { stage: "sent", paid: price, signature } })
+        },
       })
     } catch {
       outcome = "unknown"
     }
+    if (outcome === "refused") await refused()
     buying = false
-    if (signal.aborted) return
-    if (outcome === "refused") {
-      refusals++
-      const next = await readConditions()
-      return answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
-    }
+    if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
-    if (outcome === "unprepared") return answer({ ...read, pool: "unreadable" })
+    // The reads succeed, so without the hold the next one would take the message away at once.
+    if (outcome === "unprepared") return answer(read, { held: true })
     purchaseFailures = 0
     set({ own: { stage: "sent", paid: price, signature, unread: outcome === "unknown" } })
     wake()
@@ -183,6 +194,7 @@ export function purchaseFlow<Result>({
     }
     turn++
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
+    if ("refused" in read) return refused()
     if ("notReceived" in read) return answer(await readConditions(), { after: { kind: "refused" } })
     refusals = 0
     const after = "refunded" in read ? { kind: "refunded" as const, ...read.refunded } : null

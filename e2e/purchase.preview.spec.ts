@@ -238,6 +238,23 @@ test("two refusals in a row wait for the buyer", async ({ page }) => {
   await expect(wallet).toHaveCount(0)
 })
 
+test("without a quote the wallet stays closed until the buyer checks and draws again", async ({
+  page,
+}) => {
+  await open(page, { purchase: "ready", ending: "unprepared" })
+  const { button, wallet, signatures } = panel(page)
+  await button.click()
+  await expect(button).toHaveText("Checking…")
+  await expect(button).toHaveText("Check again")
+  // Longer than one background read, which must not bring the draw back.
+  await page.waitForTimeout(6_000)
+  await expect(button).toHaveText("Check again")
+  await button.click()
+  await expect(button).toHaveText("Draw now")
+  await expect(wallet).toHaveCount(0)
+  expect(await signatures()).toBe("0")
+})
+
 test("checking an unknown result again makes no new purchase", async ({ page }) => {
   await open(page, { purchase: "ready", ending: "unknown" })
   const { action, button, description, wallet, signatures } = panel(page)

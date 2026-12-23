@@ -24,12 +24,13 @@
     "check:static": "bun run format:check && bun run lint && bun run typecheck",
     "check": "bun run check:static && bun run test",
     "prepare": "lefthook install",
-    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts coin-activity.spec.ts pack-production.spec.ts static-assets.spec.ts design-values.spec.ts --project=desktop-chromium",
+    "test:e2e": "playwright test routes.spec.ts preferences.spec.ts controls.spec.ts trade-demo.spec.ts client-errors.spec.ts analytics.spec.ts header.spec.ts coin-activity.spec.ts static-assets.spec.ts design-values.spec.ts draw-quote.spec.ts --project=desktop-chromium",
     "deploy:dry": "vite build && wrangler deploy --dry-run",
     "maps:upload": "bun scripts/upload-client-maps.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
+    "@collectorcrypt/ecvrf": "0.1.1",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@metamask/jazzicon": "2.0.0",
     "@metaplex-foundation/mpl-core": "1.10.0",

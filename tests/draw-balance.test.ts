@@ -1,0 +1,30 @@
+import { afterEach, expect, spyOn, test } from "bun:test"
+
+import { networkCost } from "../src/edition/draw-balance"
+
+const mocks: { mockRestore(): void }[] = []
+afterEach(() => mocks.splice(0).forEach((mock) => mock.mockRestore()))
+
+test("a cost read that hangs is given up, and the next one asks again", async () => {
+  const deadline = new AbortController()
+  let asked = 0
+  const answers = async (_: unknown, init?: RequestInit) => {
+    asked++
+    if (asked > 1) return Response.json({ result: 1_000_000 })
+    return new Promise<Response>((_, reject) =>
+      init?.signal?.addEventListener("abort", () => reject(new Error("Timed out"))),
+    )
+  }
+  mocks.push(
+    spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal),
+    spyOn(globalThis, "fetch").mockImplementation(answers as typeof fetch),
+  )
+  const hung = networkCost(false).catch(() => "given up")
+  await Promise.resolve()
+  deadline.abort()
+  expect(await Promise.race([hung, new Promise((resolve) => setTimeout(resolve, 100))])).toBe(
+    "given up",
+  )
+  expect((await networkCost(false)).cost).toBe(1_010_000)
+  expect(asked).toBe(2)
+})

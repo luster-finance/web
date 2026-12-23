@@ -1,7 +1,5 @@
-import { env } from "cloudflare:workers"
 import type { ReactNode } from "react"
 
-import { ticketPriceJpy } from "../worker/quote"
 import { AnalyticsScreen } from "./analytics/screen"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
@@ -19,14 +17,6 @@ const navIcons = {
     "M3 9l2-5h14l2 5v2a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2V9Zm1 5v6h16v-6m-11 6v-5h6v5M3 9h18",
   "/profile": "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
 } satisfies Partial<Record<PagePath, string>>
-
-export function ticketPrice() {
-  try {
-    return ticketPriceJpy(env)
-  } catch {
-    return null // Pay config explains an invalid ticket.
-  }
-}
 
 // Header, footer and the client entry shared by Market, Profile and the 404 page. Every slot the browser fills
 // later (account button, prices, counts, lists) is rendered here or in the page at its final size, so nothing moves.
@@ -95,7 +85,7 @@ export async function Site({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <PageFrame ticket={ticketPrice()} drawBar={<DrawBar display={d} />}>
+      <PageFrame drawBar={<DrawBar display={d} />}>
         {import.meta.env.MODE === "design-review" && (
           <a className="review-note" href="/design-review">
             Design review · Simulated · 状態一覧

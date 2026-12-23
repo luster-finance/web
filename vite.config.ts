@@ -10,6 +10,11 @@ import { localIndex } from "./scripts/local-index.ts"
 import { vinextRouteCommit } from "./scripts/vinext-route-commit.ts"
 
 const release = randomUUID()
+// Both review builds show the purchase with sample data and a simulated wallet.
+const samplePurchases = {
+  find: /^(?:\.{1,2}\/)+purchase-source$/,
+  replacement: fileURLToPath(new URL("./scripts/pr-preview/purchase-source.ts", import.meta.url)),
+}
 export default defineConfig(({ mode }) => ({
   resolve: {
     alias:
@@ -25,12 +30,7 @@ export default defineConfig(({ mode }) => ({
               find: /^(?:\.{1,2}\/)+worker\/display-rates$/,
               replacement: fileURLToPath(new URL("./scripts/pr-preview/rates.ts", import.meta.url)),
             },
-            {
-              find: /^(?:\.{1,2}\/)+live-paid(?:\.ts)?$/,
-              replacement: fileURLToPath(
-                new URL("./scripts/pr-preview/payment.ts", import.meta.url),
-              ),
-            },
+            samplePurchases,
           ]
         : mode === "design-review"
           ? [
@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => ({
                   new URL("./scripts/design-review/session.ts", import.meta.url),
                 ),
               },
+              samplePurchases,
             ]
           : [],
   },

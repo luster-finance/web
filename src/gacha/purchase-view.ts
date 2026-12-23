@@ -1,4 +1,5 @@
-// What the purchase panel says. Pure: src/gacha/purchase.ts moves the state, src/edition/purchase-panel.ts draws it.
+// What the purchase panel says: the button on screen, a few words for screen readers, and a notice when something
+// went wrong or was paid back. Pure: src/gacha/purchase.ts moves the state, src/edition/purchase-panel.ts shows it.
 
 /** What the chain says about the pool, from the last read the page trusts. */
 export type Pool = "open" | "busy" | "soldOut" | "notOpen" | "unreadable"
@@ -18,7 +19,7 @@ export type OwnPurchase = {
   unread?: boolean
 }
 
-/** What the last purchase left behind. Its sentence stays until the next press. */
+/** What the last purchase left behind, until the next press. */
 export type Aftermath =
   | { kind: "refused" }
   | { kind: "cancelled" }
@@ -68,12 +69,25 @@ const buttons = {
 } as const satisfies Record<string, readonly [Look, string]>
 export type PurchaseStep = keyof typeof buttons
 
+/** Shown once, over the page. The same `about` again means the buyer has been told already. */
+export type PurchaseNotice = {
+  about: "unread" | "unreadable" | "refused" | "refunded"
+  kind: "error" | "info" | "success"
+  title: string
+  detail: string
+  /** Waits to be closed. The others leave by themselves. */
+  stays: boolean
+  /** The transaction the notice links to. */
+  signature?: string
+}
+
 export type PurchaseView = {
   step: PurchaseStep
   look: Look
   label: string
-  description: string
-  signature?: string
+  /** What the label leaves out, for screen readers only. */
+  spoken: string
+  notice: PurchaseNotice | null
 }
 
 const stages = new Map<string, PurchaseStep>([
@@ -95,68 +109,90 @@ function stepOf({ own, checking, pool, intake, cost, held }: PurchaseState): Pur
   return cost === null || held ? "unreadable" : "ready"
 }
 
-/** The full text of what the ready state says in short, for the end of a proof. */
+/** The end of every proof. Nothing says it before a purchase. */
 export const proofLimits =
   "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
 
-const refusal = "You weren’t charged for the draw, but a network fee may have been charged."
-
-function refusedDescription(step: PurchaseStep) {
+function speak(step: PurchaseStep, { own, after }: PurchaseState) {
+  // Nothing on screen says it, so only a screen reader needs to be told that the wallet is out of the way.
+  if (!own && after?.kind === "cancelled") return "Signature cancelled. Nothing was sent."
   switch (step) {
-    case "ready":
-      return "You can draw now. No payment was made earlier."
-    case "unreadable":
-      return "Can’t check now. " + refusal
-    default:
-      return refusal
-  }
-}
-
-function describe(step: PurchaseStep, paid: number) {
-  switch (step) {
-    case "ready":
-      return "Unfinished draws refund the price only. Luster could stop a draw after seeing its result."
     case "busy":
       return "You can draw here when it finishes."
     case "soldOut":
       return "All 100 coins have been drawn."
     case "notOpen":
       return "You can draw here once it opens."
-    case "unreadable":
-    case "checking":
-      return "We can’t tell if you can draw right now."
-    case "preparing":
-    case "wallet":
-      return ""
     case "confirming":
       return "Waiting for purchase confirmation."
     case "drawing":
       return "Purchase confirmed. Waiting for the result."
-    case "resultUnknown":
-    case "checkingResult":
-      return "We can’t confirm the result yet. Checking again won’t charge you."
     case "refunding":
-      return `The draw didn’t finish in time. Returning ${sol(paid)} to you.`
+      return `The draw didn’t finish in time. Returning ${sol(own!.paid)} to you.`
+    default:
+      return ""
   }
 }
 
-export function purchaseView(state: PurchaseState): PurchaseView {
-  const { own, after } = state
-  const step = stepOf(state)
-  const [look, label] = buttons[step]
-  const view = { step, look, label }
-  if (own) return { ...view, description: describe(step, own.paid), signature: own.signature }
-  if (after?.kind === "cancelled")
-    return { ...view, description: "Signature cancelled. Nothing was sent." }
+function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNotice | null {
+  if (own)
+    return own.unread
+      ? {
+          about: "unread",
+          kind: "info",
+          title: "We can’t confirm the result yet",
+          detail: "Checking again won’t charge you.",
+          stays: true,
+          signature: own.signature,
+        }
+      : null
   if (after?.kind === "refunded")
     return {
-      ...view,
-      description: `${sol(after.paid)} was returned to your wallet. Network costs aren’t refunded.`,
+      about: "refunded",
+      kind: "success",
+      title: `${sol(after.paid)} returned`,
+      detail: "The draw didn’t finish in time. Network costs aren’t refunded.",
+      stays: true,
       signature: after.signature,
     }
-  if (after?.kind === "refused" && step !== "checking")
-    return { ...view, description: refusedDescription(step) }
-  return { ...view, description: describe(step, 0) }
+  if (after?.kind === "refused")
+    // That the draw is free again is only true for now, so this one leaves by itself.
+    return step === "ready"
+      ? {
+          about: "refused",
+          kind: "info",
+          title: "You can draw now",
+          detail: "You weren’t charged for the earlier draw. A network fee may have been charged.",
+          stays: false,
+        }
+      : {
+          about: "refused",
+          kind: "info",
+          title: "You weren’t charged for the draw",
+          detail: "A network fee may have been charged.",
+          stays: true,
+        }
+  if (step === "unreadable")
+    return {
+      about: "unreadable",
+      kind: "error",
+      title: "Can’t check now",
+      detail: "You weren’t charged for the draw.",
+      stays: true,
+    }
+  return null
+}
+
+export function purchaseView(state: PurchaseState): PurchaseView {
+  const step = stepOf(state)
+  const [look, label] = buttons[step]
+  return {
+    step,
+    look,
+    label,
+    spoken: speak(step, state),
+    notice: noticeOf(state, step),
+  }
 }
 
 const amount = (lamports: number, options: Intl.NumberFormatOptions) =>

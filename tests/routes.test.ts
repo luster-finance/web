@@ -11,7 +11,7 @@ describe("routes", () => {
       "/profile/",
       "/coins/07",
       "/coins/100",
-      "/api/pay/config",
+      "/api/gacha/status",
       "/missing",
     ])
       expect(redirectTarget(path)).toBeNull()
@@ -25,8 +25,8 @@ describe("routes", () => {
       "/shop": "/",
       "/shop/owl": "/",
       "/demo": "/",
-      "/pay": "/?pay=1",
-      "/pay/": "/?pay=1",
+      "/pay": "/market",
+      "/pay/": "/market",
       "/portfolio": "/profile",
       "/coins/7": "/coins/07",
       "/coins/0": "/",

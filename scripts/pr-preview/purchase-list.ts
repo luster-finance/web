@@ -1,4 +1,4 @@
-import { checks, endings, refusals, scenarios } from "./purchase-scenarios"
+import { balances, checks, endings, refusals, scenarios } from "./purchase-scenarios"
 
 const languages = { ja: "日本語", en: "English", "zh-CN": "简体中文", ko: "한국어" }
 
@@ -19,10 +19,31 @@ export const purchaseList =
       item(`${number} ${label}`, "/", { purchase: name }),
     ),
   )}
+<h2>トースト</h2><p>T1だけが自動で消えます。T3は、押した時だけ出ます。</p>${list([
+    item("T1 断られた後、もう引ける", "/", { purchase: "refused-ready" }),
+    item("T2 断られた後、まだ引けない(ほかの人が抽選中)", "/", { purchase: "refused-busy" }),
+    item("T2 断られた後、まだ引けない(売り切れ)", "/", { purchase: "refused-sold-out" }),
+    item("T2 断られた後、まだ引けない(準備中)", "/", { purchase: "refused-not-open" }),
+    item("T2 断られた後、受付可否を読めない", "/", { purchase: "refused-unreadable" }),
+    item("T3 押したが、受付可否を読めない", "/", { purchase: "unreadable", press: "1" }),
+    item("T4 購入後に結果を読めない", "/", { purchase: "result-unknown" }),
+    item("T5 返金済み", "/", { purchase: "refunded" }),
+  ])}
 <h2>押してから終わるまで</h2><p>「今すぐ引く」を押し、模擬の承認画面で選びます。</p>${list(
     Object.entries(endings).map(([ending, label]) =>
       item(label, "/", { purchase: "ready", ending }),
     ),
+  )}
+<h2>待っている間に別の画面を開く</h2><p>押して承認した後、20秒のうちに、最近の抽選からコインを開いて待ちます。</p>${list(
+    [item("コインのシートを開いて待つ", "/", { purchase: "ready", wait: "20" })],
+  )}
+<h2>残高が足りない時</h2><p>「今すぐ引く」を押します。足りない時だけAdd SOLが開き、ウォレットは開きません。</p>${list(
+    [
+      ...Object.entries(balances).map(([balance, { label }]) =>
+        item(`残高: ${label}`, "/", { purchase: "ready", balance }),
+      ),
+      item("残高は0、売り切れ(Add SOLは開かない)", "/", { purchase: "sold-out", balance: "empty" }),
+    ],
   )}
 <h2>承認の後に断られる</h2>${list(
     Object.entries(refusals).map(([refused, label]) =>
@@ -37,4 +58,7 @@ export const purchaseList =
       .filter(([check]) => check !== "checking")
       .map(([check, label]) => item(label, "/profile", { check })),
   )}
+<h2>マイページの抽選履歴の返金済みの行</h2>${list([
+    item("返金済みと、届いたコイン", "/profile", { check: "matched", ending: "refunded" }),
+  ])}
 <h2>コイン詳細のProofタブ</h2>${list([item("限界の説明の全文", "/", { purchase: "ready", coin: "10" })])}</html>`

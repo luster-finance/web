@@ -1,13 +1,13 @@
-import { clusters } from "../catalog"
+import { clusters } from "../clusters"
 import { copyButton } from "../copy-button"
 import { setText } from "../i18n/browser"
 import { onSession } from "../privy"
-import { ReadCache } from "../read-cache"
+import { ReadCache, SHARED_READ_MS } from "../read-cache"
 import { h } from "../ui"
 import { walletScope } from "../wallet-scope"
+import { readBalanceForDraw } from "./draw-balance"
 import { openSheet, type Sheet, type SheetHandoff } from "./sheet"
 
-export const feeReserve = 10_000_000
 const balances = new WeakMap<
   NonNullable<ReturnType<typeof walletScope>>,
   {
@@ -48,6 +48,7 @@ export async function readBalance(address: string, reuse = true) {
           method: "getBalance",
           params: [address, { commitment: "confirmed" }],
         }),
+        signal: AbortSignal.timeout(SHARED_READ_MS),
       })
       const body: { result?: { value?: unknown } } = await response.json()
       const value = body.result?.value
@@ -81,8 +82,27 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
   let unsubscribe: (() => void) | undefined
   const closeOnRoute = () => sheet.dispose()
   let initial = walletBalance()
-  const amount = h("b", {}, solAmount(walletBalance()))
+  const amount = h("b")
+  const showAmount = (lamports: number | null) => {
+    const text = solAmount(lamports)
+    amount.style.setProperty("--characters", String(text.length))
+    setText(amount, text)
+  }
+  showAmount(walletBalance())
   const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
+  let needed: number | undefined
+  const required = h(
+    "p",
+    { className: "fine" },
+    h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL to draw"),
+  )
+  readBalanceForDraw().then(
+    (value) => {
+      needed = value
+      setText(required, `${solAmount(value)} to draw`)
+    },
+    () => required.replaceChildren(), // Without the amount the sheet says neither what is needed nor "Ready".
+  )
   const copy = copyButton({
     value: address,
     variant: "filled",
@@ -90,11 +110,7 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
   })
   const sheet: Sheet = openSheet(
     "Add SOL",
-    [
-      h("p", { className: "deposit-balance" }, amount),
-      h("p", { className: "fine" }, "0.01 SOL to draw"),
-      status,
-    ],
+    [h("p", { className: "deposit-balance" }, amount), required, status],
     {
       title: "Add SOL",
       actions: h("div", {}, copy),
@@ -124,13 +140,13 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
     try {
       const value = await readBalance(address)
       if (value === null || !sheet.dialog.open) return
-      setText(amount, solAmount(value))
+      showAmount(value)
       initial ??= value
       setText(
         status,
         value > initial
           ? `${solAmount(value - initial)} arrived`
-          : value >= feeReserve
+          : needed !== undefined && value >= needed
             ? "Ready to draw"
             : "Waiting for SOL…",
       )

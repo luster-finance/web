@@ -27,7 +27,7 @@ WebKit はページを離れ始めると、取得中の JS を取り消す。Rea
 
 ### メニューの切り替え
 
-Gacha、Market、Profile の RSC は URL、言語、為替レート、チケットの値段だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
+Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の代金だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
 
 メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターも同じ押下で動き出す。React は最初の部分をそのクリックの終わりに描き、ルーターの画面は分割して描くため、最初の部分が次のフレームに出る。ルーターの最初の移動だけは、そのコードを初めて実行してフレームを遅らせるため、フレームの後に始める。全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。押下中に読み込みが終わった元の画面のモジュールは、文書全体から要素を探すため最初の画面にも作用してしまう。そこで押下が取り消されるまで待ち、画面が確定した場合は実行しない。先読みはページのモジュールが動き始めてから始める（モジュールのない画面では起動時から）。
 
@@ -41,9 +41,9 @@ Gacha、Market、Profile の RSC は URL、言語、為替レート、チケッ�
 
 ## 設定とデータ
 
-[wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
+[wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと有料券 API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
+V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと見積もりの API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
 
 テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
@@ -54,30 +54,55 @@ V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts
 
 列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。
 
-V3 の抽選と有料抽選の状態はそれぞれのオンチェーンアカウントにある。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
+抽選の状態はオンチェーンのチケットと証明の記録にある。ブラウザには、送信する前に署名と有効期限を保存し(`src/gacha/purchase-record.ts`)、再読み込みの後は同じ購入を読み直す。届いた結果の保存は表示だけに使う。
+
+取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。値がチェーンに残るのは約3分間なので、終わらなければ「照合していない」で確定する。
+
+### 抽選の見積もり
+
+`GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
+
+代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
+
+| 設定                                                             | 種類            | 内容                                                                                                                      |
+| ---------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `SETTLER`                                                        | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)         |
+| `QUOTE_BUYERS`                                                   | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない |
+| `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                              |
+| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                          |
+| `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                       |
+
+`SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数の文字列（例: `"12701"`）にする。
+
+IP アドレス、買い手、全体の順に数え、先に断った分は後の数に入れない。IPv6 は /64 を1つと数える。数は Cloudflare の拠点ごとに分かれ、遅れて反映されるので、`QUOTE_TOTAL_LIMITER` も拠点ごとのおおよその上限になる（[Cloudflare の説明](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy)）。厳密な全体の上限にはならないので、それは精算Workerの側で設ける。
+
+### 抽選の SDK
+
+`src/contracts/idl/sdk` は contracts の `client/` の写し。プログラム ID は写した IDL の `address` が正本。ブラウザと索引が読む `src/contracts/clusters.json` の `programId` との一致は単体テストで確かめる。版を替える時は、手元の contracts の clone とコミットを渡して実行する。
 
 ```sh
-anchor idl type src/contracts/idl/coin_draw.json -o src/contracts/idl/coin_draw.d.ts
-anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inventory_draw.d.ts
+bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 ```
+
+変わるのは `src/contracts/idl/sdk` だけで、写し元のコミットと各ファイルの blob は `source.json` に残る。写しを手で直すと単体テストが失敗する。
 
 ## 検証
 
-`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium と WebKit のテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium と WebKit のテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`purchase.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
 
 [check.yml](../.github/workflows/check.yml) は `static`（整形、lint、型）、`unit`、`build`、`e2e` を並列に動かし、最後の `check` が全 job の成功を確かめる。1つでも失敗・取り消し・スキップになると `check` は失敗する。マージの条件に使うのは `check` だけ。
 
-`e2e` の各行は、自分の runner で Worker をビルドして起動し、`tests` のコマンドを上から順に実行する。`server` は、公開ビルドの `public`（5179）か、確認用ビルドの `design-review`（5180）を選ぶ。E2E のファイルを増やすときは、同じ `server` で所要時間の短い行に追記する。別のビルドが要るときは、起動 step の `case` に1つ、行を1つ足す。`check` の `needs` は変えなくてよい。
+`e2e` の各行は、自分の runner で Worker をビルドして起動し、`tests` のコマンドを上から順に実行する。`server` は、公開ビルドの `public`（5179）、確認用ビルドの `design-review`（5180）、PR プレビューの `pr-preview`（5181）から選ぶ。E2E のファイルを増やすときは、同じ `server` で所要時間の短い行に追記する。別のビルドが要るときは、起動 step の `case` に1つ、行を1つ足す。`check` の `needs` は変えなくてよい。
 
 ### 開封のレビュー用 Worker
 
-`scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、決済シートの応答は署名のない表示用のデータを返す。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
+`scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、購入は PR プレビューと同じ模擬データ（`scripts/pr-preview/purchase-source.ts`）で動く。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
 
 ### 表示言語と参考為替レート
 
 Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨の選択肢はなく、表示言語で決める（英語 USD、日本語 JPY、簡体字中国語 CNY、韓国語 KRW）。以前の版が保存した通貨の cookie は読まない。
 
-表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。`/pay` のチケット原価、CoinGecko のトークン価格と流動性チェック、署名・送信額は従来の円建て決済経路で決まる。
+表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。抽選の代金は為替を使わず、lamports の設定だけで決まる。
 
 Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
 

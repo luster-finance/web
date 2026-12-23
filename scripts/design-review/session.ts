@@ -1,9 +1,9 @@
 // Replaces the wallet provider in this build. It cannot sign or send transactions.
 import "./review.css"
-import { clusters } from "../../src/catalog"
+import { clusters } from "../../src/clusters"
 import { showOperationFailure } from "../../src/operation-notice"
 import type { Session } from "../../src/privy"
-import { fixtureWallet, pool, sample } from "./data"
+import { fixtureWallet } from "./data"
 
 const wallet = { address: fixtureWallet, label: "Simulated wallet" }
 const secondWallet = { ...wallet, address: "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN" }
@@ -84,17 +84,7 @@ export function mountPrivy() {
         ? 91502295
         : 420000000,
   )
-  if (state === "history") {
-    const key = ["luster-v3", pool, fixtureWallet].join(":")
-    if (!localStorage.getItem(key))
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          draws: [{ ...sample, at: Date.now(), indexedSlot: sample.indexed.slot }],
-        }),
-      )
-    document.querySelector<HTMLInputElement>('input[value="pulls"]')?.click()
-  }
+  if (state === "history") document.querySelector<HTMLInputElement>('input[value="pulls"]')?.click()
   document.getElementById("privy-root")?.setAttribute("data-fixture-provider", "")
   if (state === "auth-loading" || state === "restoring") {
     current = { ...current, ready: false }
@@ -102,4 +92,5 @@ export function mountPrivy() {
     if (state === "restoring") setTimeout(() => connected(true), 1800)
   } else if (state === "auth-no-wallet") connected(true, null)
   else connected(state !== "guest" && state !== "auth-out" && !failLogin && !lateLogin)
+  void import("./machine").then(({ startReview }) => startReview())
 }

@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
+import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
@@ -211,4 +212,63 @@ test("an unreadable result keeps its transaction and asks for no second signatur
   control.unreadable = false
   await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
   expect(signed).toHaveLength(1)
+})
+
+test("a result tells its value and chance in the buyer's language, whole on every screen", async ({
+  page,
+}) => {
+  const { chain } = await serve(page)
+  const buyer = chain.wallet.publicKey.toBase58()
+  const damaged = savedPurchase(buyer, { serial: 2, ticket: "1".repeat(32) })
+  await savePurchases(page, buyer, [
+    savedPurchase(buyer, { serial: 1, poolBefore: 88 }),
+    // This browser lost the count, so there is no chance to tell.
+    { ...damaged, poolBefore: undefined! },
+  ])
+  const words = {
+    en: ["demo value", "1 of 88, a 1.1% chance"],
+    ja: ["参考価格(デモ)", "当選確率 1/88(1.1%)"],
+    "zh-CN": ["参考价(演示)", "抽取概率 1/88(1.1%)"],
+    ko: ["참고가(데모)", "당첨 확률 1/88(1.1%)"],
+  }
+  for (const [lang, [value, chance]] of Object.entries(words)) {
+    await page.goto(`/profile?lang=${lang}&signer=injected`)
+    await page.locator(".account button").click()
+    await page.locator("input[value=pulls]").check({ force: true })
+    for (const [name, text] of [
+      ["Theron Owl", `${value} · ${chance}`],
+      ["Myrsa Owl", value],
+    ] as const) {
+      await page.locator("#p-pulls").getByRole("button", { name, exact: true }).click()
+      const line = page.locator("dialog[open] .prize-value")
+      for (const width of [360, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        const seen = await line.evaluate((p) => {
+          const amount = p.querySelector("b")!
+          const phrases = [...p.querySelectorAll(":scope > span")]
+          return {
+            text: p.textContent.replace(amount.textContent, "").trim(),
+            broken: phrases.filter((phrase) => {
+              const range = document.createRange()
+              range.selectNodeContents(phrase)
+              // The amount is taller than the words after it, so a line is where two boxes overlap.
+              const boxes = [...range.getClientRects()].filter((box) => box.width)
+              return boxes.some((box) => box.top >= boxes[0]!.bottom)
+            }).length,
+            outside: phrases.some((phrase) => {
+              const { left, right } = phrase.getBoundingClientRect()
+              return left < 0 || right > document.documentElement.clientWidth
+            }),
+          }
+        })
+        expect.soft(seen, `${name}, ${lang} at ${width}px`).toEqual({
+          text,
+          broken: 0,
+          outside: false,
+        })
+      }
+      await page.keyboard.press("Escape")
+      await expect(page.locator("dialog[open]")).toHaveCount(0)
+    }
+  }
 })

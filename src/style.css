@@ -360,6 +360,8 @@ dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { 
 .tile dt { font-size: 12px; line-height: 16px }
 .tile dd { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .prize-value { font-size: 13px; color: var(--secondary) }
+/* A narrow screen breaks the line after the dot, never inside a phrase. */
+.prize-value > span { white-space: nowrap }
 .prize-value b { font: 400 26px/1.2 var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 .chip-status { display: inline-flex; align-items: center; gap: 6px; width: fit-content; font-size: 13px; color: var(--secondary) }
 .chip-status::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--outline) }

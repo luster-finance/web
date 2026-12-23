@@ -120,9 +120,16 @@ export function resultPrize(serial: number, poolBefore?: number | null) {
     h(
       "p",
       { className: "prize-value" },
-      h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-      " demo value",
-      poolBefore ? ` · 1 of ${poolBefore}, a ${percent(1 / poolBefore)} chance` : "",
+      h(
+        "span",
+        {},
+        h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+        " demo value",
+        poolBefore ? " ·" : "",
+      ),
+      ...(poolBefore
+        ? [" ", h("span", {}, `1 of ${poolBefore}, a ${percent(1 / poolBefore)} chance`)]
+        : []),
     ),
   ]
 }

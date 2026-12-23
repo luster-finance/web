@@ -22,7 +22,7 @@ test("missing build assets return an uncacheable 404 without falling through to 
   expect(asset.headers()["content-type"]).toMatch(/javascript/)
   expect(asset.headers()["cache-control"]).toContain("immutable")
 
-  const api = await request.get("/api/pay/config")
+  const api = await request.get("/api/gacha/status")
   expect(api.ok()).toBe(true)
   expect(api.headers()["content-type"]).toContain("application/json")
 })

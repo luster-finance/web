@@ -101,6 +101,7 @@ export function rpcClient(
   urls: string | string[],
   doFetch: (url: string, init: RequestInit) => Promise<Response> = fetch,
   wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+  timeoutMs = RPC_TIMEOUT_MS,
 ) {
   const list = [urls]
     .flat()
@@ -135,13 +136,13 @@ export function rpcClient(
         redirect = "error"
       }
     }
-    // A hung request would hold the run (and its lease) until the platform kills it; give up after RPC_TIMEOUT_MS.
+    // A hung request would hold the run (and its lease) until the platform kills it; give up after `timeoutMs`.
     const response = await doFetch(redirect === "error" ? endpoint.href : url, {
       method: "POST",
       headers,
       redirect,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     }).catch((error) => {
       throw new Error(
         `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,

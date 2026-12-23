@@ -237,6 +237,8 @@ export const designs = [
 ]
 
 const pad = (n: number) => String(n).padStart(2, "0")
+/** The full-size image of a design, for the site's own pages. */
+export const imagePath = (file: string) => `/inventory/images/${file}`
 export const imageUrl = (file: string) => `${ORIGIN}/inventory/v3/images/${file}`
 export const metadataPath = (serial: number) => `/inventory/v3/${pad(serial)}.json`
 export const metadataUrl = (serial: number) => ORIGIN + metadataPath(serial)

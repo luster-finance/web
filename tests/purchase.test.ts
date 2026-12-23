@@ -1,0 +1,640 @@
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
+
+import {
+  purchaseFlow,
+  PURCHASE_READ_MS,
+  READ_MS,
+  SLOW_PURCHASE_READ_MS,
+  type PurchaseEnd,
+  type PurchaseRead,
+  type PurchaseServices,
+} from "../src/gacha/purchase"
+import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
+
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+let page: AbortController
+afterEach(() => page.abort())
+
+/** A promise stands for a read whose answer is still on its way. */
+type Answer<T> = T | Error | Promise<T>
+/** A purchase against services the test controls. `tick` ends the current background wait. */
+function setup(start: Partial<PurchaseState> = {}) {
+  page = new AbortController()
+  const chain = { pool: "open", intake: "open", cost: 3_000_000, funded: true } as {
+    funded: Answer<boolean>
+    pool: Answer<"open" | "busy" | "soldOut" | "notOpen">
+    intake: Answer<"open" | "paused">
+    cost: Answer<number>
+  }
+  const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0 }
+  const tab = { hidden: false }
+  let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
+  let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
+  type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
+  let purchase: Answer<Read> = { stage: "sent" }
+  const read = <T>(value: Answer<T>): Promise<T> =>
+    value instanceof Error ? Promise.reject(value) : Promise.resolve(value)
+  const services: PurchaseServices<string> = {
+    readPool() {
+      calls.conditions++
+      return read(chain.pool)
+    },
+    readIntake: () => read(chain.intake),
+    readCost: () => read(chain.cost),
+    canPay: () => read(chain.funded),
+    async buy({ walletOpens, signed }) {
+      calls.buy++
+      buying = Promise.withResolvers()
+      if ((await quote) === "unprepared") return "unprepared"
+      walletOpens()
+      calls.wallet++
+      const outcome = await buying.promise
+      if (outcome !== "cancelled") signed("signature " + calls.buy)
+      return outcome
+    },
+    async readPurchase() {
+      calls.purchase++
+      const answer = await read(purchase)
+      return "stage" in answer ? answer : { ...answer, close: () => void calls.closed++ }
+    },
+  }
+  const states: PurchaseState[] = []
+  const delivered: string[] = []
+  let wait = Promise.withResolvers<void>()
+  let waited = 0
+  const flow = purchaseFlow({
+    services,
+    price: 120_000,
+    start,
+    onChange: (state) => states.push(state),
+    onDelivered: (result) => delivered.push(result),
+    onShort: () => calls.short++,
+    signal: page.signal,
+    hidden: () => tab.hidden,
+    sleep(ms) {
+      waited = ms
+      return wait.promise
+    },
+  })
+  const view = () => purchaseView(states.at(-1)!)
+  return {
+    chain,
+    calls,
+    tab,
+    delivered,
+    flow,
+    view,
+    steps: () => states.map((state) => purchaseView(state).step),
+    state: () => states.at(-1)!,
+    waited: () => waited,
+    async tick() {
+      const done = wait
+      wait = Promise.withResolvers()
+      done.resolve()
+      await settle()
+    },
+    async press() {
+      void flow.draw()
+      await settle()
+    },
+    async answer(outcome: "sent" | "cancelled" | "refused" | Error) {
+      if (outcome instanceof Error) buying.reject(outcome)
+      else buying.resolve(outcome)
+      await settle()
+    },
+    quotes(next: Promise<"ready" | "unprepared">) {
+      quote = next
+    },
+    reads(next: Answer<Read>) {
+      purchase = next
+    },
+  }
+}
+const failure = new Error("Read failed")
+
+describe("a read that never answers", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+  const pass = async (ms: number) => {
+    jest.advanceTimersByTime(ms)
+    await settle()
+  }
+
+  test("of the pool, the intake or the cost ends as unreadable, and its late answer changes nothing", async () => {
+    for (const [name, answer] of [
+      ["pool", "open"],
+      ["intake", "open"],
+      ["cost", 3_000_000],
+    ] as const) {
+      const p = setup()
+      await settle()
+      const late = Promise.withResolvers<never>()
+      Object.assign(p.chain, { [name]: late.promise })
+      await p.press()
+      // The page reads again on its own afterwards. That answer is another one.
+      Object.assign(p.chain, { [name]: new Promise<never>(() => {}) })
+      await pass(READ_MS - 1)
+      expect(p.view().step).toBe("preparing")
+      await pass(1)
+      expect(p.view().step).toBe("unreadable")
+      late.resolve(answer as never)
+      await settle()
+      expect(p.view().step).toBe("unreadable")
+      expect(p.calls).toMatchObject({ buy: 0, wallet: 0 })
+      page.abort()
+    }
+  })
+
+  test("of the balance stops nothing, and its late answer changes nothing", async () => {
+    const p = setup()
+    await settle()
+    const late = Promise.withResolvers<boolean>()
+    p.chain.funded = late.promise
+    await p.press()
+    await pass(READ_MS - 1)
+    expect(p.calls.buy).toBe(0)
+    await pass(1)
+    expect(p.view().step).toBe("wallet")
+    late.resolve(false)
+    await settle()
+    expect(p.view().step).toBe("wallet")
+    expect(p.calls).toMatchObject({ short: 0, buy: 1, wallet: 1 })
+  })
+
+  test("after Check again or in the background does not stop the next read", async () => {
+    const p = setup()
+    await settle()
+    p.chain.pool = new Promise<never>(() => {})
+    await p.press()
+    await pass(READ_MS)
+    void p.flow.check()
+    await pass(READ_MS)
+    expect(p.view().step).toBe("unreadable")
+    await p.tick()
+    await pass(READ_MS)
+    p.chain.pool = "open"
+    await p.tick()
+    expect(p.view().step).toBe("ready")
+  })
+
+  test("of a sent purchase offers to check again with its link, and the next answer goes on", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    await settle()
+    p.reads(new Promise<never>(() => {}))
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    // One failed read says nothing yet, as with any other failure.
+    expect(p.view().step).toBe("confirming")
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    expect(p.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { about: "unread", signature: "saved" },
+    })
+    void p.flow.check()
+    expect(p.view().step).toBe("checkingResult")
+    await settle()
+    await pass(SLOW_PURCHASE_READ_MS)
+    expect(p.view().step).toBe("resultUnknown")
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    expect(p.view().step).toBe("drawing")
+    expect(p.calls).toMatchObject({ buy: 0, wallet: 0 })
+  })
+
+  test("of a sent purchase that is only slow still arrives, once the buyer has been told", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    await settle()
+    p.reads(failure)
+    await p.tick()
+    await p.tick()
+    expect(p.view().step).toBe("resultUnknown")
+    const slow = Promise.withResolvers<PurchaseEnd<string>>()
+    p.reads(slow.promise)
+    await p.tick()
+    // Longer than the first reads get. Every read starts over, so a slow line would never finish within that.
+    await pass(PURCHASE_READ_MS * 2)
+    slow.resolve({ delivered: "coin" })
+    await settle()
+    expect(p.delivered).toEqual(["coin"])
+  })
+
+  test("of a sent purchase neither ends it nor replaces a newer answer once it comes late", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    await settle()
+    const late = Promise.withResolvers<PurchaseEnd<string>>()
+    p.reads(late.promise)
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    late.resolve({ delivered: "late" })
+    await settle()
+    expect(p.view().step).toBe("drawing")
+    expect(p.delivered).toEqual([])
+    expect(p.calls.closed).toBe(0)
+    p.reads({ delivered: "coin" })
+    await p.tick()
+    expect(p.delivered).toEqual(["coin"])
+    expect(p.calls.closed).toBe(1)
+  })
+
+  test("the buyer can take any time to approve in the wallet", async () => {
+    const p = setup()
+    await p.press()
+    await pass(60 * 60_000)
+    expect(p.view().step).toBe("wallet")
+    await p.answer("sent")
+    expect(p.state().own).toMatchObject({ stage: "sent", signature: "signature 1" })
+  })
+})
+
+describe("a hidden tab", () => {
+  test("stops reading whether the buyer can draw, and reads once at once when it is back", async () => {
+    const p = setup()
+    await settle()
+    const before = p.calls.conditions
+    p.tab.hidden = true
+    for (let i = 0; i < 3; i++) await p.tick()
+    expect(p.calls.conditions).toBe(before)
+    p.chain.pool = "busy"
+    p.tab.hidden = false
+    p.flow.resume()
+    await settle()
+    expect(p.calls.conditions).toBe(before + 1)
+    expect(p.view().step).toBe("busy")
+  })
+
+  test("still follows a purchase to its end", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("sent")
+    p.tab.hidden = true
+    const before = p.calls.purchase
+    await p.tick()
+    expect(p.calls.purchase).toBe(before + 1)
+    p.reads({ delivered: "coin" })
+    await p.tick()
+    expect(p.delivered).toEqual(["coin"])
+  })
+})
+
+describe("a press", () => {
+  test("checks first and opens the wallet only when the buyer can draw", async () => {
+    const p = setup()
+    await settle()
+    p.chain.cost = 3_100_000
+    await p.press()
+    expect(p.steps().slice(-2)).toEqual(["preparing", "wallet"])
+    expect(p.state().cost).toBe(3_100_000)
+    expect(p.calls.buy).toBe(1)
+    await p.flow.draw()
+    expect(p.calls.buy).toBe(1)
+  })
+
+  test("never opens the wallet when the pool, the intake or the cost says no", async () => {
+    const cases = [
+      [{ pool: "busy" }, "busy"],
+      [{ pool: "soldOut" }, "soldOut"],
+      [{ pool: "notOpen" }, "notOpen"],
+      [{ intake: "paused" }, "notOpen"],
+      [{ pool: failure }, "unreadable"],
+      [{ intake: failure }, "unreadable"],
+      [{ cost: failure }, "unreadable"],
+    ] as const
+    for (const [change, step] of cases) {
+      const p = setup()
+      await settle()
+      Object.assign(p.chain, change)
+      await p.press()
+      expect(p.view().step).toBe(step)
+      if (step !== "unreadable") expect(p.view().notice).toBeNull()
+      expect(p.calls.buy).toBe(0)
+      page.abort()
+    }
+  })
+
+  test("without enough SOL asks for it instead of opening the wallet", async () => {
+    const p = setup()
+    await settle()
+    p.chain.funded = false
+    await p.press()
+    expect(p.calls).toMatchObject({ short: 1, buy: 0, wallet: 0 })
+    expect(p.view().step).toBe("ready")
+    // Whether the buyer can draw comes first: more SOL would not help with a taken pool.
+    p.chain.pool = "busy"
+    await p.press()
+    expect(p.view().step).toBe("busy")
+    expect(p.calls.short).toBe(1)
+  })
+
+  test("goes on when the balance cannot be read", async () => {
+    const p = setup()
+    await settle()
+    p.chain.funded = failure
+    await p.press()
+    expect(p.calls).toMatchObject({ short: 0, buy: 1, wallet: 1 })
+  })
+
+  test("says to confirm in the wallet only when the wallet opens", async () => {
+    const p = setup()
+    const quote = Promise.withResolvers<"ready">()
+    p.quotes(quote.promise)
+    await p.press()
+    expect(p.calls).toMatchObject({ buy: 1, wallet: 0 })
+    expect(p.view().step).toBe("preparing")
+    quote.resolve("ready")
+    await settle()
+    expect(p.view().step).toBe("wallet")
+    expect(p.calls.wallet).toBe(1)
+  })
+
+  test("without a quote it asks to check again and stays there until the buyer does", async () => {
+    const p = setup()
+    await settle()
+    p.quotes(Promise.resolve("unprepared"))
+    await p.press()
+    expect(p.view()).toMatchObject({
+      step: "unreadable",
+      notice: { title: "Can’t check now" },
+    })
+    await p.tick()
+    await p.tick()
+    expect(p.view().step).toBe("unreadable")
+    await p.flow.check()
+    expect(p.view().step).toBe("ready")
+    expect(p.calls).toMatchObject({ buy: 1, wallet: 0 })
+    expect(p.steps()).not.toContain("wallet")
+  })
+
+  test("a cancelled signature leaves the draw ready, with nothing to tell", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("cancelled")
+    expect(p.view()).toMatchObject({
+      step: "ready",
+      notice: null,
+      spoken: "Signature cancelled. Nothing was sent.",
+    })
+  })
+})
+
+describe("a refused purchase", () => {
+  test("goes where the pool is now, without a new signature", async () => {
+    const cases = [
+      ["busy", "busy"],
+      ["open", "ready"],
+      ["soldOut", "soldOut"],
+      ["notOpen", "notOpen"],
+      [failure, "unreadable"],
+    ] as const
+    for (const [pool, step] of cases) {
+      const p = setup()
+      await p.press()
+      p.chain.pool = pool
+      await p.answer("refused")
+      expect(p.view().step).toBe(step)
+      expect(p.state().after).toEqual({ kind: "refused" })
+      expect(p.calls.buy).toBe(1)
+      page.abort()
+    }
+  })
+
+  test("becomes drawable again without a press and without opening the wallet", async () => {
+    const p = setup()
+    await p.press()
+    p.chain.pool = "busy"
+    await p.answer("refused")
+    p.chain.pool = "open"
+    await p.tick()
+    expect(p.view().notice?.title).toBe("You can draw now")
+    expect(p.calls.buy).toBe(1)
+  })
+
+  test("twice in a row waits for the buyer to check", async () => {
+    const p = setup()
+    for (let i = 0; i < 2; i++) {
+      await p.press()
+      await p.answer("refused")
+    }
+    expect(p.view().step).toBe("unreadable")
+    await p.tick()
+    expect(p.view().step).toBe("unreadable")
+    await p.flow.check()
+    expect(p.view().step).toBe("ready")
+    expect(p.calls.buy).toBe(2)
+  })
+
+  test("counts when only a later read can tell", async () => {
+    const p = setup()
+    await p.press()
+    p.reads(failure)
+    await p.answer(new Error("Connection lost"))
+    p.reads({ refused: true })
+    await p.tick()
+    expect(p.view().notice?.title).toBe("You can draw now")
+    await p.press()
+    await p.answer("refused")
+    expect(p.view().step).toBe("unreadable")
+    expect(p.calls.wallet).toBe(2)
+  })
+
+  test("is not counted when the purchase never arrived, and does not end a run either", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("refused")
+    await p.press()
+    p.reads({ notReceived: true })
+    await p.answer("sent")
+    expect(p.view().notice?.title).toBe("You can draw now")
+    await p.press()
+    await p.answer("refused")
+    expect(p.view().step).toBe("unreadable")
+  })
+})
+
+describe("reads in the background", () => {
+  test("one failure keeps the page, two say it cannot tell, and waits grow", async () => {
+    const p = setup()
+    await settle()
+    p.chain.pool = failure
+    await p.tick()
+    expect(p.view().step).toBe("ready")
+    const first = p.waited()
+    await p.tick()
+    expect(p.view().step).toBe("unreadable")
+    await p.tick()
+    expect(p.waited()).toBeGreaterThan(first)
+    p.chain.pool = "open"
+    await p.tick()
+    expect(p.view().step).toBe("ready")
+    expect(p.waited()).toBe(first)
+  })
+
+  test("an unreadable cost leaves no old amount behind", async () => {
+    const p = setup()
+    await settle()
+    expect(p.state().cost).toBe(3_000_000)
+    p.chain.cost = failure
+    await p.tick()
+    await p.tick()
+    expect(p.state().cost).toBeNull()
+    expect(p.view().step).toBe("unreadable")
+    p.chain.pool = "busy"
+    await p.tick()
+    expect(p.view().step).toBe("busy")
+    expect(p.state().cost).toBeNull()
+  })
+
+  test("another buyer's draw or a paused intake ends by itself, without the wallet", async () => {
+    for (const [blocked, step] of [
+      [{ pool: "busy" }, "busy"],
+      [{ intake: "paused" }, "notOpen"],
+      [{ pool: "notOpen" }, "notOpen"],
+    ] as const) {
+      const p = setup()
+      Object.assign(p.chain, blocked)
+      await settle()
+      await p.tick()
+      expect(p.view().step).toBe(step)
+      Object.assign(p.chain, { pool: "open", intake: "open" })
+      await p.tick()
+      expect(p.view().step).toBe("ready")
+      expect(p.calls.buy).toBe(0)
+      page.abort()
+    }
+  })
+
+  test("an answer that left before a press cannot replace what the press found", async () => {
+    const late = Promise.withResolvers<"soldOut">()
+    page = new AbortController()
+    const states: PurchaseState[] = []
+    let reads = 0
+    const flow = purchaseFlow<string>({
+      services: {
+        readPool: () => (reads++ ? Promise.resolve("open") : late.promise),
+        readIntake: () => Promise.resolve("open"),
+        readCost: () => Promise.resolve(1),
+        canPay: () => Promise.resolve(true),
+        buy: () => Promise.resolve("cancelled"),
+        readPurchase: () => Promise.reject(failure),
+      },
+      price: 1,
+      onChange: (state) => states.push(state),
+      onDelivered: () => {},
+      onShort: () => {},
+      signal: page.signal,
+      sleep: () => new Promise(() => {}),
+    })
+    await flow.draw()
+    late.resolve("soldOut")
+    await settle()
+    // The next background read would hide it, so no state may ever have shown the old answer.
+    expect(states.map(({ pool }) => pool)).not.toContain("soldOut")
+  })
+})
+
+describe("after the purchase", () => {
+  test("follows the stages to the coin", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("sent")
+    expect(p.view().step).toBe("confirming")
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    expect(p.view()).toMatchObject({ step: "drawing", notice: null })
+    p.reads({ delivered: "coin" })
+    await p.tick()
+    expect(p.delivered).toEqual(["coin"])
+    expect(p.view().step).toBe("ready")
+  })
+
+  test("a refund says what the purchase paid and keeps its cost", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("sent")
+    // The page's price is 0.00012 SOL; this purchase paid another amount.
+    p.reads({ stage: "refunding", paid: 1_234_567_890 })
+    await p.tick()
+    expect(p.view()).toMatchObject({
+      step: "refunding",
+      spoken: "The draw didn’t finish in time. Returning 1.23456789 SOL to you.",
+    })
+    p.reads({ refunded: { paid: 1_234_567_890, signature: "refund" } })
+    p.chain.cost = 9_000_000
+    await p.tick()
+    await p.tick()
+    expect(p.view()).toMatchObject({
+      step: "ready",
+      notice: {
+        title: "1.23456789 SOL returned",
+        signature: "refund",
+      },
+    })
+    expect(p.state().cost).toBe(3_000_000)
+    expect(p.delivered).toEqual([])
+  })
+
+  test("a refund is still told after the buyer checks again, whatever the check finds", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "purchase" } })
+    p.reads({ refunded: { paid: 120_000, signature: "refund" } })
+    p.chain.pool = failure
+    await settle()
+    for (let i = 0; i < 3; i++) await p.tick()
+    expect(p.view().step).toBe("unreadable")
+    const told = { title: "0.00012 SOL returned", signature: "refund" }
+    for (const cost of [3_000_000, failure]) {
+      p.chain.cost = cost
+      await p.flow.check()
+      expect(p.view()).toMatchObject({ step: "unreadable", notice: told })
+    }
+    // And the draw comes back by itself, with a cost the chain reports again.
+    p.chain.pool = "open"
+    p.chain.cost = 3_000_000
+    await p.tick()
+    expect(p.view()).toMatchObject({ step: "ready", notice: told })
+    expect(p.state().cost).toBe(3_000_000)
+  })
+
+  test("an unknown result is only read again, with no new signature", async () => {
+    const p = setup()
+    await p.press()
+    p.reads(failure)
+    await p.answer(new Error("Connection lost"))
+    expect(p.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { about: "unread", signature: undefined },
+    })
+    await p.tick()
+    expect(p.view().step).toBe("resultUnknown")
+    const before = p.calls.purchase
+    void p.flow.check()
+    expect(p.view().step).toBe("checkingResult")
+    await settle()
+    expect(p.view().step).toBe("resultUnknown")
+    expect(p.calls.purchase).toBe(before + 1)
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    expect(p.view().step).toBe("drawing")
+    await p.flow.draw()
+    expect(p.calls.buy).toBe(1)
+  })
+
+  test("a saved purchase resumes at its stage without the wallet", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    expect(p.view()).toMatchObject({ step: "confirming", notice: null })
+    await settle()
+    p.reads({ stage: "drawing", paid: 1_234_567_890 })
+    await p.tick()
+    expect(p.view()).toMatchObject({ step: "drawing", notice: null })
+    // A later read without the amount keeps the one already known.
+    p.reads({ stage: "refunding" })
+    await p.tick()
+    expect(p.view().spoken).toContain("Returning 1.23456789 SOL")
+    p.reads(failure)
+    await p.tick()
+    await p.tick()
+    expect(p.view().notice).toMatchObject({ about: "unread", signature: "saved" })
+    expect(p.calls.buy).toBe(0)
+  })
+})

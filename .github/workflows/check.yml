@@ -54,6 +54,7 @@ jobs:
             server: public
             tests: |
               bun run test:e2e
+              bunx playwright test purchase.spec.ts --project=desktop-chromium
               bunx playwright test page-module.spec.ts --project=mobile-webkit
               bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings"
               bunx playwright test sort-filter.spec.ts
@@ -78,6 +79,9 @@ jobs:
             tests: |
               bunx playwright test profile-wallet.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep "design review"
+          - name: purchase preview
+            server: pr-preview
+            tests: bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -86,9 +90,10 @@ jobs:
         env:
           SERVER: ${{ matrix.server }}
         run: |
+          mode=production
           case "$SERVER" in
             public)
-              port=5179 ready=/api/pay/config
+              port=5179 ready=/market
               bun run build
               ;;
             design-review)
@@ -97,13 +102,18 @@ jobs:
               echo "DESIGN_REVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
               echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
               ;;
+            pr-preview)
+              port=5181 ready=/__pr-preview mode=pr-preview
+              bun run build --mode pr-preview
+              echo "PR_PREVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+              ;;
             *)
               echo "::error::Unknown server: $SERVER"
               exit 1
               ;;
           esac
           echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
-          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          nohup node node_modules/vite/bin/vite.js preview --mode "$mode" --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
           for _ in {1..30}; do
             curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
             sleep 1

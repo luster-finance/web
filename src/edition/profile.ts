@@ -2,8 +2,10 @@
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { copyButton } from "../copy-button.ts"
 import { prizeOf } from "../gacha/prizes.ts"
+import type { SavedPurchase } from "../gacha/purchase-record"
+import { sol } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { asset, coinDisplayName } from "../inventory/v3.ts"
+import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
 import { onSession, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, inventory } from "../v3/api.ts"
@@ -11,30 +13,12 @@ import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import {
-  feeReserve,
-  openDeposit,
-  readBalance,
-  solAmount,
-  solBalance,
-  walletBalance,
-} from "./deposit"
-import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
+import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "./deposit"
+import { readBalanceForDraw } from "./draw-balance"
+import { openResultSheet, pullRow, thumb } from "./machine.ts"
+import { purchaseResultCard } from "./purchase-result"
+import { savedPurchases } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
-
-type Pull = ResultView & { indexedSlot?: number | null; at?: number }
-
-// Draws are saved per wallet by the draw on Market (`luster-v3:<pool>:<wallet>`).
-function pullsOf(wallet: string): Pull[] {
-  try {
-    const key = Object.keys(localStorage).find(
-      (k) => k.startsWith("luster-v3:") && k.endsWith(wallet),
-    )
-    return (key && JSON.parse(localStorage.getItem(key) ?? "null")?.draws) || []
-  } catch {
-    return []
-  }
-}
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
 const empty = (title: string, action: Node) =>
@@ -69,8 +53,8 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
         "span",
         { className: "prize-img" },
         h("img", {
-          src: `/inventory/v3/images/${coin.image}`,
-          srcset: `/images/coins/${coin.design}-320.webp 320w, /inventory/v3/images/${coin.image} 600w`,
+          src: imagePath(coin.image),
+          srcset: `/images/coins/${coin.design}-320.webp 320w, ${imagePath(coin.image)} 600w`,
           sizes: "(max-width: 767px) 34vw, 180px",
           alt: "",
           width: 320,
@@ -101,6 +85,7 @@ export default function profile(signal: AbortSignal) {
   let scope: ReturnType<typeof walletScope> = null
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
+  let needed: number | undefined
   let walletCard:
     | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
     | undefined
@@ -109,10 +94,10 @@ export default function profile(signal: AbortSignal) {
     const { balance, add, draw } = walletCard
     const value = failed ? null : walletBalance()
     const loading = value === null && !failed
-    const addFirst = value !== null && value < feeReserve
-    const drawFirst = !loading && !addFirst
+    const addFirst = value !== null && needed !== undefined && value < needed
+    const drawFirst = !addFirst && (failed || (!loading && needed !== undefined))
     const rounded = solBalance(value)
-    const display = addFirst && rounded === solBalance(feeReserve) ? solAmount(value) : rounded
+    const display = addFirst && rounded === solBalance(needed!) ? solAmount(value) : rounded
     balance.classList.toggle("sk", loading)
     setText(balance, loading ? "0.0000 SOL" : display)
     add.classList.toggle("btn-primary", addFirst)
@@ -146,6 +131,13 @@ export default function profile(signal: AbortSignal) {
     )
     walletCard = { balance, add, draw }
     paintBalance()
+    void readBalanceForDraw().then(
+      (value) => {
+        needed = value
+        if (!signal.aborted) paintBalance()
+      },
+      () => {}, // Without it neither button is singled out as the next step.
+    )
     walletBox!.replaceChildren(
       h(
         "div",
@@ -167,10 +159,9 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
-  function openPull(pull: Pull, opener: HTMLButtonElement) {
-    if (!pull.receipt || !pull.asset || !pull.randomness || (pull.owner && pull.owner !== address))
-      return openDetail(pull.serial, opener)
-    const card = resultCard(pull, { slot: pull.indexedSlot ?? undefined }, null)
+  function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
+    // Only the visit that bought the coin could still ask the providers about its block value.
+    const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
   }
 
@@ -179,39 +170,45 @@ export default function profile(signal: AbortSignal) {
   }
 
   function showPulls(wallet: string) {
-    const pulls = pullsOf(wallet)
+    const { results, refunds } = savedPurchases(wallet)
+    const pulls = [...results, ...refunds].sort((a, b) => b.at - a.at)
     pullsBox!.replaceChildren(
       pulls.length
         ? h(
             "ul",
             { className: "rows" },
             pulls.map((pull) => {
+              const meta = [timeElement(Math.round(pull.at / 1000)), txLink(pull.signature, "Tx")]
+              if ("paid" in pull)
+                return pullRow({
+                  title: PACK_NAME,
+                  image: h("img", {
+                    className: "thumb",
+                    src: "/gacha/pack.webp",
+                    alt: "",
+                    width: 40,
+                    height: 40,
+                  }),
+                  summary: [
+                    h(
+                      "small",
+                      { className: "refund" },
+                      `Refunded ${sol(pull.paid).replace(" ", "\u00a0")}`,
+                    ),
+                  ],
+                  meta,
+                })
               const prize = prizeOf(pull.serial)
-              return h(
-                "li",
-                {},
-                thumb(pull.serial),
-                h(
-                  "span",
-                  { className: "grow" },
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "link-button",
-                      onclick(this: HTMLButtonElement) {
-                        openPull(pull, this)
-                      },
-                    },
-                    coinDisplayName(asset(pull.serial)),
-                  ),
-                  h("br"),
+              return pullRow({
+                title: coinDisplayName(asset(pull.serial)),
+                image: thumb(pull.serial),
+                summary: [
                   tierLabel(prize.tier, prize.tierName),
                   h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-                ),
-                pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
-                pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
-              )
+                ],
+                open: (opener) => openPull(pull, opener),
+                meta,
+              })
             }),
           )
         : empty("No pulls from this browser yet", toMarket()),

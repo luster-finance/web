@@ -1,5 +1,6 @@
 import { emit } from "../analytics/browser"
 import { prizeOf } from "../gacha/prizes.ts"
+import { proofLimits } from "../gacha/purchase-view"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
 // sheet from Recent pulls, Profile and legacy `/?coin=NN` links. `/coins/NN` renders the same detail inline.
@@ -83,6 +84,10 @@ export function openCoin(
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
 
+    const wasDrawn = ({ pool, asset, history }: Detail) =>
+      asset.minted &&
+      !asset.inEscrow &&
+      history.some(({ kind, from }) => kind === "transfer" && from === pool)
     const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
@@ -141,8 +146,10 @@ export function openCoin(
                   : "—"
                 : h("span", { className: "sk", ariaHidden: true }, "00.json"),
             ),
-            tile("Selection", "ORAO VRF, replayable"),
+            // How a coin was selected is only true of one that a draw delivered. A failed read says nothing.
+            detail && wasDrawn(detail) && tile("Selection", "Luster VRF, verifiable"),
           ),
+          h("p", { className: "proof-limits" }, proofLimits),
         )
       }
     }

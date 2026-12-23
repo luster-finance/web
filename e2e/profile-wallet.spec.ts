@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { fixtureWallet } from "../scripts/design-review/data"
+import { balances } from "../scripts/pr-preview/purchase-scenarios"
 import { message } from "../src/i18n/messages"
 
 const review = process.env.DESIGN_REVIEW_URL
@@ -267,6 +268,7 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
+const needed = balances.short.lamports + 1
 const balanceSamples: {
   lamports: number | null
   display: string
@@ -285,8 +287,9 @@ const balanceSamples: {
   ...(["en", "ja"] as const).flatMap(
     (lang) =>
       [
-        { lamports: 9_999_999, display: "0.009999999 SOL", primary: "Add SOL", narrow: 360, lang },
-        { lamports: 10_000_000, display: "0.0100 SOL", primary: "Draw now", lang },
+        // One lamport short never reads as the amount that is enough.
+        { lamports: needed - 1, display: "0.003499999 SOL", primary: "Add SOL", narrow: 360, lang },
+        { lamports: needed, display: "0.0035 SOL", primary: "Draw now", lang },
       ] as const,
   ),
 ]
@@ -403,6 +406,8 @@ test("clears visible Add SOL and Account copy feedback when the wallet changes",
 
 test("Draw now leads to the existing Add SOL sheet for an empty wallet", async ({ page }) => {
   await profile(page, "en", "empty")
+  // The placeholder of the balance has the same text, and is there before the page answers a press.
+  await expect(wallet(page).locator(".wallet-balance .sk")).toHaveCount(0)
   await expect(wallet(page)).toContainText("0.0000 SOL")
   await wallet(page).getByRole("link", { name: "Draw now", exact: true }).click()
   await expect(page).toHaveURL(new URL("/?lang=en", review).href)

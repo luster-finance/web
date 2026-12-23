@@ -93,10 +93,10 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const first = receive()
   await page.evaluate(async () => {
     history.replaceState(null, "", "/?token=synthetic_private_marker")
-    await fetch("/api/pay/config?token=synthetic_private_marker")
+    await fetch("/api/gacha/status?token=synthetic_private_marker")
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open("GET", "/api/pay/config")
+      xhr.open("GET", "/api/gacha/status")
       xhr.onload = () => resolve()
       xhr.onerror = reject
       xhr.send()
@@ -151,7 +151,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       )
       .join(",")
     expect(operations).toMatch(
-      /ui\.click,.*navigation,.*fetch:\/api\/pay\/config,.*xhr:\/api\/pay\/config/,
+      /ui\.click,.*navigation,.*fetch:\/api\/gacha\/status,.*xhr:\/api\/gacha\/status/,
     )
     if (kind === "TypeError" && !oldClient) {
       const frame = event.exception.values[0].stacktrace.frames.findLast(

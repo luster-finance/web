@@ -149,18 +149,16 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .operation-toast { --toast-slide: 20px; min-width: 0; pointer-events: auto }
 .toast-card { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); background: var(--surface); color: var(--on-surface); box-shadow: var(--shadow); font: 400 14px/1.3 var(--sans); animation: notice-in 220ms var(--ease-out) both }
 .operation-toast[data-closing] .toast-card { animation: notice-out 150ms var(--ease-out) both }
-.toast-card > svg, .operation-inline > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
+.toast-card > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
 .operation-toast[data-kind=success] svg { stroke: var(--positive) }
 .operation-toast[data-kind=info] svg { stroke: var(--tertiary) }
 .toast-content { flex: 1; min-width: 0 }
 .toast-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
 .toast-detail { display: block; overflow-wrap: anywhere; font-size: 12px; color: var(--secondary) }
+.toast-content .ext { display: flex; align-items: center; width: max-content; min-height: 32px; font-size: 12px; color: var(--on-surface) }
 .toast-card button { flex: none; min-width: 32px; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 .operation-retry { border: 1px solid var(--outline); padding: 0 10px; font: 500 13px/1 var(--sans) }
 .operation-close { border: 0; padding: 0; font: 400 20px/1 var(--sans); color: var(--secondary) }
-.operation-inline { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--error); font: 500 13px/1.3 var(--sans) }
-.operation-inline [role=alert] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.operation-inline .operation-retry { flex: none; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 @keyframes notice-in { from { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @keyframes notice-out { to { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @media (max-width: 639px) {
@@ -240,20 +238,11 @@ button.pull:hover { border-color: var(--primary) }
 .machine-head h1 { margin-bottom: 4px; white-space: nowrap }
 .machine-head > div { min-width: 0 }
 .machine-head #m-left { white-space: nowrap }
-.tickets small { white-space: nowrap }
 .machine-head .ev { flex: none; width: 116px; text-align: right }
 .ev b { display: block; min-block-size: 36px; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .ev span { display: block; font-size: 12px; line-height: 16px }
-.tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0 }
-.tickets label { display: grid; padding: 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }
-.tickets label:has(input:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
-.tickets label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 5px }
-.tickets label:has(input:disabled) { opacity: .55; cursor: not-allowed }
-.tickets input, .tabs input, .token input { position: absolute; opacity: 0; pointer-events: none }
-.tickets b { font: 500 15px/20px var(--sans) }
-.tickets small { font-size: 12px; line-height: 16px; color: var(--secondary) }
+.tabs input { position: absolute; opacity: 0; pointer-events: none }
 .action { display: grid; gap: 10px }
-.status { display: grid; gap: 6px; align-content: start; min-height: 40px; font-size: 13px; line-height: 20px; color: var(--secondary); overflow-wrap: anywhere }
 .odds h2 { font: 500 13px/20px var(--sans); letter-spacing: 0; color: var(--secondary) }
 .odds ul { display: grid; grid-template-columns: max-content max-content minmax(24px, 1fr) 3.4em; column-gap: 10px; list-style: none; margin: 4px 0 0; padding: 0 }
 .odds li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; align-items: center; height: 36px; border-top: 1px solid var(--outline) }
@@ -315,9 +304,8 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 /* The sheet is neutral (lp modal), so the panels and hover fills on it step up to surface, and what sits on those panels
    steps back to neutral. The account menu is the sheet itself, not a panel on it.
    :where keeps the colours of an error or success notice on top. */
-dialog.sheet :where(.sheet-close, .quote, .tile, .result, .notice) { background: var(--surface) }
-dialog.sheet :is(.quote .verdict, .result .art) { background: var(--neutral) }
 dialog.sheet .account-menu { background: transparent }
+dialog.sheet :where(.sheet-close, .tile, .notice) { background: var(--surface) }
 dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
@@ -378,6 +366,8 @@ dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { 
 .tile dt { font-size: 12px; line-height: 16px }
 .tile dd { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .prize-value { font-size: 13px; color: var(--secondary) }
+/* A narrow screen breaks the line after the dot, never inside a phrase. */
+.prize-value > span { white-space: nowrap }
 .prize-value b { font: 400 26px/1.2 var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 .chip-status { display: inline-flex; align-items: center; gap: 6px; width: fit-content; font-size: 13px; color: var(--secondary) }
 .chip-status::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--outline) }
@@ -395,7 +385,7 @@ dd { overflow-wrap: anywhere }
 .rows li:first-child { border-top: 0 }
 .rows li.sk { border: 0; border-radius: 0; background: var(--sk) }
 .rows li.sk + li.sk { margin-top: 1px }
-.rows .thumb { width: 40px; height: 40px; flex: none }
+.rows .thumb { width: 40px; height: 40px; flex: none; object-fit: contain }
 .rows .grow { flex: 1; min-width: 8em }
 .rows time, .rows small { color: var(--secondary); font-size: 13px }
 .rows.compact { border: 0; border-radius: 0 }
@@ -454,6 +444,8 @@ dd { overflow-wrap: anywhere }
 #p-pulls .rows li { position: relative }
 #p-pulls .rows .link-button::after { content: ""; position: absolute; inset: 0 }
 #p-pulls .rows .ext { position: relative }
+/* Beside the time on a phone it takes a second line, and never breaks a word or the amount. */
+#p-pulls .rows .refund { word-break: keep-all }
 .result-img { display: grid; place-items: center; height: clamp(200px, 32svh, 320px); aspect-ratio: 840 / 1176; border: 4px double #b49c61; border-radius: 10px; color: #d5bd78; background: radial-gradient(ellipse at center, #474337, #1e1c18 72%); box-shadow: 0 8px 22px #16140f29 }
 .result-img img { width: 83%; height: auto; filter: drop-shadow(0 4px 8px #0006) }
 .result-tier { display: flex; align-items: center; gap: 8px }
@@ -462,41 +454,20 @@ dd { overflow-wrap: anywhere }
 .checks .ok { color: var(--positive) }
 .checks .bad { color: var(--error) }
 .checks .pending { color: var(--secondary) }
-.proof, .paid-mine, .pools { width: 100%; font-size: 14px }
-.proof summary, .paid-mine summary, .pools summary { cursor: pointer; width: fit-content; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
+/* A sentence that wraps keeps its start in line with the others. */
+.draw-checks li { display: grid; grid-template-columns: 1em minmax(0, 1fr) }
+.result-card .notice { justify-self: stretch; text-align: start; text-wrap: balance }
+.proof-limits { margin-top: 12px; font-size: 13px; line-height: 20px; color: var(--secondary) }
+.support-link { display: block; margin-inline: -8px; padding: 12px 8px; line-height: 20px; color: inherit; text-decoration: none }
+.support-link span { text-decoration: underline; text-underline-offset: 3px }
+.support-link:focus-visible { outline-offset: -2px }
+.sheet-actions > a.btn-secondary:only-child { flex: 1 }
+.proof { width: 100%; font-size: 14px }
+.proof summary { cursor: pointer; width: fit-content; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .proof .facts { margin-top: 8px }
 
-/* Token payment (src/live-paid.ts), inside its sheet */
-.pay { display: grid; gap: 12px; height: max-content; min-height: 420px; align-content: start }
-.stock { font-size: 13px; color: var(--secondary) }
-.tokens { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
-.tokens legend { font-size: 13px; color: var(--secondary); margin-bottom: 6px; padding: 0 }
-.token { display: grid; min-width: 68px; padding: 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }
-.token b { font: 500 14px/18px var(--sans) }
-.token small { font-size: 11px; line-height: 14px; color: var(--secondary) }
-.token.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
-.token:focus-within { outline: 2px solid var(--tertiary); outline-offset: 5px }
-.quote { background: var(--neutral); border-radius: var(--r-lg); padding: 16px }
-.quote-recovery { display: flex; align-items: center; gap: 8px }
-.quote-recovery > button { flex: none }
-.quote.stale { opacity: .6 }
-.quote-label { font-size: 13px; color: var(--secondary) }
-.pay-amount { font: 400 18px/1.2 var(--mono); margin: 2px 0 8px; overflow-wrap: anywhere }
-.pay-amount b { font: 400 36px/1.1 var(--mono); font-feature-settings: "tnum" 1 }
 .facts small { color: var(--secondary) }
-.verdict { border-left: 3px solid var(--positive); background: var(--surface); border-radius: var(--r-sm); padding: 8px 12px; margin: 12px 0 }
-.verdict[data-level=caution] { border-color: var(--tertiary) }
-.verdict[data-level=stop] { border-color: var(--negative) }
-.verdict-title { font-weight: 500; font-size: 14px }
-.verdict ul { margin: 2px 0 0; padding-left: 1.1em; font-size: 13px; color: var(--secondary) }
-.pools ul { list-style: none; padding: 0; margin: 6px 0 0 }
-.pools li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--outline); font-feature-settings: "tnum" 1 }
-.pools li span { flex: 1 }
-.pools small { color: var(--secondary) }
 .attribution, .expiry { font-size: 12px; color: var(--secondary); margin-top: 8px }
-.mock { width: fit-content; background: var(--negative); color: #fff; padding: 2px 8px; border-radius: var(--r-sm); font-size: 12px; margin-bottom: 8px }
-.setup-problems { border: 1px solid var(--error); background: #fbf3f0; border-radius: var(--r-md); padding: 8px 12px; font-size: 13px; color: var(--error) }
-.setup-problems ul { margin: 4px 0 0; padding-left: 1.1em }
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
 select, .text-input { height: 48px; max-width: 100%; min-width: 0; padding: 0 16px; border: 1px solid var(--outline); background: var(--surface); color: var(--primary); border-radius: var(--r-full); font: inherit }
 /* Controls are pills (lp DESIGN.md). The chevron is ours: 16px, 1.5px stroke, 20px from the right, so the 48px right padding keeps text clear of it. */
@@ -505,21 +476,11 @@ select:hover:enabled { border-color: var(--primary) }
 select:focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
 select:disabled { cursor: not-allowed; opacity: .55 }
 .hint { font-size: 13px; color: var(--secondary) }
-.wallet-status { min-height: 20px; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; color: var(--secondary) }
-.wallet-status[data-tone=warn] { color: var(--error) }
-.wallet-status[data-tone=ok] { color: var(--positive) }
-.result { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: start; background: var(--neutral); border-radius: var(--r-lg); padding: 16px }
-.result .art { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r-md); background: var(--surface) }
-.result .art img { width: 86% }
-.result h3 { font: 400 22px/1.2 var(--serif); margin: 2px 0 4px }
-.result p { font-size: 13px; color: var(--secondary) }
-.result .facts { margin: 8px 0 }
 .draws { list-style: none; padding: 0; margin: 8px 0 0 }
 .draws li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--outline); font-size: 13px }
 .draws .no { color: var(--secondary); min-width: 2.6em }
 .draws .what { display: grid; flex: 1; min-width: 0 }
 .draws small { color: var(--secondary) }
-.paid-mine > div { margin-top: 8px }
 
 /* Profile */
 .profile { display: grid; gap: 16px }
@@ -589,8 +550,6 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
   .coin-info .chart-foot { padding-right: 0 }
   .coin-info .demo-tag { white-space: normal; text-align: center }
   .coin-info .chart-read { flex-wrap: wrap; row-gap: 0 }
-  .result { grid-template-columns: 1fr }
-  .result .art { width: 120px }
 }
 @media (max-width: 639px) {
   dialog.sheet.framed-sheet { --sheet-rest-transform: translateY(0); inset: auto 0 0; margin: 0; max-height: 90dvh }
@@ -716,7 +675,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .gacha-stats dd {margin:4px 0 0;font:500 20px/1.15 var(--mono)}
 .machine .action {gap:4px}
 .machine-foot {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.machine .odds {border-block:1px solid var(--outline);padding:0}
+.machine .odds {margin-top:4px;border-block:1px solid var(--outline);padding:0}
 .odds summary {cursor:pointer;padding:10px 0;font-size:14px}
 /* A 32px pill that takes presses over 44px. The row still occupies 44px: its ring room is 1px more than the pills leave. */
 .coin-filters {display:flex;align-items:center;gap:6px;margin:-1px calc(-1*var(--ring)) 15px;padding:var(--ring);overflow:auto;scrollbar-width:none}
@@ -765,8 +724,10 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
-.deposit-balance {font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1;overflow-wrap:anywhere}
-.deposit-balance b {font-weight:inherit}
+.deposit-balance {container-type:inline-size;font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1}
+/* A balance with nine decimals shrinks to one line on a phone, and an unmeasured one wraps. A character is .6em
+   wide, and some systems round each up to a whole pixel. */
+.deposit-balance b {font-weight:inherit;font-size:min(40px,calc((100cqi/var(--characters) - .5px)/.6));line-height:52px;vertical-align:top;overflow-wrap:anywhere}
 dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){
@@ -776,8 +737,6 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
   .draw-bar:not([hidden]) {display:flex;position:fixed;inset:auto 0 0;z-index:30;align-items:center;gap:12px;min-height:calc(72px + env(safe-area-inset-bottom));padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);border-top:1px solid var(--outline)}
   /* Room for the fixed Draw bar after the footer, so the whole footer scrolls clear of it. */
   #app:has(#draw-bar) {padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-  .draw-bar b {flex:1}
-  .draw-bar .btn {white-space:normal}
   .market-catalog .prizes {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:767px){
@@ -810,8 +769,20 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .prize-row {flex-direction:row-reverse}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
-.machine .status {min-height:0}
 .machine .action {position:relative}
+/* The purchase: one line of cost and one button, the same size in every state. */
+/* A long price shrinks to its column on one line. Geist Mono is 0.6em wide per character. */
+.gacha-stats div:has(.sol-price) {container-type:inline-size}
+/* The number sits on the line of the two beside it, and the unit stays where it was. */
+.sol-price {padding-top:2px}
+.sol-price small {margin-top:-2px}
+.sol-price b {font-weight:inherit;color:var(--on-surface);font-size:min(20px,calc((100cqi/var(--characters) - .5px)/.6));line-height:23px}
+.network-cost {display:flex;justify-content:space-between;gap:8px;height:20px;margin:0 0 4px;font-size:13px;line-height:20px;white-space:nowrap}
+.network-cost dt {color:var(--secondary)}
+/* Room for every two-digit amount, so the answer takes the place of its placeholder. */
+.network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
+.btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
+.draw-bar > .btn {flex:1;min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
@@ -849,7 +820,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-content label {min-height:44px}
 }
 #coin-page .pack-link {margin-block:12px}
-.btn-draw:not(.loading)::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
+.btn-draw[data-look=draw]::before,.draw-bar > [data-look=draw]::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
 .gacha-stats dt,.prize>.tier-label {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}
@@ -859,14 +830,11 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .gacha-stats div:has(#m-ev) {container-type:inline-size}
 /* CN¥ and cents need 4.8em in Geist Mono, wider than the column below 100px; scale to fit one 23px line. */
 #m-ev:lang(zh) {font-size:min(20px,20cqi);line-height:23px;white-space:nowrap}
-#m-left small {font:400 12px/1 var(--mono);color:var(--secondary)}
+.gacha-stats dd small {font:400 12px/1 var(--mono);color:var(--secondary)}
 .stock-meter {height:3px;border-radius:2px;overflow:hidden;background:var(--outline)}
 .stock-meter::before {content:"";display:block;height:100%;width:var(--remaining,0);background:var(--primary)}
-/* Per draw: the production price struck through, then 0. A long currency (CN¥) wraps the struck price above the 0. */
-.price-cut {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;white-space:nowrap}
-.price-cut s {font-size:14px;color:var(--secondary);text-decoration:line-through}
-.gacha-stats div:has(.price-cut) {grid-template-rows:16px minmax(25px,auto) 4px}
-.price-cut b {font-weight:inherit;color:var(--on-surface)}
+.sol-price {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0;white-space:nowrap}
+.gacha-stats div:has(.sol-price) {grid-template-rows:16px minmax(25px,auto) 4px}
 .odds summary {position:relative;list-style:none;padding-right:24px}
 .odds summary::-webkit-details-marker {display:none}
 .odds-chevron {position:absolute;right:4px;top:15px;width:8px;height:8px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg)}

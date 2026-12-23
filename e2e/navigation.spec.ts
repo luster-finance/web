@@ -153,6 +153,8 @@ test("before the warm-up, Gacha shows the settled Draw now button, which starts 
   page.on("request", (request) => {
     if (/privy/i.test(request.url())) started.push(request.url())
   })
+  // The Worker reads the real pool, which can be closed or sold out while the test runs.
+  await page.route("**/api/v3/inventory?*", (route) => route.fulfill({ json: pool(40) }))
   const release = await holdPayloads(page)
   await page.goto("/profile?lang=en")
   await expect(page.locator(".account .sign-in")).toBeEnabled()
@@ -606,7 +608,11 @@ const pool = (left: number) => ({
   index: {
     indexedAt: 1,
     running: false,
-    pool: { pending: 0, availableSerials: Array.from({ length: left }, (_, i) => i + 1) },
+    pool: {
+      seeded: 100,
+      pending: 0,
+      availableSerials: Array.from({ length: left }, (_, i) => i + 1),
+    },
   },
   items: [],
   pages: 1,

@@ -5,6 +5,20 @@ import { join, resolve } from "node:path"
 import { test as base } from "@playwright/test"
 import { createTestHarness, type TestHarness } from "wrangler"
 
+/** Copies the built Worker into `dir` and returns its Wrangler config, ready to change and save there. */
+export async function copyWorker(dir: string) {
+  await cp("dist/server", dir, {
+    recursive: true,
+    filter: (path) => !path.includes("/.wrangler"),
+  })
+  const config = JSON.parse(await readFile(join(dir, "wrangler.json"), "utf8"))
+  config.assets.directory = resolve("dist/client")
+  config.d1_databases[0].migrations_dir = resolve("migrations")
+  // The harness cannot start a Worker bound to one outside it. A test that needs the settler adds its own.
+  config.services = []
+  return config
+}
+
 // Run the built Worker with a deterministic country and upstream. The production bundle and its
 // payment/config handlers are the same ones served by the route tests.
 export const displayTest = base.extend<{
@@ -25,15 +39,9 @@ export const displayTest = base.extend<{
     const configPath = join(dir, "test.json")
     const server = createTestHarness({ workers: [{ configPath }] })
     try {
-      await cp("dist/server", dir, {
-        recursive: true,
-        filter: (path) => !path.includes("/.wrangler"),
-      })
-      const config = JSON.parse(await readFile(join(dir, "wrangler.json"), "utf8"))
+      const config = await copyWorker(dir)
       config.main = "test-entry.js"
       if (emptyIndex) config.vars.V3_RPC_URLS = "https://offline.quiknode.pro/test-token"
-      config.assets.directory = resolve("dist/client")
-      config.d1_databases[0].migrations_dir = resolve("migrations")
       await writeFile(configPath, JSON.stringify(config))
       await writeFile(
         join(dir, "test-entry.js"),

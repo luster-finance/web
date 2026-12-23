@@ -7,7 +7,6 @@ import {
   type TestInfo,
 } from "@playwright/test"
 
-import { recordedDraw } from "../src/gacha/recorded-draw"
 import { markDocument } from "./same-document"
 
 test.use({ hasTouch: true })
@@ -237,6 +236,74 @@ async function expectShadeKept(
     "painted frames with Add SOL alone; too few to judge",
   ).toBeGreaterThan(2)
   expect(leaving[0]!.layers[place === "after" ? 0 : 1]!.name).toBe(from)
+}
+
+/** A finished draw whose wallet cannot pay for another. The balance that Draw again asks for waits for `answerBalance`. */
+async function openResultWithoutSol(page: Page) {
+  const balance = Promise.withResolvers<void>()
+  let pressed = false
+  // The fixture's wallet can pay, so its answer is changed.
+  await page.route("**/api/design-rpc?*", async (route) => {
+    const request = route.request()
+    if (pressed && request.postDataJSON().method === "getBalance") await balance.promise
+    await route.continue({ url: request.url().replace(/lamports=\d+/, "lamports=0") })
+  })
+  await page.goto(new URL("/?review=result&lang=en", reviewURL).href)
+  const result = page.locator("dialog.sheet:modal")
+  const again = result.getByRole("button", { name: "Draw again", exact: true })
+  await expect(again).toBeVisible()
+  await settled(result)
+  pressed = true
+  return {
+    again,
+    name: (await result.getAttribute("aria-label"))!,
+    answerBalance: () => balance.resolve(),
+  }
+}
+
+/**
+ * Judges a move to Add SOL that starts while the page is already clearing: from there the page darkens to 0.45 without
+ * a jump, and never past it. `speed` is how much of a fade passes in one real millisecond.
+ */
+async function expectShadeReturns(
+  info: TestInfo,
+  frames: SheetFrame[],
+  from: string,
+  speed: number,
+) {
+  await info.attach("result-add-sol-shade", {
+    body: JSON.stringify(frames),
+    contentType: "application/json",
+  })
+  const opened = frames.findIndex(({ layers }) => layers.length === 2)
+  expect(opened, `the frame where Add SOL opens over ${from}`).toBeGreaterThan(0)
+  const before = frames[opened - 1]!
+  expect(before.layers.map(({ name }) => name)).toEqual([from])
+  expect(before.backdrop, "darkness when Add SOL opens").toBeLessThan(0.4)
+  expect(before.backdrop, "darkness when Add SOL opens").toBeGreaterThan(0)
+  for (const [i, { ms, backdrop, layers }] of frames.entries()) {
+    const at = `${Math.round(ms)}ms after the press: ${JSON.stringify(layers)}`
+    expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(0.47)
+    if (i < opened) continue
+    const last = frames[i - 1]!
+    // The steepest moment of either easing passes 4.4 times faster than the average. A frame may be 17 ms late.
+    const step = 0.45 * 4.4 * speed * (ms - last.ms + 17)
+    // The first frame may still belong to the exit.
+    expect(backdrop, `darkness ${at}`).toBeGreaterThanOrEqual(
+      last.backdrop - (i === opened ? step : 0.001),
+    )
+    expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(last.backdrop + step + 0.001)
+    const next = layers.length === 2 ? layers.find(({ closing }) => !closing) : undefined
+    if (next) expect(next.opacity, `shade over the leaving sheet ${at}`).toBe(0)
+  }
+  const returning = frames.slice(opened).filter(({ backdrop }) => backdrop < 0.43)
+  expect(
+    returning.length,
+    "painted frames while the page darkens; too few to judge",
+  ).toBeGreaterThan(2)
+  const end = frames.at(-1)!
+  expect(end.layers).toHaveLength(1)
+  expect(end.backdrop, "darkness once the result is gone").toBeGreaterThanOrEqual(0.43)
 }
 
 async function pauseSheetExit(panel: Locator) {
@@ -753,34 +820,56 @@ for (const preference of ["no-preference", "reduce"] as const) {
     }
   })
 
-  test(`design review the page keeps one shade from a result to Add SOL with ${preference} motion`, async ({
+  // Draw again closes the result first and then asks for the balance, so the page is already clearing when Add SOL opens.
+  test(`design review a quick balance check brings the shade back with ${preference} motion`, async ({
     page,
     isMobile,
   }, info) => {
     test.skip(!reviewURL, "Requires a design-review Worker")
     await page.emulateMedia({ reducedMotion: preference })
-    // Draw again opens Add SOL when the wallet cannot pay for a draw. The fixture's wallet can, so its answer is changed.
-    await page.route("**/api/design-rpc?*", (route) =>
-      route.continue({
-        url: route
-          .request()
-          .url()
-          .replace(/lamports=\d+/, "lamports=0"),
-      }),
-    )
-    await page.goto(new URL("/?review=result&lang=en", reviewURL).href)
-    const result = page.locator("dialog.sheet:modal")
-    const again = result.getByRole("button", { name: "Draw again", exact: true })
-    await expect(again).toBeVisible()
-    await settled(result)
-    const name = (await result.getAttribute("aria-label"))!
-    // On a wide screen WebKit stands still for up to 2 s in all as Add SOL opens. At a twentieth of the speed the
-    // result takes 3 s to leave. Both sheets have come to rest at the end, as in the test above.
-    await slowTransitions(page, isMobile ? undefined : 0.05)
-    const read = await recordSheetExit(again, isMobile ? 1800 : 4500)
+    const { again, name, answerBalance } = await openResultWithoutSol(page)
+    const reduced = preference === "reduce"
+    // On a wide screen WebKit stands still for up to 2 s in all as Add SOL opens.
+    const rate = isMobile ? (reduced ? 0.1 : 0.25) : 0.05
+    await slowTransitions(page, rate)
+    const read = await recordSheetExit(again, isMobile ? 3500 : 9000)
     if (isMobile) await again.tap()
     else await again.click()
-    await expectShadeKept(info, await read(), name, "after")
+    // About 100 ms into the exit, or halfway through the 100 ms one of reduced motion.
+    await page.waitForFunction(
+      (ms) =>
+        document
+          .querySelector("dialog.sheet[data-closing]")
+          ?.getAnimations({ subtree: true })
+          .some(
+            ({ effect, currentTime }) =>
+              effect instanceof KeyframeEffect &&
+              effect.pseudoElement === "::backdrop" &&
+              Number(currentTime) >= ms,
+          ),
+      reduced ? 50 : 100,
+    )
+    answerBalance()
+    const frames = await read()
+    await expectShadeReturns(info, frames, name, rate / (reduced ? 100 : isMobile ? 300 : 200))
+    await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+    await expect(page.locator("dialog:modal")).toHaveCount(1)
+  })
+
+  test(`design review a slow balance check shows on the panel before Add SOL opens with ${preference} motion`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL, "Requires a design-review Worker")
+    await page.emulateMedia({ reducedMotion: preference })
+    const { again, answerBalance } = await openResultWithoutSol(page)
+    if (isMobile) await again.tap()
+    else await again.click()
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    const draw = page.locator("#m-action button")
+    await expect(draw).toHaveText("Checking…")
+    await expect(draw).toBeInViewport({ ratio: 1 })
+    answerBalance()
     await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
     await expect(page.locator("dialog:modal")).toHaveCount(1)
   })
@@ -1383,10 +1472,7 @@ for (const [balance, origin] of [
     })
   }
 
-  test(`design review ${origin} clears Add SOL and its opener on sign out`, async ({
-    page,
-    browserName,
-  }) => {
+  test(`design review ${origin} clears Add SOL on sign out`, async ({ page, browserName }) => {
     test.skip(!reviewURL, "Requires the isolated design-review Worker")
     const { sheet, opener } = await openProfileDeposit(page, balance, browserName)
     const original = await opener.elementHandle()
@@ -1394,7 +1480,9 @@ for (const [balance, origin] of [
     await page.evaluate(() => document.dispatchEvent(new Event("design-review:sign-out")))
     await expect(sheet).toHaveCount(0)
     await expect(page.locator(".account .sign-in")).toBeVisible()
-    expect(await original.evaluate((element) => element.isConnected)).toBe(false)
+    // Profile drops the wallet's own buttons. The one on Gacha belongs to the page and stays for the visitor.
+    expect(await original.evaluate((element) => element.isConnected)).toBe(balance === "empty")
+    if (balance === "empty") await expect(opener).toHaveText("Draw now")
   })
 }
 
@@ -1439,10 +1527,7 @@ test("design review Profile opens the saved result and returns to its row", asyn
       .locator(".facts dt")
       .filter({ hasText: /^Receipt$/ })
       .locator("+ dd a"),
-  ).toHaveAttribute(
-    "href",
-    `https://explorer.solana.com/address/${recordedDraw.receipt}?cluster=devnet`,
-  )
+  ).toHaveAttribute("href", /^https:\/\/explorer\.solana\.com\/address\//)
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
   expect(await focusState(entry)).toMatchObject({

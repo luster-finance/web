@@ -34,20 +34,32 @@ function scene(name, run, next) {
       },
     )
   const file = `/module.js?case=${name}&run=${run}`
+  // Two pictures at the same moment: one whose URL is the same every time, which the browser may answer from memory,
+  // and one whose URL is new every time. Only the new one tells that loading works again. A page on its way to the next
+  // one is watched until it is gone, whatever loads.
   let probed
+  const picture = (id, settled) => {
+    const kind = id ? "fresh" : "same"
+    const image = new Image()
+    image.onload = () => {
+      note(`${kind} image loads`)
+      settled?.(true)
+    }
+    image.onerror = () => {
+      note(`${kind} image fails`)
+      settled?.(false)
+    }
+    image.src = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'${id} width='1' height='1'/>`
+  }
   const probe = (done) => {
     probed ??= performance.now()
-    const image = new Image()
-    image.onload = () => (note("image loads"), done())
-    image.onerror = () => {
-      note("image fails")
-      if (performance.now() - probed < 10_000) setTimeout(() => probe(done), 50)
-      else {
-        note("image never loads")
-        done()
-      }
-    }
-    image.src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
+    picture("")
+    picture(` id='${Math.random()}'`, (loaded) => {
+      if (name !== "leave" && loaded) return done()
+      if (name === "leave" || performance.now() - probed < 10_000) return setTimeout(() => probe(done), 50)
+      note("image never loads")
+      done()
+    })
   }
   note("start", { navigation: "navigation" in window })
   void import(file).then(

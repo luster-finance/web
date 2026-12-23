@@ -1,13 +1,16 @@
 // WebKit stops even data-image loads while replacing a document, and resumes
 // them when a failed or empty navigation leaves that document on screen.
-export function whenDocumentResumes(active: () => boolean, resumed: () => void) {
+// `resumed` hears whether the document had been on its way out.
+export function whenDocumentResumes(active: () => boolean, resumed: (wasLeaving: boolean) => void) {
+  let wasLeaving = false
   const probe = () => {
     if (!active()) return
     const image = new Image()
     image.onload = () => {
-      if (active()) resumed()
+      if (active()) resumed(wasLeaving)
     }
     image.onerror = () => {
+      wasLeaving = true
       if (active()) window.setTimeout(probe, 250)
     }
     image.src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"

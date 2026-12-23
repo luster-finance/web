@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 import type { Plugin } from "vite"
 
 const bridge = fileURLToPath(new URL("../src/route-commit.ts", import.meta.url))
+const leavingImports = fileURLToPath(new URL("../src/leaving-imports.ts", import.meta.url))
 
 function replaceOnce(code: string, original: string, replacement: string) {
   const first = code.indexOf(original)
@@ -215,9 +216,19 @@ export function vinextRouteCommit(): Plugin {
     enforce: "pre",
     transform: {
       filter: {
-        id: /[/\\]vinext[/\\]dist[/\\](?:server[/\\]app-browser-(?:entry|navigation-controller)|shims[/\\](?:navigation|app-router-scroll))\.js$/,
+        id: /[/\\]vinext[/\\]dist[/\\](?:server[/\\]app-browser-(?:entry|navigation-controller)|shims[/\\](?:navigation|app-router-scroll|internal[/\\]client-reference-loader))\.js$/,
       },
       handler(code, id) {
+        // The import behind every client component React waits for. React turns its failure into the error screen.
+        if (id.endsWith("/shims/internal/client-reference-loader.js"))
+          return (
+            `import { importWhileStaying } from ${JSON.stringify(leavingImports)};\n` +
+            replaceOnce(
+              code,
+              "() => import(\n\t\t\t\t/* @vite-ignore */\n\t\t\t\tfile\n)",
+              "() => importWhileStaying(() => import(\n\t\t\t\t/* @vite-ignore */\n\t\t\t\tfile\n))",
+            )
+          )
         if (id.endsWith("/shims/app-router-scroll.js")) {
           // Vinext leaves the position alone while the new page's first element is inside the viewport, even behind
           // the sticky header. A long list then leaves a shorter page scrolled as far as it goes. Always start at 0.

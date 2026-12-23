@@ -35,6 +35,8 @@
 
 [src/copy-button.ts](../src/copy-button.ts) は Profile、Account、Add SOL のアドレスの全文コピーと結果通知を扱う。Profile と Account はアイコン、Add SOL はアドレス全文を表示する塗りのボタンを使う。
 
+[src/leaving-imports.ts](../src/leaving-imports.ts) は、WebKit がページを離れるときに取り消した React の部品の読み込みを、画面が残るか分かるまで保留にする。画面が残るかは [src/document-resume.ts](../src/document-resume.ts) で確かめる。
+
 `src/i18n/` は表示言語の選択、翻訳、金額書式とヘッダーの言語メニューを扱う。表示通貨は言語で決まり、`currencyFor`（`src/i18n/preferences.ts`）の1か所で決める。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 
 [src/analytics](../src/analytics) が GA4 の計測フレームと型付きイベントを管理する。[計測仕様](analytics.md)。最近の抽選のティッカーは `src/edition/ticker.ts`、出す抽選の条件は `src/edition/recent-draws.ts`。

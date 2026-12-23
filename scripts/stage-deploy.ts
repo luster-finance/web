@@ -19,7 +19,7 @@ import { staticAssetMiss, staticAssetPrefix } from "../worker/static-assets"
 const staticPath = "client/_next/static"
 // Vite emits content-hashed files and Vinext namespaces its manifests by build ID.
 const buildAsset =
-  /^(?:(?:chunks\/[\w-]{8}|workers\/[\w-]+-[\w-]{8})\.js|css\/[\w-]{8}\.css|[\da-f-]{36}\/_\w+Manifest\.js)$/
+  /^(?:(?:chunks\/[\w-]{8}|workers\/[\w-]+-[\w-]{8})\.js|css\/[\w-]{8}\.css|media\/[\w-]+\.[\w-]{8}\.m4a|[\da-f-]{36}\/_\w+Manifest\.js)$/
 
 function wrapBridge(dist: string) {
   const configPath = join(dist, "server/wrangler.json")

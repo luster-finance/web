@@ -19,7 +19,7 @@ for stage in bridge next; do
 done
 ```
 
-準備コマンドは `dist` を複製し、双方の配布物にハッシュ付きチャンク・CSS・Worker スクリプトと、ビルド ID で名前空間を分けたマニフェストを入れる。同じ URL に異なるバイト列があれば停止する。Bridge は保存した旧 Worker を新しい入口から呼び出す。両 Worker とも配布物にない `/_next/static/` を空の `404 no-store` で返す。`assets.json` に両入力のパスと SHA-256 を記録し、next にそのビルドの非公開 sourcemap を同梱する。元の `dist` やリモートには書き込まない。
+準備コマンドは `dist` を複製し、双方の配布物にハッシュ付きチャンク・CSS・Worker スクリプト・音声（`media/*.m4a`）と、ビルド ID で名前空間を分けたマニフェストを入れる。同じ URL に異なるバイト列があれば停止する。知らない種類のファイルが `/_next/static/` にあっても停止する。新しい種類のファイルを足す変更は、必須 CI の `build` が同じコマンドで止める。`scripts/stage-deploy.ts` の `buildAsset` と、下の Playwright の `contentTypes` に種類を足す。Bridge は保存した旧 Worker を新しい入口から呼び出す。両 Worker とも配布物にない `/_next/static/` を空の `404 no-store` で返す。`assets.json` に両入力のパスと SHA-256 を記録し、next にそのビルドの非公開 sourcemap を同梱する。元の `dist` やリモートには書き込まない。
 
 両ステージをそれぞれ `bunx wrangler dev --local --config "$rollout/<stage>/dist/server/wrangler.json" --port <port>` で起動する。URL を渡すと Playwright が、両ステージの欠落 JS・map と和集合の全アセットの MIME・内容を照合する。
 

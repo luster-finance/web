@@ -40,6 +40,8 @@ jobs:
       - run: bun run deploy:dry
       - name: Verify that production excludes the review adapter
         run: bun scripts/check-public-build.ts
+      - name: Verify that the release procedure accepts every built file
+        run: bun run deploy dist "$RUNNER_TEMP/rollout"
 
   # Each row builds and serves its own Worker, then runs its commands in order.
   # Rows that split one command by project use globs, so a project added to playwright.config.ts still runs.

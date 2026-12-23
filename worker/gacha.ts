@@ -18,6 +18,8 @@ import { rpcClient } from "./v3/indexer.ts"
 const QUOTE_SECONDS = 90
 const SETTLER_TIMEOUT_MS = 2_000
 const CHAIN_TIMEOUT_MS = 5_000
+/** Short enough that a silent RPC leaves time to read the chain from the next one. */
+const RPC_TIMEOUT_MS = 2_000
 const pool = poolAddress.toBase58()
 const unixNow = () => Math.floor(Date.now() / 1000)
 
@@ -55,7 +57,7 @@ function networkOf(ip: string) {
 
 /** SDK reads go through the Worker's RPC client, which holds the URLs and fails over between them. */
 function chainConnection(urls: string) {
-  const rpc = rpcClient(urls)
+  const rpc = rpcClient(urls, undefined, undefined, RPC_TIMEOUT_MS)
   const send = async (_url: unknown, init: { body: string }) => {
     const { id, method, params } = JSON.parse(init.body)
     return Response.json({ jsonrpc: "2.0", id, result: await rpc.call(method, params) })

@@ -20,13 +20,13 @@ import { drawPrice } from "../src/gacha/draw-price.ts"
 import { type DrawQuoteReply, readIntake, requestDrawQuote } from "../src/gacha/draw-quote.ts"
 import type { GachaEnv } from "../worker/env"
 import { handleApi } from "../worker/index.ts"
-import { isKey } from "../worker/quote-signer.ts"
 import type { ReserveInput, SettlerApi } from "../worker/settler-api.ts"
 import { drawAccounts } from "./draw-chain.ts"
 
 const NOW = 1_800_000_000
 const RPC_HOST = "rpc-host.example"
 const RPC_KEY = "rpc-url-key"
+const SILENT_HOST = "silent-host.example"
 const signer = Keypair.generate()
 const buyer = Keypair.generate().publicKey.toBase58()
 const other = Keypair.generate().publicKey.toBase58()
@@ -130,7 +130,7 @@ beforeEach(async () => {
 const logged = () => JSON.stringify(spies.logs.flatMap((log) => log.mock.calls))
 afterEach(() => {
   const visible = replies.join() + logged()
-  for (const secret of [signerSecret, RPC_HOST, RPC_KEY, buyer, other, clientIp])
+  for (const secret of [signerSecret, RPC_HOST, SILENT_HOST, RPC_KEY, buyer, other, clientIp])
     expect(visible).not.toContain(secret)
 })
 afterAll(() => {
@@ -147,6 +147,14 @@ async function post(body: unknown, ip = clientIp) {
   })
   return { status: response.status, body: (await response.json()) as DrawQuoteReply }
 }
+/** These RPC hosts take a request and never answer. */
+const silence = (...hosts: string[]) =>
+  spies.fetch.mockImplementation((async (url: string, init?: RequestInit) =>
+    url.startsWith("/") || !hosts.includes(new URL(url).host)
+      ? route(url, init)
+      : new Promise((_, reject) =>
+          init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)),
+        )) as typeof fetch)
 const buy = (price = drawPrice()!) => requestDrawQuote({ buyer, requestId, price })
 const refusal = (call: Promise<unknown>) =>
   call.then(
@@ -240,6 +248,15 @@ describe("an issued quote", () => {
     }
   })
 
+  test("is read from the next RPC when the first one is silent", async () => {
+    env.V3_RPC_URLS = `https://${SILENT_HOST},https://${RPC_HOST}/${RPC_KEY}`
+    silence(SILENT_HOST)
+    const started = performance.now()
+    expect((await post({ buyer, requestId })).body.state).toBe("signed")
+    expect(performance.now() - started).toBeWithin(1_900, 5_000)
+    expect(reservations).toHaveLength(1)
+  }, 10_000)
+
   test("goes to every buyer only when the setting says so", async () => {
     env = configured({ QUOTE_BUYERS: "*", ...limiters() })
     expect((await post({ buyer: other, requestId })).body.state).toBe("signed")
@@ -317,6 +334,14 @@ describe("no quote is signed", () => {
       const started = performance.now()
       expect((await post({ buyer, requestId })).body).toEqual({ state: "unavailable" })
       expect(performance.now() - started).toBeWithin(4_900, 7_000)
+    }, 10_000)
+
+    test("when no RPC answers", async () => {
+      env.V3_RPC_URLS = `https://${SILENT_HOST},https://${RPC_HOST}/${RPC_KEY}`
+      silence(SILENT_HOST, RPC_HOST)
+      const started = performance.now()
+      expect((await post({ buyer, requestId })).body).toEqual({ state: "unavailable" })
+      expect(performance.now() - started).toBeWithin(3_900, 5_500)
     }, 10_000)
 
     test("when the chain cannot be read", async () => {
@@ -503,17 +528,19 @@ describe("draw status", () => {
 const deployed = readConfig(new URL("../wrangler.jsonc", import.meta.url))
 
 test("a deploy gives the Worker every name it reads, once its secrets exist", () => {
-  const secrets = ["COINGECKO_API_KEY", "QUOTE_SIGNING_KEY", "V3_RPC_URLS"]
+  const secrets = ["QUOTE_SIGNING_KEY", "V3_RPC_URLS"]
   expect(missingNames(deployed, secrets).required).toEqual([])
-  expect(missingNames(deployed, secrets.slice(1)).required).toEqual(["COINGECKO_API_KEY"])
+  expect(missingNames(deployed, secrets.slice(1)).required).toEqual(["QUOTE_SIGNING_KEY"])
   expect(missingNames({ ...deployed, vars: {} }, secrets).required).toContain("QUOTE_BUYERS")
 })
 
-test("the deployed setting lets exactly one buyer in, not everyone", async () => {
-  const allowed = String(deployed.vars?.QUOTE_BUYERS)
-  expect(isKey(allowed)).toBe(true)
-  env = configured({ QUOTE_BUYERS: allowed })
-  expect((await post({ buyer: allowed, requestId })).body.state).toBe("signed")
+test("the deployed setting lets every buyer in, and counts them", async () => {
+  const setting = String(deployed.vars?.QUOTE_BUYERS)
+  env = configured({ QUOTE_BUYERS: setting, ...limiters({ total: 2 }) })
+  expect((await post({ buyer, requestId })).body.state).toBe("signed")
+  expect((await post({ buyer: other, requestId })).body.state).toBe("signed")
+  expect((await post({ buyer, requestId })).body.state).toBe("limited")
+  env = configured({ QUOTE_BUYERS: setting })
   expect((await post({ buyer, requestId })).body.state).toBe("unavailable")
 })
 

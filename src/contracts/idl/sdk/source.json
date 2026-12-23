@@ -1,13 +1,13 @@
 {
   "repository": "luster-finance/contracts",
-  "commit": "9208e06cc04b77f8f4c3f7603930e376db04774a",
+  "commit": "2e95e27d660c5370d025a5ee1647253b1dfecd74",
   "directory": "client",
   "blobs": {
     "gacha.mts": "5045876aa60dd847312c500688b182107c72ccf1",
     "payments.mts": "c8c6d5fa588eef4c66bfc33923e34585491dbc43",
-    "idl/gacha.json": "41096f5beab0f06230ab047cb25ef4e77c3e9a20",
+    "idl/gacha.json": "1ec8cfa0dc828d4796077b1b3e3ec271044addf8",
     "idl/payments.json": "4968a912bc3c6c9ee9466e5b801e199b4ab3bdef",
-    "types/gacha.ts": "66deff085e24e336d5791b16099b936c923ebee0",
+    "types/gacha.ts": "4747eefd9fe5630380e2709c76ebf97b99c5d913",
     "types/payments.ts": "9cc7479664997638bb583393aff650a762ecc1a3"
   }
 }

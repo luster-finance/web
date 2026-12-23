@@ -635,10 +635,22 @@ test.describe("submitted pack opening", () => {
           const seen = {
             lefts: {} as Record<string, number[]>,
             lights: {} as Record<string, number>,
+            /** What was started on the flash: a slow runner may paint no frame near the top of its 120 ms. */
+            flashes: [] as { duration: number; strongest: number }[],
             coins: [] as { at: number; pack: number; coin: number }[],
           }
           const dialog = pack.closest("dialog")!
           Object.assign(window, { seen })
+          const flash = dialog.querySelector(".flash")!
+          flash.animate = function (frames, options) {
+            const animation = Element.prototype.animate.call(this, frames, options)
+            const effect = animation.effect as KeyframeEffect
+            seen.flashes.push({
+              duration: Number(effect.getTiming().duration),
+              strongest: Math.max(...effect.getKeyframes().map((f) => Number(f.opacity))),
+            })
+            return animation
+          }
           const look = () => {
             if (!pack.isConnected) return
             for (const piece of [".body", ".rest", ".flap"]) {
@@ -673,13 +685,14 @@ test.describe("submitted pack opening", () => {
             })
           })
         await expect(result(page)).toBeVisible()
-        const { lefts, lights, coins } = await page.evaluate(
+        const { lefts, lights, flashes, coins } = await page.evaluate(
           () =>
             (
               window as unknown as {
                 seen: {
                   lefts: Record<string, number[]>
                   lights: Record<string, number>
+                  flashes: { duration: number; strongest: number }[]
                   coins: { at: number; pack: number; coin: number }[]
                 }
               }
@@ -703,8 +716,12 @@ test.describe("submitted pack opening", () => {
           expect(gap.length ? gap.at(-1)!.at - gap[0]!.at : 0).toBeLessThan(200)
         } else if (action === "Open") {
           expect(travel(".flap")).toBeGreaterThan(100)
-          for (const light of [".orb", ".flash", ".pillar", ".rays"])
-            expect(lights[light], light).toBeGreaterThan(0.2)
+          expect(flashes).toEqual([{ duration: 120, strongest: 0.85 }])
+          const gaps = coins.slice(1).map(({ at }, i) => Math.round(at - coins[i]!.at))
+          for (const light of [".orb", ".pillar", ".rays"])
+            expect(lights[light], `${light}, ms between frames: ${gaps.join(" ")}`).toBeGreaterThan(
+              0.2,
+            )
         }
       })
 

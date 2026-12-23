@@ -472,18 +472,20 @@ test.describe("submitted pack opening", () => {
     const audio = await watchAudio(page)
     await page.goto(new URL("/?review=fanfare&tier=rare&lang=en", review).href)
     const start = page.getByRole("button", { name: "はじめる" })
-    const choice = (name: string) => page.getByRole("button", { name, exact: true })
+    // The page behind has buttons of the same names.
+    const bar = page.getByRole("group", { name: "見る等級" })
+    const choice = (name: string) => bar.getByRole("button", { name, exact: true })
     await expect(choice("Rare")).toHaveAttribute("aria-pressed", "true")
     expect((await audio.read()).contexts).toBe(0)
     await start.click()
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     expect((await audio.read()).contexts).toBe(1)
-    const bar = (await page.getByRole("group", { name: "見る等級" }).boundingBox())!
+    const choices = (await bar.boundingBox())!
     const pack = (await opening(page).locator(".scene").boundingBox())!
     const width = page.viewportSize()!.width
-    expect(bar.x).toBeGreaterThanOrEqual(0)
-    expect(bar.x + bar.width).toBeLessThanOrEqual(width)
-    expect(bar.y + bar.height).toBeLessThanOrEqual(pack.y)
+    expect(choices.x).toBeGreaterThanOrEqual(0)
+    expect(choices.x + choices.width).toBeLessThanOrEqual(width)
+    expect(choices.y + choices.height).toBeLessThanOrEqual(pack.y)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     )

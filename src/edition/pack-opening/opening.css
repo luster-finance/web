@@ -672,7 +672,7 @@ dialog.pack-opening .tier-name {
   left: 0;
   right: 0;
   display: grid;
-  justify-items: center;
+  justify-content: center;
   overflow: hidden;
   font: 400 var(--name) / 1.16 var(--serif);
   letter-spacing: 0.04em;
@@ -713,7 +713,7 @@ dialog.pack-opening .name-light {
   width: 100%;
   opacity: 0;
   background: radial-gradient(
-    ellipse 12% 50% at 50% 50%,
+    ellipse 0.5em 50% at 50% 50%,
     #fff 0,
     rgba(255, 244, 214, 0.7) 30%,
     rgba(233, 200, 119, 0) 100%

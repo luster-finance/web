@@ -259,7 +259,7 @@ export function choreography(
   ]
   add("nameWindow", ...across(-101, 0))
   add("nameText", ...across(101, 0))
-  add("nameLight", ...across(-60, 60))
+  add("nameLight", ...across(-50, 50))
   add(
     "nameLight",
     { at: name, opacity: 0 },

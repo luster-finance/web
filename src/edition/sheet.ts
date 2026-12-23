@@ -22,6 +22,11 @@ const pendingFocus = new WeakMap<
   HTMLDialogElement,
   { opener: HTMLElement; event?: MouseEvent | KeyboardEvent }
 >()
+// A sheet can open long after its press, so the last press is kept. A key press on a control is a click with detail 0.
+let pressedByKey = false
+if (typeof window !== "undefined")
+  window.addEventListener("click", (event) => (pressedByKey = event.detail === 0), true)
+
 export const topSheet = () => [...modalSheets].at(-1)
 // From one sheet to the next the page stays under one backdrop (style.css, data-shade). The leaving sheet keeps its own.
 // The next sheet's waits for as long as that one is open.
@@ -77,6 +82,17 @@ export function restoreSheetFocus(
     opener.focus(options)
     if (opener.matches(":focus-visible")) opener.blur()
   }
+}
+
+// The browser places the first focus and can draw a ring there that no key asked for. A text field always shows it.
+function hideUnaskedRing(dialog: HTMLDialogElement) {
+  const first = document.activeElement
+  if (pressedByKey || !(first instanceof HTMLElement) || !dialog.contains(first)) return
+  if (!first.matches(":focus-visible") || first.matches(":read-write")) return
+  const options = { preventScroll: true, focusVisible: false }
+  // Focusing again is a no-op until blur.
+  first.blur()
+  first.focus(options)
 }
 
 export function bindSheet(
@@ -241,6 +257,7 @@ export function bindSheet(
     }
     if (asModal) dialog.showModal()
     else dialog.show()
+    hideUnaskedRing(dialog)
     sheetChanged(dialog)
     window.addEventListener("pagehide", leave)
   }

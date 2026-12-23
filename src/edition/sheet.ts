@@ -34,7 +34,7 @@ function sheetChanged(dialog: HTMLDialogElement) {
 }
 
 /** Resolves once this press is over and its click, if any, has been sent. */
-function pressEnd({ pointerId }: PointerEvent) {
+function pressEnd({ pointerId, pointerType }: PointerEvent) {
   return new Promise<void>((resolve) => {
     const scope = new AbortController()
     const end = (event: Event) => {
@@ -42,8 +42,18 @@ function pressEnd({ pointerId }: PointerEvent) {
       if (event.type.startsWith("pointer") && (event as PointerEvent).pointerId !== pointerId)
         return
       scope.abort()
-      // A mouse sends its click right after pointerup, in the same task.
-      setTimeout(resolve)
+      if (event.type !== "pointerup" || pointerType === "mouse") {
+        // A mouse sends its click right after pointerup, in the same task.
+        setTimeout(resolve)
+        return
+      }
+      // A finger's click comes in a later task, or never, as after a long press. The wait is no longer than a phone's exit.
+      const limit = setTimeout(resolve, 300)
+      const clicked = () => {
+        clearTimeout(limit)
+        setTimeout(resolve)
+      }
+      window.addEventListener("click", clicked, { capture: true, once: true })
     }
     // The release of a press that turned into a drag, a context menu or a switch to another window may never arrive.
     for (const type of ["pointerup", "pointercancel", "dragstart", "contextmenu", "blur"])

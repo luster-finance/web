@@ -1,0 +1,46 @@
+import { test as base } from "@playwright/test"
+
+export * from "@playwright/test"
+
+// Keeps what the page reported and asked for, and prints it when a test fails. It listens only.
+export const test = base.extend<{ diag183: void }>({
+  diag183: [
+    async ({ page }, use, info) => {
+      const start = Date.now()
+      const log: [number, string][] = []
+      const note = (text: string) => {
+        const last = log.at(-1)
+        // The page reports every 20 ms: a run of the same line is kept as its first time and its count.
+        if (last && last[1].replace(/ x\d+$/, "") === text) {
+          const count = Number(/ x(\d+)$/.exec(last[1])?.[1] ?? 1) + 1
+          last[1] = `${text} x${count}`
+        } else log.push([Date.now() - start, text])
+      }
+      const path = (url: string) => {
+        const { pathname, search } = new URL(url)
+        return pathname + search
+      }
+      page.on("console", (message) => note(`${message.type()}: ${message.text().slice(0, 200)}`))
+      page.on("pageerror", (error) => note("pageerror: " + error.message.slice(0, 200)))
+      page.on("requestfailed", (request) => note(`failed: ${path(request.url())} ${request.failure()?.errorText ?? ""}`))
+      page.on("request", (request) => {
+        if (request.isNavigationRequest()) note("navigation asked: " + path(request.url()))
+      })
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) note("navigated: " + frame.url())
+      })
+      await use()
+      if (info.status === info.expectedStatus) return
+      const errors = info.errors.map(({ stack, message }) => ({
+        line: Number(/route-motion\.spec\.ts:(\d+)/.exec(stack ?? "")?.[1] ?? /page-module\.spec\.ts:(\d+)/.exec(stack ?? "")?.[1] ?? 0),
+        message: (message ?? "").replace(/\u001b\[[0-9;]*m/g, "").split("\n").slice(0, 6).join(" / ").slice(0, 400),
+      }))
+      const heads = await Promise.race([
+        page.locator("h1").allTextContents(),
+        new Promise<string>((done) => setTimeout(() => done("no answer in 3 s"), 3000)),
+      ]).catch(String)
+      console.log("FAIL183 " + JSON.stringify({ project: info.project.name, title: info.title, status: info.status, errors, heads, url: page.url(), log }))
+    },
+    { auto: true },
+  ],
+})

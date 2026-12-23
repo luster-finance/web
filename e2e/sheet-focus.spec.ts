@@ -1265,7 +1265,12 @@ for (const preference of ["no-preference", "reduce"] as const) {
 }
 
 /** LUS-178: presses while Add SOL is leaving, then ends its exit, so only the press still holds the sheet. */
-async function pressAcrossExit(page: Page, isMobile: boolean, presses: "avatar" | "beside") {
+async function pressAcrossExit(
+  page: Page,
+  isMobile: boolean,
+  presses: "avatar" | "beside",
+  down: (deposit: Locator) => Promise<void> = () => page.mouse.down(),
+) {
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
   const account = page.getByRole("button", { name: "Account", exact: true })
@@ -1293,7 +1298,7 @@ async function pressAcrossExit(page: Page, isMobile: boolean, presses: "avatar" 
       }),
     ),
   }))
-  await page.mouse.down()
+  await down(deposit)
   const pointerId = await press.evaluate(({ pointer }) => pointer)
   await press.dispose()
   await exit.finish()
@@ -1358,6 +1363,25 @@ for (const type of ["pointercancel", "dragstart", "contextmenu", "blur"] as cons
     await expect(wallet).toBeVisible()
   })
 }
+
+// A finger's click comes a moment after its release. After a long press, for one, none comes.
+test("design review a press that outlasts Add SOL's exit lets the sheet go when a finger's click never comes", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const finger = { bubbles: true, isPrimary: true, pointerId: 99, pointerType: "touch" }
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
+    sheet.dispatchEvent("pointerdown", finger),
+  )
+  await expect(deposit).toHaveCount(1)
+  await deposit.dispatchEvent("pointerup", finger)
+
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  await account.click()
+  await expect(wallet).toBeVisible()
+})
 
 test("design review a press that outlasts Add SOL's exit keeps the sheet through another element's blur and another pointer's release", async ({
   page,

@@ -87,15 +87,110 @@ export interface ResultView {
 }
 type Indexed = { slot?: number; from?: string | null; to?: string | null; pending?: boolean } | null
 
+export type ResultCard = {
+  name: string
+  title: HTMLHeadingElement
+  content: HTMLElement
+  actions?: HTMLElement
+}
+
+export function drawResultFrame(
+  name: string,
+  serial: number,
+  body: (Node | string)[],
+  actions?: HTMLElement,
+): ResultCard {
+  const coin = asset(serial)
+  return {
+    name,
+    title: h("h2", {}, name),
+    content: h(
+      "section",
+      {
+        className: "result-card",
+        ariaLabel: "Draw result",
+        dataset: { tier: prizeOf(serial).tier },
+      },
+      h(
+        "div",
+        { className: "result-img" },
+        h("img", {
+          src: imagePath(coin.image),
+          alt: `${name}, illustrative photo of a fictional coin`,
+          width: 320,
+          height: 320,
+        }),
+      ),
+      body,
+    ),
+    actions,
+  }
+}
+
+export function resultPrize(serial: number, poolBefore?: number | null) {
+  const prize = prizeOf(serial)
+  return [
+    h(
+      "p",
+      { className: "result-tier" },
+      tierLabel(prize.tier, prize.tierName),
+      poolBefore ? h("span", { className: "result-odds" }, "1/" + poolBefore) : "",
+    ),
+    h(
+      "p",
+      { className: "prize-value" },
+      h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+      " demo value",
+      poolBefore ? ` · 1 of ${poolBefore}, a ${percent(1 / poolBefore)} chance` : "",
+    ),
+  ]
+}
+
+/** One finished draw in a list. Its name opens the result. */
+export function pullRow({
+  title,
+  image,
+  summary,
+  open,
+  meta = [],
+}: {
+  title: string
+  image: HTMLElement
+  summary: (Node | string)[]
+  open: (opener: HTMLButtonElement) => void
+  meta?: (Node | string)[]
+}) {
+  return h(
+    "li",
+    {},
+    image,
+    h(
+      "span",
+      { className: "grow" },
+      h(
+        "button",
+        {
+          type: "button",
+          className: "link-button",
+          onclick(this: HTMLButtonElement) {
+            open(this)
+          },
+        },
+        title,
+      ),
+      h("br"),
+      summary,
+    ),
+    meta,
+  )
+}
+
 export function resultCard(
   v: ResultView,
   indexed: Indexed,
   poolNow: number | null,
   again?: () => void,
 ) {
-  const coin = asset(v.serial),
-    prize = prizeOf(v.serial)
-  const name = coinDisplayName(coin)
   const check = (ok: boolean | null, text: string) =>
     h(
       "li",
@@ -105,33 +200,8 @@ export function resultCard(
     )
   const row = (label: string, ...value: (Node | string)[]) =>
     h("div", {}, h("dt", {}, label), h("dd", {}, value))
-  const content = h(
-    "section",
-    { className: "result-card", ariaLabel: "Draw result", dataset: { tier: prize.tier } },
-    h(
-      "div",
-      { className: "result-img" },
-      h("img", {
-        src: imagePath(coin.image),
-        alt: `${name}, illustrative photo of a fictional coin`,
-        width: 320,
-        height: 320,
-      }),
-    ),
-    h(
-      "p",
-      { className: "result-tier" },
-      tierLabel(prize.tier, prize.tierName),
-      v.poolBefore ? h("span", { className: "result-odds" }, "1/" + v.poolBefore) : "",
-    ),
-
-    h(
-      "p",
-      { className: "prize-value" },
-      h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-      " demo value",
-      v.poolBefore ? ` · 1 of ${v.poolBefore}, a ${percent(1 / v.poolBefore)} chance` : "",
-    ),
+  const body = [
+    ...resultPrize(v.serial, v.poolBefore),
     h(
       "details",
       { className: "proof" },
@@ -160,7 +230,7 @@ export function resultCard(
           : "",
       ),
     ),
-  )
+  ]
   const actions = again
     ? h(
         "div",
@@ -169,10 +239,8 @@ export function resultCard(
         h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
       )
     : undefined
-  return { name, title: h("h2", {}, name), content, actions }
+  return drawResultFrame(coinDisplayName(asset(v.serial)), v.serial, body, actions)
 }
-
-export type ResultCard = ReturnType<typeof resultCard>
 
 export function openResultSheet(
   { name, title, content, actions }: ResultCard,

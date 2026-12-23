@@ -142,7 +142,7 @@ for (const action of ["tear", "reveal"] as const) {
 }
 
 /** A page whose files arrive when the test says so. `requests` are the tiers and "recorded", in order. */
-function fakePage({ failing = false, reduced = false } = {}) {
+function fakePage({ failing = false, reduced = false, connected = true } = {}) {
   const requests: string[] = []
   const starts: number[] = []
   let stops = 0
@@ -155,33 +155,51 @@ function fakePage({ failing = false, reduced = false } = {}) {
   }) as typeof fetch)
   const samples = new Float32Array(48_000)
   samples[0] = 0.6
+  /** `from` is what each sound was started on. */
+  const from: string[] = []
   const node = () => ({
     connect: <T>(next: T) => next,
     disconnect() {},
     gain: { setValueAtTime() {}, linearRampToValueAtTime() {} },
   })
-  const context = {
-    state: "running",
-    currentTime: 0,
-    destination: {},
-    decodeAudioData: async () => ({
-      duration: 5,
-      sampleRate: 48_000,
-      getChannelData: () => samples,
-    }),
-    createGain: node,
-    createBufferSource: () => ({
-      ...node(),
-      start: (_when: number, offset: number) => starts.push(offset),
-      stop: () => stops++,
-    }),
+  const makeContext = (name: string) =>
+    ({
+      state: "running",
+      currentTime: 0,
+      destination: {},
+      decodeAudioData: async () => {
+        decoded.push(name)
+        await decoding
+        return { duration: 5, sampleRate: 48_000, getChannelData: () => samples }
+      },
+      createGain: node,
+      createBufferSource: () => ({
+        ...node(),
+        start(_when: number, offset: number) {
+          starts.push(offset)
+          from.push(name)
+        },
+        stop: () => stops++,
+      }),
+    }) as unknown as AudioContext
+  const decoded: string[] = []
+  let decoding: Promise<void> | undefined
+  const speaker = {
+    context: connected ? makeContext("first") : undefined,
+    activate() {},
+    rest() {},
   }
   const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+  const audio = packAudio(speaker, () => reduced)
   return {
-    audio: packAudio(
-      { context: context as unknown as AudioContext, activate() {}, rest() {} },
-      () => reduced,
-    ),
+    audio,
+    speaker,
+    makeContext,
+    from,
+    decoded,
+    holdDecoding(until: Promise<void>) {
+      decoding = until
+    },
     requests,
     starts,
     stops: () => stops,
@@ -191,7 +209,10 @@ function fakePage({ failing = false, reduced = false } = {}) {
       recording.resolve(new Response(null, { status: 404 }))
       await settle()
     },
-    restore: () => request.mockRestore(),
+    restore: () => {
+      audio.end()
+      request.mockRestore()
+    },
   }
 }
 
@@ -283,6 +304,97 @@ test("after Skip no sound loads or starts", async () => {
     audio.reveal(performance.now())
     await page.settle()
     expect(requests).toEqual(["recorded"])
+    expect(starts).toEqual([])
+  } finally {
+    restore()
+  }
+})
+
+const poll = () => new Promise((resolve) => setTimeout(resolve, 130))
+
+test("a speaker that connects after the reveal began joins where the picture is", async () => {
+  const page = fakePage({ connected: false })
+  const { audio, requests, starts, restore } = page
+  try {
+    audio.activate()
+    audio.expect("grail")
+    audio.still(true)
+    await page.settle()
+    expect(requests).toEqual([])
+    audio.reveal(performance.now() - 1000)
+    expect(starts).toEqual([])
+    page.speaker.context = page.makeContext("late")
+    await poll()
+    expect(requests).toEqual(["grail"])
+    await poll()
+    expect(page.from).toEqual(["late"])
+    expect(starts[0]!).toBeGreaterThan(1)
+  } finally {
+    restore()
+  }
+})
+
+test("a speaker that connects before the tear still loads the tear first, then the reveal", async () => {
+  const page = fakePage({ connected: false })
+  const { audio, requests, restore } = page
+  try {
+    audio.expect("rare")
+    page.speaker.context = page.makeContext("late")
+    audio.still(true)
+    await page.settle()
+    expect(requests).toEqual(["recorded"])
+    await page.tearLoaded()
+    expect(requests).toEqual(["recorded", "rare"])
+  } finally {
+    restore()
+  }
+})
+
+for (const moment of ["while decoding", "while playing"] as const) {
+  test(`another context ${moment} decodes again and plays there`, async () => {
+    const page = fakePage()
+    const { audio, requests, starts, restore } = page
+    const held = Promise.withResolvers<void>()
+    try {
+      if (moment === "while decoding") page.holdDecoding(held.promise)
+      audio.activate()
+      audio.expect("grail")
+      await page.tearLoaded()
+      audio.reveal(performance.now())
+      expect(page.from).toEqual(moment === "while playing" ? ["first"] : [])
+      page.speaker.context = page.makeContext("second")
+      held.resolve()
+      await poll()
+      await poll()
+      expect(page.decoded).toEqual(["first", "second"])
+      expect(page.from).toEqual(moment === "while playing" ? ["first", "second"] : ["second"])
+      expect(page.stops()).toBe(moment === "while playing" ? 1 : 0)
+      if (moment === "while playing") expect(starts[1]!).toBeGreaterThan(starts[0]!)
+      // The bytes are kept: nothing is fetched twice.
+      expect(requests).toEqual(["recorded", "grail"])
+    } finally {
+      restore()
+    }
+  })
+}
+
+test("without a speaker to the end nothing loads, starts or throws", async () => {
+  const page = fakePage({ connected: false })
+  const { audio, requests, starts, restore } = page
+  try {
+    expect(() => {
+      audio.activate()
+      audio.expect("grail")
+      audio.move(0.5, 100)
+      audio.move(1, 300)
+      audio.reveal(performance.now())
+    }).not.toThrow()
+    await poll()
+    expect(() => {
+      audio.leave()
+      audio.end()
+    }).not.toThrow()
+    expect(requests).toEqual([])
     expect(starts).toEqual([])
   } finally {
     restore()

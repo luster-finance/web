@@ -23,16 +23,14 @@ export type RevealPlayback = {
   stop(): Promise<void>
 }
 
-export async function loadReveal(
-  context: AudioContext,
-  tier: TierId,
-  signal: AbortSignal,
-): Promise<RevealPlayer | undefined> {
+export async function fetchReveal(tier: TierId, signal: AbortSignal) {
   const response = await fetch(files[tier](), { signal })
-  if (!response.ok) return
-  const sound = await context.decodeAudioData(await response.arrayBuffer())
-  if (signal.aborted) return
-  return revealPlayer(context, sound)
+  return response.ok ? response.arrayBuffer() : undefined
+}
+
+export async function decodeReveal(context: AudioContext, file: ArrayBuffer) {
+  // Decoding takes the bytes away, and another context may need them again.
+  return revealPlayer(context, await context.decodeAudioData(file.slice(0)))
 }
 
 export function revealPlayer(context: AudioContext, sound: AudioBuffer): RevealPlayer {

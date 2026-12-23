@@ -1459,6 +1459,7 @@ test.describe("leaving Market before its components have loaded", () => {
       // This hides a fault: a press during the cross-fade into a new document does nothing. The browser takes no
       // press on an element it is fading, and the header, the phone tabs and the body all fade. That fade comes with
       // any new document, whether or not the last one was left while loading, so it is not what this test checks.
+      // PR #84 drops that fade. Once it is in, this wait can go.
       await page.waitForFunction(() => (window as unknown as { arrived: boolean }).arrived)
       await press(page, "/", isMobile)
       await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()

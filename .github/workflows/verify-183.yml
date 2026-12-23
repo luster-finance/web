@@ -61,3 +61,59 @@ jobs:
       - name: Every line of the result
         if: always()
         run: cat server.log result.jsonl
+
+  # 「戻る」の直後の押下。3つの版を同じjobの中で交互に動かす。
+  back:
+    name: a press right after Back, ${{ matrix.screen }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps webkit
+      - name: Build and start the three products
+        run: |
+          serve() {
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            echo "$1 $(git rev-parse HEAD)"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            bun run build > build.log
+            nohup node node_modules/vite/bin/vite.js preview --mode production --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null
+            cp "$GITHUB_WORKSPACE/verify/back-press.txt" e2e/back-press.spec.ts
+            # The project for wide WebKit names its files. Taken in here only.
+            sed -i '/name: "desktop-webkit"/,/testMatch/ s/testMatch: \[/testMatch: ["back-press.spec.ts", /' playwright.config.ts
+            BASE_URL="http://127.0.0.1:$3" bunx playwright test back-press.spec.ts --project="${{ matrix.screen }}-webkit" --list | tail -1
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve release 39f253d13bb62259c48f0859138bd17fd72decc9 5181
+          serve pr107 37e38155391f629d0d54d8da6b5e601c4514dfdd 5182
+          serve pr84 283825a71b53733a6e35cb5d4dda17528a9a0eff 5183
+      - name: One look at each, then the runs in turn
+        env:
+          PROJECT: ${{ matrix.screen }}-webkit
+        run: |
+          run() {
+            case "$1" in release) port=5181 ;; pr107) port=5182 ;; pr84) port=5183 ;; esac
+            cd "$RUNNER_TEMP/$1"
+            BASE_URL="http://127.0.0.1:$port" bunx playwright test back-press.spec.ts --project="$PROJECT" --reporter=list -g "$2" | sed "s/^/$round $1 | /" || true
+          }
+          round=look
+          for side in release pr107 pr84; do run "$side" "right after Back"; done
+          orders=("release pr107 pr84" "pr107 pr84 release" "pr84 release pr107")
+          for round in $(seq 20); do
+            for side in ${orders[$((round % 3))]}; do
+              run "$side" "\(as is\)"
+              [ "$round" -le 5 ] && run "$side" "\((stretched|still)\)"
+            done
+          done
+          exit 0

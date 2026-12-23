@@ -1,0 +1,100 @@
+// LUS-183の調査用。製品の試験には入れない。#107の変更に依存せず、releaseでもそのまま動く。
+// Market → (文書の読み込みで) Profile → 「戻る」 → 使えるようになったらすぐGachaを押す。準備中の押下はしない。
+//   as is      そのまま。まれな失敗の割合を、releaseと#107で比べる
+//   stretched  文書の移動のフェードだけを3秒に延ばす。その間に押せないなら、毎回落ちる
+//   still      減速設定でフェードを止める。フェードが原因なら、1回も落ちない
+import { expect, test } from "@playwright/test"
+
+type Note = { at: number; type: string; [detail: string]: unknown }
+
+for (const mode of ["as is", "stretched", "still"] as const)
+  test(`a menu press right after Back from Profile opens Gacha (${mode})`, async ({
+    page,
+    isMobile,
+  }) => {
+    const notes: string[] = []
+    page.on("console", (message) => {
+      if (message.text().startsWith("press183 ")) notes.push(message.text().slice(9))
+    })
+    if (mode === "still") await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.addInitScript((stretched) => {
+      if (window !== top) return
+      const name = (target: EventTarget | null) =>
+        target instanceof Element
+          ? target.localName + (target.id && "#" + target.id) + (target.closest("a") ? " in a" : "")
+          : String(target)
+      const note = (type: string, detail: Omit<Note, "at" | "type"> = {}) =>
+        console.debug(
+          "press183 " +
+            JSON.stringify({ at: Math.round(performance.now()), type, path: location.pathname, ...detail }),
+        )
+      let fading = false
+      window.addEventListener("pageshow", (event) => note("pageshow", { persisted: event.persisted }))
+      window.addEventListener("load", () => note("load"))
+      window.addEventListener("pagereveal", (event) => {
+        const transition = event.viewTransition
+        note("pagereveal", { transition: !!transition })
+        if (!transition) return
+        fading = true
+        transition.ready.then(
+          () => note("fade ready"),
+          () => note("fade skipped"),
+        )
+        void transition.finished.finally(() => {
+          fading = false
+          note("fade finished")
+        })
+      })
+      for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click"])
+        window.addEventListener(
+          type,
+          (event) => {
+            if (!(event instanceof MouseEvent)) return
+            note(type, {
+              target: name(event.target),
+              under: name(document.elementFromPoint(event.clientX, event.clientY)),
+              x: Math.round(event.clientX),
+              y: Math.round(event.clientY),
+              fading,
+            })
+          },
+          { capture: true },
+        )
+      new MutationObserver((_, observer) => {
+        const button = document.querySelector<HTMLButtonElement>(".account .sign-in")
+        if (!button || button.disabled) return
+        observer.disconnect()
+        note("sign-in enabled", { fading })
+      }).observe(document, { attributes: true, childList: true, subtree: true })
+      if (!stretched) return
+      const style = document.createElement("style")
+      style.textContent =
+        "::view-transition-old(route-content), ::view-transition-new(route-content) { animation-duration: 3s !important }"
+      const add = () => document.documentElement?.append(style)
+      if (document.documentElement) add()
+      else new MutationObserver((_, observer) => (observer.disconnect(), add())).observe(document, { childList: true })
+    }, mode === "stretched")
+
+    const signIn = page.locator(".account .sign-in")
+    const menu = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+    await page.goto("/market?lang=en")
+    await expect(signIn).toBeEnabled()
+    // The browser's own navigation, as before hydration.
+    await menu("/profile").evaluate((link) => link.setAttribute("target", "_self"))
+    await menu("/profile").click()
+    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+    await page.goBack()
+    await expect(signIn).toBeEnabled()
+    await expect(page.locator(".market-catalog")).toBeVisible()
+    const { x, y, width, height } = (await menu("/").boundingBox())!
+    try {
+      if (isMobile) await page.touchscreen.tap(x + width / 2, y + height / 2)
+      else await page.mouse.click(x + width / 2, y + height / 2)
+      await expect(page.getByRole("heading", { level: 1, name: "Luster Coin Pack" })).toBeVisible({
+        timeout: 5000,
+      })
+    } finally {
+      const { project, status } = test.info()
+      console.log("PRESS183 " + JSON.stringify({ project: project.name, mode, status, notes }))
+    }
+  })

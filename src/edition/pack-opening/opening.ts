@@ -76,7 +76,7 @@ export function playOpening(
   const audio = packAudio(audioSpeaker, reduceMotion)
 
   const bg = div("bg")
-  const light = revealStage(signal)
+  const light = revealStage(signal, () => ["enter", "idle"].includes(phase) && !reduceMotion())
   const ambient = div("amb")
   const pillar = div("pillar")
   const body = div("body pk")
@@ -177,6 +177,11 @@ export function playOpening(
 
   let width = 0
   let tearY = 0
+  // Read once per layout: at the tear a read would make the browser lay out the page several times in one frame.
+  let pageHeight = 0
+  let sceneTop = 0
+  let coinTop = 0
+  let orbSize = 0
   let jagged: { x: number; y: number }[] = []
   let progress = 0
   let flapAngle = 0
@@ -203,6 +208,9 @@ export function playOpening(
     ty = 0
   let orientation: { beta: number; gamma: number } | undefined
   let ready: PreparedPrize | undefined
+  let dressed: HTMLImageElement | undefined
+  /** Sets the reveal up for the page as it is now. There from the moment the coin's art is, until the reveal starts. */
+  let arrange: (() => void) | undefined
   let outcome: "pending" | "confirmed" | "stopped" = "pending"
 
   function setPhase(value: Phase) {
@@ -258,12 +266,13 @@ export function playOpening(
     const height = scene.offsetHeight
     width = scene.offsetWidth
     tearY = Math.round(height * 0.08)
+    pageHeight = dialog.clientHeight
+    sceneTop = scene.offsetTop
+    coinTop = coin.offsetTop
+    orbSize = orb.offsetWidth
     const amplitude = clamp(width * 0.011, 1.6, 4)
     dialog.style.setProperty("--ty", `${tearY.toFixed(0)}px`)
-    dialog.style.setProperty(
-      "--wait-top",
-      `${(orbCenter() + orb.offsetWidth / 2 + 22).toFixed(1)}px`,
-    )
+    dialog.style.setProperty("--wait-top", `${(orbCenter() + orbSize / 2 + 22).toFixed(1)}px`)
     const point = (x: number, y: number) => `${x.toFixed(1)}px ${y.toFixed(1)}px`
     let seed = 113
     jagged = Array.from({ length: 39 }, (_, i) => {
@@ -283,17 +292,18 @@ export function playOpening(
     sparks.resize(width * 1.8, width * 1.6)
     light.field.resize({
       width: dialog.clientWidth,
-      height: dialog.clientHeight,
+      height: pageHeight,
       x: dialog.clientWidth / 2,
-      y: coin.offsetTop,
+      y: coinTop,
       radius: coin.offsetWidth / 2,
     })
     paintTear()
+    arrange?.()
   }
 
-  const orbCenter = () => scene.offsetTop + tearY - clamp(dialog.clientHeight * 0.07, 40, 80)
+  const orbCenter = () => sceneTop + tearY - clamp(pageHeight * 0.07, 40, 80)
   const orbTransform = (y: number, scale: number) =>
-    `${translate(0, y - orb.offsetWidth / 2)} scale(${scale.toFixed(3)})`
+    `${translate(0, y - orbSize / 2)} scale(${scale.toFixed(3)})`
 
   function paintTear(flight = 0) {
     const reduced = reduceMotion()
@@ -574,12 +584,12 @@ export function playOpening(
       drop,
       sampled((t) => ({
         opacity: 1 - t ** 2,
-        transform: translate(0, t ** 3 * dialog.clientHeight * 0.42),
+        transform: translate(0, t ** 3 * pageHeight * 0.42),
       })),
       { delay: 220, duration: 520 },
       stage,
     )
-    const mouthY = scene.offsetTop + tearY + 6
+    const mouthY = sceneTop + tearY + 6
     const rise = animate(
       orb,
       sampled((t) => ({
@@ -600,6 +610,21 @@ export function playOpening(
       void animate(pillar, opacity(1, 0), { duration: 200 }, stage)
     })
     await reveal(stage, rise, tornAt)
+  }
+
+  /** Where the light goes, and how large it is as it starts. */
+  const lightPath = (size: number) => ({
+    from: orbTransform(orbCenter(), 1),
+    to: orbTransform(coinTop, 1),
+    size,
+  })
+
+  /** Puts the coin, its name and the colours of its tier in place. None of it shows yet. */
+  function dress({ tier }: PreparedPrize, image: HTMLImageElement) {
+    if (dressed) return dressed
+    if (tier) dialog.dataset.tier = tier
+    light.label(tier)
+    return (dressed = light.place(image))
   }
 
   async function reveal(stage: AbortSignal, rise: Promise<void>, tornAt: number) {
@@ -626,20 +651,10 @@ export function playOpening(
     const { hits, end, vibration: pattern }: Fanfare = fanfares[tier]
     const now = performance.now()
     const origin = now - tornAt < 50 ? tornAt : now
-    if (prize.tier) dialog.dataset.tier = tier
-    light.name.hidden = !prize.tier
-    const source = light.place(image)
+    arrange = undefined
+    const source = dress(prize, image)
     audio.reveal(origin)
-    light.play(
-      tier,
-      origin,
-      {
-        from: orbTransform(orbCenter(), 1),
-        to: orbTransform(coin.offsetTop, 1),
-        size: waited ? 1 : 0.5,
-      },
-      stage,
-    )
+    light.play(tier, origin, lightPath(waited ? 1 : 0.5), stage)
     for (const hit of hits) {
       await wait(origin + hit - performance.now(), stage)
       if (stage.aborted) return
@@ -770,6 +785,7 @@ export function playOpening(
     const stage = restart()
     setPhase("skip")
     if (!landed) delete dialog.dataset.tier
+    arrange = undefined
     releasePointer()
     sparks.clear()
     audio.end()
@@ -871,7 +887,16 @@ export function playOpening(
       decoded,
       tier: value.tier,
     }
-    if (!reduceMotion()) light.prepare(value.tier ?? "common")
+    if (!reduceMotion()) {
+      const prize = ready
+      const tier = prize.tier ?? "common"
+      light.prepare(tier)
+      void prize.art().then((image) => {
+        if (!image || torn || advancing || signal.aborted) return
+        arrange = () => light.arrange(tier, lightPath(0.5), () => void dress(prize, image))
+        arrange()
+      })
+    }
     audio.expect(value.tier ?? "common")
   })
 

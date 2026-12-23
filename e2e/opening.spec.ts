@@ -1157,6 +1157,49 @@ test.describe("submitted pack opening", () => {
     }
   })
 
+  test("the reveal is set up behind the waiting pack without showing, and again after a resize", async ({
+    page,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    const hidden = async () => {
+      await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
+      await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
+      for (const part of [".coin-pos", ".halo", ".rays", ".colours", ".blast", ".dim", ".orb"])
+        await expect(opening(page).locator(part)).toHaveCSS("opacity", "0")
+      // The name stands behind its closed window.
+      const [window, name] = await Promise.all(
+        [".name-window", ".tier-name"].map((part) =>
+          opening(page)
+            .locator(part)
+            .evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+        ),
+      )
+      expect(window!.right).toBeLessThanOrEqual(name!.left + name!.width / 2 - window!.width / 2)
+    }
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await hidden()
+    const { width, height } = page.viewportSize()!
+    await page.setViewportSize({ width: width - 20, height: height - 40 })
+    await hidden()
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await proof(page, id, "grail")
+  })
+
+  test("with reduced motion nothing of the reveal is set up", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
+    const id = await visit(page, "pack-grail")
+    await art
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await page.waitForLoadState("networkidle")
+    await expect(opening(page)).not.toHaveAttribute("data-tier")
+    await expect(opening(page).locator(".coin-spin img")).toHaveCount(0)
+    await expect(opening(page).locator(".name-text")).toBeEmpty()
+    await openButton(page).click()
+    await proof(page, id, "grail")
+  })
+
   test("with reduced motion the cut follows the finger, and leaves with it", async ({
     page,
     browserName,

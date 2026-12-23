@@ -14,6 +14,8 @@ export async function copyWorker(dir: string) {
   const config = JSON.parse(await readFile(join(dir, "wrangler.json"), "utf8"))
   config.assets.directory = resolve("dist/client")
   config.d1_databases[0].migrations_dir = resolve("migrations")
+  // The harness cannot start a Worker bound to one outside it. A test that needs the settler adds its own.
+  config.services = []
   return config
 }
 

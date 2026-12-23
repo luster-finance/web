@@ -5,6 +5,7 @@ import { ed25519 } from "@noble/curves/ed25519"
 import { Ed25519Program, Keypair, PublicKey } from "@solana/web3.js"
 import bs58 from "bs58"
 
+import { missingNames, readConfig } from "../scripts/check-worker-names.ts"
 import {
   ecvrfConfigAddress,
   ecvrfQuoteSignature,
@@ -499,12 +500,20 @@ describe("draw status", () => {
   })
 })
 
+const deployed = readConfig(new URL("../wrangler.jsonc", import.meta.url))
+
+test("a deploy gives the Worker every name it reads, once its secrets exist", () => {
+  const secrets = ["COINGECKO_API_KEY", "QUOTE_SIGNING_KEY", "V3_RPC_URLS"]
+  expect(missingNames(deployed, secrets).required).toEqual([])
+  expect(missingNames(deployed, secrets.slice(1)).required).toEqual(["COINGECKO_API_KEY"])
+  expect(missingNames({ ...deployed, vars: {} }, secrets).required).toContain("QUOTE_BUYERS")
+})
+
 test("the deployed setting lets exactly one buyer in, not everyone", async () => {
-  const file = Bun.file(new URL("../wrangler.jsonc", import.meta.url))
-  const { vars } = Bun.JSONC.parse(await file.text()) as { vars: { QUOTE_BUYERS: string } }
-  expect(isKey(vars.QUOTE_BUYERS)).toBe(true)
-  env = configured({ QUOTE_BUYERS: vars.QUOTE_BUYERS })
-  expect((await post({ buyer: vars.QUOTE_BUYERS, requestId })).body.state).toBe("signed")
+  const allowed = String(deployed.vars?.QUOTE_BUYERS)
+  expect(isKey(allowed)).toBe(true)
+  env = configured({ QUOTE_BUYERS: allowed })
+  expect((await post({ buyer: allowed, requestId })).body.state).toBe("signed")
   expect((await post({ buyer, requestId })).body.state).toBe("unavailable")
 })
 

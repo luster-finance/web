@@ -14,6 +14,13 @@ const light = { from: "translate3d(0,300px,0)", to: "translate3d(0,310px,0)", si
 // Lowest first.
 const ranked: TierId[] = ["common", "scarce", "rare", "grail"]
 const table = (tier: TierId): Fanfare => fanfares[tier]
+/** The name of each tier as it stands on the page. */
+const named = {
+  common: (top: number) => ({ top, width: 148, height: 33 }),
+  scarce: (top: number) => ({ top, width: 172, height: 47 }),
+  rare: (top: number) => ({ top, width: 218, height: 84 }),
+  grail: (top: number) => ({ top, width: 330, height: 112 }),
+}
 const stops = (tier: TierId, part: Part, property: "opacity" | "transform") =>
   choreography(tier, light).find(
     (track) => track.part === part && track.stops[0]![property] !== undefined,
@@ -92,25 +99,31 @@ for (const tier of ranked) {
   })
 
   for (const stage of [
-    { width: 390, height: 844, x: 195, y: 312, radius: 105 },
-    { width: 1440, height: 900, x: 720, y: 369, radius: 150 },
+    { width: 390, height: 844, x: 195, y: 312, radius: 105, name: named[tier](439) },
+    { width: 1440, height: 900, x: 720, y: 369, radius: 150, name: named[tier](541) },
   ] satisfies Stage[])
-    test(`${tier}: stays within its particles and off the won coin at ${stage.width}px`, () => {
+    test(`${tier}: stays within its particles and clear of its name at ${stage.width}px`, () => {
       const limit = table(tier).particles
       const all = shower(tier, stage, 201)
       let most = 0
       let coins = 0
       for (let now = 0; now <= end; now += 20) {
         const shown = all.flatMap((particle) => {
-          const place = placeOf(particle, now, stage)
+          const place = placeOf(particle, now, stage, name)
           return place ? [{ particle, place }] : []
         })
         const falling = shown.filter(({ particle }) => particle.kind === "coin")
         most = Math.max(most, shown.length)
         coins = Math.max(coins, falling.length)
-        for (const { particle, place } of falling)
-          if (particle.kind === "coin" && particle.layer > 0)
-            expect(Math.abs(place.x - stage.x) + 1).toBeGreaterThan(stage.radius)
+        if (now < name) continue
+        const { top, width, height } = stage.name
+        for (const { place } of shown)
+          expect(
+            Math.hypot(
+              Math.max(0, Math.abs(place.x - stage.x) - width / 2),
+              Math.max(0, Math.abs(place.y - top - height / 2) - height / 2),
+            ),
+          ).toBeGreaterThan(place.size / 2)
       }
       expect(most).toBeLessThanOrEqual(limit.all)
       expect(coins).toBeLessThanOrEqual(limit.coins)
@@ -119,6 +132,30 @@ for (const tier of ranked) {
       expect(coins).toBeGreaterThanOrEqual(limit.coins * 0.7)
     })
 }
+
+test("the second hit of a Grail fills the page with coins, its lower half and its middle too", () => {
+  for (const stage of [
+    { width: 390, height: 844, x: 195, y: 312, radius: 105, name: named.grail(439) },
+    { width: 1440, height: 900, x: 720, y: 369, radius: 150, name: named.grail(541) },
+  ] satisfies Stage[]) {
+    const all = shower("grail", stage, 201).filter(({ kind }) => kind === "coin")
+    for (const [after, share] of [
+      [700, 0.2],
+      [1800, 0.3],
+      [2800, 0.3],
+    ] as const) {
+      const now = fanfares.grail.hits[1] + after
+      const places = all.flatMap((coin) => placeOf(coin, now, stage, fanfares.grail.name) ?? [])
+      const low = places.filter(({ y }) => y > stage.height / 2)
+      expect(low.length / places.length).toBeGreaterThan(share)
+      // No quarter of the width is left out.
+      for (const quarter of [0, 1, 2, 3])
+        expect(
+          places.filter(({ x }) => Math.floor((x / stage.width) * 4) === quarter).length,
+        ).toBeGreaterThan(places.length * 0.12)
+    }
+  }
+})
 
 test("only the Grail breaks into colours and hits twice, and its name waits for the second hit", () => {
   for (const tier of ranked) {

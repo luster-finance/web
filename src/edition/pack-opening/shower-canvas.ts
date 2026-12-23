@@ -1,4 +1,5 @@
 import type { TierId } from "../../gacha/prizes"
+import { fanfares } from "./fanfare"
 import { disc, glint, paint } from "./light"
 import { placeOf, shower, type Particle, type Stage } from "./shower"
 
@@ -18,7 +19,16 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
     | undefined
   let stage: Stage | undefined
   let frame = 0
-  let show: { tier: TierId; origin: number; particles: Particle[] } | undefined
+  let show:
+    | {
+        tier: TierId
+        origin: number
+        named: number
+        stage: Stage
+        measure: () => Stage["name"]
+        particles: Particle[]
+      }
+    | undefined
   let scale = 1
   /** Set once for the rest of the reveal: a device that was too slow stays on half of them. */
   let thinned = false
@@ -33,7 +43,8 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
   signal.addEventListener("abort", clear, { once: true })
 
   function draw(now: number) {
-    if (!context || !sprites || !stage || !show) return
+    if (!context || !sprites || !show) return
+    const { stage, named } = show
     context.setTransform(1, 0, 0, 1, 0, 0)
     context.clearRect(0, 0, canvas.width, canvas.height)
     const time = now - show.origin
@@ -44,7 +55,7 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
         if (thinned && i % 2) continue
         const layer = particle.kind !== "coin" ? "light" : particle.layer === 2 ? "near" : "far"
         if (layer !== pass) continue
-        const place = placeOf(particle, time, stage)
+        const place = placeOf(particle, time, stage, named)
         if (!place) continue
         const { x, y, size, alpha } = place
         context.globalAlpha = alpha
@@ -69,7 +80,7 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
           continue
         }
         // Motes and sparks leave a short trail.
-        const before = placeOf(particle, Math.max(particle.born, time - 30), stage) ?? place
+        const before = placeOf(particle, Math.max(particle.born, time - 30), stage, named) ?? place
         context.strokeStyle = particle.kind === "spark" && !particle.warm ? "#fffaf0" : "#f3d58a"
         context.lineCap = "round"
         context.lineWidth = size
@@ -87,8 +98,8 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
     prepare() {
       if (signal.aborted) return
       sprites ??= {
-        lit: sprite(96, disc(true)),
-        dark: sprite(96, disc(false)),
+        lit: sprite(144, disc(true)),
+        dark: sprite(144, disc(false)),
         glint: sprite(64, glint),
       }
       if (context || !stage) return
@@ -106,14 +117,16 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
       clear()
       stage = next
       context = null
-      if (running) this.play(running.tier, running.origin)
+      if (running) this.play(running.tier, running.origin, running.measure)
     },
-    play(tier: TierId, origin: number) {
+    play(tier: TierId, origin: number, measure: () => Stage["name"]) {
       this.prepare()
       if (!stage || signal.aborted) return
-      const particles = shower(tier, stage, 201)
+      const name = measure()
+      const place: Stage = name ? { ...stage, name } : stage
+      const particles = shower(tier, place, 201)
       const last = Math.max(...particles.map(({ born, life }) => born + life))
-      show = { tier, origin, particles }
+      show = { tier, origin, named: fanfares[tier].name, stage: place, measure, particles }
       let previous = performance.now()
       let slow = 0
       const step = (now: number) => {

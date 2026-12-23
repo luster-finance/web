@@ -79,7 +79,7 @@ export const fanfares = {
     afterglow: 8600,
     end: 10_500,
     shake: { width: 12, duration: 520 },
-    particles: { all: 260, coins: 110 },
+    particles: { all: 260, coins: 170 },
     rays: [0.95, 0.7],
     halo: 1,
     vibration: [40, 60, 40],

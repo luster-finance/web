@@ -100,9 +100,11 @@ dialog.pack-opening[data-tier="scarce"] .blast {
   background: radial-gradient(
     circle at 50% var(--stand),
     #fff 0,
-    #f6f7fa 22%,
-    rgba(226, 231, 239, 0.62) 50%,
-    rgba(174, 182, 194, 0.24) 100%
+    #fff 25%,
+    rgba(240, 243, 248, 0.66) 33%,
+    rgba(214, 220, 230, 0.26) 46%,
+    rgba(190, 197, 208, 0.06) 64%,
+    rgba(190, 197, 208, 0) 80%
   );
 }
 dialog.pack-opening .bg,
@@ -590,9 +592,20 @@ dialog.pack-opening .ray {
   opacity: 0;
   will-change: transform;
 }
-/* The colours run around the coin and its name, clear of the letters. */
+/* The colours arch over the coin, and are gone before they come down to its name. */
 dialog.pack-opening .prism {
-  --d: calc((var(--coin) + 260px) * 1.22);
+  --d: calc(var(--coin) * 2.1);
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(#000 46%, transparent calc(50% + var(--coin) / 2 + 12px));
+  mask-image: linear-gradient(#000 46%, transparent calc(50% + var(--coin) / 2 + 12px));
+}
+dialog.pack-opening .colours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 dialog.pack-opening .ring {
   --d: calc(var(--coin) * 1.05);

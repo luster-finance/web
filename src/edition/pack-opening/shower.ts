@@ -6,7 +6,15 @@ import { fanfares, type Fanfare } from "./fanfare"
 import { seededRandom } from "./tear-sound/engine"
 
 /** CSS pixels. `x` and `y` are the middle of the won coin. */
-export type Stage = { width: number; height: number; x: number; y: number; radius: number }
+export type Stage = {
+  width: number
+  height: number
+  x: number
+  y: number
+  radius: number
+  /** The name of the tier. It stands in the middle of the page, and nothing shows behind it. */
+  name?: { top: number; width: number; height: number }
+}
 
 type Life = { born: number; life: number }
 /** Drawn into the light while it grows. */
@@ -23,6 +31,10 @@ export type FallingCoin = Life & {
   drift: number
   size: number
   speed: number
+  /** Thrown out from behind the won coin (px/ms), where others fall from the top of the page. */
+  thrown?: { vx: number; vy: number; pull: number }
+  /** Gone before it has left the page. */
+  cut: boolean
   turn: number
   spin: number
   lean: number
@@ -36,6 +48,9 @@ const layers = [
   { size: 32, fall: 1150, share: 0.25 },
 ] as const
 const sparkDrag = 420
+/** A name appears within this long, and takes this many pixels around it to itself. */
+const nameTakes = 200
+const nameMargin = 16
 
 export function shower(tier: TierId, stage: Stage, seed: number): Particle[] {
   const table: Fanfare = fanfares[tier]
@@ -65,9 +80,12 @@ export function shower(tier: TierId, stage: Stage, seed: number): Particle[] {
   }
 
   const glints = Math.round((particles.all - particles.coins) * 0.2)
-  const sparks = particles.all - particles.coins - glints
+  // Most sparks are out before all the coins are there.
+  const sparks = particles.all - Math.round(particles.coins * 0.7) - glints
   for (const [i, hit] of hits.entries()) {
     const over = hits[i + 1] ?? end
+    /** The second, larger hit throws coins out of the light, and brings the close ones closer. */
+    const larger = i > 0
     for (let n = 0; n < sparks; n++) {
       const angle = between(0, Math.PI * 2)
       // Few are fast. They leave from the rim of the coin.
@@ -87,16 +105,13 @@ export function shower(tier: TierId, stage: Stage, seed: number): Particle[] {
     for (let place = 0; place < glints; place++)
       for (let born = hit + 260 + between(0, 700); born < stop;) {
         const life = Math.min(between(420, 900), over - born)
+        const size = between(6, 15) * scale
         const angle = between(0, Math.PI * 2)
         const distance = stage.radius * between(1.04, 1.5)
-        all.push({
-          kind: "glint",
-          born,
-          life,
-          x: Math.cos(angle) * distance,
-          y: Math.sin(angle) * distance,
-          size: between(6, 15) * scale,
-        })
+        const [x, y] = [Math.cos(angle) * distance, Math.sin(angle) * distance]
+        // Its rays reach `size` to every side.
+        if (nameGap(stage, stage.x + x, stage.y + y, size * 2) > 0)
+          all.push({ kind: "glint", born, life, x, y, size })
         born += life + between(60, 500)
       }
 
@@ -106,44 +121,85 @@ export function shower(tier: TierId, stage: Stage, seed: number): Particle[] {
       const share = (place + 0.5) / coins
       const layer = share < layers[0].share ? 0 : share < layers[0].share + layers[1].share ? 1 : 2
       const { size, fall } = layers[layer]
-      const first = hit + 60 + between(0, 1) ** 1.3 * Math.min(fall, stop - hit)
-      for (let born = first; born < stop;) {
+      let throwing = larger && place % 5 < 3
+      let born = throwing
+        ? hit + between(0, 1) ** 2 * 800
+        : hit + 60 + between(0, 1) ** 1.3 * Math.min(fall, stop - hit)
+      for (let n = 0; born < stop; n++) {
         const speed = between(0.88, 1.14)
-        const width = size * between(0.86, 1.14) * scale
+        const width = size * between(0.86, 1.14) * (larger && layer === 2 ? 1.4 : 1) * scale
+        const thrown = throwing ? toss(between, scale) : undefined
+        const falls = thrown ? landing(thrown, stage.height - stage.y + width) : fall / speed
         all.push({
           kind: "coin",
           layer,
           born,
-          life: Math.min(fall / speed, over - born),
-          x: lane(stage, layer, width, random()),
+          life: Math.min(falls, over - born),
+          cut: falls > over - born,
+          // The golden ratio spreads coins that follow each other evenly over the page, without columns or gaps.
+          x: ((place * 0.618 + n * 0.382 + between(0, 0.06)) % 1) * stage.width,
           drift: between(-14, 14) * scale,
           size: width,
           speed: speed / fall,
           turn: between(0, Math.PI * 2),
           spin: between(0.006, 0.013) * (random() < 0.5 ? -1 : 1),
           lean: between(-0.6, 0.6),
+          ...(thrown && { thrown }),
         })
-        born += fall / speed + between(20, 160)
+        throwing = false
+        born += falls + between(20, 160)
       }
     }
   }
   return all.sort((a, b) => a.born - b.born)
 }
 
-/** The closer two layers fall beside the won coin and its name, so that nothing hides them. */
-function lane({ width, x, radius }: Stage, layer: number, size: number, share: number) {
-  if (layer === 0) return share * width
-  const half = size / 2
-  const left = Math.max(half, x - radius - half - 16)
-  const right = Math.min(width - half, x + radius + half + 16)
-  const room = left - half + (width - half - right)
-  const at = share * room
-  return at < left - half ? half + at : right + at - (left - half)
+function toss(between: (from: number, to: number) => number, scale: number) {
+  const angle = between(0, Math.PI * 2)
+  const force = between(0.2, 0.85) * scale
+  return {
+    vx: Math.cos(angle) * force,
+    vy: Math.sin(angle) * force - 0.04 * scale,
+    pull: between(0.0003, 0.0009) * scale,
+  }
 }
 
+/** How long a thrown coin takes to fall `depth` below where it started. */
+const landing = ({ vy, pull }: { vy: number; pull: number }, depth: number) =>
+  (-vy + Math.sqrt(vy * vy + 2 * pull * depth)) / pull
+
+/** From the edge of something `size` wide to the edge of the name. Zero or less where they touch. */
+function nameGap({ name, x: middle }: Stage, x: number, y: number, size: number) {
+  if (!name) return Infinity
+  const beside = Math.abs(x - middle) - name.width / 2
+  const above = Math.abs(y - name.top - name.height / 2) - name.height / 2
+  const away = beside > 0 && above > 0 ? Math.hypot(beside, above) : Math.max(beside, above)
+  return away - size / 2
+}
+
+/** What flies past the name goes out on its way to it, and is back once it has passed. `shown` is how far the name is there. */
+const clearOfName = (stage: Stage, { x, y, size, alpha }: Place, shown: number): Place => ({
+  x,
+  y,
+  size,
+  alpha: alpha * (1 - shown * (1 - clamp(nameGap(stage, x, y, size) / nameMargin, 0, 1))),
+})
+
 export type Place = { x: number; y: number; size: number; alpha: number }
-/** Where it is at `now`, or nothing while it is not alive. */
-export function placeOf(particle: Particle, now: number, stage: Stage): Place | undefined {
+/** Where it is at `now`, or nothing while it is not there to be seen. `named` is when the name of the tier appears. */
+export function placeOf(
+  particle: Particle,
+  now: number,
+  stage: Stage,
+  named: number,
+): Place | undefined {
+  const place = pathOf(particle, now, stage)
+  if (!place) return
+  const seen = clearOfName(stage, place, clamp((now - named) / nameTakes + 1, 0, 1))
+  return seen.alpha > 0 ? seen : undefined
+}
+
+function pathOf(particle: Particle, now: number, stage: Stage): Place | undefined {
   const age = now - particle.born
   if (age < 0 || age >= particle.life) return
   const t = age / particle.life
@@ -177,13 +233,22 @@ export function placeOf(particle: Particle, now: number, stage: Stage): Place | 
         alpha: 0.95,
       }
     case "coin": {
-      const { size, speed, x, drift } = particle
+      const { size, speed, x, drift, thrown, cut } = particle
+      const alpha =
+        [0.5, 0.9, 1][particle.layer]! * (cut ? Math.min(1, (particle.life - age) / 160) : 1)
+      if (thrown)
+        return {
+          x: stage.x + thrown.vx * age,
+          y: stage.y + thrown.vy * age + (thrown.pull / 2) * age * age,
+          size,
+          alpha,
+        }
       const fallen = age * speed
       return {
         x: x + drift * fallen,
-        y: -size + (stage.height + 2 * size) * (0.45 * fallen + 0.55 * fallen * fallen),
+        y: -size + (stage.height + 2 * size) * (0.85 * fallen + 0.15 * fallen * fallen),
         size,
-        alpha: Math.min(1, (particle.life - age) / 160) * [0.5, 0.9, 1][particle.layer]!,
+        alpha,
       }
     }
   }

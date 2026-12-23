@@ -133,7 +133,7 @@ export function choreography(
   add("dim", ...dark(hush, first), ...(second ? dark(dip!, second) : []))
 
   // The hits.
-  const strength = [0.62, 0.7, 0.85, 0.85][rank - 1]!
+  const strength = [0.88, 0.94, 0.85, 0.85][rank - 1]!
   add(
     "blast",
     ...hits.flatMap((hit, i): Stop[] => [

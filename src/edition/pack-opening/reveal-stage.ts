@@ -24,7 +24,7 @@ const beams = {
 } as const satisfies Record<TierId, readonly (readonly [number, number])[]>
 
 export function revealStage(signal: AbortSignal) {
-  const [rayNear, rayFar, prismCanvas] = ["ray", "ray", "prism"].map((className) =>
+  const [rayNear, rayFar, prismCanvas] = ["ray", "ray", "colours"].map((className) =>
     h("canvas", { className }),
   ) as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   const fieldCanvas = h("canvas", { className: "fx" })
@@ -50,7 +50,7 @@ export function revealStage(signal: AbortSignal) {
   const halo = div("halo")
   const raysBox = div("rays", rayFar, rayNear)
   const [ring, ringLate] = [div("ring"), div("ring")]
-  const glow = div("glowset", halo, raysBox, prismCanvas, ring, ringLate)
+  const glow = div("glowset", halo, raysBox, div("prism", prismCanvas), ring, ringLate)
   const name = div("tier-name", nameWindow, nameLight)
   const stage = div("pack-stage")
   const field = showerCanvas(fieldCanvas, signal)
@@ -151,7 +151,15 @@ export function revealStage(signal: AbortSignal) {
       nameText.textContent = tiers.find(({ id }) => id === tier)!.name
       for (const { part, stops } of choreography(tier, light))
         run(parts[part], stops, origin, until)
-      field.play(tier, origin)
+      field.play(tier, origin, () =>
+        name.hidden
+          ? undefined
+          : {
+              top: name.offsetTop,
+              width: nameText.offsetWidth,
+              height: nameText.offsetHeight,
+            },
+      )
     },
   }
 }

@@ -59,7 +59,7 @@ V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts
 | `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                          |
 | `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                       |
 
-`SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数にする。
+`SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数の文字列（例: `"12701"`）にする。
 
 IP アドレス、買い手、全体の順に数え、先に断った分は後の数に入れない。IPv6 は /64 を1つと数える。数は Cloudflare の拠点ごとに分かれ、遅れて反映されるので、`QUOTE_TOTAL_LIMITER` も拠点ごとのおおよその上限になる（[Cloudflare の説明](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy)）。厳密な全体の上限にはならないので、それは精算Workerの側で設ける。
 

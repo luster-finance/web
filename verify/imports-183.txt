@@ -117,11 +117,16 @@ if (action === "serve") {
   const tab = await browser.newPage()
   tab.on("pageerror", (error) => console.log("pageerror", error.message))
   await tab.goto(`http://127.0.0.1:${port}/`, { waitUntil: "commit" })
-  await tab.waitForURL("**/done", { timeout: 660_000 }).catch(async (error) => {
-    console.log("時間切れ。開いていたページ:", tab.url())
-    const log = await Promise.race([tab.evaluate(() => sessionStorage.getItem("log")), new Promise((done) => setTimeout(() => done("5秒返事なし"), 5000))]).catch(String)
-    console.log("その時の記録:", log)
-    throw error
-  })
+  // waitForURL gives up when a 204 or window.stop() calls a navigation off, which two of the scenes do on purpose.
+  const until = Date.now() + 660_000
+  while (new URL(tab.url()).pathname !== "/done") {
+    if (Date.now() > until) {
+      console.log("時間切れ。開いていたページ:", tab.url())
+      const log = await Promise.race([tab.evaluate(() => sessionStorage.getItem("log")), new Promise((done) => setTimeout(() => done("5秒返事なし"), 5000))]).catch(String)
+      console.log("その時の記録:", log)
+      process.exit(1)
+    }
+    await new Promise((done) => setTimeout(done, 200))
+  }
   await browser.close()
 }

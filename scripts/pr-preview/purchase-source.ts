@@ -1,6 +1,7 @@
 // Stands in for src/edition/purchase-source.ts in the review builds (vite.config.ts): sample data and a simulated
 // wallet. It never calls an RPC or signs.
 import { readBalance } from "../../src/edition/deposit"
+import { balanceForDraw, networkCost } from "../../src/edition/draw-balance"
 import { openResultSheet } from "../../src/edition/machine"
 import { purchaseResultCard } from "../../src/edition/purchase-result"
 import type { PurchaseSource, PurchaseSourceOptions } from "../../src/edition/purchase-source"
@@ -134,7 +135,11 @@ function sampleServices(
       await after(300)
       return chain.cost ?? unavailable()
     },
-    canPay: async () => (await readBalance(buyer, false)) !== 0,
+    async canPay() {
+      const balance = await readBalance(buyer, false)
+      if (balance === null) throw new Error("The sample wallet changed")
+      return balance >= balanceForDraw(price, await networkCost())
+    },
     async buy({ walletOpens, signed }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"
@@ -191,6 +196,7 @@ function startOf(name: ScenarioName, { paid, price }: Options) {
 
 let scenario: ScenarioName | undefined
 let chain: Chain
+let moves: Partial<Chain> = {}
 let replace = () => {}
 let answer: BlockCheck | undefined
 let card: ReturnType<typeof purchaseResultCard> | undefined
@@ -202,7 +208,9 @@ document.addEventListener("purchase-preview", (event) => {
     check?: Check
     move?: Partial<Chain>
   }>
-  if (detail.move) Object.assign(chain, detail.move)
+  // With a new state, the move belongs to the chain that state is about to start.
+  if (detail.scenario) moves = detail.move ?? {}
+  else if (detail.move) Object.assign(chain, detail.move)
   if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
   if (!detail.scenario) return
   scenario = detail.scenario
@@ -226,6 +234,8 @@ export async function purchaseSource({
   signal,
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
   const options = { ...params(), price }
+  // The sample coin belongs to the first wallet. The one after a switch has bought nothing.
+  if (opened) options.delivers = undefined
   const buyer = wallet ?? sample.buyer
   const state = startOf(
     scenario ?? (isScenario(options.scenario) ? options.scenario : "ready"),
@@ -235,7 +245,9 @@ export async function purchaseSource({
     pool: state.pool ?? "open",
     intake: state.intake ?? "open",
     cost: state.cost === undefined ? sampleCost() : state.cost,
+    ...moves,
   }
+  moves = {}
   if (wallet && !opened) {
     opened = true
     if (options.check && !options.scenario) showResult(options.check, buyer, signal)
@@ -259,6 +271,7 @@ export async function purchaseSource({
       const check = sampleCheck(options.check ?? "matched")
       return check.kind === "checking" ? null : check
     },
+    indexDelivery: async () => {},
     replaced: replaced.promise,
   }
 }

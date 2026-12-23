@@ -1,5 +1,6 @@
 import { asset } from "../../src/inventory/v3"
 import { json } from "../../worker/index"
+import { rentPerByte } from "../pr-preview/purchase-scenarios"
 import { activityFixture, activityStates } from "./coin-activity"
 import { available, fixtureWallet, pool, recent, sample, states } from "./data"
 import { packStates } from "./pack"
@@ -33,11 +34,17 @@ export async function designRequest(
     owner: fixtureWallet,
   }
   if (path === "/api/design-rpc") {
-    const { id, method } = (await request.json()) as { id: number; method: string }
+    const { id, method, params } = (await request.json()) as {
+      id: number
+      method: string
+      params?: unknown[]
+    }
     const context = { slot: 1 }
     const readings: Record<string, unknown> = {
-      getMinimumBalanceForRentExemption: 2_931_000,
-      getBalance: { context, value: Number(url.searchParams.get("lamports")) || 0 },
+      getMinimumBalanceForRentExemption: (Number(params?.[0]) + 128) * rentPerByte,
+      ...(url.searchParams.get("lamports") !== "unreadable" && {
+        getBalance: { context, value: Number(url.searchParams.get("lamports")) || 0 },
+      }),
     }
     return json(
       Object.hasOwn(readings, method)

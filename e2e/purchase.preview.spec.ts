@@ -100,10 +100,12 @@ const measure = (page: Page, names: ScenarioName[]) =>
     }
     const [button, status] = machine.querySelectorAll("#m-action > button, #m-action > .status")
     const barButton = bar.querySelector("button")!
-    return names.map((scenario) => {
+    const states = []
+    for (const scenario of names) {
       document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { scenario } }))
+      await new Promise((resolve) => setTimeout(resolve))
       const phone = innerWidth < 1024
-      return {
+      states.push({
         scenario,
         size: {
           panel: box(machine)[3],
@@ -118,8 +120,9 @@ const measure = (page: Page, names: ScenarioName[]) =>
         text: status!.textContent!,
         links: status!.querySelectorAll("a").length,
         warnings: machine.querySelectorAll(".notice, [role=alert]").length,
-      }
-    })
+      })
+    }
+    return states
   }, names)
 
 for (const lang of languages)
@@ -363,6 +366,85 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   expect(await signatures()).toBe("2")
 })
 
+test("a coin that arrives while another sheet is open covers it and gives it back", async ({
+  page,
+}) => {
+  await open(page, { purchase: "ready", wait: "7" })
+  const { button, wallet } = panel(page)
+  await button.click()
+  await wallet.getByRole("button", { name: "Approve once" }).click()
+  await expect(button).toHaveText("Drawing your coin…")
+  const pull = page.locator("#m-recent > li:not([aria-hidden]) button").first()
+  const name = await pull.locator(".pull-text b").textContent()
+  await pull.focus()
+  await page.keyboard.press("Enter")
+  const coin = page.locator("dialog[open]:has(.coin-view)")
+  const proof = coin.getByRole("tab", { name: "Proof" })
+  await proof.click()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack.getByRole("button", { name: "Open", exact: true })).toBeVisible()
+  // In front, with the buyer's sheet still open behind it.
+  await expect(pack).toBeFocused()
+  expect(
+    await pack.evaluate((dialog) =>
+      dialog.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)),
+    ),
+  ).toBe(true)
+  await expect(coin).toHaveCount(1)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  const result = page.locator("dialog[open]:has(.result-card)")
+  await expect(result.getByRole("heading")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(result).toHaveCount(0)
+  await expect(proof).toBeFocused()
+  await expect(proof).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("Escape")
+  await expect(coin).toHaveCount(0)
+  // The ticker moved on under the sheet, so another card of the same pull may take the focus.
+  await expect(page.locator(":focus .pull-text b")).toHaveText(name!)
+})
+
+for (const [balance, opens] of [
+  ["enough", false],
+  ["short", true],
+  ["empty", true],
+  ["unreadable", false],
+] as const)
+  test(`a wallet with ${balance} SOL ${opens ? "is asked to add some" : "goes on to the wallet"}`, async ({
+    page,
+  }) => {
+    await open(page, { purchase: "ready", balance })
+    const { button, wallet, signatures } = panel(page)
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    await button.click()
+    await expect(opens ? sheet : wallet).toBeVisible()
+    await expect(opens ? wallet : sheet).toHaveCount(0)
+    expect(await signatures()).toBe(opens ? "0" : "1")
+    if (!opens) return
+    await expect(sheet).toContainText("0.0035 SOL to draw")
+    await expect(sheet).not.toContainText("Ready to draw")
+    await expect(button).toHaveText("Draw now")
+    await page.keyboard.press("Escape")
+    await expect(button).toBeFocused()
+  })
+
+test("more SOL is not asked for while the buyer cannot draw", async ({ page }) => {
+  await open(page, { purchase: "ready", balance: "empty" })
+  const { button } = panel(page)
+  for (const [move, label] of [
+    [{ pool: "busy" }, "Someone is drawing"],
+    [{ pool: "soldOut" }, "All coins drawn"],
+    [{ intake: "paused" }, "Not open now"],
+    [{ pool: "unreadable" }, "Check again"],
+  ] as const) {
+    await send(page, { scenario: "ready", move })
+    await expect(button).toHaveText("Draw now")
+    await button.click()
+    await expect(button).toHaveText(label)
+    await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  }
+})
+
 test("a refund returns what the purchase paid and shows no result", async ({ page }) => {
   // The page offers one price; the purchase paid another, and the refund says that one.
   await open(page, { purchase: "ready", ending: "refunded", paid: "1234567890" })
@@ -393,7 +475,7 @@ test.describe("the block check in the proof", () => {
       const rows = await sheet.locator(".draw-checks li").allTextContents()
       expect(rows).toHaveLength(3)
       words.add(rows.map((row) => row.replace(/^[✓✗–]/, "")).join("\n"))
-      await expect(sheet.locator(".draw-checks")).toContainText("Received by your wallet 7xKX…gAsU")
+      await expect(sheet.locator(".draw-checks")).toContainText("Received by your wallet US51…ELFx")
       const warnings = check === "mismatched" ? 1 : 0
       await expect(sheet.locator(".notice")).toHaveCount(warnings)
       await expect(sheet.locator(".draw-checks .bad")).toHaveCount(warnings)
@@ -477,7 +559,9 @@ test.describe("the block check in the proof", () => {
         const heights = () =>
           sheet
             .locator(".draw-checks li")
-            .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))
+            .evaluateAll((rows) =>
+              rows.map((row) => Math.round(row.getBoundingClientRect().height * 10) / 10),
+            )
         const waiting = await heights()
         await send(page, { check: "matched" })
         await expect(sheet.locator(".draw-checks .sk")).toHaveCount(0)

@@ -1095,10 +1095,7 @@ for (const [balance, origin] of [
     })
   }
 
-  test(`design review ${origin} clears Add SOL and its opener on sign out`, async ({
-    page,
-    browserName,
-  }) => {
+  test(`design review ${origin} clears Add SOL on sign out`, async ({ page, browserName }) => {
     test.skip(!reviewURL, "Requires the isolated design-review Worker")
     const { sheet, opener } = await openProfileDeposit(page, balance, browserName)
     const original = await opener.elementHandle()
@@ -1106,7 +1103,9 @@ for (const [balance, origin] of [
     await page.evaluate(() => document.dispatchEvent(new Event("design-review:sign-out")))
     await expect(sheet).toHaveCount(0)
     await expect(page.locator(".account .sign-in")).toBeVisible()
-    expect(await original.evaluate((element) => element.isConnected)).toBe(false)
+    // Profile drops the wallet's own buttons. The one on Gacha belongs to the page and stays for the visitor.
+    expect(await original.evaluate((element) => element.isConnected)).toBe(balance === "empty")
+    if (balance === "empty") await expect(opener).toHaveText("Draw now")
   })
 }
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { fixtureWallet } from "../scripts/design-review/data"
+import { balances } from "../scripts/pr-preview/purchase-scenarios"
 import { message } from "../src/i18n/messages"
 
 const review = process.env.DESIGN_REVIEW_URL
@@ -267,6 +268,7 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
+const needed = balances.short.lamports + 1
 const balanceSamples: {
   lamports: number | null
   display: string
@@ -285,8 +287,9 @@ const balanceSamples: {
   ...(["en", "ja"] as const).flatMap(
     (lang) =>
       [
-        { lamports: 9_999_999, display: "0.009999999 SOL", primary: "Add SOL", narrow: 360, lang },
-        { lamports: 10_000_000, display: "0.0100 SOL", primary: "Draw now", lang },
+        // One lamport short never reads as the amount that is enough.
+        { lamports: needed - 1, display: "0.003499999 SOL", primary: "Add SOL", narrow: 360, lang },
+        { lamports: needed, display: "0.0035 SOL", primary: "Draw now", lang },
       ] as const,
   ),
 ]

@@ -4,6 +4,7 @@ import { request as requestHTTPS } from "node:https"
 import { expect, test, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
+import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
 import { drawPrice } from "../src/gacha/draw-price"
 import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
@@ -148,14 +149,14 @@ const owls = [
   {
     serial: "01",
     name: "Theron Owl",
-    address: "Bc2btSP2LgwjdHvoUDnPSfcQNj4SAM2qBGQWvKr9v2iE",
-    metadataUri: ORIGIN + "/inventory/v3/01.json?proof=theron",
+    address: assetAddress(1).toBase58(),
+    metadataUri: ORIGIN + "/inventory/01.json?proof=theron",
   },
   {
     serial: "02",
     name: "Myrsa Owl",
-    address: "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy",
-    metadataUri: ORIGIN + "/inventory/v3/02.json?proof=myrsa",
+    address: assetAddress(2).toBase58(),
+    metadataUri: ORIGIN + "/inventory/02.json?proof=myrsa",
   },
 ] as const
 const metadataLinkLabels = {
@@ -199,13 +200,10 @@ test("coin detail keeps its first painted geometry through script and image load
     await scripts.promise
     await route.continue()
   })
-  await page.route(
-    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
-    async (route) => {
-      await photo.promise
-      await route.continue()
-    },
-  )
+  await page.route(/\/(?:images\/coins\/owl-320|inventory\/images\/owl)\.webp$/, async (route) => {
+    await photo.promise
+    await route.continue()
+  })
   try {
     await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
     await expect(page.getByRole("heading", { name: "Theron Owl", exact: true })).toBeVisible()
@@ -240,13 +238,10 @@ test("standalone coin reveals its photo without requesting an external helper", 
       helperRequests.push(url.pathname)
     }
   })
-  await page.route(
-    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
-    async (route) => {
-      await photo.promise
-      await route.continue()
-    },
-  )
+  await page.route(/\/(?:images\/coins\/owl-320|inventory\/images\/owl)\.webp$/, async (route) => {
+    await photo.promise
+    await route.continue()
+  })
   try {
     await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
     await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
@@ -277,7 +272,7 @@ test("internal coin navigation keeps the photo placeholder until the image decod
   const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
   await expect(coin).toBeVisible()
   const photo = Promise.withResolvers<void>()
-  await page.route("**/inventory/v3/images/nymph.webp", async (route) => {
+  await page.route("**/inventory/images/nymph.webp", async (route) => {
     await photo.promise
     await route.continue()
   })
@@ -297,13 +292,10 @@ test("coin detail keeps the skeleton and accessible name when its photo fails", 
   page,
 }) => {
   const photo = Promise.withResolvers<void>()
-  await page.route(
-    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
-    async (route) => {
-      await photo.promise
-      await route.abort()
-    },
-  )
+  await page.route(/\/(?:images\/coins\/owl-320|inventory\/images\/owl)\.webp$/, async (route) => {
+    await photo.promise
+    await route.abort()
+  })
   try {
     await page.goto("/coins/01?lang=ja", { waitUntil: "commit" })
     const detail = page.locator("#coin-page")
@@ -334,7 +326,7 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
     })
   })
   // The pool uses the small thumbnail too. Let that request complete and fail only the large photo.
-  await page.route("**/inventory/v3/images/owl.webp", async (route) => {
+  await page.route("**/inventory/images/owl.webp", async (route) => {
     await photo.promise
     await route.abort()
   })
@@ -384,10 +376,10 @@ test("standalone coin tab and share titles use the individual name", async ({ pa
       "content",
       name + " · Luster",
     )
-    const metadata = await request.get(`/inventory/v3/${serial}.json`)
+    const metadata = await request.get(`/inventory/${serial}.json`)
     await expect(metadata).toBeOK()
     expect(await metadata.json()).toMatchObject({
-      name: `${name} #${serial}`,
+      name,
       external_url: ORIGIN + route,
     })
   }
@@ -459,7 +451,7 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
 })
 
 test("Proof hides the metadata loading text from assistive technology", async ({ page }) => {
-  const metadataUri = ORIGIN + "/inventory/v3/52.json"
+  const metadataUri = ORIGIN + "/inventory/52.json"
   for (const [path, scope] of [
     ["/coins/52?lang=en", "#coin-page"],
     ["/?coin=52&lang=en", "dialog[open]"],

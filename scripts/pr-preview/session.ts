@@ -2,6 +2,7 @@
 import { clusters } from "../../src/clusters"
 import type { Session } from "../../src/privy"
 import { fixtureWallet } from "../design-review/data"
+import { balances, isBalance } from "./purchase-scenarios"
 
 const anonymous: Session = {
   ready: true,
@@ -25,7 +26,9 @@ export function onSession(listener: (value: Session) => void) {
   return () => {}
 }
 export function mountPrivy() {
-  clusters.devnet.rpc = location.origin + "/api/design-rpc?lamports=420000000"
+  const chosen = new URLSearchParams(location.search).get("balance")
+  const { lamports } = balances[isBalance(chosen) ? chosen : "enough"]
+  clusters.devnet.rpc = `${location.origin}/api/design-rpc?lamports=${lamports ?? "unreadable"}`
 }
 export async function signIn() {
   throw new Error("Sign-in is disabled in PR previews.")

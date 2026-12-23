@@ -257,8 +257,9 @@ displayTest(
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
     await expect(html).toHaveAttribute("data-currency", "JPY")
-    await expect(page.locator("#m-price s")).toHaveText(/^[¥￥]500$/)
-    await expect(page.locator("#m-price b")).toHaveText(/^[¥￥]0$/)
+    // Values follow the chosen currency. The price is SOL in every language.
+    await expect(page.locator(".rate-range").first()).toContainText(/[¥￥]/)
+    await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
     await trigger.press("ArrowDown")
     await expect(menu).toBeVisible()
     await expect(rows.first()).toBeFocused()

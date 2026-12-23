@@ -1,4 +1,5 @@
 // The purchase screens the pull request preview can open by URL. Shared by the page, its list and the tests.
+import { balanceForDraw } from "../../src/edition/draw-balance"
 import { drawPrice } from "../../src/gacha/draw-price"
 import type { PurchaseState } from "../../src/gacha/purchase-view"
 
@@ -7,13 +8,26 @@ const signature = "2".repeat(88)
 const own = (stage: string, unread = false) => ({ stage, paid: price, signature, unread })
 
 /** What the buyer pays besides the price: rent for the ticket and proof accounts, and the transaction fee. */
-export function sampleCost(rentPerByte = 2_575) {
+export const rentPerByte = 2_575
+export function sampleCost() {
   const accounts = [381, 505]
   const overhead = 128
   const signatures = 2
   const rent = accounts.reduce((sum, bytes) => sum + (bytes + overhead) * rentPerByte, 0)
   return rent + signatures * 5_000
 }
+
+/** What the sample wallet holds. The amount that decides is the page's own. */
+const needed = balanceForDraw(price, { cost: sampleCost(), reserve: 128 * rentPerByte })
+export const balances = {
+  enough: { label: "足りる", lamports: 420_000_000 },
+  short: { label: "境のすぐ下", lamports: needed - 1 },
+  empty: { label: "0", lamports: 0 },
+  unreadable: { label: "読めない", lamports: null },
+} as const
+export type Balance = keyof typeof balances
+export const isBalance = (name: string | null): name is Balance =>
+  name !== null && Object.hasOwn(balances, name)
 
 export type Scenario = { number: string; label: string; state: Partial<PurchaseState> }
 export const scenarios = {

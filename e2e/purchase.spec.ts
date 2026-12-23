@@ -2,134 +2,15 @@
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page } from "@playwright/test"
 
-import { clusters } from "../src/clusters"
-import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
 import { balanceForDraw } from "../src/edition/draw-balance"
-import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
-import { testChain } from "../tests/purchase-fixture"
-import { injectWallet } from "./wallet"
-
-const price = drawPrice()!
-const RENT_PER_BYTE = 2_575
-
-/** Serves the chain as JSON-RPC and the draw API to one browser context. */
-async function serve(page: Page, chain = testChain()) {
-  await chain.ready()
-  const signed: Uint8Array[] = []
-  const control = {
-    intake: "open" as "open" | "stopped" | "unavailable",
-    /** Fails every read of the chain, as a busy public RPC does. */
-    unreadable: false,
-    decline: false,
-    balance: 1_000_000_000,
-    quoted: [] as bigint[],
-  }
-  await injectWallet(page, chain.wallet, {
-    beforeSign(bytes) {
-      if (control.decline) throw new Error("User rejected the request.")
-      signed.push(bytes)
-    },
-  })
-  const { rpc } = chain
-  const account = (value: Awaited<ReturnType<typeof rpc.getAccountInfo>>) =>
-    value && {
-      owner: value.owner.toBase58(),
-      data: [value.data.toString("base64"), "base64"],
-      executable: false,
-      lamports: 1,
-      rentEpoch: 0,
-      space: value.data.length,
-    }
-  const key = (address: string) => ({ toBase58: () => address }) as never
-  const context = () => ({ slot: chain.slot() })
-  const methods: Record<string, (params: never[]) => unknown> = {
-    getGenesisHash: () => rpc.getGenesisHash(),
-    getBalance: () => ({ context: context(), value: control.balance }),
-    getMinimumBalanceForRentExemption: ([size]) => (Number(size) + 128) * RENT_PER_BYTE,
-    getLatestBlockhash: async () => ({
-      context: context(),
-      value: await rpc.getLatestBlockhash(),
-    }),
-    getEpochInfo: async () => ({
-      ...(await rpc.getEpochInfo()),
-      epoch: 1,
-      slotIndex: 1,
-      slotsInEpoch: 432_000,
-    }),
-    getAccountInfo: async ([address]) => ({
-      context: context(),
-      value: account(await rpc.getAccountInfo(key(address))),
-    }),
-    getMultipleAccounts: async ([addresses]) => ({
-      context: context(),
-      value: await Promise.all(
-        (addresses as string[]).map(async (address) =>
-          account(await rpc.getAccountInfo(key(address))),
-        ),
-      ),
-    }),
-    getSignatureStatuses: async ([signatures]) => ({
-      context: context(),
-      value: (await rpc.getSignatureStatuses(signatures)).value.map(
-        (status) => status && { ...status, confirmations: null },
-      ),
-    }),
-    getSignaturesForAddress: async ([address, options]) =>
-      (await rpc.getSignaturesForAddress(key(address), options ?? {})).map((entry) => ({
-        ...entry,
-        memo: null,
-        blockTime: 1,
-      })),
-    getTransaction: ([signature]) => chain.transaction(signature),
-    sendTransaction: ([raw]) => rpc.sendRawTransaction(Buffer.from(raw, "base64")),
-  }
-  await page.route(clusters.devnet.rpc + "**", async (route) => {
-    const { id, method, params } = route.request().postDataJSON()
-    if (control.unreadable && method !== "getBalance")
-      return route.fulfill({ status: 429, body: "Too many requests" })
-    if (!Object.hasOwn(methods, method)) throw new Error(`The chain has no ${method}`)
-    try {
-      const result = await methods[method]!(params ?? [])
-      await route.fulfill({ json: { jsonrpc: "2.0", id, result } })
-    } catch (error) {
-      if (error instanceof TypeError) return route.abort()
-      const { message, logs } = error as { message: string; logs?: string[] }
-      await route.fulfill({
-        json: { jsonrpc: "2.0", id, error: { code: -32002, message, data: { err: {}, logs } } },
-      })
-    }
-  })
-  await page.route("**/api/gacha/status", (route) =>
-    route.fulfill({
-      status: control.intake === "unavailable" ? 503 : 200,
-      json: { state: control.intake },
-    }),
-  )
-  await page.route("**/api/gacha/quote", async (route) => {
-    if (control.intake !== "open")
-      return route.fulfill({ status: 503, json: { state: control.intake } })
-    const { requestId } = route.request().postDataJSON()
-    const quote = await chain.quote({ requestId, price })
-    const { amount, expiresAt } = decodeQuote(quote.quote)
-    control.quoted.push(amount)
-    await route.fulfill({
-      json: {
-        state: "signed",
-        serverTime: quote.serverTime,
-        expiresAt: Number(expiresAt),
-        amount: String(amount),
-        quote: Buffer.from(quote.quote).toString("base64"),
-        signature: Buffer.from(quote.signature).toString("base64"),
-        signer: quote.quoteSigner.toBase58(),
-      },
-    })
-  })
-  return { chain, signed, control }
-}
+import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
+/** The buyer's transaction, which every state after the signature links to. */
+const transaction = (page: Page) =>
+  action(page).locator('.status a[href*="explorer.solana.com/tx/"]')
 const description = (page: Page) => action(page).locator(".status")
 
 async function connect(page: Page) {
@@ -148,6 +29,7 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   )
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(transaction(page)).toHaveCount(1)
   expect(control.quoted).toEqual([BigInt(price)])
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
@@ -183,11 +65,15 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
   chain.pass({ slots: 96 })
   await expect(button(page)).toHaveText("Refunding…")
   await expect(description(page)).toContainText(`Returning ${sol(price)} to you.`)
+  const purchase = await transaction(page).getAttribute("href")
   await chain.refund()
   await page.waitForTimeout(3_000)
   await expect(button(page)).toHaveText("Refunding…")
   await chain.claim()
   await expect(description(page)).toContainText(`${sol(price)} was returned to your wallet.`)
+  // Now it is the transaction that paid the price back.
+  await expect(transaction(page)).toHaveCount(1)
+  await expect(transaction(page)).not.toHaveAttribute("href", purchase!)
   await expect(button(page)).toHaveText("Draw now")
   await expect(page.locator("dialog[open], .result-card")).toHaveCount(0)
   expect(signed).toHaveLength(1)
@@ -278,5 +164,29 @@ test("one lamport decides between buying and adding SOL", async ({ page }) => {
   expect(signed).toHaveLength(0)
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
+test("an unreadable result keeps its transaction and asks for no second signature", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  await connect(page)
+  const { sendRawTransaction } = chain.rpc
+  chain.rpc.sendRawTransaction = async (raw) => {
+    control.unreadable = true
+    return sendRawTransaction(raw)
+  }
+  await button(page).click()
+  await expect(button(page)).toHaveText("Checking purchase…")
+  await expect(transaction(page)).toHaveCount(1)
+  const purchase = await transaction(page).getAttribute("href")
+  await expect(button(page)).toHaveText("Check again")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  await button(page).click()
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  await expect(button(page)).toHaveText("Check again")
+  control.unreadable = false
+  await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
   expect(signed).toHaveLength(1)
 })

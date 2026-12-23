@@ -24,8 +24,8 @@ import {
   gachaProgram,
   poolAddress,
 } from "../src/contracts/idl/sdk/gacha.mts"
-import idl from "../src/contracts/idl/sdk/idl/gacha.json"
-import paymentsIdl from "../src/contracts/idl/sdk/idl/payments.json"
+import idl from "../src/contracts/idl/sdk/idl/gacha.json" with { type: "json" }
+import paymentsIdl from "../src/contracts/idl/sdk/idl/payments.json" with { type: "json" }
 import {
   decodeQuote,
   nativeMint,

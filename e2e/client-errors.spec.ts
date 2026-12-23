@@ -151,7 +151,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       )
       .join(",")
     expect(operations).toMatch(
-      /ui\.click,.*navigation,.*fetch:\/api\/pay\/config,.*xhr:\/api\/pay\/config/,
+      /ui\.click,.*navigation,.*fetch:\/api\/gacha\/status,.*xhr:\/api\/gacha\/status/,
     )
     if (kind === "TypeError" && !oldClient) {
       const frame = event.exception.values[0].stacktrace.frames.findLast(

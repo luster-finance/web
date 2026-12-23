@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { drawPrice } from "../src/gacha/draw-price"
+import { sol } from "../src/gacha/purchase-view"
+import { serve } from "./draw-chain"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
@@ -271,7 +274,7 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await check("/profile", "ja")
   await navigate(page, "/")
   await check("/", "ja")
-  await expect(page.locator("#m-price s")).toHaveText("￥500")
+  await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
 })
 
 test("the mobile sheet shows an initial focus ring for keyboard users", async ({
@@ -311,10 +314,8 @@ test.describe("Add SOL on a touch viewport", () => {
   for (const width of [390, 360]) {
     test(`Add SOL tracks input and restores focus at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 })
-      await useTestWallet(page)
-      await page.route("https://api.devnet.solana.com/**", (route) =>
-        route.fulfill({ json: { result: { value: 0 } } }),
-      )
+      const { control } = await serve(page)
+      control.balance = 0
       await page.goto("/?lang=en&signer=injected")
       await page.locator(".account .sign-in").tap()
       const trigger = page.getByRole("button", { name: "Account" })

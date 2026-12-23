@@ -2,6 +2,8 @@
 // Each test records every frame from the action until the motion is over and judges what those frames show.
 import { expect, test, type Page, type Response } from "@playwright/test"
 
+import { clusters } from "../src/clusters"
+import { serve } from "./draw-chain"
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
 import {
   installRecorder,
@@ -941,6 +943,101 @@ test("with ownership unavailable, Back from a coin shows the cards in place", as
   expect(Math.round(await page.evaluate(() => scrollY))).toBe(left.scroll)
 })
 
+test("Gacha keeps its list in place through sign-in, the cost, a short balance and Back from a coin", async ({
+  page,
+  isMobile,
+}) => {
+  const { control } = await serve(page)
+  control.balance = 0
+  const cost = Promise.withResolvers<void>()
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    if (route.request().postDataJSON().method === "getMinimumBalanceForRentExemption")
+      await cost.promise
+    await route.fallback()
+  })
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 })
+  // From the first frame that has a card, in every document and every opening screen.
+  await page.addInitScript(() => {
+    const seen = { tops: [] as number[], shifts: [] as string[] }
+    Object.assign(window, { seen })
+    const look = () => {
+      const card = document.querySelector(".market .prize")
+      if (
+        card?.getClientRects().length &&
+        !document.documentElement.matches(":active-view-transition")
+      )
+        seen.tops.push(card.getBoundingClientRect().top + scrollY)
+      requestAnimationFrame(look)
+    }
+    look()
+    if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          for (const { node } of (entry as PerformanceEntry & { sources: { node?: Node }[] })
+            .sources) {
+            const element = node instanceof Element ? node : node?.parentElement
+            // The header trades its sign-in button for the account. The page under it must not move.
+            if (!element?.closest(".site-header"))
+              seen.shifts.push(element?.outerHTML.slice(0, 80) ?? "a removed element")
+          }
+      }).observe({ type: "layout-shift", buffered: true })
+  })
+  const read = () =>
+    page.evaluate(() => {
+      const { seen } = window as unknown as { seen: { tops: number[]; shifts: string[] } }
+      const { tops, shifts } = seen
+      Object.assign(seen, { tops: [], shifts: [] })
+      return { low: Math.min(...tops), high: Math.max(...tops), shifts }
+    })
+  const action = page.locator("#m-action")
+  const steady = async (step: string) => {
+    await page.waitForTimeout(400)
+    const { low, high, shifts } = await read()
+    expect.soft(high - low, `the list moves ${step}`).toBeLessThanOrEqual(1)
+    expect.soft(shifts, `layout shifts ${step}`).toEqual([])
+    return low
+  }
+  await page.goto("/?lang=en&signer=injected")
+  await expect(page.locator("main .prizes .sk, #m-recent .sk")).toHaveCount(0)
+  const top = await steady("while the page loads")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await steady("after signing in")
+  cost.resolve()
+  await expect(action.locator(".network-cost .sk")).toHaveCount(0)
+  await steady("when the cost arrives")
+  await action.getByRole("button").click()
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
+  await expect(action.getByRole("button")).toHaveText("Draw now")
+  await steady("around a balance that is too low")
+
+  const card = page.locator(".market .prize:not(.gone)").nth(20)
+  await card.evaluate((link) => link.scrollIntoView({ block: "center" }))
+  const place = () => card.evaluate((link) => link.getBoundingClientRect().top)
+  const left = await place()
+  await card.click()
+  await expect(page.locator("#coin-page")).toBeVisible()
+  await page.waitForTimeout(400)
+  await read()
+  await page.goBack({ waitUntil: "commit" })
+  await expect(action.getByRole("button")).toHaveText("Draw now")
+  await expect(action.locator(".network-cost .sk")).toHaveCount(0)
+  expect.soft(await steady("after Back from a coin")).toBeCloseTo(top, 0)
+  expect.soft(Math.abs((await place()) - left)).toBeLessThanOrEqual(1)
+
+  await page.evaluate(() => scrollTo(0, 0))
+  await press(page, "/market", isMobile)
+  await expect(page.locator(".market-catalog")).toBeVisible()
+  await page.waitForTimeout(400)
+  await read()
+  await press(page, "/", isMobile)
+  await expect(action.getByRole("button")).toHaveText("Draw now")
+  await expect(action.locator(".network-cost .sk")).toHaveCount(0)
+  expect.soft(await steady("after a menu press, from its opening screen on")).toBeCloseTo(top, 0)
+})
+
 test("a link to the page on screen keeps its position", async ({ page, isMobile }) => {
   await open(page, "/?lang=en")
   // At 40 px the page's top is still in view, so a navigation to it would now move it to 0.
@@ -1472,21 +1569,15 @@ for (const hydrated of [false, true]) {
     }
     try {
       await page.addInitScript(() => {
-        document.addEventListener(
-          "click",
-          (event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest("#m-action button")?.textContent === "Draw now"
-            ) {
-              sessionStorage.setItem(
-                "draw-starts",
-                String(Number(sessionStorage.getItem("draw-starts")) + 1),
-              )
-            }
-          },
-          true,
-        )
+        const { value: remove } = Object.getOwnPropertyDescriptor(
+          Storage.prototype,
+          "removeItem",
+        ) as { value: (this: Storage, key: string) => void }
+        Storage.prototype.removeItem = function (key) {
+          if (this === sessionStorage && key === "luster-open-free" && this.getItem(key))
+            this.setItem("draw-starts", String(Number(this.getItem("draw-starts")) + 1))
+          remove.call(this, key)
+        }
         const { value: write } = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem") as {
           value: (this: Storage, key: string, value: string) => void
         }
@@ -1536,7 +1627,9 @@ for (const hydrated of [false, true]) {
         count: "1",
         request: { source: "/coins/51", target: page.url() },
       })
-      await expect.poll(() => page.evaluate(() => sessionStorage.getItem("draw-starts"))).toBe("1")
+      // The press goes on where it stopped: a visitor signs in first.
+      await expect(page.locator("#privy-modal-content")).toBeVisible()
+      expect(await page.evaluate(() => sessionStorage.getItem("draw-starts"))).toBe("1")
     } finally {
       release.resolve()
     }

@@ -179,7 +179,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     dialog.className = "sheet framed-sheet"
     dialog.dataset.sheetFull = ""
     dialog.innerHTML = `<div class="account-menu"></div>
-      <div class="quote"><div class="verdict"></div></div>
+      <div class="tile"></div>
       <div class="chart-ref"><em>Gacha value</em></div>
       <p class="notice">Plain</p><p class="notice error">Failed</p>
       <p class="deposit-balance"><b>0 SOL</b></p>`
@@ -189,8 +189,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
       getComputedStyle(dialog.querySelector(selector)!).backgroundColor
     const result = {
       menu: background(".account-menu"),
-      quote: background(".quote"),
-      verdict: background(".verdict"),
+      tile: background(".tile"),
       chartLabel: background(".chart-ref em"),
       notice: background(".notice:not(.error)"),
       error: background(".notice.error"),
@@ -202,8 +201,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
   })
   expect(colours).toEqual({
     menu: "rgba(0, 0, 0, 0)",
-    quote: "rgb(255, 255, 255)",
-    verdict: "rgb(246, 244, 238)",
+    tile: "rgb(255, 255, 255)",
     chartLabel: "rgb(246, 244, 238)",
     notice: "rgb(255, 255, 255)",
     error: "rgb(251, 243, 240)",
@@ -436,16 +434,7 @@ test("Japanese headings wrap between phrases", async ({ page }) => {
     )
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 })
-    await page.goto("/?pay=1&lang=ja")
-    const pay = page.locator("dialog.sheet[open] h2")
-    await expect(pay).toContainText("500")
-    await page.evaluate(() => document.fonts.ready)
-    const lines = (await headings()).find((heading) => heading.join("").includes("支払う"))
-    expect(
-      lines?.map((line) => line.replace("￥", "¥")),
-      `payment at ${width}px`,
-    ).toEqual(["¥500を", "トークンで支払う"])
-    for (const path of ["/market", "/profile", "/trade-demo"]) {
+    for (const path of ["/", "/market", "/profile", "/trade-demo"]) {
       await page.goto(`${path}?lang=ja`)
       await expect(page.locator("h1").first()).toBeVisible()
       await page.evaluate(() => document.fonts.ready)

@@ -241,13 +241,15 @@ test("a result tells its value and chance in the buyer's language, whole on ever
     ] as const) {
       await page.locator("#p-pulls").getByRole("button", { name, exact: true }).click()
       const line = page.locator("dialog[open] .prize-value")
-      for (const width of [360, 390, 1440]) {
+      // No phone is 280 px wide. There the line has to break, as it would for a long amount.
+      for (const width of [280, 360, 390, 1440]) {
         await page.setViewportSize({ width, height: 844 })
         const seen = await line.evaluate((p) => {
           const amount = p.querySelector("b")!
           const phrases = [...p.querySelectorAll(":scope > span")]
           return {
             text: p.textContent.replace(amount.textContent, "").trim(),
+            lines: new Set(phrases.map((e) => Math.round(e.getBoundingClientRect().bottom))).size,
             broken: phrases.filter((phrase) => {
               const range = document.createRange()
               range.selectNodeContents(phrase)
@@ -263,6 +265,7 @@ test("a result tells its value and chance in the buyer's language, whole on ever
         })
         expect.soft(seen, `${name}, ${lang} at ${width}px`).toEqual({
           text,
+          lines: width === 280 && text !== value ? 2 : expect.any(Number),
           broken: 0,
           outside: false,
         })

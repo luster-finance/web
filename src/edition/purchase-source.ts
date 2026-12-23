@@ -1,6 +1,6 @@
 // Where the page's purchase comes from. The review builds replace this module with sample data
 // (vite.config.ts), so nothing else on the page knows which one it is talking to.
-import { clusters } from "../catalog"
+import { clusters } from "../clusters"
 import type { BlockAnswer } from "../gacha/block-check"
 import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
 import { readNetworkCost } from "../gacha/network-cost"

@@ -4,7 +4,7 @@ import { copyButton } from "../copy-button.ts"
 import { prizeOf } from "../gacha/prizes.ts"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { asset, coinDisplayName } from "../inventory/v3.ts"
+import { asset, coinDisplayName, imagePath } from "../inventory/v3.ts"
 import { onSession, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, inventory } from "../v3/api.ts"
@@ -58,8 +58,8 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
         "span",
         { className: "prize-img" },
         h("img", {
-          src: `/inventory/v3/images/${coin.image}`,
-          srcset: `/images/coins/${coin.design}-320.webp 320w, /inventory/v3/images/${coin.image} 600w`,
+          src: imagePath(coin.image),
+          srcset: `/images/coins/${coin.design}-320.webp 320w, ${imagePath(coin.image)} 600w`,
           sizes: "(max-width: 767px) 34vw, 180px",
           alt: "",
           width: 320,

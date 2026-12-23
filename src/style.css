@@ -149,7 +149,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .operation-toast { --toast-slide: 20px; min-width: 0; pointer-events: auto }
 .toast-card { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); background: var(--surface); color: var(--on-surface); box-shadow: var(--shadow); font: 400 14px/1.3 var(--sans); animation: notice-in 220ms var(--ease-out) both }
 .operation-toast[data-closing] .toast-card { animation: notice-out 150ms var(--ease-out) both }
-.toast-card > svg, .operation-inline > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
+.toast-card > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--error); stroke-width: 1.5; stroke-linecap: round }
 .operation-toast[data-kind=success] svg { stroke: var(--positive) }
 .operation-toast[data-kind=info] svg { stroke: var(--tertiary) }
 .toast-content { flex: 1; min-width: 0 }
@@ -158,9 +158,6 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .toast-card button { flex: none; min-width: 32px; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 .operation-retry { border: 1px solid var(--outline); padding: 0 10px; font: 500 13px/1 var(--sans) }
 .operation-close { border: 0; padding: 0; font: 400 20px/1 var(--sans); color: var(--secondary) }
-.operation-inline { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--error); font: 500 13px/1.3 var(--sans) }
-.operation-inline [role=alert] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.operation-inline .operation-retry { flex: none; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
 @keyframes notice-in { from { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @keyframes notice-out { to { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @media (max-width: 639px) {
@@ -240,18 +237,10 @@ button.pull:hover { border-color: var(--primary) }
 .machine-head h1 { margin-bottom: 4px; white-space: nowrap }
 .machine-head > div { min-width: 0 }
 .machine-head #m-left { white-space: nowrap }
-.tickets small { white-space: nowrap }
 .machine-head .ev { flex: none; width: 116px; text-align: right }
 .ev b { display: block; min-block-size: 36px; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
 .ev span { display: block; font-size: 12px; line-height: 16px }
-.tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0 }
-.tickets label { display: grid; padding: 10px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }
-.tickets label:has(input:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
-.tickets label:has(input:focus-visible) { outline: 2px solid var(--tertiary); outline-offset: 5px }
-.tickets label:has(input:disabled) { opacity: .55; cursor: not-allowed }
-.tickets input, .tabs input, .token input { position: absolute; opacity: 0; pointer-events: none }
-.tickets b { font: 500 15px/20px var(--sans) }
-.tickets small { font-size: 12px; line-height: 16px; color: var(--secondary) }
+.tabs input { position: absolute; opacity: 0; pointer-events: none }
 .action { display: grid; gap: 10px }
 .status { display: grid; gap: 6px; align-content: start; min-height: 40px; font-size: 13px; line-height: 20px; color: var(--secondary); overflow-wrap: anywhere }
 .odds h2 { font: 500 13px/20px var(--sans); letter-spacing: 0; color: var(--secondary) }
@@ -309,8 +298,6 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
 /* The sheet is neutral (lp modal), so the panels and hover fills on it step up to surface, and what sits on those panels
    steps back to neutral. The account menu is the sheet itself, not a panel on it.
    :where keeps the colours of an error or success notice on top. */
-dialog.sheet :where(.sheet-close, .quote, .tile, .result, .notice) { background: var(--surface) }
-dialog.sheet :is(.quote .verdict, .result .art) { background: var(--neutral) }
 dialog.sheet .account-menu { background: transparent }
 dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
@@ -464,37 +451,12 @@ dd { overflow-wrap: anywhere }
 .support-link span { text-decoration: underline; text-underline-offset: 3px }
 .support-link:focus-visible { outline-offset: -2px }
 .sheet-actions > a.btn-secondary:only-child { flex: 1 }
-.proof, .paid-mine, .pools { width: 100%; font-size: 14px }
-.proof summary, .paid-mine summary, .pools summary { cursor: pointer; width: fit-content; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
+.proof { width: 100%; font-size: 14px }
+.proof summary { cursor: pointer; width: fit-content; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .proof .facts { margin-top: 8px }
 
 /* Token payment (src/live-paid.ts), inside its sheet */
-.pay { display: grid; gap: 12px; height: max-content; min-height: 420px; align-content: start }
-.stock { font-size: 13px; color: var(--secondary) }
-.tokens { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
-.tokens legend { font-size: 13px; color: var(--secondary); margin-bottom: 6px; padding: 0 }
-.token { display: grid; min-width: 68px; padding: 8px 14px; border: 1px solid var(--outline); border-radius: var(--r-md); cursor: pointer }
-.token b { font: 500 14px/18px var(--sans) }
-.token small { font-size: 11px; line-height: 14px; color: var(--secondary) }
-.token.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary) }
-.token:focus-within { outline: 2px solid var(--tertiary); outline-offset: 5px }
-.quote { background: var(--neutral); border-radius: var(--r-lg); padding: 16px }
-.quote-recovery { display: flex; align-items: center; gap: 8px }
-.quote-recovery > button { flex: none }
-.quote.stale { opacity: .6 }
-.quote-label { font-size: 13px; color: var(--secondary) }
-.pay-amount { font: 400 18px/1.2 var(--mono); margin: 2px 0 8px; overflow-wrap: anywhere }
-.pay-amount b { font: 400 36px/1.1 var(--mono); font-feature-settings: "tnum" 1 }
 .facts small { color: var(--secondary) }
-.verdict { border-left: 3px solid var(--positive); background: var(--surface); border-radius: var(--r-sm); padding: 8px 12px; margin: 12px 0 }
-.verdict[data-level=caution] { border-color: var(--tertiary) }
-.verdict[data-level=stop] { border-color: var(--negative) }
-.verdict-title { font-weight: 500; font-size: 14px }
-.verdict ul { margin: 2px 0 0; padding-left: 1.1em; font-size: 13px; color: var(--secondary) }
-.pools ul { list-style: none; padding: 0; margin: 6px 0 0 }
-.pools li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--outline); font-feature-settings: "tnum" 1 }
-.pools li span { flex: 1 }
-.pools small { color: var(--secondary) }
 .attribution, .expiry { font-size: 12px; color: var(--secondary); margin-top: 8px }
 .mock { width: fit-content; background: var(--negative); color: #fff; padding: 2px 8px; border-radius: var(--r-sm); font-size: 12px; margin-bottom: 8px }
 .setup-problems { border: 1px solid var(--error); background: #fbf3f0; border-radius: var(--r-md); padding: 8px 12px; font-size: 13px; color: var(--error) }
@@ -510,18 +472,11 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 .wallet-status { min-height: 20px; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .wallet-status[data-tone=warn] { color: var(--error) }
 .wallet-status[data-tone=ok] { color: var(--positive) }
-.result { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: start; background: var(--neutral); border-radius: var(--r-lg); padding: 16px }
-.result .art { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r-md); background: var(--surface) }
-.result .art img { width: 86% }
-.result h3 { font: 400 22px/1.2 var(--serif); margin: 2px 0 4px }
-.result p { font-size: 13px; color: var(--secondary) }
-.result .facts { margin: 8px 0 }
 .draws { list-style: none; padding: 0; margin: 8px 0 0 }
 .draws li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--outline); font-size: 13px }
 .draws .no { color: var(--secondary); min-width: 2.6em }
 .draws .what { display: grid; flex: 1; min-width: 0 }
 .draws small { color: var(--secondary) }
-.paid-mine > div { margin-top: 8px }
 
 /* Profile */
 .profile { display: grid; gap: 16px }
@@ -591,8 +546,6 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
   .coin-info .chart-foot { padding-right: 0 }
   .coin-info .demo-tag { white-space: normal; text-align: center }
   .coin-info .chart-read { flex-wrap: wrap; row-gap: 0 }
-  .result { grid-template-columns: 1fr }
-  .result .art { width: 120px }
 }
 @media (max-width: 639px) {
   dialog.sheet.framed-sheet { --sheet-rest-transform: translateY(0); inset: auto 0 0; margin: 0; max-height: 90dvh }

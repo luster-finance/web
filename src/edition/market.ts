@@ -9,7 +9,7 @@ import { drawPrice } from "../gacha/draw-price"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
 import { purchaseFlow } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
-import type { PurchaseState } from "../gacha/purchase-view"
+import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { onSession, session, signIn } from "../privy.ts"
 import { h, loads } from "../ui.ts"
@@ -212,7 +212,11 @@ export default function market(signal: AbortSignal) {
     action: machine,
     bar: drawBar,
     onDraw: draw,
-    onCheck: () => void flow?.check(),
+    onCheck() {
+      if (flow) return void flow.check()
+      current = undefined
+      startFlow()
+    },
     onStock(next) {
       soldOut = next
       paint()
@@ -256,10 +260,17 @@ export default function market(signal: AbortSignal) {
     receipt("remember", "draw", signature)
   }
 
-  async function startFlow() {
+  function startFlow() {
     const scope = walletScope()
     if (scope === current || signal.aborted) return
     current = scope
+    void runFlow(scope).catch((error: unknown) => {
+      if (signal.aborted || current !== scope) return
+      console.error(error)
+      onState({ ...initialPurchase, pool: "unreadable" })
+    })
+  }
+  async function runFlow(scope: ReturnType<typeof walletScope>) {
     running?.abort()
     const owner = (running = new AbortController())
     const flowSignal = AbortSignal.any([signal, owner.signal])
@@ -298,7 +309,7 @@ export default function market(signal: AbortSignal) {
     void source.replaced?.then(() => {
       if (!active()) return
       current = undefined
-      void startFlow()
+      startFlow()
     })
     if (source.unchecked) void source.checkBlock(source.unchecked)
     if (wallet) await readBalance(wallet).catch(() => {})
@@ -370,7 +381,7 @@ export default function market(signal: AbortSignal) {
 
   const off = onSession(({ ready }) => {
     if (!ready) return
-    void startFlow()
+    startFlow()
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })

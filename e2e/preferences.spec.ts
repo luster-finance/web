@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 
 import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
+import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
@@ -321,15 +322,8 @@ test("changing the language reformats an existing Profile pull timestamp", async
     },
   })
   const at = Date.UTC(2026, 10, 20, 10, 30)
-  await page.addInitScript(
-    ({ address, at }) => {
-      localStorage.setItem(
-        "luster-v3:test:" + address,
-        JSON.stringify({ draws: [{ serial: 62, at }] }),
-      )
-    },
-    { address: wallet.publicKey.toBase58(), at },
-  )
+  const address = wallet.publicKey.toBase58()
+  await savePurchases(page, address, [savedPurchase(address, { serial: 62, at })])
   await page.goto("/profile?lang=ja&signer=injected")
   await page.locator(".account button").click()
   await page.locator("label:has(input[value=pulls])").click()
@@ -381,18 +375,16 @@ displayTest.describe("ECB outage", () => {
   })
 })
 
-test("retired links retain the explicit language and signer when opening their sheets", async ({
-  page,
-}) => {
+test("retired links retain the explicit language and signer", async ({ page }) => {
   for (const [path, search, lang, body] of [
-    ["/pay?lang=ja&signer=injected", "?pay=1&lang=ja&signer=injected", "ja", "トークンで"],
+    ["/pay?lang=ja&signer=injected", "?lang=ja&signer=injected", "ja", "マーケット"],
     ["/coins/01?lang=ko", "?lang=ko", "ko", "뽑기 참고가"],
   ]) {
     await page.goto(path)
     expect(new URL(page.url()).search).toBe(search)
     await expect(page.locator("html")).toHaveAttribute("lang", lang)
     await expect(
-      page.locator(path.startsWith("/coins/") ? "#coin-page" : "dialog[open]"),
+      page.locator(path.startsWith("/coins/") ? "#coin-page" : ".market-catalog"),
     ).toContainText(body)
   }
 })

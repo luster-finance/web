@@ -1,4 +1,4 @@
-import { clusters } from "../catalog"
+import { clusters } from "../clusters"
 import { copyButton } from "../copy-button"
 import { setText } from "../i18n/browser"
 import { onSession } from "../privy"

@@ -1,20 +1,10 @@
-import { fiat, type Preferences, type Rates, type Locale } from "./preferences"
+import type { Locale } from "./preferences"
 const messages = {
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
   Open: ["開封する", "拆包", "열기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
   "Pack opening sound": ["開封時の音", "拆包音效", "팩 열기 소리"],
   "Checking your result…": ["結果を確認しています…", "正在确认抽取结果…", "결과를 확인하는 중…"],
-  "Your request is saved. Continue this draw to check the result.": [
-    "抽選リクエストは保存されています。「この抽選を続ける」から結果を確認してください。",
-    "抽取请求已保存。请继续本次抽取以查看结果。",
-    "뽑기 요청이 저장되었습니다. 이 뽑기를 계속하여 결과를 확인하세요.",
-  ],
-  "The draw could not finish.": [
-    "抽選を完了できませんでした。",
-    "抽取未能完成。",
-    "뽑기를 완료하지 못했습니다.",
-  ],
   Filters: ["絞り込み", "筛选", "필터"],
   "Sort & filter": ["並び替え・絞り込み", "排序与筛选", "정렬 및 필터"],
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
@@ -34,16 +24,6 @@ const messages = {
     "受領時のウォレット {1}",
     "收取时的钱包 {1}",
     "수령 당시 지갑 {1}",
-  ],
-  "Selection replayed from ORAO: #{1}": [
-    "ORAOの乱数で再計算した結果：#{1}",
-    "ORAO 随机数复算结果：#{1}",
-    "ORAO 난수로 다시 계산한 결과: #{1}",
-  ],
-  "Transfer indexed at slot {1}": [
-    "移転を確認したスロット {1}",
-    "已记录转移的时隙 {1}",
-    "이전 기록 슬롯 {1}",
   ],
   "Draw odds: {1}": ["当選確率 {1}", "抽取概率 {1}", "당첨 확률 {1}"],
   "{1} of 100 coins left": ["残り{1}/100枚", "剩余 {1}/100 枚", "남은 코인 {1}/100개"],
@@ -133,42 +113,8 @@ const messages = {
   "Ownership unavailable": ["保有者を確認できません", "无法确认持有人", "소유자 확인 불가"],
   "Confirm listing": ["出品を確定する", "确认挂单", "판매 등록 확정"],
   "Confirm purchase": ["購入を確定する", "确认购买", "구매 확정"],
-  "{1} ({2} ticket)": ["{1}（チケット {2}）", "{1}（票价 {2}）", "{1} (티켓 {2})"],
-  "Paid ticket · NFT {1}": ["有料チケット · NFT {1}", "付费票 · NFT {1}", "유료 티켓 · NFT {1}"],
   Paid: ["支払額", "已支付", "결제액"],
   Receipt: ["受領記録", "收据", "영수증"],
-  "{1}, minted to this wallet. Payment and draw settled in one transaction.": [
-    "{1}をこのウォレットに発行しました。支払いと抽選は同じ取引で確定しました。",
-    "{1} 已铸造到此钱包。付款与抽取在同一笔交易中完成。",
-    "{1}이 이 지갑에 발행되었습니다. 결제와 추첨이 한 거래에서 완료되었습니다.",
-  ],
-  "(transferred)": ["（移転済み）", "（已转移）", "(이전됨)"],
-  "View payment and draw on Explorer": [
-    "支払いと抽選の記録を見る",
-    "在浏览器中查看付款与抽取记录",
-    "탐색기에서 결제 및 추첨 보기",
-  ],
-  "Connect a wallet to see them.": [
-    "ウォレットを接続して確認できます。",
-    "连接钱包后可查看。",
-    "지갑을 연결하면 볼 수 있습니다.",
-  ],
-  "Loading records…": ["履歴を読み込んでいます…", "正在加载记录…", "기록 불러오는 중…"],
-  "Could not load records.": [
-    "記録を取得できません。",
-    "无法加载记录。",
-    "기록을 불러올 수 없습니다.",
-  ],
-  "No paid draws yet.": [
-    "有料抽選の履歴はまだありません。",
-    "暂无付费抽取记录。",
-    "아직 유료 추첨 기록이 없습니다.",
-  ],
-  "SOL, USDC and more at the live CoinGecko rate.": [
-    "CoinGeckoのレートでSOLやUSDCなどを利用できます。",
-    "可按 CoinGecko 实时价格使用 SOL、USDC 等代币。",
-    "CoinGecko 시세로 SOL, USDC 등을 사용할 수 있습니다.",
-  ],
   "7D": ["7日", "7天", "7일"],
   "30D": ["30日", "30天", "30일"],
   "all time": ["全期間", "全部时间", "전체 기간"],
@@ -182,79 +128,7 @@ const messages = {
     "가격 추이({1}). 최근 {2}, 최저 {3}, 최고 {4}, 뽑기 참고가 {5}.",
   ],
   "Pool unavailable": ["残り枚数を確認できません", "奖池不可用", "풀 확인 불가"],
-  "Paid stock {1} of {2}": [
-    "有料抽選は残り{1}回（全{2}回）",
-    "付费抽奖剩余 {1} / {2} 次",
-    "유료 추첨 잔여 {1} / {2}회",
-  ],
   "market price": ["市場価格", "市场价格", "시장가"],
-  "Fetching price and liquidity from CoinGecko…": [
-    "CoinGecko の価格と流動性を取得中…",
-    "正在从 CoinGecko 获取价格和流动性…",
-    "CoinGecko에서 가격과 유동성 확인 중…",
-  ],
-  "Mock prices (not real CoinGecko data).": [
-    "テスト用の価格です。",
-    "此为模拟价格。",
-    "테스트용 가격입니다.",
-  ],
-  "Safe to pay with this token": [
-    "このトークンで支払えます",
-    "可使用此代币支付",
-    "이 토큰으로 결제할 수 있습니다",
-  ],
-  "You can pay, but take care": [
-    "支払えますが、価格変動にご注意ください",
-    "可支付，请注意价格波动",
-    "가격 변동에 주의하세요",
-  ],
-  "You cannot pay with this token": [
-    "このトークンでは支払えません",
-    "无法使用此代币支付",
-    "이 토큰으로 결제할 수 없습니다",
-  ],
-  "Solana pools hold about {1} and traded about {2} in 24h. A payment this size barely moves the price.":
-    [
-      "Solanaで交換に使える資金は約{1}、過去24時間の取引額は約{2}です。この支払額が価格に与える影響は小さいと見込まれます。",
-      "Solana 池流动性约 {1}，24 小时成交额约 {2}。此支付规模对价格影响很小。",
-      "Solana 풀 유동성은 약 {1}, 하루 거래량은 약 {2}입니다. 이 결제의 가격 영향은 작습니다.",
-    ],
-  "The market price and the Solana DEX price disagree by {1}%.": [
-    "市場価格とSolanaの分散型取引所での価格には、{1}%の差があります。",
-    "市场价与 Solana DEX 价格相差 {1}%。",
-    "시장가와 Solana DEX 가격이 {1}% 다릅니다.",
-  ],
-  "The price moved {1}% in the last 24 hours.": [
-    "24時間で価格が{1}%変動しました。",
-    "过去 24 小时价格变动 {1}%。",
-    "24시간 동안 가격이 {1}% 변동했습니다.",
-  ],
-  "{1}% apart": ["差 {1}%", "相差 {1}%", "차이 {1}%"],
-  "The pools are small for this payment: paying alone would move the price.": [
-    "交換に使える資金が少なく、この金額を支払うだけで価格が動きます。",
-    "资金池流动性过低，本次支付将影响价格。",
-    "유동성이 낮아 이 결제만으로 가격이 변동합니다.",
-  ],
-  "There is very little to trade against, so the shown price cannot be trusted.": [
-    "交換できるトークンが少なく、表示価格を支払いの目安にできません。",
-    "流动性不足，所示价格不可靠。",
-    "유동성이 부족해 표시 가격의 신뢰도가 낮습니다.",
-  ],
-  "{1} pools with large reserves but almost no trades are ignored as likely spam.": [
-    "取引がほとんどない大規模プール{1}件を集計から除外しました。",
-    "已排除 {1} 个储备大但几乎无交易的可疑池。",
-    "거래가 거의 없는 대규모 의심 풀 {1}개를 제외했습니다.",
-  ],
-  "{1} does not exist on Devnet, so this demo only quotes it. Choose SOL or USDC to pay.": [
-    "{1} は Devnet では見積もりのみです。支払いには SOL または USDC を選んでください。",
-    "Devnet 上没有 {1}，仅提供报价。请选择 SOL 或 USDC 支付。",
-    "Devnet에 {1}이 없어 견적만 표시됩니다. SOL 또는 USDC로 결제하세요.",
-  ],
-  "This token failed the liquidity check, so you cannot pay with it.": [
-    "このトークンは取引時の価格への影響などを確認した結果、支払いには使えません。",
-    "此代币未通过流动性检查，无法支付。",
-    "유동성 검사를 통과하지 못해 결제할 수 없습니다.",
-  ],
   "This page could not load. Reload it; the site may be updating.": [
     "ページを読み込めませんでした。再読み込みしてください。",
     "页面加载失败，请刷新重试。",
@@ -334,48 +208,12 @@ const messages = {
   "{1}th century BC style": ["紀元前{1}世紀様式", "公元前 {1} 世纪风格", "기원전 {1}세기 양식"],
   "{1}th century style": ["{1}世紀様式", "{1} 世纪风格", "{1}세기 양식"],
   "1st century style": ["1世紀様式", "1 世纪风格", "1세기 양식"],
-  "This draw was already requested. Following it.": [
-    "受付済みの抽選を追跡しています。",
-    "此抽取已请求，正在跟踪进度。",
-    "접수된 추첨을 확인하고 있습니다.",
-  ],
   "All 100 coins have been drawn.": [
     "全100枚の抽選が終了しました。",
     "100 枚硬币已全部抽完。",
     "코인 100개가 모두 소진되었습니다.",
   ],
-  "The transaction expired. Press the button to retry the same draw.": [
-    "取引の期限が切れました。ボタンから同じ抽選を再試行してください。",
-    "交易已过期。点击按钮重试同一次抽取。",
-    "거래가 만료되었습니다. 버튼을 눌러 같은 추첨을 다시 시도하세요.",
-  ],
-  "The ticket could not load. Close this and try again.": [
-    "チケットを読み込めません。閉じて再度お試しください。",
-    "无法加载抽奖券，请关闭后重试。",
-    "티켓을 불러올 수 없습니다. 닫은 후 다시 시도하세요.",
-  ],
-  "The paid stock is sold out.": [
-    "有料抽選は完売しました。",
-    "付费奖池已售罄。",
-    "유료 티켓이 매진되었습니다.",
-  ],
   "No payment was made": ["支払いは行われていません", "未发生付款", "결제되지 않았습니다"],
-  "The quote expired.": ["見積もりの期限が切れました。", "报价已过期。", "견적이 만료되었습니다."],
-  "The payment was too small.": [
-    "支払額が不足しています。",
-    "付款金额不足。",
-    "결제 금액이 부족합니다.",
-  ],
-  "Your balance is too low, so no payment or draw happened.": [
-    "残高が不足しています。支払いも抽選も行われていません。",
-    "余额不足，未付款也未抽取。",
-    "잔액이 부족하여 결제와 추첨이 진행되지 않았습니다.",
-  ],
-  "You cancelled the signature. No payment was made.": [
-    "署名をキャンセルしました。支払いはありません。",
-    "你取消了签名，未发生付款。",
-    "서명을 취소하여 결제되지 않았습니다.",
-  ],
   "The transaction expired. No payment was made. Please try again.": [
     "取引期限が切れました。支払いはありません。もう一度お試しください。",
     "交易已过期，未发生付款。请重试。",
@@ -386,58 +224,26 @@ const messages = {
     "交易失败，未发生付款。请重试。",
     "거래가 실패하여 결제되지 않았습니다. 다시 시도하세요.",
   ],
-  "Main pools (top {1})": ["主要プール（上位{1}件）", "主要池（前 {1} 个）", "주요 풀(상위 {1}개)"],
   Quote: ["見積もり", "报价", "견적"],
   "( demo )": ["（デモ）", "（演示）", "(데모)"],
   next: ["次へ", "下一页", "다음"],
-  "Price data by": ["価格データ提供", "价格数据来自", "가격 데이터 제공"],
-  "· On-chain data provided by": [
-    "· オンチェーンデータ提供",
-    "· 链上数据来自",
-    "· 온체인 데이터 제공",
-  ],
   "{1} of {2} coins left": ["残り{1}枚（全{2}枚）", "剩余 {1} / {2} 枚", "잔여 {1} / {2}개"],
   "{1} of 10 left": ["残り {1} / 10", "剩余 {1} / 10", "잔여 {1} / 10"],
   "Held by {1}": ["保有者 {1}", "持有人 {1}", "소유자 {1}"],
-  "Pay {1} with a token": ["{1}をトークンで支払う", "用代币支付 {1}", "토큰으로 {1} 결제"],
-  // \u200b: where the Japanese heading may wrap (style.css, h1 and h2).
-  "Pay {1} with any token": ["{1}を\u200bトークンで支払う", "用代币支付 {1}", "토큰으로 {1} 결제"],
   "Gacha value {1}": ["ガチャの参考価格 {1}", "扭蛋参考价 {1}", "뽑기 참고가 {1}"],
   "Coin {1}": ["コイン {1}", "硬币 {1}", "코인 {1}"],
   "{1}s ago": ["{1}秒前", "{1} 秒前", "{1}초 전"],
   "{1} min ago": ["{1}分前", "{1} 分钟前", "{1}분 전"],
   "{1} h ago": ["{1}時間前", "{1} 小时前", "{1}시간 전"],
-  "One {1} ticket costs": [
-    "チケット1枚（{1}）の支払額",
-    "一张 {1} 抽奖券需支付",
-    "티켓 1장({1}) 결제 금액",
-  ],
-  "This quote is valid until {1}.": [
-    "見積もりは {1} まで有効です。",
-    "此报价有效至 {1}。",
-    "견적은 {1}까지 유효합니다.",
-  ],
-  "Pay {1} and draw": ["{1} で引く", "支付 {1} 并抽取", "{1} 결제 후 뽑기"],
   "You drew {1}.": ["{1} が当たりました。", "你抽到了 {1}。", "{1} 당첨!"],
   "In the pool": ["抽選対象", "奖池中", "풀 보관"],
   Yours: ["保有中", "你持有", "보유 중"],
   All: ["全期間", "全部", "전체"],
   Today: ["今日", "今天", "오늘"],
   Selection: ["抽選方法", "抽取方式", "추첨 방식"],
-  "ORAO VRF, replayable": ["ORAO VRF で検証可能", "可重放验证 ORAO VRF", "ORAO VRF 재검증 가능"],
-  "Your paid draws": ["有料抽選の履歴", "付费抽取记录", "유료 추첨 기록"],
-  "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.":
-    [
-      "チケット代は円建てです。CoinGeckoのレートで換算した額をSolanaトークンで支払います。このチケットはV2の抽選用で、当たったコインはその場で発行されます。",
-      "抽奖券以日元计价，按 CoinGecko 汇率用 Solana 代币支付。此券使用 V2 奖池，抽取时铸造硬币。",
-      "티켓은 엔화로 책정되며 CoinGecko 환율로 Solana 토큰을 결제합니다. V2 풀에서 추첨할 때 코인이 발행됩니다.",
-    ],
   "All coins drawn": ["抽選終了", "已抽完", "추첨 종료"],
-  "Continue this draw": ["この抽選を続ける", "继续抽取", "추첨 계속"],
-  "Retry the same draw": ["抽選を再開", "重试本次抽取", "추첨 재시도"],
-  "Check payment status": ["支払い状況を確認", "查看支付状态", "결제 상태 확인"],
+  "Luster VRF, verifiable": ["Luster VRF(検証可)", "Luster VRF(可验证)", "Luster VRF(검증 가능)"],
   "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
-  "Regular price": ["通常価格", "原价", "정가"],
   now: ["現在", "现价", "현재"],
   "Draw again": ["もう一度引く", "再次抽取", "다시 뽑기"],
   "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
@@ -525,7 +331,7 @@ const messages = {
     "Luster의 증명으로 추첨 계산을 검증했습니다",
   ],
   "Block value matches 2 network providers": [
-    "ブロックの値は、2つの接続先の値と一致しました",
+    "ブロックの値は2つの接続先と一致しました",
     "区块值与 2 个网络服务的值一致",
     "블록 값이 네트워크 제공처 2곳의 값과 일치했습니다",
   ],
@@ -553,41 +359,13 @@ const messages = {
   "Block value": ["ブロックの値", "区块值", "블록 값"],
   "Provider value": ["接続先の値", "网络服务的值", "제공처의 값"],
   "Purchase slot": ["購入スロット", "购买时隙", "구매 슬롯"],
-  "No payment was made.": ["支払いは行われていません。", "未发生付款。", "결제되지 않았습니다."],
-  "Quote again": ["見積もりを更新", "重新报价", "다시 견적"],
-  "Quote only": ["見積もりのみ", "仅供报价", "견적만 보기"],
   "Your place is fixed": ["受付済み", "已登记", "접수 완료"],
   "Signature cancelled. Nothing was sent.": [
     "署名をキャンセルしました。送信はありません。",
     "签名已取消，未发送交易。",
     "서명이 취소되어 전송하지 않았습니다.",
   ],
-  "Add about 0.01 Devnet SOL for fees.": [
-    "手数料用に約0.01 Devnet SOL を追加してください。",
-    "请添加约 0.01 Devnet SOL 作为手续费。",
-    "수수료로 약 0.01 Devnet SOL을 추가하세요.",
-  ],
   "Already requested": ["受付済み", "已请求", "접수됨"],
-  "Waiting for reservation confirmation…": [
-    "抽選予約の確定を待っています…",
-    "正在等待抽取预约确认…",
-    "뽑기 예약 확인 대기 중…",
-  ],
-  "The reservation is still unconfirmed. Continue this draw later.": [
-    "抽選予約は確定待ちです。後で同じ抽選を再開してください。",
-    "抽取预约尚未确认。请稍后继续此次抽取。",
-    "예약 확인을 기다리고 있습니다. 나중에 같은 뽑기를 계속하세요.",
-  ],
-  "Waiting for ORAO randomness…": [
-    "ORAO の乱数を待機中…",
-    "等待 ORAO 随机数…",
-    "ORAO 난수 대기 중…",
-  ],
-  "Confirm in your wallet…": [
-    "ウォレットで確認してください…",
-    "请在钱包中确认…",
-    "지갑에서 확인하세요…",
-  ],
   "Sending…": ["送信中…", "正在发送…", "전송 중…"],
   "Confirming on Solana…": [
     "取引が確定するのを待っています…",
@@ -601,34 +379,11 @@ const messages = {
   ],
   Previous: ["前へ", "上一页", "이전"],
   Next: ["次へ", "下一页", "다음"],
-  "Building a quote from the latest CoinGecko price…": [
-    "CoinGecko の最新価格で見積もり中…",
-    "正在按 CoinGecko 最新价格报价…",
-    "CoinGecko 최신 가격으로 견적 계산 중…",
-  ],
-  "The paid draw is not configured on Devnet yet.": [
-    "Devnet の有料抽選は準備中です。",
-    "Devnet 付费抽取尚未配置。",
-    "Devnet 유료 추첨을 준비 중입니다.",
-  ],
-  "The paid draw program is not on Devnet yet, so this is a quote only.": [
-    "有料抽選は Devnet に未公開のため、見積もりのみ表示します。",
-    "付费抽取尚未部署到 Devnet，仅显示报价。",
-    "유료 추첨은 아직 Devnet에 없어 견적만 표시합니다.",
-  ],
   "One moment.": ["しばらくお待ちください。", "请稍候。", "잠시만 기다려 주세요."],
-  "Working…": ["処理中…", "处理中…", "처리 중…"],
   Reload: ["再読み込み", "重新加载", "새로고침"],
   Connected: ["接続済み", "已连接", "연결됨"],
   Connect: ["接続", "连接", "연결"],
   Disconnect: ["切断", "断开", "연결 해제"],
-  "Your draw is in the queue.": [
-    "抽選を受け付けました。",
-    "抽取请求已进入队列。",
-    "추첨이 접수되었습니다.",
-  ],
-  "Sealing your draw in the queue…": ["抽選を受付中…", "正在将抽取请求加入队列…", "추첨 접수 중…"],
-  "Verifying the result…": ["結果を検証中…", "正在验证结果…", "결과 검증 중…"],
   "Transferring your coin…": ["コインを移転中…", "正在转移硬币…", "코인 전송 중…"],
   "No payment": ["支払いなし", "未付款", "결제 없음"],
   Program: ["プログラム", "程序", "프로그램"],
@@ -638,7 +393,6 @@ const messages = {
   Transferred: ["移転済み", "已转移", "전송됨"],
   "Proof unavailable": ["証明を取得できません", "证明暂不可用", "증명 확인 불가"],
   Transaction: ["取引", "交易", "거래"],
-  "Wallet to use": ["使用するウォレット", "选择钱包", "사용할 지갑"],
   "( opens in a new tab )": ["（新規タブ）", "（新标签页）", "(새 탭)"],
   "(opens in a new tab)": ["（新しいタブで開く）", "（在新标签页中打开）", "(새 탭에서 열기)"],
   Market: ["マーケット", "市场", "마켓"],
@@ -657,25 +411,10 @@ const messages = {
     "奖品估值仅供演示",
     "경품 평가액은 데모용입니다",
   ],
-  "The server is missing settings:": [
-    "現在、このチケットは購入できません。",
-    "支付所需的服务器配置不完整。",
-    "결제에 필요한 서버 설정이 누락되었습니다.",
-  ],
-  "COINGECKO_API_KEY is not set, so prices cannot be fetched.": [
-    "現在、価格を確認できません。",
-    "无法获取价格（未设置 COINGECKO_API_KEY）。",
-    "가격을 가져올 수 없습니다(COINGECKO_API_KEY 미설정).",
-  ],
   "QUOTE_SIGNING_KEY is not set, so quotes cannot be signed.": [
     "現在、支払い用の見積もりを発行できません。",
     "无法签署报价（未设置 QUOTE_SIGNING_KEY）。",
     "견적에 서명할 수 없습니다(QUOTE_SIGNING_KEY 미설정).",
-  ],
-  "The server’s signing key or recipient does not match the program config.": [
-    "署名鍵または受取先がプログラムの設定と一致しません。",
-    "签名密钥或收款人与程序配置不一致。",
-    "서명 키 또는 수취인이 프로그램 설정과 일치하지 않습니다.",
   ],
   Main: ["メイン", "主导航", "주 메뉴"],
   "Luster home": ["Luster ホーム", "Luster 首页", "Luster 홈"],
@@ -705,32 +444,6 @@ const messages = {
   "SIGN IN": ["サインイン", "登录", "로그인"],
   "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
   "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
-  "Couldn’t get a quote.": [
-    "見積もりを取得できませんでした",
-    "无法获取报价。",
-    "견적을 받을 수 없습니다.",
-  ],
-  "Payment didn’t go through.": [
-    "支払いを完了できませんでした",
-    "未能完成付款。",
-    "결제를 완료하지 못했습니다.",
-  ],
-  "Couldn’t complete the draw.": [
-    "ガチャを引けませんでした",
-    "未能完成抽取。",
-    "추첨을 완료하지 못했습니다.",
-  ],
-  "We couldn’t confirm the result. Check Profile.": [
-    "結果を確認できませんでした。マイページで確認してください",
-    "无法确认结果。请查看个人主页。",
-    "결과를 확인할 수 없습니다. 프로필을 확인하세요.",
-  ],
-  "We couldn’t confirm the payment. Check payment status.": [
-    "支払い結果を確認できませんでした。支払い状況を確認してください。",
-    "无法确认付款结果。请查看支付状态。",
-    "결제 결과를 확인할 수 없습니다. 결제 상태를 확인하세요.",
-  ],
-  "Try again.": ["もう一度お試しください。", "请重试。", "다시 시도해 주세요."],
   "Sign out": ["サインアウト", "退出", "로그아웃"],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",
@@ -817,11 +530,9 @@ const messages = {
   Royalty: ["ロイヤリティ", "版税", "로열티"],
   Received: ["届いたオファー", "收到", "받은 제안"],
   Made: ["送ったオファー", "发出", "보낸 제안"],
-  "Connect wallet": ["ウォレット接続", "连接钱包", "지갑 연결"],
   "Your coin": ["保有コイン", "你的硬币", "내 코인"],
   Listed: ["出品中", "已挂单", "판매 중"],
   Bought: ["購入済み", "已购入", "구매 완료"],
-  Sold: ["売却済み", "已售出", "판매 완료"],
   Trades: ["取引", "交易", "거래"],
   "Not indexed": ["未反映", "尚未索引", "반영 대기"],
   Retry: ["再試行", "重试", "다시 시도"],
@@ -829,20 +540,7 @@ const messages = {
   "Reconnecting…": ["再接続中…", "重新连接中…", "재연결 중…"],
   "Creating your wallet…": ["ウォレットを作成中…", "正在创建钱包…", "지갑 생성 중…"],
   Pool: ["プール", "奖池", "풀"],
-  "Current owner": ["現在の保有者", "当前持有人", "현재 소유자"],
   "All drawn": ["抽選終了", "已抽完", "추첨 종료"],
-  "Pay with a token": ["トークンで支払う", "用代币支付", "토큰으로 결제"],
-  "Payment and quotes are unavailable in this read-only preview.": [
-    "読み取り専用のプレビューでは、支払いと見積もりを利用できません。",
-    "只读预览不提供支付或报价。",
-    "읽기 전용 미리보기에서는 결제와 견적을 이용할 수 없습니다.",
-  ],
-  "Token to pay with": ["支払うトークン", "支付代币", "결제 토큰"],
-  "To pay, open a wallet that supports {1} (Phantom, Solflare, Backpack…) in this browser.": [
-    "支払うには、このブラウザで{1}対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。",
-    "如需支付，请在此浏览器中打开支持 {1} 的钱包，例如 Phantom、Solflare 或 Backpack。",
-    "결제하려면 이 브라우저에서 Phantom, Solflare, Backpack 등 {1}을 지원하는 지갑을 열어 주세요.",
-  ],
   "Try again": ["再試行", "重试", "다시 시도"],
   "Valid for": ["有効期間", "有效期", "유효 기간"],
   "Draw result": ["抽選結果", "抽取结果", "추첨 결과"],
@@ -886,7 +584,7 @@ const messages = {
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
-  // Shorter than the free draw's "Confirm in your wallet…", so the button keeps one line on a 360 px phone.
+  // The Japanese text is shorter than the English, so the button keeps one line on a 360 px phone.
   "purchase.wallet": [
     "Confirm in your wallet…",
     "ウォレットで承認…",
@@ -973,13 +671,4 @@ export function message(text: string, locale: Locale): string {
       )
   }
   return text
-}
-
-export function receiptAmount(
-  paid: string,
-  ticketJpy: number | undefined,
-  prefs: Preferences & { rates: Rates | null },
-) {
-  if (ticketJpy === undefined) return paid
-  return message(`${paid} (${fiat(ticketJpy, "JPY", prefs, prefs.rates)} ticket)`, prefs.locale)
 }

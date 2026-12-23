@@ -2,12 +2,11 @@ import { percent, prizeOf } from "../gacha/prizes.ts"
 // Views the draw and the lists of draws share: recent pulls, a finished draw in a list, and the frame of a result.
 // Tiers and values are demo data (src/gacha/prizes.ts) and every value on screen says so.
 import { displayYen as yen } from "../i18n/browser"
-import { asset, coinDisplayName } from "../inventory/v3.ts"
+import { asset, coinDisplayName, imagePath } from "../inventory/v3.ts"
 import { ago, h } from "../ui.ts"
 import { tierLabel } from "../v3/view.ts"
 import { openSheet } from "./sheet"
 
-const imagePath = (file: string) => `/inventory/v3/images/${file}`
 // Loads at once: the box keeps its size and a placeholder until the image arrives, so nothing beside it moves.
 export const thumb = (serial: number, size = 40) =>
   h("img", {

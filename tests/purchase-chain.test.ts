@@ -5,6 +5,7 @@ import { ed25519 } from "@noble/curves/ed25519"
 import { Connection, Keypair, Transaction } from "@solana/web3.js"
 import bs58 from "bs58"
 
+import { clusters } from "../src/clusters"
 import { gachaProgram, machineTicket, poolAddress } from "../src/contracts/idl/sdk/gacha.mts"
 import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { checkBlockValue } from "../src/gacha/block-value"
@@ -13,6 +14,7 @@ import { purchaseFlow } from "../src/gacha/purchase"
 import { checkQuote, purchaseChain, type PurchaseChainOptions } from "../src/gacha/purchase-chain"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
+import { v3Config } from "../worker/v3/api"
 import { GENESIS, memoryStorage, testChain } from "./purchase-fixture"
 
 const PRICE = 120_000
@@ -474,6 +476,12 @@ test("a ticket that differs from the signed purchase is not followed", async () 
     await second.tick()
     expect(second.view().step).toBe("resultUnknown")
   }
+})
+
+test("the site and the index follow the program of the SDK's IDL", () => {
+  expect(clusters.devnet.programId).toBe(idl.address)
+  expect(clusters.devnet.genesisHash).toBe(GENESIS)
+  expect(v3Config({}).programId).toBe(idl.address)
 })
 
 describe("the saved record", () => {

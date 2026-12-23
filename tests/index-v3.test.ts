@@ -76,7 +76,7 @@ const log = (name: string) => `Program log: Instruction: ${name}`
 describe("decoders", () => {
   test("the index follows the same PDAs as the drawing wallet", async () => {
     const { poolAddress, collectionAddress, assetAddress } =
-      await import("../src/contracts/inventory-draw")
+      await import("../src/contracts/idl/sdk/gacha.mts")
     expect([addr.pool, addr.collection, ...addr.assets]).toEqual(
       [poolAddress, collectionAddress, ...addr.assets.map((_, i) => assetAddress(i + 1))].map((a) =>
         a.toBase58(),

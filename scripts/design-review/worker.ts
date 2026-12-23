@@ -1,6 +1,5 @@
 import { asset } from "../../src/inventory/v3"
-import { config, json } from "../../worker/index"
-import { quote } from "../../worker/quote"
+import { json } from "../../worker/index"
 import { activityFixture, activityStates } from "./coin-activity"
 import { available, fixtureWallet, pool, recent, sample, states } from "./data"
 import { packStates } from "./pack"
@@ -37,13 +36,7 @@ export async function designRequest(
     const { id, method } = (await request.json()) as { id: number; method: string }
     const context = { slot: 1 }
     const readings: Record<string, unknown> = {
-      getGenesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
       getBalance: { context, value: Number(url.searchParams.get("lamports")) || 0 },
-      getAccountInfo: { context, value: null },
-      getTokenAccountBalance: {
-        context,
-        value: { amount: "0", decimals: 6, uiAmount: 0, uiAmountString: "0" },
-      },
     }
     return json(
       Object.hasOwn(readings, method)
@@ -95,14 +88,5 @@ export async function designRequest(
     })
   }
   if (path === "/api/v3/events") return json({ items: recent(), pages: 1 })
-  if (path === "/api/pay/config")
-    return json({ ...config({ COINGECKO_PLAN: "mock" }), problems: [] })
-  if (path === "/api/pay/quote") {
-    const referer = request.headers.get("referer")
-    if (referer && new URL(referer).searchParams.get("review") === "quote-error")
-      return new Response(null, { headers: { "content-type": "application/json" } })
-    const { token, cluster } = (await request.json()) as { token: string; cluster: string }
-    return json(await quote({ COINGECKO_PLAN: "mock" }, { token, cluster }))
-  }
   return json({ error: "Unavailable in read-only design review" }, 404)
 }

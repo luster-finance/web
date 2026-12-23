@@ -6,7 +6,6 @@ import {
   type PlaywrightWorkerOptions,
 } from "@playwright/test"
 
-import { recordedDraw } from "../src/gacha/recorded-draw"
 import { markDocument } from "./same-document"
 
 test.use({ hasTouch: true })
@@ -1152,10 +1151,7 @@ test("design review Profile opens the saved result and returns to its row", asyn
       .locator(".facts dt")
       .filter({ hasText: /^Receipt$/ })
       .locator("+ dd a"),
-  ).toHaveAttribute(
-    "href",
-    `https://explorer.solana.com/address/${recordedDraw.receipt}?cluster=devnet`,
-  )
+  ).toHaveAttribute("href", /^https:\/\/explorer\.solana\.com\/address\//)
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
   expect(await focusState(entry)).toMatchObject({

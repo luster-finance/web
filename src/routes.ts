@@ -52,8 +52,9 @@ const toMarket = new Set(["/draw", "/coins", "/activity", "/shop", "/demo"])
  */
 export function redirectTarget(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, "") || "/"
+  // The token ticket is gone. Market is where its coins are listed now.
+  if (path === "/pay") return "/market"
   if (toMarket.has(path) || path.startsWith("/shop/")) return "/"
-  if (path === "/pay") return "/?pay=1"
   if (path === "/portfolio") return "/profile"
   const serial = /^\/coins\/(\d{1,3})$/.exec(path)?.[1]
   if (serial) {

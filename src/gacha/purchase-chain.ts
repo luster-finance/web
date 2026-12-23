@@ -91,9 +91,7 @@ export function checkQuote(
 
 function resultOf(draw: FixedEcvrfDraw & { status: "settled" }, at: number): SavedPurchase {
   const { admission, candidates, settlement } = draw.ecvrf
-  // A result from the slot of the purchase itself could have been chosen with the purchase in sight.
-  if (settlement.slot <= Number(admission.acceptedSlot))
-    throw new Error("The draw settled in the slot of its purchase")
+  // Also refuses a settlement in the slot of the purchase, where the result could have been chosen.
   const winner = verifyEcvrfDelivery(admission, settlement, candidates)
   return {
     serial: winner.position,

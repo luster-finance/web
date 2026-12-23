@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test"
 
+import { ReadCache } from "../src/read-cache"
+
 let api: typeof import("../src/v3/api")
 beforeEach(async () => {
   const location = Object.getOwnPropertyDescriptor(globalThis, "location")
@@ -47,7 +49,12 @@ for (const stage of ["headers", "body"] as const) {
       expect(api.inventory(pool)).toBe(first)
       await settle()
 
-      jest.advanceTimersByTime(12_000)
+      jest.advanceTimersByTime(api.INDEX_READ_MS - 1)
+      await settle()
+      expect(failed).not.toHaveBeenCalled()
+      expect(fetching.mock.calls[0]?.[1]?.signal?.aborted).toBe(false)
+
+      jest.advanceTimersByTime(1)
       await settle()
       expect(failed).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }))
       expect(fetching.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
@@ -65,13 +72,35 @@ for (const stage of ["headers", "body"] as const) {
   })
 }
 
+for (const result of ["success", "failure"] as const) {
+  test(`a read can replace an aged pending request and keep the new answer after its ${result}`, async () => {
+    let now = 0
+    const cache = new ReadCache<number>(9_000, () => now, true, 5_000)
+    const old = Promise.withResolvers<number>()
+    const first = cache.read("pool", () => old.promise)
+    now = 100
+    expect(cache.read("pool", async () => 2)).toBe(first)
+
+    now = 9_000
+    const replacement = cache.read("pool", async () => 2)
+    expect(replacement).not.toBe(first)
+    expect(await replacement).toBe(2)
+
+    if (result === "success") old.resolve(1)
+    else old.reject(new Error("offline"))
+    await first.catch(() => {})
+    expect(cache.latest("pool")).toBe(2)
+    expect(cache.read("pool", async () => 3)).toBe(replacement)
+  })
+}
+
 test("a slow GET still populates the inventory cache", async () => {
   const response = Promise.withResolvers<Response>()
   const fetching = spyOn(globalThis, "fetch").mockReturnValue(response.promise)
   try {
     const read = api.inventory(pool)
     await settle()
-    jest.advanceTimersByTime(8_000)
+    jest.advanceTimersByTime(api.INDEX_READ_MS - 1)
     response.resolve(Response.json(inventory(12)))
     expect((await read).items[0]?.serial).toBe(12)
     expect(api.latestPool()?.items[0]?.serial).toBe(12)
@@ -91,7 +120,7 @@ test("POST refresh can finish after the GET deadline and only invalidates when i
     const refreshing = api.refresh({ force: true })
     void refreshing.then(done, done)
     await settle()
-    jest.advanceTimersByTime(12_000)
+    jest.advanceTimersByTime(api.INDEX_READ_MS + 1)
     await settle()
     expect(done).not.toHaveBeenCalled()
     expect(api.latestPool()?.items[0]?.serial).toBe(12)

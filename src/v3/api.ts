@@ -13,7 +13,7 @@ export class IndexError extends Error {
 }
 
 const unreachable = () =>
-  new IndexError("The index could not be reached. Check your connection and try again.", 0)
+  new IndexError("Couldn't load this data. Check your connection and try again.", 0)
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response
@@ -36,7 +36,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body
 }
 
-const INDEX_READ_MS = 10_000
+// The throttled testnet sample took up to 4.8s, and the 8s design-review read still needs to finish.
+export const INDEX_READ_MS = 10_000
 async function get<T>(path: string): Promise<T> {
   const controller = new AbortController()
   try {
@@ -49,9 +50,13 @@ async function get<T>(path: string): Promise<T> {
 }
 
 const maxAge = 9000
-const poolReads = new ReadCache<Inventory>(maxAge, undefined, true)
-const detailReads = new ReadCache<Detail>(maxAge)
-const eventReads = new ReadCache<Events>(maxAge, undefined, true)
+// The slow testnet sample finished within 4.8s, so later callers start their own read after 5s.
+const INDEX_PENDING_REUSE_MS = 5_000
+const indexReadCache = <T>(remember = false) =>
+  new ReadCache<T>(maxAge, undefined, remember, INDEX_PENDING_REUSE_MS)
+const poolReads = indexReadCache<Inventory>(true)
+const detailReads = indexReadCache<Detail>()
+const eventReads = indexReadCache<Events>(true)
 const ownerReads = new WeakMap<NonNullable<ReturnType<typeof walletScope>>, ReadCache<Inventory>>()
 
 type InventoryQuery = { page?: number; limit?: number; status?: string; owner?: string }
@@ -64,7 +69,7 @@ export const inventory = (query: InventoryQuery = {}) => {
   const scope = walletScope()
   if (scope?.address !== owner) return Promise.reject(new Error("Wallet changed"))
   let cache = ownerReads.get(scope)
-  if (!cache) ownerReads.set(scope, (cache = new ReadCache<Inventory>(maxAge)))
+  if (!cache) ownerReads.set(scope, (cache = indexReadCache<Inventory>()))
   return cache.read(path, () => get(path))
 }
 const POOL = { limit: 1 }

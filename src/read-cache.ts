@@ -1,4 +1,4 @@
-type Read<T> = { promise: Promise<T>; expiresAt: number }
+type Read<T> = { promise: Promise<T>; shareUntil: number; expiresAt: number }
 
 /**
  * Callers join a read that is still on its way, so one that hangs has to end. Shorter than a purchase waits
@@ -16,16 +16,21 @@ export class ReadCache<T> {
     private readonly maxAge: number,
     private readonly now = Date.now,
     private readonly remember = false,
+    private readonly pendingMaxAge = Infinity,
   ) {}
 
   read(key: string, fetch: () => Promise<T>, reuse = true): Promise<T> {
     const time = this.now()
     const cached = this.reads.get(key)
-    if (cached && (cached.expiresAt === Infinity || (reuse && cached.expiresAt > time)))
+    if (
+      cached &&
+      (cached.expiresAt === Infinity ? cached.shareUntil > time : reuse && cached.expiresAt > time)
+    )
       return cached.promise
     for (const [oldKey, read] of this.reads) if (read.expiresAt <= time) this.reads.delete(oldKey)
     const read = {
       promise: Promise.resolve().then(fetch),
+      shareUntil: time + this.pendingMaxAge,
       expiresAt: Infinity,
     }
     this.reads.set(key, read)

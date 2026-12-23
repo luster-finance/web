@@ -139,3 +139,40 @@ test("leaving or turning the sound off during the switch leaves nothing running"
   expect(next.context as unknown).toBe(made[0])
   expect(made[0].state).toBe("running")
 })
+
+test("a context that a speaker has handed out is never replaced", async () => {
+  const { packSpeaker } = await visit()
+  const speaker = packSpeaker()
+  speaker.activate(true)
+  made[0].switched.resolve()
+  await settle()
+  const { context } = speaker
+  expect(context as unknown).toBe(made[0])
+  // Past the time a switch may take.
+  jest.advanceTimersByTime(60_000)
+
+  speaker.rest()
+  await settle()
+  expect(made[0].state).toBe("suspended")
+  speaker.activate(true)
+  await settle()
+  expect(speaker.context).toBe(context)
+  expect(made[0].state).toBe("running")
+
+  // Chrome suspends a context that lost its last device.
+  Object.assign(made[0], { state: "suspended" })
+  made[0].onstatechange?.()
+  expect(speaker.context).toBe(context)
+  speaker.activate(true)
+  await settle()
+  expect(speaker.context).toBe(context)
+  expect(made[0].state).toBe("running")
+
+  const next = packSpeaker()
+  next.activate(true)
+  speaker.rest()
+  await settle()
+  expect(next.context).toBe(context)
+  expect(made[0].state).toBe("running")
+  expect(made).toHaveLength(1)
+})

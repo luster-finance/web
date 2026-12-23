@@ -34,6 +34,7 @@
     "PAID_PROGRAM_ID": "8CtYxApngpo6GBYEQKibzMZg98wnUBNkS4sMqU5TGvh2",
     "QUOTE_RECIPIENT": "Ac5fjYnZdNAAbj8fKDqbLUZG8yHf35BQaymEu48uJFCY",
     "V3_PROGRAM_ID": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+    "QUOTE_BUYERS": "45wTkp3xKEC5zmCqLVhhnv8LmhLgisTEQnQGhEzJxufE",
   },
   "r2_buckets": [{ "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" }],
   "d1_databases": [

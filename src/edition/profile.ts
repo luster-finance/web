@@ -2,6 +2,7 @@
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { copyButton } from "../copy-button.ts"
 import { prizeOf } from "../gacha/prizes.ts"
+import type { SavedPurchase } from "../gacha/purchase-record"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { onSession, signIn } from "../privy.ts"
@@ -19,22 +20,10 @@ import {
   solBalance,
   walletBalance,
 } from "./deposit"
-import { openResultSheet, pullRow, resultCard, thumb, type ResultView } from "./machine.ts"
+import { openResultSheet, pullRow, thumb } from "./machine.ts"
+import { purchaseResultCard } from "./purchase-result"
+import { savedPurchases } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
-
-type Pull = ResultView & { indexedSlot?: number | null; at?: number }
-
-// Draws are saved per wallet by the draw on Market (`luster-v3:<pool>:<wallet>`).
-function pullsOf(wallet: string): Pull[] {
-  try {
-    const key = Object.keys(localStorage).find(
-      (k) => k.startsWith("luster-v3:") && k.endsWith(wallet),
-    )
-    return (key && JSON.parse(localStorage.getItem(key) ?? "null")?.draws) || []
-  } catch {
-    return []
-  }
-}
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
 const empty = (title: string, action: Node) =>
@@ -167,10 +156,9 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
-  function openPull(pull: Pull, opener: HTMLButtonElement) {
-    if (!pull.receipt || !pull.asset || !pull.randomness || (pull.owner && pull.owner !== address))
-      return openDetail(pull.serial, opener)
-    const card = resultCard(pull, { slot: pull.indexedSlot ?? undefined }, null)
+  function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
+    // Only the visit that bought the coin could still ask the providers about its block value.
+    const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
   }
 
@@ -179,7 +167,7 @@ export default function profile(signal: AbortSignal) {
   }
 
   function showPulls(wallet: string) {
-    const pulls = pullsOf(wallet)
+    const pulls = savedPurchases(wallet)
     pullsBox!.replaceChildren(
       pulls.length
         ? h(
@@ -195,10 +183,7 @@ export default function profile(signal: AbortSignal) {
                   h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
                 ],
                 open: (opener) => openPull(pull, opener),
-                meta: [
-                  pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
-                  pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
-                ],
+                meta: [timeElement(Math.round(pull.at / 1000)), txLink(pull.signature, "Tx")],
               })
             }),
           )
@@ -312,10 +297,6 @@ export default function profile(signal: AbortSignal) {
       if (!signal.aborted && walletScope() === next) paintBalance(true)
     })
   })
-  if (import.meta.env.MODE === "pr-preview")
-    void import("../../scripts/pr-preview/purchase").then(({ mountPulls }) => {
-      if (!signal.aborted) mountPulls(pullsBox, signal)
-    })
   signal.addEventListener(
     "abort",
     () => {

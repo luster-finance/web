@@ -1,5 +1,9 @@
+import type { CSSProperties } from "react"
+
 import { CoinGrid } from "./coin-grid"
+import { drawPrice } from "./gacha/draw-price"
 import { poolOdds } from "./gacha/prizes"
+import { initialPurchase, purchaseView, solAmount } from "./gacha/purchase-view"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 import { assets, PACK_NAME } from "./inventory/v3"
@@ -8,16 +12,11 @@ import { assets, PACK_NAME } from "./inventory/v3"
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
-export function MarketPage({
-  display,
-  ticket,
-  first,
-}: {
-  display: Display
-  ticket: number | null
-  first?: number
-}) {
+const ready = purchaseView(initialPurchase)
+export function MarketPage({ display, first }: { display: Display; first?: number }) {
   const { copy, attrs, price } = labels(display)
+  const lamports = drawPrice()
+  const amount = lamports === null ? "—" : solAmount(lamports)
   return (
     <div className="market">
       <div className="market-grid">
@@ -39,18 +38,12 @@ export function MarketPage({
           <dl className="gacha-stats">
             <div>
               <dt>{copy("Per draw")}</dt>
-              <dd id="m-price" className="price-cut">
-                {ticket === null ? (
-                  copy("Free")
-                ) : (
-                  <>
-                    <span className="sr-only">
-                      {copy("Regular price")} {price(ticket)}, {copy("now")} {price(0)}
-                    </span>
-                    <s aria-hidden="true">{price(ticket)}</s>
-                    <b aria-hidden="true">{price(0)}</b>
-                  </>
-                )}
+              <dd
+                id="m-price"
+                className="sol-price"
+                style={{ "--characters": amount.length } as CSSProperties}
+              >
+                <b>{amount}</b> {lamports !== null && <small>SOL</small>}
               </dd>
             </div>
             <div>
@@ -68,11 +61,28 @@ export function MarketPage({
             </div>
           </dl>
           <div id="m-action" className="action">
+            <dl className="network-cost">
+              <dt>{copy("+ Network costs (non-refundable)")}</dt>
+              <dd>
+                <span className="sk" aria-hidden="true">
+                  ≈0.003 SOL
+                </span>
+              </dd>
+            </dl>
             {/* The settled button, which draws nothing until the page's module takes over. */}
-            <button type="button" className="btn btn-primary btn-draw" aria-disabled="true">
+            <button
+              type="button"
+              className="btn btn-primary btn-draw"
+              data-look="draw"
+              aria-disabled="true"
+              aria-describedby="purchase-description"
+            >
               {copy("Draw now")}
             </button>
-            <div className="status" />
+            <div className="status" id="purchase-description">
+              {copy(ready.description)}
+            </div>
+            <p className="sr-only" role="status" />
           </div>
           <details className="odds">
             <summary {...attrs({ "aria-label": "Drop rates" })}>
@@ -135,8 +145,15 @@ export function DrawBar({ display }: { display: Display }) {
   return (
     <div className="draw-bar" id="draw-bar" hidden>
       <img src="/gacha/pack.webp" width="40" height="54" alt="" />
-      <b>{PACK_NAME}</b>
-      <button type="button" className="btn btn-primary" disabled>
+      {/* The button fills the bar, so its longest label keeps one line. */}
+      <b className="sr-only">{PACK_NAME}</b>
+      <button
+        type="button"
+        className="btn btn-primary"
+        data-look="draw"
+        aria-disabled="true"
+        aria-describedby="purchase-description"
+      >
         {copy("Draw now")}
       </button>
     </div>

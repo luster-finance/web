@@ -1,68 +1,41 @@
-import {
-  aboutSol,
-  purchaseView,
-  solAmount,
-  type Look,
-  type PurchaseState,
-} from "../gacha/purchase-view"
+import { aboutSol, purchaseView, type Look, type PurchaseState } from "../gacha/purchase-view"
 import { display, setText, textNode } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { h } from "../ui"
 import { txLink } from "../v3/view"
 
 /**
- * Draws the purchase state into the panel's own button and status line, and into the fixed bar of a phone. Every
- * state has the same height, and the buttons stay the same elements, so nothing moves and focus is never lost.
+ * Draws the purchase state into the panel the server rendered (src/market-page.tsx) and into the fixed bar of a
+ * phone. Every state has the same height, and the elements stay the same, so nothing moves and focus is never lost.
  */
 export function purchasePanel({
   action,
   bar,
-  priceBox,
-  price,
   onDraw,
   onCheck,
   onStock,
 }: {
   action: HTMLElement
   bar: HTMLElement
-  priceBox: HTMLElement
-  /** Lamports. */
-  price: number
-  onDraw: () => void
+  onDraw: (event: MouseEvent) => void
   onCheck: () => void
   onStock: (soldOut: boolean) => void
 }) {
   const button = action.querySelector("button")!
   const description = action.querySelector<HTMLElement>(".status")!
-  const barButton = bar.querySelector("button")!
-  const controls = [button, barButton]
+  const cost = action.querySelector<HTMLElement>(".network-cost dd")!
   // Only the buyer's own purchase and the answer to a press are read out, never other people's draws.
-  const announcement = h("p", { className: "sr-only", role: "status" })
-  const cost = h("dd")
+  const announcement = action.querySelector<HTMLElement>("[role=status]")!
+  const controls = [button, bar.querySelector("button")!]
   let shown: PurchaseState | undefined
   let look: Look = "blocked"
   let pressed = false
 
-  const amount = solAmount(price)
-  priceBox.replaceChildren(h("b", {}, amount), " ", h("small", {}, "SOL"))
-  priceBox.classList.add("sol-price")
-  priceBox.style.setProperty("--characters", String(amount.length))
-  action.classList.add("purchase")
-  action.prepend(
-    h("dl", { className: "network-cost" }, h("dt", {}, "+ Network costs (non-refundable)"), cost),
-  )
-  action.append(announcement)
-  description.id = "purchase-description"
-  // The bar has no room for the name beside the longest label.
-  bar.querySelector("b")!.className = "sr-only"
-  bar.classList.add("purchase-bar")
   for (const control of controls) {
-    control.disabled = false
-    control.setAttribute("aria-describedby", description.id)
-    control.onclick = () => {
+    control.onclick = (event) => {
       if (look === "blocked" || look === "working") return
       pressed = true
-      if (look === "draw") onDraw()
+      if (look === "draw") onDraw(event)
       else onCheck()
     }
   }

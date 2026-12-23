@@ -142,11 +142,9 @@ export function openCoin(
                   : "—"
                 : h("span", { className: "sk", ariaHidden: true }, "00.json"),
             ),
-            tile("Selection", "ORAO VRF, replayable"),
+            tile("Selection", "Luster VRF, verifiable"),
           ),
-          import.meta.env.MODE === "pr-preview"
-            ? h("p", { className: "proof-limits" }, proofLimits)
-            : "",
+          h("p", { className: "proof-limits" }, proofLimits),
         )
       }
     }

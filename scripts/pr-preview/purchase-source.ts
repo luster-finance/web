@@ -1,21 +1,17 @@
-// The purchase screens with sample data. Vite includes this module only in the pull request preview: it never calls
-// an RPC or a wallet.
-import { openResultSheet, pullRow, thumb } from "../../src/edition/machine"
-import type { PackResult } from "../../src/edition/pack-reveal"
-import { purchasePanel } from "../../src/edition/purchase-panel"
-import { purchaseResultCard, type PurchaseResult } from "../../src/edition/purchase-result"
+// Stands in for src/edition/purchase-source.ts in the review builds (vite.config.ts): sample data and a simulated
+// wallet. It never calls an RPC or signs.
+import { openResultSheet } from "../../src/edition/machine"
+import { purchaseResultCard } from "../../src/edition/purchase-result"
+import type { PurchaseSource, PurchaseSourceOptions } from "../../src/edition/purchase-source"
 import { openSheet, type Sheet } from "../../src/edition/sheet"
 import { blockCheck, type BlockCheck } from "../../src/gacha/block-check"
-import { prizeOf } from "../../src/gacha/prizes"
-import { purchaseFlow, type PurchaseServices } from "../../src/gacha/purchase"
+import type { PurchaseServices } from "../../src/gacha/purchase"
+import type { SavedPurchase } from "../../src/gacha/purchase-record"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
-import { asset, coinDisplayName } from "../../src/inventory/v3"
 import { h } from "../../src/ui"
-import { tierLabel } from "../../src/v3/view"
 import {
   isScenario,
   sampleCost,
-  drawPrice,
   scenarios,
   type Check,
   type Ending,
@@ -28,13 +24,15 @@ const unavailable = () => Promise.reject(new Error("Sample read failure"))
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 const saved = "8xKqW2nVdR5tYbJ7mPcLs9fHgA4eUzQxN6oTi1Bk3fPz"
-const sample: PurchaseResult = {
+const sample: SavedPurchase = {
   serial: 1,
   poolBefore: 88,
   buyer: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
   ticket: "9pQmZ4vYcN8sKdE2wXbT6hRfL3gJuA7yPnMoV5iC4RtZ",
   blockValue: saved,
   slot: 531_963_436,
+  at: Date.now(),
+  signature: "3".repeat(88),
 }
 
 /** What two providers answer in each sample, compared by the same rule as a real purchase. */
@@ -52,15 +50,32 @@ function sampleCheck(check: Check): BlockCheck {
   }
 }
 
+/** The design review names its samples with one word. These are the ones that show a purchase. */
+const reviews: Record<string, { check?: Check; delivers?: number; press?: true }> = {
+  result: { check: "matched" },
+  opening: { delivers: 10 },
+  "opening-alt": { delivers: 62 },
+  "pack-grail": { delivers: 55 },
+  "pack-rare": { delivers: 15 },
+  "pack-scarce": { delivers: 10 },
+  "pack-common": { delivers: 35 },
+  "pack-measure": { delivers: 55 },
+  approval: { press: true },
+}
+
+type Options = ReturnType<typeof params> & { price: number }
+
 function params() {
   const query = new URLSearchParams(location.search)
+  const review = reviews[query.get("review") ?? ""] ?? {}
   return {
     scenario: query.get("purchase"),
-    check: query.get("check") as Check | null,
+    check: (query.get("check") as Check | null) ?? review.check ?? null,
     refused: query.get("refused") as Refusal | null,
     ending: (query.get("ending") ?? "delivered") as Ending,
-    price: Number(query.get("price")) || drawPrice,
     paid: Number(query.get("paid")) || undefined,
+    delivers: review.delivers,
+    press: review.press,
   }
 }
 
@@ -108,10 +123,9 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, price, paid = price }: ReturnType<typeof params>,
-  action: HTMLElement,
-  signal: AbortSignal,
-): PurchaseServices<PurchaseResult> {
+  { refused, ending, price, paid = price, delivers }: Options,
+  { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
+): PurchaseServices<SavedPurchase> {
   let approvedAt: number | undefined
   let signatures = 0
   let refusals = 0
@@ -154,6 +168,7 @@ function sampleServices(
     },
     async readPurchase() {
       if (approvedAt === undefined) {
+        if (delivers) return { delivered: { ...sample, serial: delivers, buyer } }
         if (start.checking) return never
         if (start.own!.unread) return unavailable()
         return { stage: start.own!.stage }
@@ -162,7 +177,7 @@ function sampleServices(
       if (elapsed < 2_000) return { stage: "sent" }
       if (ending === "unknown") return unavailable()
       if (elapsed < 5_000) return { stage: "drawing", paid }
-      if (ending === "delivered") return { delivered: sample }
+      if (ending === "delivered") return { delivered: { ...sample, buyer } }
       if (elapsed < 9_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) } }
     },
@@ -170,7 +185,7 @@ function sampleServices(
 }
 
 /** The state a scenario starts in, at the price and the paid amount of the URL. */
-function startOf(name: ScenarioName, { paid, price }: ReturnType<typeof params>) {
+function startOf(name: ScenarioName, { paid, price }: Options) {
   const { state }: { state: Partial<PurchaseState> } = scenarios[name]
   const amount = paid ?? price
   return {
@@ -181,118 +196,92 @@ function startOf(name: ScenarioName, { paid, price }: ReturnType<typeof params>)
   } satisfies Partial<PurchaseState>
 }
 
-export function mountPurchase({
-  action,
-  bar,
-  priceBox,
-  signal,
-  beginOpening,
-  dismissOpening,
-  onStock,
-}: {
-  action: HTMLElement
-  bar: HTMLElement
-  priceBox: HTMLElement
-  signal: AbortSignal
-  beginOpening: (id: string, result: Promise<PackResult>) => void
-  dismissOpening: () => void
-  onStock: (soldOut: boolean) => void
-}) {
-  const options = params()
-  let flow: ReturnType<typeof purchaseFlow<PurchaseResult>>
-  let running: AbortController | undefined
-  let chain: Chain
-  let check: BlockCheck = { kind: "checking" }
-  let card: ReturnType<typeof purchaseResultCard> | undefined
-  let sheet: Sheet | undefined
+let scenario: ScenarioName | undefined
+let chain: Chain
+let replace = () => {}
+let answer: BlockCheck | undefined
+let card: ReturnType<typeof purchaseResultCard> | undefined
+let sheet: Sheet | undefined
+// The tests walk through every state and answer, and move the sample chain, without loading the page again.
+document.addEventListener("purchase-preview", (event) => {
+  const { detail } = event as CustomEvent<{
+    scenario?: ScenarioName
+    check?: Check
+    move?: Partial<Chain>
+  }>
+  if (detail.move) Object.assign(chain, detail.move)
+  if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
+  if (!detail.scenario) return
+  scenario = detail.scenario
+  replace()
+})
 
-  const show = purchasePanel({
-    action,
-    bar,
-    priceBox,
-    price: options.price,
-    onDraw: () => void flow.draw(),
-    onCheck: () => void flow.check(),
-    onStock,
-  })
-  const again = () => {
-    dismissOpening()
+function showResult(check: Check, buyer: string, signal: AbortSignal) {
+  answer = sampleCheck(check)
+  card = purchaseResultCard({ ...sample, buyer }, answer, () => {
     sheet?.close()
-    void flow.draw()
-  }
-  const renderCard = () => (card = purchaseResultCard(sample, check, again))
-  const settle = (next: Check) => {
-    check = sampleCheck(next)
-    card?.showCheck(check)
-  }
-
-  function start(name: ScenarioName) {
-    running?.abort()
-    running = new AbortController()
-    const scope = AbortSignal.any([signal, running.signal])
-    const state = startOf(name, options)
-    chain = {
-      pool: state.pool ?? "open",
-      intake: state.intake ?? "open",
-      cost: state.cost === undefined ? sampleCost() : state.cost,
-    }
-    flow = purchaseFlow({
-      services: sampleServices(state, chain, options, action, scope),
-      price: options.price,
-      start: state,
-      onChange: show,
-      onDelivered(result) {
-        check = { kind: "checking" }
-        beginOpening(
-          result.ticket,
-          Promise.resolve({ tier: prizeOf(result.serial).tier, renderCard }),
-        )
-        void after(4_000).then(() => settle(options.check ?? "matched"))
-      },
-      signal: scope,
-    })
-  }
-
-  start(isScenario(options.scenario) ? options.scenario : "ready")
-  if (options.check && !options.scenario) {
-    check = sampleCheck(options.check)
-    sheet = openResultSheet(renderCard(), { fullHeight: true, opener: null })
-    signal.addEventListener("abort", () => sheet?.dispose(), { once: true })
-  }
-  // The tests walk through every state and answer, and move the sample chain, without loading the page again.
-  document.addEventListener(
-    "purchase-preview",
-    (event) => {
-      const { scenario, check, move } = (
-        event as CustomEvent<{ scenario?: ScenarioName; check?: Check; move?: Partial<Chain> }>
-      ).detail
-      if (scenario) start(scenario)
-      if (move) Object.assign(chain, move)
-      if (check) settle(check)
-    },
-    { signal },
-  )
+    document.querySelector<HTMLElement>("#m-action button")?.click()
+  })
+  sheet = openResultSheet(card, { fullHeight: true, opener: null })
+  signal.addEventListener("abort", () => sheet?.dispose(), { once: true })
 }
 
-/** One finished sample purchase in the list of pulls. A refunded purchase delivers nothing, so it adds no row. */
-export function mountPulls(root: HTMLElement, signal: AbortSignal) {
-  const { check } = params()
-  if (!check) return
-  const prize = prizeOf(sample.serial)
-  let sheet: Sheet | undefined
-  root.replaceChildren(
-    h(
-      "ul",
-      { className: "rows" },
-      pullRow({
-        title: coinDisplayName(asset(sample.serial)),
-        image: thumb(sample.serial),
-        summary: [tierLabel(prize.tier, prize.tierName)],
-        open(opener) {
-          sheet = openResultSheet(purchaseResultCard(sample, sampleCheck(check)), { opener })
-        },
-      }),
-    ),
+let opened = false
+export async function purchaseSource({
+  wallet,
+  price,
+  signal,
+}: PurchaseSourceOptions): Promise<PurchaseSource> {
+  const options = { ...params(), price }
+  const buyer = wallet ?? sample.buyer
+  const state = startOf(
+    scenario ?? (isScenario(options.scenario) ? options.scenario : "ready"),
+    options,
   )
-  signal.addEventListener("abort", () => sheet?.dispose(), { once: true })
+  chain = {
+    pool: state.pool ?? "open",
+    intake: state.intake ?? "open",
+    cost: state.cost === undefined ? sampleCost() : state.cost,
+  }
+  if (wallet && !opened) {
+    opened = true
+    if (options.check && !options.scenario) showResult(options.check, buyer, signal)
+    // After the page has started the purchase this source belongs to.
+    if (options.press)
+      setTimeout(() => document.querySelector<HTMLElement>("#m-action button")?.click())
+  }
+  const replaced = Promise.withResolvers<void>()
+  replace = replaced.resolve
+  return {
+    start: options.delivers
+      ? { ...state, own: { stage: "drawing", paid: price, signature: "2".repeat(88) } }
+      : state,
+    services: sampleServices(state, chain, options, {
+      action: document.getElementById("m-action")!,
+      buyer,
+      signal,
+    }),
+    async checkBlock() {
+      await after(4_000)
+      const check = sampleCheck(options.check ?? "matched")
+      return check.kind === "checking" ? null : check
+    },
+    replaced: replaced.promise,
+  }
+}
+
+/** One finished sample purchase. A refunded purchase delivers nothing, so it adds no row. */
+export function savedPurchases(wallet: string): SavedPurchase[] {
+  const { check } = params()
+  const history = new URLSearchParams(location.search).get("review") === "history"
+  if (!check && !history) return []
+  const answer = sampleCheck(check ?? "matched")
+  return [
+    {
+      ...sample,
+      buyer: wallet,
+      ...(history && { serial: 10 }),
+      ...(answer.kind !== "checking" && { check: answer }),
+    },
+  ]
 }

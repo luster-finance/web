@@ -36,10 +36,9 @@ async function visit(
   await chain.ready()
   const page = new AbortController()
   pages.push(page)
-  const buyer = chain.buyer.publicKey.toBase58()
+  const buyer = chain.buyer.toBase58()
   const record = purchaseRecord(storage, {
     program: gachaProgram.toBase58(),
-    pool: poolAddress.toBase58(),
     buyer,
   })
   const wallet = { asked: 0, answer: chain.sign as (bytes: Uint8Array) => Promise<Uint8Array> }
@@ -124,7 +123,7 @@ describe("one purchase", () => {
     expect(tab.delivered[0]).toMatchObject({
       serial: position,
       poolBefore: 100,
-      buyer: tab.chain.buyer.publicKey.toBase58(),
+      buyer: tab.chain.buyer.toBase58(),
       signature,
     })
     expect(tab.view().step).toBe("ready")
@@ -170,14 +169,14 @@ describe("one purchase", () => {
     tab.wallet.answer = async (bytes) => {
       const transaction = Transaction.from(bytes)
       transaction.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
-      transaction.sign(tab.chain.buyer)
+      transaction.sign(tab.chain.wallet)
       return Uint8Array.from(transaction.serialize())
     }
     await tab.press()
     expect(tab.chain.calls.sent).toBe(0)
     expect(tab.view().step).toBe("unreadable")
     expect(reported).toHaveBeenCalledTimes(1)
-    expect(String(reported.mock.calls[0])).not.toContain(tab.chain.buyer.publicKey.toBase58())
+    expect(String(reported.mock.calls[0])).not.toContain(tab.chain.buyer.toBase58())
   })
 })
 
@@ -221,7 +220,7 @@ describe("the quote", () => {
   test("is compared with the page on its own, before the SDK builds anything from it", async () => {
     const chain = await testChainReady()
     const requestId = "0123456789abcdef0123456789abcdef"
-    const buyer = chain.buyer.publicKey
+    const buyer = chain.buyer
     const issued = await chain.quote({ requestId, price: PRICE })
     const page = {
       buyer,
@@ -480,7 +479,7 @@ test("a ticket that differs from the signed purchase is not followed", async () 
 describe("the saved record", () => {
   test("cannot be mistaken for a free draw's, and survives next to one", async () => {
     const storage = memoryStorage()
-    const old = "luster-v3:pool:" + testChain().buyer.publicKey.toBase58()
+    const old = "luster-v3:pool:" + testChain().buyer.toBase58()
     storage.setItem(old, '{"draws":[1]}')
     const tab = await visit(testChain(), storage)
     await tab.press()

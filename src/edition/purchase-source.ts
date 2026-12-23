@@ -1,0 +1,106 @@
+// Where the page's purchase comes from. The review builds replace this module with sample data
+// (vite.config.ts), so nothing else on the page knows which one it is talking to.
+import { clusters } from "../catalog"
+import type { BlockAnswer } from "../gacha/block-check"
+import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
+import { readNetworkCost } from "../gacha/network-cost"
+import type { PurchaseServices } from "../gacha/purchase"
+import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
+import type { Pool, PurchaseState } from "../gacha/purchase-view"
+import { isWalletCancellation, signTransaction } from "../privy"
+
+export type PurchaseSource = {
+  /** What is already known before the first read. */
+  start: Partial<PurchaseState>
+  services: PurchaseServices<SavedPurchase>
+  /** Compares a delivered draw's block value and saves the answer. Null once the page has moved on. */
+  checkBlock(result: SavedPurchase): Promise<BlockAnswer | null>
+  /** The newest delivered purchase whose block value has no answer yet. */
+  unchecked?: SavedPurchase
+  /** The review builds switch between samples on one page. The live source is never replaced. */
+  replaced?: Promise<void>
+}
+export type PurchaseSourceOptions = {
+  /** The signed-in wallet's address, or null for a visitor. */
+  wallet: string | null
+  price: number
+  /** Whether the page still belongs to this wallet. */
+  active: () => boolean
+  /** What the index last said about the pool. */
+  indexedPool: () => Extract<Pool, "open" | "soldOut">
+  signal: AbortSignal
+}
+
+const { rpc, genesisHash, programId } = clusters.devnet
+const recordOf = (wallet: string) =>
+  purchaseRecord(localStorage, { program: programId, buyer: wallet })
+
+/** The buyer's delivered draws in this browser, newest first. */
+export const savedPurchases = (wallet: string) => recordOf(wallet).read().results
+
+/** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
+const lock = <T>(key: string, run: () => Promise<T>) =>
+  navigator.locks.request(key, { ifAvailable: true }, async (held) => (held ? run() : null))
+
+export async function purchaseSource({
+  wallet,
+  price,
+  active,
+  indexedPool,
+  signal,
+}: PurchaseSourceOptions): Promise<PurchaseSource> {
+  const shared = {
+    readIntake: () => readIntake(signal),
+    readCost: () => readNetworkCost(rpc, signal),
+  }
+  // A visitor cannot buy, so the page answers from the index and downloads no Solana library. The chain decides
+  // once a wallet is connected.
+  if (!wallet)
+    return {
+      start: { pool: indexedPool() },
+      services: {
+        ...shared,
+        readPool: async () => indexedPool(),
+        buy: async () => "unprepared",
+        readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
+      },
+      checkBlock: async () => null,
+    }
+
+  const [{ Connection }, chain, block] = await Promise.all([
+    import("@solana/web3.js"),
+    import("../gacha/purchase-chain"),
+    import("../gacha/block-value"),
+  ])
+  const record = recordOf(wallet)
+  const { open, results } = record.read()
+  return {
+    start: open
+      ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
+      : { pool: indexedPool() },
+    services: {
+      ...shared,
+      ...chain.purchaseChain({
+        connection: new Connection(rpc, {
+          commitment: "confirmed",
+          disableRetryOnRateLimit: true,
+        }),
+        genesisHash,
+        buyer: wallet,
+        price,
+        record,
+        active,
+        quote: (request) => requestDrawQuote({ ...request, signal }),
+        signTransaction,
+        isCancellation: isWalletCancellation,
+        lock,
+      }),
+    },
+    async checkBlock({ ticket, blockValue, slot }) {
+      const answer = await block.checkBlockValue({ saved: blockValue, slot }, { active })
+      if (answer) record.check(ticket, answer)
+      return answer
+    },
+    unchecked: results[0]?.check ? undefined : results[0],
+  }
+}

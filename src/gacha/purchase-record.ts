@@ -46,14 +46,14 @@ function isOpen(value: OpenPurchase | undefined) {
 }
 
 /**
- * One buyer's purchases from one pool. The key shares no prefix with the free draw's records, which an earlier
+ * One buyer's purchases from one program, which has one fixed pool. The key shares no prefix with the free draw's records, which an earlier
  * version of the site finds by theirs, so neither version reads the other's.
  */
 export function purchaseRecord(
   storage: Pick<Storage, "getItem" | "setItem">,
-  { program, pool, buyer }: { program: string; pool: string; buyer: string },
+  { program, buyer }: { program: string; buyer: string },
 ) {
-  const key = ["luster-draw", program, pool, buyer].join(":")
+  const key = ["luster-draw", program, buyer].join(":")
 
   function read(): PurchaseRecord {
     try {

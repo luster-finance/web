@@ -50,8 +50,9 @@ const bytes = (value: Uint8Array | number[]) => Array.from(value)
 export type RefusalCode = 6009 | 6012 | 7003 | 7005
 type Tx = { slot: number; err: unknown; transaction: Transaction; signature: string }
 
-export function testChain() {
-  const buyer = Keypair.generate()
+export function testChain(options: { buyer?: PublicKey } = {}) {
+  const wallet = Keypair.generate()
+  const buyer = options.buyer ?? wallet.publicKey
   const quoteSigner = Keypair.generate()
   const treasury = Keypair.generate().publicKey
   const vrfSeed = new Uint8Array(32).fill(7)
@@ -303,6 +304,16 @@ export function testChain() {
 
   return {
     buyer,
+    wallet,
+    /** The values behind a purchase, for a reader outside the tests. */
+    facts: {
+      deployment: deployment.toString("hex"),
+      publicKey: Buffer.from(publicKey).toString("hex"),
+      root: root.toString("hex"),
+      available: available.toString(),
+      treasury: treasury.toBase58(),
+      timeoutSlots: TIMEOUT,
+    },
     quoteSigner,
     calls,
     network,
@@ -315,7 +326,7 @@ export function testChain() {
       { left = 90, serverTime = 1_800_000_000 } = {},
     ): Promise<SignedQuote & { serverTime: number }> {
       const quote = await encodeEcvrfQuote(rpc as unknown as Connection, poolAddress, {
-        buyer: buyer.publicKey,
+        buyer: buyer,
         mint: nativeMint,
         amount: price,
         expiresAt: serverTime + left,
@@ -330,7 +341,7 @@ export function testChain() {
     },
     sign: async (message: Uint8Array) => {
       const transaction = Transaction.from(message)
-      transaction.partialSign(buyer)
+      transaction.partialSign(wallet)
       return Uint8Array.from(transaction.serialize({ requireAllSignatures: false }))
     },
     async set(change: { stock?: bigint; seeded?: number; configured?: boolean; busy?: boolean }) {
@@ -375,7 +386,7 @@ export function testChain() {
           treasury,
           address,
           ecvrfRecordAddress(address),
-          buyer.publicKey,
+          buyer,
           poolAddress,
           gachaProgram,
           gachaProgram,
@@ -425,12 +436,12 @@ export function testChain() {
       await store()
       return signature
     },
-    async claim(recipient = buyer.publicKey) {
+    async claim(recipient = buyer) {
       const { ticket, address } = purchase!
       const signature = await follow(
         "claimPayment",
         {},
-        [poolAddress, address, buyer.publicKey, recipient, gachaProgram],
+        [poolAddress, address, buyer, recipient, gachaProgram],
         1,
       )
       ticket.claimed = true

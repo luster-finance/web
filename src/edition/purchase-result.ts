@@ -1,20 +1,10 @@
 import type { BlockCheck } from "../gacha/block-check"
+import type { PurchaseResult } from "../gacha/purchase-record"
 import { proofLimits } from "../gacha/purchase-view"
 import { asset, coinDisplayName } from "../inventory/v3"
 import { h, number, short } from "../ui"
 import { addressLink } from "../v3/view"
 import { drawResultFrame, resultPrize } from "./machine"
-
-/** A finished purchase as the page saves it. It is only shown, never used to decide who owns a coin. */
-export type PurchaseResult = {
-  serial: number
-  poolBefore: number
-  buyer: string
-  ticket: string
-  /** The value of a recent block that the draw mixed in, and the slot the purchase landed in. */
-  blockValue: string
-  slot: number
-}
 
 const support = "support@luster.finance"
 

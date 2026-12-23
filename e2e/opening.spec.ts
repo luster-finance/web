@@ -618,6 +618,7 @@ test.describe("submitted pack opening", () => {
     for (const action of ["Open", "Skip"] as const)
       test(`${action} with ${reducedMotion} ${reducedMotion === "reduce" ? "fades the pack where it is" : "keeps its motion"}`, async ({
         page,
+        browserName,
       }) => {
         await page.emulateMedia({ reducedMotion })
         await visit(page, "pack-rare")
@@ -631,7 +632,12 @@ test.describe("submitted pack opening", () => {
               value *= Number(getComputedStyle(e).opacity)
             return value
           }
-          const seen = { lefts: {} as Record<string, number[]>, strengths: [] as number[] }
+          const seen = {
+            lefts: {} as Record<string, number[]>,
+            lights: {} as Record<string, number>,
+            coins: [] as { at: number; pack: number; coin: number }[],
+          }
+          const dialog = pack.closest("dialog")!
           Object.assign(window, { seen })
           const look = () => {
             if (!pack.isConnected) return
@@ -640,18 +646,42 @@ test.describe("submitted pack opening", () => {
               if (strength(element) > 0.01)
                 (seen.lefts[piece] ??= []).push(element.getBoundingClientRect().left)
             }
-            seen.strengths.push(strength(pack.querySelector(".body")!))
+            for (const light of [".orb", ".flash", ".pillar", ".amb", ".leak", ".halo", ".rays"])
+              seen.lights[light] = Math.max(
+                seen.lights[light] ?? 0,
+                strength(dialog.querySelector(light)!),
+              )
+            seen.coins.push({
+              at: performance.now(),
+              pack: strength(pack.querySelector(".body")!),
+              coin: strength(dialog.querySelector(".coin-pos")!),
+            })
             requestAnimationFrame(look)
           }
           look()
         })
-        await modal(page).getByRole("button", { name: action, exact: true }).click()
+        // What the press starts on the pack, read at once: a slow runner may paint no frame of a short fade.
+        const fades = await modal(page)
+          .getByRole("button", { name: action, exact: true })
+          .evaluate((button: HTMLElement) => {
+            const scene = document.querySelector("dialog.pack-opening .scene")!
+            button.click()
+            return scene.getAnimations().map(({ effect }) => {
+              const { duration } = effect!.getTiming()
+              const frames = (effect as KeyframeEffect).getKeyframes()
+              return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
+            })
+          })
         await expect(result(page)).toBeVisible()
-        const { lefts, strengths } = await page.evaluate(
+        const { lefts, lights, coins } = await page.evaluate(
           () =>
             (
               window as unknown as {
-                seen: { lefts: Record<string, number[]>; strengths: number[] }
+                seen: {
+                  lefts: Record<string, number[]>
+                  lights: Record<string, number>
+                  coins: { at: number; pack: number; coin: number }[]
+                }
               }
             ).seen,
         )
@@ -661,9 +691,41 @@ test.describe("submitted pack opening", () => {
           expect(travel(".body")).toBeLessThan(0.5)
           expect(travel(".rest")).toBeLessThan(0.5)
           expect(travel(".flap"), "the torn strip never shows").toBeNull()
-          expect(strengths.some((value) => value > 0.05 && value < 0.95)).toBe(true)
-        } else if (action === "Open") expect(travel(".flap")).toBeGreaterThan(100)
+          expect(fades).toEqual([{ duration: 180, opacity: [1, 0] }])
+          expect(Math.max(...Object.values(lights)), JSON.stringify(lights)).toBeLessThan(0.01)
+          // WebKit on a slow runner paints too few frames to time the rest.
+          if (browserName === "webkit") return
+          // The coin follows the pack: the frames between them show nothing for a moment at most.
+          const empty = coins.filter(({ pack, coin }) => pack < 0.05 && coin < 0.05)
+          const shown = coins.findIndex(({ coin }) => coin >= 0.05)
+          expect(shown).toBeGreaterThan(0)
+          const gap = empty.filter(({ at }) => at < coins[shown]!.at)
+          expect(gap.length ? gap.at(-1)!.at - gap[0]!.at : 0).toBeLessThan(200)
+        } else if (action === "Open") {
+          expect(travel(".flap")).toBeGreaterThan(100)
+          for (const light of [".orb", ".flash", ".pillar", ".rays"])
+            expect(lights[light], light).toBeGreaterThan(0.2)
+        }
       })
+
+  test("with reduced motion a late result is announced in words alone", async ({ page }) => {
+    const release = Promise.withResolvers<void>()
+    await page.route(rareArt, async (route) => {
+      await release.promise
+      await route.continue()
+    })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    try {
+      const id = await visit(page, "pack-rare")
+      await page.keyboard.press("Enter")
+      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
+      await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "0")
+      release.resolve()
+      await proof(page, id, "rare")
+    } finally {
+      release.resolve()
+    }
+  })
 
   test("with reduced motion the cut follows the finger, and leaves with it", async ({
     page,
@@ -705,7 +767,7 @@ test.describe("submitted pack opening", () => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const id = await visit(page, "pack-grail")
     await page.keyboard.press("Enter")
-    await expect(opening(page)).toHaveAttribute("data-phase", "core")
+    await expect(opening(page)).toHaveAttribute("data-phase", "skip")
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.waitForTimeout(250)
     await page.emulateMedia({ reducedMotion: "reduce" })

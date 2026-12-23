@@ -535,79 +535,70 @@ export function playOpening(
   async function commit(auto: boolean) {
     if (!canOpen) return
     if (!["enter", "idle", "drag", "returning"].includes(phase) || outcome === "stopped") return
+    // Without motion and light, opening is what Skip shows: the pack fades where it is, then the coin appears.
+    if (reduceMotion()) return advance()
     releasePointer()
     const stage = restart()
     setPhase("tear")
     const from = progress
-    // With reduced motion the pack fades where it is, cut as far as the finger went.
-    if (!reduceMotion())
-      await tween(
-        auto ? 700 : Math.max(90, (1 - from) * 240),
-        (t) => {
-          if (reduceMotion()) return
-          const p = auto ? autoTear(t) : outCubic(t)
-          flapAngle = 24 - 12 * progress
-          tear(from + (1 - from) * p)
-        },
-        stage,
-      )
+    await tween(
+      auto ? 700 : Math.max(90, (1 - from) * 240),
+      (t) => {
+        const p = auto ? autoTear(t) : outCubic(t)
+        flapAngle = 24 - 12 * progress
+        tear(from + (1 - from) * p)
+      },
+      stage,
+    )
     if (stage.aborted) return
 
     torn = true
     setPhase("open")
     if (outcome === "confirmed") vibration(14)
-    if (!reduceMotion()) {
-      void animate(
-        flash,
-        [{ opacity: 0 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }],
-        { duration: 120 },
-        stage,
-      )
-      void animate(
-        pillar,
-        sampled((t) => ({
-          opacity: t === 0 ? 0 : 1,
-          transform: `scaleY(${(1 - 2 ** (-10 * t)).toFixed(3)})`,
-        })),
-        { duration: 240 },
-        stage,
-      )
-      await tween(500, paintTear, stage)
-    }
+    void animate(
+      flash,
+      [{ opacity: 0 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }],
+      { duration: 120 },
+      stage,
+    )
+    void animate(
+      pillar,
+      sampled((t) => ({
+        opacity: t === 0 ? 0 : 1,
+        transform: `scaleY(${(1 - 2 ** (-10 * t)).toFixed(3)})`,
+      })),
+      { duration: 240 },
+      stage,
+    )
+    await tween(500, paintTear, stage)
     if (stage.aborted) return
 
     setPhase("core")
-    const reduced = reduceMotion()
     const y = orbCenter()
     void animate(
       drop,
-      reduced
-        ? opacity(1, 0)
-        : sampled((t) => ({
-            opacity: 1 - t ** 2,
-            transform: translate(0, t ** 3 * dialog.clientHeight * 0.42),
-          })),
-      { duration: reduced ? 300 : 620 },
+      sampled((t) => ({
+        opacity: 1 - t ** 2,
+        transform: translate(0, t ** 3 * dialog.clientHeight * 0.42),
+      })),
+      { duration: 620 },
       stage,
     )
     for (const node of [ambient, pillar])
       void animate(node, opacity(1, 0), { duration: 520 }, stage)
     const rise = animate(
       orb,
-      reduced
-        ? [{ opacity: 0 }, { opacity: 1 }]
-        : sampled((t) => ({
-            opacity: Math.min(1, t * 3),
-            transform: orbTransform(
-              scene.offsetTop + tearY + 6 + (y - scene.offsetTop - tearY - 6) * outCubic(t),
-              0.22 + 0.78 * outBack(t),
-            ),
-          })),
-      { duration: reduced ? 300 : 700 },
+      sampled((t) => ({
+        opacity: Math.min(1, t * 3),
+        transform: orbTransform(
+          scene.offsetTop + tearY + 6 + (y - scene.offsetTop - tearY - 6) * outCubic(t),
+          0.22 + 0.78 * outBack(t),
+        ),
+      })),
+      { duration: 700 },
       stage,
     )
-    if (reduced) orb.style.transform = orbTransform(y, 1)
-    await wait(reduced ? 0 : 280, stage)
+    await wait(280, stage)
     if (!ready) await rise
     await reveal(stage, rise)
   }
@@ -630,7 +621,7 @@ export function playOpening(
     if (tier) dialog.dataset.tier = tier
     const effect = tiers[tier ?? "common"]
     await Promise.all([
-      animate(tinted, opacity(0, 1), { duration: reduceMotion() ? 200 : 360 }, stage),
+      animate(tinted, opacity(0, 1), { duration: 360 }, stage),
       animate(white, opacity(1, 0.15), { duration: 360 }, stage),
       rise,
     ])
@@ -641,79 +632,72 @@ export function playOpening(
     if (!image) return handoff(prize, null, stage)
     setPhase("reveal")
     const source = placeCoin(image)
-    if (!reduceMotion()) {
-      audio.reveal(tier ?? "common")
-      if (effect.vibration.length) vibration(effect.vibration)
-    }
-    if (reduceMotion()) {
-      void animate(orb, opacity(1, 0), { duration: 250 }, stage)
-      await animate(coin, opacity(0, 1), { duration: 350 }, stage)
-    } else {
-      const dy = orbCenter() - coin.offsetTop
+    audio.reveal(tier ?? "common")
+    if (effect.vibration.length) vibration(effect.vibration)
+    const dy = orbCenter() - coin.offsetTop
+    void animate(
+      orb,
+      [
+        { opacity: 1, transform: orbTransform(orbCenter(), 1) },
+        {
+          opacity: 0,
+          transform: orbTransform(orbCenter(), 2.6),
+        },
+      ],
+      { duration: 320, easing: cubicOut },
+      stage,
+    )
+    const gold = effect.rays > 0
+    const center = dialog.clientWidth / 2
+    if (gold) burst.emit(center, orbCenter(), effect.particles, "gold")
+    else burst.emit(center, coin.offsetTop, effect.particles, "star", coin.offsetWidth)
+    void animate(halo, opacity(0, effect.halo), { duration: 420 }, stage)
+    void animate(rays, opacity(0, effect.rays), { duration: 420 }, stage)
+    if (tier === "grail") {
       void animate(
-        orb,
+        ring,
         [
-          { opacity: 1, transform: orbTransform(orbCenter(), 1) },
-          {
-            opacity: 0,
-            transform: orbTransform(orbCenter(), 2.6),
-          },
+          { opacity: 1, transform: "scale(.25)" },
+          { opacity: 0, transform: "scale(3.45)" },
         ],
-        { duration: 320, easing: cubicOut },
+        { duration: 750, easing: cubicOut },
         stage,
       )
-      const gold = effect.rays > 0
-      const center = dialog.clientWidth / 2
-      if (gold) burst.emit(center, orbCenter(), effect.particles, "gold")
-      else burst.emit(center, coin.offsetTop, effect.particles, "star", coin.offsetWidth)
-      void animate(halo, opacity(0, effect.halo), { duration: 420 }, stage)
-      void animate(rays, opacity(0, effect.rays), { duration: 420 }, stage)
-      if (tier === "grail") {
-        void animate(
-          ring,
-          [
-            { opacity: 1, transform: "scale(.25)" },
-            { opacity: 0, transform: "scale(3.45)" },
-          ],
-          { duration: 750, easing: cubicOut },
-          stage,
-        )
-        void animate(flash, opacity(0.28, 0), { duration: 160 }, stage)
-      }
-      void animate(
-        coin,
-        sampled((t) => ({
-          opacity: Math.min(1, (t * 760) / 180),
-          transform: `${translate(0, dy * (1 - outCubic(t)))} scale(${(0.26 + 0.74 * outBack(t)).toFixed(3)})`,
-        })),
-        { duration: 760 },
-        stage,
-      )
-      void animate(
-        glint,
-        sampled((t) => ({ opacity: 0.55 * Math.abs(Math.sin(3 * Math.PI * (1 - t) ** 4)) ** 6 })),
-        { duration: 1200 },
-        stage,
-      )
-      await animate(
-        spin,
-        sampled((t) => ({
-          transform: `perspective(700px) rotateY(${(540 * (1 - t) ** 4).toFixed(2)}deg)`,
-        })),
-        { duration: 1200 },
-        stage,
-      )
-      if (!stage.aborted && gold)
-        void animate(
-          sweep,
-          [
-            { transform: "translateX(-180%) skewX(-18deg)" },
-            { transform: "translateX(330%) skewX(-18deg)" },
-          ],
-          { duration: 560 },
-          stage,
-        )
+      void animate(flash, opacity(0.28, 0), { duration: 160 }, stage)
     }
+    void animate(
+      coin,
+      sampled((t) => ({
+        opacity: Math.min(1, (t * 760) / 180),
+        transform: `${translate(0, dy * (1 - outCubic(t)))} scale(${(0.26 + 0.74 * outBack(t)).toFixed(3)})`,
+      })),
+      { duration: 760 },
+      stage,
+    )
+    void animate(
+      glint,
+      sampled((t) => ({ opacity: 0.55 * Math.abs(Math.sin(3 * Math.PI * (1 - t) ** 4)) ** 6 })),
+      { duration: 1200 },
+      stage,
+    )
+    await animate(
+      spin,
+      sampled((t) => ({
+        transform: `perspective(700px) rotateY(${(540 * (1 - t) ** 4).toFixed(2)}deg)`,
+      })),
+      { duration: 1200 },
+      stage,
+    )
+    if (!stage.aborted && gold)
+      void animate(
+        sweep,
+        [
+          { transform: "translateX(-180%) skewX(-18deg)" },
+          { transform: "translateX(330%) skewX(-18deg)" },
+        ],
+        { duration: 560 },
+        stage,
+      )
     await wait(effect.hold, stage)
     if (!stage.aborted) await handoff(prize, source, stage)
   }
@@ -865,7 +849,9 @@ export function playOpening(
       for (const animation of orb.getAnimations()) animation.cancel()
       orb.style.transform = orbTransform(orbCenter(), 1)
       tinted.style.opacity = "0"
-      white.style.opacity = orb.style.opacity = "1"
+      white.style.opacity = "1"
+      // With reduced motion the words wait alone.
+      orb.style.opacity = reduceMotion() ? "0" : "1"
       setPhase("wait")
     })
     await prepared
@@ -1008,12 +994,13 @@ export function playOpening(
         sparks.clear()
         burst.clear()
         tilt.style.transform = ""
+        if (phase === "wait") orb.style.opacity = "0"
         if (phase === "enter") {
           restart()
           bg.style.opacity = drop.style.opacity = "1"
           setPhase("idle")
         } else if (phase === "handoff" && !dialog.open) sequence.abort()
-        else if (["tear", "open", "core", "reveal"].includes(phase)) void advance()
+        else if (["tear", "open", "core", "wait", "reveal"].includes(phase)) void advance()
       }
       if (["idle", "drag", "returning"].includes(phase)) paintTear()
     },

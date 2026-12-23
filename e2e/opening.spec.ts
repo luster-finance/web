@@ -781,14 +781,29 @@ test.describe("submitted pack opening", () => {
         },
       })
     })
+    // The opening ends only with the winning image or its deadline. Holding both keeps it on screen for the changes.
+    await pauseClockBeforeNavigation(page)
+    const requested = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route("**/inventory/images/nymph.webp", async (route) => {
+      requested.resolve()
+      await release.promise
+      await route.continue()
+    })
     await page.emulateMedia({ reducedMotion: "reduce" })
     const id = await visit(page, "pack-grail")
-    await page.keyboard.press("Enter")
-    await expect(opening(page)).toHaveAttribute("data-phase", "skip")
-    await page.emulateMedia({ reducedMotion: "no-preference" })
-    await page.waitForTimeout(250)
-    await page.emulateMedia({ reducedMotion: "reduce" })
-    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+    try {
+      await requested.promise
+      await page.keyboard.press("Enter")
+      await expect(opening(page)).toHaveAttribute("data-phase", "skip")
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+      await page.clock.runFor(250)
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await expect(opening(page)).toHaveAttribute("data-phase", "skip")
+      await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+    } finally {
+      release.resolve()
+    }
     await proof(page, id, "grail")
     await expect(page.locator("body")).not.toHaveAttribute("data-played-sound", "true")
     await expect(page.locator("body")).not.toHaveAttribute("data-vibrated", "true")

@@ -40,6 +40,79 @@ async function expectRightControls(page: Page, width: number, accountWidth: numb
   await page.locator(".account > button").click({ trial: true })
 }
 
+const box = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => {
+    const { left, right, top, bottom, width } = element.getBoundingClientRect()
+    return { left, right, top, bottom, width }
+  })
+
+/** The open panel continues the header: no gap, no header line above it, full width on a phone. */
+async function expectJoinedPanel(page: Page, width: number) {
+  const [header, bar, button, panel, globe] = await Promise.all(
+    [".site-header", ".bar", ".menu-trigger", "#site-menu-panel", ".menu-globe"].map((selector) =>
+      box(page, selector),
+    ),
+  )
+  expect(panel!.top).toBeCloseTo(header!.bottom - 1, 1)
+  const locator = page.locator("#site-menu-panel")
+  await expect(locator).toHaveCSS("border-top-width", "0px")
+  await expect(locator).toHaveCSS("border-bottom-width", "1px")
+  await expect(locator).toHaveCSS("border-radius", "0px")
+  await expect(locator).toHaveCSS("box-shadow", "none")
+  await expect(locator).toHaveCSS(
+    "background-color",
+    await page
+      .locator(".site-header")
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  )
+  if (width < 768) {
+    expect(panel).toMatchObject({ left: header!.left, right: header!.right })
+    await expect(locator).toHaveCSS("border-left-width", "0px")
+    await expect(locator).toHaveCSS("border-right-width", "0px")
+    expect(globe!.left).toBeCloseTo(bar!.left, 1)
+  } else {
+    expect(panel!.width).toBe(240)
+    expect(panel!.right).toBeCloseTo(button!.right, 1)
+    await expect(locator).toHaveCSS("border-left-width", "1px")
+    await expect(locator).toHaveCSS("border-right-width", "1px")
+    expect(globe!.left - panel!.left).toBeCloseTo(17, 1)
+  }
+  // Every point just inside the panel's top edge, across the header line, belongs to the panel.
+  for (const x of [panel!.left + 2, (panel!.left + panel!.right) / 2, panel!.right - 2])
+    expect(
+      await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest("#site-menu-panel"),
+        [x, header!.bottom - 0.5],
+      ),
+    ).toBe(true)
+}
+
+/** The three lines of the menu button as drawn: where each centre sits and how far it is turned. */
+const menuLines = (page: Page) =>
+  page.locator(".menu-trigger span").evaluateAll((lines) =>
+    lines.map((line) => {
+      const { transform, opacity, width, height } = getComputedStyle(line)
+      const matrix = new DOMMatrixReadOnly(transform === "none" ? undefined : transform)
+      return {
+        turn: Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI),
+        y: matrix.f,
+        opacity: Number(opacity),
+        size: [parseFloat(width), parseFloat(height)],
+      }
+    }),
+  )
+const size = [20, 1.75]
+const threeLines = [
+  { turn: 0, y: -6, opacity: 1, size },
+  { turn: 0, y: 0, opacity: 1, size },
+  { turn: 0, y: 6, opacity: 1, size },
+]
+const cross = [
+  { turn: 45, y: 0, opacity: 1, size },
+  { turn: 0, y: 0, opacity: 0, size },
+  { turn: -45, y: 0, opacity: 1, size },
+]
+
 async function expectHeader(page: Page, width: number, locale: string) {
   const menu = page.locator(".menu-trigger")
   const nav = page.locator("#main-navigation")
@@ -48,10 +121,7 @@ async function expectHeader(page: Page, width: number, locale: string) {
   await openLanguageMenu(page)
   const panel = page.locator("#site-menu-panel")
   await expect(panel).toHaveCSS("transform", "none")
-  const [anchor, popup] = await Promise.all([menu.boundingBox(), panel.boundingBox()])
-  expect(popup!.width).toBe(width < 640 ? 280 : 240)
-  expect(popup!.x + popup!.width).toBeCloseTo(anchor!.x + anchor!.width, 0)
-  expect(popup!.x).toBeGreaterThanOrEqual(0)
+  await expectJoinedPanel(page, width)
   const languages = [
     ["en", "English", "Language"],
     ["ja", "日本語", "言語"],
@@ -70,21 +140,26 @@ async function expectHeader(page: Page, width: number, locale: string) {
   const globe = group.getByRole("img", { name: groupName, exact: true })
   const icon = (await globe.boundingBox())!
   expect(icon).toMatchObject({ width: 20, height: 20 })
-  expect(icon.y - (await choices.first().boundingBox())!.y).toBeCloseTo(12, 1)
+  expect(icon.y - (await choices.first().boundingBox())!.y).toBeCloseTo(18, 1)
   const labels = await choices.evaluateAll((rows) =>
     rows.map((row) => {
       const label = document.createRange()
-      label.selectNodeContents(row)
+      label.selectNodeContents(row.lastChild!)
       return label.getBoundingClientRect().left
     }),
   )
   for (const [index, [tag]] of offered.entries()) {
     const row = choices.nth(index)
     await expect(row).toHaveAttribute("lang", tag)
-    expect((await row.boundingBox())!.height).toBe(44)
+    expect((await row.boundingBox())!.height).toBe(56)
     expect(labels[index]).toBeCloseTo(labels[0]!, 1)
+    if (index === 0) continue
+    // Later rows repeat the globe for the eye. Only the first one is announced.
+    const repeated = row.locator("svg")
+    await expect(repeated).toHaveAttribute("aria-hidden", "true")
+    expect(await repeated.boundingBox()).toMatchObject({ x: icon.x, width: 20, height: 20 })
   }
-  expect(labels[0]!).toBeGreaterThan(icon.x + icon.width)
+  expect(labels[0]! - icon.x - icon.width).toBeCloseTo(12, 1)
   await expect(panel.getByRole("separator")).toHaveCount(0)
   await expect(panel.locator("a")).toHaveCount(0)
   await expect(page.locator("footer a")).toHaveCount(0)
@@ -117,6 +192,133 @@ test("the logo stays left and the menu stays right at each header breakpoint", a
   await page.mouse.click(4, 24)
   await expect(menu).toHaveAttribute("aria-expanded", "false")
   await expect(menu).toBeFocused()
+})
+
+for (const width of [390, 767, 768, 1440])
+  test(`the open menu continues the header without moving the page at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto("/?lang=en")
+    await page.evaluate(() => document.fonts.ready)
+    const trigger = page.getByRole("button", { name: "Menu", exact: true })
+    const panel = page.locator("#site-menu-panel")
+    await expect(trigger).toBeEnabled()
+    await expect(page.locator(".account .sign-in")).toBeEnabled()
+    await expect(page.locator("#content .coin-filters")).toBeVisible()
+    const places = () =>
+      page.evaluate(() =>
+        [
+          ".site-header",
+          ".bar",
+          ".brand",
+          "#main-navigation",
+          ".account",
+          ".menu-trigger",
+          "#content",
+          "#content h1",
+        ].map((selector) => {
+          const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
+          return [selector, x, y, width, height]
+        }),
+      )
+    const closed = await places()
+    expect(await menuLines(page)).toEqual(threeLines)
+    await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+
+    await trigger.click()
+    await expect(panel).toHaveCSS("opacity", "1")
+    await expect(panel).toHaveCSS("transform", "none")
+    await expect.poll(() => menuLines(page)).toEqual(cross)
+    await expect(trigger).toHaveAccessibleName("Menu")
+    await expectJoinedPanel(page, width)
+    for (const row of await panel.getByRole("menuitem").all())
+      expect((await row.boundingBox())!.height).toBe(56)
+    expect(await places()).toEqual(closed)
+
+    await page.keyboard.press("Escape")
+    await expect(panel).toBeHidden()
+    await expect.poll(() => menuLines(page)).toEqual(threeLines)
+    expect(await places()).toEqual(closed)
+  })
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`the menu opens and closes in 200ms with motion set to ${reducedMotion}`, async ({
+    page,
+  }) => {
+    const reduced = reducedMotion === "reduce"
+    await page.emulateMedia({ reducedMotion })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/?lang=en")
+    const trigger = page.locator(".menu-trigger")
+    await expect(trigger).toBeEnabled()
+    // Read the motion the browser started, and where each part begins, in the frame that follows the press.
+    const press = () =>
+      page.evaluate(async () => {
+        const trigger = document.querySelector<HTMLElement>(".menu-trigger")!
+        const panel = document.querySelector<HTMLElement>("#site-menu-panel")!
+        trigger.click()
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const read = (element: Element) =>
+          element
+            .getAnimations()
+            .filter((motion) => motion instanceof CSSTransition)
+            .filter((motion) => motion.transitionProperty !== "display")
+            .map((motion) => {
+              const { duration, easing } = motion.effect!.getTiming()
+              const [from, to] = (motion.effect as KeyframeEffect).getKeyframes()
+              const property = motion.transitionProperty as "opacity" | "transform"
+              return [property, duration, easing, from![property], to![property]].join(" ")
+            })
+            .sort()
+        return {
+          panel: read(panel),
+          lines: [...trigger.querySelectorAll("span")].map(read),
+        }
+      })
+    const timing = "200 cubic-bezier(0.2, 0, 0, 1)"
+    const opened = await press()
+    expect(opened.panel).toEqual([
+      `opacity ${timing} 0 1`,
+      ...(reduced ? [] : [`transform ${timing} translateY(-4px) none`]),
+    ])
+    expect(opened.lines).toEqual([
+      reduced ? [] : [`transform ${timing} translateY(-6px) rotate(45deg)`],
+      [`opacity ${timing} 1 0`],
+      reduced ? [] : [`transform ${timing} translateY(6px) rotate(-45deg)`],
+    ])
+    await expect(page.locator("#site-menu-panel")).toHaveCSS("opacity", "1")
+    await expect.poll(() => menuLines(page)).toEqual(cross)
+
+    const closed = await press()
+    expect(closed.panel).toEqual([
+      `opacity ${timing} 1 0`,
+      ...(reduced ? [] : [`transform ${timing} none translateY(-4px)`]),
+    ])
+    expect(closed.lines[1]).toEqual([`opacity ${timing} 0 1`])
+    await expect(page.locator("#site-menu-panel")).toBeHidden()
+  })
+
+test("on a low screen the panel stops above the tab bar and scrolls to the focused row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 240 })
+  await page.goto("/?lang=en")
+  const panel = page.locator("#site-menu-panel")
+  await openLanguageMenu(page)
+  await expect(panel).toHaveCSS("transform", "none")
+  expect((await box(page, "#site-menu-panel")).bottom).toBeCloseTo(
+    (await box(page, "#main-navigation")).top,
+    0,
+  )
+  await expect(panel).toHaveCSS("overscroll-behavior-y", "contain")
+  const last = panel.getByRole("menuitem").last()
+  await page.keyboard.press("End")
+  await expect(last).toBeFocused()
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Home")
+  await expect(panel.getByRole("menuitem").first()).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
 for (const width of [360, 390])

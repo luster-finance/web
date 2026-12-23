@@ -1,0 +1,67 @@
+name: verify LUS-165, from a result to Add SOL
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    env:
+      RELEASE: 81c52739f4fd1b47d0a01f45e226d17e1a0a1320
+      FIXED: 4d1c75f9f853a354f8e00299077d1730db7fc5e3
+      PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { name: "result to Add SOL, WebKit", projects: "desktop-webkit mobile-webkit" }
+          - { name: "result to Add SOL, Chromium", projects: "desktop-chromium mobile-chromium" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start both products
+        run: |
+          git fetch -q origin "$RELEASE" "$FIXED"
+          serve() {
+            git worktree add -q "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null
+            # Both sides run the new tests: only the product differs.
+            cp "$GITHUB_WORKSPACE/verify/spec165.txt" e2e/sheet-focus.spec.ts
+            sed -i 's#from "@playwright/test"#from "./diag"#' e2e/sheet-focus.spec.ts
+            cp "$GITHUB_WORKSPACE/verify/diag165c.txt" e2e/diag.ts
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve release "$RELEASE" 5181
+          serve fixed "$FIXED" 5182
+      - name: The same tests on both products, in turn
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          nproc
+          run() {
+            cd "$RUNNER_TEMP/$1"
+            BASE_URL="http://127.0.0.1:$2" DESIGN_REVIEW_URL="http://127.0.0.1:$2" \
+              bunx playwright test sheet-focus.spec.ts --project="$project" --repeat-each=5 --reporter=list -g "from a result to Add SOL" | sed "s/^/none $1 | /" || true
+          }
+          for project in $PROJECTS; do
+            for _ in 1 2; do
+              run release 5181
+              run fixed 5182
+            done
+          done
+          cd "$RUNNER_TEMP/fixed"
+          for project in $PROJECTS; do
+            BASE_URL=http://127.0.0.1:5182 DESIGN_REVIEW_URL=http://127.0.0.1:5182 bunx playwright test sheet-focus.spec.ts --project="$project" --reporter=list -g "mobile Account|shade" | sed "s/^/whole fixed | /" || true
+          done

@@ -72,6 +72,14 @@ async function film(browser: Browser, engine: string, move: Move, rate: number, 
     ({ rate, span, dismissAt }) => {
       const record = { frames: [] as unknown[], dismissed: null as number | null, done: false }
       Object.assign(window, { record })
+      // Turns from black to white with the press, so both videos can be cut at the same moment.
+      const mark = document.createElement("div")
+      mark.style.cssText =
+        "position:fixed;inset:0 auto auto 0;width:8px;height:8px;margin:0;border:0;padding:0;background:#000"
+      document.body.append(mark)
+      // In the top layer, or a full-height result would cover it.
+      mark.popover = "manual"
+      mark.showPopover()
       document.addEventListener("transitionrun", () => {
         for (const motion of document.getAnimations())
           if (motion instanceof CSSTransition) motion.playbackRate = rate
@@ -80,6 +88,7 @@ async function film(browser: Browser, engine: string, move: Move, rate: number, 
         "click",
         () => {
           const start = performance.now()
+          mark.style.background = "#fff"
           const now = () => Math.round((performance.now() - start) * 10) / 10
           if (dismissAt)
             setTimeout(() => {
@@ -110,6 +119,8 @@ async function film(browser: Browser, engine: string, move: Move, rate: number, 
     },
     { rate, span, dismissAt: move === "dismissed" ? 120 / rate : 0 },
   )
+  // Long enough for the black mark to reach the video.
+  await page.waitForTimeout(400)
   const pressed = (Date.now() - began) / 1000
   await press(page, move)
   await page.waitForFunction(() => (window as unknown as { record: { done: boolean } }).record.done)

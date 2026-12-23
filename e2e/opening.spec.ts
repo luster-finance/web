@@ -267,6 +267,43 @@ test.describe("submitted pack opening", () => {
     await page.mouse.up()
   })
 
+  test("grabbing during return tears from the regrab position without a burst", async ({
+    page,
+  }) => {
+    const audio = await watchAudio(page)
+    await visit(page, "pack-common")
+    await recordingReady(page, audio)
+    const pack = opening(page)
+    const scene = (await pack.locator(".scene").boundingBox())!
+    const x = scene.x + 8
+    const y = scene.y + scene.height * 0.1
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + scene.width * 0.6, y, { steps: 12 })
+    await expect.poll(async () => (await audio.read()).sources.length).toBeGreaterThan(0)
+    await page.mouse.up()
+    await expect(pack).toHaveAttribute("data-phase", "returning")
+    // The return has passed the previous midpoint but the seal has not finished closing.
+    await page.waitForTimeout(75)
+    const before = (await audio.read()).sources.length
+    await page.mouse.move(x, y)
+    await expect(pack).toHaveAttribute("data-phase", "returning")
+    await page.mouse.down()
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }),
+    )
+    expect((await audio.read()).sources).toHaveLength(before)
+
+    await page.mouse.move(x + scene.width * 0.2, y, { steps: 8 })
+    await expect
+      .poll(async () => (await audio.read()).sources.length, { timeout: 1500 })
+      .toBeGreaterThan(before)
+    await page.mouse.up()
+  })
+
   for (const setting of ["off", "reduced motion"] as const) {
     test(`pack with ${setting} never starts audio or requests the recording`, async ({ page }) => {
       const audio = await watchAudio(page, setting === "off")

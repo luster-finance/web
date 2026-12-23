@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { tearEngine, type Voice } from "../src/edition/pack-opening/tear-sound/engine"
+import { restFade, tearEngine, type Voice } from "../src/edition/pack-opening/tear-sound/engine"
 import { grainCount } from "../src/edition/pack-opening/tear-sound/material"
 
 const sounds = (voices: Voice[]) => voices.filter(({ sample }) => sample !== "rest")
@@ -30,4 +30,15 @@ test("each pack schedules one closing rip, even after returning an unfinished te
     )
     expect(sounds(voices).filter(({ sample }) => sample === "rip")).toHaveLength(1)
   }
+})
+
+test("grains reach silence within 80 ms of the last movement", () => {
+  const engine = tearEngine(grainCount, 3)
+  const movedAt = 500
+  engine.move(0, 0)
+  const voices = engine.move(0.5, movedAt)
+  expect(sounds(voices).length).toBeGreaterThan(0)
+  const rest = voices.find(({ sample }) => sample === "rest")
+  expect(rest).toBeDefined()
+  expect(rest!.at + restFade - movedAt).toBeLessThanOrEqual(80)
 })

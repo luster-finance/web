@@ -416,7 +416,10 @@ export function playOpening(
         !["idle", "returning"].includes(phase)
       )
         return
-      if (phase === "returning") restart()
+      if (phase === "returning") {
+        restart()
+        audio.reseal(progress)
+      }
       activate()
       const { clientX: x, clientY: y, pointerId } = event
       pointer = {
@@ -505,6 +508,7 @@ export function playOpening(
   async function resetTear() {
     setPhase("returning")
     void audio.hush()
+    audio.reseal()
     const stage = restart()
     const from = progress
     await tween(
@@ -516,10 +520,7 @@ export function playOpening(
       },
       stage,
     )
-    if (!stage.aborted) {
-      audio.reseal()
-      setPhase("idle")
-    }
+    if (!stage.aborted) setPhase("idle")
   }
   async function enter() {
     const stage = sequence.signal
@@ -546,6 +547,7 @@ export function playOpening(
     if (!["enter", "idle", "drag", "returning"].includes(phase) || outcome === "stopped") return
     // Without motion and light, opening is what Skip shows: the pack fades where it is, then the coin appears.
     if (reduceMotion()) return advance()
+    if (phase === "returning") audio.reseal(progress)
     releasePointer()
     const stage = restart()
     setPhase("tear")

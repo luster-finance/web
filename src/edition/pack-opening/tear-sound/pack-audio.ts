@@ -106,8 +106,8 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
         player.play(engine.move(progress, time))
       } catch {}
     },
-    reseal() {
-      furthest = 0
+    reseal(progress = 0) {
+      furthest = progress
       lastTime = undefined
       needsAnchor = true
     },

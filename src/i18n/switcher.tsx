@@ -77,7 +77,8 @@ function Globe(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-/** Focuses a row without moving the page. Only the panel scrolls, when a low screen cuts it short. */
+/** Focuses a row without moving the page. Only the panel scrolls, when a low screen cuts it short.
+    A closed panel keeps its scroll position, so opening it goes through here too. */
 function focusRow(panel: HTMLElement, row: HTMLElement | null | undefined) {
   if (!row) return
   row.focus({ preventScroll: true })
@@ -118,7 +119,7 @@ export function SiteMenu({
     document.dispatchEvent(new Event("luster-header-menu"))
   }, [open])
   useLayoutEffect(() => {
-    if (open) firstChoice.current?.focus({ preventScroll: true })
+    if (open && menu.current) focusRow(menu.current, firstChoice.current)
   }, [open])
   useEffect(() => {
     if (!open) return
@@ -208,7 +209,7 @@ export function SiteMenu({
           onKeyDown={(event) => {
             if (event.key !== "ArrowDown") return
             event.preventDefault()
-            if (open) firstChoice.current?.focus({ preventScroll: true })
+            if (open && menu.current) focusRow(menu.current, firstChoice.current)
             else openMenu()
           }}
         >

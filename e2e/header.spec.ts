@@ -316,8 +316,25 @@ test("on a low screen the panel stops above the tab bar and scrolls to the focus
   await page.keyboard.press("End")
   await expect(last).toBeFocused()
   await expect(last).toBeInViewport({ ratio: 1 })
+  const first = panel.getByRole("menuitem").first()
   await page.keyboard.press("Home")
-  await expect(panel.getByRole("menuitem").first()).toBeInViewport({ ratio: 1 })
+  await expect(first).toBeInViewport({ ratio: 1 })
+
+  // The panel keeps its scroll position while closed. Opening it again still shows the focused row.
+  await page.keyboard.press("End")
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await page.keyboard.press("Enter")
+  await expect(first).toBeFocused()
+  await expect(first).toBeInViewport({ ratio: 1 })
+
+  // So does ArrowDown on the button while the panel is open.
+  await page.keyboard.press("End")
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await page.locator(".menu-trigger").press("ArrowDown")
+  await expect(first).toBeFocused()
+  await expect(first).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 

@@ -20,7 +20,9 @@ import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { invalidateBalance, openDeposit, readBalance } from "./deposit"
+import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
+import { packSpeaker } from "./pack-opening/audio-context"
 import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
@@ -70,6 +72,17 @@ export default function market(signal: AbortSignal) {
     fresh = slot("m-fresh")
   // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
   let drawWhenReady = cameToDraw()
+  let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
+  const restDrawAudio = () => drawAudio.rest()
+  signal.addEventListener("abort", restDrawAudio, { once: true })
+  window.addEventListener("pagehide", restDrawAudio, { signal })
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
+    "change",
+    (event) => {
+      if (event.matches) restDrawAudio()
+    },
+    { signal },
+  )
   document.addEventListener("luster-display", paint, { signal })
 
   let snapshot: Inventory | null = null,
@@ -230,11 +243,18 @@ export default function market(signal: AbortSignal) {
   function draw(event?: MouseEvent) {
     const { ready, authenticated } = session()
     if (!ready) return
+    if (event?.isTrusted) drawAudio.activate()
     if (!authenticated) {
+      const speaker = drawAudio
       void signIn(() => {
         drawWhenReady = true
         continueDraw()
-      })
+      }).then(
+        (signedIn) => {
+          if (!signedIn) speaker.rest()
+        },
+        () => speaker.rest(),
+      )
       return
     }
     // The wallet's own flow is still loading.
@@ -249,7 +269,7 @@ export default function market(signal: AbortSignal) {
   function addSol() {
     const { event, button } = pressed
     const trigger = button instanceof HTMLElement ? button : machine.querySelector("button")!
-    openDeposit(event, { trigger, open: draw })
+    openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() })
   }
   function continueDraw() {
     if (!drawWhenReady || signal.aborted || !session().ready) return
@@ -259,6 +279,13 @@ export default function market(signal: AbortSignal) {
   }
 
   function onState(next: PurchaseState) {
+    if (state?.own && (!next.own || next.own.unread)) {
+      const speaker = drawAudio
+      // Delivery takes the speaker synchronously just after the purchase is cleared.
+      queueMicrotask(() => {
+        if (drawAudio === speaker) speaker.rest()
+      })
+    }
     state = next
     show(next)
     const signature = next.own?.signature
@@ -271,9 +298,11 @@ export default function market(signal: AbortSignal) {
   function startFlow() {
     const scope = walletScope()
     if (scope === current || signal.aborted) return
+    if (current && current !== scope) restDrawAudio()
     current = scope
     void runFlow(scope).catch((error: unknown) => {
       if (signal.aborted || current !== scope) return
+      restDrawAudio()
       console.error(error)
       onState({ ...initialPurchase, pool: "unreadable" })
     })
@@ -333,8 +362,9 @@ export default function market(signal: AbortSignal) {
       if (purchased) receipt("confirm", "draw", purchased)
       let check: BlockCheck = { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
-      const again = () => {
+      const again = (event: MouseEvent) => {
         reveal?.close()
+        if (event.isTrusted) drawAudio.activate()
         draw()
       }
       beginOpening(
@@ -385,9 +415,12 @@ export default function market(signal: AbortSignal) {
       if (button?.getClientRects().length) button.focus({ preventScroll: true })
     }
     reveal?.close()
+    const speaker = drawAudio
+    drawAudio = packSpeaker()
     const opening = presentPackReveal(
       { id, result },
       {
+        speaker,
         isCurrent,
         onOpeningDone: (withoutResult) => {
           if (withoutResult)

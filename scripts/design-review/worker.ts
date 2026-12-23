@@ -23,7 +23,7 @@ export async function designRequest(
     ageMs: 0,
     backlog: 0,
     pending: 0,
-    pool: { availableSerials: available, pending: 0 },
+    pool: { seeded: 100, availableSerials: available, pending: 0 },
   }
   const item = {
     ...asset(sample.serial),

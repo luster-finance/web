@@ -827,7 +827,7 @@ const answerOwnership = (page: Page, available: number[] | null, ready = Promise
     await ready
     await route.fulfill(
       available
-        ? { json: { index: { indexedAt: 1, pool: { availableSerials: available } } } }
+        ? { json: { index: { indexedAt: 1, pool: { seeded: 100, availableSerials: available } } } }
         : { status: 503, json: { error: "Unavailable" } },
     )
   })

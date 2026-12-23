@@ -109,6 +109,8 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   const price = page.locator("#m-price")
   await expect(price).toHaveText(`${solAmount(drawPrice()!)} SOL`)
   await expect(page.locator(".network-cost dt")).toHaveText("+ Network costs (non-refundable)")
+  // The limits of a draw belong to its proof. Nothing here explains them before a purchase.
+  await expect(page.locator("main")).not.toContainText(/stop a draw|refund the price/)
   await expect(page.getByRole("switch")).toHaveCount(0)
   const body = page.locator("body")
   for (const gone of [
@@ -263,20 +265,40 @@ test("standalone coin reveals its photo without requesting an external helper", 
   }
 })
 
+test("a pool that is still being filled is not sold out", async ({ page }) => {
+  await page.route("**/api/v3/inventory?*", (route) =>
+    route.fulfill({
+      json: {
+        index: { indexedAt: 1, pool: { seeded: 0, pending: 0, availableSerials: [] } },
+        items: [],
+      },
+    }),
+  )
+  await page.goto("/?lang=en")
+  await expect(page.locator("#m-action > button")).toHaveText("Not open now")
+  await expect(page.locator("#m-left")).toHaveText("—")
+  await page.goto("/market?lang=en")
+  await expect(page.locator("#market-left")).toHaveText("—")
+  await expect(page.locator(".market-catalog .prize[data-state=unknown]")).toHaveCount(100)
+})
+
 test("internal coin navigation keeps the photo placeholder until the image decodes", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto("/market?lang=en")
-  const sameDocument = await markDocument(page)
-  const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
-  await expect(coin).toBeVisible()
+  // Market reads the coins on screen ahead, photos included, so the photo is held before the page opens.
   const photo = Promise.withResolvers<void>()
   await page.route("**/inventory/images/nymph.webp", async (route) => {
     await photo.promise
     await route.continue()
   })
   try {
+    await page.goto("/market?lang=en", { waitUntil: "domcontentloaded" })
+    const sameDocument = await markDocument(page)
+    const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
+    await expect(coin).toBeVisible()
+    // The page answers presses. Before that, the link loads a new document.
+    await expect(page.locator(".market-catalog .chip").first()).not.toHaveAttribute("aria-disabled")
     await coin.click()
     const frame = page.locator("#coin-page .coin-photo")
     await expect(frame).toHaveAttribute("data-photo", "pending", { timeout: 3_000 })
@@ -569,7 +591,7 @@ test("signed out, an inventory response during a press keeps Draw now opening Pr
             indexedAt: Date.now(),
             ageMs: 0,
             running: true,
-            pool: { pending: 0, availableSerials: [7, 29, 41] },
+            pool: { seeded: 100, pending: 0, availableSerials: [7, 29, 41] },
           },
         },
       })
@@ -863,7 +885,7 @@ test("the late pool odds leave the Market cards and Gacha summary in place", asy
           index: {
             indexedAt: Date.now(),
             ageMs: 0,
-            pool: { pending: 0, availableSerials: [7, 29, 41] },
+            pool: { seeded: 100, pending: 0, availableSerials: [7, 29, 41] },
           },
         },
       })
@@ -911,7 +933,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
               indexedAt: Date.now() - ageMs,
               ageMs,
               running,
-              pool: { pending: 0, availableSerials },
+              pool: { seeded: 100, pending: 0, availableSerials },
             },
           },
         }),
@@ -1366,7 +1388,13 @@ async function checkGachaLoading(
   await page.route("**/api/v3/inventory?**", async (route) => {
     await inventory.promise
     await route.fulfill({
-      json: { index: { indexedAt: Date.now(), ageMs: 0, pool: { availableSerials: [7, 29, 41] } } },
+      json: {
+        index: {
+          indexedAt: Date.now(),
+          ageMs: 0,
+          pool: { seeded: 100, availableSerials: [7, 29, 41] },
+        },
+      },
     })
   })
   await page.addInitScript(() => {

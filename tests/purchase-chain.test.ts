@@ -152,9 +152,9 @@ describe("one purchase", () => {
     const tab = await visit()
     tab.wallet.answer = () => Promise.reject(new Error("User rejected"))
     await tab.press()
-    expect(tab.view().description).toBe("Signature cancelled. Nothing was sent.")
+    expect(tab.view().notice).toBeNull()
     expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read()).toEqual({ results: [] })
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     tab.wallet.answer = tab.chain.sign
     await tab.press()
     expect(tab.wallet.asked).toBe(2)
@@ -295,9 +295,9 @@ describe("a purchase the program refuses", () => {
       await tab.press()
       expect(tab.view()).toMatchObject({
         step: "ready",
-        description: "You can draw now. No payment was made earlier.",
+        notice: { title: "You can draw now" },
       })
-      expect(tab.record.read()).toEqual({ results: [] })
+      expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     }
   })
 
@@ -317,7 +317,7 @@ describe("a purchase the program refuses", () => {
       }
       await tab.press()
       expect(tab.view().step).toBe(step)
-      expect(tab.view().description).toContain("a network fee may have been charged")
+      expect(tab.view().notice?.detail).toBe("A network fee may have been charged.")
     }
   })
 
@@ -329,8 +329,8 @@ describe("a purchase the program refuses", () => {
       return ""
     }
     await tab.press()
-    expect(tab.view().description).toBe("You can draw now. No payment was made earlier.")
-    expect(tab.record.read()).toEqual({ results: [] })
+    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     // It counts as a refusal, so the next one asks the buyer to check.
     tab.chain.rpc.sendRawTransaction = send
     tab.chain.network.send = 7005
@@ -371,8 +371,8 @@ describe("when nobody can tell whether it arrived", () => {
     expect(tab.record.read().open).toBeDefined()
     tab.chain.pass({ blocks: 1 })
     await tab.tick()
-    expect(tab.view().description).toBe("You can draw now. No payment was made earlier.")
-    expect(tab.record.read()).toEqual({ results: [] })
+    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     expect(tab.wallet.asked).toBe(1)
   })
 
@@ -384,7 +384,7 @@ describe("when nobody can tell whether it arrived", () => {
     await tab.tick()
     expect(tab.view()).toMatchObject({
       step: "resultUnknown",
-      description: "We can’t confirm the result yet. Checking again won’t charge you.",
+      notice: { title: "We can’t confirm the result yet" },
     })
     await tab.check()
     expect(tab.view().step).toBe("resultUnknown")
@@ -400,7 +400,7 @@ describe("a purchase that is not completed in time", () => {
     await tab.tick()
     expect(tab.view()).toMatchObject({
       step: "refunding",
-      description: "The draw didn’t finish in time. Returning 0.00012 SOL to you.",
+      spoken: "The draw didn’t finish in time. Returning 0.00012 SOL to you.",
     })
     await tab.chain.refund()
     await tab.tick()
@@ -409,11 +409,16 @@ describe("a purchase that is not completed in time", () => {
     await tab.tick()
     expect(tab.view()).toMatchObject({
       step: "ready",
-      signature,
-      description: "0.00012 SOL was returned to your wallet. Network costs aren’t refunded.",
+      notice: {
+        title: "0.00012 SOL returned",
+        signature,
+      },
     })
     expect(tab.delivered).toEqual([])
-    expect(tab.record.read()).toEqual({ results: [] })
+    expect(tab.record.read()).toEqual({
+      results: [],
+      refunds: [{ ticket: expect.any(String), paid: PRICE, at: expect.any(Number), signature }],
+    })
     expect(tab.wallet.asked).toBe(1)
   })
 })
@@ -424,10 +429,8 @@ describe("coming back", () => {
     await first.press()
     first.leave()
     const second = await visit(first.chain, first.storage)
-    expect(second.view()).toMatchObject({
-      step: "drawing",
-      signature: first.record.read().open!.signature,
-    })
+    expect(second.view().step).toBe("drawing")
+    expect(second.record.read().open).toEqual(first.record.read().open!)
     await second.chain.settle()
     await second.tick()
     expect(second.delivered).toHaveLength(1)
@@ -442,7 +445,7 @@ describe("coming back", () => {
     }
     await tab.press()
     expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read()).toEqual({ results: [] })
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
   })
 
   test("a second tab follows the purchase of the first instead of paying again", async () => {
@@ -515,6 +518,16 @@ test("the deployed index reads the program of the IDL into the database made for
 })
 
 describe("the saved record", () => {
+  test("keeps one refund per ticket, for the wallet that paid", () => {
+    const storage = memoryStorage()
+    const of = (buyer: string) => purchaseRecord(storage, { program: "program", buyer })
+    const refunded = { ticket: "ticket", paid: 5, at: 1, signature: "refund" }
+    of("buyer").close("ticket", { refunded })
+    of("buyer").close("ticket", { refunded: { ...refunded, at: 2 } })
+    expect(of("buyer").read()).toEqual({ results: [], refunds: [{ ...refunded, at: 2 }] })
+    expect(of("other").read().refunds).toEqual([])
+  })
+
   test("cannot be mistaken for a free draw's, and survives next to one", async () => {
     const storage = memoryStorage()
     const old = "luster-v3:pool:" + testChain().buyer.toBase58()
@@ -529,7 +542,7 @@ describe("the saved record", () => {
     const tab = await visit()
     for (const saved of ["{", "null", '{"open":{"ticket":"x"},"results":3}']) {
       tab.storage.setItem(tab.record.key, saved)
-      expect(tab.record.read()).toEqual({ results: [] })
+      expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     }
   })
 })

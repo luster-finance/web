@@ -32,7 +32,7 @@ export type PurchaseSourceOptions = {
   /** Whether the page still belongs to this wallet. */
   active: () => boolean
   /** What the index last said about the pool. */
-  indexedPool: () => Extract<Pool, "open" | "soldOut">
+  indexedPool: () => Exclude<Pool, "busy" | "unreadable">
   signal: AbortSignal
 }
 
@@ -40,8 +40,8 @@ const { rpc, genesisHash, programId } = clusters.devnet
 const recordOf = (wallet: string) =>
   purchaseRecord(localStorage, { program: programId, buyer: wallet })
 
-/** The buyer's delivered draws in this browser, newest first. */
-export const savedPurchases = (wallet: string) => recordOf(wallet).read().results
+/** The buyer's finished purchases in this browser, newest first. */
+export const savedPurchases = (wallet: string) => recordOf(wallet).read()
 
 /** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
 const lock = <T>(key: string, run: () => Promise<T>) =>

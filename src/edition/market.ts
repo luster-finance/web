@@ -14,6 +14,7 @@ import { displayYen as yen, setText } from "../i18n/browser"
 import { onSession, session, signIn } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
+import { availableIn, indexedPool } from "../v3/pool"
 import type { Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
@@ -79,10 +80,8 @@ export default function market(signal: AbortSignal) {
   const recentLoad = loads()
   // The last answer fills the page until the new one arrives.
   let known = latestPool() ?? null
-  const live = () => {
-    const pool = (snapshot ?? known)?.index.pool
-    return pool ? new Set(pool.availableSerials) : null
-  }
+  const index = () => (snapshot ?? known)?.index
+  const live = () => availableIn(index())
   const showCoin = (serial: number, opener?: HTMLButtonElement) => {
     const { signature } = opener?.closest("li")?.dataset ?? {}
     coinSheet = openCoin(
@@ -216,6 +215,7 @@ export default function market(signal: AbortSignal) {
     onDraw: draw,
     onCheck() {
       if (flow) return void flow.check()
+      if (state) onState({ ...state, checking: true })
       current = undefined
       startFlow()
     },
@@ -223,6 +223,7 @@ export default function market(signal: AbortSignal) {
       soldOut = next
       paint()
     },
+    signal,
   })
 
   /** One press: signs in, and comes back here, or starts the purchase. */
@@ -291,7 +292,7 @@ export default function market(signal: AbortSignal) {
       wallet,
       price: price ?? 0,
       active,
-      indexedPool: () => (live()?.size === 0 ? "soldOut" : "open"),
+      indexedPool: () => indexedPool(index()),
       signal: flowSignal,
     })
     if (!active()) return

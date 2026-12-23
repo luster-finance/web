@@ -123,7 +123,7 @@ describe("a press", () => {
       Object.assign(p.chain, change)
       await p.press()
       expect(p.view().step).toBe(step)
-      expect(p.view().description).not.toContain("charged")
+      if (step !== "unreadable") expect(p.view().notice).toBeNull()
       expect(p.calls.buy).toBe(0)
       page.abort()
     }
@@ -171,7 +171,7 @@ describe("a press", () => {
     await p.press()
     expect(p.view()).toMatchObject({
       step: "unreadable",
-      description: "We can’t tell if you can draw right now.",
+      notice: { title: "Can’t check now" },
     })
     await p.tick()
     await p.tick()
@@ -182,13 +182,14 @@ describe("a press", () => {
     expect(p.steps()).not.toContain("wallet")
   })
 
-  test("a cancelled signature says so and leaves the draw ready", async () => {
+  test("a cancelled signature leaves the draw ready, with nothing to tell", async () => {
     const p = setup()
     await p.press()
     await p.answer("cancelled")
     expect(p.view()).toMatchObject({
       step: "ready",
-      description: "Signature cancelled. Nothing was sent.",
+      notice: null,
+      spoken: "Signature cancelled. Nothing was sent.",
     })
   })
 })
@@ -221,7 +222,7 @@ describe("a refused purchase", () => {
     await p.answer("refused")
     p.chain.pool = "open"
     await p.tick()
-    expect(p.view().description).toBe("You can draw now. No payment was made earlier.")
+    expect(p.view().notice?.title).toBe("You can draw now")
     expect(p.calls.buy).toBe(1)
   })
 
@@ -246,7 +247,7 @@ describe("a refused purchase", () => {
     await p.answer(new Error("Connection lost"))
     p.reads({ refused: true })
     await p.tick()
-    expect(p.view().description).toBe("You can draw now. No payment was made earlier.")
+    expect(p.view().notice?.title).toBe("You can draw now")
     await p.press()
     await p.answer("refused")
     expect(p.view().step).toBe("unreadable")
@@ -260,7 +261,7 @@ describe("a refused purchase", () => {
     await p.press()
     p.reads({ notReceived: true })
     await p.answer("sent")
-    expect(p.view().description).toBe("You can draw now. No payment was made earlier.")
+    expect(p.view().notice?.title).toBe("You can draw now")
     await p.press()
     await p.answer("refused")
     expect(p.view().step).toBe("unreadable")
@@ -356,7 +357,7 @@ describe("after the purchase", () => {
     expect(p.view().step).toBe("confirming")
     p.reads({ stage: "drawing" })
     await p.tick()
-    expect(p.view()).toMatchObject({ step: "drawing", signature: "signature 1" })
+    expect(p.view()).toMatchObject({ step: "drawing", notice: null })
     p.reads({ delivered: "coin" })
     await p.tick()
     expect(p.delivered).toEqual(["coin"])
@@ -372,7 +373,7 @@ describe("after the purchase", () => {
     await p.tick()
     expect(p.view()).toMatchObject({
       step: "refunding",
-      description: "The draw didn’t finish in time. Returning 1.23456789 SOL to you.",
+      spoken: "The draw didn’t finish in time. Returning 1.23456789 SOL to you.",
     })
     p.reads({ refunded: { paid: 1_234_567_890, signature: "refund" } })
     p.chain.cost = 9_000_000
@@ -380,8 +381,10 @@ describe("after the purchase", () => {
     await p.tick()
     expect(p.view()).toMatchObject({
       step: "ready",
-      signature: "refund",
-      description: "1.23456789 SOL was returned to your wallet. Network costs aren’t refunded.",
+      notice: {
+        title: "1.23456789 SOL returned",
+        signature: "refund",
+      },
     })
     expect(p.state().cost).toBe(3_000_000)
     expect(p.delivered).toEqual([])
@@ -392,7 +395,10 @@ describe("after the purchase", () => {
     await p.press()
     p.reads(failure)
     await p.answer(new Error("Connection lost"))
-    expect(p.view()).toMatchObject({ step: "resultUnknown", signature: undefined })
+    expect(p.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { about: "unread", signature: undefined },
+    })
     await p.tick()
     expect(p.view().step).toBe("resultUnknown")
     const before = p.calls.purchase
@@ -410,15 +416,19 @@ describe("after the purchase", () => {
 
   test("a saved purchase resumes at its stage without the wallet", async () => {
     const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
-    expect(p.view()).toMatchObject({ step: "confirming", signature: "saved" })
+    expect(p.view()).toMatchObject({ step: "confirming", notice: null })
     await settle()
     p.reads({ stage: "drawing", paid: 1_234_567_890 })
     await p.tick()
-    expect(p.view()).toMatchObject({ step: "drawing", signature: "saved" })
+    expect(p.view()).toMatchObject({ step: "drawing", notice: null })
     // A later read without the amount keeps the one already known.
     p.reads({ stage: "refunding" })
     await p.tick()
-    expect(p.view().description).toContain("Returning 1.23456789 SOL")
+    expect(p.view().spoken).toContain("Returning 1.23456789 SOL")
+    p.reads(failure)
+    await p.tick()
+    await p.tick()
+    expect(p.view().notice).toMatchObject({ about: "unread", signature: "saved" })
     expect(p.calls.buy).toBe(0)
   })
 })

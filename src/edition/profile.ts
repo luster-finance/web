@@ -3,8 +3,9 @@
 import { copyButton } from "../copy-button.ts"
 import { prizeOf } from "../gacha/prizes.ts"
 import type { SavedPurchase } from "../gacha/purchase-record"
+import { sol } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { asset, coinDisplayName, imagePath } from "../inventory/v3.ts"
+import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
 import { onSession, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, inventory } from "../v3/api.ts"
@@ -169,13 +170,28 @@ export default function profile(signal: AbortSignal) {
   }
 
   function showPulls(wallet: string) {
-    const pulls = savedPurchases(wallet)
+    const { results, refunds } = savedPurchases(wallet)
+    const pulls = [...results, ...refunds].sort((a, b) => b.at - a.at)
     pullsBox!.replaceChildren(
       pulls.length
         ? h(
             "ul",
             { className: "rows" },
             pulls.map((pull) => {
+              const meta = [timeElement(Math.round(pull.at / 1000)), txLink(pull.signature, "Tx")]
+              if ("paid" in pull)
+                return pullRow({
+                  title: PACK_NAME,
+                  image: h("img", {
+                    className: "thumb",
+                    src: "/gacha/pack.webp",
+                    alt: "",
+                    width: 40,
+                    height: 40,
+                  }),
+                  summary: [h("small", { className: "refund" }, `Refunded ${sol(pull.paid)}`)],
+                  meta,
+                })
               const prize = prizeOf(pull.serial)
               return pullRow({
                 title: coinDisplayName(asset(pull.serial)),
@@ -185,7 +201,7 @@ export default function profile(signal: AbortSignal) {
                   h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
                 ],
                 open: (opener) => openPull(pull, opener),
-                meta: [timeElement(Math.round(pull.at / 1000)), txLink(pull.signature, "Tx")],
+                meta,
               })
             }),
           )

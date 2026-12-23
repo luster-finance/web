@@ -25,7 +25,8 @@ export interface IndexStatus {
   lastErrorAt: number | null
   running: boolean
   refreshing?: boolean
-  pool: { pending: number; availableSerials: number[] } | null
+  /** `seeded` counts the coins registered so far. The pool opens once all of them are. */
+  pool: { seeded: number; pending: number; availableSerials: number[] } | null
 }
 export interface Counts {
   size: number

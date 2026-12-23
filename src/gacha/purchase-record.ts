@@ -29,7 +29,29 @@ export type SavedPurchase = PurchaseResult & {
   check?: BlockAnswer
 }
 
-export type PurchaseRecord = { open?: OpenPurchase; results: SavedPurchase[] }
+/** A purchase the chain paid back. */
+export type RefundedPurchase = {
+  ticket: string
+  /** Lamports that came back: what the purchase paid. */
+  paid: number
+  at: number
+  /** The transaction that paid it back. */
+  signature: string
+}
+
+export type PurchaseRecord = {
+  open?: OpenPurchase
+  results: SavedPurchase[]
+  refunds: RefundedPurchase[]
+}
+type Ending = { delivered: SavedPurchase } | { refunded: RefundedPurchase }
+
+const list = <T>(value: T[] | undefined) => (Array.isArray(value) ? value : [])
+/** Newest first, and once per ticket, however often its end is read. */
+const adding = <T extends { ticket: string }>(entry: T, saved: T[]) => [
+  entry,
+  ...saved.filter(({ ticket }) => ticket !== entry.ticket),
+]
 
 const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 const isCount = (value: unknown) => Number.isSafeInteger(value) && Number(value) > 0
@@ -57,13 +79,14 @@ export function purchaseRecord(
 
   function read(): PurchaseRecord {
     try {
-      const saved: PurchaseRecord | null = JSON.parse(storage.getItem(key) ?? "null")
+      const saved: Partial<PurchaseRecord> | null = JSON.parse(storage.getItem(key) ?? "null")
       return {
         ...(isOpen(saved?.open) && { open: saved!.open }),
-        results: Array.isArray(saved?.results) ? saved.results : [],
+        results: list(saved?.results),
+        refunds: list(saved?.refunds),
       }
     } catch {
-      return { results: [] }
+      return { results: [], refunds: [] }
     }
   }
   /** Throws when the browser refuses to save. */
@@ -73,14 +96,13 @@ export function purchaseRecord(
     key,
     read,
     open: (open: OpenPurchase) => write({ ...read(), open }),
-    /** Ends the open purchase, and keeps what it delivered. */
-    close(ticket: string, result?: SavedPurchase) {
-      const { open, results } = read()
+    /** Ends the open purchase, and keeps what it delivered or got back. */
+    close(ticket: string, ending?: Ending) {
+      const { open, results, refunds } = read()
       write({
         ...(open && open.ticket !== ticket && { open }),
-        results: result
-          ? [result, ...results.filter((saved) => saved.ticket !== result.ticket)]
-          : results,
+        results: ending && "delivered" in ending ? adding(ending.delivered, results) : results,
+        refunds: ending && "refunded" in ending ? adding(ending.refunded, refunds) : refunds,
       })
     },
     check(ticket: string, check: BlockAnswer) {

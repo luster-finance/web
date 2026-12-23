@@ -5,10 +5,12 @@ import { balanceForDraw, networkCost } from "../../src/edition/draw-balance"
 import { openResultSheet } from "../../src/edition/machine"
 import { purchaseResultCard } from "../../src/edition/purchase-result"
 import type { PurchaseSource, PurchaseSourceOptions } from "../../src/edition/purchase-source"
+import { clearPurchaseToast } from "../../src/edition/purchase-toast"
 import { openSheet, type Sheet } from "../../src/edition/sheet"
 import type { BlockCheck } from "../../src/gacha/block-check"
+import { drawPrice } from "../../src/gacha/draw-price"
 import type { PurchaseServices } from "../../src/gacha/purchase"
-import type { SavedPurchase } from "../../src/gacha/purchase-record"
+import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-record"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
 import {
@@ -68,7 +70,8 @@ function params() {
     /** Seconds from the approval to the end, to do something else on the page in between. */
     wait: Number(query.get("wait")) || 5,
     delivers: review.delivers,
-    press: review.press,
+    /** Presses the button once the page is ready, to open what only a press shows. */
+    press: review.press ?? query.get("press") === "1",
   }
 }
 
@@ -214,6 +217,8 @@ document.addEventListener("purchase-preview", (event) => {
   if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
   if (!detail.scenario) return
   scenario = detail.scenario
+  // Another sample is another visit.
+  clearPurchaseToast()
   replace()
 })
 
@@ -276,18 +281,21 @@ export async function purchaseSource({
   }
 }
 
-/** One finished sample purchase. A refunded purchase delivers nothing, so it adds no row. */
-export function savedPurchases(wallet: string): SavedPurchase[] {
-  const { check } = params()
+/** One finished sample purchase, and one paid back with `ending=refunded`. */
+export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" | "refunds"> {
+  const { check, ending, paid = drawPrice()! } = params()
   const history = new URLSearchParams(location.search).get("review") === "history"
-  if (!check && !history) return []
+  const refunds =
+    ending === "refunded"
+      ? [{ ticket: "5".repeat(44), paid, at: Date.now() - 3_600_000, signature: "4".repeat(88) }]
+      : []
+  if (!check && !history) return { results: [], refunds }
   const answer = sampleCheck(check ?? "matched")
-  return [
-    {
-      ...sample,
-      buyer: wallet,
-      ...(history && { serial: 10 }),
-      ...(answer.kind !== "checking" && { check: answer }),
-    },
-  ]
+  const result = {
+    ...sample,
+    buyer: wallet,
+    ...(history && { serial: 10 }),
+    ...(answer.kind !== "checking" && { check: answer }),
+  }
+  return { results: [result], refunds }
 }

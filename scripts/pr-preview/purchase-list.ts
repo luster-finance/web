@@ -19,6 +19,16 @@ export const purchaseList =
       item(`${number} ${label}`, "/", { purchase: name }),
     ),
   )}
+<h2>トースト</h2><p>T1だけが自動で消えます。T3は、押した時だけ出ます。</p>${list([
+    item("T1 断られた後、もう引ける", "/", { purchase: "refused-ready" }),
+    item("T2 断られた後、まだ引けない(ほかの人が抽選中)", "/", { purchase: "refused-busy" }),
+    item("T2 断られた後、まだ引けない(売り切れ)", "/", { purchase: "refused-sold-out" }),
+    item("T2 断られた後、まだ引けない(準備中)", "/", { purchase: "refused-not-open" }),
+    item("T2 断られた後、受付可否を読めない", "/", { purchase: "refused-unreadable" }),
+    item("T3 押したが、受付可否を読めない", "/", { purchase: "unreadable", press: "1" }),
+    item("T4 購入後に結果を読めない", "/", { purchase: "result-unknown" }),
+    item("T5 返金済み", "/", { purchase: "refunded" }),
+  ])}
 <h2>押してから終わるまで</h2><p>「今すぐ引く」を押し、模擬の承認画面で選びます。</p>${list(
     Object.entries(endings).map(([ending, label]) =>
       item(label, "/", { purchase: "ready", ending }),
@@ -48,4 +58,7 @@ export const purchaseList =
       .filter(([check]) => check !== "checking")
       .map(([check, label]) => item(label, "/profile", { check })),
   )}
+<h2>マイページの抽選履歴の返金済みの行</h2>${list([
+    item("返金済みと、届いたコイン", "/profile", { check: "matched", ending: "refunded" }),
+  ])}
 <h2>コイン詳細のProofタブ</h2>${list([item("限界の説明の全文", "/", { purchase: "ready", coin: "10" })])}</html>`

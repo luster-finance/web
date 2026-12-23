@@ -6,6 +6,7 @@ import { message } from "../i18n/messages"
 import { whenIdle } from "../idle"
 import { h } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
+import { availableIn } from "../v3/pool"
 import type { Inventory } from "../v3/types"
 import { showFocused } from "./focus-room"
 import { marketCardDepartureResumedEvent } from "./market-departure-entry"
@@ -242,9 +243,9 @@ export default function marketGrid(signal: AbortSignal) {
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!
   const show = ({ index }: Inventory) => {
-    const available = index.indexedAt ? index.pool?.availableSerials : null
-    paint(available ? new Set(available) : null)
-    setText(left, available ? `${available.length} of 100 coins left` : "—")
+    const available = availableIn(index)
+    paint(available)
+    setText(left, available ? `${available.size} of 100 coins left` : "—")
   }
   const known = latestPool()
   if (known) show(known)

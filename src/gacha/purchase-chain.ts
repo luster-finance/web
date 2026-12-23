@@ -216,9 +216,9 @@ export function purchaseChain({
     return outcome ?? "unprepared"
   }
 
-  function end(ticket: string, result?: SavedPurchase) {
+  function end(ticket: string, ending?: Parameters<typeof record.close>[1]) {
     try {
-      record.close(ticket, result)
+      record.close(ticket, ending)
     } catch (error) {
       // The purchase is over either way. An old open record is read again on the next visit.
       reportError(error)
@@ -288,8 +288,9 @@ export function purchaseChain({
       if (!claim) return { stage: "refunding", paid, signature: open.signature }
       if (!claim.refunded || claim.recipient !== address)
         throw new Error("The refund went to another wallet")
-      end(open.ticket)
-      return { refunded: { paid: Number(claim.payment.amount), signature: claim.signature } }
+      const refunded = { paid: Number(claim.payment.amount), signature: claim.signature }
+      end(open.ticket, { refunded: { ...refunded, ticket: open.ticket, at: Date.now() } })
+      return { refunded }
     }
     let delivered: SavedPurchase
     try {
@@ -298,7 +299,7 @@ export function purchaseChain({
       reportError(error)
       throw error
     }
-    end(open.ticket, delivered)
+    end(open.ticket, { delivered })
     return { delivered }
   }
 

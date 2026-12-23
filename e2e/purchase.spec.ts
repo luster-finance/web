@@ -9,10 +9,10 @@ import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
-/** The buyer's transaction, which every state after the signature links to. */
-const transaction = (page: Page) =>
-  action(page).locator('.status a[href*="explorer.solana.com/tx/"]')
-const description = (page: Page) => action(page).locator(".status")
+/** What screen readers hear about the buyer's own purchase. */
+const spoken = (page: Page) => action(page).getByRole("status")
+const toast = (page: Page) => page.locator(".operation-toast")
+const transaction = (page: Page) => toast(page).getByRole("link", { name: "Transaction" })
 
 /** Presses at once. The page also reads on its own, and may already have the answer the press would bring. */
 const press = (page: Page) => button(page).dispatchEvent("click")
@@ -33,7 +33,6 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   )
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
-  await expect(transaction(page)).toHaveCount(1)
   expect(control.quoted).toEqual([BigInt(price)])
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
@@ -68,19 +67,42 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
   await expect(button(page)).toHaveText("Drawing your coin…")
   chain.pass({ slots: 96 })
   await expect(button(page)).toHaveText("Refunding…")
-  await expect(description(page)).toContainText(`Returning ${sol(price)} to you.`)
-  const purchase = await transaction(page).getAttribute("href")
+  await expect(spoken(page)).toContainText(`Returning ${sol(price)} to you.`)
   await chain.refund()
   await page.waitForTimeout(3_000)
   await expect(button(page)).toHaveText("Refunding…")
-  await chain.claim()
-  await expect(description(page)).toContainText(`${sol(price)} was returned to your wallet.`)
+  await expect(toast(page)).toHaveCount(0)
+  const refund = await chain.claim()
+  await expect(toast(page)).toContainText(`${sol(price)} returned`)
   // Now it is the transaction that paid the price back.
-  await expect(transaction(page)).toHaveCount(1)
-  await expect(transaction(page)).not.toHaveAttribute("href", purchase!)
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(`/tx/${refund}`))
   await expect(button(page)).toHaveText("Draw now")
   await expect(page.locator("dialog[open], .result-card")).toHaveCount(0)
   expect(signed).toHaveLength(1)
+
+  // It belongs to this wallet, so it leaves with it.
+  await page.locator(".account-trigger").click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(toast(page)).toHaveCount(0)
+
+  // The notice is gone after a reload. Profile still has the refund, and shows no coin or proof for it.
+  await page.reload()
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.locator("input[value=pulls]").check({ force: true })
+  const row = page.locator("#p-pulls .rows li")
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText("Luster Coin Pack")
+  await expect(row.getByText(`Refunded ${sol(price)}`, { exact: true })).toBeVisible()
+  await expect(row.getByRole("link")).toHaveAttribute("href", new RegExp(`/tx/${refund}`))
+  await expect(row.getByRole("button")).toHaveCount(0)
+  // Another wallet in the same browser has no such row.
+  const other = await page.context().newPage()
+  await serve(other)
+  await other.goto("/profile?lang=en&signer=injected")
+  await other.locator(".account button").click()
+  await other.locator("input[value=pulls]").check({ force: true })
+  await expect(other.locator("#p-pulls")).toContainText("No pulls from this browser yet")
 })
 
 test("nothing opens the wallet while the buyer cannot draw", async ({ page }) => {
@@ -113,12 +135,15 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await connect(page)
   control.decline = true
   await button(page).click()
-  await expect(description(page)).toHaveText("Signature cancelled. Nothing was sent.")
+  await expect(spoken(page)).toHaveText("Draw now Signature cancelled. Nothing was sent.")
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
   control.decline = false
   chain.network.send = 7005
   await button(page).click()
-  await expect(description(page)).toHaveText("You can draw now. No payment was made earlier.")
+  await expect(toast(page)).toContainText("You can draw now")
+  await expect(toast(page)).toHaveCount(1)
   await page.waitForTimeout(1_000)
   expect(signed).toHaveLength(1)
 })
@@ -131,7 +156,6 @@ test("another wallet never sees or continues this wallet's purchase", async ({ p
   await page.locator(".account-trigger").click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await expect(button(page)).toHaveText("Draw now")
-  await expect(description(page)).not.toContainText("Purchase confirmed")
   await page.locator(".account button").click()
   await expect(button(page)).toHaveText("Drawing your coin…")
   expect(signed).toHaveLength(1)
@@ -163,7 +187,8 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
   await button(page).click()
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(button(page)).toHaveText("Someone is drawing")
-  await expect(description(page)).toHaveText("You can draw here when it finishes.")
+  await expect(spoken(page)).toContainText("You can draw here when it finishes.")
+  await expect(toast(page)).toHaveCount(0)
   expect(signed).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
 })
@@ -201,16 +226,27 @@ test("an unreadable result keeps its transaction and asks for no second signatur
     return sendRawTransaction(raw)
   }
   await button(page).click()
-  await expect(button(page)).toHaveText("Checking purchase…")
-  await expect(transaction(page)).toHaveCount(1)
+  await expect(button(page)).toHaveText("Check again")
+  await expect(toast(page)).toContainText("Checking again won’t charge you.")
   const purchase = await transaction(page).getAttribute("href")
-  await expect(button(page)).toHaveText("Check again")
-  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  // The sample chain can answer between two looks from outside the page.
+  const checking = button(page).evaluate(
+    (element) =>
+      new Promise((resolve) =>
+        new MutationObserver(() => {
+          if (element.textContent === "Checking…") resolve(true)
+        }).observe(element, { childList: true }),
+      ),
+  )
   await button(page).click()
-  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  expect(await checking).toBe(true)
   await expect(button(page)).toHaveText("Check again")
+  // Told once, however often it is checked, and taken back once the purchase can be read.
+  await expect(toast(page)).toHaveCount(1)
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
   control.unreadable = false
   await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
+  await expect(toast(page)).toHaveCount(0)
   expect(signed).toHaveLength(1)
 })
 

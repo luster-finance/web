@@ -134,7 +134,7 @@ export function resultPrize(serial: number, poolBefore?: number | null) {
   ]
 }
 
-/** One finished draw in a list. Its name opens the result. */
+/** One finished draw in a list. Its name opens the result, if it has one. */
 export function pullRow({
   title,
   image,
@@ -145,7 +145,7 @@ export function pullRow({
   title: string
   image: HTMLElement
   summary: (Node | string)[]
-  open: (opener: HTMLButtonElement) => void
+  open?: (opener: HTMLButtonElement) => void
   meta?: (Node | string)[]
 }) {
   return h(
@@ -155,17 +155,19 @@ export function pullRow({
     h(
       "span",
       { className: "grow" },
-      h(
-        "button",
-        {
-          type: "button",
-          className: "link-button",
-          onclick(this: HTMLButtonElement) {
-            open(this)
-          },
-        },
-        title,
-      ),
+      open
+        ? h(
+            "button",
+            {
+              type: "button",
+              className: "link-button",
+              onclick(this: HTMLButtonElement) {
+                open(this)
+              },
+            },
+            title,
+          )
+        : h("span", {}, title),
       h("br"),
       summary,
     ),

@@ -214,7 +214,14 @@ export function purchaseFlow<Result>({
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
     if ("notReceived" in read) return answer(await readConditions(), { after: { kind: "refused" } })
     refusals = 0
-    const after = "refunded" in read ? { kind: "refunded" as const, ...read.refunded } : null
+    const after =
+      "refunded" in read
+        ? {
+            kind: "refunded" as const,
+            paid: read.refunded.paid,
+            signature: read.refunded.signature ?? own.signature,
+          }
+        : null
     set({ own: null, checking: false, after })
     if ("delivered" in read) onDelivered(read.delivered)
   }

@@ -2,11 +2,11 @@ import { aboutSol, purchaseView, type Look, type PurchaseState } from "../gacha/
 import { display, setText, textNode } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { h } from "../ui"
-import { txLink } from "../v3/view"
+import { leavePurchaseToast, tellPurchase } from "./purchase-toast"
 
 /**
- * Draws the purchase state into the panel the server rendered (src/market-page.tsx) and into the fixed bar of a
- * phone. Every state has the same height, and the elements stay the same, so nothing moves and focus is never lost.
+ * Draws the purchase state into the button the server rendered (src/market-page.tsx) and into the fixed bar of a
+ * phone. The elements stay the same, so nothing moves and focus is never lost. Failures and refunds go to a toast.
  */
 export function purchasePanel({
   action,
@@ -14,15 +14,16 @@ export function purchasePanel({
   onDraw,
   onCheck,
   onStock,
+  signal,
 }: {
   action: HTMLElement
   bar: HTMLElement
   onDraw: (event: MouseEvent) => void
   onCheck: () => void
   onStock: (soldOut: boolean) => void
+  signal: AbortSignal
 }) {
   const button = action.querySelector("button")!
-  const description = action.querySelector<HTMLElement>(".status")!
   const cost = action.querySelector<HTMLElement>(".network-cost dd")!
   // Only the buyer's own purchase and the answer to a press are read out, never other people's draws.
   const announcement = action.querySelector<HTMLElement>("[role=status]")!
@@ -30,6 +31,7 @@ export function purchasePanel({
   let shown: PurchaseState | undefined
   let look: Look = "blocked"
   let pressed = false
+  signal.addEventListener("abort", leavePurchaseToast, { once: true })
 
   for (const control of controls) {
     control.onclick = (event) => {
@@ -65,18 +67,14 @@ export function purchasePanel({
       }
       onStock(view.step === "soldOut")
     }
-    if (view.description !== before?.description || view.signature !== before.signature)
-      description.replaceChildren(
-        textNode(view.description),
-        ...(view.signature ? [" ", txLink(view.signature, "Transaction")] : []),
-      )
+    tellPurchase(state, view.notice, !!(shown?.own || shown?.checking))
     if (
       before &&
-      (view.label !== before.label || view.description !== before.description) &&
+      (view.label !== before.label || view.spoken !== before.spoken) &&
       (pressed || state.own || shown?.own)
     ) {
       const { locale } = display()
-      announcement.textContent = [view.label, view.description]
+      announcement.textContent = [view.label, view.spoken]
         .filter(Boolean)
         .map((text) => message(text, locale))
         .join(" ")

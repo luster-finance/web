@@ -255,40 +255,15 @@ const messages = {
   "Checking purchase…": ["購入を確認中…", "正在确认购买…", "구매 확인 중…"],
   "Drawing your coin…": ["コインを抽選中…", "正在抽取硬币…", "코인을 추첨하는 중…"],
   "Refunding…": ["返金中…", "正在退款…", "환불 중…"],
-  "Unfinished draws refund the price only. Luster could stop a draw after seeing its result.": [
-    "終わらない抽選は代金だけ返金します。Lusterが結果を知った後に止める可能性があります。",
-    "抽取未完成时仅退还价款。Luster 有可能在得知结果后停止处理。",
-    "완료되지 않은 추첨은 대금만 환불됩니다. Luster가 결과를 안 뒤 중단할 수도 있습니다.",
-  ],
   "You can draw here when it finishes.": [
     "終わると、このボタンで引けます。",
     "结束后即可点击此按钮抽取。",
     "끝나면 이 버튼으로 뽑을 수 있습니다.",
   ],
-  "You weren’t charged for the draw, but a network fee may have been charged.": [
-    "代金はかかっていませんが、手数料がかかった場合があります。",
-    "未扣除抽取费用，但可能已产生网络手续费。",
-    "대금은 결제되지 않았지만 네트워크 수수료가 들었을 수 있습니다.",
-  ],
-  "You can draw now. No payment was made earlier.": [
-    "抽選できます。先ほどの代金は支払われていません。",
-    "现在可以抽取。刚才未发生付款。",
-    "이제 뽑을 수 있습니다. 앞서 결제되지 않았습니다.",
-  ],
   "You can draw here once it opens.": [
     "準備ができると、ここで引けます。",
     "开放后即可在此抽取。",
     "준비가 끝나면 여기에서 뽑을 수 있습니다.",
-  ],
-  "We can’t tell if you can draw right now.": [
-    "今、抽選できるか確認できません。",
-    "暂时无法确认能否抽取。",
-    "지금 뽑을 수 있는지 확인할 수 없습니다.",
-  ],
-  "Can’t check now. You weren’t charged for the draw, but a network fee may have been charged.": [
-    "今は確認できません。代金はかかっていませんが、手数料がかかった場合があります。",
-    "暂时无法确认能否抽取。未扣除抽取费用，但可能已产生网络手续费。",
-    "지금은 확인할 수 없습니다. 대금은 결제되지 않았지만 네트워크 수수료가 들었을 수 있습니다.",
   ],
   "Waiting for purchase confirmation.": [
     "購入の確定をお待ちください。",
@@ -300,20 +275,54 @@ const messages = {
     "购买已确认，正在等待抽取结果。",
     "구매가 확인되었습니다. 추첨 결과를 기다려 주세요.",
   ],
-  "We can’t confirm the result yet. Checking again won’t charge you.": [
-    "結果をまだ確認できません。再確認しても支払いは増えません。",
-    "暂时无法确认结果。再次确认不会重复扣款。",
-    "아직 결과를 확인할 수 없습니다. 다시 확인해도 추가 결제는 없습니다.",
+  "Signature cancelled. Nothing was sent.": [
+    "署名をキャンセルしました。送信はありません。",
+    "签名已取消，未发送交易。",
+    "서명이 취소되어 전송하지 않았습니다.",
   ],
+  "You can draw now": ["抽選できます", "现在可以抽取", "이제 뽑을 수 있습니다"],
+  "You weren’t charged for the earlier draw. A network fee may have been charged.": [
+    "先ほどの代金は支払われていません。ネットワーク手数料がかかった場合があります。",
+    "刚才未扣除抽取费用。可能已产生网络手续费。",
+    "앞서 시도한 뽑기의 대금은 결제되지 않았습니다. 네트워크 수수료가 들었을 수 있습니다.",
+  ],
+  "You weren’t charged for the draw": [
+    "代金はかかっていません",
+    "未扣除抽取费用",
+    "대금은 결제되지 않았습니다",
+  ],
+  "A network fee may have been charged.": [
+    "ネットワーク手数料がかかった場合があります。",
+    "可能已产生网络手续费。",
+    "네트워크 수수료가 들었을 수 있습니다.",
+  ],
+  "Can’t check now": ["今は確認できません", "暂时无法确认", "지금은 확인할 수 없습니다"],
+  "You weren’t charged for the draw.": [
+    "代金はかかっていません。",
+    "未扣除抽取费用。",
+    "대금은 결제되지 않았습니다.",
+  ],
+  "We can’t confirm the result yet": [
+    "結果をまだ確認できません",
+    "暂时无法确认结果",
+    "아직 결과를 확인할 수 없습니다",
+  ],
+  "Checking again won’t charge you.": [
+    "再確認しても支払いは増えません。",
+    "再次确认不会重复扣款。",
+    "다시 확인해도 추가 결제는 없습니다.",
+  ],
+  "{1} SOL returned": ["{1} SOLを返金しました", "已退还 {1} SOL", "{1} SOL을 환불했습니다"],
+  "The draw didn’t finish in time. Network costs aren’t refunded.": [
+    "時間内に抽選が終わりませんでした。ネットワーク費用は戻りません。",
+    "抽取未能按时完成。网络费用不予退还。",
+    "제시간에 추첨이 끝나지 않았습니다. 네트워크 비용은 환불되지 않습니다.",
+  ],
+  "Refunded {1} SOL": ["返金済み {1} SOL", "已退款 {1} SOL", "환불 완료 {1} SOL"],
   "The draw didn’t finish in time. Returning {1} SOL to you.": [
     "時間内に抽選が終わりませんでした。{1} SOLを返金しています。",
     "抽取未能按时完成，正在退还 {1} SOL。",
     "제시간에 추첨이 끝나지 않아 {1} SOL을 환불하고 있습니다.",
-  ],
-  "{1} SOL was returned to your wallet. Network costs aren’t refunded.": [
-    "代金の{1} SOLをウォレットに返金しました。ネットワーク費用は戻りません。",
-    "已将价款 {1} SOL 退回你的钱包，网络费用不予退还。",
-    "대금 {1} SOL을 지갑으로 환불했습니다. 네트워크 비용은 환불되지 않습니다.",
   ],
   "+ Network costs (non-refundable)": [
     "+ ネットワーク費用(返金なし)",
@@ -362,11 +371,6 @@ const messages = {
   "Provider value": ["接続先の値", "网络服务的值", "제공처의 값"],
   "Purchase slot": ["購入スロット", "购买时隙", "구매 슬롯"],
   "Your place is fixed": ["受付済み", "已登记", "접수 완료"],
-  "Signature cancelled. Nothing was sent.": [
-    "署名をキャンセルしました。送信はありません。",
-    "签名已取消，未发送交易。",
-    "서명이 취소되어 전송하지 않았습니다.",
-  ],
   "Already requested": ["受付済み", "已请求", "접수됨"],
   "Sending…": ["送信中…", "正在发送…", "전송 중…"],
   "Confirming on Solana…": [

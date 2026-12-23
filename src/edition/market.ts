@@ -152,6 +152,7 @@ export default async function market(signal: AbortSignal) {
     started = false,
     reveal: PackReveal | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
+  let sampleSoldOut = false
   let reviewContinuation: (() => void) | null = null
   let reviewSheet: ReturnType<typeof openSheet> | undefined
   const recentLoad = loads()
@@ -212,6 +213,9 @@ export default async function market(signal: AbortSignal) {
   const requestDraw = () => void run(true)
   document.addEventListener("luster-balance", render, { signal })
   const params = new URLSearchParams(location.search)
+  // The pull request preview draws the purchase from sample data instead of a wallet and the chain.
+  const samplePurchase =
+    import.meta.env.MODE === "pr-preview" && (params.has("purchase") || params.has("check"))
   const linked = Number(params.get("coin"))
   if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
   // No control opens the token ticket any more; the retired /pay address and the Devnet payment test still do.
@@ -225,6 +229,23 @@ export default async function market(signal: AbortSignal) {
   if (recent) pulls.show(settlements(recent).slice(0, 8))
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
+  if (samplePurchase) {
+    const { mountPurchase } = await import("../../scripts/pr-preview/purchase")
+    if (signal.aborted) return
+    mountPurchase({
+      action: machine,
+      bar: drawBar,
+      priceBox: slot("m-price"),
+      signal,
+      beginOpening,
+      dismissOpening: () => reveal?.close(),
+      onStock(soldOut) {
+        sampleSoldOut = soldOut
+        paint()
+      },
+    })
+    return
+  }
   // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
   const early = onSession(() => {
     if (!started) render()
@@ -295,6 +316,10 @@ export default async function market(signal: AbortSignal) {
 
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
+    if (import.meta.env.MODE === "pr-preview") {
+      const available = sampleSoldOut ? [] : live()
+      odds = available && poolOdds(available)
+    }
     fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
     if (odds)
       leftBox.replaceChildren(h("span", {}, String(odds.left)), h("small", {}, "/" + odds.size))
@@ -397,7 +422,7 @@ export default async function market(signal: AbortSignal) {
   // Always one button and one status block of fixed minimum height, whatever the session says. The pack and the
   // panel keep their size in every state: progress shows only inside the button.
   function render() {
-    if (signal.aborted) return
+    if (signal.aborted || samplePurchase) return
     const s = session()
     const balance = walletBalance()
     const cta = (label: Parameters<typeof h>[2], props: Record<string, unknown> = {}) =>
@@ -500,6 +525,7 @@ export default async function market(signal: AbortSignal) {
     wallet = address
     if (import.meta.env.MODE === "design-review") {
       reviewContinuation = null
+      // The old wallet's result must release the new wallet's controls as soon as the wallet changes.
       reviewSheet?.dispose()
       reviewSheet = undefined
     }

@@ -44,5 +44,30 @@
       "database_id": "36420730-58a8-4cc4-9f14-079d8b4b1d62",
     },
   ],
+  "services": [
+    {
+      "binding": "SETTLER",
+      "service": "luster-settler",
+      "entrypoint": "SettlerEntrypoint",
+    },
+  ],
+  // Draw quotes, counted separately in each Cloudflare location.
+  "ratelimits": [
+    {
+      "name": "QUOTE_IP_LIMITER",
+      "namespace_id": "12701",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    {
+      "name": "QUOTE_BUYER_LIMITER",
+      "namespace_id": "12702",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    {
+      "name": "QUOTE_TOTAL_LIMITER",
+      "namespace_id": "12703",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "triggers": { "crons": ["* * * * *"] },
 }

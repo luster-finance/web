@@ -1,0 +1,82 @@
+# Builds, starts and runs the three sides. Sourced by the steps of the workflow.
+#   A  the release with Playwright 1.65.2    B  PR 105 with 1.65.2    C  PR 105 with 1.66.1, on B's server
+export OUT151=$RUNNER_TEMP/kept151
+mkdir -p "$OUT151"
+port() { case "$1" in A) echo 5181 ;; *) echo 5182 ;; esac; }
+
+tests() {
+  cd "$RUNNER_TEMP/$1" || return 1
+  cp "$GITHUB_WORKSPACE/verify/diag151.txt" e2e/diag151.ts
+  cp "$GITHUB_WORKSPACE/verify/steps151.txt" e2e/steps151.ts
+  cp "$GITHUB_WORKSPACE/verify/self151.txt" e2e/self151.spec.ts
+  sed -i 's#from "@playwright/test"#from "./diag151"#' e2e/route-motion.spec.ts
+  # The project for wide WebKit names its files. Taken in here only.
+  sed -i '/name: "desktop-webkit"/,/testMatch/ s/testMatch: \[/testMatch: ["self151.spec.ts", /' playwright.config.ts
+  git diff --stat
+  echo "$1 $(git rev-parse HEAD) Playwright $(bunx playwright --version)"
+  cd "$GITHUB_WORKSPACE" || return 1
+}
+
+checkout() {
+  git fetch -q --depth 1 origin "$2"
+  git worktree add -q --detach "$RUNNER_TEMP/$1" "$2"
+  (cd "$RUNNER_TEMP/$1" && bun install --frozen-lockfile --ignore-scripts > /dev/null)
+}
+
+serve() {
+  (
+    cd "$RUNNER_TEMP/$1" || exit 1
+    bun run build > build.log 2>&1 || { tail -30 build.log; exit 1; }
+    nohup node node_modules/vite/bin/vite.js preview --mode production --host 127.0.0.1 --port "$(port "$1")" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+    for _ in {1..30}; do curl -fsS "http://127.0.0.1:$(port "$1")/market" > /dev/null && exit 0; sleep 1; done
+    exit 1
+  )
+}
+
+set_up() {
+  checkout A "$RELEASE"
+  checkout B "$PR105"
+  checkout C "$PR105"
+  (cd "$RUNNER_TEMP/C" && bun add --dev --exact --ignore-scripts @playwright/test@1.66.1 > /dev/null 2>&1)
+  tests A
+  tests B
+  tests C
+  [ "$(cd "$RUNNER_TEMP/A" && bunx playwright --version)" = "Version 1.65.2" ] || exit 1
+  [ "$(cd "$RUNNER_TEMP/B" && bunx playwright --version)" = "Version 1.65.2" ] || exit 1
+  [ "$(cd "$RUNNER_TEMP/C" && bunx playwright --version)" = "Version 1.66.1" ] || exit 1
+  (cd "$RUNNER_TEMP/A" && bunx playwright install --with-deps webkit)
+  (cd "$RUNNER_TEMP/C" && bunx playwright install --with-deps webkit)
+  sudo apt-get install -y gdb > /dev/null
+  gdb --version | head -1
+  serve A
+  serve B
+}
+
+# side, round, runs of each test
+side() {
+  cd "$RUNNER_TEMP/$1" || return 1
+  SIDE151=$1 ROUND151=$2 BASE_URL="http://127.0.0.1:$(port "$1")" \
+    bunx playwright test route-motion.spec.ts --project=desktop-webkit --repeat-each="$3" --timeout=400000 \
+    --reporter=list,./e2e/steps151.ts --output="$OUT151/traces/$1-r$2" \
+    -g 'a coin opened from any depth of Gacha starts at its top \(no-preference\)|Forward to a coin opened from deep in Gacha lands where it was left and stays \(no-preference\)' || true
+  cd "$GITHUB_WORKSPACE" || return 1
+}
+
+self_check() {
+  cd "$RUNNER_TEMP/$1" || return 1
+  SIDE151=$1 ROUND151=self LIMIT151=8000 BASE_URL="http://127.0.0.1:$(port "$1")" \
+    bunx playwright test self151.spec.ts --project=desktop-webkit --timeout=400000 \
+    --reporter=list,./e2e/steps151.ts --output="$OUT151/traces/$1-self" || true
+  cd "$GITHUB_WORKSPACE" || return 1
+}
+
+# A round runs each side once. The six orders take turns, over the jobs too.
+orders=("A B C" "B C A" "C A B" "A C B" "C B A" "B A C")
+rounds() {
+  local n first=0
+  [ "$PART" = trial ] || first=$(((PART - 1) * 8))
+  for n in "$@"; do
+    for s in ${orders[$(((first + n - 1) % 6))]}; do side "$s" "$PART-$n" 5; done
+  done
+  ls "$OUT151" | grep -E 'json|stacks' || echo "no record so far"
+}

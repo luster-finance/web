@@ -1,0 +1,37 @@
+import type { Reporter, TestCase, TestResult, TestStep } from "@playwright/test/reporter"
+
+// One line for every run, from the runner's own result, with the last steps of a run that did not pass. The step that
+// never ended is the last thing the test was doing.
+export default class implements Reporter {
+  private readonly steps = new Map<TestResult, { at: number; title: string; line: string; ended?: number }[]>()
+  onStepBegin(_test: TestCase, result: TestResult, step: TestStep) {
+    if (!["pw:api", "expect", "test.step"].includes(step.category)) return
+    const list = this.steps.get(result) ?? []
+    this.steps.set(result, list)
+    list.push({
+      at: Date.now() - result.startTime.getTime(),
+      title: step.title.slice(0, 120),
+      line: step.location ? `${step.location.file.split("/").at(-1)}:${step.location.line}` : "",
+    })
+    Object.assign(step, { kept151: list.at(-1) })
+  }
+  onStepEnd(_test: TestCase, result: TestResult, step: TestStep) {
+    const kept = (step as unknown as { kept151?: { ended?: number } }).kept151
+    if (kept) kept.ended = Date.now() - result.startTime.getTime()
+  }
+  onTestEnd(test: TestCase, result: TestResult) {
+    const list = this.steps.get(result) ?? []
+    this.steps.delete(result)
+    console.log(
+      "RESULT151 " +
+        JSON.stringify({
+          side: process.env.SIDE151,
+          round: process.env.ROUND151,
+          title: test.title,
+          status: result.status,
+          ms: result.duration,
+          ...(result.status === "passed" ? {} : { errors: result.errors.map(({ message }) => message?.replace(/\u001b\[[0-9;]*m/g, "").split("\n")[0]), steps: list.slice(-8) }),
+        }),
+    )
+  }
+}

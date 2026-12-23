@@ -1,0 +1,217 @@
+import { spawn } from "node:child_process"
+import { mkdirSync, writeFileSync } from "node:fs"
+
+import { test as base } from "@playwright/test"
+
+export * from "@playwright/test"
+
+// LUS-151 or PR 105: looks into a page whose test has not ended in time, before the test is ended. It does not change the
+// product. The first look comes at LIMIT151 ms, and its order is the point: does the page answer at all, and only then why.
+//   frozen  the page gives no answer, before and after the stacks were taken. The stacks of the page process are kept.
+//   busy    the page answers twice, 10 s apart, and motion.busy stays true. What it says about itself is kept.
+//   slow    the page answers and is not busy, or came back. The test goes on, and gets one more look at SECOND151 ms.
+const out = process.env.OUT151!
+const side = process.env.SIDE151!
+const round = process.env.ROUND151!
+const limit = Number(process.env.LIMIT151 ?? 45_000)
+const second = Number(process.env.SECOND151 ?? 120_000)
+let taken = 0
+
+type Answer = { value: unknown } | { failed: string }
+const within = (work: Promise<unknown>, ms: number): Promise<Answer> =>
+  Promise.race([
+    work.then(
+      (value) => ({ value }),
+      (error: unknown) => ({ failed: String(error).split("\n")[0]! }),
+    ),
+    new Promise<Answer>((resolve) => setTimeout(() => resolve({ failed: `no answer in ${ms} ms` }), ms)),
+  ])
+
+const bash = (command: string, ms: number) =>
+  new Promise<string>((resolve) => {
+    let text = ""
+    const child = spawn("bash", ["-c", command])
+    const end = () => resolve(text)
+    child.stdout.on("data", (part) => (text += part))
+    child.stderr.on("data", (part) => (text += part))
+    child.on("close", end)
+    setTimeout(() => (child.kill("SIGKILL"), end()), ms)
+  })
+// As in run 51119326472: every thread of every page process, with the time each has used, twice, 2 s apart.
+const stacks = () =>
+  bash(
+    `for p in $(pgrep -x WPEWebProcess); do
+      echo "== web process $p"
+      ps -L -p "$p" -o tid,stat,time,wchan:24,comm
+      sleep 2
+      echo "-- 2 s later"
+      ps -L -p "$p" -o tid,stat,time,wchan:24,comm
+      sudo timeout 90 gdb -p "$p" -batch -ex "set debuginfod enabled off" -ex "set pagination off" -ex "thread apply all bt 80" 2>&1 | grep -E "^(Thread|#)" | cut -c1-240
+    done`,
+    200_000,
+  )
+
+// Runs in the page before its own scripts. Keeps each View Transition's promises and the videos' last events.
+const watch = () => {
+  if (window !== top) return
+  const now = () => Math.round(performance.now())
+  const kept = { transitions: [] as Record<string, unknown>[], media: [] as unknown[] }
+  Object.assign(window, { kept151: kept })
+  const start = document.startViewTransition?.bind(document)
+  if (start)
+    document.startViewTransition = ((update: never) => {
+      const transition = start(update)
+      const entry: Record<string, unknown> = { at: now(), updated: null, ready: null, finished: null }
+      kept.transitions.push(entry)
+      for (const [name, promise] of [
+        ["updated", transition.updateCallbackDone],
+        ["ready", transition.ready],
+        ["finished", transition.finished],
+      ] as const)
+        promise.then(
+          () => (entry[name] = now()),
+          (error) => (entry[name] = `${now()} ${String(error)}`),
+        )
+      return transition
+    }) as typeof document.startViewTransition
+  for (const type of ["play", "playing", "pause", "waiting", "stalled", "suspend", "error", "emptied", "loadeddata", "ended"])
+    addEventListener(
+      type,
+      ({ target }) => {
+        if (!(target instanceof HTMLMediaElement)) return
+        kept.media.push([now(), type, Math.round(target.currentTime * 100) / 100, target.isConnected])
+        if (kept.media.length > 30) kept.media.shift()
+      },
+      true,
+    )
+}
+
+// Asked of a page that answers.
+const state = async () => {
+  const wait = (ms: number, value: string) => new Promise<string>((done) => setTimeout(() => done(value), ms))
+  const frame = await Promise.race([
+    new Promise<string>((done) => requestAnimationFrame(() => done("came"))),
+    wait(2000, "none in 2 s"),
+  ])
+  const { motion, kept151 } = window as unknown as {
+    motion?: { busy: boolean; transitions: number; frames: unknown[] }
+    kept151: { transitions: unknown[]; media: unknown[] }
+  }
+  return {
+    at: Math.round(performance.now()),
+    url: location.href,
+    readyState: document.readyState,
+    visibility: document.visibilityState,
+    frame,
+    busy: motion?.busy,
+    counted: motion?.transitions,
+    frames: motion?.frames.length,
+    active: document.documentElement.matches(":active-view-transition"),
+    transitions: kept151.transitions.slice(-6),
+    heads: [...document.querySelectorAll("h1")].map((head) => head.textContent),
+    pending: !!document.querySelector("#content[data-pending]"),
+    skeleton: !!document.querySelector("[data-route-skeleton]"),
+    animations: document.getAnimations().map((animation) => {
+      const effect = animation.effect
+      return {
+        kind: animation.constructor.name,
+        name: (animation as CSSAnimation).animationName ?? (animation as CSSTransition).transitionProperty,
+        on: effect instanceof KeyframeEffect ? `${effect.target?.tagName}#${effect.target?.id}${effect.pseudoElement ?? ""}` : "",
+        play: animation.playState,
+        pending: animation.pending,
+        time: animation.currentTime,
+        end: effect?.getComputedTiming().endTime,
+      }
+    }),
+    videos: [...document.querySelectorAll("video")].map((video) => ({
+      src: video.currentSrc,
+      ready: video.readyState,
+      network: video.networkState,
+      paused: video.paused,
+      time: video.currentTime,
+      error: video.error?.message,
+    })),
+    media: kept151.media.slice(-12),
+  }
+}
+
+export const test = base.extend<{ diag151: void }>({
+  diag151: [
+    async ({ page, browser }, use, info) => {
+      const began = Date.now()
+      const at = () => Date.now() - began
+      const events: string[] = []
+      const note = (text: string) => {
+        events.push(`${at()} ${text}`)
+        if (events.length > 60) events.shift()
+      }
+      const short = (url: string) => url.replace(/^https?:\/\/[^/]+/, "").slice(0, 140)
+      page.on("request", (request) => note(`> ${request.method()} ${short(request.url())} ${request.headers()["range"] ?? ""}`))
+      page.on("response", (response) => note(`< ${response.status()} ${short(response.url())}`))
+      page.on("requestfailed", (request) => note(`x ${short(request.url())} ${request.failure()?.errorText ?? ""}`))
+      page.on("crash", () => note("page crash"))
+      page.on("pageerror", (error) => note("page error " + error.message.slice(0, 160)))
+      page.on("console", (message) => message.type() === "error" && note("console " + message.text().slice(0, 160)))
+      page.on("framenavigated", (frame) => frame === page.mainFrame() && note("navigated " + short(frame.url())))
+      await page.addInitScript(watch)
+
+      let work: Promise<unknown> = Promise.resolve()
+      let ended = false
+      const look = async (why: string) => {
+        const record: Record<string, unknown> = { side, round, title: info.title, why, at: at(), browser: browser.version(), clock: new Date().toISOString() }
+        const first = await within(
+          page.evaluate(() => 1),
+          5000,
+        )
+        record.answers = [first]
+        let kind = "slow"
+        let threads = ""
+        if ("failed" in first && first.failed.startsWith("no answer")) {
+          threads = await stacks()
+          const again = await within(
+            page.evaluate(() => 1),
+            5000,
+          )
+          record.answers = [first, again]
+          if ("failed" in again) kind = "frozen"
+        }
+        if (kind !== "frozen") {
+          const one = await within(page.evaluate(state), 8000)
+          await new Promise((done) => setTimeout(done, ended ? 1000 : 10_000))
+          const two = await within(page.evaluate(state), 8000)
+          record.states = [one, two]
+          const busy = (answer: Answer) => "value" in answer && (answer.value as { busy?: boolean }).busy === true
+          if (busy(one) && busy(two)) kind = "busy"
+        }
+        record.kind = kind
+        record.events = events.slice(-40)
+        const server = await within(
+          fetch(process.env.BASE_URL + "/api/pay/config").then((response) => response.status),
+          5000,
+        )
+        record.server = server
+        mkdirSync(out, { recursive: true })
+        const name = `${kind}-${side}-r${round}-${process.pid}-${++taken}`
+        writeFileSync(`${out}/${name}.json`, JSON.stringify(record, null, 1))
+        if (threads) writeFileSync(`${out}/${name}.stacks.txt`, threads)
+        console.log("LOOK151 " + JSON.stringify({ name, title: info.title, why, at: record.at, answers: record.answers, server, last: events.slice(-3) }))
+        // A page that will not come back would hold the test and its end. Slow ones go on.
+        if (!ended && (kind === "frozen" || kind === "busy")) {
+          if (kind === "frozen") await bash("pkill -9 -x WPEWebProcess", 5000)
+          else void page.close()
+        }
+        return kind
+      }
+      const timers = [
+        setTimeout(() => (work = work.then(() => look("first limit"))), limit),
+        setTimeout(() => (work = work.then((kind) => (kind === "slow" ? look("second limit") : kind))), second),
+      ]
+      await use()
+      for (const timer of timers) clearTimeout(timer)
+      const seen = await work
+      ended = true
+      if (seen === undefined && info.status !== info.expectedStatus) await look("failed before the first limit")
+    },
+    { auto: true, timeout: 500_000 },
+  ],
+})

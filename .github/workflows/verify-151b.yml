@@ -1,0 +1,122 @@
+name: verify LUS-151 on PR 105
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: fed2d1c919f1788b14f5636cbd6f97e9c2e4aa0c
+  PR105: cbe777cd34e517419293bc3081f14768c4166768
+
+jobs:
+  # 1回の時間と、止まった時の記録が本当に残ることを確かめる。残らなければ、本番のjobは動かない。
+  trial:
+    name: trial, 5 runs of each and both records
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PART: trial
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - name: Set up the three sides
+        run: |
+          source verify/run151.sh.txt
+          set_up
+      - name: Both records, on purpose
+        run: |
+          source verify/run151.sh.txt
+          self_check A
+          self_check C
+          ls -R "$OUT151" | head -40
+          for s in A C; do
+            grep -l '"kind": "frozen"' "$OUT151"/frozen-"$s"-*.json
+            grep -l '"kind": "busy"' "$OUT151"/busy-"$s"-*.json
+            grep -c '^Thread' "$OUT151"/frozen-"$s"-*.stacks.txt
+            grep -q '^#0' "$OUT151"/frozen-"$s"-*.stacks.txt
+            find "$OUT151/traces/$s-self" -name trace.zip | grep -c .
+          done
+          cat "$OUT151"/busy-A-*.json
+      - name: Five runs of each test on each side
+        run: |
+          source verify/run151.sh.txt
+          rounds 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kept-trial
+          path: ${{ runner.temp }}/kept151
+          retention-days: 3
+
+  stress:
+    name: 80 runs of each side, ${{ matrix.part }}
+    needs: trial
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - name: Set up the three sides
+        run: |
+          source verify/run151.sh.txt
+          set_up
+      - name: Rounds 1 and 2
+        run: |
+          source verify/run151.sh.txt
+          rounds 1 2
+      # 途中でも、取れた記録をすぐ読めるようにする。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kept-${{ matrix.part }}-1
+          path: ${{ runner.temp }}/kept151
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Rounds 3 and 4
+        run: |
+          source verify/run151.sh.txt
+          rounds 3 4
+      # 途中でも、取れた記録をすぐ読めるようにする。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kept-${{ matrix.part }}-2
+          path: ${{ runner.temp }}/kept151
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Rounds 5 and 6
+        run: |
+          source verify/run151.sh.txt
+          rounds 5 6
+      # 途中でも、取れた記録をすぐ読めるようにする。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kept-${{ matrix.part }}-3
+          path: ${{ runner.temp }}/kept151
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Rounds 7 and 8
+        run: |
+          source verify/run151.sh.txt
+          rounds 7 8
+      # 途中でも、取れた記録をすぐ読めるようにする。
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kept-${{ matrix.part }}-4
+          path: ${{ runner.temp }}/kept151
+          if-no-files-found: ignore
+          retention-days: 3

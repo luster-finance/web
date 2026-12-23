@@ -1,0 +1,24 @@
+// Shows, before anything is counted, that both kinds of record are really kept. Each of these must end as a failure.
+import { test } from "./diag151"
+import { installRecorder } from "./motion-recorder"
+
+test("self-check: a page that never answers", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => {
+    setTimeout(() => {
+      for (;;);
+    }, 200)
+  })
+  await page.waitForFunction(() => false)
+})
+
+test("self-check: a page that answers and stays busy", async ({ page }) => {
+  await page.addInitScript(installRecorder)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => {
+    document.startViewTransition(() => {})
+    ;(window as unknown as { motion: { busy: boolean } }).motion.busy = true
+    setInterval(() => ((window as unknown as { motion: { busy: boolean } }).motion.busy = true), 50)
+  })
+  await page.waitForFunction(() => !(window as unknown as { motion: { busy: boolean } }).motion.busy)
+})

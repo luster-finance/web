@@ -65,6 +65,14 @@ displayTest(
       fixture,
     )
     const link = panel.getByRole("menuitem", { name: "Published document (opens in a new tab)" })
+    await expect(panel).toHaveCSS("transform", "none")
+    const [row, arrow] = await Promise.all([
+      link.boundingBox(),
+      link.locator("[aria-hidden=true]").boundingBox(),
+    ])
+    expect(row!.height).toBe(56)
+    expect(row!.x + row!.width - arrow!.x - arrow!.width).toBeCloseTo(16, 0)
+    await expect(panel.locator("button").getByText("↗")).toHaveCount(0)
 
     for (const input of ["keyboard", "pointer"]) {
       if (input === "keyboard") {
@@ -298,7 +306,7 @@ displayTest(
     const menu = page.getByRole("menu", { name: "Menu", exact: true })
     await expect(menu.getByRole("menuitem")).toHaveCount(3)
     for (const row of await menu.getByRole("menuitem").all())
-      expect(await row.evaluate((el) => el.clientHeight)).toBe(44)
+      expect(await row.evaluate((el: HTMLElement) => el.offsetHeight)).toBe(56)
     await expect(menu).toHaveCSS("transform", "none")
     const [button, panel] = [await trigger.boundingBox(), await menu.boundingBox()]
     expect(panel!.x + panel!.width).toBeCloseTo(button!.x + button!.width, 0)

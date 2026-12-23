@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type SVGProps,
 } from "react"
 
 import { asPagePath, metadataFor, type PagePath } from "../routes"
@@ -58,7 +59,47 @@ function relabel(path: PagePath | null, locale: Locale) {
       )
 }
 
-export function SiteMenu({ initial, children }: { initial: Display; children: ReactNode }) {
+function Globe(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      {...props}
+    >
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <path d="M3 12h18" />
+    </svg>
+  )
+}
+
+/** Focuses a row without moving the page. Only the panel scrolls, when a low screen cuts it short.
+    A closed panel keeps its scroll position, so opening it goes through here too. */
+function focusRow(panel: HTMLElement, row: HTMLElement | null | undefined) {
+  if (!row) return
+  row.focus({ preventScroll: true })
+  const start = panel.getBoundingClientRect().top
+  const end = start + panel.clientHeight
+  const { top, bottom } = row.getBoundingClientRect()
+  const by = top < start ? top - start : bottom > end ? bottom - end : 0
+  // While the panel slides in this comes out as 48.999996, which WebKit cuts to 48, hiding 1px of the row.
+  if (by) panel.scrollTop = Math.round(panel.scrollTop + by)
+}
+
+/** The controls at the right end of the header, and the panel that hangs from the header itself. */
+export function SiteMenu({
+  initial,
+  account,
+  children,
+}: {
+  initial: Display
+  account: ReactNode
+  children: ReactNode
+}) {
   const path = asPagePath(usePathname() ?? "")
   const locale = useSyncExternalStore(
     subscribeToDisplay,
@@ -79,7 +120,7 @@ export function SiteMenu({ initial, children }: { initial: Display; children: Re
     document.dispatchEvent(new Event("luster-header-menu"))
   }, [open])
   useLayoutEffect(() => {
-    if (open) firstChoice.current?.focus({ preventScroll: true })
+    if (open && menu.current) focusRow(menu.current, firstChoice.current)
   }, [open])
   useEffect(() => {
     if (!open) return
@@ -150,36 +191,34 @@ export function SiteMenu({ initial, children }: { initial: Display; children: Re
     }[event.key]
     if (next === undefined) return
     event.preventDefault()
-    rows[next]?.focus({ preventScroll: true })
+    focusRow(event.currentTarget, rows[next])
   }
   return (
-    <div className="site-menu">
-      <button
-        ref={trigger}
-        type="button"
-        className="menu-trigger"
-        disabled={!interactive}
-        aria-label={message("Menu", locale)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls="site-menu-panel"
-        onClick={() => (open ? closeMenu() : openMenu())}
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowDown") return
-          event.preventDefault()
-          if (open) firstChoice.current?.focus({ preventScroll: true })
-          else openMenu()
-        }}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M4 7h16M4 12h16M4 17h16"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-        </svg>
-      </button>
+    <>
+      <div className="header-controls">
+        {account}
+        <button
+          ref={trigger}
+          type="button"
+          className="menu-trigger"
+          disabled={!interactive}
+          aria-label={message("Menu", locale)}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls="site-menu-panel"
+          onClick={() => (open ? closeMenu() : openMenu())}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown") return
+            event.preventDefault()
+            if (open && menu.current) focusRow(menu.current, firstChoice.current)
+            else openMenu()
+          }}
+        >
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </button>
+      </div>
       <div
         ref={menu}
         id="site-menu-panel"
@@ -194,22 +233,13 @@ export function SiteMenu({ initial, children }: { initial: Display; children: Re
         }}
       >
         <div className="menu-languages" role="group" aria-labelledby="site-menu-language-label">
-          <svg
+          {/* The first row's globe also names the group. The other rows repeat it for the eye only. */}
+          <Globe
             id="site-menu-language-label"
             className="menu-globe"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
             role="img"
             aria-label={message("Language", locale)}
-          >
-            <circle cx="12" cy="12" r="9" />
-            <ellipse cx="12" cy="12" rx="4" ry="9" />
-            <path d="M3 12h18" />
-          </svg>
+          />
           {choices.map((choice, index) => (
             <button
               key={choice}
@@ -220,12 +250,13 @@ export function SiteMenu({ initial, children }: { initial: Display; children: Re
               tabIndex={-1}
               onClick={() => choose(choice)}
             >
+              {index > 0 && <Globe aria-hidden="true" />}
               {names[choice]}
             </button>
           ))}
         </div>
         {children}
       </div>
-    </div>
+    </>
   )
 }

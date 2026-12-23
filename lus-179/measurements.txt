@@ -1,0 +1,57 @@
+{
+  same: 780,
+  moved: 0,
+  bad: 0,
+  boxChanged: 0,
+}
+[] [] []
+chromium en box 2, text 3: 108
+chromium ja box 2, text 3: 108
+chromium ko box 2, text 3: 108
+chromium zh-CN box 2, text 3: 108
+webkit en box 2, text 3.1: 108
+webkit ja box 2, text 3.1: 108
+webkit ko box 2, text 3.1: 108
+webkit zh-CN box 2, text 3.1: 108
+chromium 390 ja 71 page Details | 様式/時代 | 106/116 | 106/106
+chromium 390 ja 63 page Details | モチーフ/鋳造所 | 182/172 | 172/172
+chromium 390 ja 71 sheet Details | 様式/時代 | 106/116 | 106/106
+chromium 390 en 71 page Details | Motif/Mint | 172/182 | 172/172
+chromium 390 en 63 page Details | Style/Period | 116/106 | 106/106
+chromium 390 en 71 sheet Details | Motif/Mint | 172/182 | 172/172
+chromium 390 zh-CN 63 page Details | 图案/铸币厂 | 182/172 | 172/172
+chromium 360 ja 71 page Details | 様式/時代 | 106/116 | 106/106
+chromium 360 ja 71 page Details | モチーフ/鋳造所 | 202/192 | 192/192
+chromium 360 ja 63 page Details | 様式/時代 | 106/116 | 106/106
+chromium 360 ja 63 page Details | モチーフ/鋳造所 | 202/192 | 192/192
+chromium 360 ja 71 sheet Details | 様式/時代 | 106/116 | 106/106
+chromium 360 ja 71 sheet Details | モチーフ/鋳造所 | 202/192 | 192/192
+chromium 360 en 71 page Details | Style/Period | 106/116 | 106/106
+chromium 360 en 71 sheet Details | Style/Period | 106/116 | 106/106
+chromium 360 zh-CN 71 page Details | 图案/铸币厂 | 182/172 | 172/172
+chromium 360 zh-CN 63 page Details | 图案/铸币厂 | 182/172 | 172/172
+chromium 360 zh-CN 71 sheet Details | 图案/铸币厂 | 182/172 | 172/172
+chromium 360 ko 63 page Details | 도안/조폐소 | 182/172 | 172/172
+webkit 390 ja 71 page Details | 様式/時代 | 106/116 | 106/106
+webkit 390 ja 71 page Details | モチーフ/鋳造所 | 202/192 | 192/192
+webkit 390 ja 63 page Details | モチーフ/鋳造所 | 182/172 | 172/172
+webkit 390 ja 71 sheet Details | 様式/時代 | 106/116 | 106/106
+webkit 390 ja 71 sheet Details | モチーフ/鋳造所 | 202/192 | 192/192
+webkit 390 en 71 page Details | Motif/Mint | 172/182 | 172/172
+webkit 390 en 63 page Details | Style/Period | 116/106 | 106/106
+webkit 390 en 71 sheet Details | Motif/Mint | 172/182 | 172/172
+webkit 390 zh-CN 71 page Details | 图案/铸币厂 | 182/172 | 172/172
+webkit 390 zh-CN 63 page Details | 图案/铸币厂 | 182/172 | 172/172
+webkit 390 zh-CN 71 sheet Details | 图案/铸币厂 | 182/172 | 172/172
+webkit 360 ja 71 page Details | 様式/時代 | 106/116 | 106/106
+webkit 360 ja 71 page Details | モチーフ/鋳造所 | 202/192 | 192/192
+webkit 360 ja 63 page Details | 様式/時代 | 106/116 | 106/106
+webkit 360 ja 63 page Details | モチーフ/鋳造所 | 202/192 | 192/192
+webkit 360 ja 71 sheet Details | 様式/時代 | 106/116 | 106/106
+webkit 360 ja 71 sheet Details | モチーフ/鋳造所 | 202/192 | 192/192
+webkit 360 en 71 page Details | Style/Period | 106/116 | 106/106
+webkit 360 en 71 sheet Details | Style/Period | 106/116 | 106/106
+webkit 360 zh-CN 71 page Details | 图案/铸币厂 | 182/172 | 172/172
+webkit 360 zh-CN 63 page Details | 图案/铸币厂 | 182/172 | 172/172
+webkit 360 zh-CN 71 sheet Details | 图案/铸币厂 | 182/172 | 172/172
+webkit 360 ko 63 page Details | 도안/조폐소 | 182/172 | 172/172

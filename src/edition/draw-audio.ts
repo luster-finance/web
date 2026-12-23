@@ -5,13 +5,15 @@ const quietMs = 400
 const presses = ["pointerdown", "keydown"]
 const inputs = [...presses, "pointermove", "pointerup", "pointercancel", "keyup", "wheel", "scroll"]
 
+// Spinners and the row of recent pulls never stop, and the compositor keeps them moving through the preparation.
+const endlessMs = 10_000
 const moving = () =>
   document
     .getAnimations()
     .some(
       ({ pending, playState, effect }) =>
         pending ||
-        (playState === "running" && Number.isFinite(effect?.getComputedTiming().endTime)),
+        (playState === "running" && Number(effect?.getComputedTiming().endTime) < endlessMs),
     )
 
 const onScreen = (link: Element) => {

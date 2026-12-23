@@ -7,6 +7,11 @@ test.skip(({ browserName }) => browserName !== "chromium")
 
 test("the first drag plays without needing another gesture to resume audio", async ({ page }) => {
   const { chain, signed } = await serve(page)
+  // The row of recent pulls never stops moving, and the sound is prepared all the same.
+  const pull = { kind: "settle", ok: true, serials: [62], signature: "pull-62", blockTime: 1 }
+  await page.route("**/api/v3/events?*", (route) =>
+    route.fulfill({ json: { items: [pull], pages: 1 } }),
+  )
   const recordings: string[] = []
   page.on("request", (request) => {
     if (/recorded[^/]*\.m4a/.test(request.url())) recordings.push(request.url())
@@ -84,6 +89,7 @@ test("the first drag plays without needing another gesture to resume audio", asy
   await page.locator(".account button").click()
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(page.locator(".ticker")).toHaveAttribute("data-mode", "run")
   const prepared = {
     contexts: 1,
     createdInClick: false,

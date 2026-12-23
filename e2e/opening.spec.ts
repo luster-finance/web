@@ -497,8 +497,10 @@ test.describe("submitted pack opening", () => {
     else await openButton(page).click()
     await expect(result(page)).toHaveAttribute("data-tier", "common")
     await expect(resultDialog(page).getByRole("heading")).toBeFocused()
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
     await choice("もう一度").click()
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(1)
     await expect(result(page)).toHaveCount(0)
     expect((await audio.read()).contexts).toBe(1)
     expect(audio.errors).toEqual([])
@@ -836,6 +838,8 @@ test.describe("submitted pack opening", () => {
     } finally {
       held.resolve()
     }
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
     await proof(page, id, "rare")
   })
 
@@ -1159,8 +1163,11 @@ test.describe("submitted pack opening", () => {
 
   test("the reveal is set up behind the waiting pack without showing, and again after a resize", async ({
     page,
+    browserName,
+    isMobile,
   }) => {
     const id = await visit(page, "pack-grail")
+    // Everything whose colours, size or words depend on the tier.
     const hidden = async () => {
       await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
       await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
@@ -1178,12 +1185,128 @@ test.describe("submitted pack opening", () => {
     }
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await hidden()
+    await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
+      await expect(opening(page)).toHaveAttribute("data-phase", "drag")
+      await hidden()
+    })
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     const { width, height } = page.viewportSize()!
     await page.setViewportSize({ width: width - 20, height: height - 40 })
     await hidden()
     await openButton(page).click()
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await proof(page, id, "grail")
+  })
+
+  test("a tear that comes while the reveal is being set up still shows all of it", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const made = { atPress: -1, atTear: -1, now: 0 }
+      Object.assign(window, { made })
+      window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
+        construct(target, args, self) {
+          made.now++
+          return Reflect.construct(target, args, self) as object
+        },
+      })
+      const animate = Reflect.get(Element.prototype, "animate") as typeof Element.prototype.animate
+      Element.prototype.animate = function (...args) {
+        if (this.matches(".flash")) made.atTear = made.now
+        return Reflect.apply(animate, this, args)
+      }
+      // The coin is the first thing that is put in place, and the moves come after it.
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector("dialog.pack-opening .coin-spin img")) return
+        observer.disconnect()
+        made.atPress = made.now
+        document.querySelector<HTMLButtonElement>("dialog.pack-opening .open")!.click()
+      }).observe(document, { childList: true, subtree: true })
+    })
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
+    await expect(opening(page).locator(".rays")).not.toHaveCSS("opacity", "0")
+    await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
+    const made = await page.evaluate(
+      () => (window as unknown as { made: Record<"atPress" | "atTear" | "now", number> }).made,
+    )
+    // Nothing was set up during the tear, and the rest at its end.
+    expect(made).toMatchObject({ atPress: 0, atTear: 0 })
+    expect(made.now).toBeGreaterThan(20)
+    await proof(page, id, "grail")
+  })
+
+  for (const action of ["Skip", "Escape"] as const)
+    for (const moment of ["before the tear", "after the tear", "after the hit"] as const)
+      test(`${action} ${moment} leaves nothing of the reveal behind`, async ({ page }) => {
+        const id = await visit(page, "pack-grail")
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
+        if (moment !== "before the tear") {
+          await openButton(page).click()
+          await expect(opening(page)).toHaveAttribute(
+            "data-phase",
+            moment === "after the hit" ? "reveal" : "core",
+          )
+        }
+        // The strongest that each light gets from the press on, until the pack's page is gone.
+        await page.evaluate(() => {
+          const dialog = document.querySelector("dialog.pack-opening")!
+          const strongest: Record<string, number> = {}
+          Object.assign(window, { strongest })
+          const look = () => {
+            if (!dialog.isConnected) return
+            for (const part of [".halo", ".rays", ".colours", ".blast", ".dim"])
+              strongest[part] = Math.max(
+                strongest[part] ?? 0,
+                Number(getComputedStyle(dialog.querySelector(part)!).opacity),
+              )
+            requestAnimationFrame(look)
+          }
+          dialog.addEventListener("keydown", look, { capture: true, once: true })
+          dialog.querySelector(".pack-skip")!.addEventListener("click", look, {
+            capture: true,
+            once: true,
+          })
+        })
+        if (action === "Escape") await page.keyboard.press("Escape")
+        else await modal(page).getByRole("button", { name: "Skip" }).click()
+        await proof(page, id, "grail")
+        await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(0)
+        await expect(result(page).getByRole("img")).toBeVisible()
+        const left = await page.evaluate(() => ({
+          strongest: (window as unknown as { strongest: Record<string, number> }).strongest,
+          moving: document
+            .getAnimations()
+            .map(({ effect }) => (effect as KeyframeEffect).target)
+            .filter((target) => target?.closest(".pack-opening")).length,
+        }))
+        expect(left.moving).toBe(0)
+        if (moment === "before the tear")
+          expect(left.strongest).toEqual({
+            ".halo": 0,
+            ".rays": 0,
+            ".colours": 0,
+            ".blast": 0,
+            ".dim": 0,
+          })
+      })
+
+  test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({
+    page,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await expect(opening(page)).toHaveAttribute("data-rm", "1")
+    for (const part of [".glowset", ".blast", ".dim", ".fx", ".tier-name"])
+      await expect(opening(page).locator(part)).toBeHidden()
+    await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "0")
+    await openButton(page).click()
+    await proof(page, id, "grail")
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
   })
 
   test("with reduced motion nothing of the reveal is set up", async ({ page }) => {

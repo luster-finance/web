@@ -39,6 +39,8 @@ globalThis.Buffer ??= Buffer
 const LONGEST_QUOTE_SECONDS = 120
 /** The longest wait between the press and the wallet once the buyer can draw. The Worker takes up to 5 seconds to quote. */
 export const PREPARE_MS = 15_000
+/** The longest wait for the answer to one sending. Later, only the chain says whether it arrived. */
+export const SEND_MS = 10_000
 
 type IssuedQuote = SignedQuote & { serverTime: number }
 export type PurchaseChainOptions = {
@@ -125,13 +127,11 @@ export function purchaseChain({
   lock,
 }: PurchaseChainOptions): Pick<
   PurchaseServices<SavedPurchase>,
-  "readPool" | "buy" | "readPurchase" | "close"
+  "readPool" | "buy" | "readPurchase"
 > {
   const buyer = new PublicKey(address)
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
-  /** Closes the purchase whose end was read. */
-  let close = () => {}
 
   async function prepare(signal: AbortSignal) {
     if ((await connection.getGenesisHash()) !== genesisHash)
@@ -215,7 +215,10 @@ export function purchaseChain({
       current = open
       signed(open.signature)
       try {
-        await connection.sendRawTransaction(bytes, { preflightCommitment: "confirmed" })
+        await within(
+          SEND_MS,
+          connection.sendRawTransaction(bytes, { preflightCommitment: "confirmed" }),
+        )
       } catch (error) {
         if (!refusedBeforeSending(error)) throw error
         end(open.ticket)
@@ -233,7 +236,7 @@ export function purchaseChain({
       // The purchase is over either way. An old open record is read again on the next visit.
       reportError(error)
     }
-    current = undefined
+    if (current?.ticket === ticket) current = undefined
   }
 
   /** Without a ticket on the chain, only a final failure or the expiry of the signature says it will never come. */
@@ -261,8 +264,8 @@ export function purchaseChain({
       minContextSlot: slot,
     })
     if (account) return { stage: "sent", signature }
-    close = () => end(ticket)
-    return status ? { refused: true } : { notReceived: true }
+    const close = () => end(ticket)
+    return status ? { refused: true, close } : { notReceived: true, close }
   }
 
   async function readPurchase(): Promise<PurchaseRead<SavedPurchase>> {
@@ -300,8 +303,7 @@ export function purchaseChain({
         throw new Error("The refund went to another wallet")
       const refunded = { paid: Number(claim.payment.amount), signature: claim.signature }
       const saved = { ...refunded, ticket: open.ticket, at: Date.now() }
-      close = () => end(open.ticket, { refunded: saved })
-      return { refunded }
+      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
     }
     let delivered: SavedPurchase
     try {
@@ -310,18 +312,13 @@ export function purchaseChain({
       reportError(error)
       throw error
     }
-    close = () => end(open.ticket, { delivered })
-    return { delivered }
+    return { delivered, close: () => end(open.ticket, { delivered }) }
   }
 
   return {
     readPool: () => readPool(connection),
     buy,
     readPurchase,
-    close() {
-      close()
-      close = () => {}
-    },
   }
 }
 

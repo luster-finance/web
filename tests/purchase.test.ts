@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 
 import {
   purchaseFlow,
+  PURCHASE_READ_MS,
   READ_MS,
+  type PurchaseEnd,
   type PurchaseRead,
   type PurchaseServices,
 } from "../src/gacha/purchase"
@@ -23,11 +25,12 @@ function setup(start: Partial<PurchaseState> = {}) {
     intake: Answer<"open" | "paused">
     cost: Answer<number>
   }
-  const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0 }
+  const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0 }
   const tab = { hidden: false }
   let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
   let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
-  let purchase: PurchaseRead<string> | Error = { stage: "sent" }
+  type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
+  let purchase: Answer<Read> = { stage: "sent" }
   const read = <T>(value: Answer<T>): Promise<T> =>
     value instanceof Error ? Promise.reject(value) : Promise.resolve(value)
   const services: PurchaseServices<string> = {
@@ -48,11 +51,11 @@ function setup(start: Partial<PurchaseState> = {}) {
       if (outcome !== "cancelled") signed("signature " + calls.buy)
       return outcome
     },
-    readPurchase() {
+    async readPurchase() {
       calls.purchase++
-      return read(purchase)
+      const answer = await read(purchase)
+      return "stage" in answer ? answer : { ...answer, close: () => void calls.closed++ }
     },
-    close() {},
   }
   const states: PurchaseState[] = []
   const delivered: string[] = []
@@ -101,7 +104,7 @@ function setup(start: Partial<PurchaseState> = {}) {
     quotes(next: Promise<"ready" | "unprepared">) {
       quote = next
     },
-    reads(next: PurchaseRead<string> | Error) {
+    reads(next: Answer<Read>) {
       purchase = next
     },
   }
@@ -171,6 +174,51 @@ describe("a read that never answers", () => {
     p.chain.pool = "open"
     await p.tick()
     expect(p.view().step).toBe("ready")
+  })
+
+  test("of a sent purchase offers to check again with its link, and the next answer goes on", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    await settle()
+    p.reads(new Promise<never>(() => {}))
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    // One failed read says nothing yet, as with any other failure.
+    expect(p.view().step).toBe("confirming")
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    expect(p.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { about: "unread", signature: "saved" },
+    })
+    void p.flow.check()
+    expect(p.view().step).toBe("checkingResult")
+    await settle()
+    await pass(PURCHASE_READ_MS)
+    expect(p.view().step).toBe("resultUnknown")
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    expect(p.view().step).toBe("drawing")
+    expect(p.calls).toMatchObject({ buy: 0, wallet: 0 })
+  })
+
+  test("of a sent purchase neither ends it nor replaces a newer answer once it comes late", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    await settle()
+    const late = Promise.withResolvers<PurchaseEnd<string>>()
+    p.reads(late.promise)
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    late.resolve({ delivered: "late" })
+    await settle()
+    expect(p.view().step).toBe("drawing")
+    expect(p.delivered).toEqual([])
+    expect(p.calls.closed).toBe(0)
+    p.reads({ delivered: "coin" })
+    await p.tick()
+    expect(p.delivered).toEqual(["coin"])
+    expect(p.calls.closed).toBe(1)
   })
 
   test("the buyer can take any time to approve in the wallet", async () => {
@@ -452,7 +500,6 @@ describe("reads in the background", () => {
         canPay: () => Promise.resolve(true),
         buy: () => Promise.resolve("cancelled"),
         readPurchase: () => Promise.reject(failure),
-        close() {},
       },
       price: 1,
       onChange: (state) => states.push(state),

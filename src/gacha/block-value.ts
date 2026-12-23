@@ -9,6 +9,7 @@ import {
   type EcvrfSlotHashCheck,
 } from "../contracts/idl/sdk/gacha.mts"
 import type { BlockAnswer } from "./block-check"
+import { NoAnswer, within } from "./deadline"
 
 /** Two operators of the same network. Whether they run independently is not known, so no text claims it. */
 const providers = {
@@ -42,9 +43,11 @@ function answer({ status, sources }: EcvrfSlotHashCheck): BlockAnswer {
 /** The network keeps the values of about the last 512 slots, a little over 3 minutes. */
 const ATTEMPTS = 6
 const WAIT_MS = 15_000
+/** Both providers are asked at once, one request each. Without an answer the attempt counts as unreadable. */
+export const BLOCK_READ_MS = 10_000
 
 /**
- * Asks until both providers agree or both have dropped the value, at most for about a minute and a half. Null once
+ * Asks until both providers agree or both have dropped the value, at most for about two and a half minutes. Null once
  * the page has moved on.
  */
 export async function checkBlockValue(
@@ -56,7 +59,10 @@ export async function checkBlockValue(
   }: { read?: ReadBlockValue; sleep?: (ms: number) => Promise<void>; active: () => boolean },
 ): Promise<BlockAnswer | null> {
   for (let attempt = 1; ; attempt++) {
-    const check = await read(slot, saved)
+    const check = await within(BLOCK_READ_MS, read(slot, saved)).catch((error: unknown) => {
+      if (error instanceof NoAnswer) return { status: "unreadable" as const, sources: [] }
+      throw error
+    })
     // A page the buyer left keeps no answer, so the next visit can still ask.
     if (!active()) return null
     const result = answer(check)

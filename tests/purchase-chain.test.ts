@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
-import { Connection, Keypair, Transaction } from "@solana/web3.js"
+import { Connection, Keypair, SendTransactionError, Transaction } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
@@ -15,13 +15,14 @@ import {
 } from "../src/contracts/idl/sdk/gacha.mts"
 import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
-import { checkBlockValue } from "../src/gacha/block-value"
+import { BLOCK_READ_MS, checkBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { purchaseFlow } from "../src/gacha/purchase"
+import { PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
 import {
   checkQuote,
   PREPARE_MS,
   purchaseChain,
+  SEND_MS,
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
@@ -617,6 +618,76 @@ describe("a preparation that never finishes", () => {
     })
 })
 
+describe("an answer that never comes after the signature", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  test("to the sending ends the wait, with the link, and the purchase is followed", async () => {
+    const tab = await visit()
+    const { chain } = tab
+    const { sendRawTransaction: send, getMultipleAccountsInfoAndContext: read } = chain.rpc
+    const late = Promise.withResolvers<never>()
+    chain.rpc.sendRawTransaction = async (raw) => {
+      await send(raw)
+      return late.promise
+    }
+    await tab.press()
+    const { open } = tab.record.read()
+    chain.rpc.getMultipleAccountsInfoAndContext = () => Promise.reject(new TypeError("offline"))
+    jest.advanceTimersByTime(SEND_MS - 1)
+    await settle()
+    expect(tab.view()).toMatchObject({ step: "confirming", notice: null })
+    jest.advanceTimersByTime(1)
+    await settle()
+    expect(tab.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { about: "unread", signature: open!.signature },
+    })
+    // A refusal that comes late no longer counts: only the chain says how it ended.
+    late.reject(
+      new SendTransactionError({ action: "simulate", signature: "", transactionMessage: "failed" }),
+    )
+    await settle()
+    expect(tab.record.read().open).toEqual(open!)
+    chain.rpc.getMultipleAccountsInfoAndContext = read
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.wallet.asked).toBe(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+
+  test("to a read of the result leaves the purchase to the next read, even when it comes late", async () => {
+    const tab = await visit()
+    const { chain } = tab
+    await tab.press()
+    const { signature: settlement } = await chain.settle()
+    const read = chain.rpc.getTransaction.bind(chain.rpc)
+    const late = Promise.withResolvers<void>()
+    // The last request of the read, so its answer completes it.
+    chain.rpc.getTransaction = async (signature) => {
+      if (signature === settlement) await late.promise
+      return read(signature)
+    }
+    await tab.tick()
+    const { open } = tab.record.read()
+    expect(open).toBeDefined()
+    jest.advanceTimersByTime(PURCHASE_READ_MS)
+    await settle()
+    // The next read fails, then the first one finds the coin. Nobody would see it, so the purchase stays open.
+    chain.rpc.getTransaction = () => Promise.reject(new TypeError("offline"))
+    await tab.tick()
+    late.resolve()
+    await settle()
+    expect(tab.record.read()).toEqual({ open: open!, results: [], refunds: [] })
+    expect(tab.delivered).toEqual([])
+    chain.rpc.getTransaction = read
+    await tab.tick()
+    expect(tab.delivered).toHaveLength(1)
+    expect(tab.record.read().results).toHaveLength(1)
+    expect(tab.record.read().open).toBeUndefined()
+  })
+})
+
 describe("what the chain says is checked", () => {
   test("a result from the slot of the purchase is not shown as a coin", async () => {
     const tab = await visit()
@@ -778,6 +849,28 @@ describe("the block value", () => {
         check: { kind: "matched" },
         reads: 3,
       })
+  })
+
+  test("asks again when a provider never answers", async () => {
+    jest.useFakeTimers()
+    try {
+      let reads = 0
+      const asking = checkBlockValue(
+        { saved, slot: 1 },
+        {
+          read: () => (reads++ ? Promise.resolve(found) : new Promise<never>(() => {})),
+          sleep: async () => {},
+          active: () => true,
+        },
+      )
+      jest.advanceTimersByTime(BLOCK_READ_MS)
+      expect(await Promise.race([asking, settle().then(() => "still waiting")])).toEqual({
+        kind: "matched",
+      })
+      expect(reads).toBe(2)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   test("contradicts the draw only when both providers do", async () => {

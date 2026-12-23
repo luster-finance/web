@@ -24,6 +24,8 @@ import {
 } from "./purchase-scenarios"
 
 const never = new Promise<never>(() => {})
+/** A sample saves nothing. */
+const close = () => {}
 const unavailable = () => Promise.reject(new Error("Sample read failure"))
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -169,7 +171,7 @@ function sampleServices(
     },
     async readPurchase() {
       if (approvedAt === undefined) {
-        if (delivers) return { delivered: { ...sample, serial: delivers, buyer } }
+        if (delivers) return { delivered: { ...sample, serial: delivers, buyer }, close }
         if (start.checking) return never
         if (start.own!.unread) return unavailable()
         return { stage: start.own!.stage }
@@ -178,11 +180,10 @@ function sampleServices(
       if (elapsed < 2_000) return { stage: "sent" }
       if (ending === "unknown") return unavailable()
       if (elapsed < wait * 1_000) return { stage: "drawing", paid }
-      if (ending === "delivered") return { delivered: { ...sample, buyer } }
+      if (ending === "delivered") return { delivered: { ...sample, buyer }, close }
       if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
-      return { refunded: { paid, signature: "4".repeat(88) } }
+      return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
-    close() {},
   }
 }
 

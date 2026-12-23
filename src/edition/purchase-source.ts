@@ -2,6 +2,7 @@
 // (vite.config.ts), so nothing else on the page knows which one it is talking to.
 import { clusters } from "../clusters"
 import type { BlockAnswer } from "../gacha/block-check"
+import { within } from "../gacha/deadline"
 import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
 import type { NetworkCost } from "../gacha/network-cost"
 import type { PurchaseServices } from "../gacha/purchase"
@@ -35,6 +36,9 @@ export type PurchaseSourceOptions = {
   indexedPool: () => Exclude<Pool, "busy" | "unreadable">
   signal: AbortSignal
 }
+
+/** An index run reads the whole pool before it answers. After this the page reads the lists as they are. */
+const INDEX_MS = 30_000
 
 const { rpc, genesisHash, programId } = clusters.devnet
 const recordOf = (wallet: string) =>
@@ -73,7 +77,6 @@ export async function purchaseSource({
         canPay: async () => false,
         buy: async () => "unprepared",
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
-        close() {},
       },
       checkBlock: async () => null,
       indexDelivery: async () => {},
@@ -118,7 +121,7 @@ export async function purchaseSource({
       if (answer) record.check(ticket, answer)
       return answer
     },
-    indexDelivery: () => refresh({ force: true }),
+    indexDelivery: () => within(INDEX_MS, refresh({ force: true })),
     unchecked: results[0]?.check ? undefined : results[0],
   }
 }

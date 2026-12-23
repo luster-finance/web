@@ -7,16 +7,26 @@ import {
   type PurchaseState,
 } from "./purchase-view"
 
-/** One answer about the buyer's purchase. `stage` is still open; the others end it. */
-export type PurchaseRead<Result> =
-  /** `paid` is what the purchase itself records. It replaces the page's price, which can differ by then. */
-  | { stage: string; paid?: number; signature?: string }
+/** How a purchase ended. */
+export type PurchaseEnd<Result> =
   | { delivered: Result }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
   | { refused: true }
   /** The signed purchase expired and the chain confirms it never arrived. */
   | { notReceived: true }
+
+/** One answer about the buyer's purchase. */
+export type PurchaseRead<Result> =
+  /** `paid` is what the purchase itself records. It replaces the page's price, which can differ by then. */
+  | { stage: string; paid?: number; signature?: string }
+  | (PurchaseEnd<Result> & {
+      /**
+       * Saves this end, so the next visit does not follow the purchase again. Called right before the buyer is told:
+       * when the page is left earlier, the next visit reads the end again and tells it.
+       */
+      close: () => void
+    })
 
 export type BuyOutcome =
   | "sent"
@@ -41,13 +51,11 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string) => void
   }): Promise<BuyOutcome>
-  /** Reads the purchase that `buy` started. It never signs and never starts another. */
-  readPurchase(): Promise<PurchaseRead<Result>>
   /**
-   * Saves the end that `readPurchase` found, so the next visit does not follow the purchase again. Runs right before
-   * the buyer is told: when the page is left earlier, the next visit reads the end again and tells it.
+   * Reads the purchase that `buy` started. It never signs, never starts another and changes nothing, so an answer
+   * that comes too late can be dropped.
    */
-  close(): void
+  readPurchase(): Promise<PurchaseRead<Result>>
 }
 
 type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
@@ -59,6 +67,11 @@ const PURCHASE_MS = 2_500
 const SLOWEST_MS = 60_000
 /** The longest wait for one read before the wallet opens. Then it counts as failed. */
 export const READ_MS = 8_000
+/**
+ * The longest wait for one read of a sent purchase. A refund that was paid out takes the most requests: five, one
+ * after another (accounts, purchase, history, payout, refund), at 3 seconds each.
+ */
+export const PURCHASE_READ_MS = 15_000
 
 /**
  * Runs one purchase at a time. The wallet opens only from `draw`, after a read that says the buyer can draw and what
@@ -124,11 +137,11 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  async function refused() {
+  async function refused(close?: () => void) {
     refusals++
     const next = await readConditions()
     if (signal.aborted) return
-    services.close()
+    close?.()
     answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
   }
 
@@ -215,7 +228,7 @@ export function purchaseFlow<Result>({
   async function watchPurchase(own: OwnPurchase) {
     let read: PurchaseRead<Result>
     try {
-      read = await services.readPurchase()
+      read = await within(PURCHASE_READ_MS, services.readPurchase())
     } catch {
       purchaseFailures++
       const unread = own.unread || purchaseFailures > 1
@@ -228,12 +241,12 @@ export function purchaseFlow<Result>({
       return set({ own: { stage, paid, signature }, checking: false })
     }
     turn++
-    if ("refused" in read) return refused()
+    if ("refused" in read) return refused(read.close)
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
     if ("notReceived" in read) {
       const next = await readConditions()
       if (signal.aborted) return
-      services.close()
+      read.close()
       return answer(next, { after: { kind: "refused" } })
     }
     refusals = 0
@@ -245,7 +258,7 @@ export function purchaseFlow<Result>({
             signature: read.refunded.signature ?? own.signature,
           }
         : null
-    services.close()
+    read.close()
     set({ own: null, checking: false, after })
     if ("delivered" in read) onDelivered(read.delivered)
   }

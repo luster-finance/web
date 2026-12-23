@@ -12,8 +12,9 @@ LIST = '["pointerup", "pointercancel", "dragstart", "contextmenu", "blur"]'
 MUTANTS = {
     "nothing": (LIST, LIST, None),
     # A tap that closed the sheet never ends either, so on a phone nothing lets the sheet go.
-    "pointerup": (LIST, LIST.replace('"pointerup", ', ""), "when released|click never|" + KEEPS),
+    "pointerup": (LIST, LIST.replace('"pointerup", ', ""), "when released|click|" + KEEPS),
     "the end of the wait for a finger's click": ("setTimeout(resolve, 300)", "setTimeout(() => {}, 300)", "click never"),
+    "the wait for a finger's click": ('pointerType === "mouse") {', "pointerType) {", "until a finger's click"),
     **{
         type: (LIST, LIST.replace(f', "{type}"', ""), f"lets the sheet go on {type}$")
         for type in ["pointercancel", "dragstart", "contextmenu", "blur"]
@@ -61,7 +62,7 @@ for number, (name, (old, new, expected)) in enumerate(MUTANTS.items()):
     result = dict(pair for suite in json.loads(run.stdout)["suites"] for pair in titles(suite))
     failed = {title for title, ok in result.items() if not ok}
     meant = {title for title in result if expected and re.search(expected, title)}
-    right = len(result) == 9 and failed >= meant and (not failed if name == "nothing" else bool(meant))
+    right = len(result) == 10 and failed >= meant and (not failed if name == "nothing" else bool(meant))
     wrong += not right
     print(f"MUTANT {project}, without {name}: {'as meant' if right else 'WRONG'}, {len(result)} tests, {len(failed)} failed, {len(meant)} of them meant to", flush=True)
     for title, ok in result.items():

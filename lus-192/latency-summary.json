@@ -1,0 +1,162 @@
+[
+  {
+    "route": "detail",
+    "mode": "plain",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      2
+    ],
+    "encoded": [
+      1680,
+      1682
+    ],
+    "decoded": [
+      3085,
+      3086
+    ],
+    "median": 184,
+    "p95": 259,
+    "max": 259
+  },
+  {
+    "route": "detail",
+    "mode": "slow",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      2
+    ],
+    "encoded": [
+      1680,
+      1682
+    ],
+    "decoded": [
+      3085,
+      3086
+    ],
+    "median": 916,
+    "p95": 966,
+    "max": 966
+  },
+  {
+    "route": "events",
+    "mode": "plain",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      46
+    ],
+    "encoded": [
+      4861,
+      4862
+    ],
+    "decoded": [
+      10104,
+      10105
+    ],
+    "median": 167,
+    "p95": 195,
+    "max": 195
+  },
+  {
+    "route": "events",
+    "mode": "slow",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      46
+    ],
+    "encoded": [
+      4862,
+      4864
+    ],
+    "decoded": [
+      10104,
+      10105
+    ],
+    "median": 913,
+    "p95": 933,
+    "max": 933
+  },
+  {
+    "route": "owner",
+    "mode": "plain",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      20
+    ],
+    "encoded": [
+      3744,
+      3745
+    ],
+    "decoded": [
+      32045,
+      32046
+    ],
+    "median": 175,
+    "p95": 243,
+    "max": 243
+  },
+  {
+    "route": "owner",
+    "mode": "slow",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      20
+    ],
+    "encoded": [
+      3742,
+      3744
+    ],
+    "decoded": [
+      32045,
+      32046
+    ],
+    "median": 917,
+    "p95": 941,
+    "max": 941
+  },
+  {
+    "route": "pool",
+    "mode": "plain",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      1
+    ],
+    "encoded": [
+      1680,
+      1681
+    ],
+    "decoded": [
+      2987,
+      2988
+    ],
+    "median": 171,
+    "p95": 265,
+    "max": 265
+  },
+  {
+    "route": "pool",
+    "mode": "slow",
+    "n": 6,
+    "failures": 0,
+    "rows": [
+      1
+    ],
+    "encoded": [
+      1680,
+      1682
+    ],
+    "decoded": [
+      2988,
+      2988
+    ],
+    "median": 914,
+    "p95": 966,
+    "max": 966
+  }
+]

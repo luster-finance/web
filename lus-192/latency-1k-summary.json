@@ -1,0 +1,82 @@
+[
+  {
+    "route": "detail",
+    "mode": "slow",
+    "n": 3,
+    "failures": 0,
+    "rows": [
+      2
+    ],
+    "encoded": [
+      1683,
+      1683
+    ],
+    "decoded": [
+      3086,
+      3086
+    ],
+    "median": 2079,
+    "p95": 2079,
+    "max": 2079
+  },
+  {
+    "route": "events",
+    "mode": "slow",
+    "n": 3,
+    "failures": 0,
+    "rows": [
+      46
+    ],
+    "encoded": [
+      4865,
+      4865
+    ],
+    "decoded": [
+      10105,
+      10105
+    ],
+    "median": 4752,
+    "p95": 4752,
+    "max": 4752
+  },
+  {
+    "route": "owner",
+    "mode": "slow",
+    "n": 3,
+    "failures": 0,
+    "rows": [
+      20
+    ],
+    "encoded": [
+      3745,
+      3746
+    ],
+    "decoded": [
+      32046,
+      32046
+    ],
+    "median": 3416,
+    "p95": 3417,
+    "max": 3417
+  },
+  {
+    "route": "pool",
+    "mode": "slow",
+    "n": 3,
+    "failures": 0,
+    "rows": [
+      1
+    ],
+    "encoded": [
+      1682,
+      1682
+    ],
+    "decoded": [
+      2988,
+      2988
+    ],
+    "median": 2078,
+    "p95": 2079,
+    "max": 2079
+  }
+]

@@ -1,5 +1,11 @@
 type Read<T> = { promise: Promise<T>; expiresAt: number }
 
+/**
+ * Callers join a read that is still on its way, so one that hangs has to end. Shorter than a purchase waits
+ * (READ_MS in src/gacha/purchase.ts), so its next read asks anew.
+ */
+export const SHARED_READ_MS = 6_000
+
 /** A browser read can be reused until it expires. Concurrent callers share the same in-flight result. */
 export class ReadCache<T> {
   private reads = new Map<string, Read<T>>()

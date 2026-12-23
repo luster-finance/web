@@ -18,6 +18,11 @@ export default {
     context: { waitUntil(task: Promise<unknown>): void },
   ) {
     const { pathname } = new URL(request.url)
+    // The sample wallet's balance. It is a fixture, but JSON-RPC reads are POST requests.
+    if (pathname === "/api/design-rpc") {
+      const fixture = await designRequest(request, { includeActivityScenarios: false })
+      if (fixture) return fixture
+    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return json({ error: "PR previews are read-only." }, 405)
     }
@@ -38,7 +43,7 @@ export default {
       const fixture = await designRequest(request, { includeActivityScenarios: false })
       if (fixture) return fixture
     }
-    if (pathname.startsWith("/api/") && pathname !== "/api/pay/config") {
+    if (pathname.startsWith("/api/")) {
       return json({ error: "This API is disabled in PR previews." }, 404)
     }
     const response = await application.fetch(request, { ASSETS: env.ASSETS }, context)

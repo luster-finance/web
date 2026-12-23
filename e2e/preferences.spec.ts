@@ -3,8 +3,11 @@ import { Keypair } from "@solana/web3.js"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { drawPrice } from "../src/gacha/draw-price"
+import { sol } from "../src/gacha/purchase-view"
 import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
+import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
@@ -183,13 +186,13 @@ test("localized URLs serve a translated document, canonical and alternates witho
 })
 
 displayTest(
-  "first visits use the browser language for the struck per-draw price and prize prices",
+  "first visits use the browser language for prize prices, and the price of a draw stays in SOL",
   async ({ browser, displayURL }) => {
-    for (const [language, locale, currency, ticket, zero, owl] of [
-      ["en-JP", "en", "USD", "$2.75", "$0", "$1.65"],
-      ["ja-US", "ja", "JPY", "￥500", "￥0", "￥300"],
-      ["zh-CN", "zh-CN", "CNY", "CN¥20.00", "CN¥0", "CN¥12.00"],
-      ["ko-KR", "ko", "KRW", "₩3,750", "₩0", "₩2,250"],
+    for (const [language, locale, currency, owl] of [
+      ["en-JP", "en", "USD", "$1.65"],
+      ["ja-US", "ja", "JPY", "￥300"],
+      ["zh-CN", "zh-CN", "CNY", "CN¥12.00"],
+      ["ko-KR", "ko", "KRW", "₩2,250"],
     ]) {
       const context = await browser.newContext({ locale: language })
       try {
@@ -197,14 +200,7 @@ displayTest(
         await page.goto(displayURL)
         await expect(page.locator("html")).toHaveAttribute("lang", locale)
         await expect(page.locator("html")).toHaveAttribute("data-currency", currency)
-        const price = page.locator("#m-price")
-        await expect(price.locator("s")).toHaveText(ticket)
-        await expect(price.locator("s")).toHaveCSS("text-decoration-line", "line-through")
-        await expect(price.locator("s")).toHaveCSS("color", "rgb(110, 106, 96)")
-        await expect(price.locator("b")).toHaveText(zero)
-        await expect(price.locator("b")).toHaveCSS("color", "rgb(22, 20, 15)")
-        await expect(price.locator(".sr-only")).toContainText(ticket)
-        await expect(price.locator(".sr-only")).toContainText(zero)
+        await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
         await expect(page.locator('[data-serial="10"] .prize-row b')).toHaveText(owl)
         expect((await context.cookies()).some((cookie) => cookie.name === "luster_currency")).toBe(
           false,
@@ -261,8 +257,9 @@ displayTest(
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
     await expect(html).toHaveAttribute("data-currency", "JPY")
-    await expect(page.locator("#m-price s")).toHaveText(/^[¥￥]500$/)
-    await expect(page.locator("#m-price b")).toHaveText(/^[¥￥]0$/)
+    // Values follow the chosen currency. The price is SOL in every language.
+    await expect(page.locator(".rate-range").first()).toContainText(/[¥￥]/)
+    await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
     await trigger.press("ArrowDown")
     await expect(menu).toBeVisible()
     await expect(rows.first()).toBeFocused()
@@ -321,15 +318,8 @@ test("changing the language reformats an existing Profile pull timestamp", async
     },
   })
   const at = Date.UTC(2026, 10, 20, 10, 30)
-  await page.addInitScript(
-    ({ address, at }) => {
-      localStorage.setItem(
-        "luster-v3:test:" + address,
-        JSON.stringify({ draws: [{ serial: 62, at }] }),
-      )
-    },
-    { address: wallet.publicKey.toBase58(), at },
-  )
+  const address = wallet.publicKey.toBase58()
+  await savePurchases(page, address, [savedPurchase(address, { serial: 62, at })])
   await page.goto("/profile?lang=ja&signer=injected")
   await page.locator(".account button").click()
   await page.locator("label:has(input[value=pulls])").click()
@@ -375,24 +365,21 @@ displayTest.describe("ECB outage", () => {
   displayTest.use({ fxAvailable: false })
   displayTest("shows the original yen price", async ({ page, displayURL }) => {
     await page.goto(displayURL + "/?lang=en")
-    await expect(page.locator("#m-price s")).toHaveText("¥500")
-    await expect(page.locator("#m-price b")).toHaveText("¥0")
+    await expect(page.locator('[data-serial="10"] .prize-row b')).toHaveText("¥300")
     await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeEnabled()
   })
 })
 
-test("retired links retain the explicit language and signer when opening their sheets", async ({
-  page,
-}) => {
+test("retired links retain the explicit language and signer", async ({ page }) => {
   for (const [path, search, lang, body] of [
-    ["/pay?lang=ja&signer=injected", "?pay=1&lang=ja&signer=injected", "ja", "トークンで"],
+    ["/pay?lang=ja&signer=injected", "?lang=ja&signer=injected", "ja", "マーケット"],
     ["/coins/01?lang=ko", "?lang=ko", "ko", "뽑기 참고가"],
   ]) {
     await page.goto(path)
     expect(new URL(page.url()).search).toBe(search)
     await expect(page.locator("html")).toHaveAttribute("lang", lang)
     await expect(
-      page.locator(path.startsWith("/coins/") ? "#coin-page" : "dialog[open]"),
+      page.locator(path.startsWith("/coins/") ? "#coin-page" : ".market-catalog"),
     ).toContainText(body)
   }
 })

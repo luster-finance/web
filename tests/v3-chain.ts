@@ -3,11 +3,12 @@
 import { Keypair } from "@solana/web3.js"
 import bs58 from "bs58"
 
+import { clusters } from "../src/clusters.ts"
 import { CORE_PROGRAM, POOL_DISCRIMINATOR } from "../worker/v3/decode.ts"
 import { addresses } from "../worker/v3/indexer.ts"
 import type { ChainTransaction, Instruction, Rpc } from "../worker/v3/types"
 
-export const config = { programId: "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf" }
+export const config = { programId: clusters.devnet.programId }
 export const addr = await addresses(config)
 export const buyer = Keypair.generate().publicKey.toBase58()
 export const stranger = Keypair.generate().publicKey.toBase58()
@@ -26,7 +27,7 @@ export function assetBytes(owner: string, serial: number) {
     Buffer.from([2]),
     bs58.decode(addr.collection),
     str(`Coin #${serial}`),
-    str(`https://testnet.luster.finance/inventory/v3/${String(serial).padStart(2, "0")}.json`),
+    str(`https://testnet.luster.finance/inventory/${String(serial).padStart(2, "0")}.json`),
     Buffer.from([0]),
   ])
 }
@@ -129,7 +130,7 @@ export function fakeChain() {
       tx(
         fakeSig("settle" + serial),
         chain.slot,
-        ran(config.programId, ["Program log: Instruction: Settle", ...coreTransfer]),
+        ran(config.programId, ["Program log: Instruction: SettleEcvrf", ...coreTransfer]),
         [{ programIdIndex: 3, accounts: [4, 2, 0, 1, 0], data: bs58.encode(Buffer.from([14])) }],
         keys,
       ),

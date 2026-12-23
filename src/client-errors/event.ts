@@ -24,8 +24,8 @@ const routes = new Set([
   "/",
   "/profile",
   "/trade-demo",
-  "/api/pay/config",
-  "/api/pay/quote",
+  "/api/gacha/status",
+  "/api/gacha/quote",
   "/api/inventory",
   "/api/live/stream",
 ])

@@ -84,6 +84,10 @@ export function openCoin(
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
 
+    const wasDrawn = ({ pool, asset, history }: Detail) =>
+      asset.minted &&
+      !asset.inEscrow &&
+      history.some(({ kind, from }) => kind === "transfer" && from === pool)
     const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
@@ -142,11 +146,10 @@ export function openCoin(
                   : "—"
                 : h("span", { className: "sk", ariaHidden: true }, "00.json"),
             ),
-            tile("Selection", "ORAO VRF, replayable"),
+            // How a coin was selected is only true of one that a draw delivered. A failed read says nothing.
+            detail && wasDrawn(detail) && tile("Selection", "Luster VRF, verifiable"),
           ),
-          import.meta.env.MODE === "pr-preview"
-            ? h("p", { className: "proof-limits" }, proofLimits)
-            : "",
+          h("p", { className: "proof-limits" }, proofLimits),
         )
       }
     }

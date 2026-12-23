@@ -15,6 +15,9 @@ function scene(name, run, next) {
   const note = (type, more) => {
     log.push({ at: Math.round(performance.now() * 10) / 10, type, ...more })
     sessionStorage.setItem("log", JSON.stringify({ name, run, ua: navigator.userAgent, log }))
+    // What a page writes as it goes can miss the next page, so the signals of leaving also go out by themselves.
+    if (type === "beforeunload" || type === "pagehide")
+      navigator.sendBeacon(`/signal?case=${name}&run=${run}&type=${type}&at=${log.at(-1).at}`)
   }
   for (const type of ["beforeunload", "pagehide", "pageshow", "visibilitychange"])
     (type === "visibilitychange" ? document : window).addEventListener(type, (e) => note(type, { persisted: e.persisted }))
@@ -102,6 +105,10 @@ if (action === "serve") {
       if (name === "broken" || (name === "flaky" && count === 1)) return response.writeHead(503).end()
       // 1回目は遅らせて、取得の途中で離れるようにする。
       return count === 1 && name !== "flaky" ? later(3000, good) : good()
+    }
+    if (url.pathname === "/signal") {
+      console.log("signal", name, run, url.searchParams.get("type"), url.searchParams.get("at"))
+      return response.writeHead(204).end()
     }
     if (url.pathname === "/none") return later(500, () => response.writeHead(204).end())
     if (url.pathname === "/next") return later(1000, () => html(page(`<script>fetch("/report",{method:"POST",body:sessionStorage.getItem("log")}).then(()=>location.href=${JSON.stringify(following())})</script>`)))

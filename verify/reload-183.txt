@@ -1,0 +1,147 @@
+// LUS-183: 失敗したimportを同じURLでやり直しても読めない時、ページを1回だけ再読み込みすると読めるかを調べる。製品のコードは使わない。
+//   node reload-183.mjs serve <port> <出力> <回数>   ページを出し、全部の結果がそろったら終わる
+//   node reload-183.mjs drive <port> webkit|chromium  Playwrightで最初のページを開く
+// 場面: none=204で画面に残る / stop=自分で止めて残る / flaky=移動なしで1回だけ503。imports-183.mjsの同じ名前の場面と同じ作り。
+// 流れ: import失敗 → 新しいURLの画像が読めるまで待つ → 同じURLでやり直す → 失敗したらlocation.reload()を1回 → 同じURLでimport
+import { appendFileSync } from "node:fs"
+import { createServer } from "node:http"
+
+const [action, port, target, repeat] = process.argv.slice(2)
+const cases = ["none", "stop", "flaky"]
+const page = (body) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>LUS-183</title>${body}`
+
+// ブラウザーの中で動く。記録はsessionStorageに残し、再読み込みの後も続きに足す。
+function scene(name, run, next) {
+  const key = `${name}-${run}`
+  const kept = JSON.parse(sessionStorage.getItem("log") ?? "null")
+  const again = kept?.key === key
+  const row = again ? kept : { key, name, run, ua: navigator.userAgent, began: Date.now(), log: [] }
+  const note = (type, more) => {
+    row.log.push({ at: Date.now() - row.began, type, ...more })
+    sessionStorage.setItem("log", JSON.stringify(row))
+  }
+  for (const type of ["beforeunload", "pagehide", "pageshow"]) window.addEventListener(type, () => note(type))
+  window.navigation?.addEventListener("navigate", () => note("navigate"))
+  const send = () =>
+    fetch("/report", { method: "POST", body: sessionStorage.getItem("log") }).then(
+      () => (location.href = next),
+      () => setTimeout(send, 500),
+    )
+  const file = `/module.js?case=${name}&run=${run}`
+  if (again) {
+    // The second and last load of this page: one import of the same URL, whatever comes of it.
+    note("page again", { how: performance.getEntriesByType("navigation")[0]?.type })
+    return void import(file)
+      .then(() => note("import after reload loads"), (error) => note("import after reload fails", { message: String(error) }))
+      .then(send)
+  }
+  const began = performance.now()
+  const probe = (done) => {
+    const image = new Image()
+    image.onload = () => {
+      note("image loads")
+      done()
+    }
+    image.onerror = () => {
+      note("image fails")
+      if (performance.now() - began < 20_000) return setTimeout(() => probe(done), 50)
+      note("image never loads")
+      done()
+    }
+    image.src = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='${Math.random()}' width='1' height='1'/>`
+  }
+  note("page first")
+  void import(file).then(
+    () => {
+      note("import loads")
+      void send()
+    },
+    (error) => {
+      note("import fails", { message: String(error) })
+      probe(() =>
+        import(file).then(
+          () => {
+            note("again loads")
+            void send()
+          },
+          (problem) => {
+            note("again fails", { message: String(problem) })
+            note("reload")
+            location.reload()
+          },
+        ),
+      )
+    },
+  )
+  if (name === "flaky") return
+  setTimeout(() => {
+    note("press")
+    document.querySelector("a").click()
+    if (name === "stop") setTimeout(() => (note("stop"), window.stop()), 100)
+  }, 300)
+}
+
+if (action === "serve") {
+  // One entry for each load of the scene's page, holding how often the module was asked for since.
+  const loads = new Map()
+  const reported = new Set()
+  let left = cases.length * Number(repeat)
+  const later = (ms, run) => setTimeout(() => run(), ms)
+  let current = "最初のページ"
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, "http://x")
+    const name = url.searchParams.get("case")
+    const run = Number(url.searchParams.get("run"))
+    const key = `${String(name)}-${run}`
+    const html = (text) => response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }).end(text)
+    if (url.pathname === "/") {
+      console.log("最初のページが開いた")
+      return html(page(`<script>location.href="/scene?case=${cases[0]}&run=0"</script>`))
+    }
+    if (url.pathname === "/scene") {
+      current = `${String(name)} の${run + 1}回目`
+      loads.set(key, [...(loads.get(key) ?? []), 0])
+      const index = cases.indexOf(name) + 1
+      const next = index < cases.length ? `/scene?case=${cases[index]}&run=${run}` : run + 1 < Number(repeat) ? `/scene?case=${cases[0]}&run=${run + 1}` : "/done"
+      return html(page(`<a href="${name === "stop" ? "/next" : "/none"}">次へ</a><script>(${String(scene)})(${JSON.stringify(name)},${run},${JSON.stringify(next)})</script>`))
+    }
+    if (url.pathname === "/module.js") {
+      const asked = loads.get(key)
+      asked[asked.length - 1]++
+      const count = asked.reduce((sum, n) => sum + n, 0)
+      const good = () => response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }).end("export default 1")
+      if (name === "flaky" && count === 1) return response.writeHead(503).end()
+      // 1回目は遅らせて、取得の途中で離れるようにする。
+      return count === 1 ? later(3000, good) : good()
+    }
+    if (url.pathname === "/none") return later(500, () => response.writeHead(204).end())
+    if (url.pathname === "/next") return later(1000, () => html(page("移ってしまった")))
+    if (url.pathname === "/report") {
+      let body = ""
+      request.on("data", (part) => (body += part))
+      return request.on("end", () => {
+        const row = JSON.parse(body)
+        response.writeHead(200).end()
+        if (reported.has(row.key)) return
+        reported.add(row.key)
+        appendFileSync(target, body + "\n")
+        const failed = row.log.filter(({ type }) => type === "image fails").length
+        const steps = row.log.filter(({ type }) => type !== "image fails").map(({ at, type, how }) => `${type}${how ? `(${how})` : ""}@${at}`)
+        // Short, one line for every run: the runner's log drops lines when many long ones come at once.
+        console.log(`ROW ${row.name} ${row.run} | page loads ${loads.get(row.key).length} | module asked for ${loads.get(row.key).join(" then ")} | images failed ${failed} | ${steps.join(" ")}`)
+        if (--left === 0) later(500, () => (console.log("全部そろった", row.ua), process.exit(0)))
+      })
+    }
+    return html(page("終わり"))
+  })
+  server.listen(Number(port), "127.0.0.1", () => console.log("serving", server.address().port))
+  later(Number(repeat) * 60_000 + 420_000, () => (console.log(`時間切れ。${current}で止まった。残り${String(left)}`), process.exit(1)))
+} else {
+  const browser = await (await import("@playwright/test"))[target].launch()
+  const tab = await browser.newPage()
+  await tab.goto(`http://127.0.0.1:${port}/`, { waitUntil: "commit" })
+  const until = Date.now() + 300_000
+  while (new URL(tab.url()).pathname !== "/done" && Date.now() < until) await new Promise((done) => setTimeout(done, 200))
+  if (Date.now() >= until) console.log("時間切れ。開いていたページ:", tab.url())
+  await browser.close()
+}

@@ -2,44 +2,106 @@ import { test as base } from "@playwright/test"
 
 export * from "@playwright/test"
 
-// Keeps what the page reported and asked for, and prints it when a test fails. It listens only.
+// Keeps what the page reported and asked for, and prints it after every run, passed or failed. It listens only.
+// Every time is the machine's clock in ms since the test began, in the page and here alike. A document keeps its number
+// when it comes back from the back/forward cache.
+// The notes are written as in back-press.spec.ts, with the clock and the document's number added.
+const install = () => {
+  if (window !== top) return
+  const doc = Math.random().toString(36).slice(2, 6)
+  const note = (type: string, detail: Record<string, unknown> = {}) =>
+    console.debug("press183 " + JSON.stringify({ at: Date.now(), type, doc, path: location.pathname, ...detail }))
+  const name = (target: EventTarget | null) =>
+    target instanceof Element
+      ? target.localName + (target.id && "#" + target.id) + (target.closest("a") ? " in a " + target.closest("a")!.getAttribute("href") : "")
+      : String(target)
+  note("document starts")
+  let fading = false
+  let ready = false
+  setInterval(() => {
+    const button = document.querySelector<HTMLButtonElement>(".account .sign-in")
+    const now = !!button && !button.disabled && button.getAttribute("aria-disabled") !== "true"
+    if (now && !ready) note("sign-in enabled", { fading })
+    ready = now
+  }, 20)
+  addEventListener("pageshow", (event) => {
+    ready = false
+    note("pageshow", { persisted: event.persisted })
+  })
+  addEventListener("pagehide", (event) => note("pagehide", { persisted: event.persisted }))
+  addEventListener("beforeunload", () => note("beforeunload"))
+  addEventListener("pagereveal", (event) => {
+    const transition = (event as Event & { viewTransition?: ViewTransition | null }).viewTransition
+    note("pagereveal", { transition: !!transition })
+    if (!transition) return
+    fading = true
+    transition.ready.then(
+      () => note("fade ready"),
+      () => note("fade skipped"),
+    )
+    void transition.finished.finally(() => {
+      fading = false
+      note("fade finished")
+    })
+  })
+  for (const type of ["pointerdown", "pointerup", "click"])
+    addEventListener(
+      type,
+      (event) => {
+        const { clientX, clientY, target } = event as MouseEvent
+        note(type, { target: name(target), under: name(document.elementFromPoint(clientX, clientY)), x: Math.round(clientX), y: Math.round(clientY), fading })
+        // After every listener of the page has had it.
+        if (type === "click") setTimeout(() => note("click done", { prevented: event.defaultPrevented }))
+      },
+      { capture: true },
+    )
+}
+
 export const test = base.extend<{ diag183: void }>({
   diag183: [
     async ({ page }, use, info) => {
       const start = Date.now()
       const log: [number, string][] = []
-      const note = (text: string) => {
+      const note = (text: string, at = Date.now()) => {
         const last = log.at(-1)
         // The page reports every 20 ms: a run of the same line is kept as its first time and its count.
         if (last && last[1].replace(/ x\d+$/, "") === text) {
           const count = Number(/ x(\d+)$/.exec(last[1])?.[1] ?? 1) + 1
           last[1] = `${text} x${count}`
-        } else log.push([Date.now() - start, text])
+        } else log.push([at - start, text])
       }
       const path = (url: string) => {
         const { pathname, search } = new URL(url)
         return pathname + search
       }
-      page.on("console", (message) => note(`${message.type()}: ${message.text().slice(0, 200)}`))
+      page.on("console", (message) => {
+        if (message.text().startsWith("press183 ")) {
+          const { at, ...rest } = JSON.parse(message.text().slice(9)) as { at: number }
+          note("page " + JSON.stringify(rest), at)
+        } else note(`${message.type()}: ${message.text().slice(0, 200)}`)
+      })
       page.on("pageerror", (error) => note("pageerror: " + error.message.slice(0, 200)))
       page.on("requestfailed", (request) => note(`failed: ${path(request.url())} ${request.failure()?.errorText ?? ""}`))
       page.on("request", (request) => {
         if (request.isNavigationRequest()) note("navigation asked: " + path(request.url()))
+        else if (request.url().includes("_rsc")) note("router asked: " + path(request.url()))
       })
       page.on("framenavigated", (frame) => {
         if (frame === page.mainFrame()) note("navigated: " + frame.url())
       })
+      await page.addInitScript(install)
       await use()
-      if (info.status === info.expectedStatus) return
+      const passed = info.status === info.expectedStatus
+      if (passed && !info.title.startsWith("the pressed menu")) return
       const errors = info.errors.map(({ stack, message }) => ({
-        line: Number(/route-motion\.spec\.ts:(\d+)/.exec(stack ?? "")?.[1] ?? /page-module\.spec\.ts:(\d+)/.exec(stack ?? "")?.[1] ?? 0),
+        line: Number(/(?:route-motion|page-module)\.spec\.ts:(\d+)/.exec(stack ?? "")?.[1] ?? 0),
         message: (message ?? "").replace(/\u001b\[[0-9;]*m/g, "").split("\n").slice(0, 6).join(" / ").slice(0, 400),
       }))
       const heads = await Promise.race([
         page.locator("h1").allTextContents(),
         new Promise<string>((done) => setTimeout(() => done("no answer in 3 s"), 3000)),
       ]).catch(String)
-      console.log("FAIL183 " + JSON.stringify({ project: info.project.name, title: info.title, status: info.status, errors, heads, url: page.url(), log }))
+      console.log((passed ? "PASS183 " : "FAIL183 ") + JSON.stringify({ project: info.project.name, title: info.title, status: info.status, errors, heads, url: page.url(), log: log.sort((a, b) => a[0] - b[0]) }))
     },
     { auto: true },
   ],

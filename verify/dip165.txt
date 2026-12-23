@@ -1,40 +1,163 @@
-// usage: bun dip165.ts <release-origin> <fixed-origin>: opens Add SOL from Profile, with reduced motion on a wide WebKit
-// page, 40 times on each product in turn, and prints every painted frame where the page brightens after it has darkened.
-import { webkit } from "@playwright/test"
+// usage: bun record.ts <release-origin> <origin of #100> <out>
+// Films Draw again on a result whose wallet has too little SOL, on both products in turn. The balance is answered while
+// the result leaves ("quick") or 1.2 s after it has gone ("late"). "ordinary" opens Add SOL on its own from Profile, for
+// comparison. Keeps the darkness of every painted frame.
+import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 
-const sides = [["release", process.argv[2]!], ["fixed", process.argv[3]!]] as const
-const total = { release: [0, 0], fixed: [0, 0] }
-for (let round = 0; round < 40; round++) {
-  const browser = await webkit.launch()
-  for (const [side, origin] of round % 2 ? sides : [...sides].reverse()) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", recordVideo: { dir: "dip-video", size: { width: 1440, height: 900 } } })
-    const page = await context.newPage()
-    await page.goto(origin + "/profile?review=signed-in&lang=ja")
-    const button = page.locator("main button", { hasText: "SOL を入れる" }).first()
-    await button.waitFor()
-    await page.waitForTimeout(1000)
-    await page.evaluate(() => {
-      const frames: [number, number][] = []
-      Object.assign(window, { frames })
-      document.addEventListener("click", () => {
-        const start = performance.now()
-        const sample = () => {
-          const sheet = document.querySelector("dialog.sheet:modal")
-          frames.push([Math.round(performance.now() - start), sheet ? Number(getComputedStyle(sheet, "::backdrop").opacity) * 0.45 : 0])
-          if (performance.now() - start < 600) requestAnimationFrame(sample)
+import { chromium, devices, webkit, type Browser } from "@playwright/test"
+
+const [release = "", fixed = "", out = "raw"] = process.argv.slice(2)
+const sides = [["before", release], ["after", fixed]] as const
+const sizes = { sp: { width: 390, height: 844 }, pc: { width: 1440, height: 900 } }
+type Size = keyof typeof sizes
+type Answer = "quick" | "late" | "ordinary"
+type Motion = "full" | "reduce"
+type Frame = { ms: number; dark: number; sheets: string[]; label: string; seen: boolean }
+mkdirSync(out, { recursive: true })
+const rows: object[] = []
+const stopped: string[] = []
+
+const limit = <T>(work: Promise<T>, ms: number, what: string) => {
+  let timer: ReturnType<typeof setTimeout>
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("no answer: " + what)), ms))),
+  ]).finally(() => clearTimeout(timer))
+}
+
+async function film(browser: Browser, engine: string, size: Size, motion: Motion, answer: Answer, rate: number, round: number, side: string, origin: string) {
+  const { defaultBrowserType: _, ...phone } = devices["iPhone 14"]
+  const context = await browser.newContext({
+    ...(size === "sp" ? phone : {}),
+    viewport: sizes[size],
+    deviceScaleFactor: 1,
+    reducedMotion: motion === "reduce" ? "reduce" : "no-preference",
+    recordVideo: { dir: out, size: sizes[size] },
+  })
+  const page = await context.newPage()
+  await page.addInitScript(({ answer, rate, halfway }) => {
+    const state = { pressed: 0, answered: 0 }
+    Object.assign(window, { again: state })
+    const wait = window.setTimeout.bind(window)
+    // The sample takes 300 ms to read the network cost, longer than the result takes to leave.
+    window.setTimeout = ((run: () => void, ms?: number, ...rest: unknown[]) =>
+      wait(run, state.pressed && ms === 300 ? 0 : ms, ...rest)) as typeof window.setTimeout
+    const ask = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (!url.includes("/api/design-rpc")) return ask(input, init)
+      if (answer !== "ordinary" && state.pressed && String(init?.body).includes("getBalance") && !state.answered) {
+        const ready = () => {
+          const left = document.querySelector("dialog.sheet:modal")
+          if (answer === "late") return !left
+          return performance.now() - state.pressed >= halfway / rate
         }
-        requestAnimationFrame(sample)
-      }, { capture: true, once: true })
-    })
-    await button.click()
-    await page.waitForTimeout(900)
-    const frames = await page.evaluate(() => (window as unknown as { frames: [number, number][] }).frames)
-    const dips = frames.filter(([, dark], i) => i && dark < frames[i - 1]![1] - 0.003)
-    total[side][0]!++
-    if (dips.length) total[side][1]!++
-    console.log("DIP", side, round, frames.length, "frames", JSON.stringify(dips))
-    await context.close()
-  }
-  await browser.close()
+        while (!ready()) await new Promise(requestAnimationFrame)
+        if (answer === "late") await new Promise<void>((done) => wait(done, 1200))
+        state.answered = performance.now() - state.pressed
+      }
+      return ask(url.replace(/lamports=\d+/, "lamports=0"), init)
+    }
+  }, { answer, rate, halfway: motion === "reduce" ? 40 : 85 })
+  const began = Date.now()
+  const ordinary = answer === "ordinary"
+  await page.goto(origin + (ordinary ? "/profile?review=signed-in&lang=ja" : "/?review=result&lang=ja"))
+  const button = ordinary
+    ? page.locator("main button", { hasText: "SOL を入れる" }).first()
+    : page.locator("dialog.sheet:modal .sheet-actions .btn-primary")
+  await button.waitFor()
+  await page.waitForTimeout(1500)
+  const span = answer === "late" ? 700 / rate + 1700 : 900 / rate
+  await page.evaluate(({ rate, span }) => {
+    const record = { frames: [] as object[], done: false }
+    const state = (window as unknown as { again: { pressed: number } }).again
+    Object.assign(window, { record })
+    // Turns from black to white with the press, so both videos can be cut at the same moment.
+    const mark = document.createElement("div")
+    mark.style.cssText = "position:fixed;inset:0 auto auto 0;width:8px;height:8px;margin:0;border:0;padding:0;background:#000"
+    document.body.append(mark)
+    mark.popover = "manual"
+    mark.showPopover()
+    const slow = () => {
+      for (const motion of document.getAnimations())
+        if (motion instanceof CSSTransition) motion.playbackRate = rate
+    }
+    if (rate !== 1) {
+      document.addEventListener("transitionrun", slow)
+      window.addEventListener("click", slow)
+      // A sheet that opens once the balance has come is slow from its first moment too.
+      new MutationObserver(slow).observe(document, { subtree: true, attributeFilter: ["open"] })
+    }
+    document.addEventListener("click", () => {
+      const start = (state.pressed = performance.now())
+      mark.style.background = "#fff"
+      const sample = () => {
+        const ms = performance.now() - start
+        const sheets = Array.from(document.querySelectorAll<HTMLElement>("dialog.sheet:modal"))
+        const layers = sheets.map((sheet) => {
+          const backdrop = getComputedStyle(sheet, "::backdrop")
+          return Number(/,\s*([\d.]+)\)$/.exec(backdrop.backgroundColor)?.[1] ?? 1) * Number(backdrop.opacity)
+        })
+        const button = document.querySelector<HTMLElement>("#m-action button")
+        const box = button?.getBoundingClientRect()
+        record.frames.push({
+          ms: Math.round(ms * 10) / 10,
+          dark: Number((1 - layers.reduce((left, dark) => left * (1 - dark), 1)).toFixed(4)),
+          sheets: sheets.map((sheet, i) => `${sheet.getAttribute("aria-label")}${sheet.hasAttribute("data-closing") ? "(closing)" : ""}:${layers[i]!.toFixed(3)}`),
+          label: button?.textContent ?? "",
+          seen: !!box && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight,
+        })
+        if (ms < span) requestAnimationFrame(sample)
+        else record.done = true
+      }
+      requestAnimationFrame(sample)
+    }, { capture: true, once: true })
+  }, { rate, span })
+  await page.waitForTimeout(400)
+  const clock = (Date.now() - began) / 1000
+  if (size === "sp") await button.tap()
+  else await button.click()
+  await page.waitForFunction(() => (window as unknown as { record: { done: boolean } }).record.done)
+  await page.waitForTimeout(400)
+  const { frames, answered } = await page.evaluate(() => {
+    const { record, again } = window as unknown as { record: { frames: Frame[] }; again: { answered: number } }
+    return { frames: record.frames, answered: again.answered }
+  })
+  const video = page.video()!
+  await context.close()
+  const name = `${engine}-${size}-${motion}-${answer}-${rate === 1 ? "normal" : "quarter"}-${round}-${side}`
+  renameSync(await video.path(), `${out}/${name}.webm`)
+  rows.push({ name, engine, size, motion, answer, rate, round, side, clock, span, answered, frames })
+  console.log(name, "answered", Math.round(answered), "frames", frames.length)
+}
+
+const engine = process.env.ENGINE as "chromium" | "webkit"
+const type = { chromium, webkit }[engine]
+let browser = await type.launch()
+const size = process.env.SIZE as Size
+// Only the ordinary opening at the usual speed, release and #100 in turn, in one browser that stays open as in the first recording.
+for (let round = 1; round <= 40; round++)
+  for (const motion of ["full", "reduce"] as const)
+    for (const [side, origin] of round % 2 ? sides : [...sides].reverse()) {
+      const name = `${motion}-${round}-${side}`
+      try {
+        await limit(film(browser, engine, size, motion, "ordinary", 1, round, side, origin), 45_000, name)
+      } catch (error) {
+        stopped.push(name + ": " + String(error).split("\n")[0])
+        console.log("STOPPED", stopped.at(-1))
+        await limit(browser.close(), 10_000, "close").catch(() => {})
+        browser = await type.launch()
+      }
+    }
+const total: Record<string, [number, number]> = {}
+for (const row of rows as { motion: Motion; side: string; round: number; frames: Frame[] }[]) {
+  const dips = row.frames.flatMap(({ ms, dark }, i) => (i && dark < row.frames[i - 1]!.dark - 0.003 ? [[ms, row.frames[i - 1]!.dark, dark, row.frames[i + 1]?.dark]] : []))
+  const count = (total[`${row.motion} ${row.side}`] ??= [0, 0])
+  count[0]++
+  if (dips.length) count[1]++
+  if (dips.length) console.log("DIP", row.motion, row.side, row.round, JSON.stringify(dips))
 }
 console.log("DIP TOTAL", JSON.stringify(total))
+await limit(browser.close(), 10_000, "close").catch(() => {})
+writeFileSync(`${out}/record.json`, JSON.stringify({ rows, stopped }))
+console.log("STOPPED TOTAL", stopped.length)

@@ -40,4 +40,4 @@ jobs:
       - name: Open Add SOL on its own, 40 times on each product
         run: |
           cp verify/dip165.txt dip165.ts
-          bun dip165.ts http://127.0.0.1:5181 http://127.0.0.1:5183
+          ENGINE=webkit SIZE=pc bun dip165.ts http://127.0.0.1:5181 http://127.0.0.1:5183 "$RUNNER_TEMP/raw" | grep -E "DIP|STOPPED"

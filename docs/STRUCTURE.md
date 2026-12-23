@@ -25,6 +25,8 @@
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
 | [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動する、ページ共通のAudioContext                                                     |
 | [src/edition/pack-opening/tear-sound](../src/edition/pack-opening/tear-sound)                      | 開封画面から読み込む録音、剥がした距離から再生を予約する処理、素材の出所                             |
+| [src/edition/pack-opening/reveal-sound](../src/edition/pack-opening/reveal-sound)                  | 当選の音4本と、画面の時刻に合わせた再生、素材の出所。時刻の表は同じ階層の `fanfare.ts`               |
+| [scripts/reveal-sound](../scripts/reveal-sound)                                                    | 当選の音4本の書き出しと計測                                                                          |
 | [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                                 |
 | [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表、排出率と期待値の計算、抽選の代金と見積もりの取得                            |
 | [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                |

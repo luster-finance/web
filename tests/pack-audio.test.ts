@@ -131,10 +131,160 @@ for (const action of ["tear", "reveal"] as const) {
       audio.activate()
       await deliver()
       breakState()
-      expect(() => (action === "tear" ? audio.move(0.4, 100) : audio.reveal("rare"))).not.toThrow()
+      expect(() =>
+        action === "tear" ? audio.move(0.4, 100) : audio.reveal(performance.now()),
+      ).not.toThrow()
       expect(schedules).toHaveLength(0)
     } finally {
       restore()
     }
   })
 }
+
+/** A page whose files arrive when the test says so. `requests` are the tiers and "recorded", in order. */
+function fakePage({ failing = false, reduced = false } = {}) {
+  const requests: string[] = []
+  const starts: number[] = []
+  let stops = 0
+  const recording = Promise.withResolvers<Response>()
+  const request = spyOn(globalThis, "fetch").mockImplementation(((input: URL) => {
+    const name = /([a-z]+)\.m4a/.exec(String(input))![1]!
+    requests.push(name)
+    if (name === "recorded") return recording.promise
+    return Promise.resolve(new Response(new Uint8Array(1), { status: failing ? 404 : 200 }))
+  }) as typeof fetch)
+  const samples = new Float32Array(48_000)
+  samples[0] = 0.6
+  const node = () => ({
+    connect: <T>(next: T) => next,
+    disconnect() {},
+    gain: { setValueAtTime() {}, linearRampToValueAtTime() {} },
+  })
+  const context = {
+    state: "running",
+    currentTime: 0,
+    destination: {},
+    decodeAudioData: async () => ({
+      duration: 5,
+      sampleRate: 48_000,
+      getChannelData: () => samples,
+    }),
+    createGain: node,
+    createBufferSource: () => ({
+      ...node(),
+      start: (_when: number, offset: number) => starts.push(offset),
+      stop: () => stops++,
+    }),
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+  return {
+    audio: packAudio(
+      { context: context as unknown as AudioContext, activate() {}, rest() {} },
+      () => reduced,
+    ),
+    requests,
+    starts,
+    stops: () => stops,
+    settle,
+    /** The tear's own recording is over with. It does not matter here that it failed. */
+    async tearLoaded() {
+      recording.resolve(new Response(null, { status: 404 }))
+      await settle()
+    },
+    restore: () => request.mockRestore(),
+  }
+}
+
+test("only the drawn tier's sound loads, after the tear's and while no finger moves", async () => {
+  const page = fakePage()
+  const { audio, requests, starts, settle, restore } = page
+  try {
+    audio.activate()
+    audio.expect("rare")
+    await settle()
+    expect(requests).toEqual(["recorded"])
+    audio.still(false)
+    await page.tearLoaded()
+    expect(requests).toEqual(["recorded"])
+    audio.still(true)
+    await settle()
+    expect(requests).toEqual(["recorded", "rare"])
+    expect(starts).toHaveLength(0)
+    audio.reveal(performance.now())
+    expect(starts).toHaveLength(1)
+  } finally {
+    restore()
+  }
+})
+
+test("a sound that arrives late or is turned on again joins where the picture is", async () => {
+  const page = fakePage()
+  const { audio, starts, stops, settle, restore } = page
+  try {
+    audio.activate()
+    audio.expect("grail")
+    audio.reveal(performance.now() - 2000)
+    expect(starts).toHaveLength(0)
+    await page.tearLoaded()
+    expect(starts).toHaveLength(1)
+    expect(starts[0]!).toBeGreaterThan(2)
+    audio.toggle(true)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(stops()).toBe(1)
+    audio.toggle(true)
+    await settle()
+    expect(starts).toHaveLength(2)
+    expect(starts[1]!).toBeGreaterThan(starts[0]!)
+  } finally {
+    restore()
+  }
+})
+
+test("a sound that cannot be read leaves the reveal silent", async () => {
+  const page = fakePage({ failing: true })
+  const { audio, requests, starts, settle, restore } = page
+  try {
+    audio.activate()
+    audio.expect("common")
+    await page.tearLoaded()
+    audio.reveal(performance.now())
+    await settle()
+    expect(requests).toEqual(["recorded", "common"])
+    expect(starts).toHaveLength(0)
+    expect(() => audio.leave()).not.toThrow()
+  } finally {
+    restore()
+  }
+})
+
+test("reduced motion loads and plays nothing", async () => {
+  const page = fakePage({ reduced: true })
+  const { audio, requests, starts, restore } = page
+  try {
+    audio.activate()
+    audio.expect("grail")
+    await page.tearLoaded()
+    audio.reveal(performance.now())
+    expect(requests).toEqual([])
+    expect(starts).toEqual([])
+  } finally {
+    restore()
+  }
+})
+
+test("after Skip no sound loads or starts", async () => {
+  const page = fakePage()
+  const { audio, requests, starts, restore } = page
+  try {
+    audio.activate()
+    await page.tearLoaded()
+    audio.end()
+    audio.expect("grail")
+    audio.reveal(performance.now())
+    await page.settle()
+    expect(requests).toEqual(["recorded"])
+    expect(starts).toEqual([])
+  } finally {
+    restore()
+  }
+})

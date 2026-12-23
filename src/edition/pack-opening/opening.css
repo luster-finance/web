@@ -16,6 +16,7 @@ dialog.pack-opening {
   --sb: calc(var(--ty) + 8px); /* strip box height */
   --coin: min(calc(var(--sw) * 0.54), 230px);
   --orb: min(calc(var(--sw) * 0.4), 170px);
+  --stand: 37%; /* the middle of the coin */
   --t1: #fff;
   --t2: 255, 255, 255;
   --t3: 255, 255, 255;
@@ -46,6 +47,7 @@ dialog.pack-opening {
     --top: max(64px, calc(var(--sh) * 0.46 - var(--ph) / 2));
     --coin: min(calc(var(--sh) * 0.34), 300px);
     --orb: min(calc(var(--sh) * 0.24), 210px);
+    --stand: 41%;
   }
 }
 dialog.pack-opening[data-tier="grail"],
@@ -60,8 +62,48 @@ dialog.pack-opening[data-tier="common"] {
   --t2: 226, 231, 239;
   --t3: 174, 182, 194;
 }
-dialog.pack-opening > * {
+dialog.pack-opening > *,
+dialog.pack-opening .stage > * {
   position: absolute;
+}
+/* Everything a hit shakes. The buttons and the background stay still. */
+dialog.pack-opening .stage {
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+dialog.pack-opening .scene {
+  pointer-events: auto;
+}
+/* Wider than the page, so that a shake never shows its edge. */
+dialog.pack-opening .dim,
+dialog.pack-opening .blast {
+  inset: -24px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+dialog.pack-opening .dim {
+  background: #050403;
+}
+dialog.pack-opening .blast {
+  background: radial-gradient(
+    circle at 50% var(--stand),
+    #fff 0,
+    #fff6de 24%,
+    rgba(233, 200, 119, 0.72) 52%,
+    rgba(168, 130, 58, 0.3) 100%
+  );
+}
+dialog.pack-opening[data-tier="common"] .blast,
+dialog.pack-opening[data-tier="scarce"] .blast {
+  background: radial-gradient(
+    circle at 50% var(--stand),
+    #fff 0,
+    #f6f7fa 22%,
+    rgba(226, 231, 239, 0.62) 50%,
+    rgba(174, 182, 194, 0.24) 100%
+  );
 }
 dialog.pack-opening .bg,
 dialog.pack-opening .flash {
@@ -449,16 +491,55 @@ dialog.pack-opening .orb-white {
     rgba(255, 255, 255, 0) 100%
   );
 }
-dialog.pack-opening .orb-tier {
+dialog.pack-opening .orb-swell {
+  will-change: transform;
+}
+dialog.pack-opening :is(.orb-silver, .orb-gold, .orb-rainbow, .orb-ripple) {
   opacity: 0;
+  will-change: opacity;
+}
+dialog.pack-opening .orb-silver {
   background: radial-gradient(
     closest-side,
     #fff 0,
-    var(--t1) 20%,
-    rgba(var(--t2), 0.88) 42%,
-    rgba(var(--t3), 0.34) 68%,
-    rgba(var(--t3), 0) 100%
+    #fff 24%,
+    rgba(226, 231, 239, 0.86) 42%,
+    rgba(174, 182, 194, 0.34) 68%,
+    rgba(174, 182, 194, 0) 100%
   );
+}
+dialog.pack-opening .orb-gold {
+  background: radial-gradient(
+    closest-side,
+    #fff 0,
+    #fff4d6 24%,
+    rgba(233, 200, 119, 0.94) 44%,
+    rgba(168, 130, 58, 0.46) 70%,
+    rgba(168, 130, 58, 0) 100%
+  );
+}
+/* Colours at the rim of a Grail's light, and nowhere else. */
+dialog.pack-opening .orb .orb-rainbow {
+  inset: -14%;
+  background: conic-gradient(#ff9d9d, #ffe08a, #a8f0b0, #8fdcff, #b7a4ff, #ff9de0, #ff9d9d);
+  -webkit-mask-image: radial-gradient(
+    closest-side,
+    transparent 56%,
+    #000 72%,
+    rgba(0, 0, 0, 0.5) 82%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    closest-side,
+    transparent 56%,
+    #000 72%,
+    rgba(0, 0, 0, 0.5) 82%,
+    transparent 100%
+  );
+}
+dialog.pack-opening .orb-ripple {
+  border: 2px solid rgba(255, 250, 236, 0.9);
+  will-change: transform, opacity;
 }
 dialog.pack-opening .orb-wisp {
   background: conic-gradient(
@@ -473,10 +554,6 @@ dialog.pack-opening .orb-wisp {
   mask-image: radial-gradient(closest-side, transparent 30%, #000 48%, transparent 84%);
   animation: pack-spin 2.6s linear infinite;
 }
-dialog.pack-opening[data-tier="grail"] .orb-pulse {
-  animation: pack-pulse 0.56s ease-in-out infinite alternate;
-}
-
 dialog.pack-opening .orb .orb-wait {
   inset: -9%;
   border: 2px solid rgba(255, 255, 255, 0.16);
@@ -507,47 +584,26 @@ dialog.pack-opening .halo {
     rgba(var(--t3), 0) 100%
   );
 }
-dialog.pack-opening .rays {
-  --d: min(calc(var(--sh) * 1.5), calc(var(--sw) * 2.2), 1200px);
+dialog.pack-opening .rays,
+dialog.pack-opening .prism {
   left: calc(var(--d) / -2);
   top: calc(var(--d) / -2);
   width: var(--d);
   height: var(--d);
-  -webkit-mask-image: radial-gradient(
-    closest-side,
-    #000 0,
-    rgba(0, 0, 0, 0.55) 34%,
-    transparent 74%
-  );
-  mask-image: radial-gradient(closest-side, #000 0, rgba(0, 0, 0, 0.55) 34%, transparent 74%);
 }
-dialog.pack-opening .rays i {
+dialog.pack-opening .rays {
+  --d: min(calc(var(--sh) * 1.5), calc(var(--sw) * 2.6), 1400px);
+}
+dialog.pack-opening .ray {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  will-change: transform;
 }
-dialog.pack-opening .rays .r1 {
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(255, 244, 214, 0) 0deg,
-    rgba(255, 233, 170, 0.6) 3deg,
-    rgba(168, 130, 58, 0) 9deg,
-    rgba(255, 244, 214, 0) 18deg
-  );
-  animation: pack-spin 16s linear infinite;
-}
-dialog.pack-opening .rays .r2 {
-  background: repeating-conic-gradient(
-    from 6deg,
-    rgba(255, 244, 214, 0) 0deg,
-    rgba(255, 244, 214, 0.34) 5deg,
-    rgba(255, 244, 214, 0) 13deg,
-    rgba(255, 244, 214, 0) 30deg
-  );
-  animation: pack-spin 23s linear infinite reverse;
-}
-dialog.pack-opening[data-tier="rare"] .rays .r2 {
-  display: none;
+dialog.pack-opening .prism {
+  --d: calc(var(--coin) * 2.3);
 }
 dialog.pack-opening .ring {
   --d: calc(var(--coin) * 1.05);
@@ -594,16 +650,6 @@ dialog.pack-opening .coin-fx {
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
 }
-dialog.pack-opening .glint {
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    rgba(255, 255, 255, 0) 20%,
-    rgba(255, 255, 255, 0.9) 50%,
-    rgba(255, 255, 255, 0) 80%
-  );
-  opacity: 0;
-}
 dialog.pack-opening .sweep {
   left: 0;
   top: -20%;
@@ -616,6 +662,63 @@ dialog.pack-opening .sweep {
     rgba(243, 227, 181, 0) 100%
   );
   transform: translate3d(-180%, 0, 0) skewX(-18deg);
+}
+
+/* ── Name of the tier ────────────────────────────────────────────── */
+/* The window and the text in it move against each other, so the letters stand still while they appear. */
+dialog.pack-opening .tier-name {
+  --name: 28px;
+  top: calc(var(--stand) + var(--coin) / 2 + 22px);
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  font: 400 var(--name) / 1.16 var(--serif);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--t1);
+  pointer-events: none;
+}
+dialog.pack-opening .tier-name[hidden] {
+  display: none;
+}
+dialog.pack-opening[data-tier="scarce"] .tier-name {
+  --name: 40px;
+}
+dialog.pack-opening[data-tier="rare"] .tier-name {
+  --name: 72px;
+}
+dialog.pack-opening[data-tier="grail"] .tier-name {
+  --name: 96px;
+}
+dialog.pack-opening .name-window,
+dialog.pack-opening .name-text {
+  display: block;
+  padding-inline: 0.12em 0.08em;
+  will-change: transform;
+}
+dialog.pack-opening .name-window {
+  grid-area: 1 / 1;
+  padding: 0;
+  overflow: hidden;
+  transform: translate3d(-101%, 0, 0);
+}
+dialog.pack-opening .name-text {
+  transform: translate3d(101%, 0, 0);
+}
+dialog.pack-opening .name-light {
+  grid-area: 1 / 1;
+  width: 100%;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse 12% 50% at 50% 50%,
+    #fff 0,
+    rgba(255, 244, 214, 0.7) 30%,
+    rgba(233, 200, 119, 0) 100%
+  );
+  will-change: transform, opacity;
 }
 
 /* ── Interface ───────────────────────────────────────────────────── */
@@ -703,14 +806,11 @@ dialog.pack-opening[data-rm="1"] .sheen,
 dialog.pack-opening[data-rm="1"] .track,
 dialog.pack-opening[data-rm="1"] .runner,
 dialog.pack-opening[data-rm="1"] .orb-wisp,
-dialog.pack-opening[data-rm="1"] .orb-pulse,
-dialog.pack-opening[data-rm="1"] .orb-wait,
-dialog.pack-opening[data-rm="1"] .rays i {
+dialog.pack-opening[data-rm="1"] .orb-wait {
   animation: none;
 }
 dialog.pack-opening[data-rm="1"] .sheen,
-dialog.pack-opening[data-rm="1"] .track,
-dialog.pack-opening[data-rm="1"] .rays {
+dialog.pack-opening[data-rm="1"] .track {
   display: none;
 }
 @keyframes pack-float {
@@ -771,14 +871,6 @@ dialog.pack-opening[data-rm="1"] .rays {
     opacity: 0;
   }
 }
-@keyframes pack-pulse {
-  from {
-    transform: scale(0.94);
-  }
-  to {
-    transform: scale(1.12);
-  }
-}
 @keyframes pack-spin {
   to {
     transform: rotate(360deg);
@@ -827,11 +919,11 @@ dialog.pack-opening .orb {
   transform-origin: center;
 }
 dialog.pack-opening .coin-pos {
-  top: 37%;
+  top: var(--stand);
   translate: 0 -50%;
 }
 dialog.pack-opening .glowset {
-  top: 37%;
+  top: var(--stand);
 }
 dialog.pack-opening .wait {
   opacity: 1;
@@ -851,14 +943,22 @@ dialog.pack-opening[data-phase="returning"] .hit {
   display: block;
 }
 dialog.pack-opening[data-rm="1"]
-  :is(.leak, .mouthline, .spill, .fglow, .amb, .flash, .pillar, .ring) {
+  :is(
+    .leak,
+    .mouthline,
+    .spill,
+    .fglow,
+    .amb,
+    .flash,
+    .pillar,
+    .dim,
+    .blast,
+    .glowset,
+    .fx,
+    .orb-ripple,
+    .tier-name
+  ) {
   display: none;
-}
-@media (min-aspect-ratio: 1/1) {
-  dialog.pack-opening .coin-pos,
-  dialog.pack-opening .glowset {
-    top: 41%;
-  }
 }
 .pack-result-handoff {
   position: fixed;
@@ -885,7 +985,6 @@ dialog.pack-opening[data-phase="wait"] .orb-wisp {
   opacity: 0;
 }
 
-dialog.pack-opening:not([data-phase="wait"]) .orb-wait,
-dialog.pack-opening:not([data-phase="reveal"]) .rays i {
+dialog.pack-opening:not([data-phase="wait"]) .orb-wait {
   animation-play-state: paused;
 }

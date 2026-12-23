@@ -10,10 +10,11 @@ import {
   outCubic,
   particles,
   spring,
-  tiers,
   tween,
   wait,
 } from "./effects"
+import { fanfares, type Fanfare } from "./fanfare"
+import { revealStage } from "./reveal-stage"
 import { packAudio } from "./tear-sound/pack-audio"
 
 import "./opening.css"
@@ -75,10 +76,7 @@ export function playOpening(
   const audio = packAudio(audioSpeaker, reduceMotion)
 
   const bg = div("bg")
-  const halo = div("halo")
-  const rays = div("rays", ornament("r1"), ornament("r2"))
-  const ring = div("ring")
-  const glow = div("glowset", halo, rays, ring)
+  const light = revealStage(signal)
   const ambient = div("amb")
   const pillar = div("pillar")
   const body = div("body pk")
@@ -118,20 +116,9 @@ export function playOpening(
   )
   const drop = div("drop", div("shadow"), div("float", div("sway", tilt)))
   const scene = div("scene", drop)
-  const white = ornament("orb-white")
-  const tinted = ornament("orb-tier")
-  const orb = div(
-    "orb",
-    div("orb-pulse", white, tinted, ornament("orb-wisp")),
-    ornament("orb-wait"),
-  )
-  const sweep = ornament("sweep")
-  const glint = ornament("glint")
-  const coinFx = div("coin-fx", glint, sweep)
-  const spin = div("coin-spin", coinFx)
-  const coin = div("coin-pos", spin)
-  const burstCanvas = h("canvas", { className: "fx" })
+  const { orb, coin } = light
   const flash = div("flash")
+  light.stage.append(...light.back, ambient, pillar, scene, ...light.front)
   const hint = h("p", { className: "hint", id: "pack-opening-hint" }, "Swipe right to open")
   const waiting = h(
     "p",
@@ -177,13 +164,7 @@ export function playOpening(
       },
     },
     bg,
-    glow,
-    ambient,
-    pillar,
-    scene,
-    orb,
-    coin,
-    burstCanvas,
+    light.stage,
     flash,
     canOpen && hint,
     waiting,
@@ -191,10 +172,8 @@ export function playOpening(
     canOpen && skip,
     canOpen && open,
   )
-  for (const item of [bg, glow, ambient, pillar, scene, orb, coin, burstCanvas, flash])
-    item.setAttribute("aria-hidden", "true")
+  for (const item of [bg, light.stage, flash]) item.setAttribute("aria-hidden", "true")
   const sparks = particles(sparkCanvas, signal)
-  const burst = particles(burstCanvas, signal)
 
   let width = 0
   let tearY = 0
@@ -232,6 +211,7 @@ export function playOpening(
     else if (value === "drag" || value === "tear" || value === "skip")
       reduceForOpening ||= preference.matches
     dialog.dataset.phase = value
+    audio.still(value !== "drag")
     dialog.dataset.rm = reduceMotion() ? "1" : "0"
     const opening = canOpen && (value === "enter" || value === "idle")
     if (!opening && document.activeElement === open) dialog.focus({ preventScroll: true })
@@ -261,7 +241,7 @@ export function playOpening(
     lifetime.abort()
     sequence.abort()
     cancelAnimationFrame(frame)
-    audio.silence()
+    audio.end()
     dialog.close()
     document.body.style.removeProperty("--pack-scrollbar-gutter")
     dialog.remove()
@@ -301,7 +281,13 @@ export function playOpening(
     restImage.style.clipPath = flapImage.style.clipPath = back.style.clipPath = strip
     flapFringe.style.clipPath = `polygon(${edge(-0.5).join(",")},${edge(2.3).reverse().join(",")})`
     sparks.resize(width * 1.8, width * 1.6)
-    burst.resize(dialog.clientWidth, dialog.clientHeight)
+    light.field.resize({
+      width: dialog.clientWidth,
+      height: dialog.clientHeight,
+      x: dialog.clientWidth / 2,
+      y: coin.offsetTop,
+      radius: coin.offsetWidth / 2,
+    })
     paintTear()
   }
 
@@ -358,7 +344,7 @@ export function playOpening(
         ticks++
       }
       if (ticks) {
-        sparks.emit(x + width * 0.4, tearY + width, Math.min(6, ticks * 2), "spark")
+        sparks.emit(x + width * 0.4, tearY + width, Math.min(6, ticks * 2))
       }
       if (progress >= nextVibration) {
         vibration(4)
@@ -564,6 +550,7 @@ export function playOpening(
     if (stage.aborted) return
 
     torn = true
+    const tornAt = performance.now()
     setPhase("open")
     if (outcome === "confirmed") vibration(14)
     void animate(
@@ -581,144 +568,85 @@ export function playOpening(
       { duration: 240 },
       stage,
     )
-    await tween(500, paintTear, stage)
-    if (stage.aborted) return
-
-    setPhase("core")
-    const y = orbCenter()
+    // The strip flies off while the light already rises and the pack falls away behind it.
+    void tween(500, paintTear, stage)
     void animate(
       drop,
       sampled((t) => ({
         opacity: 1 - t ** 2,
         transform: translate(0, t ** 3 * dialog.clientHeight * 0.42),
       })),
-      { duration: 620 },
+      { delay: 220, duration: 520 },
       stage,
     )
-    for (const node of [ambient, pillar])
-      void animate(node, opacity(1, 0), { duration: 520 }, stage)
+    const mouthY = scene.offsetTop + tearY + 6
     const rise = animate(
       orb,
       sampled((t) => ({
         opacity: Math.min(1, t * 3),
         transform: orbTransform(
-          scene.offsetTop + tearY + 6 + (y - scene.offsetTop - tearY - 6) * outCubic(t),
+          mouthY + (orbCenter() - mouthY) * outCubic(t),
           0.22 + 0.78 * outBack(t),
         ),
       })),
-      { duration: 700 },
+      { duration: 320 },
       stage,
     )
-    await wait(280, stage)
-    if (!ready) await rise
-    await reveal(stage, rise)
+    void wait(260, stage).then(() => {
+      if (stage.aborted) return
+      if (phase === "open") setPhase("core")
+      for (const node of [ambient, pillar])
+        void animate(node, opacity(1, 0), { duration: 420 }, stage)
+    })
+    await reveal(stage, rise, tornAt)
   }
 
-  async function getResult(stage: AbortSignal) {
-    if (!ready && !stage.aborted) {
+  async function reveal(stage: AbortSignal, rise: Promise<void>, tornAt: number) {
+    // The show starts only when the result and its art are both here. Until then the light waits.
+    const art = prepared.then(() => ready?.art() ?? null)
+    let image = await Promise.race([art, rise.then(() => undefined)])
+    if (stage.aborted) return
+    const waited = image === undefined
+    if (waited) {
       setPhase("wait")
-      await prepared
+      image = await art
     }
-    if (stage.aborted || !ready) return null
-    if (phase === "wait") void animate(waiting, opacity(1, 0), { duration: 180 }, stage)
-    return ready
-  }
-
-  async function reveal(stage: AbortSignal, rise: Promise<void>) {
-    const prize = await getResult(stage)
+    const prize = ready
     if (!prize || stage.aborted) return
-    const { art, tier } = prize
-    setPhase("core")
-    if (tier) dialog.dataset.tier = tier
-    const effect = tiers[tier ?? "common"]
-    await Promise.all([
-      animate(tinted, opacity(0, 1), { duration: 360 }, stage),
-      animate(white, opacity(1, 0.15), { duration: 360 }, stage),
-      rise,
-    ])
-    await wait(effect.settle, stage)
-    if (stage.aborted) return
-    const image = await art()
-    if (stage.aborted) return
-    if (!image) return handoff(prize, null, stage)
-    setPhase("reveal")
-    const source = placeCoin(image)
-    audio.reveal(tier ?? "common")
-    if (effect.vibration.length) vibration(effect.vibration)
-    const dy = orbCenter() - coin.offsetTop
-    void animate(
-      orb,
-      [
-        { opacity: 1, transform: orbTransform(orbCenter(), 1) },
-        {
-          opacity: 0,
-          transform: orbTransform(orbCenter(), 2.6),
-        },
-      ],
-      { duration: 320, easing: cubicOut },
-      stage,
-    )
-    const gold = effect.rays > 0
-    const center = dialog.clientWidth / 2
-    if (gold) burst.emit(center, orbCenter(), effect.particles, "gold")
-    else burst.emit(center, coin.offsetTop, effect.particles, "star", coin.offsetWidth)
-    void animate(halo, opacity(0, effect.halo), { duration: 420 }, stage)
-    void animate(rays, opacity(0, effect.rays), { duration: 420 }, stage)
-    if (tier === "grail") {
-      void animate(
-        ring,
-        [
-          { opacity: 1, transform: "scale(.25)" },
-          { opacity: 0, transform: "scale(3.45)" },
-        ],
-        { duration: 750, easing: cubicOut },
-        stage,
-      )
-      void animate(flash, opacity(0.28, 0), { duration: 160 }, stage)
+    if (waited) {
+      void animate(waiting, opacity(1, 0), { duration: 180 }, stage)
+      setPhase("core")
     }
-    void animate(
-      coin,
-      sampled((t) => ({
-        opacity: Math.min(1, (t * 760) / 180),
-        transform: `${translate(0, dy * (1 - outCubic(t)))} scale(${(0.26 + 0.74 * outBack(t)).toFixed(3)})`,
-      })),
-      { duration: 760 },
-      stage,
-    )
-    void animate(
-      glint,
-      sampled((t) => ({ opacity: 0.55 * Math.abs(Math.sin(3 * Math.PI * (1 - t) ** 4)) ** 6 })),
-      { duration: 1200 },
-      stage,
-    )
-    await animate(
-      spin,
-      sampled((t) => ({
-        transform: `perspective(700px) rotateY(${(540 * (1 - t) ** 4).toFixed(2)}deg)`,
-      })),
-      { duration: 1200 },
-      stage,
-    )
-    if (!stage.aborted && gold)
-      void animate(
-        sweep,
-        [
-          { transform: "translateX(-180%) skewX(-18deg)" },
-          { transform: "translateX(330%) skewX(-18deg)" },
-        ],
-        { duration: 560 },
-        stage,
-      )
-    await wait(effect.hold, stage)
-    if (!stage.aborted) await handoff(prize, source, stage)
-  }
+    if (!image) return handoff(prize, null, stage)
 
-  function placeCoin(image: HTMLImageElement) {
-    const copy = image.cloneNode(false) as HTMLImageElement
-    spin.querySelector("img")?.remove()
-    spin.prepend(copy)
-    coinFx.style.setProperty("--coin-img", `url("${image.src}")`)
-    return copy
+    // Nothing after this waits for anything: the picture and the sound follow the same table from the same moment. With
+    // the coin at hand that moment is the tear itself.
+    const tier = prize.tier ?? "common"
+    const { hits, end, vibration: pattern }: Fanfare = fanfares[tier]
+    const now = performance.now()
+    const origin = now - tornAt < 50 ? tornAt : now
+    if (prize.tier) dialog.dataset.tier = tier
+    light.name.hidden = !prize.tier
+    const source = light.place(image)
+    audio.reveal(origin)
+    light.play(
+      tier,
+      origin,
+      {
+        from: orbTransform(orbCenter(), 1),
+        to: orbTransform(coin.offsetTop, 1),
+        size: waited ? 1 : 0.5,
+      },
+      stage,
+    )
+    for (const hit of hits) {
+      await wait(origin + hit - performance.now(), stage)
+      if (stage.aborted) return
+      if (phase !== "reveal") setPhase("reveal")
+      vibration([...pattern])
+    }
+    await wait(origin + end - performance.now(), stage)
+    if (!stage.aborted) await handoff(prize, source, stage)
   }
 
   async function handoff(
@@ -729,6 +657,7 @@ export function playOpening(
     if (stage.aborted) return
     const { card, decoded } = prize
     setPhase("handoff")
+    audio.leave()
     const reduced = reduceMotion()
     if (reduced)
       await animate(
@@ -836,13 +765,14 @@ export function playOpening(
     if (!canOpen) return cleanup()
     if (advancing || ["handoff", "error"].includes(phase)) return
     advancing = true
+    const landed = phase === "reveal"
     const stage = restart()
     setPhase("skip")
-    delete dialog.dataset.tier
+    if (!landed) delete dialog.dataset.tier
     releasePointer()
     sparks.clear()
-    burst.clear()
-    audio.silence()
+    audio.end()
+    light.stage.style.transform = "none"
     async function fade(node: HTMLElement) {
       await animate(
         node,
@@ -851,7 +781,17 @@ export function playOpening(
         stage,
       )
     }
-    const exit = Promise.all([scene, flash, ambient, pillar, glow, coin, orb].map(fade))
+    const source = light.spin.querySelector("img")
+    if (landed && ready && source && !reduceMotion()) {
+      // The coin is already there, so it leaves for the result from where it is.
+      coin.style.opacity = "1"
+      light.spin.style.transform = "none"
+      await Promise.all([...light.back, light.name].map(fade))
+      return handoff(ready, source, stage)
+    }
+    const exit = Promise.all(
+      [scene, flash, ambient, pillar, ...light.back, ...light.front].map(fade),
+    )
     const indicator = new AbortController()
     const pending = AbortSignal.any([stage, indicator.signal])
     void wait(350, pending).then(() => {
@@ -859,8 +799,7 @@ export function playOpening(
       // The outgoing fade may still be running when the waiting light takes over.
       for (const animation of orb.getAnimations()) animation.cancel()
       orb.style.transform = orbTransform(orbCenter(), 1)
-      tinted.style.opacity = "0"
-      white.style.opacity = "1"
+      light.calm()
       // With reduced motion the words wait alone.
       orb.style.opacity = reduceMotion() ? "0" : "1"
       setPhase("wait")
@@ -870,17 +809,18 @@ export function playOpening(
     const image = await prize?.art()
     indicator.abort()
     await exit
+    light.field.clear()
     if (!prize || stage.aborted) return
     if (!waiting.hidden) await Promise.all([fade(orb), fade(waiting)])
     if (stage.aborted) return
     setPhase("skip")
-    let source: HTMLImageElement | null = null
+    let placed: HTMLImageElement | null = null
     if (image) {
-      source = placeCoin(image)
-      spin.style.transform = coin.style.transform = "none"
+      placed = light.place(image)
+      light.spin.style.transform = coin.style.transform = "none"
       await animate(coin, opacity(0, 1), { duration: reduceMotion() ? 350 : 160 }, stage)
     }
-    await handoff(prize, source, stage)
+    await handoff(prize, placed, stage)
   }
 
   async function fail() {
@@ -890,13 +830,15 @@ export function playOpening(
     setPhase("error")
     if (wasWaiting) waiting.hidden = false
     releasePointer()
-    audio.silence()
+    audio.end()
     sparks.clear()
-    burst.clear()
     const fade = (node: HTMLElement) =>
       animate(node, opacity(Number(getComputedStyle(node).opacity), 0), { duration: 180 }, stage)
     if (!torn) await fade(dialog)
-    else await Promise.all([scene, ambient, pillar, glow, coin, orb, waiting, flash].map(fade))
+    else
+      await Promise.all(
+        [scene, ambient, pillar, ...light.back, ...light.front, waiting, flash].map(fade),
+      )
     cleanup()
   }
 
@@ -928,6 +870,8 @@ export function playOpening(
       decoded,
       tier: value.tier,
     }
+    if (!reduceMotion()) light.prepare(value.tier ?? "common")
+    audio.expect(value.tier ?? "common")
   })
 
   open.addEventListener(
@@ -1002,7 +946,7 @@ export function playOpening(
           navigator.vibrate?.(0)
         } catch {}
         sparks.clear()
-        burst.clear()
+        light.field.clear()
         tilt.style.transform = ""
         if (phase === "wait") orb.style.opacity = "0"
         if (phase === "enter") {

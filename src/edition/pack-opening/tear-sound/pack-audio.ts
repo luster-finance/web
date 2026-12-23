@@ -1,6 +1,6 @@
 import type { TierId } from "../../../gacha/prizes"
 import { packSoundEnabled, savePackSound, type PackSpeaker } from "../audio-context"
-import { revealBell } from "../effects"
+import { loadReveal, type RevealPlayback, type RevealPlayer } from "../reveal-sound/player"
 import { tearEngine } from "./engine"
 import { grainCount } from "./material"
 import { tearPlayer, type TearPlayer } from "./player"
@@ -24,7 +24,15 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
   let enabled = packSoundEnabled()
   let playback: { engine: ReturnType<typeof tearEngine>; player: TearPlayer } | undefined
   let load: AbortController | undefined
-  let fadeBell: ReturnType<typeof revealBell> | undefined
+  /** The tear's recording has arrived or failed, so the next file may load. */
+  let tearSettled = false
+  let tier: TierId | undefined
+  let handsOff = true
+  let revealLoad: AbortController | undefined
+  let reveal: RevealPlayer | undefined
+  let revealStart: number | undefined
+  let sounding: RevealPlayback | undefined
+  let over = false
   let furthest = 0
   let lastTime: number | undefined
   let needsAnchor = true
@@ -47,8 +55,36 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
               }
           })
           .catch(() => {})
+          .finally(() => {
+            if (signal.aborted) return
+            tearSettled = true
+            continueReveal()
+          })
       })
     })
+  }
+
+  /** Takes the next step towards the sound of the reveal, if nothing is in its way: load it, then play it. */
+  function continueReveal() {
+    try {
+      const { context } = speaker
+      if (!context || !allowed() || !tier || over) return
+      if (!reveal) {
+        if (!tearSettled || !handsOff || revealLoad) return
+        const { signal } = (revealLoad = new AbortController())
+        void loadReveal(context, tier, signal)
+          .then((player) => {
+            if (signal.aborted) return
+            reveal = player
+            if (player) continueReveal()
+          })
+          .catch(() => {})
+        return
+      }
+      if (revealStart === undefined || sounding) return
+      if (context.state === "running") sounding = reveal.play(revealStart)
+      else context.addEventListener("statechange", continueReveal, { once: true })
+    } catch {}
   }
 
   function activate() {
@@ -66,10 +102,14 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
   function silence() {
     load?.abort()
     load = undefined
+    if (!reveal) {
+      revealLoad?.abort()
+      revealLoad = undefined
+    }
     needsAnchor = true
-    const bell = fadeBell
-    fadeBell = undefined
-    speaker.rest(Promise.allSettled([hush(), bell?.()]))
+    const ending = sounding
+    sounding = undefined
+    speaker.rest(Promise.allSettled([hush(), ending?.stop()]))
   }
 
   return {
@@ -80,11 +120,19 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       enabled = !enabled
       savePackSound(enabled)
       if (!enabled) silence()
-      else if (canPlay) activate()
+      else if (canPlay) {
+        activate()
+        continueReveal()
+      }
     },
     activate,
     prepare,
     silence,
+    /** Skip, a failure or the result: nothing starts any more. */
+    end() {
+      over = true
+      silence()
+    },
     hush,
     move(progress: number, time: number) {
       const from = furthest
@@ -113,10 +161,23 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       lastTime = undefined
       needsAnchor = true
     },
-    reveal(tier: TierId) {
+    /** The tier is known. Its sound loads once the tear's has, and while no finger moves the pack. */
+    expect(drawn: TierId) {
+      tier = drawn
+      continueReveal()
+    },
+    still(value: boolean) {
+      handsOff = value
+      continueReveal()
+    },
+    /** The reveal began at `origin` on the clock of `performance.now()`. A sound that is late joins it where it is. */
+    reveal(origin: number) {
+      revealStart = origin
+      continueReveal()
+    },
+    leave() {
       try {
-        const context = speaker.context
-        if (allowed() && context?.state === "running") fadeBell = revealBell(context, tier)
+        sounding?.leave()
       } catch {}
     },
   }

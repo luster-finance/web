@@ -167,7 +167,9 @@ function fakePage({ failing = false, reduced = false, connected = true } = {}) {
       state: "running",
       currentTime: 0,
       destination: {},
-      decodeAudioData: async () => {
+      decodeAudioData: async (data: ArrayBuffer) => {
+        // As in a browser: the data is gone for the page at once, and data that is gone cannot be decoded.
+        structuredClone(data, { transfer: [data] })
         await decoding
         return { duration: 5, sampleRate: 48_000, getChannelData: () => samples }
       },
@@ -254,6 +256,32 @@ test("a sound that arrives late or is turned on again joins where the picture is
     await settle()
     expect(starts).toHaveLength(2)
     expect(starts[1]!).toBeGreaterThan(starts[0]!)
+  } finally {
+    restore()
+  }
+})
+
+test("a sound turned off and on again while it is being read still plays, once", async () => {
+  const page = fakePage()
+  const { audio, requests, starts, settle, restore } = page
+  const held = Promise.withResolvers<void>()
+  try {
+    page.holdDecoding(held.promise)
+    audio.activate()
+    audio.expect("grail")
+    await page.tearLoaded()
+    audio.reveal(performance.now())
+    expect(requests).toEqual(["recorded", "grail"])
+    audio.toggle(true)
+    audio.toggle(true)
+    await settle()
+    expect(starts).toEqual([])
+    held.resolve()
+    await settle()
+    expect(starts).toHaveLength(1)
+    await poll()
+    expect(starts).toHaveLength(1)
+    expect(requests.filter((name) => name === "grail")).toHaveLength(1)
   } finally {
     restore()
   }

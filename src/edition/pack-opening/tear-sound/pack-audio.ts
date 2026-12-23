@@ -98,7 +98,8 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       const { context } = speaker
       if (!file || signal.aborted) return
       if (context) {
-        const player = await decodeReveal(context, file)
+        // Decoding takes the data away, and another start of the sound needs it again.
+        const player = await decodeReveal(context, file.slice(0))
         if (signal.aborted) return
         reveal = player
       } else revealLoad = undefined

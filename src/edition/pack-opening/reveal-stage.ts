@@ -81,6 +81,7 @@ export function revealStage(signal: AbortSignal) {
     nameLight,
   }
   let painted: TierId | undefined
+  let undrawn: (() => void)[] = []
 
   const paintings = (tier: TierId): (() => void)[] => {
     const bright = tier === "rare" || tier === "grail"
@@ -96,6 +97,12 @@ export function revealStage(signal: AbortSignal) {
     ]
   }
 
+  /** Finishes at once what `prepare` has not drawn yet. */
+  function settle() {
+    for (const draw of undrawn) draw()
+    undrawn = []
+  }
+
   return {
     /** What lies behind the pack, and what lies in front of it. */
     back: [dim, glow, blast, fieldCanvas],
@@ -104,29 +111,22 @@ export function revealStage(signal: AbortSignal) {
     orb,
     coin,
     spin,
-    glow,
     name,
     field,
     /** Draws what the tier needs while the pack still waits, one piece at a time. */
     prepare(tier: TierId) {
       if (painted) return
       painted = tier
-      let left = paintings(tier)
+      undrawn = paintings(tier)
       const next = () => {
-        const [first, ...rest] = left
+        const [first, ...rest] = undrawn
         if (!first || signal.aborted) return
         first()
-        left = rest
+        undrawn = rest
         setTimeout(next, 16)
       }
       setTimeout(next)
-      this.settle = () => {
-        for (const draw of left) draw()
-        left = []
-      }
     },
-    /** Finishes at once what `prepare` has not drawn yet. */
-    settle() {},
     /** Puts the light back as it was before a reveal. */
     calm() {
       for (const part of [silver, gold, rainbow]) part!.style.opacity = "0"
@@ -147,7 +147,7 @@ export function revealStage(signal: AbortSignal) {
       light: Parameters<typeof choreography>[1],
       until: AbortSignal,
     ) {
-      this.settle()
+      settle()
       nameText.textContent = tiers.find(({ id }) => id === tier)!.name
       for (const { part, stops } of choreography(tier, light))
         run(parts[part], stops, origin, until)

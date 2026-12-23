@@ -717,8 +717,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
 .deposit-balance {container-type:inline-size;font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1}
-/* A balance with nine decimals keeps one line on a phone. A character is .6em wide, and the rest is for rounding. */
-.deposit-balance b {font-weight:inherit;font-size:min(40px,calc(100cqi/(.61*var(--characters))));line-height:0;white-space:nowrap}
+/* A balance with nine decimals shrinks to one line on a phone, and an unmeasured one wraps. A character is .6em
+   wide; the rest is for rounding. */
+.deposit-balance b {font-weight:inherit;font-size:min(40px,calc(100cqi/(.61*var(--characters))));line-height:52px;vertical-align:top;overflow-wrap:anywhere}
 dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){

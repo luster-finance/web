@@ -334,6 +334,27 @@ for (const [width, reducedMotion] of [
     }
   })
 
+test("a long balance wraps inside Add SOL on a phone", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const overflow = await page.evaluate(() => {
+      const dialog = document.createElement("dialog")
+      dialog.className = "sheet framed-sheet"
+      dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
+        <div class="sheet-body"><p class="deposit-balance"><b>1,234.123456789 SOL</b></p></div>`
+      document.body.append(dialog)
+      dialog.showModal()
+      const body = dialog.querySelector(".sheet-body")!
+      const result = body.scrollWidth - body.clientWidth
+      dialog.remove()
+      return result
+    })
+    expect(overflow, `at ${width}px`).toBe(0)
+  }
+})
+
 test("a long balance keeps one line inside Add SOL on a phone", async ({ page }) => {
   await page.goto("/?lang=en")
   await page.evaluate(() => document.fonts.ready)

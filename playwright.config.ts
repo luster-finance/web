@@ -31,12 +31,7 @@ export default defineConfig({
     },
     {
       name: "desktop-webkit",
-      testMatch: [
-        "opening.spec.ts",
-        "profile-wallet.spec.ts",
-        "route-motion.spec.ts",
-        "sheet-focus.spec.ts",
-      ],
+      testMatch: ["profile-wallet.spec.ts", "route-motion.spec.ts", "sheet-focus.spec.ts"],
       use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 1000 } },
     },
     {

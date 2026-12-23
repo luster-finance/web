@@ -1,6 +1,5 @@
 import type { TierId } from "../gacha/prizes"
 import { openResultSheet, type ResultCard } from "./machine"
-import type { PackSpeaker } from "./pack-opening/audio-context"
 import { openSheet, type Sheet } from "./sheet"
 
 export type PackCard = ResultCard | { content: HTMLElement; title: HTMLHeadingElement | null }
@@ -18,13 +17,11 @@ export function presentPackReveal(
     isCurrent,
     onOpeningDone,
     onResultClose,
-    speaker,
   }: {
     isCurrent: () => boolean
     /** `withoutResult` when the buyer closed the pack, or no result came. */
     onOpeningDone: (withoutResult: boolean) => void
     onResultClose: () => void
-    speaker: PackSpeaker
   },
 ): PackReveal {
   const scope = new AbortController()
@@ -40,13 +37,11 @@ export function presentPackReveal(
   }
   function finish(dispose: boolean) {
     scope.abort()
-    if (!openingStarted) speaker.rest()
     if (dispose) sheet?.dispose()
     else sheet?.close()
     done()
   }
   const dispose = () => finish(true)
-  let openingStarted = false
   window.addEventListener("pagehide", dispose, { signal })
   window.addEventListener("popstate", dispose, { signal })
 
@@ -77,8 +72,7 @@ export function presentPackReveal(
     .then(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
-        openingStarted = true
-        await playOpening(draw.id, confirmed, show, signal, isCurrent, speaker)
+        await playOpening(draw.id, confirmed, show, signal, isCurrent)
       },
       async () => {
         const value = await confirmed
@@ -89,10 +83,7 @@ export function presentPackReveal(
         }
       },
     )
-    .finally(() => {
-      if (!openingStarted) speaker.rest()
-      done(!signal.aborted && !sheet)
-    })
+    .finally(() => done(!signal.aborted && !sheet))
 
   return { close: () => finish(false), dispose }
 }

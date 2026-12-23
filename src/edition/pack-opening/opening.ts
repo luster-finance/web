@@ -1,7 +1,6 @@
 import { h } from "../../ui"
 import type { PackCard, PackResult } from "../pack-reveal"
 import type { Sheet } from "../sheet"
-import type { PackSpeaker } from "./audio-context"
 import {
   animate,
   autoTear,
@@ -9,12 +8,12 @@ import {
   outBack,
   outCubic,
   particles,
+  sound,
   spring,
   tiers,
   tween,
   wait,
 } from "./effects"
-import { packAudio } from "./tear-sound/pack-audio"
 
 import "./opening.css"
 
@@ -55,7 +54,6 @@ export function playOpening(
   show: (card: PackCard) => Sheet | undefined,
   ownerSignal: AbortSignal,
   isCurrent: () => boolean,
-  audioSpeaker: PackSpeaker,
 ) {
   const canOpen =
     import.meta.env.MODE !== "design-review" ||
@@ -66,13 +64,13 @@ export function playOpening(
   const complete = Promise.withResolvers<void>()
   const preference = matchMedia("(prefers-reduced-motion: reduce)")
   const touch = matchMedia("(pointer: coarse)").matches
+  const audio = sound()
   let phase: Phase = "enter"
   let advancing = false
   let torn = false
   // Once reduced motion applies to a tear, keep it through that opening.
   let reduceForOpening = false
   const reduceMotion = () => reduceForOpening || preference.matches
-  const audio = packAudio(audioSpeaker, reduceMotion)
 
   const bg = div("bg")
   const halo = div("halo")
@@ -261,7 +259,7 @@ export function playOpening(
     lifetime.abort()
     sequence.abort()
     cancelAnimationFrame(frame)
-    audio.silence()
+    audio.close()
     dialog.close()
     document.body.style.removeProperty("--pack-scrollbar-gutter")
     dialog.remove()
@@ -347,9 +345,8 @@ export function playOpening(
     }
   }
 
-  function tear(next: number) {
+  function tear(next: number, speed = 0) {
     progress = clamp(next)
-    audio.move(progress, performance.now())
     if (!reduceMotion()) {
       const x = progress * width
       let ticks = 0
@@ -358,6 +355,7 @@ export function playOpening(
         ticks++
       }
       if (ticks) {
+        audio.tear(progress, speed)
         sparks.emit(x + width * 0.4, tearY + width, Math.min(6, ticks * 2), "spark")
       }
       if (progress >= nextVibration) {
@@ -384,7 +382,7 @@ export function playOpening(
       const target = 24 - 12 * pointer.target + clamp((pointer.y - pointer.current) * 0.16, 0, 14)
       flapSpeed += ((target - flapAngle) * 210 - flapSpeed * 15) * dt
       flapAngle += flapSpeed * dt
-      tear(pointer.target)
+      tear(pointer.target, pointer.speed)
       if (canOpen && progress >= 0.985) void commit(false)
     }
     if (pointer || (!reduceMotion() && Math.abs(tx - rx) + Math.abs(ty - ry) > 0.04))
@@ -416,10 +414,7 @@ export function playOpening(
         !["idle", "returning"].includes(phase)
       )
         return
-      if (phase === "returning") {
-        restart()
-        audio.reseal(progress)
-      }
+      if (phase === "returning") restart()
       activate()
       const { clientX: x, clientY: y, pointerId } = event
       pointer = {
@@ -467,10 +462,7 @@ export function playOpening(
     const flick =
       !cancelled && event.timeStamp - pointer.time <= 90 && pointer.speed > 1.2 && next >= 0.5
     releasePointer()
-    if (!cancelled) {
-      activate()
-      tear(next)
-    }
+    if (!cancelled) tear(next)
     if (canOpen && (tap || (!cancelled && (next >= 0.85 || flick)))) void commit(tap)
     else void resetTear()
   }
@@ -507,8 +499,6 @@ export function playOpening(
   }
   async function resetTear() {
     setPhase("returning")
-    void audio.hush()
-    audio.reseal()
     const stage = restart()
     const from = progress
     await tween(
@@ -547,7 +537,6 @@ export function playOpening(
     if (!["enter", "idle", "drag", "returning"].includes(phase) || outcome === "stopped") return
     // Without motion and light, opening is what Skip shows: the pack fades where it is, then the coin appears.
     if (reduceMotion()) return advance()
-    if (phase === "returning") audio.reseal(progress)
     releasePointer()
     const stage = restart()
     setPhase("tear")
@@ -942,7 +931,8 @@ export function playOpening(
   mute.addEventListener(
     "click",
     () => {
-      audio.toggle(!advancing && !["handoff", "error"].includes(phase))
+      audio.toggle()
+      activate()
       setAudio()
     },
     { signal },
@@ -1020,7 +1010,6 @@ export function playOpening(
   setAudio()
   document.body.append(dialog)
   showPack()
-  audio.prepare()
   layout()
   void enter()
 

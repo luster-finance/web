@@ -9,11 +9,7 @@ import { drawResultFrame, resultPrize } from "./machine"
 const support = "support@luster.finance"
 
 /** The coin a purchase delivered. `showCheck` replaces the block check in place, whenever its answer arrives. */
-export function purchaseResultCard(
-  result: PurchaseResult,
-  check: BlockCheck,
-  again?: (event: MouseEvent) => void,
-) {
+export function purchaseResultCard(result: PurchaseResult, check: BlockCheck, again?: () => void) {
   const { serial } = result
   const line = (tone: "ok" | "pending" | "bad", text: string) =>
     h(

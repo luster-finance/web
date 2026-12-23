@@ -5,115 +5,6 @@ const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" 
 const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const resultDialog = (page: Page) => page.getByRole("dialog").filter({ has: result(page) })
-const audioButton = (page: Page) => modal(page).getByRole("button", { name: "Pack opening sound" })
-const openButton = (page: Page) => modal(page).getByRole("button", { name: "Open", exact: true })
-const recording = /\/recorded(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
-
-async function watchAudio(page: Page, off = false) {
-  const errors: string[] = []
-  const assets: string[] = []
-  page.on("pageerror", (error) => errors.push(error.message))
-  page.on("console", (message) => {
-    // The browser itself reports HTTP errors. The app must not log or throw one.
-    if (message.type() === "error" && !recording.test(message.location().url))
-      errors.push(message.text())
-  })
-  page.on("request", (request) => {
-    if (recording.test(request.url())) assets.push(request.url())
-  })
-  await page.addInitScript((muted) => {
-    if (muted) localStorage.setItem("luster-pack-audio", "off")
-    const audio = {
-      contexts: 0,
-      buffers: 0,
-      sources: [] as { duration: number; start: number; end?: number; cut?: number }[],
-    }
-    Object.assign(window, { testPackAudio: audio })
-    const Context = window.AudioContext
-    const downstream = new WeakMap<AudioNode, AudioNode>()
-    const connect = Reflect.get(
-      AudioNode.prototype,
-      "connect",
-    ) as typeof AudioNode.prototype.connect
-    AudioNode.prototype.connect = function (this: AudioNode, ...args: Parameters<typeof connect>) {
-      if (args[0] instanceof AudioNode) downstream.set(this, args[0])
-      return Reflect.apply(connect, this, args)
-    } as typeof connect
-    const disconnect = Reflect.get(
-      AudioNode.prototype,
-      "disconnect",
-    ) as typeof AudioNode.prototype.disconnect
-    const routes = new Map<AudioBufferSourceNode, (typeof audio.sources)[number]>()
-    AudioNode.prototype.disconnect = function (
-      this: AudioNode,
-      ...args: Parameters<typeof disconnect>
-    ) {
-      for (const [source, entry] of routes) {
-        let node: AudioNode | undefined = source
-        while (node && node !== this) node = downstream.get(node)
-        if (node && entry.cut === undefined) entry.cut = this.context.currentTime
-      }
-      return Reflect.apply(disconnect, this, args)
-    } as typeof disconnect
-    window.AudioContext = class extends Context {
-      constructor() {
-        super()
-        audio.contexts++
-      }
-
-      override createBuffer(channels: number, length: number, sampleRate: number) {
-        const buffer = super.createBuffer(channels, length, sampleRate)
-        audio.buffers++
-        return buffer
-      }
-
-      override createBufferSource() {
-        const node = super.createBufferSource()
-        const start = node.start.bind(node)
-        const stop = node.stop.bind(node)
-        node.start = (...args) => {
-          start(...args)
-          const entry = { duration: node.buffer!.duration, start: args[0] ?? this.currentTime }
-          routes.set(node, entry)
-          audio.sources.push(entry)
-        }
-        node.stop = (...args) => {
-          stop(...args)
-          routes.get(node)!.end = args[0]
-        }
-        return node
-      }
-    }
-  }, off)
-  const read = () =>
-    page.evaluate(
-      () =>
-        (
-          window as typeof window & {
-            testPackAudio: {
-              contexts: number
-              buffers: number
-              sources: { duration: number; start: number; end?: number; cut?: number }[]
-            }
-          }
-        ).testPackAudio,
-    )
-  return { errors, assets, read }
-}
-
-async function recordingReady(page: Page, audio: Awaited<ReturnType<typeof watchAudio>>) {
-  // These fixture packs open without a prior purchase click. A sound toggle supplies trusted activation.
-  await audioButton(page).click()
-  await expect(audioButton(page)).toHaveAttribute("aria-pressed", "false")
-  const request = page.waitForResponse((response) => recording.test(response.url()))
-  await audioButton(page).click()
-  const response = await request
-  expect(response.ok()).toBe(true)
-  expect((await response.body()).byteLength).toBeLessThanOrEqual(100_000)
-  // Decoding happens before the recording has been split into playable buffers.
-  await expect.poll(async () => (await audio.read()).buffers).toBeGreaterThan(0)
-  await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-}
 
 const rareArt = /\/(?:images\/coins\/laureate-320|inventory\/images\/laureate)\.webp(?:\?.*)?$/
 const winners = {
@@ -161,7 +52,6 @@ async function swipe(
   onHold?: (x: number) => Promise<void>,
   startAt = 0.1,
   touchEnd: "touchEnd" | "touchCancel" = "touchEnd",
-  fast = false,
 ) {
   const rect = (await opening(page).locator(".scene").boundingBox())!
   const x = rect.x + 8
@@ -171,13 +61,12 @@ async function swipe(
     const client = await page.context().newCDPSession(page)
     try {
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-      const steps = fast ? 1 : 14
-      for (let i = 1; i <= steps; i++) {
+      for (let i = 1; i <= 14; i++) {
         await client.send("Input.dispatchTouchEvent", {
           type: "touchMove",
-          touchPoints: [{ x: x + ((to - x) * i) / steps, y }],
+          touchPoints: [{ x: x + ((to - x) * i) / 14, y }],
         })
-        if (!fast) await page.waitForTimeout(24)
+        await page.waitForTimeout(24)
       }
       await onHold?.(to)
       await client.send("Input.dispatchTouchEvent", { type: touchEnd, touchPoints: [] })
@@ -187,8 +76,8 @@ async function swipe(
   } else {
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(to, y, { steps: fast ? 1 : 14 })
-    if (!fast) await page.waitForTimeout(100)
+    await page.mouse.move(to, y, { steps: 14 })
+    await page.waitForTimeout(100)
     await onHold?.(to)
     await page.mouse.up()
   }
@@ -202,145 +91,6 @@ test.describe("submitted pack opening", () => {
       isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     )
   })
-
-  for (const via of ["Open", "keyboard", "swipe", "flick", "full drag"] as const) {
-    test(`recorded tear finishes once via ${via}`, async ({ page, browserName, isMobile }) => {
-      const audio = await watchAudio(page)
-      const id = await visit(page, "pack-common")
-      await recordingReady(page, audio)
-      if (via === "Open") await openButton(page).click()
-      else if (via === "keyboard") {
-        await modal(page).focus()
-        await page.keyboard.press("Enter")
-      } else {
-        const touch = isMobile && browserName === "chromium"
-        const fraction = via === "flick" ? 0.72 : via === "full drag" ? 1 : 0.92
-        await swipe(page, fraction, touch, undefined, 0.1, "touchEnd", via === "flick")
-      }
-      await proof(page, id, "common")
-      const { sources, contexts } = await audio.read()
-      const closing = sources.filter(({ duration }) => duration >= 0.16)
-      expect(contexts).toBe(1)
-      expect(sources.length).toBeGreaterThan(closing.length)
-      expect(closing).toHaveLength(1)
-      const rip = closing[0]!
-      const end = rip.end ?? rip.start + rip.duration
-      expect(end).toBeGreaterThan(rip.start)
-      expect(rip.cut ?? Infinity).toBeGreaterThanOrEqual(end)
-      expect(audio.errors).toEqual([])
-    })
-  }
-
-  test("holding and backtracking are quiet, and return seals and silences the tear", async ({
-    page,
-  }) => {
-    const audio = await watchAudio(page)
-    await visit(page, "pack-common")
-    await recordingReady(page, audio)
-    const scene = (await opening(page).locator(".scene").boundingBox())!
-    const x = scene.x + 8
-    const y = scene.y + scene.height * 0.1
-    const move = (fraction: number) => page.mouse.move(x + scene.width * fraction, y, { steps: 8 })
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await move(0.45)
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-        }),
-    )
-    await expect.poll(async () => (await audio.read()).sources.length).toBeGreaterThan(0)
-    const held = (await audio.read()).sources.length
-    await page.waitForTimeout(100)
-    await move(0.15)
-    await move(0.35)
-    expect((await audio.read()).sources).toHaveLength(held)
-    await page.mouse.up()
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    const returned = (await audio.read()).sources
-    expect(returned).toHaveLength(held)
-    expect(returned.every(({ cut }) => cut !== undefined)).toBe(true)
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await move(0.35)
-    await expect.poll(async () => (await audio.read()).sources.length).toBeGreaterThan(held)
-    await page.mouse.up()
-  })
-
-  test("grabbing during return tears from the regrab position without a burst", async ({
-    page,
-  }) => {
-    const audio = await watchAudio(page)
-    await visit(page, "pack-common")
-    await recordingReady(page, audio)
-    const pack = opening(page)
-    const sceneLocator = pack.locator(".scene")
-    const scene = (await sceneLocator.boundingBox())!
-    const width = await sceneLocator.evaluate((element) => (element as HTMLElement).offsetWidth)
-    const x = scene.x + 8
-    const y = scene.y + scene.height * 0.1
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x + width * 0.45, y, { steps: 12 })
-    await expect.poll(async () => (await audio.read()).sources.length).toBeGreaterThan(0)
-    const now = Date.now()
-    await page.clock.install({ time: now })
-    await page.clock.pauseAt(now + 60_000)
-    await page.mouse.up()
-    await expect(pack).toHaveAttribute("data-phase", "returning")
-    await page.clock.runFor(96)
-    const before = (await audio.read()).sources.length
-    await page.mouse.move(x, y)
-    await expect(pack).toHaveAttribute("data-phase", "returning")
-    await page.mouse.down()
-    await page.clock.runFor(32)
-    expect((await audio.read()).sources).toHaveLength(before)
-
-    await page.mouse.move(x + width * 0.2, y, { steps: 8 })
-    await page.clock.runFor(32)
-    await expect
-      .poll(async () => (await audio.read()).sources.length, { timeout: 1500 })
-      .toBeGreaterThan(before)
-    await page.mouse.up()
-  })
-
-  for (const setting of ["off", "reduced motion"] as const) {
-    test(`pack with ${setting} never starts audio or requests the recording`, async ({ page }) => {
-      const audio = await watchAudio(page, setting === "off")
-      if (setting === "reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
-      const id = await visit(page, "pack-common")
-      await openButton(page).click()
-      await proof(page, id, "common")
-      expect(audio.assets).toHaveLength(0)
-      expect(await audio.read()).toEqual({ contexts: 0, buffers: 0, sources: [] })
-    })
-  }
-
-  for (const failure of ["late", "404", "decode"] as const) {
-    test(`an unavailable recording (${failure}) leaves opening usable and silent`, async ({
-      page,
-    }) => {
-      const audio = await watchAudio(page, true)
-      const late = Promise.withResolvers<void>()
-      await page.route(recording, async (route) => {
-        if (failure === "late") {
-          await late.promise
-          return route.continue().catch(() => {})
-        }
-        return route.fulfill({ status: failure === "404" ? 404 : 200, body: "unavailable" })
-      })
-      const id = await visit(page, "pack-common")
-      expect(audio.assets).toHaveLength(0)
-      await audioButton(page).click()
-      await expect.poll(() => audio.assets.length).toBe(1)
-      await openButton(page).click()
-      await proof(page, id, "common")
-      late.resolve()
-      expect((await audio.read()).sources).toHaveLength(0)
-      expect(audio.errors).toEqual([])
-    })
-  }
 
   for (const tier of Object.keys(winners) as Winner[]) {
     test(`opens the ${tier} coin and preserves its receipt through Proof`, async ({

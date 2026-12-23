@@ -6,7 +6,6 @@ type CloseSheet = (event?: MouseEvent | KeyboardEvent) => void
 export type SheetHandoff = {
   trigger: HTMLElement
   open(event: MouseEvent): void
-  onPress?(): void
 }
 
 export interface Sheet {
@@ -190,12 +189,8 @@ export function bindSheet(
           event.clientY >= top &&
           event.clientY < bottom
         ) {
-          if (handoff) {
-            if (!handoffPress) {
-              handoffPress = event
-              handoff.onPress?.()
-            }
-          } else if (onReopen) onReopen()
+          if (handoff) handoffPress ??= event
+          else if (onReopen) onReopen()
           else open(modal, opener)
         }
       } else if (backdrop) close(event)

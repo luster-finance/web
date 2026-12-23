@@ -4,6 +4,7 @@ import {
   purchaseFlow,
   PURCHASE_READ_MS,
   READ_MS,
+  SLOW_PURCHASE_READ_MS,
   type PurchaseEnd,
   type PurchaseRead,
   type PurchaseServices,
@@ -193,12 +194,29 @@ describe("a read that never answers", () => {
     void p.flow.check()
     expect(p.view().step).toBe("checkingResult")
     await settle()
-    await pass(PURCHASE_READ_MS)
+    await pass(SLOW_PURCHASE_READ_MS)
     expect(p.view().step).toBe("resultUnknown")
     p.reads({ stage: "drawing" })
     await p.tick()
     expect(p.view().step).toBe("drawing")
     expect(p.calls).toMatchObject({ buy: 0, wallet: 0 })
+  })
+
+  test("of a sent purchase that is only slow still arrives, once the buyer has been told", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
+    await settle()
+    p.reads(failure)
+    await p.tick()
+    await p.tick()
+    expect(p.view().step).toBe("resultUnknown")
+    const slow = Promise.withResolvers<PurchaseEnd<string>>()
+    p.reads(slow.promise)
+    await p.tick()
+    // Longer than the first reads get. Every read starts over, so a slow line would never finish within that.
+    await pass(PURCHASE_READ_MS * 2)
+    slow.resolve({ delivered: "coin" })
+    await settle()
+    expect(p.delivered).toEqual(["coin"])
   })
 
   test("of a sent purchase neither ends it nor replaces a newer answer once it comes late", async () => {

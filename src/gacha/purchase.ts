@@ -72,6 +72,11 @@ export const READ_MS = 8_000
  * after another (accounts, purchase, history, payout, refund), at 3 seconds each.
  */
 export const PURCHASE_READ_MS = 15_000
+/**
+ * The same once the page says it cannot confirm the result. Every read starts over, so on a line too slow for the
+ * first wait a longer one is what lets the result arrive. The buyer already has the link to the transaction.
+ */
+export const SLOW_PURCHASE_READ_MS = 45_000
 
 /**
  * Runs one purchase at a time. The wallet opens only from `draw`, after a read that says the buyer can draw and what
@@ -228,7 +233,10 @@ export function purchaseFlow<Result>({
   async function watchPurchase(own: OwnPurchase) {
     let read: PurchaseRead<Result>
     try {
-      read = await within(PURCHASE_READ_MS, services.readPurchase())
+      read = await within(
+        own.unread ? SLOW_PURCHASE_READ_MS : PURCHASE_READ_MS,
+        services.readPurchase(),
+      )
     } catch {
       purchaseFailures++
       const unread = own.unread || purchaseFailures > 1

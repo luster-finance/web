@@ -4,6 +4,7 @@ import {
   type Locator,
   type Page,
   type PlaywrightWorkerOptions,
+  type TestInfo,
 } from "@playwright/test"
 
 import { recordedDraw } from "../src/gacha/recorded-draw"
@@ -202,6 +203,35 @@ function expectOneShade(frames: SheetFrame[]) {
     const next = layers.length === 2 ? layers.find(({ closing }) => !closing) : undefined
     if (next) expect(next.opacity, `shade over the leaving sheet ${at}`).toBe(0)
   }
+}
+
+/** Judges a whole move from the sheet called `from` to Add SOL, which stands `place` it in the page. */
+async function expectShadeKept(
+  info: TestInfo,
+  frames: SheetFrame[],
+  from: string,
+  place: "after" | "before",
+) {
+  await info.attach("wallet-add-sol-shade", {
+    body: JSON.stringify(frames),
+    contentType: "application/json",
+  })
+  const missed = frames.reduce(
+    (sum, { ms }, i) => sum + Math.max(0, Math.round((ms - (frames[i - 1]?.ms ?? 0)) / 16.7) - 1),
+    0,
+  )
+  info.annotations.push({
+    type: "frames",
+    description: `${frames.length} painted, ${missed} missed, Add SOL ${place} ${from}`,
+  })
+  const leaving = frames.filter(({ layers }) => layers.length === 2)
+  expect(leaving.length, `painted frames while ${from} leaves; too few to judge`).toBeGreaterThan(2)
+  expect(
+    frames.filter(({ layers }) => layers.length === 1).length,
+    "painted frames with Add SOL alone; too few to judge",
+  ).toBeGreaterThan(2)
+  expect(leaving[0]!.layers[place === "after" ? 0 : 1]!.name).toBe(from)
+  expectOneShade(frames)
 }
 
 async function pauseSheetExit(panel: Locator) {
@@ -714,31 +744,39 @@ for (const preference of ["no-preference", "reduce"] as const) {
       const read = await recordSheetExit(add, 1800)
       await add.tap()
       const frames = await read()
-      await info.attach("wallet-add-sol-shade", {
-        body: JSON.stringify(frames),
-        contentType: "application/json",
-      })
-      const missed = frames.reduce(
-        (sum, { ms }, i) =>
-          sum + Math.max(0, Math.round((ms - (frames[i - 1]?.ms ?? 0)) / 16.7) - 1),
-        0,
-      )
-      info.annotations.push({
-        type: "frames",
-        description: `${frames.length} painted, ${missed} missed, Add SOL ${place} Account`,
-      })
-      const leaving = frames.filter(({ layers }) => layers.length === 2)
-      expect(
-        leaving.length,
-        "painted frames while Account leaves; too few to judge",
-      ).toBeGreaterThan(2)
-      expect(
-        frames.filter(({ layers }) => layers.length === 1).length,
-        "painted frames with Add SOL alone; too few to judge",
-      ).toBeGreaterThan(2)
-      expect(leaving[0]!.layers[place === "after" ? 0 : 1]!.name).toBe("Account")
-      expectOneShade(frames)
+      await expectShadeKept(info, frames, "Account", place)
     }
+  })
+
+  test(`design review the page keeps one shade from a result to Add SOL with ${preference} motion`, async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!reviewURL, "Requires a design-review Worker")
+    await page.emulateMedia({ reducedMotion: preference })
+    // Draw again opens Add SOL when the wallet cannot pay for a draw. The fixture's wallet can, so its answer is changed.
+    await page.route("**/api/design-rpc?*", (route) =>
+      route.continue({
+        url: route
+          .request()
+          .url()
+          .replace(/lamports=\d+/, "lamports=0"),
+      }),
+    )
+    await page.goto(new URL("/?review=result&lang=en", reviewURL).href)
+    const result = page.locator("dialog.sheet:modal")
+    const again = result.getByRole("button", { name: "Draw again", exact: true })
+    await expect(again).toBeVisible()
+    await settled(result)
+    const name = (await result.getAttribute("aria-label"))!
+    await slowTransitions(page)
+    // Both sheets have come to rest by then: 400 ms at a quarter of the speed, or 150 ms at a tenth.
+    const read = await recordSheetExit(again, 1800)
+    if (isMobile) await again.tap()
+    else await again.click()
+    await expectShadeKept(info, await read(), name, "after")
+    await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+    await expect(page.locator("dialog:modal")).toHaveCount(1)
   })
 
   test(`design review closing Add SOL while mobile Account leaves fades one shade with ${preference} motion`, async ({

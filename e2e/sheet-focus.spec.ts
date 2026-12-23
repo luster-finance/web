@@ -188,6 +188,8 @@ async function slowTransitions(page: Page, fixedRate?: number) {
     // WebKit can stand still for half a second after a press, and the motions run on at full speed until their event
     // comes. These listeners follow the page's own, so what a press starts is slow from its first moment.
     for (const type of ["click", "keydown"]) window.addEventListener(type, slow)
+    // A sheet that opens later, once an answer has come, is slow from its first moment too.
+    new MutationObserver(slow).observe(document, { subtree: true, attributeFilter: ["open"] })
   }, fixedRate)
 }
 
@@ -833,22 +835,27 @@ for (const preference of ["no-preference", "reduce"] as const) {
     const rate = isMobile ? (reduced ? 0.1 : 0.25) : 0.05
     await slowTransitions(page, rate)
     const read = await recordSheetExit(again, isMobile ? 3500 : 9000)
-    if (isMobile) await again.tap()
-    else await again.click()
-    // About 100 ms into the exit, or halfway through the 100 ms one of reduced motion.
-    await page.waitForFunction(
+    // About 100 ms into the exit, or halfway through the 100 ms one of reduced motion. The page itself looks at every
+    // frame: a question from outside can come after the exit. Once the result is gone it is too late, and the frames say so.
+    const leaving = page.evaluate(
       (ms) =>
-        document
-          .querySelector("dialog.sheet[data-closing]")
-          ?.getAnimations({ subtree: true })
-          .some(
-            ({ effect, currentTime }) =>
-              effect instanceof KeyframeEffect &&
-              effect.pseudoElement === "::backdrop" &&
-              Number(currentTime) >= ms,
-          ),
+        new Promise<void>((resolve) => {
+          let seen = false
+          const look = () => {
+            const sheet = document.querySelector("dialog.sheet[data-closing]")
+            if (seen && !sheet) return resolve()
+            seen = !!sheet
+            if (sheet?.getAnimations().some(({ currentTime }) => Number(currentTime) >= ms))
+              return resolve()
+            requestAnimationFrame(look)
+          }
+          look()
+        }),
       reduced ? 50 : 100,
     )
+    if (isMobile) await again.tap()
+    else await again.click()
+    await leaving
     answerBalance()
     const frames = await read()
     await expectShadeReturns(info, frames, name, rate / (reduced ? 100 : isMobile ? 300 : 200))

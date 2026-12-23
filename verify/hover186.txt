@@ -1,0 +1,65 @@
+// usage: bun hover186.ts <origin> <out> <times>
+// LUS-186: films a hover on "Draw again" in WebKit on a wide screen, without a press. The product is not changed.
+// The square in the corner turns white with the hover, so every video can be read from the same moment.
+//   "as is"      the page as it is
+//   "no sheen"   the control: the light that crosses the button on hover is switched off
+import { mkdirSync, renameSync, writeFileSync } from "node:fs"
+
+import { webkit } from "@playwright/test"
+
+const [origin = "", out = "out", times = "10"] = process.argv.slice(2)
+const size = { width: 1440, height: 1000 }
+mkdirSync(out, { recursive: true })
+const browser = await webkit.launch()
+console.log("WebKit", browser.version(), process.platform, process.arch)
+const rows: unknown[] = []
+for (let round = 1; round <= Number(times); round++)
+  for (const mode of ["as is", "no sheen"] as const) {
+    const name = `${mode.replace(" ", "-")}-${String(round).padStart(2, "0")}`
+    const context = await browser.newContext({
+      viewport: size,
+      deviceScaleFactor: 1,
+      recordVideo: { dir: out, size },
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(30_000)
+    try {
+      await page.goto(origin + "/?review=result&lang=ja")
+      if (mode === "no sheen") await page.addStyleTag({ content: ".btn-primary::after { display: none !important }" })
+      const button = page.locator("dialog.sheet:modal .sheet-actions .btn-primary")
+      await button.waitFor()
+      await page.waitForTimeout(1500)
+      const box = (await button.boundingBox())!
+      await page.evaluate(() => {
+        const mark = document.createElement("div")
+        mark.style.cssText =
+          "position:fixed;inset:0 auto auto 0;width:8px;height:8px;margin:0;border:0;padding:0;background:#000"
+        document.body.append(mark)
+        mark.popover = "manual"
+        mark.showPopover()
+        document
+          .querySelector("dialog.sheet:modal .sheet-actions .btn-primary")!
+          .addEventListener("pointerenter", () => (mark.style.background = "#fff"), { once: true })
+      })
+      await page.waitForTimeout(600)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.waitForTimeout(2000)
+      // What the page itself says while the button may be missing from the picture.
+      const says = await button.evaluate((node) => {
+        const { backgroundColor, color, opacity, visibility } = getComputedStyle(node)
+        return { hover: node.matches(":hover"), backgroundColor, color, opacity, visibility }
+      })
+      await page.mouse.move(10, 500)
+      await page.waitForTimeout(1000)
+      const video = page.video()!
+      await context.close()
+      renameSync(await video.path(), `${out}/${name}.webm`)
+      rows.push({ name, mode, round, box, says })
+      console.log("HOVER186", JSON.stringify({ name, box, says }))
+    } catch (error) {
+      console.log("FAILED", name, String(error).split("\n")[0])
+      await context.close().catch(() => {})
+    }
+  }
+await browser.close()
+writeFileSync(`${out}/hover.json`, JSON.stringify(rows))

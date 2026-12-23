@@ -1,0 +1,46 @@
+name: verify LUS-186
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hover:
+    name: LUS-186, a hover on Draw again, WebKit on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linuxは、前に起きた所。macOSで起きなければ、Linux版だけの描画の問題と見られる。
+        os: [macos-26-intel, ubuntu-latest]
+    env:
+      RELEASE: "40123c1fa9b8d04da57bd2c09fcb2770d2e5d2a9"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps webkit
+      - name: Build and start the release
+        run: |
+          git fetch -q origin "$RELEASE"
+          git worktree add -q "$RUNNER_TEMP/release" "$RELEASE"
+          cd "$RUNNER_TEMP/release"
+          bun install --frozen-lockfile --ignore-scripts > /dev/null
+          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5181 --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do curl -fsS http://127.0.0.1:5181/design-review > /dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:5181/design-review > /dev/null
+          cp "$GITHUB_WORKSPACE/verify/hover186.txt" hover186.ts
+      - name: Ten hovers, with and without the light
+        run: |
+          cd "$RUNNER_TEMP/release"
+          bun hover186.ts http://127.0.0.1:5181 "$RUNNER_TEMP/out" 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hover-${{ matrix.os }}
+          path: ${{ runner.temp }}/out
+          retention-days: 1

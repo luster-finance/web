@@ -1,5 +1,5 @@
 // Records the page in Google Chrome: what its audio graph really puts out, and the screen, on one clock.
-// bun scripts/design-review/tear-sound/measure/record.ts <base URL> <output folder> <record|frames|check> [sounds, such as a,b]
+// bun scripts/design-review/tear-sound/measure/record.ts <base URL> <output folder> <record|frames|stops|check> [sounds, such as a,b] [takes, such as a-slow-touch]
 import { execFileSync } from "node:child_process"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { loadavg } from "node:os"
@@ -10,7 +10,7 @@ import { chromium, type Browser, type CDPSession, type Page } from "@playwright/
 import { lastLoud } from "./analysis"
 import { wav } from "./render"
 
-const [base, folder, mode, chosen = "a,b,now"] = process.argv.slice(2)
+const [base, folder, mode, chosen = "a,b,now", again] = process.argv.slice(2)
 mkdirSync(folder, { recursive: true })
 
 type Sound = "now" | "a" | "b"
@@ -25,7 +25,8 @@ const screens = {
   mouse: { viewport: { width: 1440, height: 900 } },
 }
 type Screen = keyof typeof screens
-type Leg = { to: number; speed: number; pause?: number }
+/** A `flick` is still at full speed when it lets go. */
+type Leg = { to: number; speed: number; pause?: number; flick?: boolean }
 const drags = {
   slow: [{ to: 1, speed: 0.25 }],
   normal: [{ to: 1, speed: 1 }],
@@ -41,8 +42,8 @@ type Drag = keyof typeof drags
 type Tap = {
   chunks: { frame: number; samples: number[] }[]
   sampleRate: number
-  /** Seconds from `performance.now()` to the audio clock. */
-  offset: number
+  /** The audio clock (seconds) beside `performance.now()`, once a frame. It falls behind when the sound starves. */
+  clocks: { now: number; time: number }[]
   made: { type: string; now: number }[]
   frames: { now: number; phase: string }[]
   moves: { now: number; x: number }[]
@@ -53,7 +54,7 @@ declare global {
 
 /** Runs in the page before its own code. `capture` also copies everything that reaches the speakers. */
 function listen(capture: boolean) {
-  const tap: Tap = { chunks: [], sampleRate: 0, offset: -Infinity, made: [], frames: [], moves: [] }
+  const tap: Tap = { chunks: [], sampleRate: 0, clocks: [], made: [], frames: [], moves: [] }
   globalThis.tap = tap
   globalThis.tearSoundLog = []
   for (const type of ["createBufferSource", "createOscillator"] as const) {
@@ -70,32 +71,36 @@ function listen(capture: boolean) {
     this: AudioNode,
     to: AudioNode,
   ) => AudioNode
-  if (capture)
+  if (capture) {
+    // Listens from the start: Chrome restarts the sound when the first worklet joins a context.
+    globalThis.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options)
+        const input = this.createGain()
+        contexts.set(this, input)
+        void record(this, input)
+      }
+    }
     Object.assign(AudioNode.prototype, {
       connect(this: AudioNode, to: AudioNode) {
         if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) {
-          let input = contexts.get(this.context)
-          if (!input) {
-            input = this.context.createGain()
-            contexts.set(this.context, input)
-            void record(this.context, input)
-          }
-          connect.call(this, input)
+          connect.call(this, contexts.get(this.context)!)
         }
         return connect.call(this, to)
       },
     })
+  }
   async function record(context: AudioContext, input: GainNode) {
     tap.sampleRate = context.sampleRate
     const code = `registerProcessor("tap", class extends AudioWorkletProcessor {
-      buffer = new Float32Array(4096); used = 0; first = 0
+      buffer = new Float32Array(512); used = 0; first = 0
       process([[channel]]) {
         if (!this.used) this.first = currentFrame
         if (channel) this.buffer.set(channel, this.used)
         this.used += 128
-        if (this.used === 4096) {
+        if (this.used === 512) {
           this.port.postMessage({ frame: this.first, samples: this.buffer })
-          this.buffer = new Float32Array(4096); this.used = 0
+          this.buffer = new Float32Array(512); this.used = 0
         }
         return true
       }
@@ -113,7 +118,7 @@ function listen(capture: boolean) {
     connect.call(node, context.destination)
     const follow = () => {
       if (context.state === "running")
-        tap.offset = Math.max(tap.offset, context.currentTime - performance.now() / 1000)
+        tap.clocks.push({ now: performance.now(), time: context.currentTime })
       requestAnimationFrame(follow)
     }
     follow()
@@ -136,6 +141,7 @@ async function visit(browser: Browser, screen: Screen, sound: Sound, options: Vi
     ...screens[screen],
     reducedMotion: options.reduced ? "reduce" : "no-preference",
   })
+  context.setDefaultTimeout(8000)
   const page = await context.newPage()
   const requests: string[] = []
   page.on("request", (request) => requests.push(request.url()))
@@ -189,13 +195,14 @@ async function drag(page: Page, client: CDPSession, screen: Screen, legs: Leg[],
   if (!touch) await client.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0, y })
   await send("Start", x0)
   let progress = 0
-  for (const { to, speed, pause = 0 } of legs) {
+  for (const { to, speed, pause = 0, flick } of legs) {
     const from = progress
     const start = performance.now()
     const duration = (Math.abs(to - from) / speed) * 1000
-    while (progress !== to) {
+    while (flick ? progress < to : progress !== to) {
       await Bun.sleep(8)
-      progress = from + (to - from) * Math.min(1, (performance.now() - start) / duration)
+      const done = (performance.now() - start) / duration
+      progress = from + (to - from) * (flick ? done : Math.min(1, done))
       await send("Move", at(progress))
     }
     if (pause) await Bun.sleep(pause)
@@ -203,9 +210,20 @@ async function drag(page: Page, client: CDPSession, screen: Screen, legs: Leg[],
   if (end) await send("End", at(progress))
 }
 
+/** Seconds from `performance.now()` to the audio clock between two moments, and how far it slipped meanwhile (ms). */
+function clockBetween({ clocks }: Tap, from: number, to: number) {
+  const offsets = clocks
+    .filter(({ now }) => now >= from && now <= to)
+    .map(({ now, time }) => time - now / 1000)
+  // `currentTime` trails in steps, so the furthest ahead in a stretch is the closest.
+  const middle = Math.floor(offsets.length / 2)
+  const slip = Math.max(...offsets.slice(0, middle)) - Math.max(...offsets.slice(middle))
+  return { offset: Math.max(...offsets), slip: slip * 1000 }
+}
+
 function samplesOf(tap: Tap) {
   const first = tap.chunks[0].frame
-  const samples = new Float32Array(tap.chunks.at(-1)!.frame - first + 4096)
+  const samples = new Float32Array(tap.chunks.at(-1)!.frame - first + 512)
   for (const chunk of tap.chunks) samples.set(chunk.samples, chunk.frame - first)
   return { samples, first }
 }
@@ -232,8 +250,11 @@ async function recordOne(browser: Browser, screen: Screen, sound: Sound, name: D
 
   const file = `recorded-${sound}-${name}-${screen}`
   const { samples, first } = samplesOf(tap)
+  const start = tap.frames.find(({ phase }) => phase === "drag")!.now
+  const end = tap.frames.find(({ now, phase }) => now > start && phase === "core")!.now
+  const { offset, slip } = clockBetween(tap, start - 50, end)
   /** When a sample left the audio graph, on the clock of the pictures. */
-  const soundStart = origin + (first / tap.sampleRate - tap.offset) * 1000
+  const soundStart = origin + (first / tap.sampleRate - offset) * 1000
   const picturesStart = shots[0].at
   const skip = Math.round(((picturesStart - soundStart) / 1000) * tap.sampleRate)
   const heard = skip >= 0 ? samples.slice(skip) : new Float32Array(samples.length - skip)
@@ -267,7 +288,8 @@ async function recordOne(browser: Browser, screen: Screen, sound: Sound, name: D
       sampleRate: tap.sampleRate,
       // Milliseconds from the start of the WAV and the video.
       zero: picturesStart - origin,
-      offset: tap.offset,
+      offset,
+      slip,
       pictures: shots.map(({ at }) => at - picturesStart),
       log,
       made: tap.made,
@@ -334,6 +356,41 @@ async function measureFrames(browser: Browser) {
       }
 }
 
+/** The sound switch and Skip in the middle of a tear. */
+async function measureStops(browser: Browser) {
+  for (const way of ["mute", "Skip"]) {
+    const { page, client, close } = await visit(browser, "mouse", "b", { capture: true })
+    void drag(page, client, "mouse", [{ to: 0.7, speed: 1, pause: 1500 }], 0)
+    await page.waitForTimeout(450)
+    const pressed = await page.evaluate(
+      (selector) => {
+        document.querySelector<HTMLElement>(`dialog.pack-opening ${selector}`)!.click()
+        return performance.now()
+      },
+      way === "mute" ? ".sound" : ".pack-skip",
+    )
+    await page.waitForTimeout(600)
+    const { tap, log } = await page.evaluate(() => ({
+      tap: globalThis.tap,
+      log: globalThis.tearSoundLog!,
+    }))
+    const { samples, first } = samplesOf(tap)
+    const last = lastLoud(samples)
+    const { offset } = clockBetween(tap, pressed - 300, pressed)
+    const at = ((first + last) / tap.sampleRate - offset) * 1000
+    keep({
+      check: "stopped by",
+      way,
+      msToSilence: Math.round(at - pressed),
+      pressed: Math.round(pressed),
+      lastAsked: Math.round(Number(log.filter(({ sample }) => sample !== undefined).at(-1)?.now)),
+    })
+    writeFileSync(join(folder, `check-${way}.wav`), wav(samples, tap.sampleRate))
+    await Bun.sleep(1300)
+    await close()
+  }
+}
+
 /** The behaviour that needs no recording. */
 async function check(browser: Browser) {
   const isAsset = (url: string) => /recorded.*\.m4a|synthesized|recorded/.test(url)
@@ -342,17 +399,21 @@ async function check(browser: Browser) {
     for (const screen of ["touch", "mouse"] as const) {
       const ways: Record<string, (page: Page, client: CDPSession) => Promise<unknown>> = {
         drag: (page, client) => drag(page, client, screen, drags.normal),
-        flick: (page, client) => drag(page, client, screen, [{ to: 0.6, speed: 6 }]),
-        open: (page) => page.getByRole("button", { name: "Open", exact: true }).click(),
+        flick: (page, client) => drag(page, client, screen, [{ to: 0.6, speed: 9, flick: true }]),
+        open: (page) => page.locator("dialog.pack-opening .open").click(),
         keyboard: (page) => page.keyboard.press("Enter"),
       }
       for (const [way, go] of Object.entries(ways)) {
         const { page, client, close } = await visit(browser, screen, sound)
         await go(page, client)
-        await torn(page)
+        const opened = await torn(page).then(
+          () => true,
+          () => false,
+        )
         const { log } = await read(page)
         keep({
           check: "rip",
+          opened,
           sound,
           screen,
           way,
@@ -379,7 +440,7 @@ async function check(browser: Browser) {
   }
   {
     const { page, requests, close } = await visit(browser, "touch", "b", { reduced: true })
-    await page.getByRole("button", { name: "Open", exact: true }).click()
+    await page.locator("dialog.pack-opening .open").click()
     await page.waitForTimeout(1500)
     const { log, made } = await read(page)
     keep({
@@ -401,28 +462,6 @@ async function check(browser: Browser) {
     keep({ check: "reseal", first: before, second: after - before })
     await close()
   }
-  for (const way of ["mute", "Skip"]) {
-    const { page, client, close } = await visit(browser, "mouse", "b", { capture: true })
-    void drag(page, client, "mouse", [{ to: 0.7, speed: 1, pause: 1500 }], 0)
-    await page.waitForTimeout(450)
-    const pressed = await page.evaluate(
-      (selector) => {
-        document.querySelector<HTMLElement>(`dialog.pack-opening ${selector}`)!.click()
-        return performance.now()
-      },
-      way === "mute" ? ".sound" : ".pack-skip",
-    )
-    await page.waitForTimeout(600)
-    const { tap } = await page.evaluate(() => ({ tap: globalThis.tap }))
-    const { samples, first } = samplesOf(tap)
-    const last = lastLoud(samples)
-    const at = ((first + last) / tap.sampleRate - tap.offset) * 1000
-    keep({ check: "stopped by", way, msToSilence: Math.round(at - pressed) })
-    writeFileSync(join(folder, `check-${way}.wav`), wav(samples, tap.sampleRate))
-    await Bun.sleep(1300)
-    await close()
-  }
-
   for (const screen of ["touch", "mouse"] as const) {
     const { page, close } = await visit(browser, screen, "a", {
       before: (page) => page.screenshot({ path: join(folder, `screen-start-${screen}.png`) }),
@@ -437,7 +476,7 @@ async function check(browser: Browser) {
       }
       return {
         width: innerWidth,
-        scrollWidth: document.querySelector("dialog.pack-opening")!.scrollWidth,
+        scrollWidth: document.documentElement.scrollWidth,
         choice: box(".tear-choice"),
         sound: box("dialog.pack-opening .sound"),
         skip: box("dialog.pack-opening .pack-skip"),
@@ -465,8 +504,10 @@ try {
     for (const screen of ["touch", "mouse"] as const)
       for (const sound of sounds)
         for (const name of Object.keys(drags) as Drag[])
-          await recordOne(browser, screen, sound, name)
+          if (!again || again.split(",").includes(`${sound}-${name}-${screen}`))
+            await recordOne(browser, screen, sound, name)
   if (mode === "frames") await measureFrames(browser)
+  if (mode === "stops") await measureStops(browser)
   if (mode === "check") await check(browser)
 } finally {
   await browser.close()

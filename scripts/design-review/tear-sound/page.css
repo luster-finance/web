@@ -39,7 +39,8 @@ dialog.pack-opening .tear-choice .pill[aria-pressed="true"] {
   background: var(--surface);
   color: var(--primary);
 }
-@media (max-width: 359px) {
+/* The Japanese Skip needs the room next to it. */
+@media (max-width: 479px) {
   dialog.pack-opening .tear-choice {
     top: calc(62px + env(safe-area-inset-top));
   }

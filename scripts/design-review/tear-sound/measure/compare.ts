@@ -21,7 +21,9 @@ type Voice = { at: number; now: number; clock: number; asked: number; sample: nu
 type Take = {
   sampleRate: number
   zero: number
+  load: number
   offset: number
+  slip: number
   pictures: number[]
   log: Voice[]
   made: { type: string; now: number }[]
@@ -61,7 +63,13 @@ function measure(sound: string, drag: string, screen: string) {
   }
   let step = 0
   for (let i = 1; i < all.length; i++) step = Math.max(step, Math.abs(all[i] - all[i - 1]))
-  const delays = voices.map(({ at: when, clock }) => (when - clock) * 1000)
+  // Only the first sound of each frame answers the movement. The others belong further along the same way.
+  const delays = voices
+    .filter(({ now }, i) => i === 0 || now - voices[i - 1].now > 3)
+    .map(({ now, at: when }) => (when - offset) * 1000 - now)
+  const picture = rip && it.pictures.find((ms) => ms + zero >= rip.now)
+  const apart =
+    picture === undefined ? "-" : `${((rip!.at - offset) * 1000 - zero - picture).toFixed(0)} ms`
   const late = voices.filter(({ asked, clock }) => asked < clock).length
   const seconds = (end - start) / 1000
   rows.push(
@@ -80,6 +88,9 @@ function measure(sound: string, drag: string, screen: string) {
       db(Math.abs(mean([...all]))).toFixed(0),
       delays.length ? `${mean(delays).toFixed(1)} / ${Math.max(...delays).toFixed(1)}` : "-",
       String(late),
+      apart,
+      it.slip.toFixed(0),
+      it.load.toFixed(0),
     ].join(" | "),
   )
   return it
@@ -166,7 +177,7 @@ for (const screen of screens)
   }
 await browser.close()
 const head =
-  "音 | 操作 | 画面 | 剥がした秒 | 1秒あたりの音源 | 剥がす間の山dBFS | 裂きまで含む山dBFS | ±1.0の標本 | 重心Hz | 止めて-60dBFSまで | 隣の標本との最大差 | DC dBFS | 予約の遅れ平均/最大ms | 遅れた予約"
+  "音 | 操作 | 画面 | 剥がした秒 | 1秒あたりの音源 | 剥がす間の山dBFS | 裂きまで含む山dBFS | ±1.0の標本 | 重心Hz | 止めて-60dBFSまで | 隣の標本との最大差 | DC dBFS | 動きから最初の粒まで平均/最大ms | 間に合わなかった予約 | 裂きの音-画 | 音の時計の遅れms | 1分負荷"
 writeFileSync(
   join(folder, "recorded.md"),
   [head, head.replace(/[^|]+/g, " --- "), ...rows].map((row) => `| ${row} |`).join("\n") + "\n",

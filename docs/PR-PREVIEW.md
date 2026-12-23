@@ -36,6 +36,10 @@ Wallet login and signing are disabled. Write requests are rejected, and data-dep
 screens reuse the release design-review fixtures. Its Wrangler file declares no storage, secrets,
 routes or cron.
 
+`/purchase-review` lists every state of the new purchase screens. They use the sample data in
+`scripts/pr-preview/purchase*.ts`, open by URL parameters and never reach a wallet or an RPC. The production build
+leaves them out, and `scripts/check-public-build.ts` fails when their markers appear in it.
+
 The Pay sheet describes the read-only limit without requesting quotes or connecting to Solana RPC.
 POST requests, including quote requests, still return 405.
 

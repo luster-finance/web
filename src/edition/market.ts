@@ -152,6 +152,7 @@ export default async function market(signal: AbortSignal) {
     started = false,
     reveal: PackReveal | null = null,
     shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
+  let sampleSoldOut = false
   let reviewContinuation: (() => void) | null = null
   let reviewSheet: ReturnType<typeof openSheet> | undefined
   const recentLoad = loads()
@@ -212,9 +213,9 @@ export default async function market(signal: AbortSignal) {
   const requestDraw = () => void run(true)
   document.addEventListener("luster-balance", render, { signal })
   const params = new URLSearchParams(location.search)
-  const checkoutPreview =
-    import.meta.env.MODE === "pr-preview" && params.get("review") === "single-signature"
-  const legacyCheckoutPreview = checkoutPreview && params.get("case") === "legacy"
+  // The pull request preview draws the purchase from sample data instead of a wallet and the chain.
+  const samplePurchase =
+    import.meta.env.MODE === "pr-preview" && (params.has("purchase") || params.has("check"))
   const linked = Number(params.get("coin"))
   if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
   // No control opens the token ticket any more; the retired /pay address and the Devnet payment test still do.
@@ -228,21 +229,20 @@ export default async function market(signal: AbortSignal) {
   if (recent) pulls.show(settlements(recent).slice(0, 8))
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
-  if (checkoutPreview && !legacyCheckoutPreview) {
-    const [{ fixedCheckoutFixture }, { mountFixedCheckout }] = await Promise.all([
-      import("../../scripts/pr-preview/fixed-checkout"),
-      import("./fixed-checkout"),
-    ])
+  if (samplePurchase) {
+    const { mountPurchase } = await import("../../scripts/pr-preview/purchase")
     if (signal.aborted) return
-    const { price, ...checkout } = fixedCheckoutFixture(params.get("case") === "refund", signal)
-    slot("m-price").replaceChildren(h("b", {}, price.amount), " ", h("small", {}, price.unit))
-    mountFixedCheckout({
-      ...checkout,
-      machine,
-      stickyButton,
+    mountPurchase({
+      action: machine,
+      bar: drawBar,
+      priceBox: slot("m-price"),
       signal,
       beginOpening,
       dismissOpening: () => reveal?.close(),
+      onStock(soldOut) {
+        sampleSoldOut = soldOut
+        paint()
+      },
     })
     return
   }
@@ -266,14 +266,9 @@ export default async function market(signal: AbortSignal) {
       import("../contracts/inventory-draw.ts"),
       import("bs58").then((m) => m.default),
     ]))
-  // A recorded Devnet draw can be reviewed without a wallet in development or the read-only preview.
-  const beat = legacyCheckoutPreview
-    ? params.get("phase") === "queued"
-      ? "sealed"
-      : "reveal"
-    : import.meta.env.DEV
-      ? params.get("preview")
-      : null
+  // Development only: `/?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
+  // stage and the result can be reviewed without a wallet. It never sends anything.
+  const beat = import.meta.env.DEV ? params.get("preview") : null
   // A signed-out visitor never downloads the Solana libraries: they load once the session has a wallet.
   await new Promise<void>((resolve) => {
     let off: (() => void) | undefined
@@ -321,6 +316,10 @@ export default async function market(signal: AbortSignal) {
 
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
+    if (import.meta.env.MODE === "pr-preview") {
+      const available = sampleSoldOut ? [] : live()
+      odds = available && poolOdds(available)
+    }
     fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
     if (odds)
       leftBox.replaceChildren(h("span", {}, String(odds.left)), h("small", {}, "/" + odds.size))
@@ -423,7 +422,7 @@ export default async function market(signal: AbortSignal) {
   // Always one button and one status block of fixed minimum height, whatever the session says. The pack and the
   // panel keep their size in every state: progress shows only inside the button.
   function render() {
-    if (signal.aborted || checkoutPreview) return
+    if (signal.aborted || samplePurchase) return
     const s = session()
     const balance = walletBalance()
     const cta = (label: Parameters<typeof h>[2], props: Record<string, unknown> = {}) =>

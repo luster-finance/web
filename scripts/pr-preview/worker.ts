@@ -1,6 +1,7 @@
 import application from "../../worker/entry"
 import { json } from "../../worker/index"
 import { designRequest } from "../design-review/worker"
+import { purchaseList } from "./purchase-list"
 
 export * from "../../worker/entry"
 
@@ -24,6 +25,14 @@ export default {
       return json({
         sha: env.PREVIEW_HEAD_SHA ?? null,
         version: env.PREVIEW_VERSION?.id ?? null,
+      })
+    if (pathname === "/purchase-review")
+      return new Response(purchaseList(), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Robots-Tag": "noindex",
+          "Content-Security-Policy": "connect-src 'none'; form-action 'none'",
+        },
       })
     if (/^\/api\/v3\/(?:inventory|events|assets\/\d{1,3})$/.test(pathname)) {
       const fixture = await designRequest(request, { includeActivityScenarios: false })

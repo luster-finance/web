@@ -456,6 +456,13 @@ dd { overflow-wrap: anywhere }
 .checks .ok { color: var(--positive) }
 .checks .bad { color: var(--error) }
 .checks .pending { color: var(--secondary) }
+/* A sentence that wraps keeps its start in line with the others. */
+.draw-checks li { display: grid; grid-template-columns: 1em minmax(0, 1fr) }
+.proof-limits { margin-top: 12px; font-size: 13px; line-height: 20px; color: var(--secondary) }
+.support-link { display: block; margin-inline: -8px; padding: 12px 8px; line-height: 20px; color: inherit; text-decoration: none }
+.support-link span { text-decoration: underline; text-underline-offset: 3px }
+.support-link:focus-visible { outline-offset: -2px }
+.sheet-actions > a.btn-secondary:only-child { flex: 1 }
 .proof, .paid-mine, .pools { width: 100%; font-size: 14px }
 .proof summary, .paid-mine summary, .pools summary { cursor: pointer; width: fit-content; color: var(--secondary); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .proof .facts { margin-top: 8px }
@@ -806,6 +813,13 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .machine-foot:empty {display:none}
 .machine .status {min-height:0}
 .machine .action {position:relative}
+/* The purchase: one line of cost, one button and two lines of text, the same size in every state. */
+.machine .purchase .status {display:block;height:40px}
+.network-cost {display:flex;justify-content:space-between;gap:8px;height:20px;margin:0 0 4px;font-size:13px;line-height:20px;white-space:nowrap}
+.network-cost dt {color:var(--secondary)}
+.network-cost dd {margin:0;font:500 13px/20px var(--mono)}
+.btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
+.purchase-bar > .btn {flex:1;min-width:0;gap:8px}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
@@ -843,9 +857,9 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-content label {min-height:44px}
 }
 #coin-page .pack-link {margin-block:12px}
-.btn-draw:not(.loading)::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
+.btn-draw:not(.loading)::before,.purchase-bar > [data-look=draw]::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
+.btn-draw[data-look]:not([data-look=draw])::before {content:none}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
-.fixed-checkout-status {text-wrap:balance}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
 .gacha-stats dt,.prize>.tier-label {font-family:var(--mono);text-transform:uppercase;letter-spacing:.055em}
 .market .coin-filters [data-filter=""]:lang(ja,zh,ko) {font-family:ui-monospace,monospace}

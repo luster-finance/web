@@ -1,0 +1,210 @@
+import {
+  initialPurchase,
+  type Intake,
+  type OwnPurchase,
+  type Pool,
+  type PurchaseState,
+} from "./purchase-view"
+
+/** One answer about the buyer's purchase. `stage` is still open; the others end it. */
+export type PurchaseRead<Result> =
+  /** `paid` is what the purchase itself records. It replaces the page's price, which can differ by then. */
+  | { stage: string; paid?: number; signature?: string }
+  | { delivered: Result }
+  | { refunded: { paid: number; signature?: string } }
+  /** The signed purchase expired and the chain confirms it never arrived. */
+  | { notReceived: true }
+
+export type BuyOutcome =
+  | "sent"
+  | "cancelled"
+  /** The contract refused it, and that is certain. */
+  | "refused"
+  /** It could not be prepared, so the wallet was not asked. */
+  | "unprepared"
+
+export interface PurchaseServices<Result> {
+  readPool(): Promise<Exclude<Pool, "unreadable">>
+  readIntake(): Promise<Exclude<Intake, "unreadable">>
+  /** Lamports besides the price, at the chain's current rates. */
+  readCost(): Promise<number>
+  /**
+   * Asks the wallet for one signature with a fresh quote. `signed` runs before the purchase is sent. A rejection
+   * means nobody can tell whether it was sent.
+   */
+  buy(signed: (signature: string) => void): Promise<BuyOutcome>
+  /** Reads the purchase that `buy` started. It never signs and never starts another. */
+  readPurchase(): Promise<PurchaseRead<Result>>
+}
+
+type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
+const canDraw = ({ pool, intake, cost }: Conditions) =>
+  pool === "open" && intake === "open" && cost !== null
+
+const POOL_MS = 5_000
+const PURCHASE_MS = 2_500
+const SLOWEST_MS = 60_000
+
+/**
+ * Runs one purchase at a time. The wallet opens only from `draw`, after a read that says the buyer can draw and what
+ * it costs. Every other path only reads.
+ */
+export function purchaseFlow<Result>({
+  services,
+  price,
+  start = {},
+  onChange,
+  onDelivered,
+  signal,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}: {
+  services: PurchaseServices<Result>
+  price: number
+  /** What the page already knows: a purchase it saved, or a pool it knows is sold out. */
+  start?: Partial<PurchaseState>
+  onChange: (state: PurchaseState) => void
+  onDelivered: (result: Result) => void
+  signal: AbortSignal
+  sleep?: (ms: number) => Promise<void>
+}) {
+  let state: PurchaseState = { ...initialPurchase, ...start }
+  let refusals = 0
+  // A press makes the answers of reads that began before it stale.
+  let turn = 0
+  let failures = { pool: 0, intake: 0, cost: 0 }
+  let purchaseFailures = 0
+  // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
+  let buying = false
+  let wake = () => {}
+
+  function set(change: Partial<PurchaseState>) {
+    if (signal.aborted) return
+    state = { ...state, ...change }
+    onChange(state)
+  }
+
+  async function readConditions(): Promise<Conditions> {
+    const [pool, intake, cost] = await Promise.all([
+      services.readPool().catch(() => "unreadable" as const),
+      services.readIntake().catch(() => "unreadable" as const),
+      services.readCost().catch(() => null),
+    ])
+    return { pool, intake, cost }
+  }
+
+  /** The buyer is waiting for this answer, so one failure is enough to say so. */
+  function answer(read: Conditions, change: Partial<PurchaseState> = {}) {
+    failures = {
+      pool: Number(read.pool === "unreadable"),
+      intake: Number(read.intake === "unreadable"),
+      cost: Number(read.cost === null),
+    }
+    set({ ...read, own: null, checking: false, held: false, ...change })
+    wake()
+  }
+
+  async function draw() {
+    if (state.own || state.checking || signal.aborted) return
+    turn++
+    set({ own: { stage: "preparing", paid: price }, after: null, held: false })
+    const read = await readConditions()
+    if (signal.aborted) return
+    if (!canDraw(read)) return answer(read)
+    // The page shows the cost of this purchase before the wallet asks for it.
+    set({ ...read, own: { stage: "wallet", paid: price } })
+    let outcome: BuyOutcome | "unknown"
+    let signature: string | undefined
+    buying = true
+    try {
+      outcome = await services.buy((value) => {
+        signature = value
+        set({ own: { stage: "sent", paid: price, signature } })
+      })
+    } catch {
+      outcome = "unknown"
+    }
+    buying = false
+    if (signal.aborted) return
+    if (outcome === "refused") {
+      refusals++
+      const next = await readConditions()
+      return answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
+    }
+    if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
+    if (outcome === "unprepared") return answer({ ...read, pool: "unreadable" })
+    purchaseFailures = 0
+    set({ own: { stage: "sent", paid: price, signature, unread: outcome === "unknown" } })
+    wake()
+  }
+
+  /** Reads again. It never opens the wallet, whatever the answer. */
+  async function check() {
+    if (state.checking || signal.aborted) return
+    if (state.own) {
+      if (!state.own.unread) return
+      set({ checking: true })
+      return wake()
+    }
+    turn++
+    set({ checking: true })
+    const after = state.after?.kind === "refused" ? state.after : null
+    answer(await readConditions(), { after })
+  }
+
+  async function watchConditions() {
+    const at = turn
+    const read = await readConditions()
+    if (signal.aborted || at !== turn) return
+    failures.pool = read.pool === "unreadable" ? failures.pool + 1 : 0
+    failures.intake = read.intake === "unreadable" ? failures.intake + 1 : 0
+    failures.cost = read.cost === null ? failures.cost + 1 : 0
+    // One failed read keeps what the page says. A refund keeps the cost of the purchase it belongs to.
+    set({
+      pool: failures.pool === 1 ? state.pool : read.pool,
+      intake: failures.intake === 1 ? state.intake : read.intake,
+      cost: failures.cost === 1 || state.after?.kind === "refunded" ? state.cost : read.cost,
+    })
+  }
+
+  async function watchPurchase(own: OwnPurchase) {
+    let read: PurchaseRead<Result>
+    try {
+      read = await services.readPurchase()
+    } catch {
+      purchaseFailures++
+      const unread = own.unread || purchaseFailures > 1
+      return set({ own: { ...own, unread }, checking: false })
+    }
+    purchaseFailures = 0
+    if (signal.aborted) return
+    if ("stage" in read) {
+      const { stage, paid = own.paid, signature = own.signature } = read
+      return set({ own: { stage, paid, signature }, checking: false })
+    }
+    turn++
+    // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
+    if ("notReceived" in read) return answer(await readConditions(), { after: { kind: "refused" } })
+    refusals = 0
+    const after = "refunded" in read ? { kind: "refunded" as const, ...read.refunded } : null
+    set({ own: null, checking: false, after })
+    if ("delivered" in read) onDelivered(read.delivered)
+  }
+
+  async function watch() {
+    while (!signal.aborted) {
+      const { own, checking, held } = state
+      const woken = new Promise<void>((resolve) => (wake = resolve))
+      if (own) {
+        if (!buying && own.stage !== "preparing" && own.stage !== "wallet") await watchPurchase(own)
+      } else if (!checking && !held) await watchConditions()
+      const failed = own ? purchaseFailures : Math.max(...Object.values(failures))
+      const pace = (own ? PURCHASE_MS : POOL_MS) * 2 ** Math.max(0, failed - 1)
+      await Promise.race([sleep(Math.min(pace, SLOWEST_MS)), woken])
+    }
+  }
+
+  signal.addEventListener("abort", () => wake(), { once: true })
+  onChange(state)
+  void watch()
+  return { draw, check }
+}

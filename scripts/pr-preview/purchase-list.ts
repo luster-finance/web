@@ -24,6 +24,9 @@ export const purchaseList =
       item(label, "/", { purchase: "ready", ending }),
     ),
   )}
+<h2>待っている間に別の画面を開く</h2><p>押して承認した後、20秒のうちに、最近の抽選からコインを開いて待ちます。</p>${list(
+    [item("コインのシートを開いて待つ", "/", { purchase: "ready", wait: "20" })],
+  )}
 <h2>承認の後に断られる</h2>${list(
     Object.entries(refusals).map(([refused, label]) =>
       item(label, "/", { purchase: "ready", refused }),

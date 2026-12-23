@@ -25,7 +25,7 @@ async function watchAudio(page: Page, off = false) {
     if (muted) localStorage.setItem("luster-pack-audio", "off")
     const audio = {
       contexts: 0,
-      decoded: 0,
+      buffers: 0,
       sources: [] as { duration: number; start: number; end?: number; cut?: number }[],
     }
     Object.assign(window, { testPackAudio: audio })
@@ -61,9 +61,9 @@ async function watchAudio(page: Page, off = false) {
         audio.contexts++
       }
 
-      override async decodeAudioData(data: ArrayBuffer) {
-        const buffer = await super.decodeAudioData(data)
-        audio.decoded++
+      override createBuffer(channels: number, length: number, sampleRate: number) {
+        const buffer = super.createBuffer(channels, length, sampleRate)
+        audio.buffers++
         return buffer
       }
 
@@ -92,7 +92,7 @@ async function watchAudio(page: Page, off = false) {
           window as typeof window & {
             testPackAudio: {
               contexts: number
-              decoded: number
+              buffers: number
               sources: { duration: number; start: number; end?: number; cut?: number }[]
             }
           }
@@ -110,7 +110,8 @@ async function recordingReady(page: Page, audio: Awaited<ReturnType<typeof watch
   const response = await request
   expect(response.ok()).toBe(true)
   expect((await response.body()).byteLength).toBeLessThanOrEqual(100_000)
-  await expect.poll(async () => (await audio.read()).decoded).toBe(1)
+  // Decoding happens before the recording has been split into playable buffers.
+  await expect.poll(async () => (await audio.read()).buffers).toBeGreaterThan(0)
   await expect(opening(page)).toHaveAttribute("data-phase", "idle")
 }
 
@@ -312,7 +313,7 @@ test.describe("submitted pack opening", () => {
       await openButton(page).click()
       await proof(page, id, "common")
       expect(audio.assets).toHaveLength(0)
-      expect(await audio.read()).toEqual({ contexts: 0, decoded: 0, sources: [] })
+      expect(await audio.read()).toEqual({ contexts: 0, buffers: 0, sources: [] })
     })
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { isScenario, drawPrice, scenarios } from "../scripts/pr-preview/purchase-scenarios"
+import { isScenario, scenarios } from "../scripts/pr-preview/purchase-scenarios"
+import { drawPrice } from "../src/gacha/draw-price"
 import {
   aboutSol,
   initialPurchase,
@@ -13,7 +14,7 @@ import { locales } from "../src/i18n/preferences"
 
 const view = (state: Partial<PurchaseState>) =>
   purchaseView({ ...initialPurchase, cost: 1, ...state })
-const own = (stage: string, more = {}) => ({ stage, paid: drawPrice, ...more })
+const own = (stage: string, more = {}) => ({ stage, paid: drawPrice()!, ...more })
 
 describe("the purchase panel's priority", () => {
   // Each row wins over everything the rows below it can say.

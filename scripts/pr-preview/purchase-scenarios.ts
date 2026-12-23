@@ -1,10 +1,10 @@
 // The purchase screens the pull request preview can open by URL. Shared by the page, its list and the tests.
+import { drawPrice } from "../../src/gacha/draw-price"
 import type { PurchaseState } from "../../src/gacha/purchase-view"
 
-/** The price of a draw in lamports. The screens only ever show the amount they are given. */
-export const drawPrice = 120_000
+const price = drawPrice()!
 const signature = "2".repeat(88)
-const own = (stage: string, unread = false) => ({ stage, paid: drawPrice, signature, unread })
+const own = (stage: string, unread = false) => ({ stage, paid: price, signature, unread })
 
 /** What the buyer pays besides the price: rent for the ticket and proof accounts, and the transaction fee. */
 export function sampleCost(rentPerByte = 2_575) {
@@ -53,7 +53,7 @@ export const scenarios = {
   wallet: {
     number: "09",
     label: "ウォレットの承認待ち",
-    state: { own: { stage: "wallet", paid: drawPrice } },
+    state: { own: { stage: "wallet", paid: price } },
   },
   confirming: { number: "10", label: "購入の確定待ち", state: { own: own("sent") } },
   drawing: { number: "11", label: "抽選中", state: { own: own("drawing") } },
@@ -66,13 +66,13 @@ export const scenarios = {
   refunded: {
     number: "14",
     label: "返金済み",
-    state: { after: { kind: "refunded", paid: drawPrice, signature } },
+    state: { after: { kind: "refunded", paid: price, signature } },
   },
   cancelled: { number: "15", label: "署名を取り消した", state: { after: { kind: "cancelled" } } },
   preparing: {
     number: "16",
     label: "押した後の確認中",
-    state: { own: { stage: "preparing", paid: drawPrice } },
+    state: { own: { stage: "preparing", paid: price } },
   },
   "checking-result": {
     number: "17",

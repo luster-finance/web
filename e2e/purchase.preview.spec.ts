@@ -3,13 +3,13 @@ import { expect, test, type Browser, type Page } from "@playwright/test"
 
 import {
   checks,
-  drawPrice,
   refusals,
   sampleCost,
   scenarios,
   type ScenarioName,
 } from "../scripts/pr-preview/purchase-scenarios"
-import { aboutSol } from "../src/gacha/purchase-view"
+import { drawPrice } from "../src/gacha/draw-price"
+import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")
@@ -151,9 +151,14 @@ for (const lang of languages)
 for (const lang of languages)
   test(`an amount of any length fits its place (${lang})`, async ({ browser }) => {
     await onEveryScreen(browser, async (page, viewport) => {
-      for (const lamports of [drawPrice, 1_234_567_890]) {
+      for (const lamports of [drawPrice()!, 1_234_567_890]) {
         const at = `${lamports} ${lang} ${viewport.width}px`
-        await open(page, { purchase: "ready", price: String(lamports), lang })
+        await open(page, { purchase: "ready", paid: String(lamports), lang })
+        // The price is one setting, so another one is put into the page the way the server would write it.
+        await page.locator("#m-price").evaluate((price, amount) => {
+          price.querySelector("b")!.textContent = amount
+          price.style.setProperty("--characters", String(amount.length))
+        }, solAmount(lamports))
         const states = await measure(page, ["ready", "refunding", "refunded"])
         for (const { scenario, lines, size } of states) {
           expect.soft(lines, `${scenario} ${at}`).toBeLessThanOrEqual(2)
@@ -172,9 +177,9 @@ for (const lang of languages)
   })
 
 test("the price and a refund show what they are given, never a fixed amount", async ({ page }) => {
-  await open(page, { purchase: "refunded", price: "120000", paid: "1234567890" })
+  await open(page, { purchase: "refunded", paid: "1234567890" })
   const { action, description } = panel(page)
-  await expect(page.locator("#m-price")).toHaveText("0.00012 SOL")
+  await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
   await expect(description).toContainText("1.23456789 SOL was returned to your wallet.")
   await send(page, { scenario: "refunding" })
   await expect(description).toContainText("Returning 1.23456789 SOL to you.")
@@ -361,7 +366,7 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
 test("a refund returns what the purchase paid and shows no result", async ({ page }) => {
   // The page offers one price; the purchase paid another, and the refund says that one.
   await open(page, { purchase: "ready", ending: "refunded", paid: "1234567890" })
-  await expect(page.locator("#m-price")).toHaveText("0.00012 SOL")
+  await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
   const { button, description, wallet } = panel(page)
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()

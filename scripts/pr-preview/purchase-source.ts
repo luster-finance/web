@@ -177,7 +177,7 @@ function sampleServices(
   }
 }
 
-/** The state a scenario starts in, at the price and the paid amount of the URL. */
+/** The state a scenario starts in, with the paid amount of the URL. */
 function startOf(name: ScenarioName, { paid, price }: Options) {
   const { state }: { state: Partial<PurchaseState> } = scenarios[name]
   const amount = paid ?? price

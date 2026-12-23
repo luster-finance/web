@@ -29,7 +29,7 @@ function fakeAudio() {
   const request = spyOn(globalThis, "fetch").mockReturnValue(recording.promise)
   const sampleRate = 48_000
   const samples = new Float32Array(Math.ceil((ripStart(ripCount) + ripSeconds) * sampleRate))
-  samples.fill(0.2)
+  for (let i = 0; i < samples.length; i++) samples[i] = 0.1 * Math.sin((2 * Math.PI * i) / 40)
   samples[0] = 0.5
   let buffers = 0
   let brokenState = false
@@ -39,6 +39,7 @@ function fakeAudio() {
       return "running"
     },
     currentTime: 0,
+    sampleRate,
     decodeAudioData: async () => ({ sampleRate, getChannelData: () => samples }),
     createBuffer(_channels: number, length: number) {
       if (++buffers === grainCount + ripCount) ready.resolve()

@@ -1,0 +1,89 @@
+// usage: bun check.ts <label> <origin> <out-dir>
+import { writeFileSync } from "node:fs"
+
+import { chromium } from "@playwright/test"
+
+const [label = "", origin = "", out = "."] = process.argv.slice(2)
+const host = new URL(origin).host
+const views = [
+  ["pc-1440", 1440, 1000],
+  ["sp-390", 390, 844],
+] as const
+const browser = await chromium.launch()
+const lines: string[] = []
+await Promise.all(
+  views.map(async ([name, width, height]) => {
+    const phone = name === "sp-390"
+    const context = await browser.newContext({
+      viewport: { width, height },
+      isMobile: phone,
+      hasTouch: phone,
+      locale: "ja-JP",
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    const logs: string[] = []
+    const bad: string[] = []
+    const hosts = new Set<string>()
+    const writes: string[] = []
+    page.on("console", (message) => {
+      if (["error", "warning"].includes(message.type()))
+        logs.push(`${message.type()}: ${message.text().slice(0, 160)}`)
+    })
+    page.on("pageerror", (error) => logs.push("pageerror: " + error.message.slice(0, 160)))
+    page.on("request", (request) => {
+      const url = new URL(request.url())
+      if (url.protocol.startsWith("http")) hosts.add(url.host)
+      if (request.method() !== "GET") writes.push(request.method() + " " + url.host + url.pathname)
+    })
+    page.on("response", (response) => {
+      if (response.status() >= 400) bad.push(response.status() + " " + response.url().slice(0, 120))
+    })
+    const step = async (title: string, act: () => Promise<unknown>, shot = false) => {
+      const from = [logs.length, bad.length]
+      let failed = ""
+      try {
+        await act()
+        await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {})
+        await page.waitForTimeout(700)
+      } catch (error) {
+        failed = " STEP FAILED " + String(error).split("\n")[0]
+      }
+      const url = new URL(page.url())
+      const seen = await page.evaluate(() => ({
+        h: [...document.querySelectorAll("h1,h2")]
+          .filter((element) => element.getClientRects().length)
+          .map((element) => element.textContent!.trim())
+          .slice(0, 4),
+        text: document.body.innerText.length,
+        body: (document.getElementById("content")?.innerText ?? "").replace(/\s+/g, " ").slice(0, 160),
+        open: document.querySelectorAll("dialog[open], [role=menu]").length,
+        wide: document.documentElement.scrollWidth > innerWidth,
+      }))
+      lines.push(
+        `${label} ${name} | ${title} | ${url.host === host ? "" : "OTHER HOST "}${url.host}${url.pathname}${url.search} | ${JSON.stringify(seen)} | console ${JSON.stringify(logs.slice(from[0]))} | http ${JSON.stringify(bad.slice(from[1]))}${failed}`,
+      )
+      if (shot) await page.screenshot({ path: `${out}/${label}-${name}-${title}.png`, animations: "disabled" })
+    }
+    const menu = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+    await step("gacha", () => page.goto(origin + "/"), true)
+    await step("nav-market", () => menu("/market").click(), true)
+    await step("filter-open", () => page.getByRole("button", { name: "並び替え・絞り込み" }).click())
+    await step("filter-close", () => page.keyboard.press("Escape"))
+    await step("coin", () => page.locator('.market-catalog a[data-serial="51"]').click(), true)
+    await step("coin-back", () => page.goBack())
+    await step("nav-profile", () => menu("/profile").click(), true)
+    await step("menu-open", () => page.getByRole("button", { name: "メニュー", exact: true }).click(), true)
+    await step("menu-close", () => page.keyboard.press("Escape"))
+    await step("nav-gacha", () => menu("/").click())
+    await step("gacha-coin", () => page.locator(".market a.prize").first().click())
+    await step("english", () => page.goto(origin + "/market?lang=en"))
+    await step("trade-demo", () => page.goto(origin + "/trade-demo"))
+    lines.push(`${label} ${name} | hosts ${[...hosts].join(", ")} | non-GET ${JSON.stringify(writes)}`)
+    await context.close()
+  }),
+)
+await browser.close()
+lines.sort()
+writeFileSync(`${out}/${label}.txt`, lines.join("\n") + "\n")
+console.log(lines.join("\n"))

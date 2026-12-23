@@ -1,0 +1,116 @@
+name: record LUS-165
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: 81c52739f4fd1b47d0a01f45e226d17e1a0a1320
+  HEAD_SHA: 4d1c75f9f853a354f8e00299077d1730db7fc5e3
+
+jobs:
+  record:
+    name: before and after, SP 390
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -q ffmpeg > /dev/null && ffmpeg -version | head -1
+      - name: Build and start both products
+        run: |
+          serve() {
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            echo "$1 $(git rev-parse HEAD)"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve before "$RELEASE" 5181
+          serve after "$HEAD_SHA" 5182
+      - name: Record, one browser at a time
+        run: |
+          cp verify/record165.txt record165.ts
+          bun record165.ts http://127.0.0.1:5181 http://127.0.0.1:5182 raw
+      - name: Join the videos and count the frames
+        run: |
+          python3 verify/join165.py raw joined
+          cp raw/still-*.png joined/ 2> /dev/null || true
+          ls -l joined
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lus-165-recordings
+          path: joined
+          retention-days: 1
+          if-no-files-found: error
+
+  pages:
+    name: production build, and the preview build for the upload
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Take the head of PR 100
+        run: |
+          mkdir "$RUNNER_TEMP/kit"
+          cp verify/check165.txt "$RUNNER_TEMP/kit/check165.ts"
+          git fetch -q --depth 1 origin "$HEAD_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git clean -fdq
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          test -z "$(git status --porcelain)"
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium
+      - name: Build and serve the production configuration
+        run: |
+          bun run deploy:dry > "$RUNNER_TEMP/dry.log"
+          tail -n 5 "$RUNNER_TEMP/dry.log"
+          bun scripts/check-public-build.ts
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5183 --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do curl -fsS http://127.0.0.1:5183/api/pay/config > /dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:5183/api/pay/config
+      - name: Open every page and the main controls
+        run: |
+          mkdir "$RUNNER_TEMP/pages"
+          cp "$RUNNER_TEMP/kit/check165.ts" check165.ts
+          bun check165.ts production http://127.0.0.1:5183 "$RUNNER_TEMP/pages"
+          rm check165.ts
+          pkill -f "vite.js preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lus-165-production-pages
+          path: ${{ runner.temp }}/pages
+          retention-days: 1
+          if-no-files-found: error
+      - name: Build the isolated preview
+        run: |
+          rm -rf dist
+          bun run build --mode pr-preview > "$RUNNER_TEMP/preview.log"
+          bun run wrangler deploy --config dist/server/wrangler.json --dry-run > "$RUNNER_TEMP/previewdry.log"
+          grep -E "Total Upload|dry-run" "$RUNNER_TEMP/previewdry.log"
+          test "$(jq -r .name dist/server/wrangler.json)" = luster-web-pr-preview
+          jq -c '{name,routes,d1_databases,r2_buckets,kv_namespaces,triggers,vars,previews}' dist/server/wrangler.json
+          test -z "$(git status --porcelain)"
+          mkdir "$RUNNER_TEMP/preview"
+          git rev-parse HEAD > "$RUNNER_TEMP/preview/HEAD_SHA"
+          tar -czf "$RUNNER_TEMP/preview/dist.tar.gz" dist
+          cd "$RUNNER_TEMP/preview"
+          sha256sum dist.tar.gz HEAD_SHA
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lus-165-preview-build
+          path: ${{ runner.temp }}/preview
+          retention-days: 1
+          if-no-files-found: error

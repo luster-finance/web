@@ -1,0 +1,211 @@
+// usage: bun record.ts <release-origin> <fixed-origin> <out>
+// Films the phone's sheet-to-sheet moves on both products in turn, one browser at a time, and keeps the darkness of
+// every frame the page painted. A browser that stops answering is replaced, and that clip becomes a row of stills.
+import { mkdirSync, renameSync, writeFileSync } from "node:fs"
+
+import { chromium, devices, webkit, type Browser, type BrowserContext, type Page } from "@playwright/test"
+
+const [release = "", fixed = "", out = "out"] = process.argv.slice(2)
+const sizes = { phone: { width: 390, height: 844 }, wide: { width: 1440, height: 1000 } }
+const sides = [
+  ["before", release],
+  ["after", fixed],
+] as const
+// "through" goes from Account to Add SOL. "dismissed" closes Add SOL again 120 ms after the press, while Account leaves.
+// "again" presses Draw again on a result with too little SOL, which closes the result and opens Add SOL at any width.
+const moves = ["through", "dismissed", "again", "again-wide"] as const
+type Move = (typeof moves)[number]
+mkdirSync(out, { recursive: true })
+const rows: unknown[] = []
+const stopped: string[] = []
+
+const limit = <T>(work: Promise<T>, ms: number, what: string) => {
+  let timer: ReturnType<typeof setTimeout>
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("no answer: " + what)), ms)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
+
+async function openFirst(page: Page, origin: string, move: Move) {
+  if (move.startsWith("again")) {
+    // The review build keeps 0.42 SOL beside a result. The page asks for the balance, so the answer is changed here.
+    await page.route("**/api/design-rpc?*", (route) =>
+      route.continue({ url: route.request().url().replace(/lamports=\d+/, "lamports=0") }),
+    )
+    await page.goto(origin + "/?review=result&lang=ja")
+    await page.locator("dialog.sheet:modal").waitFor()
+    await page.waitForTimeout(1500)
+    return
+  }
+  await page.goto(origin + "/?review=signed-in&lang=ja")
+  await page.locator(".account-trigger").tap()
+  await page.locator("#account-sheet").waitFor()
+  await page.waitForTimeout(1200)
+}
+const press = async (page: Page, move: Move) => {
+  if (move === "again-wide") await page.locator("dialog.sheet:modal .sheet-actions .btn-primary").click()
+  else if (move === "again") await page.locator("dialog.sheet:modal .sheet-actions .btn-primary").tap()
+  else await page.locator("#account-sheet [role=menuitem][aria-describedby=account-balance]").tap()
+}
+
+const screen = (browser: Browser, move: Move, video: boolean): Promise<BrowserContext> => {
+  const size = move === "again-wide" ? sizes.wide : sizes.phone
+  const { defaultBrowserType: _, ...settings } = devices["iPhone 14"]
+  return browser.newContext({
+    ...(move === "again-wide" ? {} : settings),
+    viewport: size,
+    deviceScaleFactor: 1,
+    ...(video ? { recordVideo: { dir: out, size } } : {}),
+  })
+}
+
+async function film(browser: Browser, engine: string, move: Move, rate: number, round: number, side: string, origin: string) {
+  const context = await screen(browser, move, true)
+  const page = await context.newPage()
+  const began = Date.now()
+  await openFirst(page, origin, move)
+  const span = (move === "dismissed" ? 900 : 700) / rate
+  await page.evaluate(
+    ({ rate, span, dismissAt }) => {
+      const record = { frames: [] as unknown[], dismissed: null as number | null, done: false }
+      Object.assign(window, { record })
+      document.addEventListener("transitionrun", () => {
+        for (const motion of document.getAnimations())
+          if (motion instanceof CSSTransition) motion.playbackRate = rate
+      })
+      document.addEventListener(
+        "click",
+        () => {
+          const start = performance.now()
+          const now = () => Math.round((performance.now() - start) * 10) / 10
+          if (dismissAt)
+            setTimeout(() => {
+              record.dismissed = now()
+              const [, next] = document.querySelectorAll("dialog.sheet:modal")
+              next?.querySelector<HTMLElement>(".sheet-close")?.click()
+            }, dismissAt)
+          const sample = () => {
+            const sheets = Array.from(document.querySelectorAll<HTMLElement>("dialog.sheet:modal"))
+            const layers = sheets.map((sheet) => {
+              const backdrop = getComputedStyle(sheet, "::backdrop")
+              const alpha = /,\s*([\d.]+)\)$/.exec(backdrop.backgroundColor)?.[1]
+              return Number(alpha ?? 1) * Number(backdrop.opacity)
+            })
+            const light = layers.reduce((left, dark) => left * (1 - dark), 1)
+            record.frames.push([
+              now(),
+              Number((1 - light).toFixed(3)),
+              ...sheets.map((sheet, i) => `${sheet.getAttribute("aria-label")}${sheet.hasAttribute("data-closing") ? "(閉じる途中)" : ""}:${layers[i]!.toFixed(3)}`),
+            ])
+            if (performance.now() - start < span) requestAnimationFrame(sample)
+            else record.done = true
+          }
+          requestAnimationFrame(sample)
+        },
+        { capture: true, once: true },
+      )
+    },
+    { rate, span, dismissAt: move === "dismissed" ? 120 / rate : 0 },
+  )
+  const pressed = (Date.now() - began) / 1000
+  await press(page, move)
+  await page.waitForFunction(() => (window as unknown as { record: { done: boolean } }).record.done)
+  await page.waitForTimeout(500)
+  const record = await page.evaluate(() => (window as unknown as { record: object }).record)
+  const video = page.video()!
+  await context.close()
+  const name = `${engine}-${move}-${rate === 1 ? "normal" : "slow"}-${round}-${side}`
+  renameSync(await video.path(), `${out}/${name}.webm`)
+  rows.push({ name, engine, move, rate, round, side, pressed, span, ...record })
+  console.log(name, JSON.stringify({ pressed, ...record }))
+}
+
+// The same press with every transition held and moved by hand, a picture at each step.
+async function stills(browser: Browser, move: Move, name: string, origin: string, steps: number[]) {
+  const context = await screen(browser, move, false)
+  const page = await context.newPage()
+  await openFirst(page, origin, move)
+  await page.evaluate(() =>
+    document.addEventListener("transitionrun", () => {
+      for (const motion of document.getAnimations()) if (motion instanceof CSSTransition) motion.pause()
+    }),
+  )
+  await press(page, move)
+  for (const at of steps) {
+    await page.evaluate((at) => {
+      for (const motion of document.getAnimations())
+        if (motion instanceof CSSTransition) {
+          const end = Number(motion.effect!.getComputedTiming().endTime)
+          if (at >= end) motion.finish()
+          else motion.currentTime = at
+        }
+    }, at)
+    await page.waitForTimeout(150)
+    await page.screenshot({ path: `${out}/${name}-${String(at).padStart(3, "0")}.png` })
+  }
+  await context.close()
+}
+
+const everyStep = [0, 25, 50, 75, 100, 150, 200, 250, 290, 300, 350, 400]
+for (const [engine, type] of [
+  ["chromium", chromium],
+  ["webkit", webkit],
+] as const) {
+  let browser = await type.launch()
+  for (let round = 1; round <= 3; round++)
+    for (const move of moves)
+      for (const rate of [1, 0.25])
+        for (const [side, origin] of round % 2 ? sides : [...sides].reverse()) {
+          const name = `${engine}-${move}-${rate}-${round}-${side}`
+          try {
+            await limit(film(browser, engine, move, rate, round, side, origin), 60_000, name)
+          } catch (error) {
+            stopped.push(name + ": " + String(error).split("\n")[0])
+            console.log("STOPPED", stopped.at(-1))
+            await limit(browser.close(), 10_000, "close").catch(() => {})
+            browser = await type.launch()
+            if (move !== "dismissed")
+              await limit(stills(browser, move, "still-" + name, origin, everyStep), 90_000, "stills").catch((problem: unknown) =>
+                console.log("STILLS FAILED", String(problem)),
+              )
+          }
+        }
+
+  // On a wide screen the account is a menu. Counts the sheets that are open at once on the same path.
+  for (const [side, origin] of sides) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+    try {
+      await limit(
+        (async () => {
+          await page.goto(origin + "/?review=signed-in&lang=ja")
+          await page.locator(".account-trigger").click()
+          await page.locator("#account-menu").waitFor()
+          await page.waitForTimeout(500)
+          const wide = await page.evaluate(async () => {
+            const menu = document.getElementById("account-menu")!
+            const seen = { tag: menu.tagName, role: menu.getAttribute("role"), inDialog: !!menu.closest("dialog"), most: 0, frames: 0 }
+            menu.querySelector<HTMLElement>("[role=menuitem][aria-describedby=account-balance]")!.click()
+            for (const start = performance.now(); performance.now() - start < 1200; seen.frames++) {
+              await new Promise(requestAnimationFrame)
+              seen.most = Math.max(seen.most, document.querySelectorAll("dialog:modal").length)
+            }
+            return seen
+          })
+          console.log("WIDE", engine, side, JSON.stringify(wide))
+          rows.push({ name: `wide-${engine}-${side}`, wide })
+        })(),
+        60_000,
+        "wide",
+      )
+    } catch (error) {
+      console.log("WIDE FAILED", engine, side, String(error).split("\n")[0])
+    }
+    await limit(page.close(), 10_000, "close").catch(() => {})
+  }
+  await limit(browser.close(), 10_000, "close").catch(() => {})
+}
+writeFileSync(`${out}/record.json`, JSON.stringify({ rows, stopped }))
+console.log("STOPPED TOTAL", stopped.length)

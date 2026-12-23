@@ -71,26 +71,45 @@ async function open(page: Page, trigger: Locator, input: "keyboard" | "mouse" | 
 
 type SheetFrame = {
   ms: number
+  /** The time by which this frame's transitions are drawn. */
+  clock: number
   opacity: number | null
   offset: number
   backdrop: number
   layers: { name: string | null; opacity: number; color: string; closing: boolean }[]
 }
 
-// The phone sheet leaves in 300 ms on --ease-drawer, cubic-bezier(.32, .72, 0, 1) in src/style.css.
-function exitProgress(ms: number) {
-  const x = Math.min(1, Math.max(0, ms / 300))
-  const bezier = (t: number, a: number, b: number) =>
-    3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3
+/** Where between 0 and 1 the rising `curve` reaches `value`. */
+function solve(curve: (at: number) => number, value: number) {
   let low = 0
   let high = 1
   for (let i = 0; i < 30; i++) {
-    const t = (low + high) / 2
-    if (bezier(t, 0.32, 0) < x) low = t
-    else high = t
+    const at = (low + high) / 2
+    if (curve(at) < value) low = at
+    else high = at
   }
-  return bezier(low, 0.72, 1)
+  return low
 }
+
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const bezier = (t: number, a: number, b: number) =>
+    3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3
+  return (x: number) =>
+    x >= 1
+      ? 1
+      : bezier(
+          solve((t) => bezier(t, x1, x2), x),
+          y1,
+          y2,
+        )
+}
+
+// --ease-out and --ease-drawer in src/style.css.
+const easeOut = cubicBezier(0.23, 1, 0.32, 1)
+const easeDrawer = cubicBezier(0.32, 0.72, 0, 1)
+
+// The phone sheet leaves in 300 ms.
+const exitProgress = (ms: number) => easeDrawer(ms / 300)
 
 // WebKit can go 100 ms without painting, so no frame is required at a fixed time. Until the motion ends, every painted
 // frame must show the sheet, opaque and where the curve puts it, within one 17 ms frame. The motion may start as late as
@@ -151,6 +170,7 @@ async function recordSheetExit(action: Locator, until: number | "closed" = 350) 
               }, 1)
               frames.push({
                 ms,
+                clock: Number(document.timeline.currentTime),
                 opacity: style ? Number(style.opacity) : null,
                 offset,
                 backdrop: 1 - transmittedLight,
@@ -264,14 +284,15 @@ async function openResultWithoutSol(page: Page) {
 }
 
 /**
- * Judges a move to Add SOL that starts while the page is already clearing: from there the page darkens to 0.45 without
- * a jump, and never past it. `speed` is how much of a fade passes in one real millisecond.
+ * Judges a move to Add SOL that starts while the page is already clearing: from there the page darkens to 0.45, never
+ * past it, and never faster than under a sheet that opens as usual. The backdrop's `exit` and `opening` last that many
+ * milliseconds and run at `rate` of their speed.
  */
 async function expectShadeReturns(
   info: TestInfo,
   frames: SheetFrame[],
   from: string,
-  speed: number,
+  { rate, exit, opening }: { rate: number; exit: number; opening: number },
 ) {
   await info.attach("result-add-sol-shade", {
     body: JSON.stringify(frames),
@@ -283,18 +304,27 @@ async function expectShadeReturns(
   expect(before.layers.map(({ name }) => name)).toEqual([from])
   expect(before.backdrop, "darkness when Add SOL opens").toBeLessThan(0.4)
   expect(before.backdrop, "darkness when Add SOL opens").toBeGreaterThan(0)
-  for (const [i, { ms, backdrop, layers }] of frames.entries()) {
+  // An opening that starts part of the way in takes that much less time. The fades' own clock leaves out late frames.
+  const start = before.backdrop
+  const usual = (part: number) => start + (0.45 - start) * easeOut(part)
+  const lasts = opening * (1 - start / 0.45)
+  const first = frames[opened]!
+  const firstPart = solve(usual, first.backdrop)
+  for (const [i, { ms, clock, backdrop, layers }] of frames.entries()) {
     const at = `${Math.round(ms)}ms after the press: ${JSON.stringify(layers)}`
     expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(0.47)
     if (i < opened) continue
     const last = frames[i - 1]!
-    // The steepest moment of either easing passes 4.4 times faster than the average. A frame may be 17 ms late.
-    const step = 0.45 * 4.4 * speed * (ms - last.ms + 17)
-    // The first frame may still belong to the exit.
+    // The first frame may still belong to the exit, whose steepest moment passes 4.4 times faster than the average.
+    const exited = 0.45 * 4.4 * (rate / exit) * (ms - last.ms + 17)
     expect(backdrop, `darkness ${at}`).toBeGreaterThanOrEqual(
-      last.backdrop - (i === opened ? step : 0.001),
+      last.backdrop - (i === opened ? exited : 0.001),
     )
-    expect(backdrop, `darkness ${at}`).toBeLessThanOrEqual(last.backdrop + step + 0.001)
+    const part =
+      i === opened
+        ? ((clock - before.clock) * rate) / lasts
+        : firstPart + ((clock - first.clock) * rate) / lasts
+    expect(backdrop, `darkness of a usual opening ${at}`).toBeLessThanOrEqual(usual(part) + 0.01)
     const next = layers.length === 2 ? layers.find(({ closing }) => !closing) : undefined
     if (next) expect(next.opacity, `shade over the leaving sheet ${at}`).toBe(0)
   }
@@ -859,7 +889,11 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await leaving
     answerBalance()
     const frames = await read()
-    await expectShadeReturns(info, frames, name, rate / (reduced ? 100 : isMobile ? 300 : 200))
+    await expectShadeReturns(info, frames, name, {
+      rate,
+      exit: reduced ? 100 : isMobile ? 300 : 200,
+      opening: reduced ? 150 : 300,
+    })
     await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
     await expect(page.locator("dialog:modal")).toHaveCount(1)
   })

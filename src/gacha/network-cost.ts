@@ -9,9 +9,18 @@ const ACCOUNT_OVERHEAD = 128
 const SIGNATURES = 2
 const LAMPORTS_PER_SIGNATURE = 5_000
 
-/** Lamports a purchase costs besides its price, at the chain's current rent. Loads no Solana library. */
-export async function readNetworkCost(rpc: string, signal?: AbortSignal) {
+export type NetworkCost = {
+  /** Lamports a purchase costs besides its price. */
+  cost: number
+  /** Lamports the network makes a wallet keep unless it is emptied. A purchase that would leave less fails. */
+  reserve: number
+}
+
+/** Both at the chain's current rent. Loads no Solana library. */
+export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promise<NetworkCost> {
   const { ticket, record } = purchaseAccounts
+  // Rent is linear in the size, so one account of this size costs what the two cost together.
+  const size = ticket + record + ACCOUNT_OVERHEAD
   const response = await fetch(rpc, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -19,13 +28,17 @@ export async function readNetworkCost(rpc: string, signal?: AbortSignal) {
       jsonrpc: "2.0",
       id: 1,
       method: "getMinimumBalanceForRentExemption",
-      // Rent is linear in the size, so one account of this size costs what the two cost together.
-      params: [ticket + record + ACCOUNT_OVERHEAD],
+      params: [size],
     }),
     signal,
   })
   const { result }: { result?: unknown } = await response.json()
   if (!response.ok || !Number.isSafeInteger(result) || Number(result) <= 0)
     throw new Error("The chain did not report its rent")
-  return Number(result) + SIGNATURES * LAMPORTS_PER_SIGNATURE
+  const rent = Number(result)
+  return {
+    cost: rent + SIGNATURES * LAMPORTS_PER_SIGNATURE,
+    // A wallet holds no data, so its rent is the overhead alone.
+    reserve: Math.ceil((rent * ACCOUNT_OVERHEAD) / (size + ACCOUNT_OVERHEAD)),
+  }
 }

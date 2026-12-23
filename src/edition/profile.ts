@@ -12,14 +12,8 @@ import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import {
-  feeReserve,
-  openDeposit,
-  readBalance,
-  solAmount,
-  solBalance,
-  walletBalance,
-} from "./deposit"
+import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "./deposit"
+import { readBalanceForDraw } from "./draw-balance"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
 import { savedPurchases } from "./purchase-source"
@@ -90,6 +84,7 @@ export default function profile(signal: AbortSignal) {
   let scope: ReturnType<typeof walletScope> = null
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
+  let needed: number | undefined
   let walletCard:
     | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
     | undefined
@@ -98,10 +93,10 @@ export default function profile(signal: AbortSignal) {
     const { balance, add, draw } = walletCard
     const value = failed ? null : walletBalance()
     const loading = value === null && !failed
-    const addFirst = value !== null && value < feeReserve
+    const addFirst = value !== null && needed !== undefined && value < needed
     const drawFirst = !loading && !addFirst
     const rounded = solBalance(value)
-    const display = addFirst && rounded === solBalance(feeReserve) ? solAmount(value) : rounded
+    const display = addFirst && rounded === solBalance(needed!) ? solAmount(value) : rounded
     balance.classList.toggle("sk", loading)
     setText(balance, loading ? "0.0000 SOL" : display)
     add.classList.toggle("btn-primary", addFirst)
@@ -110,6 +105,13 @@ export default function profile(signal: AbortSignal) {
     draw.classList.toggle("btn-secondary", !drawFirst)
   }
   document.addEventListener("luster-balance", () => paintBalance(), { signal })
+  void readBalanceForDraw().then(
+    (value) => {
+      needed = value
+      if (!signal.aborted) paintBalance()
+    },
+    () => {}, // Without it neither button is singled out as the next step.
+  )
   const start = loads()
   const go = (to: number): void => {
     page = to

@@ -30,6 +30,8 @@ export interface PurchaseServices<Result> {
   readIntake(): Promise<Exclude<Intake, "unreadable">>
   /** Lamports besides the price, at the chain's current rates. */
   readCost(): Promise<number>
+  /** Whether the wallet can pay the price and this cost and keep what the network requires. */
+  canPay(cost: number): Promise<boolean>
   /**
    * Gets a fresh quote and asks the wallet for one signature. `walletOpens` runs right before the wallet is asked,
    * `signed` before the purchase is sent. A rejection means nobody can tell whether it was sent.
@@ -60,6 +62,7 @@ export function purchaseFlow<Result>({
   start = {},
   onChange,
   onDelivered,
+  onShort,
   signal,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: {
@@ -69,6 +72,8 @@ export function purchaseFlow<Result>({
   start?: Partial<PurchaseState>
   onChange: (state: PurchaseState) => void
   onDelivered: (result: Result) => void
+  /** The buyer pressed without enough SOL. The wallet did not open. */
+  onShort: () => void
   signal: AbortSignal
   sleep?: (ms: number) => Promise<void>
 }) {
@@ -121,6 +126,14 @@ export function purchaseFlow<Result>({
     const read = await readConditions()
     if (signal.aborted) return
     if (!canDraw(read)) return answer(read)
+    // Only once the buyer can draw: more SOL would not help with a pool that is taken or closed. A balance that
+    // cannot be read stops nothing, because the network refuses a purchase the wallet cannot pay.
+    const funded = await services.canPay(read.cost!).catch(() => true)
+    if (signal.aborted) return
+    if (!funded) {
+      answer(read)
+      return onShort()
+    }
     // The page shows the cost of this purchase before the wallet asks for it.
     set(read)
     let outcome: BuyOutcome | "unknown"

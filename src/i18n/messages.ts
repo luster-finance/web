@@ -10,10 +10,10 @@ const messages = {
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
   "Show 1 result": ["1件を表示", "显示 1 条结果", "결과 1개 보기"],
   Reset: ["リセット", "重置", "초기화"],
-  "0.01 SOL to draw": [
-    "抽選に必要な残高は0.01 SOLです",
-    "抽取需要 0.01 SOL",
-    "뽑기에 0.01 SOL이 필요합니다",
+  "{1} SOL to draw": [
+    "抽選に必要な残高は{1} SOLです",
+    "抽取需要 {1} SOL",
+    "뽑기에 {1} SOL이 필요합니다",
   ],
   "You received {1} in this draw.": [
     "この抽選で{1}を受け取りました。",
@@ -401,7 +401,6 @@ const messages = {
   "Recent pulls": ["最近の抽選", "最近抽取", "최근 추첨"],
   "Coin gacha": ["コインガチャ", "硬币扭蛋", "코인 뽑기"],
   "expected per draw": ["1回あたりの期待値", "每次抽取期望值", "추첨당 기대 가치"],
-  Free: ["無料", "免费", "무료"],
   "Devnet test SOL": ["Devnet テスト SOL", "Devnet 测试 SOL", "Devnet 테스트 SOL"],
   "Any Solana token": ["Solana トークン", "任意 Solana 代币", "Solana 토큰"],
   "Drop rates": ["排出率", "抽取概率", "획득 확률"],
@@ -575,10 +574,10 @@ const messages = {
     "在 Solana Devnet 上查看你的 Luster 硬币、抽取记录和钱包。",
     "Solana Devnet에서 보유한 Luster 코인, 추첨 기록, 지갑을 확인하세요.",
   ],
-  "Draw one of 100 pre-minted fictional coins on Solana Devnet, free with test SOL.": [
-    "Solana Devnet 上で発行済みの架空のコイン100枚から1枚を、テスト SOL で無料で抽選できます。",
-    "在 Solana Devnet 上用测试 SOL 免费抽取 100 枚预铸虚构硬币中的一枚。",
-    "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 무료로 뽑으세요.",
+  "Draw one of 100 pre-minted fictional coins on Solana Devnet with test SOL.": [
+    "Solana Devnet上で発行済みの架空のコイン100枚から1枚を、テストSOLで抽選できます。",
+    "在 Solana Devnet 上用测试 SOL 抽取 100 枚预铸虚构硬币中的一枚。",
+    "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 뽑으세요.",
   ],
   "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>

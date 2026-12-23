@@ -26,7 +26,7 @@ import type { Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
-import { feeReserve, invalidateBalance, openDeposit, readBalance, walletBalance } from "./deposit"
+import { invalidateBalance, openDeposit, readBalance } from "./deposit"
 import { pullItem, type RecentDraw } from "./machine.ts"
 import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
 import { purchasePanel } from "./purchase-panel"
@@ -207,6 +207,7 @@ export default function market(signal: AbortSignal) {
   let running: AbortController | undefined
   /** The signature of the purchase on the page, which identifies it to the analytics. */
   let purchased: string | undefined
+  let pressed: MouseEvent | undefined
 
   const show = purchasePanel({
     action: machine,
@@ -223,7 +224,7 @@ export default function market(signal: AbortSignal) {
     },
   })
 
-  /** One press: signs in, asks for SOL, or starts the purchase. Each of the first two comes back here. */
+  /** One press: signs in, and comes back here, or starts the purchase. */
   function draw(event?: MouseEvent) {
     const { ready, authenticated } = session()
     if (!ready) return
@@ -239,9 +240,16 @@ export default function market(signal: AbortSignal) {
       drawWhenReady = true
       return
     }
-    const balance = walletBalance()
-    if (balance !== null && balance < feeReserve) return openDeposit(event)
+    pressed = event
     void flow.draw()
+  }
+  /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
+  function addSol() {
+    const trigger =
+      pressed?.currentTarget instanceof HTMLElement
+        ? pressed.currentTarget
+        : machine.querySelector("button")!
+    openDeposit(pressed, { trigger, open: draw })
   }
   function continueDraw() {
     if (!drawWhenReady || signal.aborted || !session().ready) return
@@ -305,6 +313,7 @@ export default function market(signal: AbortSignal) {
         onState(next)
       },
       onDelivered: deliver,
+      onShort: addSol,
     })
     void source.replaced?.then(() => {
       if (!active()) return

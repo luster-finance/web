@@ -36,6 +36,7 @@ export async function designRequest(
     const { id, method } = (await request.json()) as { id: number; method: string }
     const context = { slot: 1 }
     const readings: Record<string, unknown> = {
+      getMinimumBalanceForRentExemption: 2_931_000,
       getBalance: { context, value: Number(url.searchParams.get("lamports")) || 0 },
     }
     return json(

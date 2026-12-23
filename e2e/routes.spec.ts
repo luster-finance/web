@@ -497,6 +497,51 @@ test("Proof hides the metadata loading text from assistive technology", async ({
   }
 })
 
+test("only a coin that a draw delivered says how it was selected", async ({ page }) => {
+  const [pool, holder] = [Keypair.generate(), Keypair.generate()].map((key) =>
+    key.publicKey.toBase58(),
+  )
+  const drawn = { kind: "transfer", from: pool, to: holder, signature: "sample", slot: 1 }
+  const cases = {
+    delivered: { inEscrow: false, history: [{ ...drawn, blockTime: 1 }] },
+    "still in the pool": { inEscrow: true, history: [] },
+    "without a draw in its history": { inEscrow: false, history: [] },
+    unreadable: null,
+  }
+  for (const [name, detail] of Object.entries(cases)) {
+    await page.route("**/api/v3/assets/12", (route) =>
+      route.fulfill(
+        detail
+          ? {
+              json: {
+                pool,
+                index: { indexedAt: Date.now() },
+                asset: {
+                  serial: 12,
+                  id: pool,
+                  indexed: true,
+                  minted: true,
+                  inEscrow: detail.inEscrow,
+                  owner: detail.inEscrow ? pool : holder,
+                },
+                history: detail.history,
+              },
+            }
+          : { status: 503, json: { error: "Unavailable" } },
+      ),
+    )
+    await page.goto("/coins/12?lang=en")
+    await page.getByRole("tab", { name: "Proof" }).click()
+    const proof = page.getByRole("tabpanel")
+    await expect(detail ? proof.getByText("Prize pool") : proof.getByRole("alert")).toBeVisible()
+    await expect(proof.locator(".sk")).toHaveCount(0)
+    await expect(proof.getByText("Luster VRF, verifiable"), name).toHaveCount(
+      name === "delivered" ? 1 : 0,
+    )
+    await page.unrouteAll({ behavior: "wait" })
+  }
+})
+
 test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
   page,
 }) => {

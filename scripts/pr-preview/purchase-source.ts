@@ -1,5 +1,6 @@
 // Stands in for src/edition/purchase-source.ts in the review builds (vite.config.ts): sample data and a simulated
 // wallet. It never calls an RPC or signs.
+import { readBalance } from "../../src/edition/deposit"
 import { openResultSheet } from "../../src/edition/machine"
 import { purchaseResultCard } from "../../src/edition/purchase-result"
 import type { PurchaseSource, PurchaseSourceOptions } from "../../src/edition/purchase-source"
@@ -131,6 +132,7 @@ function sampleServices(
       await after(300)
       return chain.cost ?? unavailable()
     },
+    canPay: async () => (await readBalance(buyer, false)) !== 0,
     async buy({ walletOpens, signed }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"

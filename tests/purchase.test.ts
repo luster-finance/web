@@ -10,12 +10,13 @@ afterEach(() => page.abort())
 /** A purchase against services the test controls. `tick` ends the current background wait. */
 function setup(start: Partial<PurchaseState> = {}) {
   page = new AbortController()
-  const chain = { pool: "open", intake: "open", cost: 3_000_000 } as {
+  const chain = { pool: "open", intake: "open", cost: 3_000_000, funded: true } as {
+    funded: boolean | Error
     pool: "open" | "busy" | "soldOut" | "notOpen" | Error
     intake: "open" | "paused" | Error
     cost: number | Error
   }
-  const calls = { buy: 0, wallet: 0, purchase: 0 }
+  const calls = { buy: 0, wallet: 0, purchase: 0, short: 0 }
   let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
   let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
   let purchase: PurchaseRead<string> | Error = { stage: "sent" }
@@ -25,6 +26,7 @@ function setup(start: Partial<PurchaseState> = {}) {
     readPool: () => read(chain.pool),
     readIntake: () => read(chain.intake),
     readCost: () => read(chain.cost),
+    canPay: () => read(chain.funded),
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
@@ -50,6 +52,7 @@ function setup(start: Partial<PurchaseState> = {}) {
     start,
     onChange: (state) => states.push(state),
     onDelivered: (result) => delivered.push(result),
+    onShort: () => calls.short++,
     signal: page.signal,
     sleep(ms) {
       waited = ms
@@ -124,6 +127,28 @@ describe("a press", () => {
       expect(p.calls.buy).toBe(0)
       page.abort()
     }
+  })
+
+  test("without enough SOL asks for it instead of opening the wallet", async () => {
+    const p = setup()
+    await settle()
+    p.chain.funded = false
+    await p.press()
+    expect(p.calls).toMatchObject({ short: 1, buy: 0, wallet: 0 })
+    expect(p.view().step).toBe("ready")
+    // Whether the buyer can draw comes first: more SOL would not help with a taken pool.
+    p.chain.pool = "busy"
+    await p.press()
+    expect(p.view().step).toBe("busy")
+    expect(p.calls.short).toBe(1)
+  })
+
+  test("goes on when the balance cannot be read", async () => {
+    const p = setup()
+    await settle()
+    p.chain.funded = failure
+    await p.press()
+    expect(p.calls).toMatchObject({ short: 0, buy: 1, wallet: 1 })
   })
 
   test("says to confirm in the wallet only when the wallet opens", async () => {
@@ -304,12 +329,14 @@ describe("reads in the background", () => {
         readPool: () => (reads++ ? Promise.resolve("open") : late.promise),
         readIntake: () => Promise.resolve("open"),
         readCost: () => Promise.resolve(1),
+        canPay: () => Promise.resolve(true),
         buy: () => Promise.resolve("cancelled"),
         readPurchase: () => Promise.reject(failure),
       },
       price: 1,
       onChange: (state) => states.push(state),
       onDelivered: () => {},
+      onShort: () => {},
       signal: page.signal,
       sleep: () => new Promise(() => {}),
     })

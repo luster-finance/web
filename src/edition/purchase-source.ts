@@ -3,11 +3,13 @@
 import { clusters } from "../clusters"
 import type { BlockAnswer } from "../gacha/block-check"
 import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
-import { readNetworkCost } from "../gacha/network-cost"
+import type { NetworkCost } from "../gacha/network-cost"
 import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { isWalletCancellation, signTransaction } from "../privy"
+import { readBalance } from "./deposit"
+import { balanceForDraw, networkCost } from "./draw-balance"
 
 export type PurchaseSource = {
   /** What is already known before the first read. */
@@ -49,9 +51,13 @@ export async function purchaseSource({
   indexedPool,
   signal,
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
+  let current: NetworkCost | undefined
   const shared = {
     readIntake: () => readIntake(signal),
-    readCost: () => readNetworkCost(rpc, signal),
+    async readCost() {
+      current = await networkCost(false)
+      return current.cost
+    },
   }
   // A visitor cannot buy, so the page answers from the index and downloads no Solana library. The chain decides
   // once a wallet is connected.
@@ -61,6 +67,7 @@ export async function purchaseSource({
       services: {
         ...shared,
         readPool: async () => indexedPool(),
+        canPay: async () => false,
         buy: async () => "unprepared",
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
       },
@@ -80,6 +87,11 @@ export async function purchaseSource({
       : { pool: indexedPool() },
     services: {
       ...shared,
+      async canPay(cost) {
+        const balance = await readBalance(wallet, false)
+        if (balance === null || !current) throw new Error("The wallet's balance is not known")
+        return balance >= balanceForDraw(price, { ...current, cost })
+      },
       ...chain.purchaseChain({
         connection: new Connection(rpc, {
           commitment: "confirmed",

@@ -3,6 +3,8 @@ import { Keypair } from "@solana/web3.js"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { drawPrice } from "../src/gacha/draw-price"
+import { sol } from "../src/gacha/purchase-view"
 import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { savedPurchase, savePurchases } from "./saved-purchase"
@@ -184,13 +186,13 @@ test("localized URLs serve a translated document, canonical and alternates witho
 })
 
 displayTest(
-  "first visits use the browser language for the struck per-draw price and prize prices",
+  "first visits use the browser language for prize prices, and the price of a draw stays in SOL",
   async ({ browser, displayURL }) => {
-    for (const [language, locale, currency, ticket, zero, owl] of [
-      ["en-JP", "en", "USD", "$2.75", "$0", "$1.65"],
-      ["ja-US", "ja", "JPY", "￥500", "￥0", "￥300"],
-      ["zh-CN", "zh-CN", "CNY", "CN¥20.00", "CN¥0", "CN¥12.00"],
-      ["ko-KR", "ko", "KRW", "₩3,750", "₩0", "₩2,250"],
+    for (const [language, locale, currency, owl] of [
+      ["en-JP", "en", "USD", "$1.65"],
+      ["ja-US", "ja", "JPY", "￥300"],
+      ["zh-CN", "zh-CN", "CNY", "CN¥12.00"],
+      ["ko-KR", "ko", "KRW", "₩2,250"],
     ]) {
       const context = await browser.newContext({ locale: language })
       try {
@@ -198,14 +200,7 @@ displayTest(
         await page.goto(displayURL)
         await expect(page.locator("html")).toHaveAttribute("lang", locale)
         await expect(page.locator("html")).toHaveAttribute("data-currency", currency)
-        const price = page.locator("#m-price")
-        await expect(price.locator("s")).toHaveText(ticket)
-        await expect(price.locator("s")).toHaveCSS("text-decoration-line", "line-through")
-        await expect(price.locator("s")).toHaveCSS("color", "rgb(110, 106, 96)")
-        await expect(price.locator("b")).toHaveText(zero)
-        await expect(price.locator("b")).toHaveCSS("color", "rgb(22, 20, 15)")
-        await expect(price.locator(".sr-only")).toContainText(ticket)
-        await expect(price.locator(".sr-only")).toContainText(zero)
+        await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
         await expect(page.locator('[data-serial="10"] .prize-row b')).toHaveText(owl)
         expect((await context.cookies()).some((cookie) => cookie.name === "luster_currency")).toBe(
           false,
@@ -369,8 +364,7 @@ displayTest.describe("ECB outage", () => {
   displayTest.use({ fxAvailable: false })
   displayTest("shows the original yen price", async ({ page, displayURL }) => {
     await page.goto(displayURL + "/?lang=en")
-    await expect(page.locator("#m-price s")).toHaveText("¥500")
-    await expect(page.locator("#m-price b")).toHaveText("¥0")
+    await expect(page.locator('[data-serial="10"] .prize-row b')).toHaveText("¥300")
     await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeEnabled()
   })
 })

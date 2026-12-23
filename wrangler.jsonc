@@ -29,7 +29,7 @@
     "run_worker_first": ["/api/*"],
   },
   "vars": {
-    "V3_PROGRAM_ID": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+    "V3_PROGRAM_ID": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6",
     "QUOTE_BUYERS": "45wTkp3xKEC5zmCqLVhhnv8LmhLgisTEQnQGhEzJxufE",
   },
   "r2_buckets": [{ "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" }],

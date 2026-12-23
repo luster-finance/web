@@ -8,7 +8,7 @@ export const pages = {
     id: "gacha",
     name: "Gacha",
     title: "Coin gacha on Solana Devnet · Luster",
-    description: "Draw one of 100 pre-minted fictional coins on Solana Devnet, free with test SOL.",
+    description: "Draw one of 100 pre-minted fictional coins on Solana Devnet with test SOL.",
   },
   "/market": {
     id: "market",

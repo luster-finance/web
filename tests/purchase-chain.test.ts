@@ -14,6 +14,7 @@ import {
   type EcvrfSlotHashRead,
 } from "../src/contracts/idl/sdk/gacha.mts"
 import idl from "../src/contracts/idl/sdk/idl/gacha.json"
+import { balanceForDraw } from "../src/edition/draw-balance"
 import { checkBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
 import { purchaseFlow } from "../src/gacha/purchase"
@@ -72,13 +73,19 @@ async function visit(
   let wait = Promise.withResolvers<void>()
   const open = record.read().open
   const flow = purchaseFlow({
-    services: { ...services, readIntake: async () => "open", readCost: async () => COST },
+    services: {
+      ...services,
+      readIntake: async () => "open",
+      readCost: async () => COST,
+      canPay: async () => true,
+    },
     price: PRICE,
     start: open && {
       own: { stage: "sent", paid: open.paid, signature: open.signature },
     },
     onChange: (state) => states.push(state),
     onDelivered: (result) => delivered.push(result),
+    onShort: () => {},
     signal: page.signal,
     sleep: () => wait.promise,
   })
@@ -490,6 +497,23 @@ test("the site and the index follow the program of the SDK's IDL", () => {
   expect(v3Config({}).programId).toBe(idl.address)
 })
 
+test("the deployed index reads the program of the IDL into the database made for it", async () => {
+  // The three change together. An old program ID here would fill the new database with the old coins.
+  const config = await import("../wrangler.jsonc")
+  const { V3_PROGRAM_ID } = config.vars
+  const [index] = config.d1_databases
+  expect({
+    program: V3_PROGRAM_ID,
+    database: index!.database_name,
+    id: index!.database_id,
+  }).toEqual({
+    program: idl.address,
+    database: "luster-testnet-draw-index",
+    id: "d19cc6e4-f22a-43aa-afae-f7a09ee59ecc",
+  })
+  expect(idl.address).toBe("GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6")
+})
+
 describe("the saved record", () => {
   test("cannot be mistaken for a free draw's, and survives next to one", async () => {
     const storage = memoryStorage()
@@ -525,12 +549,35 @@ describe("the network cost", () => {
       init: { body: string },
     ) => Response.json({ result: rent(JSON.parse(init.body).params[0]) })) as never)
     const { ticket, record } = purchaseAccounts
-    expect(await readNetworkCost("https://rpc.test")).toBe(rent(ticket) + rent(record) + 10_000)
+    expect(await readNetworkCost("https://rpc.test")).toEqual({
+      cost: rent(ticket) + rent(record) + 10_000,
+      reserve: rent(0),
+    })
     for (const reply of [{ error: { code: 429 } }, { result: 0 }, { result: "1" }]) {
       fetching.mockResolvedValueOnce(Response.json(reply))
       expect(await readNetworkCost("https://rpc.test").catch(() => null)).toBeNull()
     }
     fetching.mockRestore()
+  })
+})
+
+describe("the balance one draw needs", () => {
+  const costs = { cost: 2_950_650, reserve: 329_600 }
+  test("covers the price, the cost and what the wallet must keep, rounded up to two digits", () => {
+    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_250)
+    expect(balanceForDraw(PRICE, costs)).toBe(3_500_000)
+    for (const cost of [1, 990_000, 1_000_000, 9_990_001, 12_345_678]) {
+      const needed = balanceForDraw(PRICE, { ...costs, cost })
+      expect(needed).toBeGreaterThanOrEqual(PRICE + cost + costs.reserve)
+      expect(String(needed).replace(/0+$/, "").length).toBeLessThanOrEqual(2)
+    }
+  })
+
+  test("follows the price and the rent instead of a fixed amount", () => {
+    expect(balanceForDraw(PRICE * 100, costs)).toBeGreaterThan(balanceForDraw(PRICE, costs))
+    expect(balanceForDraw(PRICE, { ...costs, cost: costs.cost * 2 })).toBeGreaterThan(
+      balanceForDraw(PRICE, costs),
+    )
   })
 })
 

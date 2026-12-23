@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
+import { balanceForDraw } from "../src/edition/draw-balance"
 import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { testChain } from "../tests/purchase-fixture"
@@ -21,6 +22,7 @@ async function serve(page: Page, chain = testChain()) {
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
     decline: false,
+    balance: 1_000_000_000,
     quoted: [] as bigint[],
   }
   await injectWallet(page, chain.wallet, {
@@ -43,7 +45,7 @@ async function serve(page: Page, chain = testChain()) {
   const context = () => ({ slot: chain.slot() })
   const methods: Record<string, (params: never[]) => unknown> = {
     getGenesisHash: () => rpc.getGenesisHash(),
-    getBalance: () => ({ context: context(), value: 1_000_000_000 }),
+    getBalance: () => ({ context: context(), value: control.balance }),
     getMinimumBalanceForRentExemption: ([size]) => (Number(size) + 128) * RENT_PER_BYTE,
     getLatestBlockhash: async () => ({
       context: context(),
@@ -239,6 +241,42 @@ test("another wallet never sees or continues this wallet's purchase", async ({ p
   await expect(button(page)).toHaveText("Draw now")
   await expect(description(page)).not.toContainText("Purchase confirmed")
   await page.locator(".account button").click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
+test("signing in reads the pool again before anything else", async ({ page }) => {
+  const { chain, signed, control } = await serve(page)
+  await chain.set({ busy: true })
+  await page.goto("/?lang=en&signer=injected")
+  // A visitor is not told about other buyers. The press signs in, and the draw then stops at the taken pool.
+  await expect(button(page)).toHaveText("Draw now")
+  await button(page).click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(button(page)).toHaveText("Someone is drawing")
+  await expect(description(page)).toHaveText("You can draw here when it finishes.")
+  expect(signed).toHaveLength(0)
+  expect(control.quoted).toHaveLength(0)
+})
+
+test("one lamport decides between buying and adding SOL", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000
+  const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
+  control.balance = needed - 1
+  await connect(page)
+  await button(page).click()
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(sheet).toContainText(`${sol(needed)} to draw`)
+  expect(signed).toHaveLength(0)
+  // SOL arrives while the sheet is open. It says so, and the wallet still waits for the buyer.
+  control.balance = needed
+  await expect(sheet).toContainText("arrived")
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  await expect(button(page)).toHaveText("Draw now")
+  expect(signed).toHaveLength(0)
+  await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
   expect(signed).toHaveLength(1)
 })

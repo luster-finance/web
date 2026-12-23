@@ -128,7 +128,10 @@ function sampleServices(
       await after(300)
       return chain.cost ?? unavailable()
     },
-    async buy(signed) {
+    async buy({ walletOpens, signed }) {
+      await after(600)
+      if (ending === "unprepared") return "unprepared"
+      walletOpens()
       signatures++
       count()
       if (!(await approve(paid, signal))) return "cancelled"

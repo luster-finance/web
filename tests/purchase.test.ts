@@ -15,8 +15,9 @@ function setup(start: Partial<PurchaseState> = {}) {
     intake: "open" | "paused" | Error
     cost: number | Error
   }
-  const calls = { buy: 0, purchase: 0 }
-  let buying = Promise.withResolvers<"sent" | "cancelled" | "refused" | "unprepared">()
+  const calls = { buy: 0, wallet: 0, purchase: 0 }
+  let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
+  let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
   let purchase: PurchaseRead<string> | Error = { stage: "sent" }
   const read = <T>(value: T | Error) =>
     value instanceof Error ? Promise.reject(value) : Promise.resolve(value)
@@ -24,13 +25,15 @@ function setup(start: Partial<PurchaseState> = {}) {
     readPool: () => read(chain.pool),
     readIntake: () => read(chain.intake),
     readCost: () => read(chain.cost),
-    buy(signed) {
+    async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
-      return buying.promise.then((outcome) => {
-        if (outcome !== "cancelled" && outcome !== "unprepared") signed("signature " + calls.buy)
-        return outcome
-      })
+      if ((await quote) === "unprepared") return "unprepared"
+      walletOpens()
+      calls.wallet++
+      const outcome = await buying.promise
+      if (outcome !== "cancelled") signed("signature " + calls.buy)
+      return outcome
     },
     readPurchase() {
       calls.purchase++
@@ -73,10 +76,13 @@ function setup(start: Partial<PurchaseState> = {}) {
       void flow.draw()
       await settle()
     },
-    async answer(outcome: "sent" | "cancelled" | "refused" | "unprepared" | Error) {
+    async answer(outcome: "sent" | "cancelled" | "refused" | Error) {
       if (outcome instanceof Error) buying.reject(outcome)
       else buying.resolve(outcome)
       await settle()
+    },
+    quotes(next: Promise<"ready" | "unprepared">) {
+      quote = next
     },
     reads(next: PurchaseRead<string> | Error) {
       purchase = next
@@ -118,6 +124,37 @@ describe("a press", () => {
       expect(p.calls.buy).toBe(0)
       page.abort()
     }
+  })
+
+  test("says to confirm in the wallet only when the wallet opens", async () => {
+    const p = setup()
+    const quote = Promise.withResolvers<"ready">()
+    p.quotes(quote.promise)
+    await p.press()
+    expect(p.calls).toMatchObject({ buy: 1, wallet: 0 })
+    expect(p.view().step).toBe("preparing")
+    quote.resolve("ready")
+    await settle()
+    expect(p.view().step).toBe("wallet")
+    expect(p.calls.wallet).toBe(1)
+  })
+
+  test("without a quote it asks to check again and stays there until the buyer does", async () => {
+    const p = setup()
+    await settle()
+    p.quotes(Promise.resolve("unprepared"))
+    await p.press()
+    expect(p.view()).toMatchObject({
+      step: "unreadable",
+      description: "We can’t tell if you can draw right now.",
+    })
+    await p.tick()
+    await p.tick()
+    expect(p.view().step).toBe("unreadable")
+    await p.flow.check()
+    expect(p.view().step).toBe("ready")
+    expect(p.calls).toMatchObject({ buy: 1, wallet: 0 })
+    expect(p.steps()).not.toContain("wallet")
   })
 
   test("a cancelled signature says so and leaves the draw ready", async () => {
@@ -175,6 +212,20 @@ describe("a refused purchase", () => {
     await p.flow.check()
     expect(p.view().step).toBe("ready")
     expect(p.calls.buy).toBe(2)
+  })
+
+  test("counts when only a later read can tell", async () => {
+    const p = setup()
+    await p.press()
+    p.reads(failure)
+    await p.answer(new Error("Connection lost"))
+    p.reads({ refused: true })
+    await p.tick()
+    expect(p.view().description).toBe("You can draw now. No payment was made earlier.")
+    await p.press()
+    await p.answer("refused")
+    expect(p.view().step).toBe("unreadable")
+    expect(p.calls.wallet).toBe(2)
   })
 
   test("is not counted when the purchase never arrived, and does not end a run either", async () => {

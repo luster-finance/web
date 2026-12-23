@@ -43,7 +43,10 @@ export function purchasePanel({
   let look: Look = "blocked"
   let pressed = false
 
-  priceBox.replaceChildren(h("b", {}, solAmount(price)), " ", h("small", {}, "SOL"))
+  const amount = solAmount(price)
+  priceBox.replaceChildren(h("b", {}, amount), " ", h("small", {}, "SOL"))
+  priceBox.classList.add("sol-price")
+  priceBox.style.setProperty("--characters", String(amount.length))
   action.classList.add("purchase")
   action.prepend(
     h("dl", { className: "network-cost" }, h("dt", {}, "+ Network costs (non-refundable)"), cost),

@@ -33,7 +33,7 @@ export type PurchaseState = {
   after: Aftermath | null
   /** The buyer asked to check again and the answer has not arrived. */
   checking: boolean
-  /** Two refusals in a row: wait for the buyer to check instead of offering the same purchase again. */
+  /** Two refusals in a row, or no quote: wait for the buyer to check instead of offering the same purchase again. */
   held: boolean
 }
 

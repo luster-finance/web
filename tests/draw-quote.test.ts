@@ -1,9 +1,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
 
-import { BN, Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
-import { Connection, Ed25519Program, Keypair, PublicKey } from "@solana/web3.js"
+import { Ed25519Program, Keypair, PublicKey } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import {
@@ -13,14 +12,7 @@ import {
   machineTicket,
   poolAddress,
 } from "../src/contracts/idl/sdk/gacha.mts"
-import gachaIdl from "../src/contracts/idl/sdk/idl/gacha.json"
-import paymentsIdl from "../src/contracts/idl/sdk/idl/payments.json"
-import {
-  decodeQuote,
-  nativeMint,
-  paidConfigAddress,
-  programId as paymentsProgram,
-} from "../src/contracts/idl/sdk/payments.mts"
+import { decodeQuote, nativeMint, paidConfigAddress } from "../src/contracts/idl/sdk/payments.mts"
 import source from "../src/contracts/idl/sdk/source.json"
 import setting from "../src/gacha/draw-price.json" with { type: "json" }
 import { drawPrice } from "../src/gacha/draw-price.ts"
@@ -28,6 +20,7 @@ import { type DrawQuoteReply, readIntake, requestDrawQuote } from "../src/gacha/
 import type { GachaEnv } from "../worker/env"
 import { handleApi } from "../worker/index.ts"
 import type { ReserveInput, SettlerApi } from "../worker/settler-api.ts"
+import { drawAccounts } from "./draw-chain.ts"
 
 const NOW = 1_800_000_000
 const RPC_HOST = "rpc-host.example"
@@ -62,6 +55,24 @@ function settler({
     },
   }
 }
+/** Counts like the binding: a refused call adds nothing. */
+function limiter(limit = 10) {
+  const counts = new Map<string, number>()
+  return {
+    counts,
+    async limit({ key }: { key: string }) {
+      const count = counts.get(key) ?? 0
+      if (count < limit) counts.set(key, count + 1)
+      return { success: count < limit }
+    },
+  }
+}
+const limiters = ({ ip = 10, perBuyer = 10, total = 30 } = {}) => ({
+  QUOTE_IP_LIMITER: limiter(ip),
+  QUOTE_BUYER_LIMITER: limiter(perBuyer),
+  QUOTE_TOTAL_LIMITER: limiter(total),
+})
+
 /** An answer the types do not allow, as a mismatched Worker would send it. */
 const malformed = (value: unknown) => async () => value as never
 
@@ -73,55 +84,7 @@ const configured = (change: Partial<GachaEnv> = {}): GachaEnv => ({
   ...change,
 })
 
-const offline = { connection: new Connection("http://127.0.0.1:1") }
-const gacha = new Program(gachaIdl, offline).coder.accounts
-const payments = new Program(paymentsIdl, offline).coder.accounts
-async function accounts(quoteSigner: PublicKey) {
-  const key = Keypair.generate().publicKey
-  const account = async (owner: PublicKey, data: Promise<Buffer>) => ({
-    owner: owner.toBase58(),
-    data: [(await data).toString("base64"), "base64"],
-    executable: false,
-    lamports: 1,
-    rentEpoch: 0,
-    space: 0,
-  })
-  return new Map([
-    [
-      paidConfigAddress.toBase58(),
-      await account(
-        paymentsProgram,
-        payments.encode("paidConfig", { admin: key, quoteSigner, treasury: key }),
-      ),
-    ],
-    [
-      ecvrfConfigAddress(poolAddress).toBase58(),
-      await account(
-        gachaProgram,
-        gacha.encode("ecvrfConfig", {
-          deployment: Array(32).fill(1),
-          publicKey: Array(32).fill(2),
-        }),
-      ),
-    ],
-    [
-      poolAddress.toBase58(),
-      await account(
-        gachaProgram,
-        gacha.encode("pool", {
-          admin: key,
-          seeded: 100,
-          settled: 0,
-          root: Array(32).fill(3),
-          available: new BN(7),
-          queue: [],
-        }),
-      ),
-    ],
-  ])
-}
-
-let chain: Awaited<ReturnType<typeof accounts>>
+let chain: Awaited<ReturnType<typeof drawAccounts>>
 let rpcCalls: number
 let env: GachaEnv
 let replies: string[]
@@ -154,7 +117,7 @@ async function route(input: unknown, init?: RequestInit) {
 beforeEach(async () => {
   mock.restore()
   setting.lamports = 120_000
-  chain = await accounts(signer.publicKey)
+  chain = await drawAccounts(signer.publicKey)
   rpcCalls = 0
   reservations = []
   replies = []
@@ -165,7 +128,7 @@ beforeEach(async () => {
 const logged = () => JSON.stringify(spies.logs.flatMap((log) => log.mock.calls))
 afterEach(() => {
   const visible = replies.join() + logged()
-  for (const secret of [signerSecret, RPC_HOST, RPC_KEY, buyer, other])
+  for (const secret of [signerSecret, RPC_HOST, RPC_KEY, buyer, other, clientIp])
     expect(visible).not.toContain(secret)
 })
 afterAll(() => {
@@ -173,8 +136,13 @@ afterAll(() => {
   mock.restore()
 })
 
-async function post(body: unknown) {
-  const response = await route("/api/gacha/quote", { method: "POST", body: JSON.stringify(body) })
+const clientIp = "203.0.113.7"
+async function post(body: unknown, ip = clientIp) {
+  const response = await route("/api/gacha/quote", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "cf-connecting-ip": ip },
+  })
   return { status: response.status, body: (await response.json()) as DrawQuoteReply }
 }
 const buy = (price = drawPrice()!) => requestDrawQuote({ buyer, requestId, price })
@@ -219,12 +187,27 @@ describe("an issued quote", () => {
     expect(spies.sign).toHaveBeenCalledTimes(1)
   })
 
-  test("reserves the same pool, request and expiry that it signs", async () => {
-    const { quote } = await buy()
-    const { expiresAt } = decodeQuote(quote)
+  test("reserves the same pool and expiry that it signs", async () => {
+    const { expiresAt } = decodeQuote((await buy()).quote)
     expect(reservations).toEqual([
-      { pool: poolAddress.toBase58(), requestId, expiresAt: Number(expiresAt) },
+      {
+        pool: poolAddress.toBase58(),
+        requestId: expect.stringMatching(/^[0-9a-f]{32}$/),
+        expiresAt: Number(expiresAt),
+      },
     ])
+  })
+
+  test("takes one reservation per ticket: a retry keeps it, another buyer gets a new one", async () => {
+    env.QUOTE_BUYERS = `${buyer},${other}`
+    const reservationOf = async (body: { buyer: string; requestId: string }) => {
+      expect((await post(body)).status).toBe(200)
+      return reservations.at(-1)!.requestId
+    }
+    const first = await reservationOf({ buyer, requestId })
+    expect(await reservationOf({ buyer, requestId })).toBe(first)
+    expect(await reservationOf({ buyer: other, requestId })).not.toBe(first)
+    expect(await reservationOf({ buyer, requestId: "f".repeat(32) })).not.toBe(first)
   })
 
   test("charges the price the page shows, and both follow the one setting", async () => {
@@ -256,7 +239,7 @@ describe("an issued quote", () => {
   })
 
   test("goes to every buyer only when the setting says so", async () => {
-    env.QUOTE_BUYERS = "*"
+    env = configured({ QUOTE_BUYERS: "*", ...limiters() })
     expect((await post({ buyer: other, requestId })).body.state).toBe("signed")
     env.QUOTE_BUYERS = `${other}, ${buyer}`
     expect((await post({ buyer, requestId })).body.state).toBe("signed")
@@ -320,11 +303,19 @@ describe("no quote is signed", () => {
     })
 
     test("when the chain trusts another signer, or has no config", async () => {
-      chain = await accounts(Keypair.generate().publicKey)
+      chain = await drawAccounts(Keypair.generate().publicKey)
       await refused("unavailable")
       chain.delete(paidConfigAddress.toBase58())
       await refused("unavailable")
     })
+
+    test("when the chain takes longer than 5 seconds", async () => {
+      spies.fetch.mockImplementation((async (url: string, init?: RequestInit) =>
+        url.startsWith("/") ? route(url, init) : never()) as typeof fetch)
+      const started = performance.now()
+      expect((await post({ buyer, requestId })).body).toEqual({ state: "unavailable" })
+      expect(performance.now() - started).toBeWithin(4_900, 7_000)
+    }, 10_000)
 
     test("when the chain cannot be read", async () => {
       chain.delete(ecvrfConfigAddress(poolAddress).toBase58())
@@ -364,6 +355,34 @@ describe("no quote is signed", () => {
         },
       )
 
+      test.each([
+        ["the network", limiters({ ip: 0 })],
+        ["the buyer", limiters({ perBuyer: 0 })],
+        ["the total", limiters({ total: 0 })],
+      ])("when %s is over the request limit", async (_name, limits) => {
+        for (const QUOTE_BUYERS of ["*", buyer]) {
+          env = configured({ QUOTE_BUYERS, ...limits })
+          expect(await post({ buyer, requestId })).toEqual({
+            status: 429,
+            body: { state: "limited" },
+          })
+        }
+      })
+
+      test.each(["QUOTE_IP_LIMITER", "QUOTE_BUYER_LIMITER", "QUOTE_TOTAL_LIMITER"] as const)(
+        "for everyone without %s",
+        async (missing) => {
+          env = configured({ QUOTE_BUYERS: "*", ...limiters() })
+          delete env[missing]
+          await refused("unavailable")
+        },
+      )
+
+      test("when the limiter fails", async () => {
+        env = configured({ QUOTE_BUYERS: "*", ...limiters(), QUOTE_IP_LIMITER: { limit: fails } })
+        await refused("unavailable")
+      })
+
       test("without RPC URLs", async () => {
         delete env.V3_RPC_URLS
         await refused("unavailable")
@@ -392,6 +411,55 @@ describe("no quote is signed", () => {
         expect((await post(null)).status).toBe(400)
       })
     })
+  })
+})
+
+describe("the request limit", () => {
+  const newBuyer = () => Keypair.generate().publicKey.toBase58()
+  const states = async (calls: { buyer: string; ip: string }[]) => {
+    const seen = []
+    for (const { buyer, ip } of calls) seen.push((await post({ buyer, requestId }, ip)).body.state)
+    return seen
+  }
+
+  test("counts one network across buyers, and one buyer across networks", async () => {
+    env = configured({ QUOTE_BUYERS: "*", ...limiters({ ip: 2 }) })
+    const sameNetwork = ["2001:db8::1", "2001:db8:0:0:9:9:9:9", "2001:db8::ffff:2"]
+    expect(await states(sameNetwork.map((ip) => ({ buyer: newBuyer(), ip })))).toEqual([
+      "signed",
+      "signed",
+      "limited",
+    ])
+    expect(await states([{ buyer: newBuyer(), ip: "2001:db8:0:1::1" }])).toEqual(["signed"])
+
+    env = configured({ QUOTE_BUYERS: "*", ...limiters({ perBuyer: 2 }) })
+    expect(await states(["a", "b", "c"].map((ip) => ({ buyer, ip })))).toEqual([
+      "signed",
+      "signed",
+      "limited",
+    ])
+  })
+
+  test("counts every buyer and network together", async () => {
+    env = configured({ QUOTE_BUYERS: "*", ...limiters({ total: 2 }) })
+    expect(await states(["a", "b", "c"].map((ip) => ({ buyer: newBuyer(), ip })))).toEqual([
+      "signed",
+      "signed",
+      "limited",
+    ])
+  })
+
+  test("does not count a refused request toward the later limits", async () => {
+    const byNetwork = limiters({ ip: 1 })
+    env = configured({ QUOTE_BUYERS: "*", ...byNetwork })
+    await states([1, 2, 3].map(() => ({ buyer, ip: "a" })))
+    expect([...byNetwork.QUOTE_BUYER_LIMITER.counts.values()]).toEqual([1])
+    expect([...byNetwork.QUOTE_TOTAL_LIMITER.counts.values()]).toEqual([1])
+
+    const byBuyer = limiters({ perBuyer: 1 })
+    env = configured({ QUOTE_BUYERS: "*", ...byBuyer })
+    await states(["a", "b", "c"].map((ip) => ({ buyer, ip })))
+    expect([...byBuyer.QUOTE_TOTAL_LIMITER.counts.values()]).toEqual([1])
   })
 })
 

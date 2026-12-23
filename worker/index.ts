@@ -55,6 +55,8 @@ export function config(env: PayEnv) {
 
 export const missingEndpoint = () => json({ error: "Not found" }, 404)
 
+const quoteStatus = { signed: 200, limited: 429, stopped: 503, unavailable: 503 }
+
 async function jsonBody(request: Request): Promise<unknown> {
   try {
     return await request.json()
@@ -71,8 +73,9 @@ export async function handleApi(request: Request, env: PayEnv & GachaEnv) {
       return json(await (await import("./gacha.ts")).drawIntake(env))
     if (pathname === "/api/gacha/quote" && request.method === "POST") {
       const body = await jsonBody(request)
-      const reply = await (await import("./gacha.ts")).drawQuote(env, body)
-      return json(reply, reply.state === "signed" ? 200 : 503)
+      const clientIp = request.headers.get("cf-connecting-ip") ?? "unknown"
+      const reply = await (await import("./gacha.ts")).drawQuote(env, body, clientIp)
+      return json(reply, quoteStatus[reply.state])
     }
     if (pathname === "/api/pay/config" && request.method === "GET") return json(config(env))
     if (pathname === "/api/pay/quote" && request.method === "POST")

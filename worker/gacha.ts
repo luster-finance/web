@@ -1,10 +1,15 @@
 import { Connection, PublicKey } from "@solana/web3.js"
 
-import { encodeEcvrfQuote, poolAddress } from "../src/contracts/idl/sdk/gacha.mts"
+import {
+  digest,
+  encodeEcvrfQuote,
+  machineTicket,
+  poolAddress,
+} from "../src/contracts/idl/sdk/gacha.mts"
 import { decodeQuote, nativeMint, readPaidConfig } from "../src/contracts/idl/sdk/payments.mts"
 import { drawPrice } from "../src/gacha/draw-price.ts"
 import type { DrawQuoteReply, IntakeReply } from "../src/gacha/draw-quote.ts"
-import { fromHex } from "../src/nft.ts"
+import { fromHex, toHex } from "../src/nft.ts"
 import type { GachaEnv } from "./env"
 import { BadRequest, isKey, signerFrom, toBase64 } from "./quote.ts"
 import type { StopReason } from "./settler-api.ts"
@@ -12,6 +17,7 @@ import { rpcClient } from "./v3/indexer.ts"
 
 const QUOTE_SECONDS = 90
 const SETTLER_TIMEOUT_MS = 2_000
+const CHAIN_TIMEOUT_MS = 5_000
 const pool = poolAddress.toBase58()
 const unixNow = () => Math.floor(Date.now() / 1000)
 
@@ -33,10 +39,18 @@ function parse(input: unknown) {
 }
 
 /** Null when the setting is missing or any entry is mistyped, so a mistake never opens sales to everyone. */
-function allowedBuyers(setting = ""): { has(buyer: string): boolean } | null {
-  if (setting.trim() === "*") return { has: () => true }
+function allowedBuyers(setting = ""): Set<string> | "everyone" | null {
+  if (setting.trim() === "*") return "everyone"
   const entries = setting.split(",").map((entry) => entry.trim())
   return entries.every(isKey) ? new Set(entries) : null
+}
+
+/** One IPv6 client usually holds a whole /64, so those addresses share one count. */
+function networkOf(ip: string) {
+  if (!ip.includes(":")) return ip
+  const [head, tail] = ip.split("::").map((part) => part.split(":").filter(Boolean))
+  const zeros = tail ? Array(8 - head.length - tail.length).fill("0") : []
+  return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":")
 }
 
 /** SDK reads go through the Worker's RPC client, which holds the URLs and fails over between them. */
@@ -59,22 +73,28 @@ const stopReasons: Record<StopReason, true> = {
   limit: true,
 }
 
+async function within<T>(ms: number, call: () => Promise<T>): Promise<T> {
+  let timer
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Timed out")), ms)
+  })
+  try {
+    return await Promise.race([call(), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Anything but a well-formed answer in time counts as unavailable. */
 async function askSettler(
   call: () => Promise<unknown>,
   accepts: (reply: Record<string, unknown>) => boolean,
 ) {
-  let timer
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(resolve, SETTLER_TIMEOUT_MS, null)
-  })
   let reply
   try {
-    reply = await Promise.race([call(), timeout])
+    reply = await within(SETTLER_TIMEOUT_MS, call)
   } catch {
     return unavailable("settler")
-  } finally {
-    clearTimeout(timer)
   }
   if (!reply || typeof reply !== "object") return unavailable("settler")
   const answer = reply as Record<string, unknown>
@@ -101,11 +121,15 @@ export async function drawIntake({ SETTLER: settler }: GachaEnv): Promise<Intake
 }
 
 /** POST /api/gacha/quote: signs the fixed price for one draw once the settlement Worker has reserved it. */
-export async function drawQuote(env: GachaEnv, body: unknown): Promise<DrawQuoteReply> {
+export async function drawQuote(
+  env: GachaEnv,
+  body: unknown,
+  clientIp: string,
+): Promise<DrawQuoteReply> {
   const { buyer, requestId } = parse(body)
   const buyers = allowedBuyers(env.QUOTE_BUYERS)
   if (!buyers) return unavailable("buyers-setting")
-  if (!buyers.has(buyer)) return unavailable("buyer-not-allowed")
+  if (buyers !== "everyone" && !buyers.has(buyer)) return unavailable("buyer-not-allowed")
   const amount = drawPrice()
   if (amount === null) return unavailable("price-setting")
   const settler = env.SETTLER
@@ -117,28 +141,52 @@ export async function drawQuote(env: GachaEnv, body: unknown): Promise<DrawQuote
   } catch {
     return unavailable("signing-key")
   }
+  // In this order, so a request refused for its network or buyer does not use up the total.
+  const limits = [
+    { by: "network", limiter: env.QUOTE_IP_LIMITER, key: networkOf(clientIp) },
+    { by: "buyer", limiter: env.QUOTE_BUYER_LIMITER, key: buyer },
+    { by: "total", limiter: env.QUOTE_TOTAL_LIMITER, key: "all" },
+  ]
+  if (buyers === "everyone" && limits.some(({ limiter }) => !limiter))
+    return unavailable("rate-limit-binding")
+  try {
+    for (const { by, limiter, key } of limits)
+      if (limiter && !(await limiter.limit({ key })).success) {
+        console.warn({ message: "draw-limited", by })
+        return { state: "limited" }
+      }
+  } catch {
+    return unavailable("rate-limit")
+  }
 
   const expiresAt = unixNow() + QUOTE_SECONDS
   const connection = chainConnection(env.V3_RPC_URLS)
+  const buyerKey = new PublicKey(buyer)
+  const nonce = fromHex(requestId)
   let config, bytes
   try {
-    ;[config, bytes] = await Promise.all([
-      readPaidConfig(connection),
-      encodeEcvrfQuote(connection, poolAddress, {
-        buyer: new PublicKey(buyer),
-        mint: nativeMint,
-        amount,
-        expiresAt,
-        requestId: fromHex(requestId),
-      }),
-    ])
+    ;[config, bytes] = await within(CHAIN_TIMEOUT_MS, () =>
+      Promise.all([
+        readPaidConfig(connection),
+        encodeEcvrfQuote(connection, poolAddress, {
+          buyer: buyerKey,
+          mint: nativeMint,
+          amount,
+          expiresAt,
+          requestId: nonce,
+        }),
+      ]),
+    )
   } catch {
     return unavailable("chain")
   }
   if (config?.quoteSigner.toBase58() !== signer.publicKey) return unavailable("signer-mismatch")
 
+  // Two buyers can send the same request ID for two tickets, so the reservation is named after the ticket.
+  const ticket = machineTicket(poolAddress, buyerKey, nonce)
+  const reservationId = toHex(digest(ticket.toBytes()).subarray(0, 16))
   const reservation = await askSettler(
-    () => settler.reserve({ pool, requestId, expiresAt }),
+    () => settler.reserve({ pool, requestId: reservationId, expiresAt }),
     (reply) =>
       reply.state === "reserved" &&
       Number.isSafeInteger(reply.expiresAt) &&

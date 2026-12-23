@@ -264,10 +264,12 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
     const contexts: AudioContext[] = []
     let suspends = 0
     window.AudioContext = class extends BrowserAudio {
-      constructor() {
-        super()
+      constructor(options?: AudioContextOptions) {
+        super(options)
         contexts.push(this)
       }
+      // The CI runners have no audio device to move to.
+      async setSinkId() {}
       override suspend() {
         suspends++
         return super.suspend()

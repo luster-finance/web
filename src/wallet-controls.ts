@@ -1,7 +1,11 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
-import { installFreeDrawIntent } from "./edition/free-draw-intent"
+import {
+  installFreeDrawIntent,
+  primeLinkedDrawAudio,
+  restLinkedDrawAudio,
+} from "./edition/free-draw-intent"
 import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
 import { noPress } from "./menu-press"
@@ -23,10 +27,13 @@ export function mountShellControls() {
   const stopDraw = installFreeDrawIntent()
   const account = document.querySelector(".account")
   const lifetime = new AbortController()
+  document.addEventListener("luster-draw-intent", primeLinkedDrawAudio, { signal: lifetime.signal })
+  window.addEventListener("pagehide", restLinkedDrawAudio, { signal: lifetime.signal })
   if (account) mountAccountMenu(account, lifetime.signal)
   return () => {
     stopSession()
     lifetime.abort()
+    restLinkedDrawAudio()
     stopDraw()
   }
 }

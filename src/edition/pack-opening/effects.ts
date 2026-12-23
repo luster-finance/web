@@ -222,100 +222,53 @@ export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
   }
 }
 
-const soundKey = "luster-pack-audio"
-export function sound() {
-  let enabled = true
-  try {
-    enabled = localStorage.getItem(soundKey) !== "off"
-  } catch {}
-  let context: AudioContext | undefined
+export function revealBell(ctx: AudioContext, tier: TierId) {
+  const output = ctx.createGain()
+  output.connect(ctx.destination)
+  const at = ctx.currentTime + 0.005
+  const bells =
+    tier === "grail"
+      ? [261.63, 329.63, 392, 523.25, 659.25, 783.99]
+      : tier === "rare"
+        ? [440, 659.25]
+        : [523.25]
 
-  function play(callback: (ctx: AudioContext, at: number) => void) {
-    if (enabled && context?.state === "running") {
-      try {
-        callback(context, context.currentTime + 0.005)
-      } catch {}
-    }
-  }
-  function tone(
-    ctx: AudioContext,
-    at: number,
-    from: number,
-    to: number,
-    duration: number,
-    volume: number,
-  ) {
+  function tone(frequency: number, delay: number, volume = 0.06) {
+    const start = at + delay
+    const end = start + 0.63
+    const floor = 0.001
+    const attack = 0.009
+    const onset = 0.001
+    const release = 0.001
+    const decay = end - start - attack
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = "triangle"
-    osc.frequency.setValueAtTime(from, at)
-    osc.frequency.exponentialRampToValueAtTime(to, at + duration)
-    gain.gain.setValueAtTime(0.001, at)
-    gain.gain.exponentialRampToValueAtTime(volume, at + 0.009)
-    gain.gain.exponentialRampToValueAtTime(0.001, at + duration)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start(at)
-    osc.stop(at + duration)
+    osc.frequency.setValueAtTime(frequency, start)
+    gain.gain.setValueAtTime(0, start)
+    gain.gain.linearRampToValueAtTime(floor * (volume / floor) ** (onset / attack), start + onset)
+    gain.gain.exponentialRampToValueAtTime(volume, start + attack)
+    gain.gain.exponentialRampToValueAtTime(
+      volume * (floor / volume) ** ((decay - release) / decay),
+      end - release,
+    )
+    gain.gain.linearRampToValueAtTime(0, end)
+    osc.connect(gain).connect(output)
+    osc.start(start)
+    osc.stop(end)
   }
 
-  return {
-    get enabled() {
-      return enabled
-    },
-    toggle() {
-      enabled = !enabled
-      try {
-        localStorage.setItem(soundKey, enabled ? "on" : "off")
-      } catch {}
-      if (!enabled) void context?.suspend().catch(() => {})
-    },
-    activate() {
-      if (!enabled) return
-      try {
-        context ??= new AudioContext()
-        if (context.state !== "running") void context.resume().catch(() => {})
-      } catch {}
-    },
-    silence() {
-      void context?.suspend().catch(() => {})
-    },
-    close() {
-      void context?.close().catch(() => {})
-    },
-    tear(progress: number, speed: number) {
-      play((ctx, at) => {
-        const duration = 0.03 + 0.02 * clamp(speed)
-        const sample = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate)
-        const data = sample.getChannelData(0)
-        for (let i = 0; i < data.length; i++)
-          data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
-        const noise = ctx.createBufferSource()
-        const band = ctx.createBiquadFilter()
-        const gain = ctx.createGain()
-        band.type = "bandpass"
-        band.frequency.value = 1700 + progress * 2700 + clamp(speed) * 1600
-        gain.gain.value = 0.12
-        noise.buffer = sample
-        noise.connect(band).connect(gain).connect(ctx.destination)
-        noise.start(at)
-        tone(ctx, at, 470 + 520 * progress, 190, duration, 0.015)
-      })
-    },
-    reveal(tier: TierId) {
-      play((ctx, at) => {
-        const bells =
-          tier === "grail"
-            ? [261.63, 329.63, 392, 523.25, 659.25, 783.99]
-            : tier === "rare"
-              ? [440, 659.25]
-              : [523.25]
-        function bell(frequency: number, delay: number, volume = 0.06) {
-          tone(ctx, at + delay, frequency, frequency, 0.63, volume)
-        }
-        bells.forEach((frequency, i) => bell(frequency, i * 0.085))
-        if (tier === "grail") [523.25, 659.25, 783.99, 1046.5].forEach((f) => bell(f, 0.53, 0.045))
-        if (tier === "scarce") bell(1046.5, 0, 0.026)
-      })
-    },
+  bells.forEach((frequency, i) => tone(frequency, i * 0.085))
+  if (tier === "grail") [523.25, 659.25, 783.99, 1046.5].forEach((f) => tone(f, 0.53, 0.045))
+  if (tier === "scarce") tone(1046.5, 0, 0.026)
+
+  return async () => {
+    try {
+      const now = ctx.currentTime
+      output.gain.setValueAtTime(1, now)
+      output.gain.linearRampToValueAtTime(0, now + 0.01)
+      await new Promise<void>((resolve) => setTimeout(resolve, 30))
+      output.disconnect()
+    } catch {}
   }
 }

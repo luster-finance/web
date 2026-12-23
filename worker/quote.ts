@@ -52,14 +52,14 @@ export function signerFrom(env: PayEnv) {
   }
 }
 
-const isKey = (value: unknown): value is string => {
+export const isKey = (value: unknown): value is string => {
   try {
     return typeof value === "string" && bs58.decode(value).length === 32
   } catch {
     return false
   }
 }
-const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+export const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 
 function parse(input: unknown) {
   const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>

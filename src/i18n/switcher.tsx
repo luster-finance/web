@@ -85,8 +85,9 @@ function focusRow(panel: HTMLElement, row: HTMLElement | null | undefined) {
   const start = panel.getBoundingClientRect().top
   const end = start + panel.clientHeight
   const { top, bottom } = row.getBoundingClientRect()
-  if (top < start) panel.scrollTop += top - start
-  else if (bottom > end) panel.scrollTop += bottom - end
+  const by = top < start ? top - start : bottom > end ? bottom - end : 0
+  // While the panel slides in this comes out as 48.999996, which WebKit cuts to 48, hiding 1px of the row.
+  if (by) panel.scrollTop = Math.round(panel.scrollTop + by)
 }
 
 /** The controls at the right end of the header, and the panel that hangs from the header itself. */

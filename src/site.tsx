@@ -75,14 +75,16 @@ export async function Site({ children }: { children: ReactNode }) {
               </SiteNavLink>
             ))}
           </nav>
-          <div className="header-controls">
-            <div className="account" aria-busy="true">
-              <span className="sk sk-pill" aria-hidden="true" />
-            </div>
-            <SiteMenu initial={d}>
-              <SiteLinks display={d} links={publicSiteLinks} placement="menu" />
-            </SiteMenu>
-          </div>
+          <SiteMenu
+            initial={d}
+            account={
+              <div className="account" aria-busy="true">
+                <span className="sk sk-pill" aria-hidden="true" />
+              </div>
+            }
+          >
+            <SiteLinks display={d} links={publicSiteLinks} placement="menu" />
+          </SiteMenu>
         </div>
       </header>
       <PageFrame drawBar={<DrawBar display={d} />}>

@@ -181,10 +181,14 @@ async function recordSheetExit(action: Locator, until: number | "closed" = 350) 
 async function slowTransitions(page: Page, fixedRate?: number) {
   await page.evaluate((fixedRate) => {
     const rate = fixedRate ?? (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.1 : 0.25)
-    document.addEventListener("transitionrun", () => {
+    const slow = () => {
       for (const motion of document.getAnimations())
         if (motion instanceof CSSTransition) motion.playbackRate = rate
-    })
+    }
+    document.addEventListener("transitionrun", slow)
+    // WebKit can stand still for half a second after a press, and the motions run on at full speed until their event
+    // comes. These listeners follow the page's own, so what a press starts is slow from its first moment.
+    for (const type of ["click", "keydown"]) window.addEventListener(type, slow)
   }, fixedRate)
 }
 
@@ -770,8 +774,8 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await expect(again).toBeVisible()
     await settled(result)
     const name = (await result.getAttribute("aria-label"))!
-    // On a wide screen WebKit stands still for up to 2 s in all as Add SOL opens. A twentieth of the speed keeps the
-    // result leaving for longer than that. Both sheets have come to rest at the end, as in the test above.
+    // On a wide screen WebKit stands still for up to 2 s in all as Add SOL opens. At a twentieth of the speed the
+    // result takes 3 s to leave. Both sheets have come to rest at the end, as in the test above.
     await slowTransitions(page, isMobile ? undefined : 0.05)
     const read = await recordSheetExit(again, isMobile ? 1800 : 4500)
     if (isMobile) await again.tap()

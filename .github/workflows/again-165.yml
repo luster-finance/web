@@ -19,8 +19,8 @@ jobs:
       matrix:
         include:
           - {
-              name: "result to Add SOL, wide screen",
-              projects: "desktop-webkit desktop-chromium mobile-webkit",
+              name: "slowed from the press, WebKit",
+              projects: "desktop-webkit mobile-webkit",
               rounds: 0,
             }
           - { name: "sheets and profile, in the order of the required CI", projects: "", rounds: 3 }
@@ -58,7 +58,7 @@ jobs:
           run() {
             cd "$RUNNER_TEMP/$1"
             BASE_URL="http://127.0.0.1:$2" DESIGN_REVIEW_URL="http://127.0.0.1:$2" \
-              bunx playwright test sheet-focus.spec.ts --project="$project" --repeat-each=5 --reporter=list -g "from a result to Add SOL|while mobile Account" | sed "s/^/none $1 | /" || true
+              bunx playwright test sheet-focus.spec.ts --project="$project" --repeat-each=5 --reporter=list -g "to Add SOL with|while mobile Account" | sed "s/^/none $1 | /" || true
           }
           for project in $PROJECTS; do
             for _ in 1 2; do

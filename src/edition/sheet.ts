@@ -47,7 +47,7 @@ function pressEnd({ pointerId, pointerType }: PointerEvent) {
         setTimeout(resolve)
         return
       }
-      // A finger's click comes in a later task, or never, as after a long press. The wait is no longer than a phone's exit.
+      // A finger's click comes in a later task, or never, as after a long press. Then this wait ends by itself.
       const limit = setTimeout(resolve, 300)
       const clicked = () => {
         clearTimeout(limit)
@@ -76,23 +76,21 @@ export function waitForSheetExit(
         (effect.target === surface || effect.pseudoElement === "::backdrop")
       )
     })
-  const settle = (motions: Animation[]) =>
-    Promise.allSettled(motions.map((motion) => motion.finished))
   const transitions = running()
   if (!transitions.length) {
     finish()
     return
   }
   let canceled = false
-  // A kept backdrop (open() below) that was still fading in reaches full strength before the next sheet's replaces it.
-  void settle(transitions)
-    .then(() => settle(running()))
-    .then(async () => {
+  void (async () => {
+    // A kept backdrop (open() below) that was still fading in reaches full strength before the next sheet's replaces it.
+    // The next sheet may open during a press too, so each wait for one is followed by another look.
+    for (let motions = transitions; motions.length; motions = running()) {
+      await Promise.allSettled(motions.map((motion) => motion.finished))
       for (let press = pressed?.(); press; press = pressed?.()) await press
-    })
-    .then(() => {
-      if (!canceled) finish()
-    })
+    }
+    if (!canceled) finish()
+  })()
   return () => {
     canceled = true
     delete surface.dataset.closing

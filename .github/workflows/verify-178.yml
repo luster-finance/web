@@ -16,7 +16,7 @@ jobs:
         project: [mobile-webkit, desktop-webkit, mobile-chromium, desktop-chromium]
     env:
       RELEASE: "fb24d70b968c7f7c8259a5f471d23c16a897fa91"
-      FIX: "ad98c64c60b62b302c63f842e05088c2dcebc807"
+      FIX: "de58d1d573f96c1f4660fef14cb1b5e78bdd233b"
       PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,20 @@ jobs:
           done
           # Both sides are judged by the newest tests of the PR.
           for side in before after; do cp -R "$GITHUB_WORKSPACE/e2e/." "$RUNNER_TEMP/$side/e2e/"; done
-      # The ten-run comparison is done: run 51408467748 on 14e2763.
+      - name: The tests of the fix, ten times, on the release and on the fix
+        # Named, so that pipefail is on and a failed test is not hidden by tee.
+        shell: bash
+        run: |
+          port=5181
+          for side in before after; do
+            cd "$RUNNER_TEMP/$side"
+            export BASE_URL=http://127.0.0.1:$port DESIGN_REVIEW_URL=http://127.0.0.1:$port
+            echo "== $side"
+            # The release never waits for a press, so the tests of when to stop waiting mean nothing there.
+            [ $side = before ] && skip="lets the sheet go|keeps the sheet" || skip="^$"
+            bunx playwright test sheet-focus.spec.ts auth-header.spec.ts --project="${{ matrix.project }}" --grep "outlasts|on a notice works" --grep-invert "$skip" --repeat-each=10 --retries=0 --max-failures=0 --timeout=15000 --reporter=list --trace=off | tee "$RUNNER_TEMP/$side-tests.txt" || [ $side = before ]
+            port=$((port + 1))
+          done
       - name: Every way to press a notice, and a held touch, ten times
         if: ${{ !cancelled() }}
         run: |
@@ -52,7 +65,7 @@ jobs:
             cd "$RUNNER_TEMP/$side"
             export BASE_URL=http://127.0.0.1:$port DESIGN_REVIEW_URL=http://127.0.0.1:$port
             echo "== $side"
-            [ $side = after ] && { cp "$GITHUB_WORKSPACE/verify/held169.txt" e2e/sheet-focus.spec.ts; bunx playwright test sheet-focus.spec.ts --project="${{ matrix.project }}" --repeat-each=10 --reporter=list --trace=off; }
+            [ $side = after ] && { cp "$GITHUB_WORKSPACE/verify/held169.txt" e2e/sheet-focus.spec.ts; bunx playwright test sheet-focus.spec.ts --project="${{ matrix.project }}" --grep across --repeat-each=10 --reporter=list --trace=off; }
             cp "$GITHUB_WORKSPACE/verify/touch178.txt" e2e/sheet-focus.spec.ts
             bunx playwright test sheet-focus.spec.ts --project="${{ matrix.project }}" --repeat-each=10 --reporter=list --trace=off
             port=$((port + 1))

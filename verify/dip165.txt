@@ -1,0 +1,40 @@
+// usage: bun dip165.ts <release-origin> <fixed-origin>: opens Add SOL from Profile, with reduced motion on a wide WebKit
+// page, 40 times on each product in turn, and prints every painted frame where the page brightens after it has darkened.
+import { webkit } from "@playwright/test"
+
+const sides = [["release", process.argv[2]!], ["fixed", process.argv[3]!]] as const
+const total = { release: [0, 0], fixed: [0, 0] }
+for (let round = 0; round < 40; round++) {
+  const browser = await webkit.launch()
+  for (const [side, origin] of round % 2 ? sides : [...sides].reverse()) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", recordVideo: { dir: "dip-video", size: { width: 1440, height: 900 } } })
+    const page = await context.newPage()
+    await page.goto(origin + "/profile?review=signed-in&lang=ja")
+    const button = page.locator("main button", { hasText: "SOL を入れる" }).first()
+    await button.waitFor()
+    await page.waitForTimeout(1000)
+    await page.evaluate(() => {
+      const frames: [number, number][] = []
+      Object.assign(window, { frames })
+      document.addEventListener("click", () => {
+        const start = performance.now()
+        const sample = () => {
+          const sheet = document.querySelector("dialog.sheet:modal")
+          frames.push([Math.round(performance.now() - start), sheet ? Number(getComputedStyle(sheet, "::backdrop").opacity) * 0.45 : 0])
+          if (performance.now() - start < 600) requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      }, { capture: true, once: true })
+    })
+    await button.click()
+    await page.waitForTimeout(900)
+    const frames = await page.evaluate(() => (window as unknown as { frames: [number, number][] }).frames)
+    const dips = frames.filter(([, dark], i) => i && dark < frames[i - 1]![1] - 0.003)
+    total[side][0]!++
+    if (dips.length) total[side][1]!++
+    console.log("DIP", side, round, frames.length, "frames", JSON.stringify(dips))
+    await context.close()
+  }
+  await browser.close()
+}
+console.log("DIP TOTAL", JSON.stringify(total))

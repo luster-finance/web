@@ -1265,6 +1265,51 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
+// LUS-165: the page darkens again from where it is, also when a press alone still held the last sheet.
+test("design review a press released while Add SOL's shade returns lets it return to the end", async ({
+  page,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  const { again, name, answerBalance } = await openResultWithoutSol(page)
+  const result = page.getByRole("dialog", { name, exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  const shades = () =>
+    page
+      .locator("dialog.sheet:modal")
+      .evaluateAll((sheets) =>
+        sheets.map((sheet) => Number(getComputedStyle(sheet, "::backdrop").opacity)),
+      )
+  const exit = await pauseSheetExit(result)
+  await again.click()
+  await exit.wait()
+  await page.mouse.move(8, 8)
+  await page.mouse.down()
+  await exit.finish()
+  expect(await shades(), "the shade once only the press holds the result").toEqual([0])
+
+  // The return takes 20 s or more, so full strength within the test is a jump.
+  await slowTransitions(page, 0.01)
+  answerBalance()
+  await expect(deposit).toBeVisible()
+  await page.mouse.up()
+  // Time for the page to take the result away.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))),
+  )
+  const returning = await shades()
+  expect(returning, "the shades of the result and Add SOL after the release").toHaveLength(2)
+  expect(returning[0], "the result's shade after the release").toBeLessThan(0.9)
+  expect(returning[1], "Add SOL's shade after the release").toBe(0)
+
+  await page.evaluate(() => {
+    for (const motion of document.getAnimations())
+      if (motion instanceof CSSTransition) motion.finish()
+  })
+  await expect(page.locator("dialog:modal")).toHaveCount(1)
+  expect(await shades(), "Add SOL's shade once the result is gone").toEqual([1])
+})
+
 /** LUS-178: presses while Add SOL is leaving, then ends its exit, so only the press still holds the sheet. */
 async function pressAcrossExit(
   page: Page,
@@ -1390,6 +1435,44 @@ test("design review a press that outlasts Add SOL's exit keeps the sheet until a
 
   await account.click()
   await expect(wallet).toBeVisible()
+})
+
+test("design review a finger that outlasts Add SOL's exit on the avatar opens Wallet once", async ({
+  page,
+  isMobile,
+  browserName,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  test.skip(!isMobile || browserName !== "chromium", "Only Chromium can hold a touch")
+  const touch = await page.context().newCDPSession(page)
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", async () => {
+    const { x, y, width, height } = (await page.locator(".account-trigger").boundingBox())!
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+  })
+  await expect(deposit).toHaveCount(1)
+  const openings = await page.evaluateHandle(() => {
+    const count = { value: 0 }
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes)
+          if (node instanceof Element && node.id === "account-sheet") count.value++
+    }).observe(document.body, { childList: true, subtree: true })
+    return count
+  })
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+
+  await expect(deposit).toHaveCount(0)
+  await expect(wallet).toBeVisible()
+  await settled(wallet)
+  // A second click, or one that closes what the first opened, would have come by now.
+  expect(await openings.evaluate((count) => count.value)).toBe(1)
+  await expect(page.locator("dialog:modal")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(account).toBeFocused()
 })
 
 test("design review a press that outlasts Add SOL's exit lets the sheet go when a finger's click never comes", async ({

@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test"
+
+let api: typeof import("../src/v3/api")
+beforeEach(async () => {
+  const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("http://localhost/"),
+  })
+  try {
+    api = await import("../src/v3/api")
+  } finally {
+    if (location) Object.defineProperty(globalThis, "location", location)
+    else Reflect.deleteProperty(globalThis, "location")
+  }
+  jest.useFakeTimers()
+})
+afterEach(() => {
+  api.invalidateIndex()
+  jest.useRealTimers()
+})
+
+const pool = { limit: 1 }
+const inventory = (serial: number) => ({ items: [{ serial }] })
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+for (const stage of ["headers", "body"] as const) {
+  test(`a GET stalled at ${stage} expires, then a new read wins over the late answer`, async () => {
+    const headers = Promise.withResolvers<Response>()
+    const body = Promise.withResolvers<Uint8Array>()
+    const oldResponse = new Response(
+      new ReadableStream({
+        async start(controller) {
+          controller.enqueue(await body.promise)
+          controller.close()
+        },
+      }),
+    )
+    if (stage === "body") headers.resolve(oldResponse)
+    const fetching = spyOn(globalThis, "fetch")
+      .mockReturnValueOnce(headers.promise)
+      .mockResolvedValueOnce(Response.json(inventory(12)))
+    try {
+      const failed = mock()
+      const first = api.inventory(pool)
+      void first.catch(failed)
+      expect(api.inventory(pool)).toBe(first)
+      await settle()
+
+      jest.advanceTimersByTime(12_000)
+      await settle()
+      expect(failed).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }))
+      expect(fetching.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+
+      expect((await api.inventory(pool)).items[0]?.serial).toBe(12)
+      headers.resolve(oldResponse)
+      body.resolve(new TextEncoder().encode(JSON.stringify(inventory(99))))
+      await settle()
+      expect(api.latestPool()?.items[0]?.serial).toBe(12)
+      expect((await api.inventory(pool)).items[0]?.serial).toBe(12)
+      expect(fetching).toHaveBeenCalledTimes(2)
+    } finally {
+      fetching.mockRestore()
+    }
+  })
+}
+
+test("a slow GET still populates the inventory cache", async () => {
+  const response = Promise.withResolvers<Response>()
+  const fetching = spyOn(globalThis, "fetch").mockReturnValue(response.promise)
+  try {
+    const read = api.inventory(pool)
+    await settle()
+    jest.advanceTimersByTime(8_000)
+    response.resolve(Response.json(inventory(12)))
+    expect((await read).items[0]?.serial).toBe(12)
+    expect(api.latestPool()?.items[0]?.serial).toBe(12)
+  } finally {
+    fetching.mockRestore()
+  }
+})
+
+test("POST refresh can finish after the GET deadline and only invalidates when it finishes", async () => {
+  const response = Promise.withResolvers<Response>()
+  const fetching = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(inventory(12)))
+    .mockReturnValueOnce(response.promise)
+  try {
+    await api.inventory(pool)
+    const done = mock()
+    const refreshing = api.refresh({ force: true })
+    void refreshing.then(done, done)
+    await settle()
+    jest.advanceTimersByTime(12_000)
+    await settle()
+    expect(done).not.toHaveBeenCalled()
+    expect(api.latestPool()?.items[0]?.serial).toBe(12)
+    expect(fetching.mock.calls[1]).toEqual([
+      "/api/v3/refresh?force=1",
+      expect.objectContaining({ method: "POST" }),
+    ])
+
+    response.resolve(Response.json({ result: {} }))
+    expect(await refreshing).toEqual({ result: {} })
+    expect(api.latestPool()).toBeUndefined()
+  } finally {
+    fetching.mockRestore()
+  }
+})

@@ -1,3 +1,4 @@
+import { NoAnswer, within } from "../gacha/deadline"
 import { ReadCache } from "../read-cache"
 import { walletScope } from "../wallet-scope"
 import type { Inventory, Detail, Events, IndexStatus } from "./types"
@@ -11,12 +12,15 @@ export class IndexError extends Error {
   }
 }
 
-async function get<T>(path: string, init?: RequestInit): Promise<T> {
+const unreachable = () =>
+  new IndexError("The index could not be reached. Check your connection and try again.", 0)
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response
   try {
     response = await fetch("/api/v3" + path, { headers: { accept: "application/json" }, ...init })
   } catch {
-    throw new IndexError("The index could not be reached. Check your connection and try again.", 0)
+    throw unreachable()
   }
   let body = null
   try {
@@ -30,6 +34,18 @@ async function get<T>(path: string, init?: RequestInit): Promise<T> {
   if (body === null || typeof body !== "object")
     throw new IndexError("The index returned an invalid response.", response.status)
   return body
+}
+
+const INDEX_READ_MS = 10_000
+async function get<T>(path: string): Promise<T> {
+  const controller = new AbortController()
+  try {
+    return await within(INDEX_READ_MS, request<T>(path, { signal: controller.signal }))
+  } catch (error) {
+    if (!(error instanceof NoAnswer)) throw error
+    controller.abort()
+    throw unreachable()
+  }
 }
 
 const maxAge = 9000
@@ -78,7 +94,7 @@ export function invalidateIndex() {
 }
 export async function refresh({ force = false } = {}) {
   try {
-    return await get<{ result?: { skipped?: boolean | string } }>(
+    return await request<{ result?: { skipped?: boolean | string } }>(
       "/refresh" + (force ? "?force=1" : ""),
       {
         method: "POST",

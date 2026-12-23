@@ -1,0 +1,33 @@
+// usage: bun sheet.ts headers <dir>   writes the two header pictures for the videos
+//        bun sheet.ts sheets <dir>    turns every .html in the directory into a .png and removes it and its frames
+import { readdirSync, rmSync } from "node:fs"
+import { resolve } from "node:path"
+
+import { chromium } from "@playwright/test"
+
+const [what = "", dir = ""] = process.argv.slice(2)
+const browser = await chromium.launch()
+const page = await browser.newPage()
+if (what === "headers")
+  for (const [name, half] of [
+    ["phone", 390],
+    ["wide", 900],
+  ] as const) {
+    const width = half * 2 + 20
+    await page.setViewportSize({ width, height: 44 })
+    await page.setContent(`<body style="margin:0;background:#fff;color:#201e19;font:700 ${name === "phone" ? 17 : 22}px/44px IPAGothic,sans-serif">
+      <div style="display:grid;grid-template-columns:${half}px 20px ${half}px;text-align:center"><span>修正前 (release c64bb54)</span><i></i><span>修正後 (#100)</span></div>`)
+    await page.screenshot({ path: `${dir}/header-${name}.png` })
+  }
+else
+  for (const file of readdirSync(dir).filter((name) => name.endsWith(".html"))) {
+    await page.setViewportSize({ width: 1940, height: 900 })
+    await page.goto("file://" + resolve(dir, file), { waitUntil: "load" })
+    const width = await page.evaluate(() => document.body.getBoundingClientRect().width)
+    await page.setViewportSize({ width: Math.ceil(width), height: 900 })
+    await page.screenshot({ path: `${dir}/${file.replace(".html", ".png")}`, fullPage: true })
+    rmSync(`${dir}/${file}`)
+    rmSync(`${dir}/frames-${file.replace("-frames.html", "")}`, { recursive: true })
+    console.log("sheet", file)
+  }
+await browser.close()

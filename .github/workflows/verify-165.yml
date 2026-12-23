@@ -1,0 +1,104 @@
+name: verify LUS-165
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: c64bb545925753c9e6415a74bb42f6e4ed1bea48
+
+jobs:
+  tests:
+    name: tests, ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        project: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the review Worker
+        run: |
+          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+          nohup node node_modules/vite/bin/vite.js preview --mode production --host 127.0.0.1 --port 5180 --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do curl -fsS "http://127.0.0.1:5180/design-review" > /dev/null && break; sleep 1; done
+          curl -fsS "http://127.0.0.1:5180/design-review" > /dev/null
+          echo "DESIGN_REVIEW_URL=http://127.0.0.1:5180" >> "$GITHUB_ENV"
+          echo "BASE_URL=http://127.0.0.1:5180" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
+      - name: The two balance speeds, ten times each
+        run: bunx playwright test sheet-focus.spec.ts --grep "balance check" --repeat-each 10 --project="*-${{ matrix.project }}"
+      - name: Every sheet test once
+        if: always()
+        run: bunx playwright test sheet-focus.spec.ts --grep "design review" --project="*-${{ matrix.project }}"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failed-${{ matrix.project }}
+          path: test-results
+          retention-days: 1
+
+  record:
+    name: record, ${{ matrix.engine }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      ENGINE: ${{ matrix.engine }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -q ffmpeg fonts-ipafont-gothic > /dev/null && ffmpeg -version | head -1
+      - name: Build and start both products
+        run: |
+          serve() {
+            git fetch -q --depth 1 origin "$2"
+            git worktree add -q --detach "$RUNNER_TEMP/$1" "$2"
+            cd "$RUNNER_TEMP/$1"
+            echo "$1 $(git rev-parse HEAD)"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$3/design-review" > /dev/null
+            cd "$GITHUB_WORKSPACE"
+          }
+          serve before "$RELEASE" 5181
+          serve after "$HEAD_SHA" 5182
+      - name: Record, one browser at a time
+        run: |
+          cp verify/record165.txt record165.ts
+          cp verify/sheet165.txt sheet165.ts
+          bun record165.ts http://127.0.0.1:5181 http://127.0.0.1:5182 raw
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw-${{ matrix.engine }}
+          path: raw
+          retention-days: 1
+      - name: Judge the frames and join the videos
+        run: |
+          bun sheet165.ts headers raw
+          python3 verify/join165.py raw joined
+          ls -l joined
+      - uses: actions/upload-artifact@v4
+        with:
+          name: joined-${{ matrix.engine }}
+          path: joined
+          retention-days: 1
+          if-no-files-found: error

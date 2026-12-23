@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  # PR #107の直した版だけ。前の回と同じ回数。
+  # run 51299157777で動かなかった分だけ。PCのWebKitにpage-moduleを加える行が抜けていた。
   product:
     name: PR 107 fixed, ${{ matrix.screen }}
     runs-on: ubuntu-latest
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        screen: [desktop, mobile]
+        screen: [desktop]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +38,9 @@ jobs:
             curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null
             cp "$GITHUB_WORKSPACE/verify/diag183.txt" e2e/diag183.ts
             sed -i 's#from "@playwright/test"#from "./diag183"#' e2e/route-motion.spec.ts e2e/page-module.spec.ts
-            BASE_URL="http://127.0.0.1:$3" bunx playwright test route-motion.spec.ts -g "leaving Market before" --list | tail -1
+            # The project for wide WebKit leaves page-module.spec.ts out. Taken in here only.
+            sed -i '/name: "desktop-webkit"/,/testMatch/ s/testMatch: \[/testMatch: ["page-module.spec.ts", /' playwright.config.ts
+            BASE_URL="http://127.0.0.1:$3" bunx playwright test page-module.spec.ts --project=desktop-webkit --list | tail -1
             cd "$GITHUB_WORKSPACE"
           }
           serve after "$AFTER" 5182
@@ -52,121 +54,4 @@ jobs:
             [ "$1" = after ] && port=5182
             BASE_URL="http://127.0.0.1:$port" bunx playwright test "$3" --project="$2" --reporter=list ${4:+-g "$4"} | sed "s/^/$1 $round | /" || true
           }
-          for browser in webkit chromium; do
-            rounds=10
-            [ "$browser" = chromium ] && rounds=3
-            for round in $(seq "$rounds"); do
-              run after "$SCREEN-$browser" route-motion.spec.ts "leaving Market before"
-            done
-          done
           for round in 1 2 3; do run after "$SCREEN-webkit" page-module.spec.ts; done
-
-  # iPhoneのSafariそのもの。やり直しの失敗の後、1回の再読み込みで読めるか。
-  simulator:
-    name: a reload after a failed retry, Safari in the iOS Simulator
-    # arm64のrunnerは2回とも割り当てられなかったので、Intelを使う。
-    runs-on: macos-26-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          device=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          found = [(k, d) for k, v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPhone")]
-          print(max(found, key=lambda x: x[0])[1]["udid"])')
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          cp verify/reload-183.txt reload-183.mjs
-          node reload-183.mjs serve 5190 result.jsonl 5 > server.log 2>&1 & server=$!
-          sleep 1
-          # Safari's first start on a new device can outlast the command. Asks again only while no page has come.
-          xcrun simctl launch "$device" com.apple.mobilesafari || true
-          sleep 20
-          for _ in {1..8}; do
-            xcrun simctl openurl "$device" http://127.0.0.1:5190/ || true
-            for _ in {1..15}; do grep -q "最初のページが開いた" server.log && break 2; sleep 2; done
-          done
-          grep "最初のページが開いた" server.log
-          wait $server
-      - name: Every line of the result
-        if: always()
-        run: |
-          grep -vE '^ROW' server.log
-          grep -E '^ROW' server.log | while read -r line; do echo "$line"; sleep 0.2; done
-          grep -c '^ROW' server.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reload-183
-          path: |
-            server.log
-            result.jsonl
-          retention-days: 1
-
-  # 「戻る」の直後の押下、直した版だけ。PCは最後に、フェードを12秒に延ばした回も足す。
-  back:
-    name: a press right after Back, ${{ matrix.screen }}, PR 107 fixed
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        screen: [desktop, mobile]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: ./.github/actions/setup
-      - run: bunx playwright install --with-deps webkit
-      # The Simulator's page in WebKit: as it is, then with the retry made to fail, so that the reload is seen to work.
-      - name: The reload page on its own
-        if: matrix.screen == 'desktop'
-        run: |
-          cp verify/reload-183.txt reload-a.mjs
-          sed 's/^        import(file)\.then($/        Promise.reject(new Error("forced")).then(/' reload-a.mjs > reload-b.mjs
-          ! cmp -s reload-a.mjs reload-b.mjs
-          for f in a b; do
-            echo "== $f"
-            node "reload-$f.mjs" serve 5197 "$f.jsonl" 1 & server=$!
-            sleep 1
-            node "reload-$f.mjs" drive 5197 webkit
-            wait $server
-          done
-      - name: Build and start the fixed version
-        run: |
-          serve() {
-            git fetch -q --depth 1 origin "$2"
-            git worktree add -q --detach "$RUNNER_TEMP/$1" "$2"
-            cd "$RUNNER_TEMP/$1"
-            echo "$1 $(git rev-parse HEAD)"
-            bun install --frozen-lockfile --ignore-scripts > /dev/null
-            bun run build > build.log
-            nohup node node_modules/vite/bin/vite.js preview --mode production --host 127.0.0.1 --port "$3" --strictPort > "$RUNNER_TEMP/$1.log" 2>&1 &
-            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null && break; sleep 1; done
-            curl -fsS "http://127.0.0.1:$3/api/pay/config" > /dev/null
-            cp "$GITHUB_WORKSPACE/verify/back-press.txt" e2e/back-press.spec.ts
-            # The project for wide WebKit names its files. Taken in here only.
-            sed -i '/name: "desktop-webkit"/,/testMatch/ s/testMatch: \[/testMatch: ["back-press.spec.ts", /' playwright.config.ts
-            BASE_URL="http://127.0.0.1:$3" bunx playwright test back-press.spec.ts --project="${{ matrix.screen }}-webkit" --list | tail -1
-            cd "$GITHUB_WORKSPACE"
-          }
-          serve fixed d0f075580759ce10f07a8548a064ca959dda0490 5181
-      - name: The runs in turn
-        env:
-          PROJECT: ${{ matrix.screen }}-webkit
-        run: |
-          run() {
-            cd "$RUNNER_TEMP/fixed"
-            BASE_URL="http://127.0.0.1:5181" bunx playwright test back-press.spec.ts --project="$PROJECT" --reporter=list -g "$2" | sed "s/^/$round $1 | /" || true
-          }
-          for round in $(seq 20); do
-            run fixed "\(as is\)"
-            [ "$round" -le 5 ] && run fixed "\((stretched|still)\)"
-          done
-          if [ "$PROJECT" = desktop-webkit ]; then
-            sed -i "s/animation-duration: 3s/animation-duration: 12s/" "$RUNNER_TEMP/fixed/e2e/back-press.spec.ts"
-            grep -c "animation-duration: 12s" "$RUNNER_TEMP/fixed/e2e/back-press.spec.ts"
-            for round in $(seq 5); do run fixed12s "\(stretched\)"; done
-          fi
-          exit 0

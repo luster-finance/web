@@ -213,9 +213,10 @@ async function slowTransitions(page: Page, fixedRate?: number) {
   }, fixedRate)
 }
 
+// A placeholder's pulse never finishes. It is cancelled when what it stood for arrives.
 const settled = (sheet: Locator) =>
   sheet.evaluate((element) =>
-    Promise.all(element.getAnimations({ subtree: true }).map((motion) => motion.finished)),
+    Promise.allSettled(element.getAnimations({ subtree: true }).map((motion) => motion.finished)),
   )
 
 // One backdrop at a time: the page stays at 0.45, and the leaving sheet keeps its brightness because the next sheet's
@@ -1365,12 +1366,37 @@ for (const type of ["pointercancel", "dragstart", "contextmenu", "blur"] as cons
 }
 
 // A finger's click comes a moment after its release. After a long press, for one, none comes.
+const finger = { bubbles: true, isPrimary: true, pointerId: 99, pointerType: "touch" }
+
+test("design review a press that outlasts Add SOL's exit keeps the sheet until a finger's click", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
+    sheet.dispatchEvent("pointerdown", finger),
+  )
+  await expect(deposit).toHaveCount(1)
+  const stayed = await deposit.evaluate(async (sheet, finger) => {
+    sheet.dispatchEvent(new PointerEvent("pointerup", finger))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const stayed = sheet.isConnected
+    sheet.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    // Less than the longest wait for a click, so it is the click that ends it.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return [stayed, sheet.isConnected]
+  }, finger)
+  expect(stayed).toEqual([true, false])
+
+  await account.click()
+  await expect(wallet).toBeVisible()
+})
+
 test("design review a press that outlasts Add SOL's exit lets the sheet go when a finger's click never comes", async ({
   page,
   isMobile,
 }) => {
   test.skip(!reviewURL, "Requires the design-review Worker")
-  const finger = { bubbles: true, isPrimary: true, pointerId: 99, pointerType: "touch" }
   const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
     sheet.dispatchEvent("pointerdown", finger),
   )

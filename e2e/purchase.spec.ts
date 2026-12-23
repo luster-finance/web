@@ -24,6 +24,74 @@ async function connect(page: Page) {
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
 
+for (const failure of ["constructor", "reject", "pending"] as const) {
+  test(`one purchase finishes when audio fails at ${failure}`, async ({ page }) => {
+    const { chain, signed, control } = await serve(page)
+    const errors: string[] = []
+    const requests: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    page.on("request", (request) => {
+      if (/recorded[^/]*\.m4a/.test(request.url())) requests.push(request.url())
+    })
+    await page.addInitScript((mode) => {
+      const Audio = window.AudioContext
+      const session = { type: "auto" }
+      const fetch = window.fetch.bind(window)
+      Object.defineProperty(window, "fetch", {
+        value(resource: RequestInfo | URL, init?: RequestInit) {
+          const url = resource instanceof Request ? resource.url : String(resource)
+          if (/recorded[^/]*\.m4a/.test(url)) {
+            const pack = document.querySelector("dialog.pack-opening[open]")
+            if (!pack) document.documentElement.dataset.testEarlyRecording = "yes"
+          }
+          return fetch(resource, init)
+        },
+      })
+      Object.defineProperty(navigator, "audioSession", { value: session })
+      window.AudioContext = class extends Audio {
+        constructor() {
+          const { dataset } = document.documentElement
+          dataset.testAudio = navigator.userActivation.isActive ? "click" : "late"
+          dataset.testSession = session.type
+          if (mode === "constructor") throw new Error("Audio device unavailable")
+          super()
+        }
+
+        override get state(): AudioContextState {
+          return "suspended"
+        }
+
+        override resume() {
+          document.documentElement.dataset.testResumed = "yes"
+          if (mode === "reject") return Promise.reject(new Error("Audio resume refused"))
+          return new Promise<void>(() => {})
+        }
+      }
+    }, failure)
+    await connect(page)
+    expect(requests).toHaveLength(0)
+    await button(page).click()
+    await expect(button(page)).toHaveText("Drawing your coin…")
+    await expect(page.locator("html")).toHaveAttribute("data-test-audio", "click")
+    await expect(page.locator("html")).toHaveAttribute("data-test-session", "ambient")
+    if (failure !== "constructor")
+      await expect(page.locator("html")).toHaveAttribute("data-test-resumed", "yes")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(signed).toHaveLength(1)
+    expect(chain.calls.sent).toBe(1)
+    expect(requests).toHaveLength(0)
+
+    await chain.settle()
+    await page.getByRole("button", { name: "Open", exact: true }).click()
+    await expect(page.locator(".result-card")).toBeVisible()
+    await expect(page.locator("html")).not.toHaveAttribute("data-test-early-recording", "yes")
+    if (failure !== "constructor") expect(requests).toHaveLength(1)
+    expect(signed).toHaveLength(1)
+    expect(chain.calls.sent).toBe(1)
+    expect(errors).toEqual([])
+  })
+}
+
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await connect(page)

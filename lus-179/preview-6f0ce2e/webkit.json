@@ -1,0 +1,558 @@
+{
+ "rows": [
+  {
+   "engine": "webkit",
+   "width": 390,
+   "lang": "ja",
+   "tab": "details",
+   "tiles": [
+    {
+     "label": "金属",
+     "value": "金",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "額面",
+     "value": "ドゥカート",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "様式",
+     "value": "ヴェネツィア共和国様式",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    },
+    {
+     "label": "時代",
+     "value": "15世紀様式",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "モチーフ",
+     "value": "星の光背に立つ人物",
+     "top": 192,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "鋳造所",
+     "value": "Serenza 造幣所（架空）",
+     "top": 192,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 360,
+   "lang": "ja",
+   "tab": "details",
+   "tiles": [
+    {
+     "label": "金属",
+     "value": "金",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "額面",
+     "value": "ドゥカート",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "様式",
+     "value": "ヴェネツィア共和国様式",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    },
+    {
+     "label": "時代",
+     "value": "15世紀様式",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "モチーフ",
+     "value": "星の光背に立つ人物",
+     "top": 192,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "鋳造所",
+     "value": "Serenza 造幣所（架空）",
+     "top": 192,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "lang": "ja",
+   "tab": "proof",
+   "tiles": [
+    {
+     "label": "保有者",
+     "value": "EUr2…svsr （新しいタブで開く） ↗",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "アセット",
+     "value": "—",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "コレクション",
+     "value": "—",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "景品一覧",
+     "value": "EUr2…svsr （新しいタブで開く） ↗",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "メタデータ",
+     "value": "—",
+     "top": 172,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 360,
+   "lang": "ja",
+   "tab": "proof",
+   "tiles": [
+    {
+     "label": "保有者",
+     "value": "EUr2…svsr （新しいタブで開く） ↗",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "アセット",
+     "value": "—",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "コレクション",
+     "value": "—",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "景品一覧",
+     "value": "EUr2…svsr （新しいタブで開く） ↗",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "メタデータ",
+     "value": "—",
+     "top": 172,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 360,
+   "lang": "en",
+   "tab": "details",
+   "tiles": [
+    {
+     "label": "Metal",
+     "value": "Gold",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Denomination",
+     "value": "Ducat",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Style",
+     "value": "Venetian Republic style",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    },
+    {
+     "label": "Period",
+     "value": "15th century style",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Motif",
+     "value": "Standing figure in a starry mandorla",
+     "top": 192,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    },
+    {
+     "label": "Mint",
+     "value": "Serenza Mint (fictional)",
+     "top": 192,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "lang": "en",
+   "tab": "details",
+   "tiles": [
+    {
+     "label": "Metal",
+     "value": "Gold",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Denomination",
+     "value": "Ducat",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Style",
+     "value": "Venetian Republic style",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Period",
+     "value": "15th century style",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Motif",
+     "value": "Standing figure in a starry mandorla",
+     "top": 172,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 2
+    },
+    {
+     "label": "Mint",
+     "value": "Serenza Mint (fictional)",
+     "top": 172,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 360,
+   "lang": "en",
+   "tab": "proof",
+   "tiles": [
+    {
+     "label": "Holder",
+     "value": "EUr2…svsr (opens in a new tab) ↗",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Asset",
+     "value": "—",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Collection",
+     "value": "—",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Prize pool",
+     "value": "EUr2…svsr (opens in a new tab) ↗",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Metadata",
+     "value": "—",
+     "top": 172,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    }
+   ]
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "lang": "en",
+   "tab": "proof",
+   "tiles": [
+    {
+     "label": "Holder",
+     "value": "EUr2…svsr (opens in a new tab) ↗",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Asset",
+     "value": "—",
+     "top": 40,
+     "boxGap": 2,
+     "textGap": 3.09991455078125,
+     "lines": 1
+    },
+    {
+     "label": "Collection",
+     "value": "—",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Prize pool",
+     "value": "EUr2…svsr (opens in a new tab) ↗",
+     "top": 106,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    },
+    {
+     "label": "Metadata",
+     "value": "—",
+     "top": 172,
+     "boxGap": 2,
+     "textGap": 3.0999755859375,
+     "lines": 1
+    }
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "engine": "webkit",
+   "width": 390,
+   "path": "/",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+   "h1": "Luster Coin Pack",
+   "mainLength": 3469
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "path": "/market",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+   "h1": "マーケット",
+   "mainLength": 4167
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "path": "/profile",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+   "h1": "マイページ",
+   "mainLength": 89
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "path": "/coins/71",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/coins/71?lang=ja",
+   "h1": "Serenza Mandorla Ducat",
+   "mainLength": 270
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "pressed": "/market",
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+   "sameOrigin": true
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "pressed": "/profile",
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+   "sameOrigin": true
+  },
+  {
+   "engine": "webkit",
+   "width": 390,
+   "pressed": "/",
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+   "sameOrigin": true
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "path": "/",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+   "h1": "Luster Coin Pack",
+   "mainLength": 3568
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "path": "/market",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+   "h1": "マーケット",
+   "mainLength": 4177
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "path": "/profile",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+   "h1": "マイページ",
+   "mainLength": 89
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "path": "/coins/71",
+   "status": 200,
+   "sameOrigin": true,
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/coins/71?lang=ja",
+   "h1": "Serenza Mandorla Ducat",
+   "mainLength": 270
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "pressed": "/market",
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=ja",
+   "sameOrigin": true
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "pressed": "/profile",
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/profile?lang=ja",
+   "sameOrigin": true
+  },
+  {
+   "engine": "webkit",
+   "width": 1440,
+   "pressed": "/",
+   "url": "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+   "sameOrigin": true
+  }
+ ],
+ "problems": [
+  [
+   390,
+   "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+   "warning",
+   "The resource https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/inventory/images/nymph.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it wasn't preloaded for nothing."
+  ],
+  [
+   1440,
+   "https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=ja",
+   "warning",
+   "The resource https://dd5b6d09-luster-web-pr-preview.yamadaasuma.workers.dev/inventory/images/nymph.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it wasn't preloaded for nothing."
+  ]
+ ]
+}

@@ -53,7 +53,9 @@ bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json"
 - next のすぐ後に登録する。secret は最後に登録した版から引き継がれる。
 - `--keep-vars` は付けない。付けると、外した `QUOTE_BUYERS` が残る。
 - `bunx wrangler versions view "$stop_id" --name luster-testnet` の Vars に `QUOTE_BUYERS` がなく、ほかの設定と secret の名前が next と同じことを確かめる。
-- 登録の後は、最後に登録した版が stop になる。`wrangler versions secret put` はその版をもとに新しい版を作るので、secret を変える前に next を登録し直す。変えた後は stop も作り直す。
+- `bunx wrangler versions deploy --name luster-testnet --version-tag "$rollout_id-stop@100%" --yes --dry-run` で、stop をタグから選べることを確かめる。配分は変わらない。
+- 登録し直す時は、毎回新しい `rollout_id` で bridge、next、stop の3つをそろえる。同じタグの版が2つあると、`--version-tag` は失敗する。
+- `wrangler versions secret put` は、最後に登録した版、ふつうは stop をもとに新しい版を作る。その版は配信せず、続けて新しい `rollout_id` で3つを登録し直す。変えた secret は、登録し直した版に引き継がれる。
 
 1. 3つの version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
 2. Bridge の 100% 配信を確認し、切替がエッジに伝播する時間を置く。`assets.json` で選んだ旧版専用・新版専用の JS や CSS を公開ホストの複数の観測地点から取得し、200、正しい Content-Type、記録した SHA-256 を確認する。新版専用 URL がどこかで取れない間は次へ進まない。
@@ -74,14 +76,17 @@ bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json"
 ### 止める
 
 1. `bunx wrangler deployments status --name luster-testnet` で、100% の版のタグを読む。タグが `<rollout_id>-next` か `<rollout_id>-bridge` なら、止める版のタグは同じ `rollout_id` の `<rollout_id>-stop`。戻す時のために、今のタグを控える。Bridge に切り戻した後に止めると、止めている間の画面は next と同じになる。
-2. 配分を切り替える。先に `--yes` を `--dry-run` に替えて実行すると、配分を変えずに、選ばれる版を確かめられる。
+2. 配分を切り替える。末尾に `--dry-run` を足すと、配分を変えずに、選ばれる版を確かめられる。
 
    ```sh
    rollout_id=<読んだタグから -next か -bridge を除いた部分>
    bunx wrangler versions deploy --name luster-testnet --version-tag "$rollout_id-stop@100%" --yes
    ```
 
-3. もう一度 `deployments status` で stop が 100% であることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。
+   - `matches multiple versions` で失敗したら、`bunx wrangler versions list --name luster-testnet` で同じタグの版のうち最後に登録した stop の ID を選び、`bunx wrangler versions deploy --name luster-testnet "$stop_id@100%" --yes` を実行する。
+   - `No deployable version found` で失敗したら、stop は登録されていない。版を作り直さず、すぐに 4 へ進んで精算の Worker を止める。新しい受け付けはそれだけで止まる。
+
+3. もう一度 `deployments status` で stop が 100% であることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
 
    ```sh
    curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \

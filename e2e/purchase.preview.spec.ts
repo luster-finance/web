@@ -1,5 +1,5 @@
 // The purchase screens of the read-only pull request preview: sample data, a simulated wallet, no chain.
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Browser, type Page } from "@playwright/test"
 
 import {
   checks,
@@ -20,6 +20,18 @@ const viewports = [
   { width: 390, height: 844 },
   { width: 360, height: 800 },
 ]
+/** A phone's scrollbar takes no width. A desktop browser's can, so a narrow desktop window is not a phone. */
+async function onEveryScreen(
+  browser: Browser,
+  check: (page: Page, viewport: (typeof viewports)[number]) => Promise<void>,
+) {
+  for (const viewport of viewports) {
+    const phone = viewport.width < 1024
+    const context = await browser.newContext({ viewport, isMobile: phone, hasTouch: phone })
+    await check(await context.newPage(), viewport)
+    await context.close()
+  }
+}
 
 async function open(page: Page, params: Record<string, string>, path = "/") {
   await page.goto(`${origin}${path}?${new URLSearchParams({ lang: "en", ...params })}`)
@@ -111,10 +123,9 @@ const measure = (page: Page, names: ScenarioName[]) =>
   }, names)
 
 for (const lang of languages)
-  test(`every state keeps one size and its whole text (${lang})`, async ({ page }) => {
-    for (const viewport of viewports) {
+  test(`every state keeps one size and its whole text (${lang})`, async ({ browser }) => {
+    await onEveryScreen(browser, async (page, viewport) => {
       const at = `${lang} ${viewport.width}px`
-      await page.setViewportSize(viewport)
       await open(page, { purchase: "ready", lang })
       const states = await measure(page, Object.keys(scenarios) as ScenarioName[])
       expect(states[0]!.size.button[3]).toBe(56)
@@ -134,15 +145,14 @@ for (const lang of languages)
         expect.soft(state.links, name).toBe(withLink.has(state.scenario) ? 1 : 0)
         expect.soft(state.text, name).not.toMatch(/\d\s*(?:s\b|sec|min|秒|分|초)/)
       }
-    }
+    })
   })
 
 for (const lang of languages)
-  test(`an amount of any length fits its place (${lang})`, async ({ page }) => {
-    for (const viewport of viewports)
+  test(`an amount of any length fits its place (${lang})`, async ({ browser }) => {
+    await onEveryScreen(browser, async (page, viewport) => {
       for (const lamports of [drawPrice, 1_234_567_890]) {
         const at = `${lamports} ${lang} ${viewport.width}px`
-        await page.setViewportSize(viewport)
         await open(page, { purchase: "ready", price: String(lamports), lang })
         const states = await measure(page, ["ready", "refunding", "refunded"])
         for (const { scenario, lines, size } of states) {
@@ -155,6 +165,7 @@ for (const lang of languages)
         })
         expect.soft(outside, `price ${at}`).toBeLessThanOrEqual(0)
       }
+    })
   })
 
 test("the price and a refund show what they are given, never a fixed amount", async ({ page }) => {
@@ -448,8 +459,8 @@ test.describe("the block check in the proof", () => {
   })
 
   for (const lang of languages)
-    test(`fits a 360 px phone, with every sentence in line (${lang})`, async ({ page }) => {
-      await page.setViewportSize({ width: 360, height: 800 })
+    test(`fits a 360 px phone, with every sentence in line (${lang})`, async ({ browser }) => {
+      const page = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true })
       for (const check of ["matched", "unchecked", "mismatched"] as const) {
         await open(page, { check, lang })
         const sheet = resultSheet(page)
@@ -469,7 +480,7 @@ test.describe("the block check in the proof", () => {
             facts: [...dialog.querySelectorAll(".facts div")].map((row) =>
               Math.round(row.getBoundingClientRect().height),
             ),
-            limits: limits.getBoundingClientRect().height / 20,
+            limits: Math.round(limits.getBoundingClientRect().height / 20),
           }
         })
         expect.soft(layout.overflow, check).toBeLessThanOrEqual(0)

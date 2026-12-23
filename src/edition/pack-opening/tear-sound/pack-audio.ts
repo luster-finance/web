@@ -53,7 +53,7 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
 
   function activate() {
     if (!allowed()) return
-    speaker.start(enabled)
+    speaker.activate(enabled)
     prepare()
   }
 

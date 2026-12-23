@@ -23,8 +23,8 @@
 | [public](../public)                                                                                | 元の URL で配信する画像とコインの公開 JSON                                                           |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果）、インデックス API クライアント              |
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
-| [src/edition/draw-audio.ts](../src/edition/draw-audio.ts)                                          | 操作も動きもない時に、パックの音のAudioContextを前もって作る                                         |
-| [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | 前もって作り、ボタンの操作で起動する、ページ共通のAudioContext                                       |
+| [src/edition/draw-audio.ts](../src/edition/draw-audio.ts)                                          | 出力先を切り替えられないブラウザーだけで、操作も動きもない時に、パックの音のAudioContextを作る       |
+| [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動し、後から音の出力先につなぐ、ページ共通のAudioContext                             |
 | [src/edition/pack-opening/tear-sound](../src/edition/pack-opening/tear-sound)                      | 開封画面から読み込む録音、剥がした距離から再生を予約する処理、素材の出所                             |
 | [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                                 |
 | [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表、排出率と期待値の計算、抽選の代金と見積もりの取得                            |

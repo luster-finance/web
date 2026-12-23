@@ -2,6 +2,10 @@ const soundKey = "luster-pack-audio"
 let context: AudioContext | undefined
 let owner: symbol | undefined
 let suspending: Promise<void> | undefined
+/** The new context that still plays to no device. */
+let silent: AudioContext | undefined
+let switchFailed = false
+const switchMs = 5000
 
 export function packSoundEnabled() {
   try {
@@ -47,22 +51,52 @@ function resume(audio: AudioContext) {
   } catch {}
 }
 
-function allowed(enabled: boolean) {
-  return enabled && !matchMedia("(prefers-reduced-motion: reduce)").matches
+type SwitchableAudio = AudioContext & { setSinkId(id: string): Promise<void> }
+/** Whether a context can start without a device and move to one later. Safari and Firefox cannot. */
+export const switchesOutput = () =>
+  typeof AudioContext === "function" && "setSinkId" in AudioContext.prototype
+
+async function reachDevice(audio: SwitchableAudio) {
+  const discard = () => {
+    if (silent !== audio) return
+    silent = context = suspending = undefined
+    switchFailed = true
+    void audio.close().catch(() => {})
+  }
+  const late = setTimeout(discard, switchMs)
+  try {
+    await audio.setSinkId("")
+    if (silent === audio) silent = undefined
+  } catch {
+    discard()
+  } finally {
+    clearTimeout(late)
+  }
 }
 
-/** Creates the context before a press needs it: Chrome holds the page for about 0.25 s to open the audio device. */
-export function preparePackAudio(enabled = packSoundEnabled()) {
+/** Opening the audio device holds the page for about 0.25 s in Chrome. A context without a device opens at once,
+ * and Chrome then reaches the device in the background. If that fails, the next one opens the device itself. */
+function create() {
   try {
-    if (context || !allowed(enabled)) return
-    try {
-      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-      if (session) session.type = "ambient"
-    } catch {}
-    const audio = (context = new AudioContext())
-    // After any earlier gesture, Chrome starts a new context by itself a moment later.
-    audio.onstatechange = () => suspendUnowned(audio)
-    if (owner) resume(audio)
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = "ambient"
+  } catch {}
+  const options = { sinkId: { type: "none" } } as AudioContextOptions
+  const switching = !switchFailed && switchesOutput()
+  const audio = (context = switching ? new AudioContext(options) : new AudioContext())
+  // A switch that ends after a suspend starts the context again.
+  audio.onstatechange = () => suspendUnowned(audio)
+  if (switching) void reachDevice((silent = audio as SwitchableAudio))
+  return audio
+}
+
+const allowed = (enabled: boolean) =>
+  enabled && !matchMedia("(prefers-reduced-motion: reduce)").matches
+
+/** Opens the device before the purchase, for browsers that would hold the page at the press. */
+export function preparePackAudio() {
+  try {
+    if (!context && allowed(packSoundEnabled())) create()
   } catch {}
 }
 
@@ -70,32 +104,27 @@ export function preparePackAudio(enabled = packSoundEnabled()) {
 export function packSpeaker() {
   const id = Symbol()
   let turn = 0
-  /** Takes the sound for this purchase. Without a context yet, the preparation starts it. */
-  function activate(enabled = packSoundEnabled()) {
-    try {
-      if (!allowed(enabled)) return
-      owner = id
-      turn++
-      if (context) resume(context)
-    } catch {}
-  }
   return {
     get context() {
-      return owner === id ? context : undefined
+      return owner === id && context !== silent ? context : undefined
     },
-    activate,
-    /** For the pack itself, which cannot wait for the preparation any longer. */
-    start(enabled: boolean) {
-      activate(enabled)
-      preparePackAudio(enabled)
+    activate(enabled = packSoundEnabled()) {
+      if (!allowed(enabled)) return
+      try {
+        const audio = context ?? create()
+        owner = id
+        turn++
+        resume(audio)
+      } catch {}
     },
     rest(fade?: Promise<unknown>) {
-      if (owner !== id) return
+      if (owner !== id || !context) return
       const at = ++turn
+      const audio = context
       const stop = () => {
         if (turn !== at || owner !== id) return
         owner = undefined
-        if (context) suspend(context)
+        suspend(audio)
       }
       if (fade) void fade.then(stop, stop)
       else stop()

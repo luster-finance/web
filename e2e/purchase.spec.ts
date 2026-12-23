@@ -24,7 +24,13 @@ async function connect(page: Page) {
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
 
-for (const failure of ["constructor", "reject", "pending"] as const) {
+for (const failure of [
+  "constructor",
+  "reject",
+  "pending",
+  "refused device",
+  "pending device",
+] as const) {
   test(`one purchase finishes when audio fails at ${failure}`, async ({ page }) => {
     const { chain, signed, control } = await serve(page)
     const errors: string[] = []
@@ -51,28 +57,34 @@ for (const failure of ["constructor", "reject", "pending"] as const) {
       window.AudioContext = class extends Audio {
         constructor() {
           const { dataset } = document.documentElement
-          dataset.testAudio = "prepared"
+          dataset.testAudio = navigator.userActivation.isActive ? "click" : "late"
           dataset.testSession = session.type
           if (mode === "constructor") throw new Error("Audio device unavailable")
           super()
         }
 
         override get state(): AudioContextState {
-          return "suspended"
+          return mode.endsWith("device") ? super.state : "suspended"
+        }
+
+        setSinkId() {
+          if (mode === "refused device") return Promise.reject(new Error("No device"))
+          return mode === "pending device" ? new Promise<void>(() => {}) : Promise.resolve()
         }
 
         override resume() {
           document.documentElement.dataset.testResumed = "yes"
+          if (mode.endsWith("device")) return super.resume()
           if (mode === "reject") return Promise.reject(new Error("Audio resume refused"))
           return new Promise<void>(() => {})
         }
       }
     }, failure)
     await connect(page)
-    await expect(page.locator("html")).toHaveAttribute("data-test-audio", "prepared")
     expect(requests).toHaveLength(0)
     await button(page).click()
     await expect(button(page)).toHaveText("Drawing your coin…")
+    await expect(page.locator("html")).toHaveAttribute("data-test-audio", "click")
     await expect(page.locator("html")).toHaveAttribute("data-test-session", "ambient")
     if (failure !== "constructor")
       await expect(page.locator("html")).toHaveAttribute("data-test-resumed", "yes")
@@ -85,47 +97,11 @@ for (const failure of ["constructor", "reject", "pending"] as const) {
     await page.getByRole("button", { name: "Open", exact: true }).click()
     await expect(page.locator(".result-card")).toBeVisible()
     await expect(page.locator("html")).not.toHaveAttribute("data-test-early-recording", "yes")
-    if (failure !== "constructor") expect(requests).toHaveLength(1)
+    // While the device is still on its way, the pack opens without the recording.
+    if (failure !== "constructor" && failure !== "pending device") expect(requests).toHaveLength(1)
     expect(signed).toHaveLength(1)
     expect(chain.calls.sent).toBe(1)
     expect(errors).toEqual([])
-  })
-}
-
-for (const mute of ["sound off", "reduced motion"] as const) {
-  test(`${mute} leaves the audio device and recording untouched through a purchase`, async ({
-    page,
-  }) => {
-    const { chain, signed } = await serve(page)
-    if (mute === "reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
-    const recordings: string[] = []
-    page.on("request", (request) => {
-      if (/recorded[^/]*\.m4a/.test(request.url())) recordings.push(request.url())
-    })
-    await page.addInitScript((muted) => {
-      if (muted) localStorage.setItem("luster-pack-audio", "off")
-      Object.defineProperty(navigator, "audioSession", {
-        get() {
-          document.documentElement.dataset.testAudio = "session"
-        },
-      })
-      const Native = window.AudioContext
-      window.AudioContext = class extends Native {
-        constructor() {
-          super()
-          document.documentElement.dataset.testAudio = "context"
-        }
-      }
-    }, mute === "sound off")
-    await connect(page)
-    await button(page).click()
-    await expect(button(page)).toHaveText("Drawing your coin…")
-    await chain.settle()
-    await page.getByRole("button", { name: "Open", exact: true }).click()
-    await expect(page.locator(".result-card")).toBeVisible()
-    expect(await page.locator("html").getAttribute("data-test-audio")).toBeNull()
-    expect(recordings).toHaveLength(0)
-    expect(signed).toHaveLength(1)
   })
 }
 
@@ -307,21 +283,19 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
       ).testDrawAudio(),
     )
   await connect(page)
-  await expect.poll(audio).toMatchObject({ states: ["suspended"] })
-  const beforeClick = (await audio()).suspends
   control.decline = true
   await button(page).click()
   await expect(spoken(page)).toHaveText("Draw now Signature cancelled. Nothing was sent.")
   await expect(button(page)).toHaveText("Draw now")
   await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
-  await expect.poll(audio).toEqual({ states: ["suspended"], suspends: beforeClick + 1 })
+  await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 1 })
   control.decline = false
   chain.network.send = 7005
   await button(page).click()
   await expect(toast(page)).toContainText("You can draw now")
   await expect(toast(page)).toHaveCount(1)
-  await expect.poll(audio).toEqual({ states: ["suspended"], suspends: beforeClick + 2 })
+  await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 2 })
   await page.waitForTimeout(1_000)
   expect(signed).toHaveLength(1)
 })

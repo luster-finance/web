@@ -9,7 +9,7 @@ import { drawPrice } from "../gacha/draw-price"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
 import { purchaseFlow } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
-import { initialPurchase, purchaseView, type PurchaseState } from "../gacha/purchase-view"
+import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { onSession, session, signIn } from "../privy.ts"
 import { h, loads } from "../ui.ts"
@@ -74,7 +74,7 @@ export default function market(signal: AbortSignal) {
   // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
   let drawWhenReady = cameToDraw()
   let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
-  let preparing = false
+  prepareDrawAudio(signal)
   const restDrawAudio = () => drawAudio.rest()
   signal.addEventListener("abort", restDrawAudio, { once: true })
   window.addEventListener("pagehide", restDrawAudio, { signal })
@@ -290,10 +290,6 @@ export default function market(signal: AbortSignal) {
     }
     state = next
     show(next)
-    if (!preparing && purchaseView(next).look === "draw") {
-      preparing = true
-      prepareDrawAudio(signal)
-    }
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
     purchased = signature

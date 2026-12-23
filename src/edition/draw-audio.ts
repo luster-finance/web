@@ -1,5 +1,5 @@
 import { whenIdle } from "../idle"
-import { preparePackAudio } from "./pack-opening/audio-context"
+import { preparePackAudio, switchesOutput } from "./pack-opening/audio-context"
 
 const quietMs = 400
 const presses = ["pointerdown", "keydown"]
@@ -16,14 +16,10 @@ const moving = () =>
         (playState === "running" && Number(effect?.getComputedTiming().endTime) < endlessMs),
     )
 
-const onScreen = (link: Element) => {
-  const { top, bottom } = link.getBoundingClientRect()
-  return bottom > 0 && top < innerHeight && link.checkVisibility()
-}
-
-/** Prepares the pack's sound once, in the first pause without input or motion. With `links`, only while one of
- * those links to the draw is on screen. */
-export function prepareDrawAudio(lifetime: AbortSignal, links?: string) {
+/** Prepares the pack's sound in the first pause without input or motion, where the press itself would stop the page.
+ * A press that comes sooner opens the sound on its own. */
+export function prepareDrawAudio(lifetime: AbortSignal) {
+  if (switchesOutput()) return
   const scope = new AbortController()
   const signal = AbortSignal.any([lifetime, scope.signal])
   if (signal.aborted) return
@@ -40,8 +36,6 @@ export function prepareDrawAudio(lifetime: AbortSignal, links?: string) {
     quiet = setTimeout(() => {
       cancelIdle = whenIdle(() => {
         if (moving()) return wait()
-        // The next scroll asks again.
-        if (links && ![...document.querySelectorAll(links)].some(onScreen)) return
         scope.abort()
         preparePackAudio()
       })

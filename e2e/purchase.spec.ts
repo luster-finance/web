@@ -13,6 +13,9 @@ const transaction = (page: Page) =>
   action(page).locator('.status a[href*="explorer.solana.com/tx/"]')
 const description = (page: Page) => action(page).locator(".status")
 
+/** Presses at once. The page also reads on its own, and may already have the answer the press would bring. */
+const press = (page: Page) => button(page).dispatchEvent("click")
+
 async function connect(page: Page) {
   await page.goto("/?lang=en&signer=injected")
   await page.locator(".account button").click()
@@ -83,20 +86,22 @@ test("nothing opens the wallet while the buyer cannot draw", async ({ page }) =>
   const { chain, signed, control } = await serve(page)
   await connect(page)
   control.intake = "stopped"
-  await button(page).click()
+  await press(page)
   await expect(button(page)).toHaveText("Not open now")
   control.intake = "open"
   await expect(button(page)).toHaveText("Draw now")
   await chain.set({ busy: true })
-  await button(page).click()
+  await press(page)
   await expect(button(page)).toHaveText("Someone is drawing")
   await chain.set({ busy: false })
   await expect(button(page)).toHaveText("Draw now")
   control.unreadable = true
+  await press(page)
+  await expect(button(page)).toHaveText("Check again")
+  // While nothing can be read, this press only reads again. Later the page finds out on its own.
   await button(page).click()
   await expect(button(page)).toHaveText("Check again")
   control.unreadable = false
-  await button(page).click()
   await expect(button(page)).toHaveText("Draw now")
   expect(signed).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)

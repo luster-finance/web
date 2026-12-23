@@ -47,4 +47,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
+購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)と `src/edition/purchase-result.ts`(結果の Proof)にある。今は PR プレビューだけが模擬データ(`scripts/pr-preview/purchase.ts`)で開き、本番の抽選は `src/edition/market.ts` の処理のまま。
+
 [`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名・受領確認は Market の抽選処理が行う。

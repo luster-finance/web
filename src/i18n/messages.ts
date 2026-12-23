@@ -440,6 +440,119 @@ const messages = {
   "Regular price": ["通常価格", "原价", "정가"],
   now: ["現在", "现价", "현재"],
   "Draw again": ["もう一度引く", "再次抽取", "다시 뽑기"],
+  "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
+  "Not open now": ["準備中", "准备中", "준비 중"],
+  "Check again": ["もう一度確認", "再次确认", "다시 확인"],
+  "Checking…": ["確認中…", "正在确认…", "확인 중…"],
+  "Checking purchase…": ["購入を確認中…", "正在确认购买…", "구매 확인 중…"],
+  "Drawing your coin…": ["コインを抽選中…", "正在抽取硬币…", "코인을 추첨하는 중…"],
+  "Refunding…": ["返金中…", "正在退款…", "환불 중…"],
+  "Unfinished draws refund the price only. Luster could stop a draw after seeing its result.": [
+    "終わらない抽選は代金だけ返金します。Lusterが結果を知った後に止める可能性があります。",
+    "抽取未完成时仅退还价款。Luster 有可能在得知结果后停止处理。",
+    "완료되지 않은 추첨은 대금만 환불됩니다. Luster가 결과를 안 뒤 중단할 수도 있습니다.",
+  ],
+  "You can draw here when it finishes.": [
+    "終わると、このボタンで引けます。",
+    "结束后即可点击此按钮抽取。",
+    "끝나면 이 버튼으로 뽑을 수 있습니다.",
+  ],
+  "You weren’t charged for the draw, but a network fee may have been charged.": [
+    "代金はかかっていませんが、手数料がかかった場合があります。",
+    "未扣除抽取费用，但可能已产生网络手续费。",
+    "대금은 결제되지 않았지만 네트워크 수수료가 들었을 수 있습니다.",
+  ],
+  "You can draw now. No payment was made earlier.": [
+    "抽選できます。先ほどの代金は支払われていません。",
+    "现在可以抽取。刚才未发生付款。",
+    "이제 뽑을 수 있습니다. 앞서 결제되지 않았습니다.",
+  ],
+  "You can draw here once it opens.": [
+    "準備ができると、ここで引けます。",
+    "开放后即可在此抽取。",
+    "준비가 끝나면 여기에서 뽑을 수 있습니다.",
+  ],
+  "We can’t tell if you can draw right now.": [
+    "今、抽選できるか確認できません。",
+    "暂时无法确认能否抽取。",
+    "지금 뽑을 수 있는지 확인할 수 없습니다.",
+  ],
+  "Can’t check now. You weren’t charged for the draw, but a network fee may have been charged.": [
+    "今は確認できません。代金はかかっていませんが、手数料がかかった場合があります。",
+    "暂时无法确认能否抽取。未扣除抽取费用，但可能已产生网络手续费。",
+    "지금은 확인할 수 없습니다. 대금은 결제되지 않았지만 네트워크 수수료가 들었을 수 있습니다.",
+  ],
+  "Waiting for purchase confirmation.": [
+    "購入の確定をお待ちください。",
+    "正在等待购买确认。",
+    "구매가 확인되기를 기다리는 중입니다.",
+  ],
+  "Purchase confirmed. Waiting for the result.": [
+    "購入が確定しました。抽選の結果をお待ちください。",
+    "购买已确认，正在等待抽取结果。",
+    "구매가 확인되었습니다. 추첨 결과를 기다려 주세요.",
+  ],
+  "We can’t confirm the result yet. Checking again won’t charge you.": [
+    "結果をまだ確認できません。再確認しても支払いは増えません。",
+    "暂时无法确认结果。再次确认不会重复扣款。",
+    "아직 결과를 확인할 수 없습니다. 다시 확인해도 추가 결제는 없습니다.",
+  ],
+  "The draw didn’t finish in time. Returning {1} SOL to you.": [
+    "時間内に抽選が終わりませんでした。{1} SOLを返金しています。",
+    "抽取未能按时完成，正在退还 {1} SOL。",
+    "제시간에 추첨이 끝나지 않아 {1} SOL을 환불하고 있습니다.",
+  ],
+  "{1} SOL was returned to your wallet. Network costs aren’t refunded.": [
+    "代金の{1} SOLをウォレットに返金しました。ネットワーク費用は戻りません。",
+    "已将价款 {1} SOL 退回你的钱包，网络费用不予退还。",
+    "대금 {1} SOL을 지갑으로 환불했습니다. 네트워크 비용은 환불되지 않습니다.",
+  ],
+  "+ Network costs (non-refundable)": [
+    "+ ネットワーク費用(返金なし)",
+    "+ 网络费用(不退还)",
+    "+ 네트워크 비용(환불 안 됨)",
+  ],
+  "≈{1} SOL": ["約{1} SOL", "约 {1} SOL", "약 {1} SOL"],
+  "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out.":
+    [
+      "期限内に抽選が終わらない場合は、代金だけを返金します。Lusterが結果を知った後に処理を止めた可能性は、この証明では否定できません。",
+      "如果抽取未能按时完成，仅退还价款。Luster 有可能在得知结果后停止处理，证明无法排除这种情况。",
+      "추첨이 제시간에 완료되지 않으면 대금만 환불됩니다. Luster가 결과를 안 뒤 처리를 중단했을 가능성은 이 증명으로 배제할 수 없습니다.",
+    ],
+  "Draw calculation verified with Luster’s proof": [
+    "Lusterの証明で抽選の計算を検証しました",
+    "已通过 Luster 的证明验证抽取计算",
+    "Luster의 증명으로 추첨 계산을 검증했습니다",
+  ],
+  "Block value matches 2 network providers": [
+    "ブロックの値は、2つの接続先の値と一致しました",
+    "区块值与 2 个网络服务的值一致",
+    "블록 값이 네트워크 제공처 2곳의 값과 일치했습니다",
+  ],
+  "Block value not checked on this device. It can only be checked for about 2 minutes after purchase.":
+    [
+      "この端末ではブロックの値を照合していません。照合できるのは購入から約2分間だけです。",
+      "此设备未核对区块值。仅可在购买后约 2 分钟内核对。",
+      "이 기기에서는 블록 값을 대조하지 않았습니다. 구매 후 약 2분 동안만 대조할 수 있습니다.",
+    ],
+  "Block value doesn’t match": [
+    "ブロックの値が一致しません",
+    "区块值不一致",
+    "블록 값이 일치하지 않습니다",
+  ],
+  "Block value doesn’t match. This result can’t be confirmed.": [
+    "ブロックの値が一致しません。この結果は確認できません。",
+    "区块值不一致，无法确认此结果。",
+    "블록 값이 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
+  ],
+  "The draw was calculated with the value that doesn’t match": [
+    "抽選の計算には、一致しなかった値が使われています",
+    "抽取计算使用了不一致的值",
+    "추첨 계산에는 일치하지 않은 값이 사용되었습니다",
+  ],
+  "Block value": ["ブロックの値", "区块值", "블록 값"],
+  "Provider value": ["接続先の値", "网络服务的值", "제공처의 값"],
+  "Purchase slot": ["購入スロット", "购买时隙", "구매 슬롯"],
   "No payment was made.": ["支払いは行われていません。", "未发生付款。", "결제되지 않았습니다."],
   "Quote again": ["見積もりを更新", "重新报价", "다시 견적"],
   "Quote only": ["見積もりのみ", "仅供报价", "견적만 보기"],
@@ -773,6 +886,15 @@ const messages = {
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
+  // Shorter than the free draw's "Confirm in your wallet…", so the button keeps one line on a 360 px phone.
+  "purchase.wallet": [
+    "Confirm in your wallet…",
+    "ウォレットで承認…",
+    "请在钱包中确认…",
+    "지갑에서 확인하세요…",
+  ],
+  // Chinese puts no space after its colon, so the space belongs to each language.
+  "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],

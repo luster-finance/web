@@ -1,5 +1,6 @@
 import { emit } from "../analytics/browser"
 import { prizeOf } from "../gacha/prizes.ts"
+import { proofLimits } from "../gacha/purchase-view"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
 // worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
 // sheet from Recent pulls, Profile and legacy `/?coin=NN` links. `/coins/NN` renders the same detail inline.
@@ -143,6 +144,9 @@ export function openCoin(
             ),
             tile("Selection", "ORAO VRF, replayable"),
           ),
+          import.meta.env.MODE === "pr-preview"
+            ? h("p", { className: "proof-limits" }, proofLimits)
+            : "",
         )
       }
     }

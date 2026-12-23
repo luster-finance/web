@@ -19,7 +19,7 @@ import {
   solBalance,
   walletBalance,
 } from "./deposit"
-import { openResultSheet, resultCard, thumb, type ResultView } from "./machine.ts"
+import { openResultSheet, pullRow, resultCard, thumb, type ResultView } from "./machine.ts"
 import type { Sheet } from "./sheet.ts"
 
 type Pull = ResultView & { indexedSlot?: number | null; at?: number }
@@ -187,31 +187,19 @@ export default function profile(signal: AbortSignal) {
             { className: "rows" },
             pulls.map((pull) => {
               const prize = prizeOf(pull.serial)
-              return h(
-                "li",
-                {},
-                thumb(pull.serial),
-                h(
-                  "span",
-                  { className: "grow" },
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "link-button",
-                      onclick(this: HTMLButtonElement) {
-                        openPull(pull, this)
-                      },
-                    },
-                    coinDisplayName(asset(pull.serial)),
-                  ),
-                  h("br"),
+              return pullRow({
+                title: coinDisplayName(asset(pull.serial)),
+                image: thumb(pull.serial),
+                summary: [
                   tierLabel(prize.tier, prize.tierName),
                   h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
-                ),
-                pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
-                pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
-              )
+                ],
+                open: (opener) => openPull(pull, opener),
+                meta: [
+                  pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
+                  pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
+                ],
+              })
             }),
           )
         : empty("No pulls from this browser yet", toMarket()),
@@ -324,6 +312,10 @@ export default function profile(signal: AbortSignal) {
       if (!signal.aborted && walletScope() === next) paintBalance(true)
     })
   })
+  if (import.meta.env.MODE === "pr-preview")
+    void import("../../scripts/pr-preview/purchase").then(({ mountPulls }) => {
+      if (!signal.aborted) mountPulls(pullsBox, signal)
+    })
   signal.addEventListener(
     "abort",
     () => {

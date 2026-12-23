@@ -28,14 +28,16 @@ for (const lift of ["avatar", "short"] as const)
       ),
     }))
     const exit = await hold
+    const sheet = (await deposit.elementHandle())!
     await deposit.getByRole("button", { name: "Close", exact: true }).tap()
     await exit.evaluate(async ({ held }) => void (await held))
     const cdp = await page.context().newCDPSession(page)
     const finish = () =>
-      exit.evaluate(async ({ held }) => {
-        for (const motion of await held) motion.finish()
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      })
+      exit.evaluate(async ({ held }, sheet) => {
+        await held
+        for (const motion of sheet.getAnimations({ subtree: true })) motion.finish()
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 100)))
+      }, sheet)
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] })
     if (lift === "avatar") await finish()
     const during = await deposit.count()

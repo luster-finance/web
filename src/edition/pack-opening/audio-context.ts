@@ -30,18 +30,39 @@ function suspend(audio: AudioContext) {
   } catch {}
 }
 
+function suspendUnowned(audio: AudioContext) {
+  try {
+    if (!owner && !suspending && audio.state === "running") suspend(audio)
+  } catch {}
+}
+
 function resume(audio: AudioContext) {
   try {
     // A pending suspend can leave state as running until the audio thread has stopped.
     if (!suspending && audio.state === "running") return
     void audio.resume().then(
-      () => {
-        try {
-          if (!owner && !suspending && audio.state === "running") suspend(audio)
-        } catch {}
-      },
+      () => suspendUnowned(audio),
       () => {},
     )
+  } catch {}
+}
+
+function allowed(enabled: boolean) {
+  return enabled && !matchMedia("(prefers-reduced-motion: reduce)").matches
+}
+
+/** Creates the context before a press needs it: Chrome holds the page for about 0.25 s to open the audio device. */
+export function preparePackAudio(enabled = packSoundEnabled()) {
+  try {
+    if (context || !allowed(enabled)) return
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      if (session) session.type = "ambient"
+    } catch {}
+    const audio = (context = new AudioContext())
+    // After any earlier gesture, Chrome starts a new context by itself a moment later.
+    audio.onstatechange = () => suspendUnowned(audio)
+    if (owner) resume(audio)
   } catch {}
 }
 
@@ -49,34 +70,32 @@ function resume(audio: AudioContext) {
 export function packSpeaker() {
   const id = Symbol()
   let turn = 0
+  /** Takes the sound for this purchase. Without a context yet, the preparation starts it. */
+  function activate(enabled = packSoundEnabled()) {
+    try {
+      if (!allowed(enabled)) return
+      owner = id
+      turn++
+      if (context) resume(context)
+    } catch {}
+  }
   return {
     get context() {
       return owner === id ? context : undefined
     },
-    activate(enabled = packSoundEnabled()) {
-      if (!enabled || matchMedia("(prefers-reduced-motion: reduce)").matches) return
-      try {
-        if (!context) {
-          try {
-            const session = (navigator as Navigator & { audioSession?: { type: string } })
-              .audioSession
-            if (session) session.type = "ambient"
-          } catch {}
-          context = new AudioContext()
-        }
-        owner = id
-        turn++
-        resume(context)
-      } catch {}
+    activate,
+    /** For the pack itself, which cannot wait for the preparation any longer. */
+    start(enabled: boolean) {
+      activate(enabled)
+      preparePackAudio(enabled)
     },
     rest(fade?: Promise<unknown>) {
-      if (owner !== id || !context) return
+      if (owner !== id) return
       const at = ++turn
-      const audio = context
       const stop = () => {
         if (turn !== at || owner !== id) return
         owner = undefined
-        suspend(audio)
+        if (context) suspend(context)
       }
       if (fade) void fade.then(stop, stop)
       else stop()

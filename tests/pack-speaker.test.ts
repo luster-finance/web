@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 
-import { packSpeaker } from "../src/edition/pack-opening/audio-context"
+import { packSpeaker, preparePackAudio } from "../src/edition/pack-opening/audio-context"
 
 class ControlledAudio {
   static created = 0
+  static last?: ControlledAudio
   state: AudioContextState = "suspended"
+  onstatechange?: () => void
   resumes = 0
   resumeWhen?: Promise<void>
   suspension?: ReturnType<typeof Promise.withResolvers<void>>
 
   constructor() {
     ControlledAudio.created++
+    ControlledAudio.last = this
   }
 
   async resume() {
@@ -49,6 +52,14 @@ afterAll(() => {
   }
 })
 
+test("a purchase gesture never creates a context", () => {
+  const speaker = packSpeaker()
+  speaker.activate(true)
+  expect(ControlledAudio.created).toBe(0)
+  expect(speaker.context).toBeUndefined()
+  speaker.rest()
+})
+
 test("sound off and reduced motion never touch the audio device or session", () => {
   const originalSession = Object.getOwnPropertyDescriptor(navigator, "audioSession")
   let sessionReads = 0
@@ -62,13 +73,50 @@ test("sound off and reduced motion never touch the audio device or session", () 
   try {
     const speaker = packSpeaker()
     const access = () => ({ contexts: ControlledAudio.created, sessionReads })
+    preparePackAudio(false)
     speaker.activate(false)
+    speaker.start(false)
     expect(access()).toEqual({ contexts: 0, sessionReads: 0 })
     reducedMotion = true
+    preparePackAudio(true)
     speaker.activate(true)
+    speaker.start(true)
     expect(access()).toEqual({ contexts: 0, sessionReads: 0 })
   } finally {
     reducedMotion = false
+    if (originalSession) Object.defineProperty(navigator, "audioSession", originalSession)
+    else Reflect.deleteProperty(navigator, "audioSession")
+  }
+})
+
+test("idle preparation sets ambient before creating one suspended context for the purchase", async () => {
+  const originalSession = Object.getOwnPropertyDescriptor(navigator, "audioSession")
+  const session = {
+    set type(value: string) {
+      expect(value).toBe("ambient")
+      expect(ControlledAudio.created).toBe(0)
+      configured = true
+    },
+  }
+  let configured = false
+  Object.defineProperty(navigator, "audioSession", { configurable: true, value: session })
+  const speaker = packSpeaker()
+  try {
+    preparePackAudio(true)
+    preparePackAudio(true)
+    const audio = ControlledAudio.last!
+    expect(configured).toBe(true)
+    expect(ControlledAudio.created).toBe(1)
+    expect(audio.resumes).toBe(0)
+    expect(audio.state).toBe("suspended")
+    expect(speaker.context).toBeUndefined()
+    speaker.activate(true)
+    expect(speaker.context as unknown).toBe(audio)
+    expect(audio.resumes).toBe(1)
+    expect(ControlledAudio.created).toBe(1)
+  } finally {
+    speaker.rest()
+    await ControlledAudio.last?.finishSuspending()
     if (originalSession) Object.defineProperty(navigator, "audioSession", originalSession)
     else Reflect.deleteProperty(navigator, "audioSession")
   }
@@ -129,6 +177,14 @@ test("stopping before a late resume finishes leaves the context suspended", asyn
   await permission.promise
   await Promise.resolve()
   context.resumeWhen = undefined
+  await context.finishSuspending()
+  expect(context.state).toBe("suspended")
+})
+
+test("a prepared context that the browser starts by itself is suspended until a purchase", async () => {
+  const context = ControlledAudio.last!
+  Object.assign(context, { state: "running" })
+  context.onstatechange?.()
   await context.finishSuspending()
   expect(context.state).toBe("suspended")
 })

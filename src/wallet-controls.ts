@@ -1,6 +1,7 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
+import { prepareDrawAudio } from "./edition/draw-audio"
 import {
   installFreeDrawIntent,
   primeLinkedDrawAudio,
@@ -45,6 +46,19 @@ const painted = () =>
     ? Promise.resolve()
     : new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
 
+/** A buyer can start the draw from a link on Market, Profile or a coin. That click must find the sound prepared. */
+function prepareLinkedDraw(signal: AbortSignal) {
+  const links = "#content a[data-free-draw]"
+  if (!document.querySelector(links)) return
+  let preparing = false
+  const stop = onSession(({ authenticated }) => {
+    if (!authenticated || preparing) return
+    preparing = true
+    prepareDrawAudio(signal, links)
+  })
+  signal.addEventListener("abort", stop, { once: true })
+}
+
 /** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
  * loaded page is already on screen. */
 export function mountWalletControls(page: PageId | null, committed = false) {
@@ -76,7 +90,9 @@ export function mountWalletControls(page: PageId | null, committed = false) {
       return (committed ? painted() : Promise.resolve())
         .then(() => noPress(lifetime.signal))
         .then(() => {
-          if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+          if (lifetime.signal.aborted) return
+          prepareLinkedDraw(lifetime.signal)
+          return m.default(lifetime.signal)
         })
     })
     .catch((error) => {

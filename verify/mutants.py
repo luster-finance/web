@@ -61,7 +61,7 @@ for number, (name, (old, new, expected)) in enumerate(MUTANTS.items()):
     result = dict(pair for suite in json.loads(run.stdout)["suites"] for pair in titles(suite))
     failed = {title for title, ok in result.items() if not ok}
     meant = {title for title in result if expected and re.search(expected, title)}
-    right = len(result) == 9 and failed >= meant and (meant or name == "nothing")
+    right = len(result) == 9 and failed >= meant and (not failed if name == "nothing" else bool(meant))
     wrong += not right
     print(f"MUTANT {project}, without {name}: {'as meant' if right else 'WRONG'}, {len(result)} tests, {len(failed)} failed, {len(meant)} of them meant to", flush=True)
     for title, ok in result.items():

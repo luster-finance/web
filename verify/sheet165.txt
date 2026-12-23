@@ -10,10 +10,10 @@ const browser = await chromium.launch()
 const page = await browser.newPage()
 if (what === "headers")
   for (const [name, part, titles] of [
-    ["sp-3", 390, ["修正前 (release c64bb54)", "今の#100", "普段シートを開く時"]],
-    ["pc-3", 640, ["修正前 (release c64bb54)", "今の#100", "普段シートを開く時"]],
-    ["sp-2", 390, ["修正前 (release c64bb54)", "今の#100"]],
-    ["pc-2", 640, ["修正前 (release c64bb54)", "今の#100"]],
+    ["sp-4", 390, ["release c64bb54", "前の#100 1a2df02", "A案", "普段シートを開く時"]],
+    ["pc-4", 640, ["release c64bb54", "前の#100 1a2df02", "A案", "普段シートを開く時"]],
+    ["sp-2", 390, ["release c64bb54", "A案"]],
+    ["pc-2", 640, ["release c64bb54", "A案"]],
   ] as const) {
     await page.setViewportSize({ width: part * titles.length + 20 * (titles.length - 1), height: 44 })
     await page.setContent(`<body style="margin:0;background:#fff;color:#201e19;font:700 18px/44px IPAGothic,sans-serif">

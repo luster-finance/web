@@ -1,4 +1,4 @@
-// usage: bun record.ts <release-origin> <fixed-origin> <out>
+// usage: bun record.ts <release-origin> <origin of #100 before this change> <origin of this head> <out>
 // Films Draw again on a result whose wallet has too little SOL, on both products in turn. The balance is answered while
 // the result leaves ("quick") or 1.2 s after it has gone ("late"). "ordinary" opens Add SOL on its own from Profile, for
 // comparison. Keeps the darkness of every painted frame.
@@ -6,8 +6,8 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 
 import { chromium, devices, webkit, type Browser } from "@playwright/test"
 
-const [release = "", fixed = "", out = "raw"] = process.argv.slice(2)
-const sides = [["before", release], ["after", fixed]] as const
+const [release = "", earlier = "", fixed = "", out = "raw"] = process.argv.slice(2)
+const sides = [["before", release], ["now", earlier], ["after", fixed]] as const
 const sizes = { sp: { width: 390, height: 844 }, pc: { width: 1440, height: 900 } }
 type Size = keyof typeof sizes
 type Answer = "quick" | "late" | "ordinary"
@@ -139,7 +139,7 @@ for (let round = 1; round <= 3; round++)
   for (const motion of ["full", "reduce"] as const)
     for (const answer of ["quick", "ordinary", "late"] as const)
       for (const rate of [1, 0.25])
-        for (const [side, origin] of answer === "ordinary" ? sides.slice(1) : round % 2 ? sides : [...sides].reverse()) {
+        for (const [side, origin] of answer === "ordinary" ? sides.slice(2) : (round % 2 ? sides : [...sides].reverse()).filter(([side]) => answer === "quick" || side !== "now")) {
           const name = `${engine}-${size}-${motion}-${answer}-${rate}-${round}-${side}`
           try {
             await limit(film(browser, engine, size, motion, answer, rate, round, side, origin), 45_000, name)

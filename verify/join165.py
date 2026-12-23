@@ -1,5 +1,5 @@
 """usage: join.py <raw> <out>: judges every clip, and puts the same moves side by side
-quick: release, #100 and an ordinary opening, lined up on the frame where Add SOL opens. late: release and #100, on the press."""
+quick: release, #100 before, this head and an ordinary opening, lined up on the frame where Add SOL opens. late: release and this head, on the press."""
 import json, os, re, subprocess, sys
 RAW, OUT = (p.rstrip("/") + "/" for p in sys.argv[1:3])
 os.makedirs(OUT, exist_ok=True)
@@ -44,6 +44,7 @@ by = {c["name"]: c for c in clips}
 for c in clips:
     if c["side"] != "after" or c["answer"] == "ordinary": continue
     base = c["name"][:-len("-after")]; row = [by.get(base + "-before"), c]
+    if c["answer"] == "quick": row.insert(1, by.get(base + "-now"))
     if c["answer"] == "quick": row.append(by.get(base.replace("-quick-", "-ordinary-") + "-after"))
     if None in row or any("opened" not in x for x in row): print("NO ROW", base); continue
     wide = c["size"] == "pc"; inputs = []; lead = .5 if c["answer"] == "quick" else .4

@@ -15,8 +15,8 @@ jobs:
       matrix:
         project: [mobile-webkit, desktop-webkit, mobile-chromium, desktop-chromium]
     env:
-      RELEASE: "e1ff0ae37514a280f19080d4f6e6869ce411d8e4"
-      FIX: "2e3befb5fd0cad24033cdd0b6f650bdb52768d94"
+      RELEASE: "63cc42ce26b34fc70f07c041ff17aca409915e36"
+      FIX: "e1767cefa031146a8a9f0f675b2866688a482e7f"
       PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
     steps:
       - uses: actions/checkout@v4

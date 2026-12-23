@@ -1,0 +1,68 @@
+name: verify LUS-178
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  held:
+    name: LUS-178 and LUS-169, a press held while a sheet leaves, ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [mobile-webkit, desktop-webkit, mobile-chromium, desktop-chromium]
+    env:
+      RELEASE: "e1ff0ae37514a280f19080d4f6e6869ce411d8e4"
+      FIX: "2e3befb5fd0cad24033cdd0b6f650bdb52768d94"
+      PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the release and the fix
+        run: |
+          git fetch -q origin "$RELEASE" "$FIX"
+          port=5181
+          for side in before after; do
+            [ $side = before ] && sha=$RELEASE || sha=$FIX
+            git worktree add -q "$RUNNER_TEMP/$side" "$sha"
+            cd "$RUNNER_TEMP/$side"
+            bun install --frozen-lockfile --ignore-scripts > /dev/null
+            sed -i 's/^export async function signOut() {$/&\n  performance.mark("signOut")/' scripts/design-review/session.ts
+            git diff | grep '^+  performance.mark("signOut")'
+            CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+            nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port $port --strictPort > "$RUNNER_TEMP/$side.log" 2>&1 &
+            for _ in {1..30}; do curl -fsS "http://127.0.0.1:$port/design-review" > /dev/null && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$port/design-review" > /dev/null
+            port=$((port + 1))
+          done
+          # Both sides are judged by the tests of the fix.
+          git -C "$RUNNER_TEMP/before" checkout -q "$FIX" -- e2e
+      - name: The tests of the fix, ten times, on the release and on the fix
+        run: |
+          port=5181
+          for side in before after; do
+            cd "$RUNNER_TEMP/$side"
+            export BASE_URL=http://127.0.0.1:$port DESIGN_REVIEW_URL=http://127.0.0.1:$port
+            echo "== $side"
+            bunx playwright test sheet-focus.spec.ts auth-header.spec.ts --project="${{ matrix.project }}" --grep "outlasts|on a notice works" --repeat-each=10 --retries=0 --max-failures=0 --timeout=15000 --reporter=list --trace=off | tee "$RUNNER_TEMP/$side-tests.txt" || [ $side = before ]
+            port=$((port + 1))
+          done
+      - name: Every way to press a notice, and a held touch, ten times
+        if: ${{ !cancelled() }}
+        run: |
+          port=5181
+          for side in before after; do
+            cd "$RUNNER_TEMP/$side"
+            export BASE_URL=http://127.0.0.1:$port DESIGN_REVIEW_URL=http://127.0.0.1:$port
+            echo "== $side"
+            [ $side = after ] && { cp "$GITHUB_WORKSPACE/verify/held169.txt" e2e/sheet-focus.spec.ts; bunx playwright test sheet-focus.spec.ts --project="${{ matrix.project }}" --repeat-each=10 --reporter=list --trace=off; }
+            cp "$GITHUB_WORKSPACE/verify/touch178.txt" e2e/sheet-focus.spec.ts
+            bunx playwright test sheet-focus.spec.ts --project="${{ matrix.project }}" --repeat-each=10 --reporter=list --trace=off
+            port=$((port + 1))
+          done

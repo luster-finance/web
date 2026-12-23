@@ -1,0 +1,46 @@
+import { test } from "@playwright/test"
+
+// LUS-178 with a finger, Chromium only: touches the avatar while Add SOL leaves, lets the sheet go, then lifts.
+const review = process.env.DESIGN_REVIEW_URL!
+
+for (const lift of ["avatar", "short"] as const)
+  test(`touch ${lift}`, async ({ page, isMobile, browserName }) => {
+    test.skip(!isMobile || browserName !== "chromium", "Only Chromium can hold a touch")
+    page.setDefaultTimeout(15_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(new URL("/?review=signed-in&lang=en", review).href)
+    const avatar = page.getByRole("button", { name: "Account", exact: true })
+    const wallet = page.getByRole("dialog", { name: "Account", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    const box = (await avatar.boundingBox())!
+    await avatar.tap()
+    await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).tap()
+    await wallet.waitFor({ state: "detached" })
+    await page.waitForTimeout(700)
+    const hold = deposit.evaluateHandle((sheet) => ({
+      held: new Promise<Animation[]>((resolve) =>
+        new MutationObserver((_, observer) => {
+          observer.disconnect()
+          const motions = sheet.getAnimations()
+          for (const motion of motions) motion.pause()
+          resolve(motions)
+        }).observe(sheet, { attributes: true, attributeFilter: ["data-closing"] }),
+      ),
+    }))
+    const exit = await hold
+    await deposit.getByRole("button", { name: "Close", exact: true }).tap()
+    await exit.evaluate(async ({ held }) => void (await held))
+    const cdp = await page.context().newCDPSession(page)
+    const finish = () =>
+      exit.evaluate(async ({ held }) => {
+        for (const motion of await held) motion.finish()
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      })
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] })
+    if (lift === "avatar") await finish()
+    const during = await deposit.count()
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    if (lift === "short") await finish()
+    await page.waitForTimeout(900)
+    console.log("TOUCH " + JSON.stringify({ lift, sheetWhileDown: during, wallet: await wallet.count(), deposit: await deposit.count() }))
+  })

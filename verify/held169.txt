@@ -1,0 +1,105 @@
+import { test, type Page } from "@playwright/test"
+
+// LUS-169: presses Retry or Close on the sign-out notice while the account view leaves, and prints where each event
+// landed and how often sign-out ran. "across" lets the view go between the press and the release; "before" and "after"
+// are the controls. It judges nothing itself.
+const review = process.env.DESIGN_REVIEW_URL!
+const leaving = "dialog.sheet[data-closing], #account-menu[data-closing]"
+
+const install = () => {
+  const log: unknown[] = []
+  Object.assign(window, { held: log })
+  const describe = (node: EventTarget | null | undefined) =>
+    node instanceof Element
+      ? node.tagName.toLowerCase() + (node.id ? "#" + node.id : "") + (node.className ? "." + node.classList[0] : "")
+      : String(node === document ? "document" : node)
+  const now = () => Math.round(performance.now() * 10) / 10
+  for (const type of ["pointerdown", "mousedown", "touchstart", "touchend", "pointerup", "pointercancel", "mouseup", "click"])
+    addEventListener(type, (event) => log.push([now(), type, describe(event.target)]), true)
+  addEventListener("DOMContentLoaded", () =>
+    new MutationObserver((records) => {
+      for (const { target, addedNodes, removedNodes } of records) {
+        for (const node of addedNodes)
+          if (node instanceof Element && node.matches(".toast-stack")) log.push([now(), "notice enters", describe(target)])
+        for (const node of removedNodes)
+          if (node instanceof Element && node.matches("dialog, #account-menu")) log.push([now(), "removed", describe(node)])
+      }
+    }).observe(document.body, { childList: true, subtree: true }),
+  )
+}
+
+async function run(page: Page, width: number, action: "Retry" | "Close", when: "across" | "before" | "after", touch: boolean) {
+  page.setDefaultTimeout(15_000)
+  await page.addInitScript(install)
+  await page.setViewportSize({ width, height: 844 })
+  await page.goto(new URL("/?lang=en&review=logout-error", review).href)
+  await page.locator(".account-trigger").click()
+  const signOut = page.getByRole("menuitem", { name: "Sign out" })
+  await signOut.waitFor()
+  await page.waitForTimeout(700)
+  // Hold the exit where it starts, so the press lands inside it at any machine speed.
+  if (when !== "after")
+    await page.evaluate((leaving) => {
+      const hold = () => {
+        const view = document.querySelector(leaving)
+        if (!view) return requestAnimationFrame(hold)
+        for (const motion of view.getAnimations({ subtree: true }))
+          if (motion instanceof CSSTransition) motion.pause()
+      }
+      requestAnimationFrame(hold)
+    }, leaving)
+  await signOut.click()
+  const button = page.locator(".operation-toast").getByRole("button", { name: action })
+  await button.waitFor()
+  const view = page.locator("dialog.sheet, .account > #account-menu")
+  if (when === "after") await view.waitFor({ state: "detached" })
+  // The notice slides in for 220 ms.
+  await page.waitForTimeout(500)
+  const box = (await button.boundingBox())!
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const parent = () => page.locator(".toast-stack").evaluateAll(([stack]) => stack?.parentElement?.id || stack?.parentElement?.tagName || null)
+  const go = () =>
+    page.evaluate((leaving) => {
+      for (const motion of document.querySelector(leaving)?.getAnimations({ subtree: true }) ?? []) motion.play()
+    }, leaving)
+  const cdp = touch ? await page.context().newCDPSession(page) : undefined
+  const down = async () =>
+    cdp
+      ? void (await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] }))
+      : (await page.mouse.move(point.x, point.y), await page.mouse.down())
+  const up = async () =>
+    cdp ? void (await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })) : await page.mouse.up()
+
+  const from = await parent()
+  await down()
+  if (when === "across") {
+    await go()
+    await view.waitFor({ state: "detached" })
+  }
+  const to = await parent()
+  await up()
+  if (when === "before") {
+    await go()
+    await view.waitFor({ state: "detached" })
+  }
+  await page.waitForTimeout(700)
+  const read = await page.evaluate(() => ({
+    log: (window as never as { held: [number, string, string][] }).held,
+    signOuts: performance.getEntriesByName("signOut").length,
+    notices: document.querySelectorAll(".operation-toast").length,
+    signedOut: !!document.querySelector(".account .sign-in"),
+  }))
+  const start = read.log.findLastIndex(([, type]) => type === "pointerdown")
+  return { from, to, ...read, log: read.log.slice(start) }
+}
+
+for (const width of [390, 1440])
+  for (const action of ["Retry", "Close"] as const)
+    for (const when of ["across", "before", "after"] as const)
+      for (const touch of [false, true])
+        test(`held ${width} ${action} ${when} ${touch ? "touch" : "mouse"}`, async ({ page, isMobile, browserName }, info) => {
+          test.skip(touch && !(isMobile && browserName === "chromium"), "Only Chromium can hold a touch")
+          test.skip(width === 1440 && isMobile, "A phone has no wide layout")
+          const result = await run(page, width, action, when, touch)
+          console.log("HELD " + JSON.stringify({ project: info.project.name, width, action, when, touch, ...result }))
+        })

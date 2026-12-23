@@ -56,8 +56,8 @@ async function watchAudio(page: Page, off = false) {
       return Reflect.apply(disconnect, this, args)
     } as typeof disconnect
     window.AudioContext = class extends Context {
-      constructor() {
-        super()
+      constructor(options?: AudioContextOptions) {
+        super(options)
         audio.contexts++
       }
 
@@ -84,6 +84,11 @@ async function watchAudio(page: Page, off = false) {
         return node
       }
     }
+    // The CI runners have no audio device to move to. The move takes about as long as in Chrome.
+    if ("setSinkId" in Context.prototype)
+      Object.assign(AudioContext.prototype, {
+        setSinkId: () => new Promise<void>((resolve) => setTimeout(resolve, 300)),
+      })
   }, off)
   const read = () =>
     page.evaluate(
@@ -230,6 +235,30 @@ test.describe("submitted pack opening", () => {
       expect(audio.errors).toEqual([])
     })
   }
+
+  test("one drag plays when it is the first touch of a pack that came without a purchase", async ({
+    page,
+  }) => {
+    const audio = await watchAudio(page)
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const scene = (await opening(page).locator(".scene").boundingBox())!
+    const x = scene.x + 8
+    const y = scene.y + scene.height * 0.1
+    const move = (fraction: number) => page.mouse.move(x + scene.width * fraction, y, { steps: 8 })
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await move(0.2)
+    await expect.poll(async () => (await audio.read()).buffers).toBeGreaterThan(0)
+    expect(audio.assets).toHaveLength(1)
+    await move(0.6)
+    await expect.poll(async () => (await audio.read()).sources.length).toBeGreaterThan(0)
+    await move(0.92)
+    await page.mouse.up()
+    await proof(page, id, "common")
+    expect((await audio.read()).contexts).toBe(1)
+    expect(audio.errors).toEqual([])
+  })
 
   test("holding and backtracking are quiet, and return seals and silences the tear", async ({
     page,

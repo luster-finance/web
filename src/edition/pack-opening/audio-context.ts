@@ -4,6 +4,8 @@ let owner: symbol | undefined
 let suspending: Promise<void> | undefined
 /** The new context that still plays to no device. */
 let silent: AudioContext | undefined
+/** Settles once the silent context has a device, or never will. */
+let reaching: Promise<void> | undefined
 let switchFailed = false
 const switchMs = 5000
 
@@ -51,26 +53,39 @@ function resume(audio: AudioContext) {
   } catch {}
 }
 
-type SwitchableAudio = AudioContext & { setSinkId(id: string): Promise<void> }
+type SwitchableAudio = AudioContext & {
+  sinkId: string | { type: string }
+  setSinkId(id: string): Promise<void>
+}
 /** Whether a context can start without a device and move to one later. Safari and Firefox cannot. */
 export const switchesOutput = () =>
   typeof AudioContext === "function" && "setSinkId" in AudioContext.prototype
 
+/** A context that plays to no device, or nothing where the browser does not make one. Moving a context that does not
+ * report itself as such to the default device can count as no change, which would leave it silent. */
+function silentContext() {
+  let audio: SwitchableAudio | undefined
+  try {
+    audio = new AudioContext({ sinkId: { type: "none" } } as AudioContextOptions) as SwitchableAudio
+    if (typeof audio.sinkId === "object" && audio.sinkId.type === "none") return audio
+  } catch {}
+  switchFailed = true
+  void audio?.close().catch(() => {})
+}
+
 async function reachDevice(audio: SwitchableAudio) {
-  const discard = () => {
-    if (silent !== audio) return
-    silent = context = suspending = undefined
+  const late = Promise.withResolvers<never>()
+  const timer = setTimeout(late.reject, switchMs)
+  const move = async () => audio.setSinkId("")
+  try {
+    await Promise.race([move(), late.promise])
+  } catch {
+    context = suspending = undefined
     switchFailed = true
     void audio.close().catch(() => {})
-  }
-  const late = setTimeout(discard, switchMs)
-  try {
-    await audio.setSinkId("")
-    if (silent === audio) silent = undefined
-  } catch {
-    discard()
   } finally {
-    clearTimeout(late)
+    clearTimeout(timer)
+    silent = reaching = undefined
   }
 }
 
@@ -81,12 +96,14 @@ function create() {
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
     if (session) session.type = "ambient"
   } catch {}
-  const options = { sinkId: { type: "none" } } as AudioContextOptions
-  const switching = !switchFailed && switchesOutput()
-  const audio = (context = switching ? new AudioContext(options) : new AudioContext())
+  const switching = !switchFailed && switchesOutput() ? silentContext() : undefined
+  const audio = (context = switching ?? new AudioContext())
   // A switch that ends after a suspend starts the context again.
   audio.onstatechange = () => suspendUnowned(audio)
-  if (switching) void reachDevice((silent = audio as SwitchableAudio))
+  if (switching) {
+    silent = switching
+    reaching = reachDevice(switching)
+  }
   return audio
 }
 
@@ -107,6 +124,10 @@ export function packSpeaker() {
   return {
     get context() {
       return owner === id && context !== silent ? context : undefined
+    },
+    /** While this speaker's context has no device yet: settles once `context` may be read again. */
+    get reaching() {
+      return owner === id ? reaching : undefined
     },
     activate(enabled = packSoundEnabled()) {
       if (!allowed(enabled)) return

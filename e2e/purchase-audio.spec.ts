@@ -2,8 +2,13 @@ import { expect, test } from "@playwright/test"
 
 import { serve } from "./draw-chain"
 
-test.use({ channel: "chrome" })
-test.skip(({ browserName }) => browserName !== "chromium")
+// Playwright's Chromium cannot decode the recording.
+test.use({
+  channel: [
+    async ({ browserName }, use) => use(browserName === "chromium" ? "chrome" : undefined),
+    { scope: "worker" },
+  ],
+})
 
 for (const browser of [
   "switches the output",
@@ -12,7 +17,9 @@ for (const browser of [
 ] as const)
   test(`the first drag plays without another gesture when the browser ${browser}`, async ({
     page,
+    browserName,
   }) => {
+    test.skip(browser === "switches the output" && browserName !== "chromium")
     const { chain, signed } = await serve(page)
     // The row of recent pulls never stops moving, and the sound is prepared all the same.
     const pull = { kind: "settle", ok: true, serials: [62], signature: "pull-62", blockTime: 1 }
@@ -22,7 +29,8 @@ for (const browser of [
     await page.addInitScript((mode) => {
       if (mode !== "switches the output")
         Reflect.deleteProperty(AudioContext.prototype, "setSinkId")
-      if (mode === "cannot, and is pressed first") window.requestIdleCallback = () => 0
+      if (mode === "cannot, and is pressed first")
+        Object.assign(window, { requestIdleCallback: () => 0, cancelIdleCallback: () => {} })
       const duringPurchaseClick = () => {
         const event = Reflect.get(window, "event") as Event | undefined
         return (
@@ -41,8 +49,17 @@ for (const browser of [
         constructor(options?: AudioContextOptions) {
           super(options)
           audioState = () => this.state
-          output = () => Reflect.get(this, "sinkId")
-          contexts.push({ click: duringPurchaseClick(), device: output() === "" })
+          let moved = Reflect.get(this, "sinkId") ? undefined : ""
+          output = () => moved
+          contexts.push({ click: duringPurchaseClick(), device: moved === "" })
+          // The CI runners have no audio device to move to.
+          if (mode === "switches the output")
+            Object.assign(this, {
+              setSinkId: async (id: string) => {
+                await new Promise((resolve) => setTimeout(resolve, 300))
+                moved = id
+              },
+            })
         }
 
         override resume() {

@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, jest, test } from "bun:test"
+import { afterEach, beforeEach, expect, jest, spyOn, test } from "bun:test"
+
+import { packAudio } from "../src/edition/pack-opening/tear-sound/pack-audio"
 
 type Speakers = typeof import("../src/edition/pack-opening/audio-context")
 
@@ -6,6 +8,8 @@ type Speakers = typeof import("../src/edition/pack-opening/audio-context")
 class SwitchingAudio {
   static made: SwitchingAudio[] = []
   static beforeSwitch?: () => void
+  /** What the browser makes of a request for no device. */
+  static silence: "none" | "ignored" | "refused" = "none"
   state: AudioContextState = "suspended"
   onstatechange?: () => void
   output: "none" | "device"
@@ -13,8 +17,13 @@ class SwitchingAudio {
   switched = Promise.withResolvers<void>()
 
   constructor(options?: { sinkId?: { type: string } }) {
+    if (options && SwitchingAudio.silence === "refused") throw new TypeError("Unknown sink")
     this.output = options?.sinkId?.type === "none" ? "none" : "device"
     SwitchingAudio.made.push(this)
+  }
+  get sinkId() {
+    if (this.output === "device" || SwitchingAudio.silence === "ignored") return ""
+    return { type: "none" }
   }
   async resume() {
     this.resumes++
@@ -37,8 +46,9 @@ class SwitchingAudio {
 }
 
 const { made } = SwitchingAudio
-const names = ["AudioContext", "matchMedia"] as const
+const names = ["AudioContext", "matchMedia", "requestAnimationFrame"] as const
 const originals = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+let reduced = false
 let visits = 0
 /** The module keeps one context for the page, so each test opens a page of its own. */
 const visit = () =>
@@ -50,10 +60,13 @@ const settle = async () => {
 beforeEach(() => {
   made.length = 0
   SwitchingAudio.beforeSwitch = undefined
+  SwitchingAudio.silence = "none"
+  reduced = false
   jest.useFakeTimers()
   Object.assign(globalThis, {
     AudioContext: SwitchingAudio,
-    matchMedia: () => ({ matches: false }),
+    matchMedia: () => ({ matches: reduced }),
+    requestAnimationFrame: (frame: () => void) => queueMicrotask(frame),
   })
 })
 afterEach(() => {
@@ -94,6 +107,7 @@ for (const failure of ["is refused", "throws", "never ends"] as const)
     await settle()
     expect(made[0].state).toBe("closed")
     expect(speaker.context).toBeUndefined()
+    expect(speaker.reaching).toBeUndefined()
     speaker.activate(true)
     await settle()
     expect(made).toHaveLength(2)
@@ -176,3 +190,125 @@ test("a context that a speaker has handed out is never replaced", async () => {
   expect(made[0].state).toBe("running")
   expect(made).toHaveLength(1)
 })
+
+for (const silence of ["ignored", "refused"] as const)
+  test(`where a context without a device is ${silence}, the press opens the device itself`, async () => {
+    SwitchingAudio.silence = silence
+    const { packSpeaker } = await visit()
+    const speaker = packSpeaker()
+    speaker.activate(true)
+    await settle()
+    const audio = made.at(-1)!
+    expect(speaker.context as unknown).toBe(audio)
+    expect(audio).toMatchObject({ output: "device", state: "running" })
+    expect(made.filter((other) => other !== audio && other.state !== "closed")).toHaveLength(0)
+    const { length } = made
+    speaker.activate(true)
+    expect(made).toHaveLength(length)
+  })
+
+test("the preparation opens nothing while the sound is off or motion is reduced", async () => {
+  const { preparePackAudio } = await visit()
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+  let saved = "off"
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: () => saved },
+  })
+  try {
+    preparePackAudio()
+    expect(made).toHaveLength(0)
+    saved = "on"
+    reduced = true
+    preparePackAudio()
+    expect(made).toHaveLength(0)
+    reduced = false
+    preparePackAudio()
+    expect(made).toHaveLength(1)
+  } finally {
+    if (storage) Object.defineProperty(globalThis, "localStorage", storage)
+    else Reflect.deleteProperty(globalThis, "localStorage")
+  }
+})
+
+/** A pack touched for the first time while its context still plays to no device. */
+async function grabbedPack() {
+  const { packSpeaker } = await visit()
+  const request = spyOn(globalThis, "fetch").mockReturnValue(new Promise<Response>(() => {}))
+  const speaker = packSpeaker()
+  const audio = packAudio(speaker, () => reduced)
+  audio.activate()
+  return {
+    packSpeaker,
+    audio,
+    request,
+    loads: async () => {
+      await settle()
+      jest.advanceTimersByTime(1)
+      await settle()
+      return request.mock.calls.length
+    },
+  }
+}
+
+test("a pack held since before the switch loads its recording once the switch ends", async () => {
+  const { audio, request, loads } = await grabbedPack()
+  try {
+    audio.prepare()
+    expect(await loads()).toBe(0)
+    made[0].switched.resolve()
+    expect(await loads()).toBe(1)
+    audio.activate()
+    expect(await loads()).toBe(1)
+  } finally {
+    request.mockRestore()
+  }
+})
+
+for (const [change, apply] of Object.entries({
+  "the sound is turned off": ({ audio }) => audio.toggle(true),
+  "motion is reduced": () => (reduced = true),
+  "a newer pack takes the sound": ({ packSpeaker }) => packSpeaker().activate(true),
+  "the pack closes": ({ audio }) => audio.silence(),
+} satisfies Record<string, (pack: Awaited<ReturnType<typeof grabbedPack>>) => unknown>))
+  test(`a switch that ends after ${change} loads nothing`, async () => {
+    const pack = await grabbedPack()
+    try {
+      apply(pack)
+      made[0].switched.resolve()
+      expect(await pack.loads()).toBe(0)
+    } finally {
+      pack.request.mockRestore()
+    }
+  })
+
+test("turning the sound off and on during the switch loads the recording once", async () => {
+  const { audio, request, loads } = await grabbedPack()
+  try {
+    audio.toggle(true)
+    audio.toggle(true)
+    made[0].switched.resolve()
+    expect(await loads()).toBe(1)
+  } finally {
+    request.mockRestore()
+  }
+})
+
+for (const failure of ["is refused", "throws", "never ends"] as const)
+  test(`after a switch that ${failure}, the next touch loads the recording`, async () => {
+    if (failure === "throws")
+      SwitchingAudio.beforeSwitch = () => {
+        throw new Error("No device")
+      }
+    const { audio, request, loads } = await grabbedPack()
+    try {
+      if (failure === "is refused") made[0].switched.reject(new Error("No device"))
+      if (failure === "never ends") jest.advanceTimersByTime(5_000)
+      expect(await loads()).toBe(0)
+      audio.activate()
+      expect(made).toHaveLength(2)
+      expect(await loads()).toBe(1)
+    } finally {
+      request.mockRestore()
+    }
+  })

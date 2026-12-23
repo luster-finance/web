@@ -57,7 +57,7 @@ jobs:
             tests: |
               bun run test:e2e
               bunx playwright test purchase.spec.ts purchase-audio.spec.ts --project=desktop-chromium
-              bunx playwright test page-module.spec.ts --project=mobile-webkit
+              bunx playwright test page-module.spec.ts purchase-audio.spec.ts --project=mobile-webkit
               bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings"
               bunx playwright test sort-filter.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"

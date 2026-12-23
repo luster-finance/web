@@ -55,12 +55,12 @@ for (const failure of [
       })
       Object.defineProperty(navigator, "audioSession", { value: session })
       window.AudioContext = class extends Audio {
-        constructor() {
+        constructor(options?: AudioContextOptions) {
           const { dataset } = document.documentElement
           dataset.testAudio = navigator.userActivation.isActive ? "click" : "late"
           dataset.testSession = session.type
           if (mode === "constructor") throw new Error("Audio device unavailable")
-          super()
+          super(options)
         }
 
         override get state(): AudioContextState {
@@ -86,7 +86,8 @@ for (const failure of [
     await expect(button(page)).toHaveText("Drawing your coin…")
     await expect(page.locator("html")).toHaveAttribute("data-test-audio", "click")
     await expect(page.locator("html")).toHaveAttribute("data-test-session", "ambient")
-    if (failure !== "constructor")
+    // Chrome may start a context that the click creates before anyone resumes it.
+    if (failure === "reject" || failure === "pending")
       await expect(page.locator("html")).toHaveAttribute("data-test-resumed", "yes")
     expect(control.quoted).toEqual([BigInt(price)])
     expect(signed).toHaveLength(1)

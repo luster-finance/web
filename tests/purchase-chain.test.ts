@@ -6,7 +6,13 @@ import { Connection, Keypair, Transaction } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
-import { gachaProgram, machineTicket, poolAddress } from "../src/contracts/idl/sdk/gacha.mts"
+import {
+  gachaProgram,
+  machineTicket,
+  poolAddress,
+  type EcvrfSlotHashCheck,
+  type EcvrfSlotHashRead,
+} from "../src/contracts/idl/sdk/gacha.mts"
 import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { checkBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
@@ -529,37 +535,72 @@ describe("the network cost", () => {
 })
 
 describe("the block value", () => {
-  const ask = (answers: (readonly [string | null, string | null])[], active = () => true) => {
+  const hash = (byte: number) => Buffer.alloc(32, byte).toString("hex")
+  const saved = bs58.encode(Buffer.from(hash(1), "hex"))
+  const source = (name: string, slotHash: string | null): EcvrfSlotHashRead =>
+    slotHash === null
+      ? { name, contextSlot: 9, status: "missing" }
+      : { name, contextSlot: 9, status: "found", slotHash }
+  const both = (slotHash: string | null) => [source("a", slotHash), source("b", slotHash)]
+  const says = (
+    status: Exclude<EcvrfSlotHashCheck["status"], "found">,
+    sources = both(hash(2)),
+  ) => ({
+    status,
+    sources,
+  })
+  const found: EcvrfSlotHashCheck = { status: "found", slotHash: hash(1), sources: both(hash(1)) }
+  const ask = async (checks: EcvrfSlotHashCheck[], active = () => true) => {
     let reads = 0
-    const done = checkBlockValue(
-      { saved: "a", slot: 1 },
+    const check = await checkBlockValue(
+      { saved, slot: 1 },
       {
-        read: async () => answers[Math.min(reads++, answers.length - 1)]!,
+        read: async () => checks[Math.min(reads++, checks.length - 1)]!,
         sleep: async () => {},
         active,
       },
     )
-    return done.then((check) => ({ check, reads }))
+    return { check, reads }
   }
-  test("is asked again until both providers agree", async () => {
-    expect(
-      await ask([
-        ["a", null],
-        ["a", "b"],
-        ["a", "a"],
-      ]),
-    ).toEqual({
-      check: { kind: "matched" },
-      reads: 3,
+
+  test("matches only when the SDK found it at both providers, after as many reads as it takes", async () => {
+    for (const status of ["pending", "unreadable", "conflict"] as const)
+      expect(await ask([says(status), says(status), found])).toEqual({
+        check: { kind: "matched" },
+        reads: 3,
+      })
+  })
+
+  test("contradicts the draw only when both providers do", async () => {
+    expect(await ask([says("mismatch")])).toEqual({
+      check: { kind: "mismatched", value: bs58.encode(Buffer.from(hash(2), "hex")) },
+      reads: 1,
     })
-    expect(await ask([["b", "b"]])).toEqual({ check: { kind: "mismatched", value: "b" }, reads: 1 })
+    expect((await ask([says("mismatch", both(null))])).check).toEqual({
+      kind: "mismatched",
+      value: null,
+    })
   })
-  test("ends unchecked after a limited number of reads, never as a mismatch", async () => {
-    const { check, reads } = await ask([["b", null]])
-    expect(check).toEqual({ kind: "unchecked" })
-    expect(reads).toBeLessThan(10)
+
+  test("stays unchecked when time or reads run out, never a mismatch", async () => {
+    expect(await ask([says("expired")])).toEqual({ check: { kind: "unchecked" }, reads: 1 })
+    for (const status of ["pending", "unreadable", "conflict"] as const) {
+      const { check, reads } = await ask([says(status)])
+      expect(check).toEqual({ kind: "unchecked" })
+      expect(reads).toBeGreaterThan(1)
+      expect(reads).toBeLessThan(10)
+    }
   })
+
   test("gives no answer to a page the buyer left", async () => {
-    expect((await ask([["a", "a"]], () => false)).check).toBeNull()
+    expect((await ask([found], () => false)).check).toBeNull()
+  })
+
+  test("is saved with the coin, in the form the page shows", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered[0]!.blockValue).toBe(bs58.encode(Buffer.alloc(32, 6)))
   })
 })

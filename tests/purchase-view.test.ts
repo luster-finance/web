@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
 import { isScenario, drawPrice, scenarios } from "../scripts/pr-preview/purchase-scenarios"
-import { blockCheck } from "../src/gacha/block-check"
 import {
   aboutSol,
   initialPurchase,
@@ -99,18 +98,4 @@ test("amounts are exact for a price and rounded to two digits for the network co
   expect(aboutSol(2_950_650)).toBe("≈0.003 SOL")
   expect(aboutSol(12_345_678)).toBe("≈0.012 SOL")
   expect(message(aboutSol(2_950_650), "ja")).toBe("約0.003 SOL")
-})
-
-test("only two equal answers confirm or contradict the saved block value", () => {
-  expect(blockCheck("a", ["a", "a"])).toEqual({ kind: "matched" })
-  expect(blockCheck("a", ["b", "b"])).toEqual({ kind: "mismatched", value: "b" })
-  for (const answers of [
-    [null, null],
-    ["a", null],
-    [null, "b"],
-    ["b", null],
-    ["a", "b"],
-    ["b", "c"],
-  ] as const)
-    expect(blockCheck("a", answers)).toEqual({ kind: "unchecked" })
 })

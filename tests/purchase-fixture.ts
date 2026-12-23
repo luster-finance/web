@@ -17,6 +17,7 @@ import {
   assetAddress,
   digest,
   ecvrfConfigAddress,
+  ecvrfInput,
   ecvrfRecordAddress,
   ecvrfWinner,
   encodeEcvrfQuote,
@@ -162,7 +163,7 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
       le64(0),
     )
     const quoteDigest = digest(quote)
-    const seed = digest("luster/gacha/ecvrf/input/1", binding, quoteDigest, le64(slot))
+    const seed = digest("luster/gacha/ecvrf/admission/2", binding, quoteDigest, le64(slot))
     purchase = {
       address,
       quote: Buffer.from(quote),
@@ -365,7 +366,8 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
     },
     async settle({ after = 5 } = {}) {
       const { ticket, record, address } = purchase!
-      const input = Uint8Array.from(ticket.seed)
+      const slotHash = Buffer.alloc(32, 6)
+      const input = ecvrfInput(Buffer.from(ticket.seed).toString("hex"), slotHash.toString("hex"))
       const { proof } = proveVRF(vrfSeed, input)
       const output = Buffer.from(vrfProofToHash(proof))
       const { position } = ecvrfWinner(
@@ -401,7 +403,7 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
         output: bytes(output),
         commitment: bytes(
           digest(
-            "luster/gacha/ecvrf/commit/1",
+            "luster/gacha/ecvrf/commit/2",
             key(gachaProgram),
             deployment,
             key(poolAddress),
@@ -418,6 +420,7 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
         ),
         prize: asset,
         slot: new BN(slot),
+        slotHash: bytes(slotHash),
       }
       settled += 1
       await store()

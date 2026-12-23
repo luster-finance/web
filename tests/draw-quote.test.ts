@@ -19,6 +19,7 @@ import { drawPrice } from "../src/gacha/draw-price.ts"
 import { type DrawQuoteReply, readIntake, requestDrawQuote } from "../src/gacha/draw-quote.ts"
 import type { GachaEnv } from "../worker/env"
 import { handleApi } from "../worker/index.ts"
+import { isKey } from "../worker/quote-signer.ts"
 import type { ReserveInput, SettlerApi } from "../worker/settler-api.ts"
 import { drawAccounts } from "./draw-chain.ts"
 
@@ -496,6 +497,15 @@ describe("draw status", () => {
     expect(await status()).toEqual({ status: 200, body: { state: "unavailable" } })
     expect(await refusal(readIntake())).toContain("unavailable")
   })
+})
+
+test("the deployed setting lets exactly one buyer in, not everyone", async () => {
+  const file = Bun.file(new URL("../wrangler.jsonc", import.meta.url))
+  const { vars } = Bun.JSONC.parse(await file.text()) as { vars: { QUOTE_BUYERS: string } }
+  expect(isKey(vars.QUOTE_BUYERS)).toBe(true)
+  env = configured({ QUOTE_BUYERS: vars.QUOTE_BUYERS })
+  expect((await post({ buyer: vars.QUOTE_BUYERS, requestId })).body.state).toBe("signed")
+  expect((await post({ buyer, requestId })).body.state).toBe("unavailable")
 })
 
 test("the draw SDK is the unmodified copy of the recorded commit", async () => {

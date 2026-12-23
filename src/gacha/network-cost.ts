@@ -2,7 +2,7 @@
  * Sizes in bytes of the accounts a purchase opens and the buyer pays rent for: the ticket and its proof record.
  * tests/purchase-chain.test.ts compares them with the program's IDL.
  */
-export const purchaseAccounts = { ticket: 381, record: 473 }
+export const purchaseAccounts = { ticket: 381, record: 505 }
 /** The network adds this to the size of every account it charges rent for. */
 const ACCOUNT_OVERHEAD = 128
 /** The buyer's signature, and the quote signature the network verifies in the same transaction. */

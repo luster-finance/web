@@ -78,7 +78,7 @@ export function purchaseResultCard(result: PurchaseResult, check: BlockCheck, ag
     checks.replaceChildren(...lines(next))
     if (next.kind !== "mismatched" || contradicted) return
     contradicted = true
-    slot.before(row("Provider value", short(next.value)))
+    slot.before(row("Provider value", next.value === null ? "—" : short(next.value)))
     proof.before(
       h(
         "div",

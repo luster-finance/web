@@ -4,7 +4,7 @@ import { openResultSheet } from "../../src/edition/machine"
 import { purchaseResultCard } from "../../src/edition/purchase-result"
 import type { PurchaseSource, PurchaseSourceOptions } from "../../src/edition/purchase-source"
 import { openSheet, type Sheet } from "../../src/edition/sheet"
-import { blockCheck, type BlockCheck } from "../../src/gacha/block-check"
+import type { BlockCheck } from "../../src/gacha/block-check"
 import type { PurchaseServices } from "../../src/gacha/purchase"
 import type { SavedPurchase } from "../../src/gacha/purchase-record"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
@@ -23,32 +23,21 @@ const never = new Promise<never>(() => {})
 const unavailable = () => Promise.reject(new Error("Sample read failure"))
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-const saved = "8xKqW2nVdR5tYbJ7mPcLs9fHgA4eUzQxN6oTi1Bk3fPz"
 const sample: SavedPurchase = {
   serial: 1,
   poolBefore: 88,
   buyer: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
   ticket: "9pQmZ4vYcN8sKdE2wXbT6hRfL3gJuA7yPnMoV5iC4RtZ",
-  blockValue: saved,
+  blockValue: "8xKqW2nVdR5tYbJ7mPcLs9fHgA4eUzQxN6oTi1Bk3fPz",
   slot: 531_963_436,
   at: Date.now(),
   signature: "3".repeat(88),
 }
 
-/** What two providers answer in each sample, compared by the same rule as a real purchase. */
-function sampleCheck(check: Check): BlockCheck {
-  const other = "Hb2vQ7mXeT9sNcRd4yKpLf6gWjA3uZ8oViB5n1tYxW9Lk"
-  switch (check) {
-    case "checking":
-      return { kind: "checking" }
-    case "matched":
-      return blockCheck(saved, [saved, saved])
-    case "unchecked":
-      return blockCheck(saved, [saved, null])
-    case "mismatched":
-      return blockCheck(saved, [other, other])
-  }
-}
+const sampleCheck = (check: Check): BlockCheck =>
+  check === "mismatched"
+    ? { kind: check, value: "Hb2vQ7mXeT9sNcRd4yKpLf6gWjA3uZ8oViB5n1tYxW9Lk" }
+    : { kind: check }
 
 /** The design review names its samples with one word. These are the ones that show a purchase. */
 const reviews: Record<string, { check?: Check; delivers?: number; press?: true }> = {

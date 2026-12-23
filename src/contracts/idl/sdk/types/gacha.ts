@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/gacha.json`.
  */
 export type Gacha = {
-  "address": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+  "address": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6",
   "metadata": {
     "name": "gacha",
     "version": "0.1.0",
@@ -285,7 +285,7 @@ export type Gacha = {
         },
         {
           "name": "program",
-          "address": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf"
+          "address": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6"
         },
         {
           "name": "programData"
@@ -413,7 +413,7 @@ export type Gacha = {
         },
         {
           "name": "program",
-          "address": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf"
+          "address": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6"
         },
         {
           "name": "programData"
@@ -1591,6 +1591,11 @@ export type Gacha = {
       "code": 7019,
       "name": "noBuyback",
       "msg": "Buyback offer unavailable"
+    },
+    {
+      "code": 7020,
+      "name": "entropyUnavailable",
+      "msg": "The admission slot hash is unavailable"
     }
   ],
   "types": [
@@ -2042,6 +2047,15 @@ export type Gacha = {
                 32
               ]
             }
+          },
+          {
+            "name": "slotHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
           }
         ]
       }
@@ -2168,6 +2182,15 @@ export type Gacha = {
           {
             "name": "slot",
             "type": "u64"
+          },
+          {
+            "name": "slotHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
           }
         ]
       }

@@ -2,6 +2,6 @@
   "devnet": {
     "rpc": "https://api.devnet.solana.com",
     "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-    "programId": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf"
+    "programId": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6"
   }
 }

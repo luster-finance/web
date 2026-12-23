@@ -1,7 +1,7 @@
 import { errorDetails } from "../src/errors"
 import { tokens } from "../src/pay/tokens.ts"
 import { ConfigError, UpstreamError } from "./coingecko.ts"
-import type { PayEnv } from "./env"
+import type { GachaEnv, PayEnv } from "./env"
 import { BadRequest, quote, signerFrom, ticketPriceJpy } from "./quote.ts"
 
 export const json = (body: unknown, status = 200) =>
@@ -55,19 +55,31 @@ export function config(env: PayEnv) {
 
 export const missingEndpoint = () => json({ error: "Not found" }, 404)
 
-export async function handleApi(request: Request, env: PayEnv) {
+const quoteStatus = { signed: 200, limited: 429, stopped: 503, unavailable: 503 }
+
+async function jsonBody(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    throw new BadRequest("Send the request as JSON.")
+  }
+}
+
+export async function handleApi(request: Request, env: PayEnv & GachaEnv) {
   const { pathname } = new URL(request.url)
   try {
-    if (pathname === "/api/pay/config" && request.method === "GET") return json(config(env))
-    if (pathname === "/api/pay/quote" && request.method === "POST") {
-      let body
-      try {
-        body = await request.json()
-      } catch {
-        throw new BadRequest("Send the request as JSON.")
-      }
-      return json(await quote(env, body))
+    // The draw SDK loads on demand, so the other routes start without it.
+    if (pathname === "/api/gacha/status" && request.method === "GET")
+      return json(await (await import("./gacha.ts")).drawIntake(env))
+    if (pathname === "/api/gacha/quote" && request.method === "POST") {
+      const body = await jsonBody(request)
+      const clientIp = request.headers.get("cf-connecting-ip") ?? "unknown"
+      const reply = await (await import("./gacha.ts")).drawQuote(env, body, clientIp)
+      return json(reply, quoteStatus[reply.state])
     }
+    if (pathname === "/api/pay/config" && request.method === "GET") return json(config(env))
+    if (pathname === "/api/pay/quote" && request.method === "POST")
+      return json(await quote(env, await jsonBody(request)))
     return missingEndpoint()
   } catch (error) {
     return failure(error)

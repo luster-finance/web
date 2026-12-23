@@ -48,6 +48,34 @@ anchor idl type src/contracts/idl/coin_draw.json -o src/contracts/idl/coin_draw.
 anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inventory_draw.d.ts
 ```
 
+### 抽選の見積もり
+
+`GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
+
+代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
+
+| 設定                                                             | 種類            | 内容                                                                                                                      |
+| ---------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `SETTLER`                                                        | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)         |
+| `QUOTE_BUYERS`                                                   | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない |
+| `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                              |
+| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                          |
+| `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                       |
+
+`SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数にする。
+
+IP アドレス、買い手、全体の順に数え、先に断った分は後の数に入れない。IPv6 は /64 を1つと数える。数は Cloudflare の拠点ごとに分かれ、遅れて反映されるので、`QUOTE_TOTAL_LIMITER` も拠点ごとのおおよその上限になる（[Cloudflare の説明](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy)）。厳密な全体の上限にはならないので、それは精算Workerの側で設ける。
+
+### 抽選の SDK
+
+`src/contracts/idl/sdk` は contracts の `client/` の写し。プログラム ID は写した IDL の `address` だけにある。版を替える時は、手元の contracts の clone とコミットを渡して実行する。
+
+```sh
+bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
+```
+
+変わるのは `src/contracts/idl/sdk` だけで、写し元のコミットと各ファイルの blob は `source.json` に残る。写しを手で直すと単体テストが失敗する。
+
 ## 検証
 
 `bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium と WebKit のテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`v3-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。

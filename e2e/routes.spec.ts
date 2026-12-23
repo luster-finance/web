@@ -71,6 +71,13 @@ test("public metadata, images and uncached payment responses share one origin", 
   const bad = await request.post("/api/pay/quote", { data: "{" })
   expect(bad.status()).toBe(400)
   expect(await bad.json()).toMatchObject({ code: "bad_request" })
+  const drawStatus = await request.get("/api/gacha/status")
+  expect(await drawStatus.json()).toEqual({ state: "unavailable" })
+  const drawQuote = await request.post("/api/gacha/quote", {
+    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(32) },
+  })
+  expect(drawQuote.status()).toBe(503)
+  expect(await drawQuote.json()).toEqual({ state: "unavailable" })
   const postedPage = await request.post("/missing")
   expect(postedPage.status()).toBe(405)
   expect(await postedPage.text()).toBe("")

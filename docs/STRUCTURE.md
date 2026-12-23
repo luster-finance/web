@@ -16,15 +16,17 @@
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                     |
 | [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                                   |
 | [src/contracts](../src/contracts)                                                                  | Solana プログラムのアドレス、IDL、型付きの instruction・receipt クライアント                         |
+| [src/contracts/idl/sdk](../src/contracts/idl/sdk)                                                  | contracts の抽選 SDK の写し。手で直さず[入れ替える](TECHNOLOGY.md#抽選の-sdk)                        |
 | [src/pay](../src/pay)                                                                              | 共有の見積りバイト形式、流動性判定、トークン一覧                                                     |
 | [worker](../worker)                                                                                | API の応答、CoinGecko 呼び出し、見積りの署名                                                         |
+| [worker/gacha.ts](../worker/gacha.ts)                                                              | 抽選の受付状態と、固定額の見積もりの署名（`/api/gacha/*`）                                           |
 | [src/inventory](../src/inventory)・[scripts](../scripts)                                           | コインの定義、公開 JSON の生成、ソース検査                                                           |
 | [public](../public)                                                                                | 元の URL で配信する画像とコインの公開 JSON                                                           |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果・支払い）、インデックス API クライアント      |
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
 | [src/live-paid.ts](../src/live-paid.ts)                                                            | 円建てチケットのトークン払い。画面からの入口はなく、旧 `/pay` と `/?pay=1` だけが開く                |
 | [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                                 |
-| [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表（tier・参考価格）、排出率と期待値の計算                                      |
+| [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表、排出率と期待値の計算、抽選の代金と見積もりの取得                            |
 | [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                |
 | [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                           |
 | [migrations](../migrations)                                                                        | インデックス用 D1 のテーブル定義。配信前とローカル起動時に適用する                                   |

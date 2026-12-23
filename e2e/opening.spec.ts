@@ -24,6 +24,7 @@ async function watchAudio(page: Page, off = false) {
   await page.addInitScript((muted) => {
     if (muted) localStorage.setItem("luster-pack-audio", "off")
     const audio = {
+      /** Open ones. The app closes and replaces a context that does not start without a device. */
       contexts: 0,
       buffers: 0,
       sources: [] as { duration: number; start: number; end?: number; cut?: number }[],
@@ -61,6 +62,11 @@ async function watchAudio(page: Page, off = false) {
         audio.contexts++
       }
 
+      override close() {
+        audio.contexts--
+        return super.close()
+      }
+
       override createBuffer(channels: number, length: number, sampleRate: number) {
         const buffer = super.createBuffer(channels, length, sampleRate)
         audio.buffers++
@@ -84,12 +90,15 @@ async function watchAudio(page: Page, off = false) {
         return node
       }
     }
-    // The CI runners have no audio device to move to. The move takes about as long as in Chrome.
-    if ("setSinkId" in Context.prototype)
+  }, off)
+  // The CI runners have no audio device, so Chrome's move to one fails there. This one takes as long as on a Mac.
+  // WebKit keeps its own: it has setSinkId on Linux, and not on Apple's systems.
+  if (page.context().browser()?.browserType().name() === "chromium")
+    await page.addInitScript(() =>
       Object.assign(AudioContext.prototype, {
         setSinkId: () => new Promise<void>((resolve) => setTimeout(resolve, 300)),
-      })
-  }, off)
+      }),
+    )
   const read = () =>
     page.evaluate(
       () =>

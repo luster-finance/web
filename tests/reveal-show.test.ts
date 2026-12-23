@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 
 import {
   choreography,
+  flight,
   hitScale,
   hitStop,
   type Part,
@@ -49,6 +50,10 @@ for (const tier of ranked) {
       for (const { transform } of landed) expect(transform).toBe(`scale(${hitScale.toFixed(3)})`)
     }
     expect(coin.at(-1)!.transform).toBe("scale(1.000)")
+    // Nothing of it shows before it is about to land.
+    const [shown] = stops(tier, "coin", "opacity")
+    expect(shown).toEqual({ at: hits[0] - flight, opacity: 0 })
+    expect(flight).toBeLessThanOrEqual(80)
   })
 
   test(`${tier}: the page brightens at most once in 400 ms and never while it is hushed`, () => {

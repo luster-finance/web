@@ -48,16 +48,16 @@ export const prism: Paint = (context, size) => {
   const radius = size * 0.4
   const step = Math.PI / 90
   for (let i = 0; i < 180; i++) {
-    context.strokeStyle = `hsl(${(i * 6) % 360} 88% 70%)`
+    context.strokeStyle = `hsl(${(i * 6) % 360} 72% 78%)`
     context.lineWidth = size * 0.16
     context.beginPath()
     context.arc(middle, middle, radius, i * step, (i + 1.5) * step)
     context.stroke()
   }
-  const rim = context.createRadialGradient(middle, middle, size * 0.32, middle, middle, size * 0.48)
+  const rim = context.createRadialGradient(middle, middle, size * 0.37, middle, middle, size * 0.45)
   rim.addColorStop(0, "rgba(0,0,0,0)")
-  rim.addColorStop(0.4, "rgba(0,0,0,.85)")
-  rim.addColorStop(0.55, "rgba(0,0,0,.6)")
+  rim.addColorStop(0.35, "rgba(0,0,0,.6)")
+  rim.addColorStop(0.5, "rgba(0,0,0,.25)")
   rim.addColorStop(1, "rgba(0,0,0,0)")
   context.globalCompositeOperation = "destination-in"
   context.fillStyle = rim
@@ -80,9 +80,18 @@ export const disc =
       for (const [i, stop] of stops.entries()) tone.addColorStop(i / (stops.length - 1), stop)
       return tone
     }
-    circle(0.98, lit ? across(["#fff4d6", "#d2a94f", "#8f6a26"]) : across(["#b98f3f", "#6f501c"]))
-    circle(0.8, lit ? across(["#a8823a", "#e9c877", "#fff0c4"]) : across(["#6a4c1a", "#a27a33"]))
-    circle(0.74, lit ? across(["#ffe9ae", "#e2b95c", "#b98a38"]) : across(["#a67c34", "#7d5b22"]))
+    circle(
+      0.98,
+      across(lit ? ["#fffdf2", "#f3cf72", "#b07f2c"] : ["#fff0c4", "#c4933c", "#8f6a26"]),
+    )
+    circle(
+      0.82,
+      across(lit ? ["#b98a38", "#f0cd78", "#fffbe8"] : ["#8f6a26", "#d2a94f", "#ffe9ae"]),
+    )
+    circle(
+      0.75,
+      across(lit ? ["#fff6d0", "#f6d27a", "#d9a848"] : ["#e2b95c", "#c4933c", "#a97c31"]),
+    )
   }
 
 export const glint: Paint = (context, size) => {

@@ -518,24 +518,12 @@ dialog.pack-opening .orb-gold {
     rgba(168, 130, 58, 0) 100%
   );
 }
-/* Colours at the rim of a Grail's light, and nowhere else. */
+/* A thin line of colours at the rim of a Grail's light, and nowhere else. */
 dialog.pack-opening .orb .orb-rainbow {
   inset: -14%;
   background: conic-gradient(#ff9d9d, #ffe08a, #a8f0b0, #8fdcff, #b7a4ff, #ff9de0, #ff9d9d);
-  -webkit-mask-image: radial-gradient(
-    closest-side,
-    transparent 56%,
-    #000 72%,
-    rgba(0, 0, 0, 0.5) 82%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    closest-side,
-    transparent 56%,
-    #000 72%,
-    rgba(0, 0, 0, 0.5) 82%,
-    transparent 100%
-  );
+  -webkit-mask-image: radial-gradient(closest-side, transparent 74%, #000 81%, transparent 92%);
+  mask-image: radial-gradient(closest-side, transparent 74%, #000 81%, transparent 92%);
 }
 dialog.pack-opening .orb-ripple {
   border: 2px solid rgba(255, 250, 236, 0.9);

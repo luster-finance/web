@@ -37,8 +37,8 @@ const both = "cubic-bezier(.65,0,.35,1)"
 /** The coin freezes on a hit for this long, this large. */
 export const hitStop = 90
 export const hitScale = 1.25
-/** The coin is in the air for this long before it lands. */
-const flight = 90
+/** The coin is in the air for this long before it lands. Until then the hush shows nothing. */
+export const flight = 75
 const dimmed = 0.78
 
 /** How large the light is on each step, and how much of it is gold. Every tier climbs the same ladder. */
@@ -106,7 +106,7 @@ export function choreography(
   }
   swell.push(
     { at: hush, transform: scale(ladder[rank - 1]!.scale * 1.05), easing: inwards },
-    { at: hush + Math.min(130, (first - hush) * 0.8), transform: scale(0.03) },
+    { at: hush + Math.min(130, (first - hush) * 0.5), transform: scale(0.03) },
   )
   add("swell", ...swell)
   add("gold", ...gold)
@@ -116,13 +116,13 @@ export function choreography(
     add(
       "rainbow",
       { at: steps[3]!, opacity: 0, easing: out },
-      { at: steps[3]! + 200, opacity: 0.8 },
+      { at: steps[3]! + 200, opacity: 0.6 },
     )
 
   // The hush: the page sinks into the dark until the hit.
   const dark = (from: number, hit: number): Stop[] => [
     { at: from, opacity: 0, easing: out },
-    { at: from + Math.min(120, (hit - from) * 0.8), opacity: dimmed },
+    { at: from + Math.min(120, (hit - from) * 0.5), opacity: dimmed },
     { at: hit, opacity: dimmed },
     { at: hit, opacity: 0 },
   ]

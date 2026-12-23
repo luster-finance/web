@@ -178,14 +178,14 @@ async function recordSheetExit(action: Locator, until: number | "closed" = 350) 
 
 // Every transition from here on runs at a quarter of its speed, so a runner that paints rarely still shows enough frames.
 // Reduced motion takes a tenth: its 100 ms exit at a quarter lasts 400 ms, and WebKit has gone 300 ms without painting.
-async function slowTransitions(page: Page) {
-  await page.evaluate(() => {
-    const rate = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.1 : 0.25
+async function slowTransitions(page: Page, fixedRate?: number) {
+  await page.evaluate((fixedRate) => {
+    const rate = fixedRate ?? (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.1 : 0.25)
     document.addEventListener("transitionrun", () => {
       for (const motion of document.getAnimations())
         if (motion instanceof CSSTransition) motion.playbackRate = rate
     })
-  })
+  }, fixedRate)
 }
 
 const settled = (sheet: Locator) =>
@@ -224,6 +224,8 @@ async function expectShadeKept(
     type: "frames",
     description: `${frames.length} painted, ${missed} missed, Add SOL ${place} ${from}`,
   })
+  // Every painted frame is judged first: too few of them never hides one that is wrong.
+  expectOneShade(frames)
   const leaving = frames.filter(({ layers }) => layers.length === 2)
   expect(leaving.length, `painted frames while ${from} leaves; too few to judge`).toBeGreaterThan(2)
   expect(
@@ -231,7 +233,6 @@ async function expectShadeKept(
     "painted frames with Add SOL alone; too few to judge",
   ).toBeGreaterThan(2)
   expect(leaving[0]!.layers[place === "after" ? 0 : 1]!.name).toBe(from)
-  expectOneShade(frames)
 }
 
 async function pauseSheetExit(panel: Locator) {
@@ -769,9 +770,10 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await expect(again).toBeVisible()
     await settled(result)
     const name = (await result.getAttribute("aria-label"))!
-    await slowTransitions(page)
-    // Both sheets have come to rest by then: 400 ms at a quarter of the speed, or 150 ms at a tenth.
-    const read = await recordSheetExit(again, 1800)
+    // On a wide screen WebKit stands still for up to 2 s in all as Add SOL opens. A twentieth of the speed keeps the
+    // result leaving for longer than that. Both sheets have come to rest at the end, as in the test above.
+    await slowTransitions(page, isMobile ? undefined : 0.05)
+    const read = await recordSheetExit(again, isMobile ? 1800 : 4500)
     if (isMobile) await again.tap()
     else await again.click()
     await expectShadeKept(info, await read(), name, "after")
@@ -815,15 +817,12 @@ for (const preference of ["no-preference", "reduce"] as const) {
       contentType: "application/json",
     })
     const dismissed = frames.findIndex(({ layers }) => layers[1]?.closing)
+    const both = frames.filter(({ layers }) => layers.length === 2)
+    expectOneShade(dismissed < 0 ? both : frames.slice(0, dismissed))
     expect(dismissed, "painted frames before Add SOL was closed; too few to judge").toBeGreaterThan(
       0,
     )
-    expectOneShade(frames.slice(0, dismissed))
     const fading = frames.slice(dismissed)
-    expect(
-      fading.filter(({ layers }) => layers.length === 2).length,
-      "painted frames while Add SOL fades; too few to judge",
-    ).toBeGreaterThan(2)
     let darkest = 0.47
     for (const { ms, backdrop, layers } of fading) {
       const at = `${Math.round(ms)}ms after the press: ${JSON.stringify(layers)}`
@@ -831,6 +830,10 @@ for (const preference of ["no-preference", "reduce"] as const) {
       expect(layers[0]!.opacity, `Account's own shade ${at}`).toBe(0)
       darkest = backdrop + 0.001
     }
+    expect(
+      fading.filter(({ layers }) => layers.length === 2).length,
+      "painted frames while Add SOL fades; too few to judge",
+    ).toBeGreaterThan(2)
     await expect(page.locator("dialog:modal")).toHaveCount(0)
     await expect(account).toBeFocused()
   })
@@ -852,7 +855,7 @@ test("design review Add SOL pressed while mobile Account still opens lets its sh
     const pressed = shadeOf(account)
     account.querySelector<HTMLElement>('[role="menuitem"][aria-label="Add SOL"]')!.click()
     for (const motion of document.getAnimations())
-      if (motion instanceof CSSTransition) motion.playbackRate = 0.05
+      if (motion instanceof CSSTransition) motion.playbackRate = 0.01
     const start = performance.now()
     const frames: { ms: number; shades: number[] }[] = []
     do {
@@ -861,7 +864,11 @@ test("design review Add SOL pressed while mobile Account still opens lets its sh
         ms: performance.now() - start,
         shades: Array.from(document.querySelectorAll("dialog.sheet:modal"), shadeOf),
       })
-    } while (performance.now() - start < 1500)
+      // A page that paints rarely is watched for longer.
+    } while (
+      performance.now() - start < 1500 ||
+      (frames.length < 10 && performance.now() - start < 6000)
+    )
     return { pressed, frames }
   })
   await info.attach("wallet-add-sol-early", {
@@ -870,10 +877,9 @@ test("design review Add SOL pressed while mobile Account still opens lets its sh
   })
   expect(pressed, "Account's shade at the press").toBeGreaterThan(0.1)
   expect(pressed, "Account's shade at the press").toBeLessThan(0.7)
-  expect(frames.length, "painted frames after the press; too few to judge").toBeGreaterThan(2)
-  // At a twentieth of the speed the fade takes over 3 s, so full strength in the first 2 s is a jump.
+  // At a hundredth of the speed the fade takes over 15 s, so full strength in the first 7 s is a jump.
   let last = pressed - 0.001
-  for (const { ms, shades } of frames.filter(({ ms }) => ms < 2000)) {
+  for (const { ms, shades } of frames.filter(({ ms }) => ms < 7000)) {
     const at = `${Math.round(ms)}ms after the press at ${pressed}: ${JSON.stringify(shades)}`
     expect(shades, `Account and Add SOL ${at}`).toHaveLength(2)
     expect(shades[0], `Account's shade ${at}`).toBeGreaterThanOrEqual(last)
@@ -881,6 +887,7 @@ test("design review Add SOL pressed while mobile Account still opens lets its sh
     expect(shades[1], `Add SOL's shade ${at}`).toBe(0)
     last = shades[0]! - 0.001
   }
+  expect(frames.length, "painted frames after the press; too few to judge").toBeGreaterThan(2)
   // Account may be all the way down by now. It stays until its shade is full, and then Add SOL's takes over.
   await expect
     .poll(() =>

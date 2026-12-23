@@ -110,12 +110,13 @@ function slam(
   hit(bus.wet, "greatDrum", { at, gain: 0.5 })
   hit(bus.wet, tuned, { at, gain: 0.35 })
 
-  // The body: a fast fall from 640 to 330 Hz, which a phone can still play, and the crack of the blow at 2 to 5 kHz.
+  // The body: a fast fall to a note of the chord that a phone can still play, and the crack of the blow at 2 to 5 kHz.
+  const floor = tuned === "timpaniE" ? 329.63 : 369.99
   let phase = 0
   const crack = silence(seconds)
   for (let i = 0; i < 0.3 * rate; i++) {
     const age = i / rate
-    phase += (2 * Math.PI * (330 + 310 * Math.exp(-age / 0.03))) / rate
+    phase += (2 * Math.PI * (floor + 300 * Math.exp(-age / 0.03))) / rate
     const value =
       Math.tanh(2.4 * Math.sin(phase)) * Math.exp(-age / 0.13) * Math.min(1, age / 0.0012)
     const index = Math.round(at * rate) + i

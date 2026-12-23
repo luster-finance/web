@@ -273,7 +273,13 @@ button.pull:hover { border-color: var(--primary) }
 dialog.sheet { --sheet-offset: translateY(8px); --sheet-ease: var(--ease-out); --sheet-in: 200ms; --sheet-out: 150ms; --sheet-hidden-opacity: 0; width: min(600px, calc(100vw - 32px)); max-height: min(88svh, 780px); padding: 0; border: 1px solid var(--outline); border-radius: var(--r-lg); background: var(--neutral); color: var(--on-surface); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; transform: var(--sheet-rest-transform, none); transition: transform var(--sheet-in) var(--sheet-ease), opacity var(--sheet-in) var(--sheet-ease) }
 dialog.sheet::backdrop { background: rgb(22 20 15 / .45); transition: opacity 300ms var(--ease-out) }
 dialog.sheet[data-closing] { opacity: var(--sheet-hidden-opacity); transform: var(--sheet-offset); transition-duration: var(--sheet-out); pointer-events: none }
-dialog.sheet[data-closing]::backdrop { opacity: 0; transition-duration: 200ms; pointer-events: auto }
+dialog.sheet[data-closing]::backdrop { pointer-events: auto }
+dialog.sheet[data-closing]:not([data-shade=kept])::backdrop { opacity: 0; transition-duration: 200ms }
+/* From one sheet to the next (sheet.ts): one backdrop at a time, swapped in one frame with no fade. The next sheet's
+   appears however the last sheet goes, because only an open sheet with a kept backdrop holds it back. A kept backdrop
+   is out of the closing rules: at full strength it stays, and part of the way out it comes back as a sheet's opens. */
+dialog.sheet[open]:is([data-shade=waiting], [data-shade=gone])::backdrop { transition: none !important }
+dialog.sheet[open][data-shade=gone]::backdrop, body:has(dialog.sheet[open][data-shade=kept]) dialog.sheet[data-shade=waiting]::backdrop { opacity: 0 }
 dialog.sheet[data-dragging]:not([data-closing]) { transition: none }
 dialog.sheet[data-settling]:not([data-closing]) { transition-duration: 200ms }
 @starting-style {
@@ -533,7 +539,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 }
 @media (max-width: 767px) {
   dialog.sheet, dialog.sheet:has(.coin-view), dialog.sheet.narrow { --sheet-offset: translateY(100%); --sheet-ease: var(--ease-drawer); --sheet-in: 400ms; --sheet-out: 300ms; --sheet-hidden-opacity: 1; width: 100%; max-width: 100%; margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; max-height: 92svh }
-  dialog.sheet[data-closing]::backdrop { transition: opacity 300ms var(--ease-drawer) }
+  dialog.sheet[data-closing]:not([data-shade=kept])::backdrop { transition: opacity 300ms var(--ease-drawer) }
   .sheet-body { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }
   .coin-media, .coin-info, .coin-info .chart { grid-template-columns: minmax(0, 1fr) }
   .coin-photo { min-width: 0 }
@@ -872,7 +878,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
     transition: opacity 150ms var(--ease-out), display 150ms allow-discrete !important;
   }
   dialog.sheet[open]::backdrop { transition: opacity 150ms var(--ease-out) !important }
-  dialog.sheet[open][data-closing], dialog.sheet[open][data-closing]::backdrop,
+  dialog.sheet[open][data-closing], dialog.sheet[open][data-closing]:not([data-shade=kept])::backdrop,
   dialog.sheet.sort-filter[open][data-closing], .account > .account-menu[data-closing] {
     transition-duration: 100ms !important;
   }

@@ -42,7 +42,22 @@ bunx wrangler versions upload --config "$rollout/bridge/dist/server/wrangler.jso
 bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
 ```
 
-1. 両方の version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
+続けて、[見積もりを急いで止める](#見積もりを急いで止める)ための **stop** を登録する。stop は next の複製から `QUOTE_BUYERS` だけを外した版で、画面と索引は next と同じに動き、見積もりだけを断る。前の配信の stop に切り替えると画面も前の版に戻るため、配信のたびに作り直す。
+
+```sh
+cp -R "$rollout/next" "$rollout/stop"
+jq 'del(.vars.QUOTE_BUYERS)' "$rollout/next/dist/server/wrangler.json" > "$rollout/stop/dist/server/wrangler.json"
+bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
+```
+
+- next のすぐ後に登録する。secret は最後に登録した版から引き継がれる。
+- `--keep-vars` は付けない。付けると、外した `QUOTE_BUYERS` が残る。
+- `bunx wrangler versions view "$stop_id" --name luster-testnet` の Vars に `QUOTE_BUYERS` がなく、ほかの設定と secret の名前が next と同じことを確かめる。
+- `bunx wrangler versions deploy --name luster-testnet --version-tag "$rollout_id-stop@100%" --yes --dry-run` で、stop をタグから選べることを確かめる。配分は変わらない。
+- 登録し直す時は、毎回新しい `rollout_id` で bridge、next、stop の3つをそろえる。同じタグの版が2つあると、`--version-tag` は失敗する。
+- `wrangler versions secret put` は、最後に登録した版、ふつうは stop をもとに新しい版を作る。その版は配信せず、続けて新しい `rollout_id` で3つを登録し直す。変えた secret は、登録し直した版に引き継がれる。
+
+1. 3つの version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
 2. Bridge の 100% 配信を確認し、切替がエッジに伝播する時間を置く。`assets.json` で選んだ旧版専用・新版専用の JS や CSS を公開ホストの複数の観測地点から取得し、200、正しい Content-Type、記録した SHA-256 を確認する。新版専用 URL がどこかで取れない間は次へ進まない。
 3. `bunx wrangler versions deploy --name luster-testnet "$next_id@100%"` を実行し、公開ホストで旧版・新版両方のアセットと画面を再確認する。現在の version ID、コミット、実際にアップロードした `dist` のチェックサムと成果物を保存する。
 
@@ -53,3 +68,50 @@ bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json"
 - 中断後は `wrangler deployments status` と `wrangler versions list` で配分・version ID・タグを照合する。すでに作ったバージョンはその ID で再利用する。マップ登録は保存した next で再実行できる。ローカル準備の中断で残った `.tmp-*` は配信に使わず、同じ入力で準備し直す。
 - Next に切り替えた後の切り戻し先は、この配信の `bridge_id`。`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。すでに開いている新版ページの遅延読み込みも bridge が返す。
 - 次回も実際に配信中の `dist` を入力にする。以前の配信から引き継いだアセットも残る。古いアセットの整理を行う場合は、対象ページの保持期間と切り戻し先を確認して別の配信にする。
+
+## 見積もりを急いで止める
+
+先に web の見積もりを止め、続けて精算の Worker を止める。web は登録済みの stop に配分を切り替えるだけで止まる。リポジトリの依存をインストールし、`luster-testnet` を配信できるアカウントで Wrangler にログインして行う。
+
+### 止める
+
+1. `bunx wrangler deployments status --name luster-testnet` で、100% の版のタグを読む。タグが `<rollout_id>-next` か `<rollout_id>-bridge` なら、止める版のタグは同じ `rollout_id` の `<rollout_id>-stop`。戻す時のために、今のタグを控える。Bridge に切り戻した後に止めると、止めている間の画面は next と同じになる。
+2. 配分を切り替える。末尾に `--dry-run` を足すと、配分を変えずに、選ばれる版を確かめられる。
+
+   ```sh
+   rollout_id=<読んだタグから -next か -bridge を除いた部分>
+   bunx wrangler versions deploy --name luster-testnet --version-tag "$rollout_id-stop@100%" --yes
+   ```
+
+   - `matches multiple versions` で失敗したら、`bunx wrangler versions list --name luster-testnet` で同じタグの版のうち最後に登録した stop の ID を選び、`bunx wrangler versions deploy --name luster-testnet "$stop_id@100%" --yes` を実行する。
+   - `No deployable version found` で失敗したら、stop は登録されていない。版を作り直さず、すぐに 4 へ進んで精算の Worker を止める。新しい受け付けはそれだけで止まる。
+
+3. もう一度 `deployments status` で stop が 100% であることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
+
+   ```sh
+   curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
+     -H 'content-type: application/json' \
+     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex 16)\"}"
+   ```
+
+4. 出した見積もりの期限を待たずに、[contracts の手順](https://github.com/luster-finance/contracts/blob/main/docs/SETTLER.md#automatic-stop-and-resume)で精算の Worker も止める。`curl -sS https://testnet.luster.finance/api/gacha/status` が `{"state":"stopped"}` を返すまでは、止まったとみなさない。
+
+2026-12-23 に1つの拠点で1回測った時は、切り替えから8.9秒で web の見積もりが止まった。
+
+### 戻す
+
+1. 精算の Worker を contracts の手順で再開し、`/api/gacha/status` が `{"state":"open"}` を返すことを確かめる。
+2. 控えたタグの版に戻す。
+
+   ```sh
+   bunx wrangler versions deploy --name luster-testnet --version-tag "<控えたタグ>@100%" --yes
+   ```
+
+3. `deployments status` で配分を確かめ、止める時と同じ要求を1回送る。`200` と `"state":"signed"` が返れば戻っている。使わない予約が1件でき、約2分で消える。
+
+### 止めた後に起きること
+
+- 受け付け済みの購入は、精算か返金まで進む。
+- 止める前に出した見積もりは最長90秒使える。その間に送られた購入も受け付け済みとして進む。
+- Web だけが止まっている間は購入ボタンを押せる。押すと見積もりが断られ、財布は開かない。精算の Worker も止まると「Not open now」になり、押しても何も起きない。
+- 止めている間は next にも bridge にも切り替えない。Bridge に切り戻しても止めたことにはならない。どちらにも `QUOTE_BUYERS` があれば、また見積もりが出る。

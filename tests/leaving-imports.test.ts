@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test"
 
-type Probe = { onload?: () => void; onerror?: () => void }
+type Probe = { src?: string; onload?: () => void; onerror?: () => void }
 const cancelled = new TypeError("Importing a module script failed.")
 const fails = () => Promise.reject(cancelled)
 
 let probes: Probe[] = []
+// WebKit keeps a loaded data image in memory, and shows it again without a load even while the page is leaving.
+let inMemory = new Set<string>()
 let reload = mock(() => {})
 let restore = () => {}
 let documents = 0
@@ -41,18 +43,30 @@ function watch(promise: Promise<unknown>) {
   return component
 }
 
-async function stillLeaving() {
+// One answer to the latest image, and the pause before the next one.
+async function imageFails() {
   probes.at(-1)!.onerror!()
+  await flush()
+  jest.advanceTimersByTime(250)
+  await flush()
+}
+
+async function imageLoads() {
+  const image = probes.at(-1)!
+  inMemory.add(image.src!)
+  image.onload!()
+  await flush()
   jest.advanceTimersByTime(250)
   await flush()
 }
 
 async function stays() {
-  probes.at(-1)!.onload!()
-  await flush()
+  await imageLoads()
+  await imageLoads()
 }
 
 beforeEach(() => {
+  inMemory = new Set()
   const saved = ["window", "location", "Image"].map(
     (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
   )
@@ -69,8 +83,17 @@ beforeEach(() => {
   define(
     "Image",
     class {
+      onload?: () => void
+      #src = ""
       constructor() {
         probes.push(this)
+      }
+      get src() {
+        return this.#src
+      }
+      set src(url) {
+        this.#src = url
+        if (inMemory.has(url)) queueMicrotask(() => this.onload?.())
       }
     },
   )
@@ -91,14 +114,47 @@ test("a loaded module is passed on without a look at the page", async () => {
   expect(probes).toHaveLength(0)
 })
 
-test("a module that fails in a page that stays is an error at once", async () => {
+test("a module that fails in a page that stays is an error after two looks at the page", async () => {
   const importWhileStaying = await openDocument()
   const load = mock(fails)
   const component = watch(importWhileStaying(load))
   await flush()
-  await stays()
+  await imageLoads()
+  expect(component.state).toBe("pending")
+  await imageLoads()
   expect(await failure(component.promise)).toBe(cancelled)
   expect(load).toHaveBeenCalledTimes(1)
+  expect(reload).not.toHaveBeenCalled()
+})
+
+test("one image that loads before the others fail does not end the wait", async () => {
+  const importWhileStaying = await openDocument()
+  const load = mock(async () => "module").mockImplementationOnce(fails)
+  const component = watch(importWhileStaying(load))
+  await flush()
+  await imageLoads()
+  for (let i = 0; i < 4; i++) await imageFails()
+  // Again one alone, between failures.
+  await imageLoads()
+  await imageFails()
+  expect(component.state).toBe("pending")
+  expect(load).toHaveBeenCalledTimes(1)
+  await stays()
+  expect(await component.promise).toBe("module")
+  expect(reload).not.toHaveBeenCalled()
+})
+
+test("a page that stayed once is waited for again when it leaves later", async () => {
+  const importWhileStaying = await openDocument()
+  const first = watch(importWhileStaying(mock(async () => "module").mockImplementationOnce(fails)))
+  await flush()
+  await imageFails()
+  await stays()
+  expect(first.state).toBe("loaded")
+  const second = watch(importWhileStaying(fails))
+  await flush()
+  for (let i = 0; i < 4; i++) await imageFails()
+  expect(second.state).toBe("pending")
   expect(reload).not.toHaveBeenCalled()
 })
 
@@ -113,7 +169,7 @@ test("a module cancelled as the page leaves stays pending, and loads again once 
   const load = mock(async () => "module").mockImplementationOnce(fails)
   const component = watch(importWhileStaying(load))
   await flush()
-  for (let i = 0; i < 40; i++) await stillLeaving()
+  for (let i = 0; i < 40; i++) await imageFails()
   expect(component.state).toBe("pending")
   expect(load).toHaveBeenCalledTimes(1)
   await stays()
@@ -135,11 +191,11 @@ test("components that fail together share one check and one reload", async () =>
   const components = [watch(importWhileStaying(fails)), watch(importWhileStaying(fails))]
   await flush()
   expect(probes).toHaveLength(1)
-  await stillLeaving()
+  await imageFails()
   expect(probes).toHaveLength(2)
   // The page stays, both ask again, and WebKit still reports both as failed.
   await stays()
-  expect(probes).toHaveLength(3)
+  expect(probes).toHaveLength(4)
   await stays()
   expect(reload).toHaveBeenCalledTimes(1)
   expect(components.map(({ state }) => state)).toEqual(["pending", "pending"])
@@ -154,7 +210,7 @@ test("a page that a reload opened never reloads again", async () => {
   const importWhileStaying = await openDocument({ type: "reload" })
   const component = watch(importWhileStaying(fails))
   await flush()
-  await stillLeaving()
+  await imageFails()
   await stays()
   await stays()
   expect(await failure(component.promise)).toBe(cancelled)
@@ -168,10 +224,10 @@ test("a second departure while the module loads again is waited for, not reloade
     .mockImplementationOnce(fails)
   const component = watch(importWhileStaying(load))
   await flush()
-  await stillLeaving()
+  await imageFails()
   await stays()
   expect(load).toHaveBeenCalledTimes(2)
-  await stillLeaving()
+  await imageFails()
   expect(component.state).toBe("pending")
   expect(reload).not.toHaveBeenCalled()
   await stays()
@@ -183,7 +239,7 @@ for (const images of ["never answer", "keep failing"] as const)
     const importWhileStaying = await openDocument()
     const component = watch(importWhileStaying(fails))
     await flush()
-    if (images === "keep failing") for (let i = 0; i < 119; i++) await stillLeaving()
+    if (images === "keep failing") for (let i = 0; i < 119; i++) await imageFails()
     else jest.advanceTimersByTime(119 * 250)
     await flush()
     expect(component.state).toBe("pending")

@@ -4,11 +4,16 @@ type PageState = "stays" | "returned" | "unknown"
 
 // How long the page on screen may wait, unusable, for an answer or for its reload.
 const patience = 30_000
+// Between the two looks that must agree that the page stays. In the records of WebKit, once a page was leaving, every
+// image that needed a load failed, from the first look, at most 29 ms after the press, until the next page. This is
+// eight times as long. It also delays the error screen of a page that never left.
+const betweenLooks = 250
 let checking: Promise<PageState> | undefined
 let reloading: Promise<void> | undefined
 
-/** Whether this page stays on screen: it never left, or it was leaving and is back. Components that fail together
- * share one check. A browser that shows no images may never answer. */
+/** Whether this page stays on screen: it never left, or it was leaving and is back. It takes two looks in a row without
+ * a failure in between. Components that fail together share one check. A browser that shows no images may never
+ * answer. */
 function pageState() {
   checking ??= new Promise<PageState>((resolve) => {
     const settled = new AbortController()
@@ -24,10 +29,17 @@ function pageState() {
       if (event.persisted) settle("returned")
     }
     window.addEventListener("pageshow", show, { signal })
-    whenDocumentResumes(
-      () => !signal.aborted,
-      (wasLeaving) => settle(wasLeaving ? "returned" : "stays"),
-    )
+    let left = false
+    const look = (again: boolean) =>
+      whenDocumentResumes(
+        () => !signal.aborted,
+        (wasLeaving) => {
+          left ||= wasLeaving
+          if (again && !wasLeaving) settle(left ? "returned" : "stays")
+          else setTimeout(look, betweenLooks, true)
+        },
+      )
+    look(false)
   })
   return checking
 }

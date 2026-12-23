@@ -13,7 +13,8 @@ export function whenDocumentResumes(active: () => boolean, resumed: (wasLeaving:
       wasLeaving = true
       if (active()) window.setTimeout(probe, 250)
     }
-    image.src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
+    // A new URL each time: WebKit shows an image it has in memory without a load, even while the document is leaving.
+    image.src = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='${Math.random()}' width='1' height='1'/>`
   }
   probe()
 }

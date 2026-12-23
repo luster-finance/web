@@ -29,8 +29,7 @@ export async function fetchReveal(tier: TierId, signal: AbortSignal) {
 }
 
 export async function decodeReveal(context: AudioContext, file: ArrayBuffer) {
-  // Decoding takes the bytes away, and another context may need them again.
-  return revealPlayer(context, await context.decodeAudioData(file.slice(0)))
+  return revealPlayer(context, await context.decodeAudioData(file))
 }
 
 export function revealPlayer(context: AudioContext, sound: AudioBuffer): RevealPlayer {

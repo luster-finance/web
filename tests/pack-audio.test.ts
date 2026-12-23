@@ -168,7 +168,6 @@ function fakePage({ failing = false, reduced = false, connected = true } = {}) {
       currentTime: 0,
       destination: {},
       decodeAudioData: async () => {
-        decoded.push(name)
         await decoding
         return { duration: 5, sampleRate: 48_000, getChannelData: () => samples }
       },
@@ -182,7 +181,6 @@ function fakePage({ failing = false, reduced = false, connected = true } = {}) {
         stop: () => stops++,
       }),
     }) as unknown as AudioContext
-  const decoded: string[] = []
   let decoding: Promise<void> | undefined
   const speaker = {
     context: connected ? makeContext("first") : undefined,
@@ -193,10 +191,10 @@ function fakePage({ failing = false, reduced = false, connected = true } = {}) {
   const audio = packAudio(speaker, () => reduced)
   return {
     audio,
+    request,
     speaker,
     makeContext,
     from,
-    decoded,
     holdDecoding(until: Promise<void>) {
       decoding = until
     },
@@ -350,33 +348,54 @@ test("a speaker that connects before the tear still loads the tear first, then t
   }
 })
 
-for (const moment of ["while decoding", "while playing"] as const) {
-  test(`another context ${moment} decodes again and plays there`, async () => {
-    const page = fakePage()
-    const { audio, requests, starts, restore } = page
-    const held = Promise.withResolvers<void>()
-    try {
-      if (moment === "while decoding") page.holdDecoding(held.promise)
-      audio.activate()
-      audio.expect("grail")
-      await page.tearLoaded()
-      audio.reveal(performance.now())
-      expect(page.from).toEqual(moment === "while playing" ? ["first"] : [])
-      page.speaker.context = page.makeContext("second")
-      held.resolve()
-      await poll()
-      await poll()
-      expect(page.decoded).toEqual(["first", "second"])
-      expect(page.from).toEqual(moment === "while playing" ? ["first", "second"] : ["second"])
-      expect(page.stops()).toBe(moment === "while playing" ? 1 : 0)
-      if (moment === "while playing") expect(starts[1]!).toBeGreaterThan(starts[0]!)
-      // The bytes are kept: nothing is fetched twice.
-      expect(requests).toEqual(["recorded", "grail"])
-    } finally {
-      restore()
-    }
-  })
-}
+test("the next opening takes the speaker, and neither sound reaches into the other", async () => {
+  const old = fakePage()
+  try {
+    old.audio.activate()
+    old.audio.expect("grail")
+    await old.tearLoaded()
+    old.audio.reveal(performance.now())
+    expect(old.starts).toHaveLength(1)
+  } finally {
+    old.request.mockRestore()
+  }
+  const next = fakePage()
+  try {
+    // The page gives the context to the next opening while the old sound still plays.
+    old.speaker.context = undefined
+    next.audio.activate()
+    next.audio.expect("rare")
+    await next.tearLoaded()
+    next.audio.reveal(performance.now())
+    await poll()
+    expect(old.stops()).toBe(1)
+    old.audio.end()
+    await poll()
+    expect(old.starts).toHaveLength(1)
+    expect(next.starts).toHaveLength(1)
+    expect(next.stops()).toBe(0)
+  } finally {
+    next.restore()
+  }
+})
+
+test("a sound still being read when the next opening takes the speaker never starts", async () => {
+  const page = fakePage()
+  const held = Promise.withResolvers<void>()
+  try {
+    page.holdDecoding(held.promise)
+    page.audio.activate()
+    page.audio.expect("grail")
+    await page.tearLoaded()
+    page.audio.reveal(performance.now())
+    page.speaker.context = undefined
+    held.resolve()
+    await poll()
+    expect(page.starts).toEqual([])
+  } finally {
+    page.restore()
+  }
+})
 
 test("without a speaker to the end nothing loads, starts or throws", async () => {
   const page = fakePage({ connected: false })

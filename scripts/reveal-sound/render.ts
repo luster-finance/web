@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url"
 import { fanfares } from "../../src/edition/pack-opening/fanfare"
 import { leadIn, markerLevel } from "../../src/edition/pack-opening/reveal-sound/file"
 import { tiers, type TierId } from "../../src/gacha/prizes"
-import { decibels, level, limit, loudest, peakOf, rate, type Stereo } from "./dsp"
-import { perform, quietStart } from "./score"
+import { decibels, filter, level, limit, loudest, peakOf, rate, type Stereo } from "./dsp"
+import { perform, quietStart, type Slam } from "./score"
 import { recordings } from "./sources"
 
 /** How loud the loudest 400 ms of each tier is (LUFS). */
@@ -35,61 +35,140 @@ if (copies) mkdirSync(copies, { recursive: true })
 const shape = (signal: Stereo, gain: (seconds: number) => number) =>
   signal.map((side) => side.map((value, i) => value * gain(i / rate))) as Stereo
 
-/** The hits get all of the room and the last one the most. What surrounds them stays under, so the slam is the peak. */
+/** How loud (RMS, dBFS) the 200 ms after each hit are. The second hit of a Grail is the loudest moment of all. */
+const blows = {
+  common: [-17.5],
+  scarce: [-16.3],
+  rare: [-15.4],
+  grail: [-14.6, -12.4],
+} satisfies Record<TierId, number[]>
+/** How far (LU) the music stays behind the loudness of its tier, which the hit reaches. */
+const behind = { common: 2, scarce: 1.8, rare: 2.2, grail: 1.1 } satisfies Record<TierId, number>
+/** How much louder than the rest of the music, in the band above 4 kHz where they are, the coins are played. */
+const coinGain = { common: 0.5, scarce: 0.6, rare: 0.9, grail: 1.15 } satisfies Record<
+  TierId,
+  number
+>
+
+const over = (t: number, from: number, to: number) =>
+  Math.min(1, Math.max(0, (t - from) / (to - from)))
+
+/** The hits get all of the room. What surrounds them stays under, so the slam is the peak. */
 function headroom(hits: readonly number[], seconds: number) {
   const rest = decibels(-2.4)
-  const near = hits.map((ms, i) => {
-    const t = seconds - ms / 1000
-    const open = Math.min(1, Math.max(0, (t + 0.02) / 0.01), Math.max(0, (0.16 - t) / 0.06))
-    return rest + ((i === hits.length - 1 ? 1 : decibels(-1)) - rest) * open
-  })
-  return Math.max(...near)
+  return Math.max(
+    ...hits.map((ms) => {
+      const t = seconds - ms / 1000
+      return rest + (1 - rest) * over(t, -0.02, -0.01) * (1 - over(t, 0.012, 0.03))
+    }),
+  )
+}
+
+function blowOf(signal: Stereo, at: number) {
+  const [from, to] = [Math.round(at * rate), Math.round((at + 0.2) * rate)]
+  const energy = signal.reduce(
+    (sum, side) => sum + side.subarray(from, to).reduce((all, value) => all + value * value, 0),
+    0,
+  )
+  return level(Math.sqrt(energy / (2 * (to - from))))
+}
+
+/** Presses the drums of a hit together until its first 200 ms are as loud as `loud`, whatever its peak. */
+function press({ at, drums, metal }: Slam, loud: number): Stereo {
+  const envelope = (t: number) =>
+    over(t, at - 0.012, at - 0.002) * (1 - 0.72 * over(t, at + 0.16, at + 0.38))
+  const peak = peakOf(drums)
+  const clean = 0.5 / peakOf(metal)
+  const made = (drive: number) =>
+    limit(
+      shape(
+        drums.map((side, s) =>
+          side.map((value, i) => 0.8 * Math.tanh((value / peak) * drive) + metal[s]![i]! * clean),
+        ) as Stereo,
+        envelope,
+      ),
+      1,
+    ).map((side) => side.map((value) => value * ceiling * 0.97)) as Stereo
+  let [low, high] = [0.3, 12]
+  for (let i = 0; i < 9; i++) {
+    const middle = Math.sqrt(low * high)
+    if (blowOf(made(middle), at) < loud) low = middle
+    else high = middle
+  }
+  return made(high)
 }
 
 function master(tier: TierId): Stereo {
   const { hush, hits, end } = fanfares[tier]
-  const { climb, celebration } = perform(files, tier)
+  const { climb, slams, music, coins } = perform(files, tier)
   const stop = hush / 1000
-  const gate = shape(climb, (t) => Math.max(0, Math.min(1, (stop + 0.02 - t) / 0.03)))
   const hit = hits[0] / 1000
-  const open = shape(celebration, (t) => (t < hit - 0.03 ? 0 : 1))
   const seconds = end / 1000 + 0.4
   const fade = (t: number) => Math.min(1, Math.max(0, (seconds - t) / 0.5)) ** 1.5
+  const gate = shape(climb, (t) => Math.max(0, Math.min(1, (stop + 0.02 - t) / 0.03)))
+  const pressed = slams.map((slam, i) => press(slam, blows[tier][i]!))
+  // For a quarter of a second a hit has the room to itself.
+  const aside = (t: number) =>
+    Math.min(
+      ...hits.map((ms) => {
+        const age = t - ms / 1000
+        return age < -0.012 ? 1 : decibels(-11 * (1 - over(age, 0.2, 0.34)))
+      }),
+    )
+  // The coins own what is above 4 kHz.
+  const dull = filter(music, "low", 4200)
+  const quiet = music.map((side, s) =>
+    side.map((value, i) => 0.4 * value + 0.6 * dull[s]![i]!),
+  ) as Stereo
+  const open = shape(
+    quiet.map((side, s) =>
+      side.map((value, i) => value + coins[s]![i]! * coinGain[tier]),
+    ) as Stereo,
+    (t) => (t < hit - 0.012 ? 0 : aside(t)),
+  )
 
   function at(gain: number) {
     const before = limit(
       shape(gate, () => gain * 1.1),
       ceiling * decibels(-3.5),
     )
-    const sum = before.map((side, s) =>
+    const all = before.map((side, s) =>
       side.map((value, i) => value + open[s]![i]! * gain),
     ) as Stereo
-    const room = (t: number) => ceiling * headroom(hits, t)
-    const level = limit(
-      shape(sum, (t) => 1 / room(t)),
-      1,
-    )
-    const limited = shape(level, (t) => room(t) * fade(t))
-    const start = limited.map((side) =>
+    const start = all.map((side) =>
       side.subarray(0, Math.round((quietStart - 0.03) * rate)),
     ) as Stereo
-    const quiet = Math.min(2, besideTheRip / peakOf(start))
+    const calm = Math.min(2, besideTheRip / peakOf(start))
     return shape(
-      limited,
+      all,
       (t) =>
-        quiet +
-        (1 - quiet) * Math.min(1, Math.max(0, (t - quietStart + 0.03) / (quiet > 1 ? 0.4 : 0.03))),
+        fade(t) *
+        (calm + (1 - calm) * over(t, quietStart - 0.03, quietStart + (calm > 1 ? 0.37 : 0))),
     )
   }
-  // The limiter bends the curve, so the gain is searched for.
+  const room = (t: number) => ceiling * headroom(hits, t)
+  const finished = (gain: number) => {
+    const rest = at(gain)
+    const all = rest.map((side, s) =>
+      side.map((value, i) => value + pressed.reduce((sum, one) => sum + one[s]![i]!, 0)),
+    ) as Stereo
+    const level = limit(
+      shape(all, (t) => 1 / room(t)),
+      1,
+    )
+    return shape(level, room)
+  }
+  // What follows the hits is as loud as the tier asks. The hits have their own measure.
+  const wanted = loudness[tier] - behind[tier]
+  const between = (signal: Stereo) => shape(signal, (t) => (aside(t) > 0.99 ? 1 : 0))
   let low = -30
   let high = 24
   for (let i = 0; i < 9; i++) {
     const middle = (low + high) / 2
-    if (loudest(at(decibels(middle))).lufs < loudness[tier]) low = middle
+    if (loudest(between(finished(decibels(middle)))).lufs < wanted) low = middle
     else high = middle
   }
-  return at(decibels((low + high) / 2))
+  return finished(decibels((low + high) / 2))
 }
 
 function wave(signal: Stereo) {

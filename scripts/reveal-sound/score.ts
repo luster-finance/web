@@ -12,6 +12,8 @@ export const quietStart = 0.5
 const ranks = { common: 1, scarce: 2, rare: 3, grail: 4 } satisfies Record<TierId, number>
 
 type Bus = { dry: Stereo; wet: Stereo }
+/** One hit, apart from everything around it: `drums` can be pressed together, `metal` stays clean. */
+export type Slam = { at: number; drums: Stereo; metal: Stereo }
 type Chord = { bass: string; low: string[]; high: string[] }
 
 const major = (root: "D" | "E" | "G" | "A" | "Bm" | "A6"): Chord =>
@@ -90,47 +92,64 @@ function strings(
 /** The slam. The deep drums give it weight, the big hand drum and the tone below are what a phone can still play. */
 function slam(
   players: Orchestra,
-  { dry, wet }: Bus,
+  seconds: number,
   at: number,
   tuned: Source,
   power: number,
   rank: number,
-) {
-  const { hit } = players
-  hit(dry, "bassDrum", { at, gain: 0.5 * power, hold: 0.9, release: 0.8 })
-  hit(dry, "greatDrum", { at, gain: 0.9 * power, pan: -0.1 })
-  hit(dry, "greatDrumSticks", { at, gain: 0.55 * power, pan: 0.2, speed: 1.35 })
-  hit(dry, "concertDrum", { at, gain: 0.45 * power })
-  hit(dry, tuned, { at, gain: 0.4 * power, speed: tuned === "timpaniE" ? 0.971 : 1.03 })
-  hit(wet, "greatDrum", { at, gain: 0.5 * power })
-  hit(wet, tuned, { at, gain: 0.35 * power })
+): Slam {
+  const { hit, random } = players
+  const bus: Bus = { dry: silence(seconds), wet: silence(seconds) }
+  const metal = silence(seconds)
+  hit(bus.dry, "bassDrum", { at, gain: 0.5, hold: 0.9, release: 0.8 })
+  hit(bus.dry, "greatDrum", { at, gain: 0.9, pan: -0.1 })
+  hit(bus.dry, "greatDrumSticks", { at, gain: 0.65, pan: 0.2, speed: 1.35 })
+  hit(bus.dry, "greatDrumSticks", { at, gain: 0.45, pan: -0.25, speed: 1.9 })
+  hit(bus.dry, "concertDrum", { at, gain: 0.45 })
+  hit(bus.dry, tuned, { at, gain: 0.4, speed: tuned === "timpaniE" ? 0.971 : 1.03 })
+  hit(bus.wet, "greatDrum", { at, gain: 0.5 })
+  hit(bus.wet, tuned, { at, gain: 0.35 })
 
-  // A fast fall from 390 to 185 Hz.
+  // The body: a fast fall from 640 to 330 Hz, which a phone can still play, and the crack of the blow at 2 to 5 kHz.
   let phase = 0
-  for (let i = 0; i < 0.26 * rate; i++) {
+  const crack = silence(seconds)
+  for (let i = 0; i < 0.3 * rate; i++) {
     const age = i / rate
-    phase += (2 * Math.PI * (185 + 205 * Math.exp(-age / 0.022))) / rate
+    phase += (2 * Math.PI * (330 + 310 * Math.exp(-age / 0.03))) / rate
     const value =
-      Math.tanh(1.8 * Math.sin(phase)) * Math.exp(-age / 0.07) * Math.min(1, age / 0.0012)
+      Math.tanh(2.4 * Math.sin(phase)) * Math.exp(-age / 0.13) * Math.min(1, age / 0.0012)
     const index = Math.round(at * rate) + i
-    for (const side of dry) if (index < side.length) side[index]! += value * 0.34 * power
+    for (const side of [0, 1] as const)
+      if (index < bus.dry[side].length) {
+        bus.dry[side][index]! += value * 0.55
+        crack[side][index] = (random() * 2 - 1) * Math.exp(-age / 0.035) * Math.min(1, age / 0.001)
+      }
   }
+  const snap = filter(filter(crack, "high", 2000), "low", 5000)
+  for (const side of [0, 1] as const)
+    for (let i = 0; i < metal[side].length; i++) metal[side][i]! += snap[side][i]! * 0.8 * power
 
-  hit(dry, "crashTight", { at, gain: 0.34 * power, pan: 0.25 })
-  hit(dry, "crash", {
+  hit(metal, "crashTight", { at, gain: 0.34 * power, pan: 0.25 })
+  hit(metal, "crash", {
     at,
     gain: (rank > 1 ? 0.42 : 0.28) * power,
     pan: -0.3,
-    hold: 0.5 + rank * 0.35,
-    release: 1.2,
+    hold: 0.3 + rank * 0.2,
+    release: 0.9,
   })
   if (rank > 2)
-    hit(dry, "crashWide", { at, gain: 0.36 * power, pan: 0.45, hold: 1.4, release: 1.6 })
-  hit(wet, "crash", { at, gain: 0.16 * power })
+    hit(metal, "crashWide", { at, gain: 0.36 * power, pan: 0.45, hold: 0.9, release: 1.2 })
+  if (rank > 3) hit(metal, "gong", { at, gain: 0.3 * power, hold: 2, release: 2 })
   // Metal on metal: the coin itself.
-  hit(dry, "anvil", { at, gain: 0.2 * power, pan: 0.05 })
-  hit(wet, "anvil", { at, gain: 0.16 * power })
-  hit(dry, "cymbalBell", { at, gain: 0.12 * power, pan: -0.15 })
+  hit(metal, "anvil", { at, gain: 0.26 * power, pan: 0.05 })
+  hit(metal, "cymbalBell", { at, gain: 0.12 * power, pan: -0.15 })
+  // Without most of the deep end, the blow survives a small speaker, and there is room to make it louder.
+  const whole = finish(bus, 0.9, players)
+  const deep = filter(whole, "low", 240)
+  const drums = whole.map((side, s) =>
+    side.map((value, i) => value - 0.55 * deep[s]![i]!),
+  ) as Stereo
+  return { at, drums, metal }
 }
 
 const run = (from: string[], up: number) => from.map((name) => pitch(name) + up)
@@ -158,7 +177,7 @@ function sparkle(
   }
 }
 
-/** Coins raining from `from` to `to`. Each is a recorded coin with a small bell or triangle now and then. */
+/** Coins raining from `from` to `to`. Every third lands close by, so that single coins stand out of the rain. */
 function rain(
   players: Orchestra,
   { dry, wet }: Bus,
@@ -170,29 +189,37 @@ function rain(
 ) {
   const { coin, hit, note, between, random } = players
   for (let i = 0; i < count; i++) {
-    const t = (i + between(0.1, 0.9)) / count
+    const t = (i + between(0.2, 0.8)) / count
     const at = from + (to - from) * t
+    const close = i % 3 === 0
     // Thins out towards the end.
-    const gain = between(0.13, 0.31) * power * (1 - 0.55 * t)
-    const playing = { at, gain, pan: between(-0.85, 0.85), speed: between(0.42, 0.82) }
+    const gain = (close ? between(0.7, 0.95) : between(0.2, 0.4)) * power * (1 - 0.4 * t)
+    const playing = {
+      at,
+      gain,
+      pan: between(-0.85, 0.85),
+      speed: between(0.72, 1.12),
+      hold: close ? 0.035 : 0.015,
+      release: close ? 0.09 : 0.05,
+    }
     coin(dry, playing)
-    if (random() < 0.5) coin(wet, { ...playing, gain: gain * 0.7 })
-    if (random() < 0.3)
+    if (close) coin(wet, { ...playing, gain: gain * 0.25 })
+    if (close && random() < 0.6)
       note(dry, "glock", key + [0, 4, 7, 12][Math.floor(random() * 4)]!, {
         at,
-        gain: gain * 0.16,
+        gain: gain * 0.07,
         pan: -playing.pan,
-        hold: 0.06,
-        release: 0.3,
+        hold: 0.05,
+        release: 0.2,
       })
-    if (random() < 0.14)
+    if (close && random() < 0.35)
       hit(dry, random() < 0.5 ? "triangle" : "triangleOther", {
         at,
-        gain: gain * 0.5,
+        gain: gain * 0.22,
         pan: playing.pan,
         speed: between(1.1, 1.7),
-        hold: 0.05,
-        release: 0.35,
+        hold: 0.03,
+        release: 0.15,
       })
   }
 }
@@ -292,22 +319,29 @@ function finish({ dry, wet }: Bus, seconds: number, { random }: Orchestra): Ster
   return dry.map((side, s) => side.map((value, i) => value + room[s]![i]! * 0.5)) as Stereo
 }
 
+const sum = (a: Stereo, b: Stereo) =>
+  a.map((side, s) => side.map((value, i) => value + b[s]![i]!)) as Stereo
+
 const line = ["A4", "D5", "Fs5", "A5"]
 
-function celebrate(players: Orchestra, tier: TierId, seconds: number): Stereo {
+/** The hits, the music and the coins, apart, so that a hit can push the rest aside. */
+export type Celebration = { slams: Slam[]; music: Stereo; coins: Stereo }
+
+function celebrate(players: Orchestra, tier: TierId, seconds: number): Celebration {
   const { hit, note } = players
   const table: Fanfare = fanfares[tier]
   const rank = ranks[tier]
   const first = table.hits[0] / 1000
   const last = table.end / 1000
   const bus: Bus = { dry: silence(seconds), wet: silence(seconds) }
+  const purse: Bus = { dry: silence(seconds), wet: silence(seconds) }
   const play = (at: number, hold: number, melody: string, chord: Chord, power: number) =>
     brass(players, bus, at, hold, melody, chord, power)
 
   if (rank < 3) {
     const name = table.name / 1000
     const power = rank === 1 ? 0.62 : 0.8
-    slam(players, bus, first, "timpaniD", rank === 1 ? 0.8 : 0.9, rank)
+    const slams = [slam(players, seconds, first, "timpaniD", rank === 1 ? 0.8 : 0.9, rank)]
     play(first, 0.2, line[0]!, major("D"), power)
     if (rank === 2) play(first + 0.36, 0.18, line[1]!, major("G"), power)
     const hold = rank === 1 ? 0.62 : 0.95
@@ -334,12 +368,20 @@ function celebrate(players: Orchestra, tier: TierId, seconds: number): Stereo {
       0.075,
       1,
     )
-    rain(players, bus, first + 0.22, last - 0.75, rank === 1 ? 9 : 20, pitch("D7"), 0.95)
+    // The last chord stays, softly, until the coin leaves.
+    const rest = { at: name + 0.25, rise: 0.3, release: 0.5, hold: last - 0.75 - name }
+    for (const [i, one] of ["D3", "A3", "D4", "Fs4"].entries()) {
+      note(bus.dry, "horn", pitch(one), { ...rest, gain: 0.15, pan: (i - 1.5) * 0.4 })
+      note(bus.wet, "horn", pitch(one), { ...rest, gain: 0.08, pan: (1.5 - i) * 0.4 })
+    }
+    note(bus.dry, "violin", pitch(line[rank]!), { ...rest, gain: 0.13, pan: 0.3 })
+    note(bus.dry, "violin", pitch(line[rank]!) - 12, { ...rest, gain: 0.13, pan: -0.3 })
+    rain(players, purse, first + 0.3, last - 0.45, rank === 1 ? 14 : 24, pitch("D7"), 0.8)
     note(bus.wet, "bell", pitch("D5"), { at: name, gain: 0.05, hold: 1.4, release: 0.6 })
-    return finish(bus, 1.5, players)
+    return { slams, music: finish(bus, 1.5, players), coins: finish(purse, 1, players) }
   }
 
-  slam(players, bus, first, "timpaniD", rank === 4 ? 0.8 : 1, rank)
+  const slams = [slam(players, seconds, first, "timpaniD", 1, 3)]
   const power = rank === 4 ? 0.8 : 1
   const long = rank === 4 ? 0.72 : 1.5
   play(first, 0.28, line[0]!, major("D"), power)
@@ -375,7 +417,7 @@ function celebrate(players: Orchestra, tier: TierId, seconds: number): Stereo {
       hold: 1.6,
       release: 1.2,
     })
-    rain(players, bus, first + 0.25, last - 0.9, 74, pitch("D7"), 1)
+    rain(players, purse, first + 0.3, last - 0.7, 58, pitch("D7"), 1)
     // The melody once more, far away, while the light settles.
     for (const [i, name] of ["A5", "D6", "Fs6", "A6"].entries()) {
       const playing = {
@@ -389,25 +431,26 @@ function celebrate(players: Orchestra, tier: TierId, seconds: number): Stereo {
       note(bus.wet, "glock", pitch(name), playing)
       note(bus.dry, "harp", pitch(name) - 12, { ...playing, gain: 0.07 })
     }
-    return finish(bus, 2.1, players)
+    return { slams, music: finish(bus, 2.1, players), coins: finish(purse, 1, players) }
   }
 
   // Grail: all of it falls away, then comes back a whole tone higher and larger.
   const second = table.hits[1]! / 1000
   const dip = table.dip! / 1000
-  rain(players, bus, first + 0.25, dip, 40, pitch("D7"), 0.95)
-  const before = finish(bus, 2.1, players).map((side) =>
+  rain(players, purse, first + 0.3, dip, 28, pitch("D7"), 0.9)
+  // It is silent for a tenth of a second before the second hit.
+  const falling = (side: Float64Array) =>
     side.map((value, i) => {
       const t = i / rate
-      return value * (t < dip ? 1 : Math.max(0, 1 - (t - dip) / (second - dip - 0.02)) ** 1.6)
-    }),
-  ) as Stereo
+      return value * (t < dip ? 1 : Math.max(0, 1 - (t - dip) / (second - dip - 0.1)) ** 1.6)
+    })
+  const before = finish(bus, 2.1, players).map(falling) as Stereo
+  const coinsBefore = finish(purse, 1, players).map(falling) as Stereo
 
   const after: Bus = { dry: silence(seconds), wet: silence(seconds) }
+  const hoard: Bus = { dry: silence(seconds), wet: silence(seconds) }
   const at = (beat: number) => second + beat
-  slam(players, after, second, "timpaniE", 1.12, 4)
-  hit(after.dry, "gong", { at: second, gain: 0.32, hold: 2.6, release: 2 })
-  hit(after.dry, "cymbal", { at: second, gain: 0.22, pan: -0.5, hold: 2, release: 2 })
+  slams.push(slam(players, seconds, second, "timpaniE", 1.15, 4))
   const full = (beat: number, hold: number, melody: string, chord: Chord) =>
     brass(players, after, at(beat), hold, melody, chord, 1.1)
   full(0, 0.26, "B4", major("E"))
@@ -472,7 +515,7 @@ function celebrate(players: Orchestra, tier: TierId, seconds: number): Stereo {
     hold: 0.9,
     release: 0.9,
   })
-  rain(players, after, at(0.2), last - 0.9, 190, pitch("E7"), 1.05)
+  rain(players, hoard, at(0.3), last - 0.8, 100, pitch("E7"), 1.1)
   for (const [i, name] of ["B5", "E6", "Gs6", "B6"].entries()) {
     const playing = {
       at: at(3.35) + i * 0.2,
@@ -484,8 +527,11 @@ function celebrate(players: Orchestra, tier: TierId, seconds: number): Stereo {
     note(after.dry, "glock", pitch(name), playing)
     note(after.wet, "glock", pitch(name), playing)
   }
-  const again = finish(after, 2.6, players)
-  return before.map((side, s) => side.map((value, i) => value + again[s]![i]!)) as Stereo
+  return {
+    slams,
+    music: sum(before, finish(after, 2.6, players)),
+    coins: sum(coinsBefore, finish(hoard, 1, players)),
+  }
 }
 
 /** The two halves apart, because the hush has to be silent whatever still rings before it. */
@@ -494,8 +540,7 @@ export function perform(files: Record<Source, Uint8Array>, tier: TierId) {
   const seconds = (end + soundTail) / 1000
   const players = orchestra(files, 20_261_223 + ranks[tier])
   const shine = (signal: Stereo) => bell(bell(filter(signal, "high", 32), 3200, 2), 260, 1.5)
-  return {
-    climb: shine(climb(players, tier, seconds)),
-    celebration: shine(celebrate(players, tier, seconds)),
-  }
+  const start = shine(climb(players, tier, seconds))
+  const { slams, music, coins } = celebrate(players, tier, seconds)
+  return { climb: start, slams, music: shine(music), coins }
 }

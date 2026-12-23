@@ -35,9 +35,9 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
   let handsOff = true
   let revealLoad: AbortController | undefined
   let file: ArrayBuffer | undefined
-  let reveal: { context: AudioContext; player: RevealPlayer } | undefined
+  let reveal: RevealPlayer | undefined
   let revealStart: number | undefined
-  let sounding: { context: AudioContext; playback: RevealPlayback } | undefined
+  let sounding: RevealPlayback | undefined
   let over = false
   let furthest = 0
   let lastTime: number | undefined
@@ -72,45 +72,45 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
 
   /**
    * Takes the next step towards the sound of the reveal, if nothing is in its way: load it, then play it. The speaker can
-   * get its context late or change it, so each step asks for it again, and a changed one starts from the decoding.
+   * get its context late, and loses it to the next opening, so each step asks for it again.
    */
   function continueReveal() {
     try {
       const { context } = speaker
-      if (!context || !allowed() || !tier || over) return
-      if (reveal?.context !== context) {
+      if (!context) return stopReveal()
+      if (!allowed() || !tier || over) return
+      if (!reveal) {
         // The tear's recording goes first, unless the tear is over and it never started to load.
         if (!tearSettled && (load || revealStart === undefined)) return prepare()
-        if (handsOff && !revealLoad) void prepareReveal(tier)
+        if (handsOff && !revealLoad) void loadReveal(tier)
         return
       }
-      if (revealStart === undefined || context.state !== "running") return
-      if (sounding?.context === context) return
-      void sounding?.playback.stop().catch(() => {})
-      sounding = undefined
-      const playback = reveal.player.play(revealStart)
-      if (playback) sounding = { context, playback }
+      if (revealStart !== undefined && !sounding && context.state === "running")
+        sounding = reveal.play(revealStart)
     } catch {}
   }
 
-  async function prepareReveal(drawn: TierId) {
+  async function loadReveal(drawn: TierId) {
     // It stays set after a failure, so that a file that cannot be read is asked for only once.
     const { signal } = (revealLoad = new AbortController())
-    let context: AudioContext | undefined
     try {
       file ??= await fetchReveal(drawn, signal)
+      const { context } = speaker
       if (!file || signal.aborted) return
-      context = speaker.context
       if (context) {
         const player = await decodeReveal(context, file)
         if (signal.aborted) return
-        if (speaker.context === context) reveal = { context, player }
-      }
+        reveal = player
+      } else revealLoad = undefined
     } catch {
-      if (signal.aborted || !context || speaker.context === context) return
+      return
     }
-    revealLoad = undefined
     continueReveal()
+  }
+
+  function stopReveal() {
+    void sounding?.stop().catch(() => {})
+    sounding = undefined
   }
 
   /** Looks for the speaker for as long as the reveal lasts. */
@@ -140,7 +140,7 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
     needsAnchor = true
     const ending = sounding
     sounding = undefined
-    speaker.rest(Promise.allSettled([hush(), ending?.playback.stop()]))
+    speaker.rest(Promise.allSettled([hush(), ending?.stop()]))
   }
 
   return {
@@ -208,7 +208,7 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
     },
     leave() {
       try {
-        sounding?.playback.leave()
+        sounding?.leave()
       } catch {}
     },
   }

@@ -161,9 +161,12 @@ for (const lang of languages)
         }
         const outside = await page.locator("#m-price").evaluate((price) => {
           const cell = price.parentElement!.getBoundingClientRect()
-          return price.querySelector("b")!.getBoundingClientRect().right - cell.right
+          const number = price.querySelector("b")!.getBoundingClientRect()
+          const beside = document.getElementById("m-ev")!.getBoundingClientRect()
+          return { right: number.right - cell.right, bottom: number.bottom - beside.bottom }
         })
-        expect.soft(outside, `price ${at}`).toBeLessThanOrEqual(0)
+        expect.soft(outside.right, `price ${at}`).toBeLessThanOrEqual(0)
+        expect.soft(Math.abs(outside.bottom), `the numbers' line ${at}`).toBeLessThan(0.5)
       }
     })
   })
@@ -447,6 +450,17 @@ test.describe("the block check in the proof", () => {
       const sheet = resultSheet(page)
       await expect(sheet.locator(".draw-checks .sk")).toHaveCount(1)
       await expect(sheet.locator(".draw-checks")).not.toContainText("not checked")
+      const heights = () =>
+        sheet
+          .locator(".draw-checks li")
+          .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))
+      // Proof is closed at first. Its rows have a size only when it is open.
+      await sheet.getByText("Proof", { exact: true }).click()
+      const waiting = await heights()
+      await send(page, { check: "matched" })
+      await expect(sheet.locator(".draw-checks")).toContainText("Block value matches")
+      expect(await heights(), "the answer takes the place of its placeholder").toEqual(waiting)
+      await send(page, { check: "checking" })
       await sheet.getByRole("button", { name: focused }).focus()
       await send(page, { check: "mismatched" })
       await expect(sheet.getByRole("alert")).toHaveCount(1)

@@ -60,7 +60,7 @@ export function purchaseResultCard(result: PurchaseResult, check: BlockCheck, ag
       case "checking":
         return [
           verified,
-          h("li", { ariaHidden: "true" }, h("span"), h("span", { className: "sk" }, " ")),
+          h("li", { ariaHidden: "true" }, h("span"), h("span", { className: "sk" }, "\u00a0")),
           received,
         ]
       case "matched":

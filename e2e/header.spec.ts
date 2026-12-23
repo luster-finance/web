@@ -224,6 +224,10 @@ for (const width of [390, 767, 768, 1440])
       )
     const closed = await places()
     expect(await menuLines(page)).toEqual(threeLines)
+    // Half a pixel above the button's centre, so the lines are drawn as thick as lp's.
+    const middle = await box(page, ".menu-trigger span:nth-child(2)")
+    const button = await box(page, ".menu-trigger")
+    expect((middle.top + middle.bottom - button.top - button.bottom) / 2).toBeCloseTo(-0.5, 2)
     await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 
     await trigger.click()

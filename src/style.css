@@ -572,7 +572,8 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 @media (min-width: 821px) { .bar nav { min-width: 296px } }
 /* The menu button and its panel copy lp's .menu-toggle and .mobile-menu. */
 .menu-trigger { position: relative; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
-.menu-trigger span { position: absolute; left: 10px; top: calc(50% - .875px); width: 20px; height: 1.75px; border-radius: 1px; background: currentColor; transition: transform 200ms var(--quick), opacity 200ms var(--quick) }
+/* Half a pixel above centre: lp's button sits on a half pixel, so this makes browsers draw the lines as thick as lp's. */
+.menu-trigger span { position: absolute; left: 10px; top: calc(50% - 1.375px); width: 20px; height: 1.75px; border-radius: 1px; background: currentColor; transition: transform 200ms var(--quick), opacity 200ms var(--quick) }
 .menu-trigger span:first-child { transform: translateY(-6px) }
 .menu-trigger span:last-child { transform: translateY(6px) }
 .menu-trigger[aria-expanded=true] span:first-child { transform: rotate(45deg) }

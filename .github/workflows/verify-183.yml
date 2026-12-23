@@ -31,3 +31,33 @@ jobs:
       - name: Every line of the result
         if: always()
         run: cat result.jsonl
+
+  # iPhoneのSafariそのもの。beforeunloadが来るかはここでしか分からない。
+  simulator:
+    name: imports, Safari in the iOS Simulator
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          found = [(k, d) for k, v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPhone")]
+          print(max(found, key=lambda x: x[0])[1]["udid"])')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          cp verify/imports-183.txt imports-183.mjs
+          node imports-183.mjs serve 5190 result.jsonl 5 > server.log 2>&1 & server=$!
+          sleep 1
+          # Safari's first start on a new device can outlast the command. Asks again only while no page has come.
+          xcrun simctl launch "$device" com.apple.mobilesafari || true
+          sleep 20
+          for _ in {1..8}; do
+            xcrun simctl openurl "$device" http://127.0.0.1:5190/ || true
+            for _ in {1..15}; do grep -q "最初のページが開いた" server.log && break 2; sleep 2; done
+          done
+          grep "最初のページが開いた" server.log
+          wait $server
+      - name: Every line of the result
+        if: always()
+        run: cat server.log result.jsonl

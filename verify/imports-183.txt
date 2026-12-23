@@ -79,6 +79,7 @@ if (action === "serve") {
       const index = cases.indexOf(name) + 1
       return index < cases.length ? `/scene?case=${cases[index]}&run=${run}` : run + 1 < Number(repeat) ? `/scene?case=${cases[0]}&run=${run + 1}` : "/done"
     }
+    if (url.pathname === "/") console.log("最初のページが開いた")
     if (url.pathname === "/") return html(page(`<script>location.href="/scene?case=${cases[0]}&run=0"</script>`))
     if (url.pathname === "/scene") {
       current = `${String(name)} の${run + 1}回目`

@@ -1417,6 +1417,7 @@ for (const surface of ["Account", "Profile Add SOL"] as const) {
 
     await expect(panel).not.toHaveAttribute("data-closing", "")
     expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)
+    expect(await sheetFocus(panel)).toMatchObject({ ring: false })
     await page.keyboard.press("Escape")
     await expect(panel).toHaveCount(0)
     await expect(trigger).toBeFocused()

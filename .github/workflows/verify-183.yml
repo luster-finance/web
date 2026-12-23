@@ -1,0 +1,56 @@
+name: verify LUS-183
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # 1. 合図の順番と、失敗したimportのやり直し。製品のコードは使わない。
+  imports:
+    name: imports, ${{ matrix.browser }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: webkit }
+          - { os: macos-latest, browser: webkit }
+          - { os: ubuntu-latest, browser: chromium }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps ${{ matrix.browser }}
+      - run: |
+          cp verify/imports-183.txt imports-183.mjs
+          node imports-183.mjs serve 5190 result.jsonl 5 & server=$!
+          sleep 1
+          node imports-183.mjs drive 5190 ${{ matrix.browser }}
+          wait $server
+      - name: Every line of the result
+        if: always()
+        run: cat result.jsonl
+
+  # iPhoneのSafariそのもの。beforeunloadが来るかはここでしか分からない。
+  simulator:
+    name: imports, Safari in the iOS Simulator
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          found = [(k, d) for k, v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPhone")]
+          print(max(found, key=lambda x: x[0])[1]["udid"])')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          cp verify/imports-183.txt imports-183.mjs
+          node imports-183.mjs serve 5190 result.jsonl 5 & server=$!
+          sleep 1
+          xcrun simctl openurl "$device" http://127.0.0.1:5190/
+          wait $server
+      - name: Every line of the result
+        if: always()
+        run: cat result.jsonl

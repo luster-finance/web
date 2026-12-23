@@ -1,0 +1,127 @@
+// LUS-183: ページを離れる時の合図の順番と、失敗したimportを同じ文書の中でやり直せるかを調べる。製品のコードは使わない。
+//   node verify/imports-183.mjs serve <port> <出力> <回数>   ページを出し、全部の結果がそろったら終わる
+//   node verify/imports-183.mjs drive <port> webkit|chromium  Playwrightで最初のページを開く
+// 場面: leave=次のページへ移る / none=204で画面に残る / stop=自分で止めて残る / broken=移動なしで503 / flaky=移動なしで1回だけ503
+import { appendFileSync } from "node:fs"
+import { createServer } from "node:http"
+
+const [action, port, target, repeat] = process.argv.slice(2)
+const cases = ["leave", "none", "stop", "broken", "flaky"]
+const page = (body) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>LUS-183</title>${body}`
+
+// ブラウザーの中で動く。記録はsessionStorageに残し、画面に残った時か次のページで送る。
+function scene(name, run, next) {
+  const log = []
+  const note = (type, more) => {
+    log.push({ at: Math.round(performance.now() * 10) / 10, type, ...more })
+    sessionStorage.setItem("log", JSON.stringify({ name, run, ua: navigator.userAgent, log }))
+  }
+  for (const type of ["beforeunload", "pagehide", "pageshow", "visibilitychange"])
+    (type === "visibilitychange" ? document : window).addEventListener(type, (e) => note(type, { persisted: e.persisted }))
+  window.navigation?.addEventListener("navigate", () => note("navigate"))
+  window.navigation?.addEventListener("navigateerror", () => note("navigateerror"))
+  const send = () => fetch("/report", { method: "POST", body: sessionStorage.getItem("log") }).then(
+    () => (location.href = next),
+    (error) => (note("report fails", { message: String(error) }), (location.href = `/next?case=${name}&run=${run}`)),
+  )
+  const file = `/module.js?case=${name}&run=${run}`
+  let probed
+  const probe = (done) => {
+    probed ??= performance.now()
+    const image = new Image()
+    image.onload = () => (note("image loads"), done())
+    image.onerror = () => {
+      note("image fails")
+      if (performance.now() - probed < 10_000) setTimeout(() => probe(done), 50)
+      else {
+        note("image never loads")
+        done()
+      }
+    }
+    image.src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
+  }
+  note("start", { navigation: "navigation" in window })
+  void import(file).then(
+    () => {
+      note("import loads")
+      if (name !== "leave") void send()
+    },
+    (error) => {
+      note("import fails", { message: String(error) })
+      probe(() =>
+        import(file)
+          .then(() => note("again loads"), (again) => note("again fails", { message: String(again) }))
+          .then(() => import(file + "&fresh"))
+          .then(() => note("other URL loads"), (other) => note("other URL fails", { message: String(other) }))
+          .then(send),
+      )
+    },
+  )
+  if (name === "broken" || name === "flaky") return
+  setTimeout(() => {
+    note("press")
+    document.querySelector("a").click()
+    if (name === "stop") setTimeout(() => (note("stop"), window.stop()), 100)
+  }, 300)
+}
+
+if (action === "serve") {
+  const asked = new Map()
+  let left = cases.length * Number(repeat)
+  const later = (ms, run) => setTimeout(() => run(), ms)
+  let current = "最初のページ"
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, "http://x")
+    const name = url.searchParams.get("case")
+    const run = Number(url.searchParams.get("run"))
+    const html = (text) => response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" }).end(text)
+    const following = () => {
+      const index = cases.indexOf(name) + 1
+      return index < cases.length ? `/scene?case=${cases[index]}&run=${run}` : run + 1 < Number(repeat) ? `/scene?case=${cases[0]}&run=${run + 1}` : "/done"
+    }
+    if (url.pathname === "/") return html(page(`<script>location.href="/scene?case=${cases[0]}&run=0"</script>`))
+    if (url.pathname === "/scene") {
+      current = `${String(name)} の${run + 1}回目`
+      const to = { leave: `/next?case=${name}&run=${run}`, none: "/none", stop: `/next?case=${name}&run=${run}` }[name] ?? "/none"
+      return html(page(`<a href="${to}">次へ</a><script>(${String(scene)})(${JSON.stringify(name)},${run},${JSON.stringify(following())})</script>`))
+    }
+    if (url.pathname === "/module.js") {
+      const key = url.search
+      asked.set(key, (asked.get(key) ?? 0) + 1)
+      const count = asked.get(key)
+      const good = () => response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }).end("export default 1")
+      if (url.searchParams.has("fresh")) return good()
+      if (name === "broken" || (name === "flaky" && count === 1)) return response.writeHead(503).end()
+      // 1回目は遅らせて、取得の途中で離れるようにする。
+      return count === 1 && name !== "flaky" ? later(3000, good) : good()
+    }
+    if (url.pathname === "/none") return later(500, () => response.writeHead(204).end())
+    if (url.pathname === "/next") return later(1000, () => html(page(`<script>fetch("/report",{method:"POST",body:sessionStorage.getItem("log")}).then(()=>location.href=${JSON.stringify(following())})</script>`)))
+    if (url.pathname === "/report") {
+      let body = ""
+      request.on("data", (part) => (body += part))
+      return request.on("end", () => {
+        const row = JSON.parse(body)
+        appendFileSync(target, JSON.stringify({ ...row, asked: asked.get(`?case=${row.name}&run=${row.run}`) }) + "\n")
+        console.log(row.name, row.run, row.log.map(({ at, type }) => `${type}@${at}`).join("  "))
+        response.writeHead(200).end()
+        if (--left === 0) later(500, () => process.exit(0))
+      })
+    }
+    return html(page("終わり"))
+  })
+  server.listen(Number(port), "127.0.0.1", () => console.log("serving", server.address().port))
+  later(Number(repeat) * 120_000 + 60_000, () => (console.log(`時間切れ。${current}で止まった。残り${String(left)}`), process.exit(1)))
+} else {
+  const browser = await (await import("@playwright/test"))[target].launch()
+  const tab = await browser.newPage()
+  tab.on("pageerror", (error) => console.log("pageerror", error.message))
+  await tab.goto(`http://127.0.0.1:${port}/`, { waitUntil: "commit" })
+  await tab.waitForURL("**/done", { timeout: 660_000 }).catch(async (error) => {
+    console.log("時間切れ。開いていたページ:", tab.url())
+    const log = await Promise.race([tab.evaluate(() => sessionStorage.getItem("log")), new Promise((done) => setTimeout(() => done("5秒返事なし"), 5000))]).catch(String)
+    console.log("その時の記録:", log)
+    throw error
+  })
+  await browser.close()
+}

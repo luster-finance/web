@@ -3,10 +3,15 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { packSpeaker } from "../src/edition/pack-opening/audio-context"
 
 class ControlledAudio {
+  static created = 0
   state: AudioContextState = "suspended"
   resumes = 0
   resumeWhen?: Promise<void>
   suspension?: ReturnType<typeof Promise.withResolvers<void>>
+
+  constructor() {
+    ControlledAudio.created++
+  }
 
   async resume() {
     this.resumes++
@@ -27,9 +32,10 @@ class ControlledAudio {
   }
 }
 
+let reducedMotion = false
 const bindings = {
   AudioContext: ControlledAudio,
-  matchMedia: () => ({ matches: false }),
+  matchMedia: () => ({ matches: reducedMotion }),
 }
 const originals = new Map(
   Object.keys(bindings).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]),
@@ -40,6 +46,31 @@ afterAll(() => {
   for (const [name, descriptor] of originals) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor)
     else Reflect.deleteProperty(globalThis, name)
+  }
+})
+
+test("sound off and reduced motion never touch the audio device or session", () => {
+  const originalSession = Object.getOwnPropertyDescriptor(navigator, "audioSession")
+  let sessionReads = 0
+  Object.defineProperty(navigator, "audioSession", {
+    configurable: true,
+    get() {
+      sessionReads++
+      return { type: "auto" }
+    },
+  })
+  try {
+    const speaker = packSpeaker()
+    const access = () => ({ contexts: ControlledAudio.created, sessionReads })
+    speaker.activate(false)
+    expect(access()).toEqual({ contexts: 0, sessionReads: 0 })
+    reducedMotion = true
+    speaker.activate(true)
+    expect(access()).toEqual({ contexts: 0, sessionReads: 0 })
+  } finally {
+    reducedMotion = false
+    if (originalSession) Object.defineProperty(navigator, "audioSession", originalSession)
+    else Reflect.deleteProperty(navigator, "audioSession")
   }
 })
 

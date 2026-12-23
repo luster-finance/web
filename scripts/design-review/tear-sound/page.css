@@ -1,0 +1,46 @@
+dialog.tear-stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--margin);
+  border: 0;
+  background: var(--neutral);
+  color: var(--secondary);
+  font: 400 14px/1.5 var(--sans);
+  text-align: center;
+}
+dialog.tear-stage[open] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+/* The packs open on their own dark ground. */
+dialog.tear-stage:empty {
+  background: var(--primary);
+}
+dialog.tear-stage p {
+  margin: 0;
+}
+
+dialog.pack-opening .tear-choice {
+  top: calc(14px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  translate: -50%;
+}
+dialog.pack-opening .tear-choice .pill[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--primary);
+}
+@media (max-width: 359px) {
+  dialog.pack-opening .tear-choice {
+    top: calc(62px + env(safe-area-inset-top));
+  }
+}

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const reviewMarker =
-  /pack-measure|最後まで引いても大丈夫です|pack-grail|design-review:switch-wallet|fullVersionList|purchase-preview|purchase-review|Simulated wallet approval|Sample read failure/
+  /pack-measure|tearSoundLog|最後まで引いても大丈夫です|pack-grail|design-review:switch-wallet|fullVersionList|purchase-preview|purchase-review|Simulated wallet approval|Sample read failure/
 
 // The routes this site no longer has. Their names must not come back with a copied file.
 const retiredRoute =

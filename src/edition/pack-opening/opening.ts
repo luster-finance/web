@@ -13,6 +13,7 @@ import {
   tiers,
   tween,
   wait,
+  type PackAudio,
 } from "./effects"
 
 import "./opening.css"
@@ -54,6 +55,7 @@ export function playOpening(
   show: (card: PackCard) => Sheet | undefined,
   ownerSignal: AbortSignal,
   isCurrent: () => boolean,
+  audio: PackAudio = sound(),
 ) {
   const canOpen =
     import.meta.env.MODE !== "design-review" ||
@@ -64,7 +66,6 @@ export function playOpening(
   const complete = Promise.withResolvers<void>()
   const preference = matchMedia("(prefers-reduced-motion: reduce)")
   const touch = matchMedia("(pointer: coarse)").matches
-  const audio = sound()
   let phase: Phase = "enter"
   let advancing = false
   let torn = false
@@ -348,6 +349,7 @@ export function playOpening(
   function tear(next: number, speed = 0) {
     progress = clamp(next)
     if (!reduceMotion()) {
+      audio.move?.(progress)
       const x = progress * width
       let ticks = 0
       while (tooth < jagged.length && jagged[tooth].x < x) {
@@ -499,6 +501,7 @@ export function playOpening(
   }
   async function resetTear() {
     setPhase("returning")
+    audio.reseal?.()
     const stage = restart()
     const from = progress
     await tween(

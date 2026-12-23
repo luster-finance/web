@@ -223,13 +223,19 @@ export function particles(canvas: HTMLCanvasElement, signal: AbortSignal) {
 }
 
 const soundKey = "luster-pack-audio"
-export function sound() {
+/** An audio context that outlives one opening. `rest` stops what is sounding. */
+export type SharedAudio = { context: AudioContext; rest(): void }
+export function sound(shared?: SharedAudio) {
   let enabled = true
   try {
     enabled = localStorage.getItem(soundKey) !== "off"
   } catch {}
-  let context: AudioContext | undefined
+  let context = shared?.context
 
+  function rest() {
+    if (shared) shared.rest()
+    else void context?.suspend().catch(() => {})
+  }
   function play(callback: (ctx: AudioContext, at: number) => void) {
     if (enabled && context?.state === "running") {
       try {
@@ -267,7 +273,7 @@ export function sound() {
       try {
         localStorage.setItem(soundKey, enabled ? "on" : "off")
       } catch {}
-      if (!enabled) void context?.suspend().catch(() => {})
+      if (!enabled) rest()
     },
     activate() {
       if (!enabled) return
@@ -276,11 +282,10 @@ export function sound() {
         if (context.state !== "running") void context.resume().catch(() => {})
       } catch {}
     },
-    silence() {
-      void context?.suspend().catch(() => {})
-    },
+    silence: rest,
     close() {
-      void context?.close().catch(() => {})
+      if (shared) shared.rest()
+      else void context?.close().catch(() => {})
     },
     tear(progress: number, speed: number) {
       play((ctx, at) => {
@@ -318,4 +323,11 @@ export function sound() {
       })
     },
   }
+}
+
+export type PackAudio = ReturnType<typeof sound> & {
+  /** Every frame of a tear, also while it stands still or goes back. */
+  move?(progress: number): void
+  /** The seal closes again, so the next tear starts on an intact pack. */
+  reseal?(): void
 }

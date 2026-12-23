@@ -131,6 +131,23 @@ test("another wallet never sees or continues this wallet's purchase", async ({ p
   expect(signed).toHaveLength(1)
 })
 
+for (const from of ["/market", "/coins/10", "/profile"])
+  test(`Draw now on ${from} goes on to the one approval`, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await page.goto(from + "?lang=en&signer=injected")
+    await page.locator(".account button").click()
+    await expect(page.locator(".account-trigger")).toBeVisible()
+    await page.locator("#content a[data-free-draw]").first().click()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    await expect(button(page)).toHaveText("Drawing your coin…")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(signed).toHaveLength(1)
+    // The press is used up: coming back later starts nothing.
+    await page.reload()
+    await expect(button(page)).toHaveText("Draw now")
+    expect(signed).toHaveLength(1)
+  })
+
 test("signing in reads the pool again before anything else", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await chain.set({ busy: true })

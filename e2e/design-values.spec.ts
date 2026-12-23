@@ -179,7 +179,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     dialog.className = "sheet framed-sheet"
     dialog.dataset.sheetFull = ""
     dialog.innerHTML = `<div class="account-menu"></div>
-      <div class="quote"><div class="verdict"></div></div>
+      <div class="tile"></div>
       <div class="chart-ref"><em>Gacha value</em></div>
       <p class="notice">Plain</p><p class="notice error">Failed</p>
       <p class="deposit-balance"><b>0 SOL</b></p>`
@@ -189,8 +189,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
       getComputedStyle(dialog.querySelector(selector)!).backgroundColor
     const result = {
       menu: background(".account-menu"),
-      quote: background(".quote"),
-      verdict: background(".verdict"),
+      tile: background(".tile"),
       chartLabel: background(".chart-ref em"),
       notice: background(".notice:not(.error)"),
       error: background(".notice.error"),
@@ -202,8 +201,7 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
   })
   expect(colours).toEqual({
     menu: "rgba(0, 0, 0, 0)",
-    quote: "rgb(255, 255, 255)",
-    verdict: "rgb(246, 244, 238)",
+    tile: "rgb(255, 255, 255)",
     chartLabel: "rgb(246, 244, 238)",
     notice: "rgb(255, 255, 255)",
     error: "rgb(251, 243, 240)",
@@ -357,6 +355,30 @@ test("a long balance wraps inside Add SOL on a phone", async ({ page }) => {
   }
 })
 
+test("a long balance keeps one line inside Add SOL on a phone", async ({ page }) => {
+  await page.goto("/?lang=en")
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const balance = await page.evaluate(() => {
+      const dialog = document.createElement("dialog")
+      dialog.className = "sheet framed-sheet"
+      dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
+        <div class="sheet-body"><p class="deposit-balance"><b style="--characters:19">1,234.123456789 SOL</b></p></div>`
+      document.body.append(dialog)
+      dialog.showModal()
+      const body = dialog.querySelector(".sheet-body")!
+      const result = {
+        overflow: body.scrollWidth - body.clientWidth,
+        height: dialog.querySelector(".deposit-balance")!.getBoundingClientRect().height,
+      }
+      dialog.remove()
+      return result
+    })
+    expect(balance, `at ${width}px`).toEqual({ overflow: 0, height: 52 })
+  }
+})
+
 for (const lang of ["en", "ja", "zh-CN", "ko"])
   test(`the price change keeps its sign, amount and period apart (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
@@ -436,16 +458,7 @@ test("Japanese headings wrap between phrases", async ({ page }) => {
     )
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 })
-    await page.goto("/?pay=1&lang=ja")
-    const pay = page.locator("dialog.sheet[open] h2")
-    await expect(pay).toContainText("500")
-    await page.evaluate(() => document.fonts.ready)
-    const lines = (await headings()).find((heading) => heading.join("").includes("支払う"))
-    expect(
-      lines?.map((line) => line.replace("￥", "¥")),
-      `payment at ${width}px`,
-    ).toEqual(["¥500を", "トークンで支払う"])
-    for (const path of ["/market", "/profile", "/trade-demo"]) {
+    for (const path of ["/", "/market", "/profile", "/trade-demo"]) {
       await page.goto(`${path}?lang=ja`)
       await expect(page.locator("h1").first()).toBeVisible()
       await page.evaluate(() => document.fonts.ready)

@@ -1,4 +1,4 @@
-// Injects a Wallet Standard wallet backed by a test keypair held by the test runner.
+// Injects a Wallet Standard wallet. Its key stays in the test runner, or in another program.
 import { ed25519 } from "@noble/curves/ed25519"
 import type { Page } from "@playwright/test"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
@@ -8,14 +8,18 @@ declare global {
     __lusterTestSign(base64: string): Promise<string>
   }
 }
-import { type Keypair, Transaction, VersionedTransaction } from "@solana/web3.js"
+import { type Keypair, type PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js"
+
+/** A key the test made, or a public address whose signatures come from somewhere else, in base64. */
+type Signer = Keypair | { publicKey: PublicKey; sign: (unsigned: string) => Promise<string> }
 
 export async function injectWallet(
   page: Page,
-  key: Keypair,
+  key: Signer,
   { beforeSign }: { beforeSign?: (transaction: Uint8Array) => void | Promise<void> } = {},
 ) {
   await page.exposeFunction("__lusterTestSign", async (base64: string) => {
+    if ("sign" in key) return key.sign(base64)
     const bytes = Buffer.from(base64, "base64")
     if (beforeSign) await beforeSign(bytes)
     try {
@@ -28,11 +32,12 @@ export async function injectWallet(
       return Buffer.from(tx.serialize()).toString("base64")
     }
   })
-  await page.exposeFunction("__lusterTestSignMessage", (base64: string) =>
-    Buffer.from(ed25519.sign(Buffer.from(base64, "base64"), key.secretKey.slice(0, 32))).toString(
-      "base64",
-    ),
-  )
+  await page.exposeFunction("__lusterTestSignMessage", (base64: string) => {
+    if ("sign" in key) throw new Error("This wallet signs transactions only")
+    return Buffer.from(
+      ed25519.sign(Buffer.from(base64, "base64"), key.secretKey.slice(0, 32)),
+    ).toString("base64")
+  })
   await page.addInitScript(
     ({ address, bytes }) => {
       const chains = ["solana:testnet", "solana:devnet"] as const

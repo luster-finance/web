@@ -1,5 +1,5 @@
 import { mountAccountMenu } from "./account-menu"
-import { clusters } from "./catalog"
+import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
 import { installFreeDrawIntent } from "./edition/free-draw-intent"
 import { bindMarketDeparture } from "./edition/market-departure-entry"

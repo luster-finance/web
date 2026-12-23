@@ -470,7 +470,7 @@ test("Market status chips accept their first tap before inventory and keep the l
   await page.route("**/api/v3/inventory?*", async (route) => {
     await inventory
     await route.fulfill({
-      json: { index: { indexedAt: 1, pool: { availableSerials: [7, 29, 41] } } },
+      json: { index: { indexedAt: 1, pool: { seeded: 100, availableSerials: [7, 29, 41] } } },
     })
   })
   // The shell reads the pool ahead of the page's own module, so listen before either can ask.

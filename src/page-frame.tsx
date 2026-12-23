@@ -18,31 +18,23 @@ const openingCards = () => (matchMedia("(max-width: 639px)").matches ? 6 : OPENI
 
 // The main region. From the press until the router commits, it shows the pressed page's opening screen,
 // rendered from the same components as the Worker, so the swap moves nothing.
-export function PageFrame({
-  ticket,
-  drawBar,
-  children,
-}: {
-  ticket: number | null
-  drawBar: ReactNode
-  children: ReactNode
-}) {
+export function PageFrame({ drawBar, children }: { drawBar: ReactNode; children: ReactNode }) {
   const path = asPagePath(usePathname() ?? "")
   const pressed = usePressedMenu()
   const pending = pressed === path ? null : pressed
-  useEffect(() => rehearse(ticket), [ticket])
+  useEffect(rehearse, [])
   return (
     <>
       <main id="content" tabIndex={-1} data-pending={pending ?? undefined}>
         {children}
-        {pending && <OpeningScreen path={pending} ticket={ticket} />}
+        {pending && <OpeningScreen path={pending} />}
       </main>
       <div className="draw-bar-motion">{(path === "/" || pending === "/") && drawBar}</div>
     </>
   )
 }
 
-function OpeningScreen({ path, ticket }: { path: MenuPath; ticket: number | null }) {
+function OpeningScreen({ path }: { path: MenuPath }) {
   const display = {
     ...currentDisplay(),
     rateDate: null,
@@ -52,7 +44,7 @@ function OpeningScreen({ path, ticket }: { path: MenuPath; ticket: number | null
   return (
     <div data-route-skeleton={path}>
       {path === "/" ? (
-        <MarketPage display={display} ticket={ticket} first={first} />
+        <MarketPage display={display} first={first} />
       ) : path === "/market" ? (
         <MarketCatalog display={display} first={first} />
       ) : (
@@ -64,7 +56,7 @@ function OpeningScreen({ path, ticket }: { path: MenuPath; ticket: number | null
 
 // The first press runs this code, its styles and its text for the first time, which costs a slow phone a few
 // frames. Lay each screen out once in idle time and remove it in the same task, so nothing else finds it.
-function rehearse(ticket: number | null) {
+function rehearse() {
   const left = Object.keys(pages) as MenuPath[]
   const next = () => {
     const path = left.pop()
@@ -73,7 +65,7 @@ function rehearse(ticket: number | null) {
     const stage = document.createElement("form")
     stage.className = "rehearsal"
     const root = createRoot(stage)
-    flushSync(() => root.render(<OpeningScreen path={path} ticket={ticket} />))
+    flushSync(() => root.render(<OpeningScreen path={path} />))
     document.getElementById("content")?.append(stage)
     stage.getBoundingClientRect()
     stage.remove()

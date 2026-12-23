@@ -1,18 +1,19 @@
 // Read API over the Edition V3 index. Every answer carries the index status, so the page can show lag,
 // pending runs and failures instead of presenting stale data as current.
+import { clusters } from "../../src/clusters.ts"
 import { addresses, rpcClient, runIndex, SIZE } from "./indexer.ts"
 import type { IndexDb, IndexEnv, IndexContext, Statement, IndexRow } from "./types"
 
 const STALE_MS = 15_000
 const MIN_RUN_GAP_MS = 45_000
-const ALLOWED_METADATA = "https://testnet.luster.finance/inventory/v3/"
+const ALLOWED_METADATA = "https://testnet.luster.finance/inventory/"
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
 
 // api.devnet.solana.com and devnet.rpcpool.com refuse requests from Cloudflare Workers (CF-Worker header, HTTP 403);
 // set V3_RPC_URLS (secret) to a keyed endpoint for production. Local dev reaches every endpoint.
 export const v3Config = (env: IndexEnv) => ({
-  programId: env.V3_PROGRAM_ID || "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
+  programId: env.V3_PROGRAM_ID || clusters.devnet.programId,
   rpc:
     env.V3_RPC_URLS ||
     "https://solana-devnet.api.onfinality.io/public,https://api.devnet.solana.com",

@@ -43,6 +43,7 @@ export function purchaseResultCard(result: PurchaseResult, check: BlockCheck, ag
     h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Draw again")
   const coins = h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins")
 
+  const matched = "Block value matches 2 network providers"
   function lines({ kind }: BlockCheck) {
     const verified = line("ok", "Draw calculation verified with Luster’s proof")
     const received = line("ok", `Received by your wallet ${short(result.buyer)}`)
@@ -50,11 +51,12 @@ export function purchaseResultCard(result: PurchaseResult, check: BlockCheck, ag
       case "checking":
         return [
           verified,
-          h("li", { ariaHidden: "true" }, h("span"), h("span", { className: "sk" }, "\u00a0")),
+          // As many lines as the usual answer takes in this language and width, so nothing below it moves.
+          h("li", { ariaHidden: "true" }, h("span"), h("span", { className: "sk" }, matched)),
           received,
         ]
       case "matched":
-        return [verified, line("ok", "Block value matches 2 network providers"), received]
+        return [verified, line("ok", matched), received]
       case "unchecked":
         return [
           verified,

@@ -50,7 +50,11 @@ export const scenarios = {
     state: { pool: "unreadable", after: { kind: "refused" } },
   },
   checking: { number: "08", label: "受付可否を再確認中", state: { checking: true } },
-  wallet: { number: "09", label: "ウォレットの承認待ち", state: { own: own("wallet") } },
+  wallet: {
+    number: "09",
+    label: "ウォレットの承認待ち",
+    state: { own: { stage: "wallet", paid: drawPrice } },
+  },
   confirming: { number: "10", label: "購入の確定待ち", state: { own: own("sent") } },
   drawing: { number: "11", label: "抽選中", state: { own: own("drawing") } },
   "result-unknown": {
@@ -65,7 +69,11 @@ export const scenarios = {
     state: { after: { kind: "refunded", paid: drawPrice, signature } },
   },
   cancelled: { number: "15", label: "署名を取り消した", state: { after: { kind: "cancelled" } } },
-  preparing: { number: "16", label: "押した後の確認中", state: { own: own("preparing") } },
+  preparing: {
+    number: "16",
+    label: "押した後の確認中",
+    state: { own: { stage: "preparing", paid: drawPrice } },
+  },
   "checking-result": {
     number: "17",
     label: "購入後の結果を再確認中",

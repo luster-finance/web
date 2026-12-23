@@ -43,6 +43,16 @@ const panel = (page: Page) => {
   }
 }
 
+/** The states that point to the buyer's transaction. Before the signature there is none. */
+const withLink = new Set<ScenarioName>([
+  "confirming",
+  "drawing",
+  "result-unknown",
+  "checking-result",
+  "refunding",
+  "refunded",
+])
+
 /** Shows each state in turn and measures the panel, its text and the fixed bar in the same page. */
 const measure = (page: Page, names: ScenarioName[]) =>
   page.evaluate(async (names) => {
@@ -94,6 +104,7 @@ const measure = (page: Page, names: ScenarioName[]) =>
         same: !phone || button!.textContent === barButton.textContent,
         overflow: document.documentElement.scrollWidth - innerWidth,
         text: status!.textContent!,
+        links: status!.querySelectorAll("a").length,
         warnings: machine.querySelectorAll(".notice, [role=alert]").length,
       }
     })
@@ -120,6 +131,7 @@ for (const lang of languages)
         expect.soft(state.same, `${name}: the bar says what the panel says`).toBe(true)
         expect.soft(state.overflow, name).toBeLessThanOrEqual(0)
         expect.soft(state.warnings, name).toBe(0)
+        expect.soft(state.links, name).toBe(withLink.has(state.scenario) ? 1 : 0)
         expect.soft(state.text, name).not.toMatch(/\d\s*(?:s\b|sec|min|秒|分|초)/)
       }
     }
@@ -323,7 +335,7 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
     .getByRole("dialog", { name: "Open your pack" })
     .getByRole("button", { name: "Open", exact: true })
     .click()
-  const result = page.getByRole("dialog", { name: "Korvia Owl" })
+  const result = page.getByRole("dialog", { name: "Theron Owl" })
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks")).toContainText("Block value matches")
   await result.getByRole("button", { name: "Draw again" }).click()
@@ -390,6 +402,21 @@ test.describe("the block check in the proof", () => {
         "Block value doesn’t match. This result can’t be confirmed.",
       )
       expect((await contact.boundingBox())!.height).toBe(44)
+      const edges = await notice.evaluate((element) => {
+        const left = (node: Node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return Math.round(range.getBoundingClientRect().left)
+        }
+        return {
+          width: element.getBoundingClientRect().width,
+          card: element.closest(".result-card")!.getBoundingClientRect().width,
+          sentence: left(element.querySelector("[role=alert]")!),
+          contact: left(element.querySelector("a")!),
+        }
+      })
+      expect(edges.width).toBe(edges.card)
+      expect(edges.contact).toBe(edges.sentence)
       while (!(await contact.evaluate((link) => link === document.activeElement)))
         await page.keyboard.press("Tab")
       const ring = await contact.evaluate((link) => {
@@ -454,7 +481,8 @@ test.describe("the block check in the proof", () => {
 
   test("a pull in the profile opens the saved answer", async ({ page }) => {
     await open(page, { check: "mismatched" }, "/profile")
-    await page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl" }).click()
+    await page.getByText("Pulls", { exact: true }).click()
+    await page.locator("#p-pulls").getByRole("button", { name: "Theron Owl" }).click()
     const sheet = resultSheet(page)
     await expect(sheet.getByRole("alert")).toBeVisible()
     await expect(sheet.locator(".sheet-actions")).toHaveCount(0)

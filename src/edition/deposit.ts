@@ -125,13 +125,6 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
       handoff,
     },
   )
-  if (event && event.detail > 0) {
-    sheet.dialog.dataset.depositPointer = ""
-    sheet.dialog.addEventListener("keydown", () => delete sheet.dialog.dataset.depositPointer, {
-      capture: true,
-      once: true,
-    })
-  }
   unsubscribe = onSession(() => {
     if (walletScope() !== scope) sheet.dispose()
   })

@@ -84,10 +84,10 @@ export function restoreSheetFocus(
   }
 }
 
-// The browser places the first focus and can draw a ring there that no key asked for. A text field always shows it.
-function hideUnaskedRing(dialog: HTMLDialogElement) {
+// The browser can draw a ring that no key asked for when it places focus in a sheet. A text field always shows it.
+function hideRing(dialog: HTMLDialogElement) {
   const first = document.activeElement
-  if (pressedByKey || !(first instanceof HTMLElement) || !dialog.contains(first)) return
+  if (!(first instanceof HTMLElement) || !dialog.contains(first)) return
   if (!first.matches(":focus-visible") || first.matches(":read-write")) return
   const options = { preventScroll: true, focusVisible: false }
   // Focusing again is a no-op until blur.
@@ -238,6 +238,7 @@ export function bindSheet(
     if (dialog.open) {
       if (modal !== asModal) {
         const focused = document.activeElement
+        const ring = focused?.matches(":focus-visible")
         dialog.close()
         modal = asModal
         if (asModal) dialog.showModal()
@@ -245,6 +246,7 @@ export function bindSheet(
         sheetChanged(dialog)
         if (focused instanceof HTMLElement && dialog.contains(focused))
           focused.focus({ preventScroll: true })
+        if (!ring) hideRing(dialog)
       }
       return
     }
@@ -257,7 +259,7 @@ export function bindSheet(
     }
     if (asModal) dialog.showModal()
     else dialog.show()
-    hideUnaskedRing(dialog)
+    if (!pressedByKey) hideRing(dialog)
     sheetChanged(dialog)
     window.addEventListener("pagehide", leave)
   }

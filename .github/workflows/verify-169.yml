@@ -1,0 +1,47 @@
+name: verify LUS-169
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  held:
+    name: LUS-169, a press held while the account view leaves, ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        project: [mobile-webkit, desktop-webkit, mobile-chromium, desktop-chromium]
+    env:
+      RELEASE: "40123c1fa9b8d04da57bd2c09fcb2770d2e5d2a9"
+      PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
+      DESIGN_REVIEW_URL: http://127.0.0.1:5181
+      BASE_URL: http://127.0.0.1:5181
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium chrome webkit
+      - name: Build and start the release
+        run: |
+          git fetch -q origin "$RELEASE"
+          git worktree add -q "$RUNNER_TEMP/release" "$RELEASE"
+          cd "$RUNNER_TEMP/release"
+          bun install --frozen-lockfile --ignore-scripts > /dev/null
+          # The review fixture's sign-out leaves a mark, so the runs can be counted. The app is untouched.
+          sed -i 's/^export async function signOut() {$/&\n  performance.mark("signOut")/' scripts/design-review/session.ts
+          git diff | grep '^+  performance.mark("signOut")'
+          CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review > build.log
+          nohup node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5181 --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in {1..30}; do curl -fsS "$BASE_URL/design-review" > /dev/null && break; sleep 1; done
+          curl -fsS "$BASE_URL/design-review" > /dev/null
+          cp "$GITHUB_WORKSPACE/verify/held169.txt" e2e/sheet-focus.spec.ts
+      - name: Ten runs of every case
+        run: |
+          cd "$RUNNER_TEMP/release"
+          bunx playwright test sheet-focus.spec.ts --project="${{ matrix.project }}" --repeat-each=10 --reporter=list --trace=off

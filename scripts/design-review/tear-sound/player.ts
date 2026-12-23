@@ -13,6 +13,14 @@ export type TearPlayer = {
   hush(): Promise<void>
 }
 
+/** When a sound that starts at `at` (seconds) is at its peak, starts to fall, and is silent. */
+export function envelope({ attack, length, release }: Voice, at: number) {
+  const full = at + attack / 1000
+  const end = at + length / 1000
+  // A grain falls as soon as it peaks. Rounding can put the fall a hair before the peak, and Web Audio then drops the rise.
+  return { full, fall: Math.max(full, end - release / 1000), end }
+}
+
 /** `now` is the clock of the voices, in ms. */
 export function tearPlayer(
   context: AudioContext,
@@ -46,15 +54,15 @@ export function tearPlayer(
       for (const voice of voices) {
         const asked = offset + voice.at / 1000
         const at = Math.max(asked, context.currentTime)
-        const end = at + voice.length / 1000
         const source = context.createBufferSource()
         const gain = context.createGain()
         const peak = gainOf(voice, material)
+        const { full, fall, end } = envelope(voice, at)
         source.buffer = voice.sample === "rip" ? rip : grains[voice.sample]
         source.playbackRate.value = voice.rate
         gain.gain.setValueAtTime(0, at)
-        gain.gain.linearRampToValueAtTime(peak, at + voice.attack / 1000)
-        gain.gain.setValueAtTime(peak, end - voice.release / 1000)
+        gain.gain.linearRampToValueAtTime(peak, full)
+        gain.gain.setValueAtTime(peak, fall)
         gain.gain.linearRampToValueAtTime(0, end)
         if (voice.cutoff === null) source.connect(gain)
         else {

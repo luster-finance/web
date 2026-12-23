@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 
 import { tearEngine, type Voice } from "../scripts/design-review/tear-sound/engine"
+import { envelope } from "../scripts/design-review/tear-sound/player"
 
 const frame = 1000 / 60
 const isRip = ({ sample }: Voice) => sample === "rip"
@@ -103,4 +104,13 @@ test("a stalled frame does not pile up more than 24 sounds at once", () => {
     expect(
       voices.filter((other) => other.at <= at && at < other.at + other.length).length,
     ).toBeLessThanOrEqual(24)
+})
+
+test("no sound starts to fall before it is at its peak, which would cut the rise off with a click", () => {
+  for (let seed = 0; seed < 20; seed++)
+    for (const voice of sounds(pull(tearEngine(32, seed), 0, 1, 1, 1234.5))) {
+      const { full, fall, end } = envelope(voice, voice.at / 1000)
+      expect(fall).toBeGreaterThanOrEqual(full)
+      expect(end).toBeGreaterThan(fall)
+    }
 })

@@ -1,6 +1,9 @@
 // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
 // Each test records every frame from the action until the motion is over and judges what those frames show.
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Page, type Response } from "@playwright/test"
+import type { Manifest } from "vite"
 
 import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
 import {
@@ -1321,6 +1324,212 @@ test("every move stays in one document without Privy requests or layout shifts",
     expect(await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts)).toEqual(
       [],
     )
+})
+
+test.describe("leaving Market before its components have loaded", () => {
+  const isMarketDocument = (url: URL) => url.pathname === "/market" && !url.searchParams.has("_rsc")
+  const isProfileDocument = (url: URL) =>
+    url.pathname === "/profile" && !url.searchParams.has("_rsc")
+  // What React puts in place of a page whose component failed to load.
+  const errorScreen = (page: Page) => page.getByRole("heading", { name: "This page couldn’t load" })
+
+  // Answers the file with the shell's components when, and as, the test says. React waits for it to hydrate the menu,
+  // so until then a press on the menu is the browser's own navigation.
+  async function holdShell(page: Page) {
+    const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
+    const shell = Object.entries(manifest).find(
+      ([name, { dynamicImports }]) =>
+        name.startsWith("virtual:vinext-client-reference-group") &&
+        dynamicImports?.includes("src/edition/market.ts"),
+    )
+    const file = "/" + shell![1].file
+    const holding = () => Promise.withResolvers<"load" | "fail">()
+    let answer = holding()
+    let cancelled = 0
+    page.on("requestfailed", (request) => {
+      if (new URL(request.url()).pathname === file) cancelled++
+    })
+    await page.route(
+      (url) => url.pathname === file,
+      async (route) => {
+        const outcome = await answer.promise
+        // A request the browser has cancelled by now takes no answer.
+        await (
+          outcome === "load" ? route.continue() : route.fulfill({ status: 503, body: "" })
+        ).catch(() => {})
+      },
+    )
+    return {
+      cancelled: () => cancelled,
+      answer: (outcome: "load" | "fail") => answer.resolve(outcome),
+      hold: () => {
+        answer = holding()
+      },
+    }
+  }
+
+  // React has started on this document. `visit` tells it from the one a reload replaces.
+  const hydrating = (page: Page, visit: number) =>
+    page.waitForFunction(
+      (visit) =>
+        Number(sessionStorage.getItem("visits")) === visit &&
+        Object.keys(document).some((name) => name.startsWith("_reactListening")),
+      visit,
+    )
+
+  async function openMarket(page: Page) {
+    const visits: string[] = []
+    page.on("request", (request) => {
+      if (request.isNavigationRequest() && isMarketDocument(new URL(request.url())))
+        visits.push(request.url())
+    })
+    await page.addInitScript(() => {
+      if (location.pathname === "/market")
+        sessionStorage.setItem("visits", `${Number(sessionStorage.getItem("visits")) + 1}`)
+    })
+    await page.goto("/market?lang=en", { waitUntil: "commit" })
+    return visits
+  }
+
+  test("the pressed menu and the page stay until the next page", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    const kept: boolean[] = []
+    page.on("console", (message) => {
+      const [, value] = /^page kept (true|false)$/.exec(message.text()) ?? []
+      if (value) kept.push(value === "true")
+    })
+    // Chromium answers no question about a page while the document it asked for is held, so the page reports by itself.
+    // It follows the elements that were on screen at the press: an error screen takes them out of the document.
+    await page.addInitScript(() =>
+      window.addEventListener(
+        "click",
+        (event) => {
+          const link = event.target instanceof Element && event.target.closest("#main-navigation a")
+          const body = document.querySelector("#content .market-catalog")
+          if (!link || !body) return
+          setInterval(() => {
+            const shown = [link, body].every((el) => el.isConnected && el.checkVisibility())
+            console.debug("page kept " + shown)
+          }, 20)
+        },
+        { capture: true, once: true },
+      ),
+    )
+    const requested = Promise.withResolvers<void>()
+    const next = Promise.withResolvers<void>()
+    await page.route(isProfileDocument, async (route) => {
+      requested.resolve()
+      await next.promise
+      await route.continue()
+    })
+    const shell = await holdShell(page)
+    await openMarket(page)
+    await hydrating(page, 1)
+    try {
+      await press(page, "/profile", isMobile)
+      await requested.promise
+      // The case under test: WebKit has cancelled what React waits for, and the next page is not here yet.
+      if (browserName === "webkit") await expect.poll(shell.cancelled).toBeGreaterThan(0)
+      const sofar = kept.length
+      // A second: the error screen came 35 to 50 ms after the press.
+      await expect.poll(() => kept.length - sofar).toBeGreaterThan(50)
+      expect(kept, "the menu and the page at every report until the next page").not.toContain(false)
+      next.resolve()
+      await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+      expect(kept, "the menu and the page as the next page arrives").not.toContain(false)
+
+      shell.answer("load")
+      await page.goBack()
+      await expect(page.locator(".account .sign-in")).toBeEnabled()
+      await expect(page.locator(".market-catalog")).toBeVisible()
+      await press(page, "/", isMobile)
+      await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
+    } finally {
+      next.resolve()
+      shell.answer("load")
+    }
+  })
+
+  for (const outcome of ["stopped", "no content", "failed"] as const)
+    test(`the page works again when the next page never comes (${outcome})`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(browserName !== "webkit", "Only WebKit cancels a page's imports as it leaves")
+      const shell = await holdShell(page)
+      await page.route(isProfileDocument, async (route) => {
+        // Long enough for WebKit to cancel the imports first.
+        await expect.poll(shell.cancelled).toBeGreaterThan(0)
+        await page.waitForTimeout(500)
+        shell.answer("load")
+        if (outcome === "no content") await route.fulfill({ status: 204 })
+        else if (outcome === "failed") await route.abort("failed")
+      })
+      if (outcome === "stopped")
+        await page.addInitScript(() => {
+          // Only the first press: a reload starts this script again.
+          const stop = () => {
+            if (sessionStorage.getItem("stopped")) return
+            sessionStorage.setItem("stopped", "yes")
+            setTimeout(() => window.stop(), 1000)
+          }
+          window.addEventListener("click", stop, { capture: true })
+        })
+      const visits = await openMarket(page)
+      await hydrating(page, 1)
+      await press(page, "/profile", isMobile)
+      await expect(page.locator(".account .sign-in")).toBeEnabled()
+      await expect(page).toHaveURL("/market?lang=en")
+      await expect(errorScreen(page)).toHaveCount(0)
+      await press(page, "/profile", isMobile)
+      await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+      expect(visits.length, "at most one reload").toBeLessThanOrEqual(2)
+    })
+
+  test("a page that still cannot load its components reloads once, then shows the error screen", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(browserName !== "webkit", "Only WebKit cancels a page's imports as it leaves")
+    const shell = await holdShell(page)
+    let left = 0
+    await page.route(isProfileDocument, async (route) => {
+      left++
+      await expect.poll(shell.cancelled).toBeGreaterThanOrEqual(left)
+      await page.waitForTimeout(500)
+      shell.answer("fail")
+      await route.fulfill({ status: 204 })
+    })
+    const visits = await openMarket(page)
+    await hydrating(page, 1)
+    // The reloaded page waits for its components too, so that it can be left in the same way.
+    page.on("request", (request) => {
+      if (request.isNavigationRequest() && isMarketDocument(new URL(request.url()))) shell.hold()
+    })
+    await press(page, "/profile", isMobile)
+    await hydrating(page, 2)
+    await press(page, "/profile", isMobile)
+    await expect(errorScreen(page)).toBeVisible()
+    // Time for another reload, if one were coming.
+    await page.waitForTimeout(1500)
+    expect(left).toBe(2)
+    expect(visits, "the first load and one reload").toHaveLength(2)
+  })
+
+  test("a component that cannot load in a page that stays shows the error screen", async ({
+    page,
+  }) => {
+    const shell = await holdShell(page)
+    shell.answer("fail")
+    const visits = await openMarket(page)
+    await expect(errorScreen(page)).toBeVisible()
+    expect(visits).toHaveLength(1)
+  })
 })
 
 test("a warmed press after the first 120 ms starts one new menu entrance", async ({

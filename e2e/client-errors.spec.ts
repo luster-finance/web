@@ -163,11 +163,11 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
       if (local) {
         const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
+        const start = lines.findIndex((text) => text.startsWith("function focusRow("))
         const line = lines.findIndex(
-          (text, index) =>
-            lines[index - 1]?.includes("useLayoutEffect(") &&
-            text.trimStart().startsWith("if (open) firstChoice.current?.focus("),
+          (text, index) => index > start && text.trimStart().startsWith("row.focus("),
         )
+        expect(start).toBeGreaterThanOrEqual(0)
         expect(line).toBeGreaterThanOrEqual(0)
         await expect
           .poll(async () => {

@@ -33,7 +33,29 @@ function sheetChanged(dialog: HTMLDialogElement) {
   document.dispatchEvent(new Event("luster-sheet"))
 }
 
-export function waitForSheetExit(surface: HTMLElement, finish: () => void) {
+/** Resolves once this press is over and its click, if any, has been sent. */
+function pressEnd({ pointerId }: PointerEvent) {
+  return new Promise<void>((resolve) => {
+    const scope = new AbortController()
+    const end = (event: Event) => {
+      if (event.type === "blur" && event.target !== window) return
+      if (event.type.startsWith("pointer") && (event as PointerEvent).pointerId !== pointerId)
+        return
+      scope.abort()
+      // A mouse sends its click right after pointerup, in the same task.
+      setTimeout(resolve)
+    }
+    // The release of a press that turned into a drag, a context menu or a switch to another window may never arrive.
+    for (const type of ["pointerup", "pointercancel", "dragstart", "contextmenu", "blur"])
+      window.addEventListener(type, end, { capture: true, signal: scope.signal })
+  })
+}
+
+export function waitForSheetExit(
+  surface: HTMLElement,
+  finish: () => void,
+  pressed?: () => Promise<void> | undefined,
+) {
   surface.dataset.closing = ""
   const running = () =>
     surface.getAnimations({ subtree: true }).filter((motion) => {
@@ -55,6 +77,9 @@ export function waitForSheetExit(surface: HTMLElement, finish: () => void) {
   // A kept backdrop (open() below) that was still fading in reaches full strength before the next sheet's replaces it.
   void settle(transitions)
     .then(() => settle(running()))
+    .then(async () => {
+      for (let press = pressed?.(); press; press = pressed?.()) await press
+    })
     .then(() => {
       if (!canceled) finish()
     })
@@ -91,7 +116,10 @@ export function bindSheet(
   let handoffPress: MouseEvent | undefined
   let opener: HTMLElement | null
   let modal: boolean
-  let backdropDown = false
+  let backdropDown: PointerEvent | undefined
+  // The browser sends no click when what was pressed has left the page or moved in it, as a notice in this sheet does.
+  // So a sheet that has finished closing stays, unseen, until the press that began on it is over.
+  let press: Promise<void> | undefined
   const finish = (restoreFocus: boolean, event?: MouseEvent | KeyboardEvent) => {
     if (!dialog.open) return
     const focus = document.activeElement
@@ -108,7 +136,7 @@ export function bindSheet(
     stop?.()
     sheetChanged(dialog)
     delete dialog.dataset.closing
-    backdropDown = false
+    backdropDown = undefined
     window.removeEventListener("pagehide", leave)
     if (
       canRestore &&
@@ -142,7 +170,11 @@ export function bindSheet(
       void getComputedStyle(dialog, "::backdrop").opacity
     }
     delete dialog.dataset.shade
-    stopExit = waitForSheetExit(dialog, () => finish(true, event))
+    stopExit = waitForSheetExit(
+      dialog,
+      () => finish(true, event),
+      () => press,
+    )
   }
   dialog.addEventListener(
     "keydown",
@@ -164,19 +196,25 @@ export function bindSheet(
   dialog.addEventListener(
     "pointerdown",
     (event) => {
-      backdropDown = event.target === dialog
+      backdropDown = event.target === dialog ? event : undefined
+      if (!event.isPrimary || event.button) return
+      const current = pressEnd(event).then(() => {
+        if (press === current) press = undefined
+      })
+      press = current
     },
     { signal },
   )
   dialog.addEventListener(
     "click",
     (event) => {
-      const backdrop = modal && backdropDown && event.target === dialog
-      backdropDown = false
+      // The press on the backdrop that this click ends.
+      const down = modal && event.target === dialog ? backdropDown : undefined
+      backdropDown = undefined
       if (stopExit) {
         // Notices sit inside the open sheet, but Retry and Close on them do not belong to the sheet that is leaving.
         if (event.target instanceof Element && event.target.closest(".operation-toast")) return
-        if (!backdrop) {
+        if (!down) {
           event.preventDefault()
           event.stopImmediatePropagation()
           return
@@ -184,12 +222,9 @@ export function bindSheet(
         const trigger = handoff?.trigger ?? opener
         if (topSheet() !== dialog || !trigger?.isConnected || trigger.matches(":disabled")) return
         const { left, right, top, bottom } = trigger.getBoundingClientRect()
-        if (
-          event.clientX >= left &&
-          event.clientX < right &&
-          event.clientY >= top &&
-          event.clientY < bottom
-        ) {
+        const over = ({ clientX: x, clientY: y }: MouseEvent) =>
+          x >= left && x < right && y >= top && y < bottom
+        if (over(down) && over(event)) {
           if (handoff) {
             if (!handoffPress) {
               handoffPress = event
@@ -198,7 +233,7 @@ export function bindSheet(
           } else if (onReopen) onReopen()
           else open(modal, opener)
         }
-      } else if (backdrop) close(event)
+      } else if (down) close(event)
     },
     { capture: true, signal },
   )
@@ -217,7 +252,7 @@ export function bindSheet(
     stopExit = undefined
     handoffPress = undefined
     pendingFocus.delete(dialog)
-    backdropDown = false
+    backdropDown = undefined
     delete dialog.dataset.shade
     if (dialog.open) {
       if (modal !== asModal) {

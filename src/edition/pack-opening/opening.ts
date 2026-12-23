@@ -66,7 +66,6 @@ export function playOpening(
   const touch = matchMedia("(pointer: coarse)").matches
   const audio = sound()
   let phase: Phase = "enter"
-  let suspended = false
   let advancing = false
   let torn = false
   // Once reduced motion applies to a tear, keep it through that opening.
@@ -341,7 +340,7 @@ export function playOpening(
   }
 
   function vibration(pattern: number | number[]) {
-    if (!reduceMotion() && !suspended) {
+    if (!reduceMotion()) {
       try {
         navigator.vibrate?.(pattern)
       } catch {}
@@ -350,7 +349,7 @@ export function playOpening(
 
   function tear(next: number, speed = 0) {
     progress = clamp(next)
-    if (!reduceMotion() && !suspended) {
+    if (!reduceMotion()) {
       const x = progress * width
       let ticks = 0
       while (tooth < jagged.length && jagged[tooth].x < x) {
@@ -404,7 +403,7 @@ export function playOpening(
     if (hit.hasPointerCapture(pointerId)) hit.releasePointerCapture(pointerId)
   }
   function activate() {
-    if (!reduceMotion() && !suspended) audio.activate()
+    if (!reduceMotion()) audio.activate()
   }
 
   hit.addEventListener(
@@ -642,7 +641,7 @@ export function playOpening(
     if (!image) return handoff(prize, null, stage)
     setPhase("reveal")
     const source = placeCoin(image)
-    if (!reduceMotion() && !suspended) {
+    if (!reduceMotion()) {
       audio.reveal(tier ?? "common")
       if (effect.vibration.length) vibration(effect.vibration)
     }
@@ -732,10 +731,7 @@ export function playOpening(
     source: HTMLImageElement | null,
     stage: AbortSignal,
   ) {
-    if (stage.aborted || suspended) {
-      if (!stage.aborted) suspendedResult = () => void handoff(prize, source, stage)
-      return
-    }
+    if (stage.aborted) return
     const { card, decoded } = prize
     setPhase("handoff")
     const reduced = reduceMotion()
@@ -1030,21 +1026,5 @@ export function playOpening(
   layout()
   void enter()
 
-  let suspendedResult: (() => void) | undefined
-  return {
-    finished: complete.promise,
-    setSuspended(value: boolean) {
-      if (signal.aborted || suspended === value) return
-      suspended = value
-      if (value) {
-        releasePointer()
-        if (phase === "drag") void resetTear()
-        dialog.close()
-      } else {
-        showPack()
-        suspendedResult?.()
-        suspendedResult = undefined
-      }
-    },
-  }
+  return complete.promise
 }

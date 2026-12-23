@@ -299,6 +299,7 @@ dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax
    steps back to neutral. The account menu is the sheet itself, not a panel on it.
    :where keeps the colours of an error or success notice on top. */
 dialog.sheet .account-menu { background: transparent }
+dialog.sheet :where(.sheet-close, .tile, .notice) { background: var(--surface) }
 dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
@@ -767,7 +768,8 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .sol-price b {font-weight:inherit;color:var(--on-surface);font-size:min(20px,calc(100cqi/(.6*var(--characters))));line-height:23px}
 .network-cost {display:flex;justify-content:space-between;gap:8px;height:20px;margin:0 0 4px;font-size:13px;line-height:20px;white-space:nowrap}
 .network-cost dt {color:var(--secondary)}
-.network-cost dd {margin:0;font:500 13px/20px var(--mono)}
+/* Room for every two-digit amount, so the answer takes the place of its placeholder. */
+.network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
 .btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
 .draw-bar > .btn {flex:1;min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}

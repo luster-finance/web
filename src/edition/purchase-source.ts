@@ -8,6 +8,7 @@ import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { isWalletCancellation, signTransaction } from "../privy"
+import { refresh } from "../v3/api"
 import { readBalance } from "./deposit"
 import { balanceForDraw, networkCost } from "./draw-balance"
 
@@ -17,6 +18,8 @@ export type PurchaseSource = {
   services: PurchaseServices<SavedPurchase>
   /** Compares a delivered draw's block value and saves the answer. Null once the page has moved on. */
   checkBlock(result: SavedPurchase): Promise<BlockAnswer | null>
+  /** Asks for an index run, so the lists show the coin before the next scheduled one. */
+  indexDelivery(): Promise<unknown>
   /** The newest delivered purchase whose block value has no answer yet. */
   unchecked?: SavedPurchase
   /** The review builds switch between samples on one page. The live source is never replaced. */
@@ -72,6 +75,7 @@ export async function purchaseSource({
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
       },
       checkBlock: async () => null,
+      indexDelivery: async () => {},
     }
 
   const [{ Connection }, chain, block] = await Promise.all([
@@ -113,6 +117,7 @@ export async function purchaseSource({
       if (answer) record.check(ticket, answer)
       return answer
     },
+    indexDelivery: () => refresh({ force: true }),
     unchecked: results[0]?.check ? undefined : results[0],
   }
 }

@@ -1,3 +1,5 @@
+import { Buffer } from "buffer"
+
 import { Connection } from "@solana/web3.js"
 import bs58 from "bs58"
 

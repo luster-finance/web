@@ -31,6 +31,9 @@ import { savedBlockValue } from "./block-value"
 import type { PurchaseRead, PurchaseServices } from "./purchase"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
 
+// The instruction encoders of @solana/web3.js use the global of Node, which browsers do not have.
+globalThis.Buffer ??= Buffer
+
 /** The Worker signs for 90 seconds. A longer quote is not one it issued. */
 const LONGEST_QUOTE_SECONDS = 120
 
@@ -161,7 +164,8 @@ export function purchaseChain({
       let prepared: Awaited<ReturnType<typeof prepare>>
       try {
         prepared = await prepare()
-      } catch {
+      } catch (error) {
+        console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
       if (!active()) return "unprepared"

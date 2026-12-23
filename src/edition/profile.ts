@@ -94,7 +94,7 @@ export default function profile(signal: AbortSignal) {
     const value = failed ? null : walletBalance()
     const loading = value === null && !failed
     const addFirst = value !== null && needed !== undefined && value < needed
-    const drawFirst = !loading && !addFirst
+    const drawFirst = !addFirst && (failed || (!loading && needed !== undefined))
     const rounded = solBalance(value)
     const display = addFirst && rounded === solBalance(needed!) ? solAmount(value) : rounded
     balance.classList.toggle("sk", loading)
@@ -105,13 +105,6 @@ export default function profile(signal: AbortSignal) {
     draw.classList.toggle("btn-secondary", !drawFirst)
   }
   document.addEventListener("luster-balance", () => paintBalance(), { signal })
-  void readBalanceForDraw().then(
-    (value) => {
-      needed = value
-      if (!signal.aborted) paintBalance()
-    },
-    () => {}, // Without it neither button is singled out as the next step.
-  )
   const start = loads()
   const go = (to: number): void => {
     page = to
@@ -137,6 +130,13 @@ export default function profile(signal: AbortSignal) {
     )
     walletCard = { balance, add, draw }
     paintBalance()
+    void readBalanceForDraw().then(
+      (value) => {
+        needed = value
+        if (!signal.aborted) paintBalance()
+      },
+      () => {}, // Without it neither button is singled out as the next step.
+    )
     walletBox!.replaceChildren(
       h(
         "div",

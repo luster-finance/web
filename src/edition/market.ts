@@ -13,15 +13,7 @@ import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { onSession, session, signIn } from "../privy.ts"
 import { h, loads } from "../ui.ts"
-import {
-  events,
-  inventory,
-  refresh as refreshIndex,
-  indexPoll,
-  invalidateIndex,
-  latestPool,
-  latestPulls,
-} from "../v3/api.ts"
+import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import type { Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
@@ -33,7 +25,7 @@ import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
 import { purchaseSource } from "./purchase-source"
 import { settlements } from "./recent-draws"
-import type { Sheet } from "./sheet.ts"
+import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
 const slot = <T extends HTMLElement = HTMLElement>(id: string) => {
@@ -92,6 +84,7 @@ export default function market(signal: AbortSignal) {
     return pool ? new Set(pool.availableSerials) : null
   }
   const showCoin = (serial: number, opener?: HTMLButtonElement) => {
+    const { signature } = opener?.closest("li")?.dataset ?? {}
     coinSheet = openCoin(
       serial,
       () => {
@@ -102,6 +95,13 @@ export default function market(signal: AbortSignal) {
       signal,
       opener,
     )
+    // The recent pulls move on under an open sheet, so the pressed card may be gone. The same pull comes round again.
+    coinSheet?.dialog.addEventListener("close", () => {
+      if (!signature || opener?.isConnected || document.activeElement !== document.body) return
+      recentBox
+        .querySelector<HTMLElement>(`[data-signature="${CSS.escape(signature)}"] [tabindex="0"]`)
+        ?.focus({ preventScroll: true })
+    })
   }
 
   const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
@@ -207,7 +207,8 @@ export default function market(signal: AbortSignal) {
   let running: AbortController | undefined
   /** The signature of the purchase on the page, which identifies it to the analytics. */
   let purchased: string | undefined
-  let pressed: MouseEvent | undefined
+  /** The last press, and its button: an event forgets its button once it has been handled. */
+  let pressed: { event?: MouseEvent; button?: EventTarget | null } = {}
 
   const show = purchasePanel({
     action: machine,
@@ -240,16 +241,14 @@ export default function market(signal: AbortSignal) {
       drawWhenReady = true
       return
     }
-    pressed = event
+    pressed = { event, button: event?.currentTarget }
     void flow.draw()
   }
   /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
   function addSol() {
-    const trigger =
-      pressed?.currentTarget instanceof HTMLElement
-        ? pressed.currentTarget
-        : machine.querySelector("button")!
-    openDeposit(pressed, { trigger, open: draw })
+    const { event, button } = pressed
+    const trigger = button instanceof HTMLElement ? button : machine.querySelector("button")!
+    openDeposit(event, { trigger, open: draw })
   }
   function continueDraw() {
     if (!drawWhenReady || signal.aborted || !session().ready) return
@@ -350,8 +349,8 @@ export default function market(signal: AbortSignal) {
         invalidateBalance(wallet)
         void readBalance(wallet).catch(() => {})
       }
-      invalidateIndex()
-      void refreshIndex({ force: true })
+      void source
+        .indexDelivery()
         .catch(() => {})
         .then(loadIndex)
     }
@@ -366,8 +365,16 @@ export default function market(signal: AbortSignal) {
       reveal === opening &&
       walletScope() === owner &&
       location.href.split("#")[0] === page.split("#")[0]
+    // A coin can arrive while the buyer reads another sheet. The opening covers it and gives it back.
+    const before = document.activeElement
     const focusDraw = () => {
       if (!isCurrent()) return
+      const sheet = topSheet()
+      if (sheet) {
+        const back = sheet.contains(before) ? before : sheet.querySelector(".sheet-close")
+        if (back instanceof HTMLElement) back.focus({ preventScroll: true })
+        return
+      }
       const button = machine.querySelector<HTMLButtonElement>("button:not(:disabled)")
       if (button?.getClientRects().length) button.focus({ preventScroll: true })
     }
@@ -376,8 +383,8 @@ export default function market(signal: AbortSignal) {
       { id, result },
       {
         isCurrent,
-        onOpeningDone: (failed) => {
-          if (failed)
+        onOpeningDone: (withoutResult) => {
+          if (withoutResult)
             requestAnimationFrame(() => {
               if (document.activeElement === document.body) focusDraw()
             })

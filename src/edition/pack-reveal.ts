@@ -7,11 +7,8 @@ export type PackResult = { tier: TierId | null; renderCard: () => PackCard }
 export type PackDraw = Readonly<{ id: string; result: Promise<PackResult | null> }>
 
 export type PackReveal = {
-  readonly playing: boolean
   close(): void
   dispose(): void
-  refresh(): void
-  suspend(): () => void
 }
 
 export function presentPackReveal(
@@ -22,7 +19,8 @@ export function presentPackReveal(
     onResultClose,
   }: {
     isCurrent: () => boolean
-    onOpeningDone: (failed: boolean) => void
+    /** `withoutResult` when the buyer closed the pack, or no result came. */
+    onOpeningDone: (withoutResult: boolean) => void
     onResultClose: () => void
   },
 ): PackReveal {
@@ -31,14 +29,11 @@ export function presentPackReveal(
   let playing = true
   let sheet: Sheet | undefined
   let result: PackResult | undefined
-  let suspended = false
-  let refreshPending = false
-  let opening: { setSuspended(value: boolean): void } | undefined
 
-  function done(failed = false) {
+  function done(withoutResult = false) {
     if (!playing) return
     playing = false
-    onOpeningDone(failed)
+    onOpeningDone(withoutResult)
   }
   function finish(dispose: boolean) {
     scope.abort()
@@ -56,7 +51,6 @@ export function presentPackReveal(
       card.title.tabIndex = -1
       card.title.dataset.packResultHeading = ""
     }
-    if (refreshPending) refreshProof(card.content)
     function onClose() {
       if (!signal.aborted && isCurrent()) onResultClose()
     }
@@ -78,10 +72,7 @@ export function presentPackReveal(
     .then(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
-        const instance = playOpening(draw.id, confirmed, show, signal, isCurrent)
-        opening = instance
-        instance.setSuspended(suspended)
-        await instance.finished
+        await playOpening(draw.id, confirmed, show, signal, isCurrent)
       },
       async () => {
         const value = await confirmed
@@ -92,36 +83,7 @@ export function presentPackReveal(
         }
       },
     )
-    .finally(() => done(!signal.aborted && !result))
+    .finally(() => done(!signal.aborted && !sheet))
 
-  function refreshProof(card: HTMLElement) {
-    const current = card.querySelector<HTMLDetailsElement>("details.proof")
-    const next = result?.renderCard().content.querySelector<HTMLDetailsElement>("details.proof")
-    if (!current || !next) return
-    next.open = current.open
-    const focus = current.contains(document.activeElement)
-    current.replaceWith(next)
-    if (focus) next.querySelector("summary")?.focus({ preventScroll: true })
-  }
-
-  return {
-    get playing() {
-      return playing
-    },
-    close: () => finish(false),
-    dispose,
-    suspend() {
-      suspended = true
-      opening?.setSuspended(true)
-      return () => {
-        suspended = false
-        opening?.setSuspended(false)
-      }
-    },
-    refresh() {
-      if (!isCurrent()) return
-      if (sheet?.isOpen) refreshProof(sheet.body)
-      else refreshPending = true
-    },
-  }
+  return { close: () => finish(false), dispose }
 }

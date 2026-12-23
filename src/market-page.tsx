@@ -65,7 +65,7 @@ export function MarketPage({ display, first }: { display: Display; first?: numbe
               <dt>{copy("+ Network costs (non-refundable)")}</dt>
               <dd>
                 <span className="sk" aria-hidden="true">
-                  ≈0.003 SOL
+                  {copy("≈0.003 SOL")}
                 </span>
               </dd>
             </dl>

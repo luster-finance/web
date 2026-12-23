@@ -1,4 +1,5 @@
-"""usage: join.py <raw> <out>: judges every clip, and puts release and fix side by side, cut at the press"""
+"""usage: join.py <raw> <out>: judges every clip, and puts the same moves side by side
+quick: release, #100 and an ordinary opening, lined up on the frame where Add SOL opens. late: release and #100, on the press."""
 import json, os, re, subprocess, sys
 RAW, OUT = (p.rstrip("/") + "/" for p in sys.argv[1:3])
 os.makedirs(OUT, exist_ok=True)
@@ -17,19 +18,20 @@ def press(c):
 
 def judge(c):
     F = c["frames"]
-    r = {"name": c["name"], "frames": len(F), "max": max(f["dark"] for f in F), "end": F[-1]["dark"]}
     names = lambda f: [x.rsplit(":", 1)[0].replace("(closing)", "") for x in f["sheets"]]
-    first = names(F[0])[0]
-    opened = next((i for i, f in enumerate(F) if i and any(n != first for n in names(f))), None)
-    gone = next((i for i, f in enumerate(F) if not f["sheets"]), None)
-    r["cleared"] = gone is not None
-    if gone is not None:
-        r["label when the result had gone"] = F[gone]["label"]; r["button in view"] = F[gone]["seen"]
+    first = names(F[0])[0] if c["answer"] != "ordinary" else None
+    r = {"name": c["name"], "frames": len(F), "max": max(f["dark"] for f in F), "end": F[-1]["dark"]}
+    if first:
+        gone = next((i for i, f in enumerate(F) if not f["sheets"]), None)
+        r["cleared"] = gone is not None
+        if gone is not None: r["label when gone"] = F[gone]["label"]; r["button in view"] = F[gone]["seen"]
+    opened = next((i for i, f in enumerate(F) if any(n != first for n in names(f))), None)
     if opened is None: return {**r, "opened": None}
-    r["opened"] = F[opened]["ms"]; r["dark before"] = F[opened - 1]["dark"]
-    steps = [(round(b["dark"] - a["dark"], 3), round(b["ms"] - a["ms"], 1), round(b["ms"])) for a, b in zip(F[opened - 1:], F[opened:])]
-    r["biggest rise (step, gap ms, at)"] = max(steps); r["biggest fall"] = min(steps)
-    r["frames until 0.43"] = sum(f["dark"] < .43 for f in F[opened:])
+    before = F[opened - 1] if opened else {"ms": 0, "dark": 0}
+    r["opened"] = c["opened"] = F[opened]["ms"]; r["two sheets"] = len(F[opened]["sheets"]) == 2; r["dark before"] = before["dark"]
+    S = [(round(b["dark"] - a["dark"], 3), round(b["ms"] - a["ms"], 1), round(b["ms"] - F[opened]["ms"])) for a, b in zip([before] + F[opened:], F[opened:])]
+    r["rise"] = max(S); r["rise in one 60 Hz frame"] = max((s for s in S if s[1] <= 21), default=None); r["fall"] = min(S)
+    r["first frames"] = [[round(f["ms"] - F[opened]["ms"]), f["dark"]] for f in F[opened:opened + 9]]
     back = next((f["ms"] for f in F[opened:] if f["dark"] >= .43), None)
     r["ms until 0.43"] = back and round(back - F[opened]["ms"], 1)
     return r
@@ -38,17 +40,19 @@ for c in clips: c["seen"] = press(c)
 with open(OUT + "judged.jsonl", "w") as f:
     for c in clips:
         r = judge(c); f.write(json.dumps(r, ensure_ascii=False) + "\n"); print("JUDGED", json.dumps(r, ensure_ascii=False))
-pairs = {}
-for c in clips: pairs.setdefault(c["name"].rsplit("-", 1)[0], {})[c["side"]] = c
-for name, p in pairs.items():
-    if len(p) < 2: print("NO PAIR", name); continue
-    wide = "-pc-" in name; inputs = []
-    for side in ("before", "after"):
-        c = p[side]; inputs += ["-ss", f"{max(0, c['seen'] - .4):.3f}", "-t", f"{c['span'] / 1000 + .6:.3f}", "-i", RAW + c["name"] + ".webm"]
-    inputs += ["-loop", "1", "-framerate", "25", "-i", RAW + ("header-wide.png" if wide else "header-phone.png")]
-    small = "scale=900:-2," if wide else ""
-    ffmpeg(*inputs, "-filter_complex", f"[0:v]{small}setsar=1,pad=iw+20:ih:0:0:white[a];[1:v]{small}setsar=1[b];[a][b]hstack=inputs=2:shortest=1[pair];[2:v]setsar=1[head];[head][pair]vstack=inputs=2:shortest=1,format=yuv420p", "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", OUT + name + ".mp4")
-    if name.endswith("-quarter-1"):
-        # One picture every 160 ms of the quarter-speed video: 40 ms at the normal speed.
-        ffmpeg("-i", OUT + name + ".mp4", "-vf", f"fps=6.25,scale={640 if wide else 330}:-2,tile={'4x7' if wide else '8x4'}:padding=8:color=white", "-frames:v", "1", OUT + name + ".png")
+by = {c["name"]: c for c in clips}
+for c in clips:
+    if c["side"] != "after" or c["answer"] == "ordinary": continue
+    base = c["name"][:-len("-after")]; row = [by.get(base + "-before"), c]
+    if c["answer"] == "quick": row.append(by.get(base.replace("-quick-", "-ordinary-") + "-after"))
+    if None in row or any("opened" not in x for x in row): print("NO ROW", base); continue
+    wide = c["size"] == "pc"; inputs = []; lead = .5 if c["answer"] == "quick" else .4
+    length = (.7 + .5 / c["rate"]) if c["answer"] == "quick" else c["span"] / 1000 + .5
+    for x in row:
+        at = x["seen"] + (x["opened"] / 1000 if c["answer"] == "quick" else 0)
+        inputs += ["-ss", f"{max(0, at - lead):.3f}", "-t", f"{length:.3f}", "-i", RAW + x["name"] + ".webm"]
+    n = len(row); inputs += ["-loop", "1", "-framerate", "25", "-i", RAW + f"header-{c['size']}-{n}.png"]
+    size = "scale=640:-2," if wide else ""
+    parts = "".join(f"[{i}:v]{size}setsar=1" + (",pad=iw+20:ih:0:0:white" if i < n - 1 else "") + f"[v{i}];" for i in range(n))
+    ffmpeg(*inputs, "-filter_complex", parts + "".join(f"[v{i}]" for i in range(n)) + f"hstack=inputs={n}:shortest=1[row];[{n}:v]setsar=1[head];[head][row]vstack=inputs=2:shortest=1,format=yuv420p", "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", OUT + base + ".mp4")
 print("STOPPED", data["stopped"])

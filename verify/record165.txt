@@ -1,6 +1,7 @@
 // usage: bun record.ts <release-origin> <fixed-origin> <out>
 // Films Draw again on a result whose wallet has too little SOL, on both products in turn. The balance is answered while
-// the result leaves ("quick") or 1.2 s after it has gone ("late"). Keeps the darkness of every painted frame.
+// the result leaves ("quick") or 1.2 s after it has gone ("late"). "ordinary" opens Add SOL on its own from Profile, for
+// comparison. Keeps the darkness of every painted frame.
 import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 
 import { chromium, devices, webkit, type Browser } from "@playwright/test"
@@ -9,7 +10,8 @@ const [release = "", fixed = "", out = "raw"] = process.argv.slice(2)
 const sides = [["before", release], ["after", fixed]] as const
 const sizes = { sp: { width: 390, height: 844 }, pc: { width: 1440, height: 900 } }
 type Size = keyof typeof sizes
-type Answer = "quick" | "late"
+type Answer = "quick" | "late" | "ordinary"
+type Motion = "full" | "reduce"
 type Frame = { ms: number; dark: number; sheets: string[]; label: string; seen: boolean }
 mkdirSync(out, { recursive: true })
 const rows: object[] = []
@@ -23,16 +25,17 @@ const limit = <T>(work: Promise<T>, ms: number, what: string) => {
   ]).finally(() => clearTimeout(timer))
 }
 
-async function film(browser: Browser, engine: string, size: Size, answer: Answer, rate: number, round: number, side: string, origin: string) {
+async function film(browser: Browser, engine: string, size: Size, motion: Motion, answer: Answer, rate: number, round: number, side: string, origin: string) {
   const { defaultBrowserType: _, ...phone } = devices["iPhone 14"]
   const context = await browser.newContext({
     ...(size === "sp" ? phone : {}),
     viewport: sizes[size],
     deviceScaleFactor: 1,
+    reducedMotion: motion === "reduce" ? "reduce" : "no-preference",
     recordVideo: { dir: out, size: sizes[size] },
   })
   const page = await context.newPage()
-  await page.addInitScript(({ answer, rate }) => {
+  await page.addInitScript(({ answer, rate, halfway }) => {
     const state = { pressed: 0, answered: 0 }
     Object.assign(window, { again: state })
     const wait = window.setTimeout.bind(window)
@@ -43,11 +46,11 @@ async function film(browser: Browser, engine: string, size: Size, answer: Answer
     window.fetch = async (input, init) => {
       const url = input instanceof Request ? input.url : String(input)
       if (!url.includes("/api/design-rpc")) return ask(input, init)
-      if (state.pressed && String(init?.body).includes("getBalance") && !state.answered) {
+      if (answer !== "ordinary" && state.pressed && String(init?.body).includes("getBalance") && !state.answered) {
         const ready = () => {
           const left = document.querySelector("dialog.sheet:modal")
           if (answer === "late") return !left
-          return performance.now() - state.pressed >= 85 / rate
+          return performance.now() - state.pressed >= halfway / rate
         }
         while (!ready()) await new Promise(requestAnimationFrame)
         if (answer === "late") await new Promise<void>((done) => wait(done, 1200))
@@ -55,12 +58,16 @@ async function film(browser: Browser, engine: string, size: Size, answer: Answer
       }
       return ask(url.replace(/lamports=\d+/, "lamports=0"), init)
     }
-  }, { answer, rate })
+  }, { answer, rate, halfway: motion === "reduce" ? 40 : 85 })
   const began = Date.now()
-  await page.goto(origin + "/?review=result&lang=ja")
-  await page.locator("dialog.sheet:modal").waitFor()
+  const ordinary = answer === "ordinary"
+  await page.goto(origin + (ordinary ? "/profile?review=signed-in&lang=ja" : "/?review=result&lang=ja"))
+  const button = ordinary
+    ? page.locator("main button", { hasText: "SOL を入れる" }).first()
+    : page.locator("dialog.sheet:modal .sheet-actions .btn-primary")
+  await button.waitFor()
   await page.waitForTimeout(1500)
-  const span = answer === "quick" ? 1000 / rate : 700 / rate + 1700
+  const span = answer === "late" ? 700 / rate + 1700 : 900 / rate
   await page.evaluate(({ rate, span }) => {
     const record = { frames: [] as object[], done: false }
     const state = (window as unknown as { again: { pressed: number } }).again
@@ -108,9 +115,8 @@ async function film(browser: Browser, engine: string, size: Size, answer: Answer
   }, { rate, span })
   await page.waitForTimeout(400)
   const clock = (Date.now() - began) / 1000
-  const again = page.locator("dialog.sheet:modal .sheet-actions .btn-primary")
-  if (size === "sp") await again.tap()
-  else await again.click()
+  if (size === "sp") await button.tap()
+  else await button.click()
   await page.waitForFunction(() => (window as unknown as { record: { done: boolean } }).record.done)
   await page.waitForTimeout(400)
   const { frames, answered } = await page.evaluate(() => {
@@ -119,23 +125,24 @@ async function film(browser: Browser, engine: string, size: Size, answer: Answer
   })
   const video = page.video()!
   await context.close()
-  const name = `${engine}-${size}-${answer}-${rate === 1 ? "normal" : "quarter"}-${round}-${side}`
+  const name = `${engine}-${size}-${motion}-${answer}-${rate === 1 ? "normal" : "quarter"}-${round}-${side}`
   renameSync(await video.path(), `${out}/${name}.webm`)
-  rows.push({ name, engine, size, answer, rate, round, side, clock, span, answered, frames })
+  rows.push({ name, engine, size, motion, answer, rate, round, side, clock, span, answered, frames })
   console.log(name, "answered", Math.round(answered), "frames", frames.length)
 }
 
 const engine = process.env.ENGINE as "chromium" | "webkit"
 const type = { chromium, webkit }[engine]
 let browser = await type.launch()
+const size = process.env.SIZE as Size
 for (let round = 1; round <= 3; round++)
-  for (const size of ["sp", "pc"] as const)
-    for (const answer of ["quick", "late"] as const)
+  for (const motion of ["full", "reduce"] as const)
+    for (const answer of ["quick", "ordinary", "late"] as const)
       for (const rate of [1, 0.25])
-        for (const [side, origin] of round % 2 ? sides : [...sides].reverse()) {
-          const name = `${engine}-${size}-${answer}-${rate}-${round}-${side}`
+        for (const [side, origin] of answer === "ordinary" ? sides.slice(1) : round % 2 ? sides : [...sides].reverse()) {
+          const name = `${engine}-${size}-${motion}-${answer}-${rate}-${round}-${side}`
           try {
-            await limit(film(browser, engine, size, answer, rate, round, side, origin), 45_000, name)
+            await limit(film(browser, engine, size, motion, answer, rate, round, side, origin), 45_000, name)
           } catch (error) {
             stopped.push(name + ": " + String(error).split("\n")[0])
             console.log("STOPPED", stopped.at(-1))

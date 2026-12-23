@@ -46,15 +46,17 @@ jobs:
           retention-days: 1
 
   record:
-    name: record, ${{ matrix.engine }}
+    name: record, ${{ matrix.engine }}, ${{ matrix.size }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         engine: [chromium, webkit]
+        size: [sp, pc]
     env:
       ENGINE: ${{ matrix.engine }}
+      SIZE: ${{ matrix.size }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -88,11 +90,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: raw-${{ matrix.engine }}
+          name: raw-${{ matrix.engine }}-${{ matrix.size }}
           path: raw
           retention-days: 1
       # The new tests must fail on the release, which has no fix.
       - name: The quick test on the release
+        if: matrix.size == 'pc'
         env:
           DESIGN_REVIEW_URL: http://127.0.0.1:5181
           BASE_URL: http://127.0.0.1:5181
@@ -104,7 +107,7 @@ jobs:
           ls -l joined
       - uses: actions/upload-artifact@v4
         with:
-          name: joined-${{ matrix.engine }}
+          name: joined-${{ matrix.engine }}-${{ matrix.size }}
           path: joined
           retention-days: 1
           if-no-files-found: error

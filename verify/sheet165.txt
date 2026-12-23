@@ -9,14 +9,15 @@ const [what = "", dir = ""] = process.argv.slice(2)
 const browser = await chromium.launch()
 const page = await browser.newPage()
 if (what === "headers")
-  for (const [name, half] of [
-    ["phone", 390],
-    ["wide", 900],
+  for (const [name, part, titles] of [
+    ["sp-3", 390, ["修正前 (release c64bb54)", "今の#100", "普段シートを開く時"]],
+    ["pc-3", 640, ["修正前 (release c64bb54)", "今の#100", "普段シートを開く時"]],
+    ["sp-2", 390, ["修正前 (release c64bb54)", "今の#100"]],
+    ["pc-2", 640, ["修正前 (release c64bb54)", "今の#100"]],
   ] as const) {
-    const width = half * 2 + 20
-    await page.setViewportSize({ width, height: 44 })
-    await page.setContent(`<body style="margin:0;background:#fff;color:#201e19;font:700 ${name === "phone" ? 17 : 22}px/44px IPAGothic,sans-serif">
-      <div style="display:grid;grid-template-columns:${half}px 20px ${half}px;text-align:center"><span>修正前 (release c64bb54)</span><i></i><span>修正後 (#100)</span></div>`)
+    await page.setViewportSize({ width: part * titles.length + 20 * (titles.length - 1), height: 44 })
+    await page.setContent(`<body style="margin:0;background:#fff;color:#201e19;font:700 18px/44px IPAGothic,sans-serif">
+      <div style="display:flex;gap:20px;text-align:center">${titles.map((title) => `<span style="width:${part}px">${title}</span>`).join("")}</div>`)
     await page.screenshot({ path: `${dir}/header-${name}.png` })
   }
 else

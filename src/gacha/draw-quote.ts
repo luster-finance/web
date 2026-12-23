@@ -18,7 +18,7 @@ export type DrawQuoteReply =
   /** "limited": too many requests from this buyer or network in the last minute. */
   | { state: "stopped" | "unavailable" | "limited" }
 
-/** The Worker signs for 90 seconds. A longer quote is not one it issued. */
+/** The service signs for 90 seconds. The settlement Worker reserves 120 at most, so a longer quote is not one of ours. */
 const LONGEST_SECONDS = 120
 
 /** Whether Luster takes new draws now. Rejects when nobody can tell. */

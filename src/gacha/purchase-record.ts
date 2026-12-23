@@ -1,0 +1,118 @@
+import type { BlockAnswer } from "./block-check"
+
+/** A finished purchase as the page saves it. It is only shown, never used to decide who owns a coin. */
+export type PurchaseResult = {
+  serial: number
+  poolBefore: number
+  buyer: string
+  ticket: string
+  /** The value of a recent block that the draw mixed in, and the slot the purchase landed in. */
+  blockValue: string
+  slot: number
+}
+
+/** A signed purchase whose end the page has not seen. It is saved before the transaction is sent. */
+export type OpenPurchase = {
+  requestId: string
+  ticket: string
+  /** Lamports the buyer signed for. */
+  paid: number
+  signature: string
+  /** Past this block height the network no longer accepts the transaction. */
+  lastValidBlockHeight: number
+}
+
+export type SavedPurchase = PurchaseResult & {
+  at: number
+  signature: string
+  /** Missing until two providers gave a final answer. A saved answer is never read again. */
+  check?: BlockAnswer
+}
+
+/** A purchase the chain paid back. */
+export type RefundedPurchase = {
+  ticket: string
+  /** Lamports that came back: what the purchase paid. */
+  paid: number
+  at: number
+  /** The transaction that paid it back. */
+  signature: string
+}
+
+export type PurchaseRecord = {
+  open?: OpenPurchase
+  results: SavedPurchase[]
+  refunds: RefundedPurchase[]
+}
+type Ending = { delivered: SavedPurchase } | { refunded: RefundedPurchase }
+
+const list = <T>(value: T[] | undefined) => (Array.isArray(value) ? value : [])
+/** Newest first, and once per ticket, however often its end is read. */
+const adding = <T extends { ticket: string }>(entry: T, saved: T[]) => [
+  entry,
+  ...saved.filter(({ ticket }) => ticket !== entry.ticket),
+]
+
+const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+const isCount = (value: unknown) => Number.isSafeInteger(value) && Number(value) > 0
+
+function isOpen(value: OpenPurchase | undefined) {
+  return (
+    !!value &&
+    /^[0-9a-f]{32}$/.test(value.requestId) &&
+    address.test(value.ticket) &&
+    isCount(value.paid) &&
+    /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(value.signature) &&
+    isCount(value.lastValidBlockHeight)
+  )
+}
+
+/**
+ * One buyer's purchases from one program, which has one fixed pool. The key shares no prefix with the free draw's records, which an earlier
+ * version of the site finds by theirs, so neither version reads the other's.
+ */
+export function purchaseRecord(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  { program, buyer }: { program: string; buyer: string },
+) {
+  const key = ["luster-draw", program, buyer].join(":")
+
+  function read(): PurchaseRecord {
+    try {
+      const saved: Partial<PurchaseRecord> | null = JSON.parse(storage.getItem(key) ?? "null")
+      return {
+        ...(isOpen(saved?.open) && { open: saved!.open }),
+        results: list(saved?.results),
+        refunds: list(saved?.refunds),
+      }
+    } catch {
+      return { results: [], refunds: [] }
+    }
+  }
+  /** Throws when the browser refuses to save. */
+  const write = (record: PurchaseRecord) => storage.setItem(key, JSON.stringify(record))
+
+  return {
+    key,
+    read,
+    open: (open: OpenPurchase) => write({ ...read(), open }),
+    /** Ends the open purchase, and keeps what it delivered or got back. */
+    close(ticket: string, ending?: Ending) {
+      const { open, results, refunds } = read()
+      write({
+        ...(open && open.ticket !== ticket && { open }),
+        results: ending && "delivered" in ending ? adding(ending.delivered, results) : results,
+        refunds: ending && "refunded" in ending ? adding(ending.refunded, refunds) : refunds,
+      })
+    },
+    check(ticket: string, check: BlockAnswer) {
+      const record = read()
+      write({
+        ...record,
+        results: record.results.map((saved) =>
+          saved.ticket === ticket ? { ...saved, check } : saved,
+        ),
+      })
+    },
+  }
+}

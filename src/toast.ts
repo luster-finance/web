@@ -11,6 +11,10 @@ type Toast = {
   title: string
   detail?: string
   action?: { label: string; run: () => void }
+  /** A line of its own below the detail. */
+  link?: HTMLAnchorElement
+  /** Waits to be closed, as every error does. */
+  stays?: boolean
   onVisibility?: (visibility: ToastVisibility) => void
 }
 
@@ -164,7 +168,15 @@ const iconPaths = {
   info: '<path d="M12 16v-5m0-3h.01"/>',
 }
 
-export function showToast({ kind, title, detail, action, onVisibility }: Toast) {
+export function showToast({
+  kind,
+  title,
+  detail,
+  action,
+  link,
+  stays = kind === "error",
+  onVisibility,
+}: Toast) {
   const home = document.getElementById("operation-notices")
   if (!home) return
   if (!stack) {
@@ -244,7 +256,7 @@ export function showToast({ kind, title, detail, action, onVisibility }: Toast) 
   }
 
   function syncTimer() {
-    if (kind === "error" || element.hasAttribute("data-closing")) return
+    if (stays || element.hasAttribute("data-closing")) return
     if (!element.isConnected || element.matches(":hover, :focus-within")) {
       if (timer !== undefined) {
         remaining -= performance.now() - started
@@ -272,6 +284,7 @@ export function showToast({ kind, title, detail, action, onVisibility }: Toast) 
   setText(heading, title)
   feedback.append(heading)
   if (description) feedback.append(description)
+  if (link) feedback.append(link)
   ready = true
   if (topSheet()) layout()
   else syncVisibility()

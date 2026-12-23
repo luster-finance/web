@@ -7,7 +7,7 @@ import { AnalyticsScreen } from "../../analytics/screen"
 import { bindSheet } from "../../edition/sheet"
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
-import { asset, coinDisplayName } from "../../inventory/v3"
+import { asset, coinDisplayName, imagePath } from "../../inventory/v3"
 import { parseSol, sol } from "./amount"
 
 const coin = asset(79)
@@ -146,7 +146,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
       </header>
       <main id="content" className="demo-card">
         <div className="demo-product">
-          <img src={"/inventory/v3/images/" + coin.image} alt="" width="160" height="160" />
+          <img src={imagePath(coin.image)} alt="" width="160" height="160" />
           <div>
             <span className="demo-tagline">DEMO</span>
             <h1>{name}</h1>

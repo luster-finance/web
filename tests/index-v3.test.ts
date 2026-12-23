@@ -2,6 +2,8 @@ import { Database } from "bun:sqlite"
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
+import { PublicKey } from "@solana/web3.js"
+
 import { settlements } from "../src/edition/recent-draws"
 import type { Inventory, Transfer, Detail, Events } from "../src/v3/types"
 import { handleV3 } from "../worker/v3/api.ts"
@@ -15,6 +17,7 @@ import {
 import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
 import type { IndexDb, IndexEnv, Statement } from "../worker/v3/types"
+import { testChain } from "./purchase-fixture"
 import {
   ALL,
   addr,
@@ -76,7 +79,7 @@ const log = (name: string) => `Program log: Instruction: ${name}`
 describe("decoders", () => {
   test("the index follows the same PDAs as the drawing wallet", async () => {
     const { poolAddress, collectionAddress, assetAddress } =
-      await import("../src/contracts/inventory-draw")
+      await import("../src/contracts/idl/sdk/gacha.mts")
     expect([addr.pool, addr.collection, ...addr.assets]).toEqual(
       [poolAddress, collectionAddress, ...addr.assets.map((_, i) => assetAddress(i + 1))].map((a) =>
         a.toBase58(),
@@ -90,7 +93,7 @@ describe("decoders", () => {
       owner: buyer,
       authority: { type: "collection", address: addr.collection },
       name: "Coin #7",
-      uri: "https://testnet.luster.finance/inventory/v3/07.json",
+      uri: "https://testnet.luster.finance/inventory/07.json",
     })
     expect(() => decodeAsset(Buffer.from([2, 0]))).toThrow()
   })
@@ -101,6 +104,19 @@ describe("decoders", () => {
     expect(availableSerials(p.available, 100)).toHaveLength(99)
     expect(availableSerials(p.available, 100)).not.toContain(10)
   })
+  test("the pool reads the same through the program's own IDL", async () => {
+    const chain = testChain()
+    await chain.set({ stock: ALL & ~(1n << 41n), seeded: 100, busy: true })
+    const { data } = (await chain.rpc.getAccountInfo(new PublicKey(addr.pool)))!
+    const { admin, ...pool } = decodePool(data)
+    expect(pool).toMatchObject({
+      seeded: 100,
+      settled: 0,
+      pending: 1,
+      available: ALL & ~(1n << 41n),
+    })
+    expect(admin).toBe(chain.facts.treasury)
+  })
   test("transactions: inner Core transfers and program instruction names", () => {
     const chain = fakeChain()
     chain.settle(10)
@@ -109,9 +125,7 @@ describe("decoders", () => {
     expect(eventKind(read)).toBe("settle")
   })
   for (const [name, core, kind] of [
-    ["Settle", "transfer", "settle"],
     ["SettleEcvrf", "transfer", "settle"],
-    ["Request", null, "request"],
     ["RequestEcvrf", null, "request"],
     ["Seed", "create", "seed"],
     ["Initialize", null, "initialize"],
@@ -140,21 +154,20 @@ describe("decoders", () => {
       )
     const settled = chain.ecvrf.settle(10).json
     const own = settled.meta!.logMessages!
-    expect(kind(settled, [...ran(stranger, [log("Request")]), ...own])).toBe("settle")
+    expect(kind(settled, [...ran(stranger, [log("RequestEcvrf")]), ...own])).toBe("settle")
     expect(kind(settled, [...own, ...ran(stranger, [log("Seed")])])).toBe("settle")
     // Called by another program, whose own name does not count.
     const nested = own.map((line) => line.replace("[2]", "[3]").replace("[1]", "[2]"))
-    expect(kind(settled, ran(stranger, [log("Request"), ...nested]))).toBe("settle")
+    expect(kind(settled, ran(stranger, [log("RequestEcvrf"), ...nested]))).toBe("settle")
     // A name logged by a program this one calls does not count, and its own next lines still do.
     const requested = chain.ecvrf.request().json
     expect(
       kind(
         requested,
-        ran(config.programId, [...ran(stranger, [log("Settle")], 2), log("RequestEcvrf")]),
+        ran(config.programId, [...ran(stranger, [log("SettleEcvrf")], 2), log("RequestEcvrf")]),
       ),
     ).toBe("request")
-    for (const name of ["Settle", "SettleEcvrf"])
-      expect(kind(settled, ran(stranger, [log(name)]))).toBe("transfer")
+    expect(kind(settled, ran(stranger, [log("SettleEcvrf")]))).toBe("transfer")
   })
 })
 

@@ -11,7 +11,7 @@ env:
 
 jobs:
   record:
-    name: before and after, SP 390
+    name: before and after
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bunx playwright install --with-deps chromium webkit
-      - run: sudo apt-get install -y -q ffmpeg > /dev/null && ffmpeg -version | head -1
+      - run: sudo apt-get install -y -q ffmpeg fonts-ipafont-gothic > /dev/null && ffmpeg -version | head -1 && fc-list | grep -ci ipa
       - name: Build and start both products
         run: |
           serve() {
@@ -40,15 +40,31 @@ jobs:
       - name: Record, one browser at a time
         run: |
           cp verify/record165.txt record165.ts
+          cp verify/sheet165.txt sheet165.ts
           bun record165.ts http://127.0.0.1:5181 http://127.0.0.1:5182 raw
-      - name: Join the videos and count the frames
-        run: |
-          python3 verify/join165.py raw joined
-          cp raw/still-*.png joined/ 2> /dev/null || true
-          ls -l joined
+      # The raw videos go up even when the joining fails, so nothing has to be recorded twice.
       - uses: actions/upload-artifact@v4
         with:
-          name: lus-165-recordings
-          path: joined
+          name: lus-165-raw
+          path: raw
+          retention-days: 1
+          if-no-files-found: error
+      - name: Join the videos and lay out the frames
+        run: |
+          bun sheet165.ts headers raw
+          python3 verify/join165.py raw all design
+          bun sheet165.ts sheets design
+          cp raw/still-*.png all/ 2> /dev/null || true
+          ls -l all design
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lus-165-for-design
+          path: design
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lus-165-all
+          path: all
           retention-days: 1
           if-no-files-found: error

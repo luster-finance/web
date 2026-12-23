@@ -18,8 +18,12 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { name: "result to Add SOL, WebKit", projects: "desktop-webkit mobile-webkit" }
-          - { name: "result to Add SOL, Chromium", projects: "desktop-chromium mobile-chromium" }
+          - {
+              name: "result to Add SOL, wide screen",
+              projects: "desktop-webkit desktop-chromium mobile-webkit",
+              rounds: 0,
+            }
+          - { name: "sheets and profile, in the order of the required CI", projects: "", rounds: 3 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,12 +52,13 @@ jobs:
       - name: The same tests on both products, in turn
         env:
           PROJECTS: ${{ matrix.projects }}
+          ROUNDS: ${{ matrix.rounds }}
         run: |
           nproc
           run() {
             cd "$RUNNER_TEMP/$1"
             BASE_URL="http://127.0.0.1:$2" DESIGN_REVIEW_URL="http://127.0.0.1:$2" \
-              bunx playwright test sheet-focus.spec.ts --project="$project" --repeat-each=5 --reporter=list -g "from a result to Add SOL" | sed "s/^/none $1 | /" || true
+              bunx playwright test sheet-focus.spec.ts --project="$project" --repeat-each=5 --reporter=list -g "from a result to Add SOL|while mobile Account" | sed "s/^/none $1 | /" || true
           }
           for project in $PROJECTS; do
             for _ in 1 2; do
@@ -61,7 +66,12 @@ jobs:
               run fixed 5182
             done
           done
+          # The two commands of the required job "sheets and profile", with the other product stopped.
+          [ "$ROUNDS" = 0 ] && exit 0
+          pkill -f "port 5181"
           cd "$RUNNER_TEMP/fixed"
-          for project in $PROJECTS; do
-            BASE_URL=http://127.0.0.1:5182 DESIGN_REVIEW_URL=http://127.0.0.1:5182 bunx playwright test sheet-focus.spec.ts --project="$project" --reporter=list -g "mobile Account|shade" | sed "s/^/whole fixed | /" || true
+          export BASE_URL=http://127.0.0.1:5182 DESIGN_REVIEW_URL=http://127.0.0.1:5182
+          for round in $(seq "$ROUNDS"); do
+            bunx playwright test profile-wallet.spec.ts --reporter=list | sed "s/^/ci$round fixed | /" || true
+            bunx playwright test sheet-focus.spec.ts --grep "design review" --reporter=list | sed "s/^/ci$round fixed | /" || true
           done

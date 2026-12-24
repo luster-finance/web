@@ -2,6 +2,7 @@ import { createServer } from "node:http"
 
 import { expect, test, type Page } from "@playwright/test"
 
+import { metadataFor } from "../src/routes"
 import { capture, fakeId, frameOrigin } from "./analytics-capture"
 
 const pages = ["/", "/market", "/profile", "/coins/10", "/trade-demo", "/not-a-page"]
@@ -61,6 +62,34 @@ test("pages, images, JSON and the analytics frame send their response headers", 
   })
   expect(analytics.headers()["permissions-policy"]).toBeUndefined()
   expect(analytics.headers()["strict-transport-security"]).toBeUndefined()
+})
+
+test("an unknown address answers 404 with its own title, description and share card", async ({
+  request,
+}) => {
+  const response = await request.get("/not-a-page")
+  expect(response.status()).toBe(404)
+  const head = (await response.text()).split("</head>")[0]!
+  const titles = [...head.matchAll(/<title>([^<]*)<\/title>/g)].map((match) => match[1])
+  const tags = [...head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)"/g)]
+  const { title, description, openGraph, twitter } = metadataFor(null)
+  const [image] = openGraph.images
+  expect(titles).toEqual([title])
+  expect(Object.fromEntries(tags.map((match) => [match[1], match[2]]))).toMatchObject({
+    description,
+    "og:title": openGraph.title,
+    "og:description": openGraph.description,
+    "og:url": openGraph.url,
+    "og:type": openGraph.type,
+    "og:image": image!.url,
+    "og:image:width": String(image!.width),
+    "og:image:height": String(image!.height),
+    "og:image:alt": image!.alt,
+    "twitter:card": twitter.card,
+    "twitter:title": twitter.title,
+    "twitter:description": twitter.description,
+    "twitter:image": twitter.images[0],
+  })
 })
 
 test("Privy accepts input from the signed-out draw panel", async ({ page }) => {

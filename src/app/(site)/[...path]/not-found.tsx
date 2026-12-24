@@ -1,5 +1,7 @@
+import { metadataFor } from "../../../routes"
 import { Screen } from "../../../site"
 
+export const metadata = metadataFor(null)
 export default function NotFound() {
   return (
     <Screen path={null}>

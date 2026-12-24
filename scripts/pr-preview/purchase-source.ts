@@ -29,7 +29,7 @@ const close = () => {}
 const unavailable = () => Promise.reject(new Error("Sample read failure"))
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-const sample: SavedPurchase = {
+export const sample: SavedPurchase = {
   serial: 1,
   poolBefore: 88,
   buyer: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
@@ -280,7 +280,7 @@ export async function purchaseSource({
       const check = sampleCheck(options.check ?? "matched")
       return check.kind === "checking" ? null : check
     },
-    indexDelivery: async () => {},
+    indexDelivery: async (readLists) => readLists(),
     replaced: replaced.promise,
   }
 }

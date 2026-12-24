@@ -116,8 +116,40 @@ describe("the number falls as the fade ends", () => {
     expect(judge(recording(), (_, y) => (y > 330 ? 0.9 : 1))).toBe("fainter")
   })
 
+  for (const [part, gone] of [
+    ["the left half", (x: number) => x < 195],
+    ["the left three quarters", (x: number) => x < 292],
+    ["the lower half", (_: number, y: number) => y > 330],
+    ["the whole page", () => true],
+  ] as const)
+    test(`${part} gone is fainter`, () => {
+      expect(judge(recording(), (x, y) => (gone(x, y) ? 0 : 1))).toBe("fainter")
+    })
+
   test("a small placeholder that pulses on its own is not the page", () => {
-    expect(judge(recording(), (x, y) => (x < 150 && y > 480 ? 0.7 : 1))).toBe("not fainter")
+    for (const strength of [0.7, 0])
+      expect(judge(recording(), (x, y) => (x < 150 && y > 480 ? strength : 1))).toBe("not fainter")
+  })
+
+  // The left part shows a striped screen as dark as the page itself.
+  const striped = (width: number) => {
+    const shown = picture(5, 1)
+    for (let y = header; y < tabs; y++)
+      for (let x = 0; x < width; x++)
+        shown.rgb.fill(
+          y % 24 < 12 ? 0 : 255,
+          (y * shown.width + x) * 3,
+          (y * shown.width + x) * 3 + 3,
+        )
+    return shown
+  }
+
+  test("another screen in a quarter of the page or more cannot be compared", () => {
+    const { frames } = recording()
+    const verdict = (width: number) =>
+      judgeDrop(frames, 4, [striped(width), picture(6, 1)], viewport, background).verdict
+    expect(verdict(195)).toBe("not comparable")
+    expect(verdict(48)).toBe("not fainter")
   })
 
   test("the faintest of the frame's pictures counts", () => {

@@ -63,6 +63,8 @@ export function findDrop({ frames, fades, starts }: Recording, heading: string) 
 
 const block = 6
 const tile = 8
+// The mean square difference from the background, in 8-bit steps, of a tile with something in it.
+const visible = 9
 
 // Block means of the picture's difference from the background. They even out the JPEG's noise and the fade's blur.
 function ink(
@@ -84,7 +86,9 @@ function ink(
 
 /** How strong the body is in `picture`, against `reference`, which shows the same page at `opacity`. The body fades over
  * a plain background, so its difference from that background grows with its strength. The answer is the strength that a
- * quarter of the page's tiles do not reach: a placeholder that pulses on its own dims only its own tiles. */
+ * quarter of the reference's tiles do not reach: a placeholder that pulses on its own dims only its own tiles. A tile
+ * that went blank has no strength. One that shows something else counts among the faintest, and a quarter of those
+ * means another screen. */
 export function strengthOf(
   picture: Picture,
   reference: Picture,
@@ -96,6 +100,7 @@ export function strengthOf(
   const a = ink(picture, area, background)
   const b = ink(reference, area, background)
   const strengths: number[] = []
+  let different = 0
   for (let row = 0; row < a.rows; row += tile)
     for (let column = 0; column < a.columns; column += tile) {
       let both = 0
@@ -112,13 +117,15 @@ export function strengthOf(
             other += r * r
             count++
           }
-      // An empty tile says nothing, and neither does one that shows something else.
-      if (other / count < 9 || both < 0.9 * Math.sqrt(own * other)) continue
-      strengths.push((both / other) * opacity)
+      // A tile that is empty in the reference says nothing.
+      if (other / count < visible) continue
+      if (own / count >= visible && both < 0.9 * Math.sqrt(own * other)) different++
+      else strengths.push((both / other) * opacity)
     }
-  if (strengths.length < 8) return null
+  const tiles = strengths.length + different
+  if (tiles < 8 || different * 4 >= tiles) return null
   strengths.sort((x, y) => x - y)
-  return { strength: strengths[Math.floor(strengths.length / 4)]!, tiles: strengths.length }
+  return { strength: strengths[Math.floor(tiles / 4) - different]!, tiles }
 }
 
 /** Whether the page was painted fainter in the frame whose computed opacity fell. Anything short of a clear answer is not

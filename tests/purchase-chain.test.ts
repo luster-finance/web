@@ -28,7 +28,7 @@ import {
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
-import { GENESIS, memoryStorage, testChain } from "./purchase-fixture"
+import { GENESIS, holdLock, memoryStorage, testChain } from "./purchase-fixture"
 
 const PRICE = 120_000
 const COST = 3_000_000
@@ -71,7 +71,8 @@ async function visit(
       return wallet.answer(bytes)
     },
     isCancellation: (error) => error instanceof Error && error.message === "User rejected",
-    lock: (_, run) => run(),
+    lock: (key, run) =>
+      storage.locks.request(key, { ifAvailable: true }, (held) => (held ? run() : null)),
     ...change,
   })
   const states: PurchaseState[] = []
@@ -668,6 +669,36 @@ describe("coming back", () => {
       expect(second.wallet.asked).toBe(0)
     })
 
+  for (const [name, finish] of Object.entries(endings))
+    test(`a ${name} is told on the next visit when the buyer leaves while its end waits to be saved`, async () => {
+      const first = await visit()
+      const { chain, storage } = first
+      let raw: Uint8Array | undefined
+      if (name !== "coin" && name !== "refund")
+        chain.rpc.sendRawTransaction = async (bytes) => {
+          raw = bytes
+          throw new TypeError("Failed to fetch")
+        }
+      await first.press()
+      const { open } = first.record.read()
+      await finish({ chain, raw })
+      const release = holdLock(storage.locks, first.record.key + ":update")
+      await first.tick()
+      first.leave()
+      release()
+      await settle()
+      expect(first.delivered).toEqual([])
+      expect(first.view().notice).toBeNull()
+      expect(first.record.read()).toMatchObject({ open: open!, refunds: [] })
+
+      const second = await visit(chain, storage)
+      await second.tick()
+      if (name === "coin") expect(second.delivered).toHaveLength(1)
+      else expect(second.view().notice?.about).toBe(name === "refund" ? "refunded" : "refused")
+      expect(second.record.read().open).toBeUndefined()
+      expect(second.wallet.asked).toBe(0)
+    })
+
   test("a refusal is not closed when the buyer leaves before it is told", async () => {
     const first = await visit()
     const { chain } = first
@@ -1171,9 +1202,7 @@ describe("the saved record", () => {
   test("a tab that waits for its signature leaves another tab free to save a result and a refund", async () => {
     const chain = testChain()
     const storage = memoryStorage()
-    // One set of locks for both tabs, and a purchase that takes its lock from it as the page does.
-    const lock: PurchaseChainOptions["lock"] = (key, run) => storage.alone(key, run)
-    const tab = await visit(chain, storage, { lock })
+    const tab = await visit(chain, storage)
     const asked = Promise.withResolvers<void>()
     const signature = Promise.withResolvers<Uint8Array>()
     tab.wallet.answer = (bytes) => {
@@ -1200,12 +1229,55 @@ describe("the saved record", () => {
     expect(tab.record.read()).toMatchObject({ open: {}, results: [coin], refunds: [refund] })
   })
 
-  test("is not sent when the update lock cannot be had, and says nothing was charged", async () => {
+  test("asks for no quote and no signature while the record cannot be updated", async () => {
     const storage = memoryStorage()
+    const chain = testChain()
+    let stuck = true
+    let quotes = 0
+    const tab = await visit(
+      chain,
+      {
+        ...storage,
+        alone: (name, update) =>
+          stuck
+            ? Promise.reject(new DOMException("Too long", "TimeoutError"))
+            : storage.alone(name, update),
+      },
+      {
+        quote(request) {
+          quotes++
+          return chain.quote(request)
+        },
+      },
+    )
+    await tab.press()
+    expect(quotes).toBe(0)
+    expect(tab.wallet.asked).toBe(0)
+    expect(tab.view()).toMatchObject({
+      step: "unreadable",
+      notice: { title: "Can’t check now", detail: "You weren’t charged for the draw." },
+    })
+    stuck = false
+    await tab.check()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+
+  test("is not sent when the update lock is lost after the signature, and says nothing was charged", async () => {
+    const storage = memoryStorage()
+    let stuck = false
     const tab = await visit(testChain(), {
       ...storage,
-      alone: () => Promise.reject(new DOMException("Too long", "TimeoutError")),
+      alone: (name, update) =>
+        stuck
+          ? Promise.reject(new DOMException("Too long", "TimeoutError"))
+          : storage.alone(name, update),
     })
+    tab.wallet.answer = async (bytes) => {
+      stuck = true
+      return tab.chain.sign(bytes)
+    }
     await tab.press()
     expect(tab.wallet.asked).toBe(1)
     expect(tab.chain.calls.sent).toBe(0)
@@ -1216,42 +1288,32 @@ describe("the saved record", () => {
     })
   })
 
-  test("is not sent when the buyer changes while the purchase waits to be saved", async () => {
-    const storage = memoryStorage()
-    const waiting = Promise.withResolvers<void>()
-    const tab = await visit(testChain(), {
-      ...storage,
-      alone: (name, run) => waiting.promise.then(() => storage.alone(name, run)),
+  for (const change of ["the buyer changes", "its quote ends"] as const)
+    test(`is neither sent nor shown to another tab when ${change} while it waits to be saved`, async () => {
+      const storage = memoryStorage()
+      const writes = spyOn(storage, "setItem")
+      const tab = await visit(testChain(), storage)
+      let release = () => {}
+      tab.wallet.answer = async (bytes) => {
+        release = holdLock(storage.locks, tab.record.key + ":update")
+        return tab.chain.sign(bytes)
+      }
+      await tab.press()
+      expect(tab.wallet.asked).toBe(1)
+      expect(writes).not.toHaveBeenCalled()
+      const clock = spyOn(Date, "now")
+      try {
+        if (change === "the buyer changes") tab.leave()
+        else clock.mockReturnValue(Date.now() + 91_000)
+        release()
+        await settle()
+      } finally {
+        clock.mockRestore()
+      }
+      expect(writes).not.toHaveBeenCalled()
+      expect(tab.chain.calls.sent).toBe(0)
+      if (change === "its quote ends") expect(tab.view().notice?.about).toBe("signatureTimeout")
     })
-    await tab.press()
-    expect(tab.wallet.asked).toBe(1)
-    expect(tab.chain.calls.sent).toBe(0)
-    tab.leave()
-    waiting.resolve()
-    await settle()
-    expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
-  })
-
-  test("is not sent when its quote ends while the purchase waits to be saved", async () => {
-    const storage = memoryStorage()
-    const waiting = Promise.withResolvers<void>()
-    const tab = await visit(testChain(), {
-      ...storage,
-      alone: (name, run) => waiting.promise.then(() => storage.alone(name, run)),
-    })
-    await tab.press()
-    const clock = spyOn(Date, "now").mockReturnValue(Date.now() + 91_000)
-    try {
-      waiting.resolve()
-      await settle()
-    } finally {
-      clock.mockRestore()
-    }
-    expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
-    expect(tab.view().notice?.about).toBe("signatureTimeout")
-  })
 
   test("two presses while a shown result is being saved start one purchase", async () => {
     const storage = memoryStorage()
@@ -1549,10 +1611,33 @@ describe("the block value", () => {
       expect(await checkSavedBlockValue(result, record, { read, active: () => true })).toEqual(
         answer,
       )
+      await settle()
       expect(record.read().results[0]?.check).toEqual(answer)
       expect(read).toHaveBeenCalledTimes(check ? 0 : 1)
       expect(write).toHaveBeenCalledTimes(check ? 0 : 1)
     })
+  test("is told before it is saved, and a failed save is only reported", async () => {
+    const storage = memoryStorage()
+    const of = { program: "program", buyer: "buyer" }
+    const record = purchaseRecord(storage, of, storage.alone)
+    const coin = { ...earlierCoin, buyer: "buyer", blockValue: saved }
+    await record.deliver(coin.ticket, coin)
+    const options = { read: async () => found, active: () => true }
+    const release = holdLock(storage.locks, record.key + ":update")
+    let told: unknown
+    void checkSavedBlockValue({ ...coin }, record, options).then((answer) => (told = answer))
+    await settle()
+    expect(told).toEqual({ kind: "matched" })
+    expect(record.read().results[0]?.check).toBeUndefined()
+    release()
+    await settle()
+    expect(record.read().results[0]?.check).toEqual({ kind: "matched" })
+
+    const refused = purchaseRecord(memoryStorage(), of, () => Promise.reject(new Error("Too long")))
+    expect(await checkSavedBlockValue({ ...coin }, refused, options)).toEqual({ kind: "matched" })
+    await settle()
+    expect(reported).toHaveBeenCalledTimes(1)
+  })
   const ask = async (checks: EcvrfSlotHashCheck[], active = () => true) => {
     let reads = 0
     const check = await checkBlockValue(

@@ -405,7 +405,7 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
 test("two tabs that save at the same time keep the new purchase and the proof of an earlier coin", async ({
   page,
 }) => {
-  const { chain, signed, control } = await serve(page)
+  const { chain, signed } = await serve(page)
   const buyer = chain.buyer.toBase58()
   const hash = Buffer.alloc(32, 6)
   const coin = savedPurchase(buyer, { blockValue: bs58.encode(hash), check: undefined })
@@ -413,26 +413,71 @@ test("two tabs that save at the same time keep the new purchase and the proof of
   recent.writeBigUInt64LE(1n, 0)
   recent.writeBigUInt64LE(BigInt(coin.slot), 8)
   hash.copy(recent, 16)
-  const providersAnswer = Promise.withResolvers<void>()
-  const sign = Promise.withResolvers<void>()
+  const { key } = purchaseRecord(
+    { getItem: () => null, setItem() {} },
+    { program: clusters.devnet.programId, buyer },
+  )
 
-  // The first tab is waiting for its signature.
-  control.waitForSignature = sign.promise
+  // The first tab has its signature, and gets it once both tabs may save.
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const sign = window.__lusterTestSign.bind(window)
+    window.__lusterTestSign = async (transaction) => {
+      const save = new Promise((resolve) =>
+        new BroadcastChannel("test-save").addEventListener("message", resolve, { once: true }),
+      )
+      const bytes = await sign(transaction)
+      document.documentElement.dataset.testSigned = "yes"
+      await save
+      return bytes
+    }
+  })
   await connect(page)
   await button(page).click()
-  await expect.poll(() => signed.length).toBe(1)
+  await expect(page.locator("html")).toHaveAttribute("data-test-signed", "yes")
 
-  // The second one is asking two providers about the block value of an earlier coin.
+  // From here the tabs only wait for each other. A slow test runner cannot use up the wait for the lock.
+  const before = page.evaluate(
+    async ({ key, name }) => {
+      await new Promise((resolve) =>
+        new BroadcastChannel("test-ready").addEventListener("message", resolve, { once: true }),
+      )
+      return navigator.locks.request(name, async () => {
+        new BroadcastChannel("test-save").postMessage("")
+        const waiting = async () =>
+          (await navigator.locks.query()).pending?.filter((lock) => lock.name === name).length
+        while ((await waiting()) !== 2) await new Promise((resolve) => setTimeout(resolve, 10))
+        return localStorage.getItem(key)
+      })
+    },
+    { key, name: key + ":update" },
+  )
+
+  // The second one has the answers of two providers about the block value of an earlier coin.
   const checking = await page.context().newPage()
   await serve(checking, chain)
   await savePurchases(checking, buyer, [coin])
-  let asked = 0
+  await checking.addInitScript((account) => {
+    if (window !== window.top) return
+    const fetch = window.fetch.bind(window)
+    const save = new Promise((resolve) =>
+      new BroadcastChannel("test-save").addEventListener("message", resolve, { once: true }),
+    )
+    let answers = 0
+    Object.defineProperty(window, "fetch", {
+      async value(resource: RequestInfo | URL, init?: RequestInit) {
+        const response = await fetch(resource, init)
+        if (typeof init?.body !== "string" || !init.body.includes(account)) return response
+        if (++answers === 2) new BroadcastChannel("test-ready").postMessage("")
+        await save
+        return response
+      },
+    })
+  }, SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
   await checking.route(/api\.devnet\.solana\.com|onfinality\.io/, async (route) => {
     const { id, method, params } = route.request().postDataJSON()
     if (method !== "getAccountInfo" || params[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
       return route.fallback()
-    asked++
-    await providersAnswer.promise
     const value = {
       owner: "Sysvar1111111111111111111111111111111111111",
       data: [recent.toString("base64"), "base64"],
@@ -446,39 +491,15 @@ test("two tabs that save at the same time keep the new purchase and the proof of
     })
   })
   await connect(checking)
-  await expect.poll(() => asked).toBe(2)
 
-  // Both now have something to save, while a third update is still running.
-  const { key } = purchaseRecord(
-    { getItem: () => null, setItem() {} },
-    { program: clusters.devnet.programId, buyer },
-  )
-  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
-  await page.evaluate((name) => {
-    void navigator.locks.request(
-      name,
-      () => new Promise<void>((resolve) => addEventListener("test-release", () => resolve())),
-    )
-  }, key + ":update")
-  providersAnswer.resolve()
-  sign.resolve()
-  await expect
-    .poll(() =>
-      page.evaluate(
-        async (name) =>
-          (await navigator.locks.query()).pending?.filter((lock) => lock.name === name).length,
-        key + ":update",
-      ),
-    )
-    .toBe(2)
-  expect(chain.calls.sent).toBe(0)
-  expect(await saved()).toEqual({ results: [coin] })
-  await page.evaluate(() => dispatchEvent(new Event("test-release")))
-
+  // Both waited behind the lock, and neither had saved anything.
+  expect(JSON.parse((await before)!)).toEqual({ results: [coin] })
+  await expect.poll(() => chain.calls.sent).toBe(1)
   await expect(button(page)).toHaveText("Drawing your coin…")
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
   await expect.poll(async () => (await saved()).results[0].check).toEqual({ kind: "matched" })
   expect((await saved()).open).toMatchObject({ paid: price })
-  expect(chain.calls.sent).toBe(1)
+  expect(signed).toHaveLength(1)
 })
 
 test("nothing opens the wallet while the buyer cannot draw", async ({ page }) => {

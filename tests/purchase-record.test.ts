@@ -1,14 +1,14 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 
 import type { BlockAnswer } from "../src/gacha/block-check"
 import {
   purchaseRecord,
+  SHARE_MS,
   UPDATE_WAIT_MS,
-  updateAlone,
   type OpenPurchase,
   type SavedPurchase,
 } from "../src/gacha/purchase-record"
-import { memoryStorage } from "./purchase-fixture"
+import { holdLock, memoryStorage, tabLocks } from "./purchase-fixture"
 
 const buyer = "buyer"
 const of = { program: "program", buyer }
@@ -111,9 +111,29 @@ describe("updates of two tabs that overlap", () => {
 
 describe("the update lock of the browser", () => {
   const { navigator } = globalThis
+  const timeout = AbortSignal.timeout.bind(AbortSignal)
   const use = (locks: unknown) =>
     Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true })
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+  }
+  const pass = async (ms: number) => {
+    jest.advanceTimersByTime(ms)
+    await settle()
+  }
+  beforeEach(() => {
+    jest.useFakeTimers()
+    use(tabLocks())
+    // The runner's own timeouts do not follow its fake clock.
+    AbortSignal.timeout = (ms) => {
+      const stop = new AbortController()
+      setTimeout(() => stop.abort(new DOMException("Too long", "TimeoutError")), ms)
+      return stop.signal
+    }
+  })
   afterEach(() => {
+    jest.useRealTimers()
+    AbortSignal.timeout = timeout
     Object.defineProperty(globalThis, "navigator", { value: navigator, configurable: true })
   })
 
@@ -121,24 +141,48 @@ describe("the update lock of the browser", () => {
     const names: string[] = []
     const record = purchaseRecord(memoryStorage(), of, async (name, update) => {
       names.push(name)
-      update()
+      return update()
     })
     await record.open(open(1))
     await record.close(open(1).ticket)
     expect(names).toEqual([record.key + ":update", record.key + ":update"])
   })
 
-  test("reports the update as saved before other tabs may go on", async () => {
-    let released = false
-    use({
-      request: (_: string, __: unknown, run: () => Promise<void>) =>
-        run().then(() => (released = true)),
-    })
-    const storage = memoryStorage()
-    const record = purchaseRecord(storage, of)
-    await record.open(open(1))
-    expect(record.read().open).toEqual(open(1))
-    expect(released).toBe(false)
+  test("keeps the next update waiting until a write has reached the other tabs, in the same tab too", async () => {
+    const record = purchaseRecord(memoryStorage(), of)
+    await record.open(open(2))
+    expect(record.read().open).toEqual(open(2))
+    let second = false
+    void record.deliver(coin(1).ticket, coin(1)).then(() => (second = true))
+    await pass(SHARE_MS - 1)
+    expect(second).toBe(false)
+    expect(record.read().results).toEqual([])
+    await pass(1)
+    expect(second).toBe(true)
+    expect(record.read()).toEqual({ open: open(2), results: [coin(1)], refunds: [] })
+  })
+
+  test("is free again at once after an update that wrote nothing", async () => {
+    const record = purchaseRecord(memoryStorage(), of)
+    let saved = false
+    void record
+      .check(coin(1).ticket, matched)
+      .then(() => record.open(open(1)))
+      .then(() => (saved = true))
+    await settle()
+    expect(saved).toBe(true)
+  })
+
+  test("writes nothing when what the update needs no longer holds", async () => {
+    const record = purchaseRecord(memoryStorage(), of)
+    expect(await record.open(open(1), () => false)).toBe(false)
+    expect(record.read().open).toBeUndefined()
+    expect(await record.open(open(1), () => true)).toBe(true)
+    await pass(SHARE_MS)
+    expect(await record.close(open(1).ticket, { refunded: refund(1), still: () => false })).toBe(
+      false,
+    )
+    expect(record.read()).toEqual({ open: open(1), results: [], refunds: [] })
   })
 
   test("writes nothing without Web Locks, or when asking for one fails", async () => {
@@ -153,37 +197,28 @@ describe("the update lock of the browser", () => {
     }
   })
 
-  test("passes on that the browser refused to save", async () => {
-    use({ request: (_: string, __: unknown, run: () => Promise<void>) => run() })
+  test("passes on that the browser refused to save, and is free again", async () => {
     const record = purchaseRecord(memoryStorage(true), of)
-    expect(await record.open(open(1)).catch((error: Error) => error.name)).toBe(
-      "QuotaExceededError",
-    )
+    const refused = () => record.open(open(1)).catch((error: Error) => error.name)
+    expect(await refused()).toBe("QuotaExceededError")
+    expect(await refused()).toBe("QuotaExceededError")
   })
 
-  test("gives up a wait that a stopped tab never ends, and does not write later", async () => {
-    let ran = false
-    const limits: number[] = []
-    const timeout = AbortSignal.timeout.bind(AbortSignal)
-    const stop = new AbortController()
-    AbortSignal.timeout = (ms) => {
-      limits.push(ms)
-      return stop.signal
-    }
-    try {
-      use({
-        request: (_: string, { signal }: { signal: AbortSignal }) =>
-          new Promise((_, reject) =>
-            signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
-          ),
-      })
-      const waiting = updateAlone("name", () => (ran = true)).catch((error: Error) => error.name)
-      stop.abort(new DOMException("Too long", "TimeoutError"))
-      expect(await waiting).toBe("TimeoutError")
-    } finally {
-      AbortSignal.timeout = timeout
-    }
-    expect(limits).toEqual([UPDATE_WAIT_MS])
-    expect(ran).toBe(false)
+  test("gives up behind a stopped tab after five seconds, and never writes later", async () => {
+    const storage = memoryStorage()
+    const record = purchaseRecord(storage, of)
+    const release = holdLock(globalThis.navigator.locks as never, record.key + ":update")
+    let ended: string | undefined
+    void record.open(open(1)).catch((error: Error) => (ended = error.name))
+    await pass(UPDATE_WAIT_MS - 1)
+    expect(ended).toBeUndefined()
+    await pass(1)
+    expect(UPDATE_WAIT_MS).toBe(5_000)
+    expect(ended).toBe("TimeoutError")
+    release()
+    await pass(SHARE_MS)
+    expect(record.read().open).toBeUndefined()
+    // The request that gave up does not keep the lock from the next one.
+    expect(await record.open(open(2))).toBe(true)
   })
 })

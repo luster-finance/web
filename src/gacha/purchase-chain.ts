@@ -196,6 +196,13 @@ export function purchaseChain({
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open
       if (saved) return follow(saved)
+      try {
+        // A purchase that could not be saved must not cost the buyer a quote and a signature first.
+        await record.ready()
+      } catch (error) {
+        console.warn("The purchase could not be saved", error)
+        return "unprepared"
+      }
       let prepared: Awaited<ReturnType<typeof prepare>>
       const preparation = new AbortController()
       try {
@@ -252,18 +259,14 @@ export function purchaseChain({
         paid: price,
         signature: bs58.encode(approved.signature),
       }
-      if (elapsed(quotedAt) >= quoteMs) return "signatureExpired"
+      const onTime = () => elapsed(quotedAt) < quoteMs
       try {
-        await record.open(open)
+        // Saving can wait for another tab, so the last checks before the send run right before the write.
+        if (!(await record.open(open, () => onTime() && active())))
+          return onTime() ? "unprepared" : "signatureExpired"
       } catch {
         // Unsaved, a reload could not find it again and might charge the buyer twice.
         return "unprepared"
-      }
-      // Saving can wait for another tab. What was true before that wait must still hold for the send.
-      const late = elapsed(quotedAt) >= quoteMs
-      if (late || !active()) {
-        await end(open.ticket)
-        return late ? "signatureExpired" : "unprepared"
       }
       current = open
       signed(open.signature)
@@ -332,7 +335,7 @@ export function purchaseChain({
       minContextSlot: slot,
     })
     if (account) return { stage: "sent", signature }
-    const close = () => end(ticket)
+    const close = (still: () => boolean) => end(ticket, { still })
     return status ? { refused: true, close } : { notReceived: true, close }
   }
 
@@ -401,7 +404,7 @@ export function purchaseChain({
         throw new Error("The refund went to another wallet")
       const refunded = { paid: Number(claim.payment.amount), signature: claim.signature }
       const saved = { ...refunded, ticket: open.ticket, at: Date.now() }
-      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
+      return { refunded, close: (still) => end(open.ticket, { refunded: saved, still }) }
     }
     let delivered: SavedPurchase
     try {

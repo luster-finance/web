@@ -30,8 +30,9 @@ export type PurchaseRead<Result> =
       /**
        * Saves this end when the page is ready to tell the buyer. A delivered purchase stays open until
        * the result is actually shown and seen is called. It resolves even when the end could not be saved.
+       * Every other end stays open too if `here` is false once it can be saved, so the next visit tells it.
        */
-      close: () => Promise<void>
+      close: (here: () => boolean) => Promise<void>
     })
 
 export type BuyOutcome =
@@ -174,11 +175,12 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  async function refused(reason: "send" | "chain", close?: () => Promise<void>) {
+  const here = () => !signal.aborted
+  async function refused(reason: "send" | "chain", close?: (here: () => boolean) => Promise<void>) {
     refusals++
     const next = await readConditions()
     if (signal.aborted) return
-    await close?.()
+    await close?.(here)
     answer(next, { after: { kind: "refused", reason }, held: canDraw(next) && refusals > 1 })
   }
 
@@ -351,7 +353,7 @@ export function purchaseFlow<Result>({
     if ("notReceived" in read) {
       const next = await readConditions()
       if (signal.aborted) return
-      await read.close()
+      await read.close(here)
       return answer(next, { after: { kind: "refused", reason: "expired" } })
     }
     refusals = 0
@@ -363,7 +365,7 @@ export function purchaseFlow<Result>({
             signature: read.refunded.signature ?? own.signature,
           }
         : null
-    await read.close()
+    await read.close(here)
     if (signal.aborted) return
     if ("delivered" in read && read.seen) {
       const seen = read.seen

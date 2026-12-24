@@ -75,16 +75,17 @@ export const UPDATE_WAIT_MS = 5_000
 export const SHARE_MS = 100
 
 /**
- * Runs one short update at a time across tabs, and resolves once it ran. Rejects without running it when the browser
- * has no Web Locks or the wait is over, so nothing is written unprotected or late.
+ * Runs one short update at a time across tabs, and resolves with whether it wrote. Rejects without running it when the
+ * browser has no Web Locks or the wait is over, so nothing is written unprotected or late. The caller goes on in the
+ * same task as the write, so what the update checked still holds there.
  */
-export const updateAlone = (name: string, update: () => void) =>
-  new Promise<void>((resolve, reject) => {
+export const updateAlone = (name: string, update: () => boolean) =>
+  new Promise<boolean>((resolve, reject) => {
     navigator.locks
       .request(name, { signal: AbortSignal.timeout(UPDATE_WAIT_MS) }, async () => {
-        update()
-        resolve()
-        await new Promise((shared) => setTimeout(shared, SHARE_MS))
+        const wrote = update()
+        resolve(wrote)
+        if (wrote) await new Promise((shared) => setTimeout(shared, SHARE_MS))
       })
       .catch(reject)
   })
@@ -99,7 +100,7 @@ export const updateAlone = (name: string, update: () => void) =>
 export function purchaseRecord(
   storage: Pick<Storage, "getItem" | "setItem">,
   { program, buyer }: { program: string; buyer: string },
-  alone: (name: string, update: () => void) => Promise<void> = updateAlone,
+  alone: (name: string, update: () => boolean) => Promise<boolean> = updateAlone,
 ) {
   const key = ["luster-draw", program, buyer].join(":")
 
@@ -120,12 +121,17 @@ export function purchaseRecord(
     alone(key + ":update", () => {
       const next = change(read())
       if (next) storage.setItem(key, JSON.stringify(next))
+      return next !== null
     })
 
   return {
     key,
     read,
-    open: (open: OpenPurchase) => update((saved) => ({ ...saved, open })),
+    /** Rejects when no update can run now. Writes nothing. */
+    ready: () => update(() => null),
+    /** `still` is asked right before the write. False means it no longer held, and nothing was saved. */
+    open: (open: OpenPurchase, still = () => true) =>
+      update((saved) => (still() ? { ...saved, open } : null)),
     /** If shown, save the verified result and clear its open record in the same write. */
     deliver: (ticket: string, result: SavedPurchase, shown = false) =>
       update(({ open, results, refunds }) => {
@@ -142,13 +148,19 @@ export function purchaseRecord(
         if (delivered === results && !clearOpen) return null
         return { ...(open && !clearOpen && { open }), results: delivered, refunds }
       }),
-    /** Ends the open purchase, and keeps a refund alongside past results. */
-    close: (ticket: string, ending?: { refunded: RefundedPurchase }) =>
-      update(({ open, results, refunds }) => ({
-        ...(open && open.ticket !== ticket && { open }),
-        results,
-        refunds: ending ? adding(ending.refunded, refunds) : refunds,
-      })),
+    /** Ends the open purchase if `still` holds right before the write, and keeps a refund alongside past results. */
+    close: (
+      ticket: string,
+      { refunded, still = () => true }: { refunded?: RefundedPurchase; still?: () => boolean } = {},
+    ) =>
+      update(({ open, results, refunds }) => {
+        if (!still()) return null
+        return {
+          ...(open && open.ticket !== ticket && { open }),
+          results,
+          refunds: refunded ? adding(refunded, refunds) : refunds,
+        }
+      }),
     check: (ticket: string, check: BlockAnswer) =>
       update((record) => {
         if (!record.results.some((saved) => saved.ticket === ticket && !saved.check)) return null

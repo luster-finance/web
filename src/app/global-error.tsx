@@ -1,5 +1,6 @@
 "use client"
 
+import { captureException } from "@sentry/browser"
 import { useEffect, useSyncExternalStore } from "react"
 
 import { errorMessage } from "../i18n/error-messages"
@@ -114,11 +115,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   const locale = useSyncExternalStore(subscribe, browserLocale, serverLocale)
   const digest = error.digest
   useEffect(() => {
-    void import("@sentry/browser")
-      .then(({ captureException }) =>
-        captureException(error, { mechanism: { type: "react.error_boundary", handled: true } }),
-      )
-      .catch(() => {})
+    captureException(error, { mechanism: { type: "react.error_boundary", handled: true } })
   }, [error])
   return (
     <html id="__next_error__" lang={locale}>

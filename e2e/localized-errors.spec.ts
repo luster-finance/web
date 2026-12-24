@@ -68,7 +68,7 @@ for (const [locale, text] of Object.entries(copy)) {
   test(`missing address uses and switches to ${locale}`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: "luster_locale", value: "ja", url: baseURL! }])
     const response = await page.goto(missingPath + "?lang=" + locale)
-    expect(response?.status()).toBe(200)
+    expect(response?.status()).toBe(404)
     const title = text.missing + " · Luster Devnet"
     const heading = page.getByRole("heading", { level: 1 })
     await expect(heading, `${locale} heading on direct load`).toHaveText(text.missing, {
@@ -76,7 +76,11 @@ for (const [locale, text] of Object.entries(copy)) {
     })
     await expect(page).toHaveTitle(title)
     await expect(page.locator("html")).toHaveAttribute("lang", locale)
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /\bnoindex\b/)
+    // The 404 response adds its own robots tag beside the page's.
+    await expect(page.locator('meta[name="robots"]').last()).toHaveAttribute(
+      "content",
+      "noindex, follow",
+    )
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
       text.description,
@@ -151,6 +155,8 @@ test.describe("error page language fallbacks", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.ko.missing, {
       timeout: 5000,
     })
+    // vinext shows its own error page over a directly opened 404, so break a regular page.
+    await page.goto("/profile?lang=unsupported")
     await breakLanguageMenu(page)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.ko.error)
     await expect(page.locator("html")).toHaveAttribute("lang", "ko")

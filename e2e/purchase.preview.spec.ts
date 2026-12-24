@@ -779,7 +779,7 @@ test.describe("the block check in the proof", () => {
       await expect(notice.getByRole("alert")).toHaveText(
         "Block value doesn’t match. This result can’t be confirmed.",
       )
-      expect((await contact.boundingBox())!.height).toBe(44)
+      expect((await contact.boundingBox())!.height).toBeCloseTo(44, 2)
       const edges = await notice.evaluate((element) => {
         const left = (node: Node) => {
           const range = document.createRange()

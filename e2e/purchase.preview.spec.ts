@@ -1,6 +1,9 @@
 // The purchase screens of the read-only pull request preview: sample data, a simulated wallet, no chain.
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Browser, type Page } from "@playwright/test"
 
+import { fixtureWallet } from "../scripts/design-review/data"
 import {
   checks,
   refusals,
@@ -10,6 +13,8 @@ import {
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
+import { recordPurchase } from "./purchase-evidence"
+import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")
@@ -624,6 +629,101 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   await expect(wallet).toBeVisible()
   expect(await signatures()).toBe("2")
 })
+
+for (const { name, actual, expected, wait } of [
+  { name: "fast settlement", actual: "won", expected: "won", wait: "1" },
+  { name: "slow settlement", actual: "won", expected: "won", wait: "7" },
+  { name: "a refund", actual: "refunded", expected: "refunded", wait: "1" },
+  { name: "an unexpected refund", actual: "refunded", expected: "won", wait: "1" },
+  { name: "an unexpected win", actual: "won", expected: "refunded", wait: "1" },
+] as const) {
+  test(`purchase evidence reports ${name}`, async ({ page }, info) => {
+    const cost = drawPrice()!
+    // The preview never writes a receipt. Supply the saved record for the same sample ticket.
+    const receipt = savedPurchase(fixtureWallet, {
+      serial: 1,
+      ticket: "9pQmZ4vYcN8sKdE2wXbT6hRfL3gJuA7yPnMoV5iC4RtZ",
+      slot: 531_963_436,
+    })
+    const signed = { ticket: receipt.ticket, signature: "2".repeat(88) }
+    await savePurchases(
+      page,
+      fixtureWallet,
+      actual === "won" ? [receipt] : [],
+      actual === "refunded"
+        ? [{ ticket: signed.ticket, paid: cost, at: Date.now(), signature: "4".repeat(88) }]
+        : [],
+    )
+    await open(page, {
+      purchase: "ready",
+      wait,
+      ending: actual === "won" ? "delivered" : "refunded",
+    })
+    const { action, button, wallet } = panel(page)
+    const out = info.outputDir
+    const before = 1_000_000_000
+    const signatures = { asked: 0, given: 0 }
+    const run = recordPurchase({
+      page,
+      out,
+      buyer: fixtureWallet,
+      expected,
+      async approve() {
+        await button.click()
+        await wallet.getByRole("button", { name: "Approve once" }).click()
+        Object.assign(signatures, { asked: 1, given: 1 })
+      },
+      balance: async () => before - (signatures.given ? cost + 10_000 : 0),
+      async settlementSlot(signature) {
+        expect(signature).toBe(receipt.signature)
+        return receipt.slot + 8
+      },
+      signatures,
+      purchase: () => (signatures.given ? signed : undefined),
+      verifySubmission: () => expect(action).toHaveAttribute("data-signatures", "1"),
+    })
+    if (expected !== actual) {
+      await expect(run).rejects.toThrow(`Expected ${expected}, saw ${actual}`)
+      expect(JSON.parse(readFileSync(`${out}/purchase-failure.json`, "utf8"))).toMatchObject({
+        outcome: actual,
+        purchaseSignature: signed.signature,
+        ticket: signed.ticket,
+        stages: expect.arrayContaining([expect.objectContaining({ label: "Checking purchase…" })]),
+      })
+      expect(() => readFileSync(`${out}/purchase.json`, "utf8")).toThrow()
+      return
+    }
+
+    await run
+    const report = JSON.parse(readFileSync(`${out}/purchase.json`, "utf8"))
+    expect(report).toMatchObject({
+      outcome: actual,
+      ticket: signed.ticket,
+      purchaseSignature: signed.signature,
+    })
+    if (actual === "refunded") {
+      expect(report).toMatchObject({
+        refund: { paid: cost, returned: cost, seconds: expect.any(Number) },
+        times: { delivered: null, refunded: expect.any(String) },
+        balance: null,
+        slots: null,
+        serial: null,
+        checks: null,
+      })
+    } else {
+      expect(report).toMatchObject({
+        serial: receipt.serial,
+        slots: { between: 8 },
+        times: {
+          confirming: expect.any(String),
+          drawing: wait === "1" ? null : expect.any(String),
+          delivered: expect.any(String),
+        },
+        checks: expect.arrayContaining(["Block value matches 2 network providers"]),
+      })
+    }
+  })
+}
 
 test("a coin that arrives while another sheet is open covers it and gives it back", async ({
   page,

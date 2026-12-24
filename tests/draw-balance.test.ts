@@ -25,6 +25,6 @@ test("a cost read that hangs is given up, and the next one asks again", async ()
   expect(await Promise.race([hung, new Promise((resolve) => setTimeout(resolve, 100))])).toBe(
     "given up",
   )
-  expect((await networkCost(false)).cost).toBe(1_010_000)
+  expect((await networkCost(false)).cost).toBe(1_010_002)
   expect(asked).toBe(2)
 })

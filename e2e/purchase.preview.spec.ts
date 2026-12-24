@@ -722,7 +722,6 @@ for (const [balance, opens] of [
   ["enough", false],
   ["short", true],
   ["empty", true],
-  ["unreadable", false],
 ] as const)
   test(`a wallet with ${balance} SOL ${opens ? "is asked to add some" : "goes on to the wallet"}`, async ({
     page,
@@ -749,6 +748,17 @@ for (const [balance, opens] of [
     await page.keyboard.press("Escape")
     await expect(button).toBeFocused()
   })
+
+test("an unreadable balance stops before the wallet", async ({ page }) => {
+  await open(page, { purchase: "ready", balance: "unreadable" })
+  const { button, wallet, toast, signatures } = panel(page)
+  await button.click()
+  await expect(toast).toContainText("Can’t check now")
+  await expect(button).toHaveText("Draw now")
+  await expect(wallet).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  expect(await signatures()).toBe("0")
+})
 
 test("more SOL is not asked for while the buyer cannot draw", async ({ page }) => {
   await open(page, { purchase: "ready", balance: "empty" })

@@ -1,11 +1,19 @@
-// Read API over the Edition V3 index. Every answer carries the index status, so the page can show lag,
+// Read API over the Edition V3 index. Snapshots carry index status, so the page can show lag,
 // pending runs and failures instead of presenting stale data as current.
 import { clusters } from "../../src/clusters.ts"
-import { addresses, rpcClient, runIndex, SIZE } from "./indexer.ts"
+import {
+  addresses,
+  INDEX_HISTORY_FAILED,
+  INDEX_METADATA_FAILED,
+  INDEX_RUN_FAILED,
+  logIndexFailure,
+  rpcClient,
+  runIndex,
+  SIZE,
+} from "./indexer.ts"
 import type { IndexDb, IndexEnv, IndexContext, Statement, IndexRow } from "./types"
 
 const STALE_MS = 15_000
-const MIN_RUN_GAP_MS = 45_000
 const ALLOWED_METADATA = "https://testnet.luster.finance/inventory/"
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
@@ -78,11 +86,11 @@ function statusFrom(rows: IndexRow[], at: number) {
     ageMs: indexedAt ? at - indexedAt : null,
     running: leaseUntil > at,
     backlog: m.backlog ? Number(m.backlog) : 0,
-    historyError: m.history_error || null,
+    historyError: m.history_error ? INDEX_HISTORY_FAILED : null,
     historyAt: m.history_at ? Number(m.history_at) : null,
     scanning: !!m.scanning,
     seed: m.seed ? JSON.parse(m.seed) : null,
-    lastError: m.last_error || null,
+    lastError: m.last_error ? INDEX_RUN_FAILED : null,
     lastErrorAt: m.last_error_at ? Number(m.last_error_at) : null,
     pool: m.pool ? JSON.parse(m.pool) : null,
   }
@@ -103,7 +111,7 @@ function assetView(row: IndexRow) {
     uri: row.uri,
     collection: row.collection,
     metadata,
-    metadataError: row.metadata_error,
+    metadataError: row.metadata_error ? INDEX_METADATA_FAILED : null,
     updatedSlot: row.updated_slot,
     lastSignature: row.last_signature,
   }
@@ -135,7 +143,7 @@ function freshen(
   at: number,
 ) {
   if (!ctx?.local || st.running || (st.indexedAt && at - st.indexedAt < STALE_MS)) return false
-  ctx.waitUntil(indexRun(env).catch((error) => console.error("index run failed", error)))
+  ctx.waitUntil(indexRun(env).catch((error) => logIndexFailure("local update", error)))
   return true
 }
 
@@ -303,31 +311,23 @@ export async function handleV3(
   }
 
   if (route === "/refresh" && request.method === "POST") {
-    const st = await status(db, at)
-    // Runs now when no run holds the lease and the index is older than MIN_RUN_GAP_MS; otherwise reports status.
-    // Explicit refreshes reuse a recent snapshot. A confirmed draw can request an immediate read.
-    if (
-      st.indexedAt &&
-      at - st.indexedAt < MIN_RUN_GAP_MS &&
-      new URL(request.url).searchParams.get("force") !== "1"
-    )
-      return { status: 200, body: { ...base, result: { skipped: "fresh" }, index: st } }
-    let result
+    const delivery = url.searchParams.get("force") === "1"
     try {
-      result = await indexRun(env)
+      const run = await indexRun(env, {
+        clock: () => at,
+        mode: delivery ? "delivery" : "regular",
+      })
+      const result = run.skipped
+        ? { skipped: run.skipped, ...(delivery && { retryAfterMs: run.retryAfterMs }) }
+        : { ...run, historyError: run.historyError ? INDEX_HISTORY_FAILED : null }
+      return { status: 200, body: { ...base, result, index: await status(db, Date.now()) } }
     } catch (error) {
+      logIndexFailure("refresh", error)
       return {
         status: 502,
-        body: {
-          ...base,
-          error:
-            "The index run failed: " + (error instanceof Error ? error.message : String(error)),
-          code: "upstream",
-          index: await status(db, Date.now()),
-        },
+        body: { error: INDEX_RUN_FAILED, code: "upstream" },
       }
     }
-    return { status: 200, body: { ...base, result, index: await status(db, Date.now()) } }
   }
   throw new NotFound("Not found")
 }

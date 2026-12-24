@@ -7,6 +7,7 @@ import { walletScope } from "../wallet-scope"
 
 type Told = {
   notice: PurchaseNotice
+  after: PurchaseState["after"]
   closed: boolean
   remove: () => void
   updateDetail?: (detail: string) => void
@@ -65,17 +66,26 @@ export function tellPurchase(
     if (told && !isEnding(told.notice)) clearPurchaseToast()
     return
   }
-  if (told && notice.about === told.notice.about) return setDetail(told, notice.detail)
+  // An unreadable balance and an expired press read the same, but each answers a press of its own.
+  const answersPress =
+    notice.about === "unreadable" &&
+    !!state.after &&
+    state.after !== told?.after &&
+    (told?.closed || state.after.kind !== told?.after?.kind)
+  if (told && notice.about === told.notice.about && !answersPress) {
+    told.after = state.after
+    return setDetail(told, notice.detail)
+  }
   // Background reads alone do not tell the buyer why a press cannot start a purchase.
   if ((notice.about === "unreadable" || notice.about === "busy") && !asked) return
   clearPurchaseToast()
-  show(notice, check)
+  show(notice, state.after, check)
 }
 
-function show(notice: PurchaseNotice, check?: () => void) {
+function show(notice: PurchaseNotice, after: PurchaseState["after"], check?: () => void) {
   const { kind, title, detail, stays, signature } = notice
   const scope = walletScope()
-  const next: Told = { notice, closed: false, remove: () => {} }
+  const next: Told = { notice, after, closed: false, remove: () => {} }
   const close = showToast({
     kind,
     title,

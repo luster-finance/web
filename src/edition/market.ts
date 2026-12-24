@@ -884,10 +884,7 @@ export default function market(signal: AbortSignal) {
         invalidateBalance(wallet)
         void readBalance(wallet).catch(() => {})
       }
-      void source
-        .indexDelivery()
-        .catch(() => {})
-        .then(loadIndex)
+      void source.indexDelivery(loadIndex).catch(() => {})
     }
   }
 

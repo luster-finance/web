@@ -579,7 +579,10 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
       }
     }
     Object.assign(window, {
-      testDrawAudio: () => ({ states: contexts.map((context) => context.state), suspends }),
+      testDrawAudio: () => ({
+        states: contexts.map((context) => context.state).filter((state) => state !== "closed"),
+        suspends,
+      }),
     })
   })
   const audio = () =>

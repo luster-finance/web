@@ -6,6 +6,7 @@ import { clusters } from "../src/clusters"
 import { drawPrice } from "../src/gacha/draw-price"
 import { sol } from "../src/gacha/purchase-view"
 import {
+  preparePurchaseOutput,
   purchaseExpectation,
   purchaseTestTimeout,
   recordPurchase,
@@ -34,6 +35,7 @@ test(`a declined signature sends nothing, and one approval ends as ${expected}`,
   page,
 }) => {
   test.setTimeout(purchaseTestTimeout(expected))
+  preparePurchaseOutput(out)
   const signer = signerCommand(setting!)
   const buyer = new PublicKey(address!)
   const signatures = { asked: 0, given: 0 }

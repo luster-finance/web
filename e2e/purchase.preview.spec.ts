@@ -1,5 +1,5 @@
 // The purchase screens of the read-only pull request preview: sample data, a simulated wallet, no chain.
-import { readFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
 import { expect, test, type Browser, type Page } from "@playwright/test"
 
@@ -13,7 +13,7 @@ import {
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
-import { recordPurchase } from "./purchase-evidence"
+import { preparePurchaseOutput, recordPurchase } from "./purchase-evidence"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const origin = process.env.PR_PREVIEW_URL
@@ -781,6 +781,20 @@ for (const { name, actual, expected, wait } of [
     }
   })
 }
+
+test("purchase evidence accepts an empty output directory and preserves previous records", () => {
+  const info = test.info()
+  const empty = info.outputPath("empty")
+  mkdirSync(empty, { recursive: true })
+  expect(() => preparePurchaseOutput(empty)).not.toThrow()
+  for (const file of ["purchase.json", "purchase-failure.json", "result.png"]) {
+    const used = info.outputPath(file.replace(".", "-"))
+    mkdirSync(used)
+    writeFileSync(`${used}/${file}`, "earlier record")
+    expect(() => preparePurchaseOutput(used)).toThrow(`DRAW_OUT already contains ${file}`)
+    expect(readFileSync(`${used}/${file}`, "utf8")).toBe("earlier record")
+  }
+})
 
 test("a coin that arrives while another sheet is open covers it and gives it back", async ({
   page,

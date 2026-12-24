@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 
 import { expect, type Page } from "@playwright/test"
@@ -50,6 +51,14 @@ export function purchaseExpectation(value: string | undefined): Outcome {
 
 export const purchaseTestTimeout = (expected: Outcome) =>
   expected === "won" ? 300_000 : REFUND_TIMEOUT_MS + 90_000
+
+export function preparePurchaseOutput(out: string) {
+  mkdirSync(out, { recursive: true })
+  const previous = ["purchase.json", "purchase-failure.json", "result.png"].find((file) =>
+    existsSync(join(out, file)),
+  )
+  if (previous) throw new Error(`DRAW_OUT already contains ${previous}; choose another directory`)
+}
 
 export async function recordPurchase({
   page,

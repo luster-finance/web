@@ -116,6 +116,8 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
   })
 
 test("the coin lands at the result image while the fee resolves", async ({ page }, info) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
   await page.setViewportSize({ width: 360, height: 664 })
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const resume = Promise.withResolvers<void>()
@@ -170,6 +172,7 @@ test("the coin lands at the result image while the fee resolves", async ({ page 
     await sheet.locator(".proof summary").click()
     await expect(sheet.locator(".proof")).toHaveJSProperty("open", true)
     expect(await heights(row)).toEqual(before)
+    expect(errors).toEqual([])
     if (process.env.A2_RESULT_SCREENSHOTS)
       await info.attach("Two-line title with provenance and ownership information", {
         body: await page.screenshot({ animations: "disabled" }),

@@ -372,7 +372,7 @@ test("retrying a failed sign-in continues the original draw once", async ({ page
   await panel(page).click()
   await expect.poll(() => calls.logins).toBe(1)
   await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-fail-login")))
-  const notice = page.getByRole("alert").filter({ hasText: "Couldn’t sign in." })
+  const notice = page.locator(".operation-toast").filter({ hasText: "Couldn’t sign in." })
   await notice.getByRole("button", { name: "Retry" }).click()
   await expect.poll(() => calls.logins).toBe(2)
   await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))

@@ -9,7 +9,7 @@ import { NetworkCostRateLimit } from "../src/gacha/network-cost"
 import { sol } from "../src/gacha/purchase-view"
 import type { Display } from "../src/i18n/server"
 import { MarketCatalog } from "../src/market-catalog"
-import { DrawBar } from "../src/market-page"
+import { DrawBar, MarketPage } from "../src/market-page"
 import { ProfilePage } from "../src/profile-page"
 
 const display: Display = {
@@ -32,6 +32,12 @@ test("draw controls describe their price and network cost in the first HTML", ()
     expect(html).toContain(sol(drawPrice()!))
     expect(html).toContain("+ 費用(返金なし)")
   }
+})
+
+test("the row the result sheet copies is part of the page React hydrates", () => {
+  const html = renderToStaticMarkup(<MarketPage display={display} />)
+  expect(html).toContain('<div hidden=""><div id="result-draw-cost-source"')
+  expect(html).not.toContain("<template")
 })
 
 test("the short fee name says in every language that it is not refunded", () => {

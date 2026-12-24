@@ -20,9 +20,10 @@ export function MarketPage({ display, first }: { display: Display; first?: numbe
   const amount = lamports === null ? "—" : solAmount(lamports)
   return (
     <div className="market">
-      <template id="result-draw-cost-template">
-        <DrawCost id="result-draw-cost" display={display} />
-      </template>
+      {/* The result sheet copies this row. React cannot hydrate the content of a <template>. */}
+      <div hidden>
+        <DrawCost id="result-draw-cost-source" display={display} />
+      </div>
       <div className="market-grid">
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">

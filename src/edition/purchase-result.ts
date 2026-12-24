@@ -44,9 +44,9 @@ export function purchaseResultCard(
     facts,
     h("p", { className: "proof-limits" }, proofLimits),
   )
-  const template =
-    again && feeSignal && document.querySelector<HTMLTemplateElement>("#result-draw-cost-template")
-  const amounts = template?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined
+  const source = again && feeSignal && document.getElementById("result-draw-cost-source")
+  const amounts = source ? (source.cloneNode(true) as HTMLElement) : undefined
+  if (amounts) amounts.id = "result-draw-cost"
   const drawAgain =
     again &&
     h(

@@ -25,7 +25,8 @@ export type RefundTransaction = {
 type ReadRefundTransaction = (signature: string) => Promise<RefundTransaction | null>
 
 async function refundCredit(read: ReadRefundTransaction, signature: string, buyer: string) {
-  for (const delay of [0, 2_000, 4_000]) {
+  // Keep the final retry past Devnet RPC's 10-second rate-limit window, including Retry-After: 10.
+  for (const delay of [0, 4_000, 11_000]) {
     if (delay) await wait(delay)
     const tx = await read(signature).catch(() => null)
     if (tx?.meta?.err !== null) continue

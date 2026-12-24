@@ -37,16 +37,21 @@ import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { BLOCK_READ_MS, checkBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
+import {
+  PREPARE_MS,
+  PURCHASE_READ_MS,
+  purchaseFlow,
+  type PurchaseServices,
+} from "../src/gacha/purchase"
 import {
   checkQuote,
-  PREPARE_MS,
   purchaseChain,
   SEND_MS,
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
 import * as evidence from "../src/gacha/purchase-evidence"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
 import {
@@ -78,6 +83,7 @@ async function visit(
   chain = testChain(),
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
+  connectWallet?: PurchaseServices<SavedPurchase>["connectWallet"],
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -91,11 +97,22 @@ async function visit(
   let active = true
   const services = purchaseChain({
     connection: chain.connection,
+    readConnection: ({ read }) =>
+      Object.assign(Object.create(chain.connection) as Connection, {
+        getGenesisHash: () => read(() => chain.rpc.getGenesisHash()),
+        getLatestBlockhash: () => read(() => chain.rpc.getLatestBlockhash()),
+        getAccountInfo: (key: Parameters<Connection["getAccountInfo"]>[0]) =>
+          read(() => chain.rpc.getAccountInfo(key)),
+        getMultipleAccountsInfoAndContext: (
+          keys: Parameters<Connection["getMultipleAccountsInfoAndContext"]>[0],
+        ) => read(() => chain.rpc.getMultipleAccountsInfoAndContext(keys)),
+      } satisfies Partial<typeof chain.rpc>),
     genesisHash: GENESIS,
     buyer,
     price: PRICE,
     record,
     active: () => active,
+    signal: page.signal,
     canSign: async () => true,
     quote: (request) => chain.quote(request),
     signTransaction(bytes) {
@@ -117,6 +134,7 @@ async function visit(
       readIntake: async () => "open",
       readCost: async () => COST,
       canPay: async () => true,
+      connectWallet,
     },
     price: PRICE,
     start: open && { own: { stage: "sent", paid: open.paid, signature: open.signature } },
@@ -202,6 +220,33 @@ describe("one purchase", () => {
     await tab.press()
     expect(tab.wallet.asked).toBe(1)
   })
+
+  for (const leave of [false, true]) {
+    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
+      const clock = spyOn(performance, "now").mockReturnValue(0)
+      try {
+        const chain = testChain()
+        const quote = spyOn(chain, "quote")
+        const connection = Promise.withResolvers<"connected">()
+        const tab = await visit(chain, memoryStorage(), { quote }, (walletOpens) => {
+          walletOpens()
+          return connection.promise
+        })
+        await tab.press()
+        expect(tab.view().step).toBe("wallet")
+        expect(quote).not.toHaveBeenCalled()
+        clock.mockReturnValue(40_000)
+        if (leave) tab.leave()
+        connection.resolve("connected")
+        await settle()
+        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
+        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
+        expect(chain.calls.sent).toBe(leave ? 0 : 1)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  }
 
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
@@ -1847,9 +1892,177 @@ describe("a preparation that never finishes", () => {
       expect(tab.wallet.asked).toBe(0)
       expect(tab.chain.calls.sent).toBe(0)
       // Each quote counts against the buyer's limit, so none is asked for a purchase that was given up.
-      expect(quoted).toBe(step === "getGenesisHash" ? 0 : 1)
+      expect(quoted).toBe(step === "quote" ? 1 : 0)
       expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     })
+
+  test("leaving with the last read outstanding never reserves or opens the wallet", async () => {
+    const chain = testChain()
+    const response =
+      Promise.withResolvers<Awaited<ReturnType<typeof chain.rpc.getLatestBlockhash>>>()
+    const quote = spyOn(chain, "quote")
+    const blockhash = await chain.rpc.getLatestBlockhash()
+    chain.rpc.getLatestBlockhash = () => response.promise
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("preparing")
+    tab.leave()
+    response.resolve(blockhash)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+})
+
+describe("HTTP 429 before the wallet opens", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  for (const [header, delay] of [
+    [null, 2_000],
+    ["invalid", 2_000],
+    ["3", 3_000],
+    [new Date(4_000).toUTCString(), 4_000],
+  ] as const)
+    test(`honors the retry delay for ${header}`, async () => {
+      jest.setSystemTime(0)
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+        new RpcRateLimit(header),
+      )
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      await tab.press()
+      await tab.press()
+      jest.advanceTimersByTime(delay - 1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(1)
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+    })
+
+  test("checks again immediately if Retry-After does not fit", async () => {
+    const chain = testChain()
+    const blockhash = jest.fn(() => Promise.reject(new RpcRateLimit("20")))
+    const quote = spyOn(chain, "quote")
+    chain.rpc.getLatestBlockhash = blockhash
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().label).toBe("Check again")
+    jest.advanceTimersByTime(20_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("with a hidden Retry-After, tries again when a ten-second limit has passed", async () => {
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash")
+        .mockRejectedValueOnce(new RpcRateLimit(null))
+        .mockRejectedValueOnce(new RpcRateLimit(null))
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      await tab.press()
+      clock.mockReturnValue(2_000)
+      jest.advanceTimersByTime(2_000)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(tab.view().label).toBe("Checking…")
+      clock.mockReturnValue(10_499)
+      jest.advanceTimersByTime(8_499)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).not.toHaveBeenCalled()
+      clock.mockReturnValue(10_500)
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(3)
+      expect(quote).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  test("leaving during Retry-After cancels the next read and the quote", async () => {
+    const chain = testChain()
+    const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+      new RpcRateLimit("1"),
+    )
+    const quote = spyOn(chain, "quote")
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("preparing")
+    tab.leave()
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a wallet that disconnects during a read retry cannot reserve a quote", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    let connected = true
+    const tab = await visit(chain, memoryStorage(), { quote, canSign: async () => connected })
+    await tab.press()
+    connected = false
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a read that recovers after the preparation deadline cannot reserve a quote", async () => {
+    const chain = testChain()
+    const latest = await chain.rpc.getLatestBlockhash()
+    const response = Promise.withResolvers<typeof latest>()
+    const blockhash = jest.fn(() => response.promise).mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    chain.rpc.getLatestBlockhash = blockhash
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(2)
+    jest.advanceTimersByTime(PREPARE_MS - 1_000)
+    await settle()
+    expect(tab.view().label).toBe("Check again")
+    response.resolve(latest)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("gets the blockhash after a stalled payment config read and uses its expiry", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getAccountInfo").mockRejectedValueOnce(new RpcRateLimit("2"))
+    const tab = await visit(chain)
+    const initial = await chain.rpc.getLatestBlockhash()
+    await tab.press()
+    chain.pass({ blocks: 151 })
+    jest.advanceTimersByTime(2_000)
+    await settle()
+    expect(chain.calls.sent).toBe(1)
+    expect(tab.record.read().open?.lastValidBlockHeight).toBe(initial.lastValidBlockHeight + 151)
+  })
 })
 
 describe("an answer that never comes after the signature", () => {

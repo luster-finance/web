@@ -1,5 +1,6 @@
 import type { WalletConnection } from "../wallet-access"
 import { within } from "./deadline"
+import { beforeSigning, RpcRateLimit, type PurchaseRpcRead } from "./purchase-rpc"
 import {
   initialPurchase,
   type Intake,
@@ -37,13 +38,15 @@ export type BuyOutcome =
   | "walletUnavailable"
   /** The contract refused it, and that is certain. */
   | "refused"
+  /** A chain read was still rate-limited when preparation stopped. */
+  | "limited"
   /** There was no valid quote or no usable signature, so nothing was sent. */
   | "unprepared"
   | "paused"
   | "reload"
 
 export interface PurchaseServices<Result> {
-  readPool(): Promise<Exclude<Pool, "unreadable">>
+  readPool(scope?: PurchaseRpcRead): Promise<Exclude<Pool, "unreadable">>
   readIntake(): Promise<Exclude<Intake, "unreadable">>
   /** Lamports besides the price, at the chain's current rates. */
   readCost(): Promise<number>
@@ -56,6 +59,7 @@ export interface PurchaseServices<Result> {
    * `signed` before the purchase is sent. A rejection means nobody can tell whether it was sent.
    */
   buy(progress: {
+    deadline: number
     walletOpens: () => void
     signed: (signature: string) => void
     canStart: () => boolean
@@ -78,6 +82,8 @@ const BALANCE_RETRY_MS = 700
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 /** The longest wait for one read before the wallet opens. Then it counts as failed. */
 export const READ_MS = 8_000
+/** The time for the quote and its chain reads after the buyer can draw. */
+export const PREPARE_MS = 15_000
 /**
  * The longest wait for one read of a sent purchase. A refund that was paid out takes the most requests: five, one
  * after another (accounts, purchase, history, payout, refund), at 3 seconds each.
@@ -129,6 +135,7 @@ export function purchaseFlow<Result>({
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let wake = () => {}
+  let watchAfter = 0
 
   function set(change: Partial<PurchaseState>) {
     if (signal.aborted) return
@@ -136,11 +143,21 @@ export function purchaseFlow<Result>({
     onChange(state)
   }
 
-  async function readConditions(): Promise<Conditions> {
+  const readOnce = <T>(run: () => Promise<T>) => within(READ_MS, run())
+
+  async function readConditions(
+    retry?: <T>(run: (scope: PurchaseRpcRead) => Promise<T>) => Promise<T>,
+  ): Promise<Conditions> {
     const [pool, intake, cost] = await Promise.all([
-      within(READ_MS, services.readPool()).catch(() => "unreadable" as const),
-      within(READ_MS, services.readIntake()).catch(() => "unreadable" as const),
-      within(READ_MS, services.readCost()).catch(() => null),
+      (retry
+        ? retry((scope) => services.readPool(scope))
+        : readOnce(() => services.readPool())
+      ).catch(() => "unreadable" as const),
+      readOnce(() => services.readIntake()).catch(() => "unreadable" as const),
+      (retry
+        ? retry(({ read }) => read(() => services.readCost()))
+        : readOnce(() => services.readCost())
+      ).catch(() => null),
     ])
     return { pool, intake, cost }
   }
@@ -154,6 +171,12 @@ export function purchaseFlow<Result>({
     }
     set({ ...read, own: null, checking: false, held: false, ...change })
     wake()
+  }
+
+  function rateLimited(read: Conditions) {
+    // Leave time for the rate limit to clear before resuming the ordinary watch.
+    watchAfter = performance.now() + POOL_MS
+    return answer(read)
   }
 
   async function refused(close?: () => void) {
@@ -200,15 +223,22 @@ export function purchaseFlow<Result>({
       if (first === "expired") noteExpiredPress()
       return
     }
+    let deadline = performance.now() + 2 * READ_MS + PREPARE_MS
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
-    const read = await readConditions()
+    let limited = false
+    const readRpc = <T>(run: (scope: PurchaseRpcRead) => Promise<T>) =>
+      beforeSigning(READ_MS, signal, run).catch((error: unknown) => {
+        limited ||= error instanceof RpcRateLimit
+        throw error
+      })
+    const read = await readConditions(readRpc)
     if (signal.aborted) return
     const abandon = (reason: ReturnType<DrawGuard>) =>
       answer(read, { after: reason === "expired" ? { kind: "expiredPress" } : null })
     const beforeFunding = guard()
     if (beforeFunding) return abandon(beforeFunding)
-    if (!canDraw(read)) return answer(read)
+    if (!canDraw(read)) return limited ? rateLimited(read) : answer(read)
     // A closed pool needs no balance read. An open pool still needs a known balance.
     const funded = await readFunding(read.cost!)
     if (signal.aborted) return
@@ -222,6 +252,7 @@ export function purchaseFlow<Result>({
     // The page shows the cost of this purchase before the wallet asks for it.
     set(read)
     const walletOpens = () => set({ own: { stage: "wallet", paid: price } })
+    const connectingAt = performance.now()
     const connection = services.connectWallet?.(walletOpens)
     if (connection) {
       const result = await connection
@@ -233,12 +264,15 @@ export function purchaseFlow<Result>({
         answer(read)
         return onConnectionFailure?.(result)
       }
+      // Wallet approval is the buyer's time, outside the preparation budget.
+      deadline += performance.now() - connectingAt
     }
     let outcome: BuyOutcome | "unknown"
     let signature: string | undefined
     buying = true
     try {
       outcome = await services.buy({
+        deadline,
         canStart: () => guard() === null,
         walletOpens,
         signed(value) {
@@ -255,6 +289,7 @@ export function purchaseFlow<Result>({
     if (outcome === "abandoned") return abandon(guard())
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
     if (outcome === "paused" || outcome === "reload") return answer(read, { quoteIssue: outcome })
+    if (outcome === "limited") return rateLimited({ ...read, pool: "unreadable" })
     if (outcome === "walletUnavailable") {
       answer(read)
       return onConnectionFailure?.("unavailable")
@@ -370,7 +405,14 @@ export function purchaseFlow<Result>({
       const woken = new Promise<void>((resolve) => (wake = resolve))
       if (own) {
         if (!buying && own.stage !== "preparing" && own.stage !== "wallet") await watchPurchase(own)
-      } else if (!checking && !held && !hidden()) await watchConditions()
+      } else if (!checking && !held && !hidden()) {
+        const delay = watchAfter - performance.now()
+        if (delay > 0) {
+          await Promise.race([sleep(delay), woken])
+          continue
+        }
+        await watchConditions()
+      }
       const failed = own ? purchaseFailures : Math.max(...Object.values(failures))
       const pace = (own ? PURCHASE_MS : POOL_MS) * 2 ** Math.max(0, failed - 1)
       await Promise.race([sleep(Math.min(pace, SLOWEST_MS)), woken])

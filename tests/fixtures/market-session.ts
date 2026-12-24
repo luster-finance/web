@@ -229,10 +229,15 @@ test("a guest draw continues after signing in and can retry for the same unselec
   }
 })
 
-for (const [name, next, expected] of [
-  ["the same buyer and wallet continue once after startup", selected("A"), ["wallet-A"]],
-  ["a different buyer cannot use the linked press", selected("B", "wallet-A"), []],
-  ["confirmed sign-out clears the linked press", { ...signedOut, ready: true }, []],
+for (const [name, beforeClaim, expected] of [
+  ["the same buyer and wallet continue once after startup", [selected("A")], ["wallet-A"]],
+  ["a different buyer cannot use the linked press", [selected("B", "wallet-A")], []],
+  ["confirmed sign-out clears the linked press", [{ ...signedOut, ready: true }], []],
+  [
+    "confirmed sign-out clears the linked press even after the same buyer returns before the claim",
+    [{ ...signedOut, ready: true }, selected("A")],
+    [],
+  ],
 ] as const) {
   test(`a signed-in buyer arrives from Market in a new document: ${name}`, async () => {
     const claim = Promise.withResolvers<void>()
@@ -251,7 +256,10 @@ for (const [name, next, expected] of [
       await settle()
       expect(loads).toEqual([])
       expect(signatures).toEqual([])
-      publish(next)
+      for (const next of beforeClaim) {
+        publish(next)
+        await settle()
+      }
       claim.resolve()
       await settle()
       publish(selected("A"))

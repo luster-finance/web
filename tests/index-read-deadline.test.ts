@@ -109,6 +109,41 @@ test("a slow GET still populates the inventory cache", async () => {
   }
 })
 
+test("an incomplete coin read can retry and accept a coin the index has not seen", async () => {
+  const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+  const index = {
+    indexedSlot: null,
+    indexedAt: null,
+    ageMs: null,
+    backlog: 0,
+    scanning: false,
+    historyError: null,
+    lastError: null,
+    lastErrorAt: null,
+    running: false,
+    pool: null,
+  }
+  const detail = {
+    pool,
+    index,
+    asset: { serial: 12, id: pool, indexed: false, minted: false },
+    history: [],
+  }
+  const fetching = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ ...detail, history: [null] }))
+    .mockResolvedValueOnce(Response.json(detail))
+  const warning = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const failure = await api.assetBySerial(12).catch((error: unknown) => error)
+    expect(failure).toMatchObject({ status: 200 })
+    expect(await api.assetBySerial(12)).toEqual(detail)
+    expect(fetching).toHaveBeenCalledTimes(2)
+  } finally {
+    warning.mockRestore()
+    fetching.mockRestore()
+  }
+})
+
 test("POST refresh can finish after the GET deadline and only invalidates when it finishes", async () => {
   const response = Promise.withResolvers<Response>()
   const fetching = spyOn(globalThis, "fetch")

@@ -194,7 +194,52 @@ test("a guest press does not use another wallet of the same newly signed-in buye
   await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
 })
 
-test("an expired guest press tells the buyer once and allows another press", async ({ page }) => {
+test("a wallet login does not use another wallet while the extension is connecting", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: b }))
+  const calls = await installSession(page, null, changedWallet)
+  await page.addInitScript((address) => {
+    sessionStorage.setItem("draw-account-authenticated-address", address)
+  }, alice.address)
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect(account(page)).toBeVisible()
+  await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(panel(page)).toHaveText("Draw now")
+  expect(calls.signatures).toHaveLength(0)
+  expect(control.quoted).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+})
+
+for (const first of ["timer", "session"] as const) {
+  test(`an expired guest press tells the buyer once when the ${first} updates first`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, null, alice)
+    await page.clock.install()
+    await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-login", "1"))
+    await page.goto("/?lang=en")
+    await expect(signIn(page)).toBeVisible()
+    await panel(page).click()
+    await expect.poll(() => calls.logins).toBe(1)
+    const duration = 5 * 60_000 + 1
+    if (first === "timer") await page.clock.fastForward(duration)
+    else await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + duration)
+    await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(0)
+    await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
+    await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    await panel(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+  })
+}
+
+test("cancelling after the guest login deadline tells the buyer once", async ({ page }) => {
   const { control } = await serve(page, testChain({ buyer: a }))
   const calls = await installSession(page, null, alice)
   await page.clock.install()
@@ -204,12 +249,13 @@ test("an expired guest press tells the buyer once and allows another press", asy
   await panel(page).click()
   await expect.poll(() => calls.logins).toBe(1)
   await page.clock.fastForward(5 * 60_000 + 1)
-  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
-  await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  const notice = page.getByRole("alert").filter({ hasText: "Can’t check now" })
+  await expect(notice).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-cancel-login")))
+  await expect(notice).toHaveCount(1)
+  await expect(signIn(page)).toBeVisible()
   expect(control.quoted).toHaveLength(0)
   expect(calls.signatures).toHaveLength(0)
-  await panel(page).click()
-  await expect.poll(() => calls.signatures).toHaveLength(1)
 })
 
 test("a page left while its quote is coming back asks for no signature", async ({ page }) => {

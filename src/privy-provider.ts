@@ -108,22 +108,30 @@ function Bridge() {
     onComplete: ({ user, wasAlreadyAuthenticated, loginMethod, loginAccount }) => {
       let address: string | null | undefined
       const linked = linkedWallets(user)
+      const loginAddress =
+        loginMethod === "siws" &&
+        loginAccount?.type === "wallet" &&
+        loginAccount.chainType === "solana"
+          ? loginAccount.address
+          : undefined
       if (!wasAlreadyAuthenticated && loginMethod === "siws")
-        address =
-          loginAccount?.type === "wallet" && loginAccount.chainType === "solana"
-            ? confirmedLoginWallet(
-                linked,
-                getWallets()
-                  .get()
-                  .flatMap((wallet) => wallet.accounts),
-                loginAccount.address,
-              )
-            : null
+        address = loginAddress
+          ? confirmedLoginWallet(
+              linked,
+              getWallets()
+                .get()
+                .flatMap((wallet) => wallet.accounts),
+              loginAddress,
+            )
+          : null
       finishLogin(
         wasAlreadyAuthenticated ? "existing" : "success",
         user.id,
         address,
-        loginMethod === "siws" ? undefined : walletAccess(linked, [], null, false).account?.address,
+        loginAddress ??
+          (loginMethod === "siws"
+            ? undefined
+            : walletAccess(linked, [], null, false).account?.address),
       )
     },
     onError: (error) => {

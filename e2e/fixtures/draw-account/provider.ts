@@ -25,6 +25,7 @@ function update() {
 export async function start() {
   window.addEventListener("draw-account-test-changed", update)
   window.addEventListener("draw-account-test-finish-login", completeLogin)
+  window.addEventListener("draw-account-test-cancel-login", () => finishLogin("cancelled"))
   update()
 }
 
@@ -38,7 +39,13 @@ function completeLogin() {
   if (!next) return finishLogin("cancelled")
   localStorage.setItem(accountKey, JSON.stringify(next))
   update()
-  finishLogin("success", next.id, next.address)
+  const authenticatedAddress = sessionStorage.getItem("draw-account-authenticated-address")
+  finishLogin(
+    "success",
+    next.id,
+    authenticatedAddress ? null : next.address,
+    authenticatedAddress ?? undefined,
+  )
   const replacement = sessionStorage.getItem("draw-account-replacement")
   if (replacement) {
     localStorage.setItem(accountKey, replacement)

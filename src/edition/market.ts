@@ -59,6 +59,8 @@ type DrawRequest = {
   press: DrawPress
   owner: DrawAccount | null
   loginStarted?: boolean
+  loginExpired?: boolean
+  loginCancelled?: boolean
   login?: DrawAccount
   event?: MouseEvent
   button?: EventTarget | null
@@ -305,29 +307,46 @@ export default function market(signal: AbortSignal) {
       restDrawAudio()
     }
     const { ready, authenticated, user, wallet } = session()
-    if (!pending.owner && !pressIsCurrent(pending.press)) {
-      discard()
-      if (pending.loginStarted && (!pending.login || pending.login.user === (user?.id ?? null)))
-        flow?.noteExpiredPress()
-      return
+    if (!pending.press.account && !pressIsCurrent(pending.press)) {
+      if (!pending.loginStarted) return discard()
+      pending.loginExpired = true
+      clearTimeout(walletWaitTimer)
     }
     if (!ready) return
+    const scope = walletScope()
+    if (pending.loginExpired) {
+      if (pending.loginCancelled) {
+        if (authenticated) return discard()
+      } else {
+        if (!pending.login || !authenticated) return
+        if (pending.login.user !== (user?.id ?? null)) return discard()
+      }
+      if (!flow || current !== scope) return
+      discard()
+      flow.noteExpiredPress()
+      return
+    }
     if (!pending.owner && !pending.login) {
       if (pending.loginStarted) return
       if (authenticated) return discard()
       pending.loginStarted = true
+      const loginAbandoned = () => {
+        if (drawWhenReady !== pending || signal.aborted) return
+        if (!pending.loginExpired && pressIsCurrent(pending.press)) return discard()
+        pending.loginCancelled = true
+        continueDraw()
+      }
       walletWaitTimer = setTimeout(continueDraw, drawDeadline(pending.press) - Date.now())
       void signIn((account) => {
         if (drawWhenReady !== pending || signal.aborted) return
-        if (!account) return discard()
+        if (!account) return loginAbandoned()
         pending.login = account
         continueDraw()
       }).then((accepted) => {
-        if (!accepted) discard()
-      }, discard)
+        if (!accepted) loginAbandoned()
+      }, loginAbandoned)
       return
     }
-    const scope = walletScope()
     if (!pending.owner) {
       if (!authenticated) return
       if (!pending.login || pending.login.user !== (user?.id ?? null)) return discard()

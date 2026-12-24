@@ -170,11 +170,10 @@ export function finishLogin(
   if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
   const address =
-    wallet === undefined
-      ? (reportedAddress ??
-        (userId === state.user?.id ? state.wallet.account?.address : null) ??
-        null)
-      : wallet
+    reportedAddress ??
+    (wallet === undefined
+      ? ((userId === state.user?.id ? state.wallet.account?.address : null) ?? null)
+      : wallet)
   loginAttempt?.resolve({ result, userId, address })
 }
 function beginLogin() {

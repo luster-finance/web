@@ -137,19 +137,24 @@ for (const lang of languages)
         await send(page, { scenario: "cost-unreadable" })
         await expect(action.locator(".network-cost dd")).toHaveText("—")
         const unreadable = await feeGeometry(page)
-        for (const geometry of [loading, loaded, refunded, unreadable]) {
-          expect.soft(geometry.outside, `${at}: right overflow in px`).toBeLessThanOrEqual(0)
-          expect.soft(geometry.insets, at).toEqual([0, 0, 0])
-          expect.soft(geometry.labelLines, at).toBeGreaterThanOrEqual(1)
-          expect.soft(geometry.labelLines, at).toBeLessThanOrEqual(rent === "before" ? 1 : 2)
-          expect.soft(geometry.amountLines, at).toBe(1)
-          expect.soft(geometry.amountInset, at).toBeCloseTo(0)
-          expect.soft(geometry.labelRoom, at).toBeGreaterThanOrEqual(8)
-          if (rent === "returned") expect.soft(geometry.baselineGap, at).toBeCloseTo(0)
-          expect.soft(geometry.rowHeight, at).toBe(geometry.labelLines * 20)
-          expect.soft(geometry.rowHeight, at).toBe(loaded.rowHeight)
-          expect.soft(geometry.amountBox, at).toEqual(loaded.amountBox)
-          expect.soft(geometry.button, at).toEqual(loaded.button)
+        const states = { loading, loaded, refunded, "cost-unreadable": unreadable }
+        for (const [state, geometry] of Object.entries(states)) {
+          const where = `${at} state=${state}`
+          expect.soft(geometry.outside, `${where}: right overflow in px`).toBeLessThanOrEqual(0)
+          expect.soft(geometry.insets, where).toEqual([0, 0, 0])
+          expect.soft(geometry.labelLines, where).toBeGreaterThanOrEqual(1)
+          expect.soft(geometry.labelLines, where).toBeLessThanOrEqual(rent === "before" ? 1 : 2)
+          expect.soft(geometry.amountLines, where).toBe(1)
+          expect.soft(geometry.amountInset, where).toBeCloseTo(0)
+          expect.soft(geometry.labelRoom, where).toBeGreaterThanOrEqual(8)
+          if (rent === "returned") expect.soft(geometry.baselineGap, where).toBeCloseTo(0)
+          expect.soft(geometry.rowHeight, where).toBe(geometry.labelLines * 20)
+          expect.soft(geometry.rowHeight, where).toBe(loaded.rowHeight)
+          // The right-aligned dash has no visible left edge to preserve.
+          if (state === "cost-unreadable")
+            expect.soft(geometry.amountBox[1], where).toBe(loaded.amountBox[1])
+          else expect.soft(geometry.amountBox, where).toEqual(loaded.amountBox)
+          expect.soft(geometry.button, where).toEqual(loaded.button)
         }
         if (rent === "before") expect.soft(loaded.rowHeight, at).toBe(20)
 

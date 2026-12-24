@@ -321,6 +321,7 @@ export default function market(signal: AbortSignal) {
       } else {
         if (!pending.login || !authenticated) return
         if (pending.login.user !== (user?.id ?? null)) return discard()
+        if (!scope) return
       }
       if (!flow || current !== scope) return
       discard()

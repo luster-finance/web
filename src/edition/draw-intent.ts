@@ -11,6 +11,7 @@ export type LinkedDraw = DrawPress & {
   target: string
   route: "client" | "document"
 }
+type UsedPresses = { checkedAt: number; intents: [id: string, deadline: number][] }
 type Tab = Document & {
   linkedDrawAccount?: () => DrawAccount | null | undefined
   linkedDraw?: LinkedDraw
@@ -158,11 +159,17 @@ export async function claimLinkedDraw(intent: LinkedDraw) {
     return await navigator.locks.request(usedIntentsKey, () => {
       const now = Date.now()
       if (!pressIsCurrent(intent, now)) return false
-      const used = JSON.parse(localStorage.getItem(usedIntentsKey) ?? "[]") as [string, number][]
-      const live = used.filter(([, until]) => until > now)
+      const saved = JSON.parse(localStorage.getItem(usedIntentsKey) ?? "[]") as
+        | UsedPresses
+        | UsedPresses["intents"]
+      const used = Array.isArray(saved) ? { checkedAt: 0, intents: saved } : saved
+      // Once a deadline has passed in this store, a reset device clock cannot make it live again.
+      if (!Number.isFinite(used.checkedAt) || now < used.checkedAt) return false
+      const live = used.intents.filter(([, until]) => until > now)
       if (live.some(([id]) => id === intent.id)) return false
       live.push([intent.id, drawDeadline(intent)])
-      localStorage.setItem(usedIntentsKey, JSON.stringify(live))
+      const next: UsedPresses = { checkedAt: now, intents: live }
+      localStorage.setItem(usedIntentsKey, JSON.stringify(next))
       return true
     })
   } catch {

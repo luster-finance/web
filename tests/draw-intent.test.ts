@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 
 import {
   accountAtDrawPress,
@@ -98,6 +98,8 @@ test("one pending press can be claimed across tabs and needs shared storage", as
     account,
     at: Date.now(),
   }
+  let now = intent.at
+  const clock = spyOn(Date, "now").mockImplementation(() => now)
   let held: Promise<unknown> = Promise.resolve()
   Object.defineProperty(navigator, "locks", {
     configurable: true,
@@ -117,6 +119,12 @@ test("one pending press can be claimed across tabs and needs shared storage", as
     const claimed = await Promise.all([claimLinkedDraw(intent), claimLinkedDraw({ ...intent })])
     expect(claimed.filter(Boolean)).toHaveLength(1)
     expect(await claimLinkedDraw({ ...intent, id: "next-press" })).toBe(true)
+    now = intent.at + 30_001
+    expect(await claimLinkedDraw({ ...intent, id: "later-press", at: now })).toBe(true)
+    now = intent.at + 1
+    expect(await claimLinkedDraw({ ...intent })).toBe(false)
+    now = intent.at + 30_002
+    expect(await claimLinkedDraw({ ...intent, id: "new-press", at: now })).toBe(true)
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       value: memoryStorage(true),
@@ -124,6 +132,7 @@ test("one pending press can be claimed across tabs and needs shared storage", as
     expect(await claimLinkedDraw(intent)).toBe(false)
     expect(await claimLinkedDraw({ ...intent, at: Date.now() - 30_001 })).toBe(false)
   } finally {
+    clock.mockRestore()
     if (descriptors.locks) Object.defineProperty(navigator, "locks", descriptors.locks)
     else Reflect.deleteProperty(navigator, "locks")
     if (descriptors.storage) Object.defineProperty(globalThis, "localStorage", descriptors.storage)

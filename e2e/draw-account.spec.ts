@@ -299,6 +299,28 @@ test("cancelling after the guest login deadline tells the buyer once", async ({ 
   expect(calls.signatures).toHaveLength(0)
 })
 
+test("an expired guest press tells the buyer after the first wallet is ready", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, null, { id: alice.id, address: null })
+  await page.clock.install()
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-login", "1"))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect.poll(() => calls.logins).toBe(1)
+  await page.clock.fastForward(5 * 60_000 + 1)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
+  await expect(account(page)).toBeVisible()
+  const notice = page.getByRole("alert").filter({ hasText: "Can’t check now" })
+  await expect(notice).toHaveCount(0)
+  await changeWallet(page, alice)
+  await expect(notice).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+})
+
 test("a page left while its quote is coming back asks for no signature", async ({ page }) => {
   const { control } = await serve(page, testChain({ buyer: a }))
   const calls = await installSession(page, alice, null)

@@ -598,6 +598,25 @@ describe("after the purchase", () => {
     expect(p.delivered).toEqual([])
   })
 
+  test("an expired press preserves the amount and link of a restored refund", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "purchase" } })
+    p.reads({ refunded: { paid: 120_000, signature: "refund" } })
+    await settle()
+    await p.tick()
+    expect(p.view().notice).toMatchObject({
+      about: "refunded",
+      title: "0.00012 SOL returned",
+      signature: "refund",
+    })
+    p.flow.noteExpiredPress()
+    expect(p.view().notice).toMatchObject({
+      about: "refunded",
+      title: "0.00012 SOL returned",
+      signature: "refund",
+    })
+    expect(p.calls.buy).toBe(0)
+  })
+
   test("a refund is still told after the buyer checks again, whatever the check finds", async () => {
     const p = setup({ own: { stage: "sent", paid: 120_000, signature: "purchase" } })
     p.reads({ refunded: { paid: 120_000, signature: "refund" } })

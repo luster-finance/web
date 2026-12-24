@@ -183,6 +183,7 @@ export function purchaseChain({
         return "unprepared"
       }
       if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
+      if (!canStart()) return "abandoned"
       if (!active()) return "unprepared"
       const { transaction, ...purchase } = prepared
       let bytes: Uint8Array

@@ -41,7 +41,9 @@ export function mountShellControls() {
     if (!authenticated) return null
     return (
       walletScope() ??
-      (wallet.kind === "unselected" && user?.id ? { user: user.id, address: null } : undefined)
+      ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
+        ? { user: user.id, address: null }
+        : undefined)
     )
   })
   const account = document.querySelector(".account")

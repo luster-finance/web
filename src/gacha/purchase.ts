@@ -160,7 +160,9 @@ export function purchaseFlow<Result>({
     answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
   }
 
-  const noteExpiredPress = () => set({ after: { kind: "expiredPress" } })
+  const noteExpiredPress = () => {
+    if (!state.own && state.after?.kind !== "refunded") set({ after: { kind: "expiredPress" } })
+  }
 
   async function draw(guard: DrawGuard = () => null) {
     if (state.own || state.checking || signal.aborted) return

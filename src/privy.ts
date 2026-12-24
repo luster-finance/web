@@ -147,11 +147,17 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
-type LoginOutcome = boolean | { userId: string | null }
-type LoginCompletion = { result: LoginResult; userId?: string }
+export type LoginAccount = { user: string | null; address: string | null }
+type LoginOutcome = boolean | LoginAccount
+type LoginCompletion = { result: LoginResult; userId?: string; address: string | null }
 let loginPending: Promise<LoginOutcome> | undefined
 let loginAttempt: PromiseWithResolvers<LoginCompletion> | undefined
-export function finishLogin(result: LoginResult, userId?: string, wallet?: string | null) {
+export function finishLogin(
+  result: LoginResult,
+  userId?: string,
+  wallet?: string | null,
+  reportedAddress?: string,
+) {
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
     else forgetWallet(userId)
@@ -163,7 +169,13 @@ export function finishLogin(result: LoginResult, userId?: string, wallet?: strin
   }
   if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
-  loginAttempt?.resolve({ result, userId })
+  const address =
+    wallet === undefined
+      ? (reportedAddress ??
+        (userId === state.user?.id ? state.wallet.account?.address : null) ??
+        null)
+      : wallet
+  loginAttempt?.resolve({ result, userId, address })
 }
 function beginLogin() {
   emit("login_start", {})
@@ -175,16 +187,16 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
     if (injected) {
       await connectInjected()
       complete()
-      return { userId: null }
+      return { user: null, address: state.wallet.account?.address ?? null }
     }
     const sdk = await provider()
     if (state.authenticated) return true
     const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
     sdk.login()
-    const { result, userId } = await attempt.promise
+    const { result, userId, address } = await attempt.promise
     if (result === "success") {
       complete()
-      return userId ? { userId } : true
+      return userId ? { user: userId, address } : true
     }
     if (result === "error") showOperationFailure("login", retry)
     return result === "existing"
@@ -197,7 +209,7 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
   }
 }
 
-export async function signIn(afterLogin?: (userId: string | null | undefined) => void) {
+export async function signIn(afterLogin?: (account: LoginAccount | undefined) => void) {
   let outcome: LoginOutcome = true
   if (!state.authenticated) {
     if (!loginPending) {
@@ -211,7 +223,7 @@ export async function signIn(afterLogin?: (userId: string | null | undefined) =>
     outcome = await loginPending
     if (!outcome) return false
   }
-  afterLogin?.(outcome === true ? undefined : outcome.userId)
+  afterLogin?.(outcome === true ? undefined : outcome)
   return true
 }
 

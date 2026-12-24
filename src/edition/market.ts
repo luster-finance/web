@@ -59,7 +59,7 @@ type DrawRequest = {
   press: DrawPress
   owner: DrawAccount | null
   loginStarted?: boolean
-  login?: { userId: string | null }
+  login?: DrawAccount
   event?: MouseEvent
   button?: EventTarget | null
   waitingForWallet?: boolean
@@ -79,6 +79,7 @@ export default function market(signal: AbortSignal) {
   let awaitingClaim = linkedIntent
   let drawWhenReady: DrawRequest | undefined
   let manuallyPressed = false
+  let pageDrawRevision = 0
   let walletWaitTimer: ReturnType<typeof setTimeout> | undefined
   signal.addEventListener("abort", () => clearTimeout(walletWaitTimer), { once: true })
   let drawAudio = (linkedIntent && takeLinkedDrawAudio()) || packSpeaker()
@@ -92,6 +93,7 @@ export default function market(signal: AbortSignal) {
     "pagehide",
     () => {
       clearTimeout(walletWaitTimer)
+      pageDrawRevision++
       awaitingClaim = undefined
       drawWhenReady = undefined
       restDrawAudio()
@@ -272,7 +274,9 @@ export default function market(signal: AbortSignal) {
     manuallyPressed = true
     const account =
       walletScope() ??
-      (wallet.kind === "unselected" && user?.id ? { user: user.id, address: null } : null)
+      ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
+        ? { user: user.id, address: null }
+        : null)
     if (authenticated && !account) return
     clearTimeout(walletWaitTimer)
     if (event?.isTrusted) drawAudio.activate()
@@ -300,17 +304,23 @@ export default function market(signal: AbortSignal) {
       clearTimeout(walletWaitTimer)
       restDrawAudio()
     }
-    if (!pending.owner && !pressIsCurrent(pending.press)) return discard()
     const { ready, authenticated, user, wallet } = session()
+    if (!pending.owner && !pressIsCurrent(pending.press)) {
+      discard()
+      if (pending.loginStarted && (!pending.login || pending.login.user === (user?.id ?? null)))
+        flow?.noteExpiredPress()
+      return
+    }
     if (!ready) return
     if (!pending.owner && !pending.login) {
       if (pending.loginStarted) return
       if (authenticated) return discard()
       pending.loginStarted = true
-      void signIn((userId) => {
+      walletWaitTimer = setTimeout(continueDraw, drawDeadline(pending.press) - Date.now())
+      void signIn((account) => {
         if (drawWhenReady !== pending || signal.aborted) return
-        if (userId === undefined) return discard()
-        pending.login = { userId }
+        if (!account) return discard()
+        pending.login = account
         continueDraw()
       }).then((accepted) => {
         if (!accepted) discard()
@@ -320,14 +330,13 @@ export default function market(signal: AbortSignal) {
     const scope = walletScope()
     if (!pending.owner) {
       if (!authenticated) return
-      if (pending.login?.userId !== (user?.id ?? null)) return discard()
-      if (scope) pending.owner = scope
-      else if (wallet.kind === "unselected" && user?.id)
-        pending.owner = { user: user.id, address: null }
-      else return
+      if (!pending.login || pending.login.user !== (user?.id ?? null)) return discard()
+      if (!scope && wallet.kind !== "unselected") return
+      pending.owner = pending.login
     }
-    const owner = pending.owner
+    let owner = pending.owner
     if (!authenticated || owner.user !== (user?.id ?? null)) return discard()
+    if (scope && owner.address === null) pending.owner = owner = scope
     if (scope && !sameDrawAccount(owner, scope)) return discard()
     if (wallet.kind === "connecting") pending.waitingForWallet = true
     if (pending.waitingForWallet) {
@@ -349,12 +358,14 @@ export default function market(signal: AbortSignal) {
     if (!flow || current !== scope) return
     if (state?.own) return discard()
     connectionNotice?.()
+    clearTimeout(walletWaitTimer)
     pending.selecting = !scope
     if (scope) drawWhenReady = undefined
+    const revision = pageDrawRevision
     pressed = pending
     void flow
       .draw(() => {
-        if (signal.aborted) return "differentAccount"
+        if (signal.aborted || pageDrawRevision !== revision) return "differentAccount"
         if (scope) {
           if (!sameDrawAccount(owner, walletScope())) return "differentAccount"
         } else if (drawWhenReady !== pending || session().user?.id !== owner.user) {
@@ -420,6 +431,11 @@ export default function market(signal: AbortSignal) {
       signal: flowSignal,
     })
     if (!active()) return
+    if (source.start.own) {
+      awaitingClaim = undefined
+      drawWhenReady = undefined
+      clearTimeout(walletWaitTimer)
+    }
     purchased = source.start.own?.signature
     flow = purchaseFlow({
       services: {

@@ -108,6 +108,7 @@ export function installFreeDrawIntent(
     } catch {}
   }
   const { signal } = life
+  let navigation: { id: string; stateReplaced: boolean } | undefined
   doc.addEventListener("click", requestDraw, { signal })
   doc.addEventListener(
     "luster-route",
@@ -123,8 +124,26 @@ export function installFreeDrawIntent(
     (event) => {
       const pending = doc.linkedDraw
       if (!pending) return
-      if (event.navigationType !== "push" || event.destination.url !== pending.target) discard()
-      else event.signal.addEventListener("abort", () => discard(pending.id), { once: true, signal })
+      const destination = event.destination.url
+      if (
+        event.navigationType === "replace" &&
+        event.destination.sameDocument &&
+        (destination === pending.source || destination === pending.target)
+      ) {
+        if (navigation?.id === pending.id) navigation.stateReplaced = true
+        return
+      }
+      if (event.navigationType !== "push" || destination !== pending.target) return discard()
+      const moving = { id: pending.id, stateReplaced: false }
+      navigation = moving
+      event.signal.addEventListener(
+        "abort",
+        () =>
+          queueMicrotask(() => {
+            if (navigation === moving && !moving.stateReplaced) discard(pending.id)
+          }),
+        { once: true, signal },
+      )
     },
     { signal },
   )

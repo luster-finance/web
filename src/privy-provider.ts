@@ -20,7 +20,12 @@ import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
-import { confirmedLoginWallet, connectedWallet, type LinkedWallet } from "./wallet-access"
+import {
+  confirmedLoginWallet,
+  connectedWallet,
+  walletAccess,
+  type LinkedWallet,
+} from "./wallet-access"
 
 type Actions = {
   login: ReturnType<typeof useLogin>["login"]
@@ -102,18 +107,24 @@ function Bridge() {
   const { login } = useLogin({
     onComplete: ({ user, wasAlreadyAuthenticated, loginMethod, loginAccount }) => {
       let address: string | null | undefined
+      const linked = linkedWallets(user)
       if (!wasAlreadyAuthenticated && loginMethod === "siws")
         address =
           loginAccount?.type === "wallet" && loginAccount.chainType === "solana"
             ? confirmedLoginWallet(
-                linkedWallets(user),
+                linked,
                 getWallets()
                   .get()
                   .flatMap((wallet) => wallet.accounts),
                 loginAccount.address,
               )
             : null
-      finishLogin(wasAlreadyAuthenticated ? "existing" : "success", user.id, address)
+      finishLogin(
+        wasAlreadyAuthenticated ? "existing" : "success",
+        user.id,
+        address,
+        loginMethod === "siws" ? undefined : walletAccess(linked, [], null, false).account?.address,
+      )
     },
     onError: (error) => {
       const visible = !!document.getElementById("privy-modal-content")?.getClientRects().length

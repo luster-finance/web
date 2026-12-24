@@ -155,6 +155,24 @@ describe("one purchase", () => {
       expect(tab.chain.calls.sent).toBe(1)
     })
 
+  test("an abandoned press asks for no signature once its quote arrives", async () => {
+    const chain = testChain()
+    let valid = true
+    const tab = await visit(chain, memoryStorage(), {
+      async quote(request) {
+        const answer = await chain.quote(request)
+        valid = false
+        return answer
+      },
+    })
+    await tab.press(() => (valid ? null : "differentAccount"))
+    expect(tab.wallet.asked).toBe(0)
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+  })
+
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
     const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })

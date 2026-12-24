@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
+import { markDocument } from "./same-document"
 
 test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the local draw-account fixture build")
 
@@ -146,4 +147,130 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
       expect(control.quoted).toEqual([BigInt(price)])
     })
   }
+}
+
+for (const from of ["/", "/market", "/coins/10"]) {
+  for (const sameUser of [true, false])
+    test(`a press from ${from} waits for its first wallet (${sameUser ? "same user" : "new user"})`, async ({
+      page,
+    }) => {
+      const next = sameUser ? alice : bob
+      const { control } = await serve(page, testChain({ buyer: sameUser ? a : b }))
+      const calls = await installSession(page, { id: alice.id, address: null }, null)
+      await page.goto(from + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      await (from === "/" ? panel(page) : drawLink(page)).click()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      await changeWallet(page, next)
+      await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+      if (!sameUser) {
+        await expect(panel(page)).toHaveText("Draw now")
+        expect(calls.signatures).toHaveLength(0)
+        expect(control.quoted).toHaveLength(0)
+        await panel(page).click()
+      }
+      await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
+      expect(control.quoted).toEqual([BigInt(price)])
+    })
+}
+
+test("a guest press does not use another wallet of the same newly signed-in buyer", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: b }))
+  const calls = await installSession(page, null, alice)
+  await page.addInitScript((replacement) => {
+    sessionStorage.setItem("draw-account-replacement", JSON.stringify(replacement))
+  }, changedWallet)
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect(account(page)).toBeVisible()
+  await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(panel(page)).toHaveText("Draw now")
+  expect(calls.signatures).toHaveLength(0)
+  expect(control.quoted).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+})
+
+test("an expired guest press tells the buyer once and allows another press", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, null, alice)
+  await page.clock.install()
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-login", "1"))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect.poll(() => calls.logins).toBe(1)
+  await page.clock.fastForward(5 * 60_000 + 1)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
+  await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+})
+
+test("a page left while its quote is coming back asks for no signature", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  await page.route(
+    "**/api/gacha/quote",
+    async (route) => {
+      entered.resolve()
+      await release.promise
+      await route.fallback()
+    },
+    { times: 1 },
+  )
+  try {
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await panel(page).click()
+    await entered.promise
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    })
+    release.resolve()
+    await expect(panel(page)).toHaveText("Draw now")
+    expect(control.quoted).toHaveLength(1)
+    expect(calls.signatures).toHaveLength(0)
+    await panel(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+  } finally {
+    release.resolve()
+  }
+})
+
+for (const from of ["/market", "/profile", "/coins/10"]) {
+  for (const navigation of ["router", "document"] as const)
+    test(`a press from ${from} survives a state-only replacement (${navigation})`, async ({
+      page,
+    }) => {
+      const { control } = await serve(page, testChain({ buyer: a }))
+      const calls = await installSession(page, alice, null)
+      await page.goto(from + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      const sameDocument = await markDocument(page)
+      const link = drawLink(page)
+      await link.evaluate((element, navigation) => {
+        if (navigation === "document") element.setAttribute("rel", "external")
+        document.addEventListener(
+          "luster-draw-intent",
+          () => {
+            history.replaceState({ ...history.state, pressScroll: scrollY }, "")
+          },
+          { once: true },
+        )
+      }, navigation)
+      await link.click()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      expect(await sameDocument()).toBe(navigation === "router")
+      await expect.poll(() => calls.signatures).toHaveLength(1)
+      expect(control.quoted).toEqual([BigInt(price)])
+    })
 }

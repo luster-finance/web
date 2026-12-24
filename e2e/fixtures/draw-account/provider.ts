@@ -1,13 +1,13 @@
 import { finishLogin, publishProviderSession, session } from "../../../src/privy"
 import { connectedWallet } from "../../../src/wallet-access"
 
-export type FixtureAccount = { id: string; address: string }
+export type FixtureAccount = { id: string; address: string | null }
 const accountKey = "privy:draw-account-fixture"
 const nextKey = "draw-account-next"
 
 function update() {
   const account = JSON.parse(localStorage.getItem(accountKey) ?? "null") as FixtureAccount | null
-  const wallet = account ? connectedWallet(account.address, "Test embedded wallet") : null
+  const wallet = account?.address ? connectedWallet(account.address, "Test embedded wallet") : null
   publishProviderSession(
     {
       ready: true,
@@ -24,16 +24,26 @@ function update() {
 }
 export async function start() {
   window.addEventListener("draw-account-test-changed", update)
+  window.addEventListener("draw-account-test-finish-login", completeLogin)
   update()
 }
 
 export function login() {
   window.dispatchEvent(new Event("draw-account-test-login"))
+  if (!sessionStorage.getItem("draw-account-delay-login")) completeLogin()
+}
+
+function completeLogin() {
   const next = JSON.parse(sessionStorage.getItem(nextKey) ?? "null") as FixtureAccount | null
   if (!next) return finishLogin("cancelled")
   localStorage.setItem(accountKey, JSON.stringify(next))
   update()
-  finishLogin("success", next.id)
+  finishLogin("success", next.id, next.address)
+  const replacement = sessionStorage.getItem("draw-account-replacement")
+  if (replacement) {
+    localStorage.setItem(accountKey, replacement)
+    update()
+  }
 }
 export async function logout() {
   localStorage.removeItem(accountKey)

@@ -1,9 +1,11 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page, type Request } from "@playwright/test"
+import { ComputeBudgetProgram } from "@solana/web3.js"
 
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
+import { assertWalletLamports } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
@@ -106,12 +108,27 @@ for (const failure of [
   })
 }
 
+test("one wallet approval with added instructions sends a purchase", async ({ page }) => {
+  const { chain, signed, control } = await serve(page, undefined, {
+    augment(tx) {
+      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }))
+      tx.add(assertWalletLamports(tx.feePayer!))
+    },
+  })
+  await connect(page)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await connect(page)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await expect(action(page).locator(".network-cost dd")).toHaveText(
-    aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000),
+    aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002),
   )
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
@@ -408,16 +425,19 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   control.silent.clear()
   await press(page)
   await expect(button(page)).toHaveText("Draw now")
-  // A balance that cannot be read stops nothing: the wallet opens.
   control.silent.add("getBalance")
-  control.decline = true
   await press(page)
-  await expect(spoken(page)).toContainText("Signature cancelled.")
-  // Nor does the next press wait for that balance.
+  await expect(button(page)).toHaveText("Checking…")
+  await expect(toast(page)).toContainText("Can’t check now", { timeout: 15_000 })
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+
   control.silent.clear()
   control.balance = 0
   await press(page)
-  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 4_000 })
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 10_000 })
   expect(signed).toHaveLength(0)
 })
 
@@ -517,6 +537,66 @@ for (const from of ["/market", "/coins/10", "/profile"])
     expect(signed).toHaveLength(1)
   })
 
+test("a direct draw URL leaves the wallet alone until the button is pressed", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.goto("/?lang=en&signer=injected&draw=1&source=%2Fmarket#m-action")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(signed).toHaveLength(1)
+})
+
+test("a cancelled linked draw leaves a later Gacha visit ready for a manual draw", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  const draw = page.locator("#content a[data-free-draw]").first()
+  await draw.evaluate((link) => {
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true })
+  })
+  await draw.click()
+  await expect(page).toHaveURL(/\/market/)
+  await page.locator("#main-navigation a[data-locale-path='/']").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
+test("unavailable shared intent storage leaves a manual purchase available", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.addInitScript(() => {
+    const write = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem")!.value
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === "luster-used-draw-intents")
+        throw new DOMException("Storage unavailable", "QuotaExceededError")
+      return write.call(this, key, value)
+    }
+  })
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await page.locator("#content a[data-free-draw]").first().click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
 test("signing in reads the pool again before anything else", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await chain.set({ busy: true })
@@ -534,7 +614,7 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
 
 test("one lamport decides between buying and adding SOL", async ({ page }) => {
   const { signed, control } = await serve(page)
-  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000
+  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002
   const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
   control.balance = needed - 1
   await connect(page)

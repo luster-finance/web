@@ -1,5 +1,4 @@
 import {
-  type PrivyClientConfig,
   PrivyProvider,
   useConnectWallet,
   useLogin,
@@ -20,7 +19,12 @@ import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
-import { confirmedLoginWallet, connectedWallet, type LinkedWallet } from "./wallet-access"
+import {
+  confirmedLoginWallet,
+  connectedWallet,
+  walletAccess,
+  type LinkedWallet,
+} from "./wallet-access"
 
 type Actions = {
   login: ReturnType<typeof useLogin>["login"]
@@ -102,18 +106,32 @@ function Bridge() {
   const { login } = useLogin({
     onComplete: ({ user, wasAlreadyAuthenticated, loginMethod, loginAccount }) => {
       let address: string | null | undefined
+      const linked = linkedWallets(user)
+      const loginAddress =
+        loginMethod === "siws" &&
+        loginAccount?.type === "wallet" &&
+        loginAccount.chainType === "solana"
+          ? loginAccount.address
+          : undefined
       if (!wasAlreadyAuthenticated && loginMethod === "siws")
-        address =
-          loginAccount?.type === "wallet" && loginAccount.chainType === "solana"
-            ? confirmedLoginWallet(
-                linkedWallets(user),
-                getWallets()
-                  .get()
-                  .flatMap((wallet) => wallet.accounts),
-                loginAccount.address,
-              )
-            : null
-      finishLogin(wasAlreadyAuthenticated ? "existing" : "success", user.id, address)
+        address = loginAddress
+          ? confirmedLoginWallet(
+              linked,
+              getWallets()
+                .get()
+                .flatMap((wallet) => wallet.accounts),
+              loginAddress,
+            )
+          : null
+      finishLogin(
+        wasAlreadyAuthenticated ? "existing" : "success",
+        user.id,
+        address,
+        loginAddress ??
+          (loginMethod === "siws"
+            ? undefined
+            : walletAccess(linked, [], null, false).account?.address),
+      )
     },
     onError: (error) => {
       const visible = !!document.getElementById("privy-modal-content")?.getClientRects().length
@@ -152,16 +170,28 @@ function mount(rpcUrl: string) {
   const host = document.getElementById("privy-root")
   if (!host) throw new Error("The shared layout is missing its Privy host.")
   const wss = rpcUrl.replace(/^http/, "ws")
+  // Privy uses app links on phones and tablets, including iPads using a desktop user agent.
+  const mobileWalletBrowser =
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    navigator.platform.includes("iPad") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   const root = createRoot(host)
   root.render(
     e(PrivyProvider, {
       appId: PRIVY_APP_ID,
       config: {
-        // Only what the Privy app enables (email and Solana wallets). VITE_PRIVY_LOGIN_METHODS overrides it.
-        loginMethods: (import.meta.env.VITE_PRIVY_LOGIN_METHODS || "email,wallet")
-          .split(",")
-          .map((m: string) => m.trim())
-          .filter(Boolean) as PrivyClientConfig["loginMethods"],
+        loginMethodsAndOrder: {
+          primary: ["email", "phantom", "solflare"],
+          overflow: [
+            "detected_solana_wallets",
+            "backpack",
+            "jupiter",
+            "okx_wallet",
+            "bitget_wallet",
+            "binance",
+            ...(mobileWalletBrowser ? [] : (["wallet_connect_qr_solana"] as const)),
+          ],
+        },
         appearance: {
           walletChainType: "solana-only",
           theme: "light",
@@ -274,7 +304,21 @@ export async function connect(account: LinkedWallet | undefined, signal: AbortSi
         ),
   })
   try {
-    actions.connectWallet({ walletChainType: "solana-only" })
+    actions.connectWallet({
+      walletChainType: "solana-only",
+      // Keep Privy's default list here because loginMethodsAndOrder also replaces it globally.
+      walletList: [
+        "detected_ethereum_wallets",
+        "detected_solana_wallets",
+        "metamask",
+        "coinbase_wallet",
+        "rainbow",
+        "robinhood_wallet",
+        "base_account",
+        "wallet_connect",
+        "phantom",
+      ],
+    })
     return await untilAborted(signal, answer.promise)
   } finally {
     clearTimeout(attempt.opening)

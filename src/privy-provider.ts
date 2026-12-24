@@ -158,7 +158,15 @@ function mount(rpcUrl: string) {
       config: {
         loginMethodsAndOrder: {
           primary: ["email", "phantom", "solflare"],
-          overflow: ["detected_solana_wallets", "wallet_connect"],
+          overflow: [
+            "detected_solana_wallets",
+            "backpack",
+            "jupiter",
+            "okx_wallet",
+            "bitget_wallet",
+            "binance",
+            "wallet_connect_qr_solana",
+          ],
         },
         appearance: {
           walletChainType: "solana-only",

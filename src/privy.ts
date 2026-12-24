@@ -353,9 +353,15 @@ export const signOut = async () => {
   publish({ authenticated: false, wallet: noWallet, user: null })
 }
 
+export type SignTransactionUIOptions = { showWalletUIs: false }
+
 // Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.
 // `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
-export async function signTransaction(bytes: Uint8Array, address: string) {
+export async function signTransaction(
+  bytes: Uint8Array,
+  address: string,
+  uiOptions?: SignTransactionUIOptions,
+) {
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error(
       "You signed out or switched wallets. Sign in with the same wallet to continue this draw.",
@@ -372,7 +378,9 @@ export async function signTransaction(bytes: Uint8Array, address: string) {
   const sdk = await provider()
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
-  return sdk.sign(bytes, address)
+  return uiOptions && state.user?.method === "email"
+    ? sdk.sign(bytes, address, uiOptions)
+    : sdk.sign(bytes, address)
 }
 
 export async function canSignTransaction(address: string) {

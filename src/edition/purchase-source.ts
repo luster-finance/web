@@ -112,7 +112,10 @@ export async function purchaseSource({
         active,
         canSign: () => canSignTransaction(wallet),
         quote: (request) => requestDrawQuote({ ...request, signal }),
-        signTransaction,
+        signTransaction: (bytes, address, hideWalletUI) =>
+          hideWalletUI
+            ? signTransaction(bytes, address, { showWalletUIs: false })
+            : signTransaction(bytes, address),
         isCancellation: isWalletCancellation,
         lock,
       }),

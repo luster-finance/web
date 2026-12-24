@@ -19,7 +19,13 @@ import type { Wallet } from "@wallet-standard/base"
 import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
-import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
+import {
+  CHAIN,
+  finishLogin,
+  isWalletCancellation,
+  publishProviderSession,
+  type SignTransactionUIOptions,
+} from "./privy"
 import {
   confirmedLoginWallet,
   connectedWallet,
@@ -306,13 +312,20 @@ function signer(address: string) {
 
 export const canSign = (address: string) => !!signer(address)
 
-export async function sign(bytes: Uint8Array, address: string) {
+export async function sign(
+  bytes: Uint8Array,
+  address: string,
+  uiOptions?: SignTransactionUIOptions,
+) {
   const wallet = signer(address)
   if (!actions || !wallet) throw new Error("The signed-in wallet is no longer available.")
+  const { standardWallet } = wallet
+  const embedded = "isPrivyWallet" in standardWallet && standardWallet.isPrivyWallet === true
   const { signedTransaction } = await actions.signing.signTransaction({
     wallet,
     transaction: bytes,
     chain: CHAIN,
+    ...(embedded && uiOptions && { options: { uiOptions } }),
   })
   return signedTransaction
 }

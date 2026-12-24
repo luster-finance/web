@@ -21,6 +21,7 @@ import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { invalidateBalance, openDeposit, readBalance } from "./deposit"
+import { shownDrawAmounts } from "./draw-amounts"
 import { prepareDrawAudio } from "./draw-audio"
 import {
   bindFirstDrawWallet,
@@ -271,7 +272,7 @@ export default function market(signal: AbortSignal) {
   })
 
   /** One press: signs in, and comes back here, or starts the purchase. */
-  function draw(event?: MouseEvent) {
+  function draw(event?: MouseEvent, shown = shownDrawAmounts(event?.currentTarget)) {
     const { ready, authenticated, user, wallet } = session()
     if (!ready) return
     manuallyPressed = true
@@ -285,7 +286,7 @@ export default function market(signal: AbortSignal) {
     if (event?.isTrusted) drawAudio.activate()
     const button = event?.currentTarget
     drawWhenReady = {
-      press: { at: Date.now(), account },
+      press: { at: Date.now(), account, shown },
       owner: account,
       event,
       button,
@@ -401,7 +402,7 @@ export default function market(signal: AbortSignal) {
           pressIsCurrent(pending.press, Date.now(), pending.connectionMs)
           ? null
           : "expired"
-      })
+      }, pending.press.shown)
       .finally(() => {
         if (pending.selecting) discard()
       })
@@ -568,9 +569,10 @@ export default function market(signal: AbortSignal) {
       let check: BlockCheck = { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
+        const shown = shownDrawAmounts(event.currentTarget)
         reveal?.close()
         if (event.isTrusted) drawAudio.activate()
-        draw()
+        draw(undefined, shown)
       }
       beginOpening(
         result.ticket,

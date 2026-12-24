@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 
 import { confirmedLoginWallet, connectedWallet, type LinkedWallet } from "../src/wallet-access"
 
@@ -8,6 +8,50 @@ const linkedWallet = (address: string, verifiedAt?: number, client = "phantom"):
   label: "Synthetic",
   client,
   verifiedAt,
+})
+
+test("only an opt-in signature for an email session asks Privy to hide its confirmation", async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("http://localhost/"),
+  })
+  const { publishProviderSession, signTransaction } = await import("../src/privy")
+  const provider = await import("../src/privy-provider")
+  const start = spyOn(provider, "start").mockResolvedValue(undefined)
+  const sign = spyOn(provider, "sign").mockResolvedValue(Uint8Array.of(9))
+  const wallet = connectedWallet("buyer", "Privy")
+  const bytes = Uint8Array.of(1)
+  const options = { showWalletUIs: false } as const
+  const useMethod = (method: string) =>
+    publishProviderSession(
+      {
+        ...guest,
+        authenticated: true,
+        user: { id: method, email: "buyer@example.test", method },
+        wallets: [wallet],
+      },
+      [linkedWallet(wallet.address, undefined, "privy")],
+    )
+
+  try {
+    useMethod("email")
+    expect(await signTransaction(bytes, wallet.address, options)).toEqual(Uint8Array.of(9))
+    expect(sign).toHaveBeenLastCalledWith(bytes, wallet.address, options)
+    await signTransaction(bytes, wallet.address)
+    expect(sign).toHaveBeenLastCalledWith(bytes, wallet.address)
+    for (const method of ["wallet", "google_oauth"]) {
+      useMethod(method)
+      await signTransaction(bytes, wallet.address, options)
+      expect(sign).toHaveBeenLastCalledWith(bytes, wallet.address)
+    }
+  } finally {
+    publishProviderSession(guest, [])
+    sign.mockRestore()
+    start.mockRestore()
+    if (previous) Object.defineProperty(globalThis, "location", previous)
+    else Reflect.deleteProperty(globalThis, "location")
+  }
 })
 
 test("Privy publishes a complete account and holds it through a readiness gap", async () => {

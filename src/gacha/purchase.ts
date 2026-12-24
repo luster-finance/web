@@ -1,5 +1,6 @@
 import type { WalletConnection } from "../wallet-access"
 import { within } from "./deadline"
+import { mayHideDrawWalletUI, type ShownDrawAmounts } from "./draw-wallet-ui"
 import {
   initialPurchase,
   type Intake,
@@ -57,6 +58,7 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string) => void
     canStart: () => boolean
+    hideWalletUI: boolean
   }): Promise<BuyOutcome>
   /**
    * Reads the purchase that `buy` started. It never signs, never starts another and changes nothing, so an answer
@@ -164,7 +166,7 @@ export function purchaseFlow<Result>({
     if (!state.own && state.after?.kind !== "refunded") set({ after: { kind: "expiredPress" } })
   }
 
-  async function draw(guard: DrawGuard = () => null) {
+  async function draw(guard: DrawGuard = () => null, shown?: ShownDrawAmounts) {
     if (state.own || state.checking || signal.aborted) return
     const first = guard()
     if (first) {
@@ -211,6 +213,7 @@ export function purchaseFlow<Result>({
     try {
       outcome = await services.buy({
         canStart: () => guard() === null,
+        hideWalletUI: mayHideDrawWalletUI(shown, price, read.cost!),
         walletOpens,
         signed(value) {
           signature = value

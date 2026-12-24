@@ -54,7 +54,7 @@ export type PurchaseChainOptions = {
   active: () => boolean
   canSign: () => Promise<boolean>
   quote: (request: { buyer: string; requestId: string; price: number }) => Promise<IssuedQuote>
-  signTransaction: (bytes: Uint8Array, buyer: string) => Promise<Uint8Array>
+  signTransaction: (bytes: Uint8Array, buyer: string, hideWalletUI: boolean) => Promise<Uint8Array>
   isCancellation: (error: unknown) => boolean
   /** Runs one purchase at a time for this buyer across tabs. Null when another tab is running one. */
   lock: <T>(key: string, run: () => Promise<T>) => Promise<T | null>
@@ -164,7 +164,12 @@ export function purchaseChain({
     return { requestId: hex, ticket: ticket.toBase58(), transaction, lastValidBlockHeight }
   }
 
-  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ walletOpens, signed, canStart }) => {
+  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({
+    walletOpens,
+    signed,
+    canStart,
+    hideWalletUI,
+  }) => {
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open
       if (saved) {
@@ -193,6 +198,7 @@ export function purchaseChain({
         bytes = await signTransaction(
           transaction.serialize({ requireAllSignatures: false, verifySignatures: false }),
           address,
+          hideWalletUI,
         )
         approved = Transaction.from(bytes)
       } catch (error) {

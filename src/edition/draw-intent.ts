@@ -1,10 +1,12 @@
+import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
+
 export const drawIntentKey = "luster-open-free"
 export const drawAccountKey = "luster-draw-account"
 const usedIntentsKey = "luster-used-draw-intents"
 export const drawInteractiveWaitMs = 5 * 60_000
 
 export type DrawAccount = { user: string | null; address: string | null }
-export type DrawPress = { at: number; account: DrawAccount | null }
+export type DrawPress = { at: number; account: DrawAccount | null; shown?: ShownDrawAmounts }
 export type LinkedDraw = DrawPress & {
   id: string
   source: string
@@ -14,6 +16,7 @@ export type LinkedDraw = DrawPress & {
 type UsedPresses = { checkedAt: number; intents: [id: string, deadline: number][] }
 type Tab = Document & {
   linkedDrawAccount?: () => DrawAccount | null | undefined
+  linkedDrawAmounts?: (button: Element) => ShownDrawAmounts | undefined
   linkedDraw?: LinkedDraw
   routedDrawClick?: MouseEvent
   stopFreeDraw?: () => void

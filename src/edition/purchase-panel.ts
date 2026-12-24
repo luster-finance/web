@@ -67,7 +67,11 @@ export function purchasePanel({
       }
       onStock(view.step === "soldOut")
     }
-    tellPurchase(state, view.notice, !!(shown?.own || shown?.checking))
+    tellPurchase(
+      state,
+      view.notice,
+      !!(shown?.own || shown?.checking || state.after?.kind === "expiredPress"),
+    )
     // The notice reads itself out when it appears. A later press is announced as usual.
     if (view.notice?.about === "walletDidNotSign" && before?.notice?.about !== "walletDidNotSign") {
       announcement.textContent = ""

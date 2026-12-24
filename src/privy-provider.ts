@@ -24,6 +24,7 @@ import {
   confirmedLoginWallet,
   connectedWallet,
   isEmbeddedClient,
+  walletAccess,
   type LinkedWallet,
   type WalletSignature,
 } from "./wallet-access"
@@ -109,18 +110,32 @@ function Bridge() {
   const { login } = useLogin({
     onComplete: ({ user, wasAlreadyAuthenticated, loginMethod, loginAccount }) => {
       let address: string | null | undefined
+      const linked = linkedWallets(user)
+      const loginAddress =
+        loginMethod === "siws" &&
+        loginAccount?.type === "wallet" &&
+        loginAccount.chainType === "solana"
+          ? loginAccount.address
+          : undefined
       if (!wasAlreadyAuthenticated && loginMethod === "siws")
-        address =
-          loginAccount?.type === "wallet" && loginAccount.chainType === "solana"
-            ? confirmedLoginWallet(
-                linkedWallets(user),
-                getWallets()
-                  .get()
-                  .flatMap((wallet) => wallet.accounts),
-                loginAccount.address,
-              )
-            : null
-      finishLogin(wasAlreadyAuthenticated ? "existing" : "success", user.id, address)
+        address = loginAddress
+          ? confirmedLoginWallet(
+              linked,
+              getWallets()
+                .get()
+                .flatMap((wallet) => wallet.accounts),
+              loginAddress,
+            )
+          : null
+      finishLogin(
+        wasAlreadyAuthenticated ? "existing" : "success",
+        user.id,
+        address,
+        loginAddress ??
+          (loginMethod === "siws"
+            ? undefined
+            : walletAccess(linked, [], null, false).account?.address),
+      )
     },
     onError: (error) => {
       const visible = !!document.getElementById("privy-modal-content")?.getClientRects().length

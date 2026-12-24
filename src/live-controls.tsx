@@ -7,6 +7,7 @@ import { mountShellControls, mountWalletControls } from "#wallet-controls"
 import { openingImages } from "./coin-grid"
 import { documentPrefetchMayStart, prefetchResumedEvent } from "./document-prefetch-departure"
 import { revealCoinPhoto } from "./edition/coin-photo"
+import { discardLinkedDraw, routeLinkedDraw } from "./edition/draw-intent"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
@@ -133,7 +134,13 @@ export function ShellControls() {
       if (!menu) {
         cancelDeferred()
         committed()
-        router.push(target)
+        if (link.hasAttribute("data-free-draw")) routeLinkedDraw(event, to.href)
+        try {
+          router.push(target)
+        } catch (error) {
+          discardLinkedDraw()
+          throw error
+        }
         return
       }
       from ??= scrollY

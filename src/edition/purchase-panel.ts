@@ -27,6 +27,7 @@ export function purchasePanel({
   const controls = [button, bar.querySelector("button")!]
   let shown: PurchaseState | undefined
   let look: "draw" | "blocked" = "blocked"
+  let label: string | undefined
   signal.addEventListener("abort", leavePurchaseToast, { once: true })
 
   for (const control of controls) {
@@ -41,22 +42,29 @@ export function purchasePanel({
     else setText(cost, value === null ? "—" : aboutSol(value))
   }
 
-  return function show(state: PurchaseState, tell = true) {
+  return function show(
+    state: PurchaseState,
+    { tell = true, asked = !!(shown?.own || shown?.checking), unseen = false } = {},
+  ) {
     const view = purchaseView(state)
     const before = shown && purchaseView(shown)
+    const nextLook = unseen ? "draw" : view.look
+    const nextLabel = unseen ? "Draw now" : view.label
     action.dataset.purchaseStep = view.step
     if (!shown || shown.cost !== state.cost) showCost(state.cost)
-    if (view.label !== before?.label || view.look !== before.look) {
-      look = view.look
+    if (nextLabel !== label || nextLook !== look) {
+      look = nextLook
+      label = nextLabel
       for (const control of controls) {
         control.dataset.look = look
         if (look === "blocked") control.setAttribute("aria-disabled", "true")
         else control.removeAttribute("aria-disabled")
-        control.replaceChildren(textNode(view.label))
+        control.replaceChildren(textNode(label))
       }
-      onStock(view.step === "soldOut")
     }
-    if (tell) tellPurchase(state, view.notice, !!(shown?.own || shown?.checking), onCheck)
+    if (!before || (before.step === "soldOut") !== (view.step === "soldOut"))
+      onStock(view.step === "soldOut")
+    if (tell) tellPurchase(state, view.notice, asked, onCheck)
     shown = state
   }
 }

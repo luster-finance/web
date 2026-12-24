@@ -167,6 +167,24 @@ for (const [ending, title] of [
     await expect(result(page)).toHaveCount(0)
   })
 
+test("Draw now repeats a dismissed result notice when the opening module is unavailable", async ({
+  page,
+}) => {
+  const blocked = await blockOpening(page)
+  await sign(page, { ending: "unknown", sendMs: "20" })
+  await expect.poll(blocked).toBeGreaterThan(0)
+  const title = "We can’t confirm the result yet"
+  await expect(toast(page)).toContainText(title, { timeout: 10_000 })
+  await toast(page).getByRole("button", { name: "Close", exact: true }).click()
+  await expect(toast(page)).toHaveCount(0)
+
+  await draw(page).click()
+  await expect(toast(page)).toContainText(title)
+  await expect(toast(page).getByRole("button", { name: "Check again" })).toBeVisible()
+  await expect(pack(page)).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})
+
 test("checking after two refusals replies without lifting the pack or opening the wallet", async ({
   page,
 }) => {
@@ -247,3 +265,57 @@ for (const [ending, title, body] of [
         await expect(toast(page)).toContainText("0.00012 SOL returned")
       }
     })
+
+test("skipping after a tear keeps the ten-second close deadline", async ({ page }) => {
+  await page.clock.install()
+  await begin(page, { wait: "40", sendMs: "20" })
+  await tear(page)
+  await page.clock.fastForward(8_000)
+  await skip(page).click()
+  await page.clock.fastForward(2_200)
+  await expect(close(page)).toBeVisible({ timeout: 1_000 })
+  await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
+})
+
+test("reduced motion hides the dotted tear guide while waiting", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await begin(page, { wait: "40", sendMs: "20" })
+  await tear(page)
+  await expect(pack(page).locator(".scene")).toBeVisible()
+  await expect(pack(page).locator(".guide")).toHaveCSS("display", "none")
+})
+
+test("turning on reduced motion during the light wait immediately offers Close and guidance", async ({
+  page,
+}) => {
+  await begin(page, { wait: "40", sendMs: "20" })
+  await skip(page).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect(close(page)).toBeVisible({ timeout: 1_000 })
+  await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
+})
+
+test("a backdrop tap during the handoff cannot dismiss the unseen result card", async ({
+  page,
+}) => {
+  await begin(page, { wait: "0.1", sendMs: "20" })
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const handoff = document.querySelector<HTMLElement>("dialog[data-pack-handoff]")
+      if (!handoff) return
+      observer.disconnect()
+      handoff.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+      handoff.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      handoff.dataset.tappedDuringHandoff = ""
+    })
+    observer.observe(document.body, { subtree: true, attributes: true, childList: true })
+  })
+  await skip(page).click()
+  const handoff = page.locator("dialog[data-tapped-during-handoff]")
+  await expect(handoff).toBeVisible()
+  await expect(handoff.getByRole("heading").first()).toBeFocused()
+  await expect(action(page)).toHaveAttribute("data-review-seen", "")
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})

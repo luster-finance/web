@@ -27,9 +27,7 @@ import { pullItem, type RecentDraw } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
 import {
   presentPackReveal,
-  tellAfterPackExit,
   type PackDraw,
-  type PackExit,
   type PackResult,
   type PackReveal,
   type PackWait,
@@ -96,6 +94,7 @@ export default function market(signal: AbortSignal) {
     leftBox = slot("m-left"),
     recentBox = slot("m-recent"),
     fresh = slot("m-fresh")
+  const path = location.pathname
   // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
   let drawWhenReady = cameToDraw()
   let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
@@ -241,6 +240,7 @@ export default function market(signal: AbortSignal) {
   type Flow = ReturnType<typeof purchaseFlow<SavedPurchase>>
   const price = drawPrice()
   let flow: Flow | undefined
+  let sourceFailed = false
   let state: PurchaseState | undefined
   let current: ReturnType<typeof walletScope> | undefined
   let running: AbortController | undefined
@@ -258,8 +258,7 @@ export default function market(signal: AbortSignal) {
       if (resumePurchase(true, true)) return
       if (flow) return void flow.check()
       if (state) onState({ ...state, checking: true })
-      current = undefined
-      startFlow()
+      startFlow(true)
     },
     onStock(next) {
       soldOut = next
@@ -289,6 +288,10 @@ export default function market(signal: AbortSignal) {
     // The wallet's own flow is still loading.
     if (!flow || !current) {
       drawWhenReady = true
+      if (sourceFailed) {
+        clearPurchaseToast()
+        startFlow(true)
+      }
       return
     }
     if (event) pressed = { event, button: event.currentTarget }
@@ -309,7 +312,7 @@ export default function market(signal: AbortSignal) {
     if (!state?.own) draw()
   }
 
-  function onState(next: PurchaseState, tell = true) {
+  function onState(next: PurchaseState, panel?: Parameters<typeof show>[1]) {
     const timedOut =
       next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
     if (state?.own && (!next.own || next.own.unread)) {
@@ -324,7 +327,7 @@ export default function market(signal: AbortSignal) {
       void import("./pack-opening/opening").catch(reportError)
     } else if (!next.own) delete machinePack.dataset.purchaseLift
     state = next
-    show(next, tell)
+    show(next, panel)
     if (timedOut) focusPurchase()
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
@@ -339,16 +342,21 @@ export default function market(signal: AbortSignal) {
     visible?.focus({ preventScroll: true })
   }
 
-  function startFlow() {
+  function startFlow(retry = false) {
     const scope = walletScope()
-    if (scope === current || signal.aborted) return
+    if ((!retry && scope === current) || signal.aborted) return
     if (current && current !== scope) restDrawAudio()
     current = scope
+    sourceFailed = false
     void runFlow(scope).catch((error: unknown) => {
-      if (signal.aborted || current !== scope) return
+      if (signal.aborted || current !== scope || !machine.isConnected || location.pathname !== path)
+        return
+      const asked = drawWhenReady
+      drawWhenReady = false
+      sourceFailed = true
       restDrawAudio()
       console.error(error)
-      onState({ ...initialPurchase, pool: "unreadable" })
+      onState({ ...initialPurchase, pool: "unreadable" }, { asked })
     })
   }
   async function runFlow(scope: ReturnType<typeof walletScope>) {
@@ -362,6 +370,7 @@ export default function market(signal: AbortSignal) {
     resumePurchase = () => false
     delete machinePack.dataset.purchaseLift
     const active = () => !flowSignal.aborted && walletScope() === scope
+    const onPage = () => active() && machine.isConnected && location.pathname === path
     const wallet = scope?.address ?? null
     const source = await purchaseSource({
       wallet,
@@ -370,7 +379,7 @@ export default function market(signal: AbortSignal) {
       indexedPool: () => indexedPool(index()),
       signal: flowSignal,
     })
-    if (!active()) return
+    if (!onPage()) return
     if (source.start.own) drawWhenReady = false
     purchased = source.start.own?.signature
     const restored = source.start.own?.ticket
@@ -379,10 +388,17 @@ export default function market(signal: AbortSignal) {
     let onVisible: (() => void) | undefined
     let clearReady: (() => void) | undefined
     let showTimer: ReturnType<typeof setTimeout> | undefined
+    function stopShowTimer() {
+      clearTimeout(showTimer)
+      showTimer = undefined
+    }
+    function paintPending() {
+      if (state) show(state, { tell: false, unseen: !!pending?.ready })
+    }
     flowSignal.addEventListener(
       "abort",
       () => {
-        clearTimeout(showTimer)
+        stopShowTimer()
         clearReady?.()
       },
       { once: true },
@@ -398,6 +414,7 @@ export default function market(signal: AbortSignal) {
       signal: flowSignal,
       hidden: () => document.hidden,
       onChange(next) {
+        if (!onPage()) return
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
           reportError(new Error("Two purchases in a row were refused"))
@@ -411,29 +428,35 @@ export default function market(signal: AbortSignal) {
         ) {
           pending.failed = true
           pending.result.resolve(null)
-          if (!live && !pending.fallback) pending = undefined
+          if (!live && !pending.fallback) {
+            pending = undefined
+            onVisible = undefined
+            stopShowTimer()
+          }
         }
         if (live) reveal?.unread(!!next.own?.unread && !next.checking)
-        onState(
-          next,
-          !live && !(pending && next.own?.unread && !pending.closed && !pending.fallback),
-        )
+        onState(next, {
+          tell: !live && !(pending && next.own?.unread && !pending.closed && !pending.fallback),
+          unseen: !!pending?.ready,
+        })
         const ticket = next.own?.ticket
         if (ticket && !pending && next.own?.stage !== "refunding") {
           // The fresh send sets its own 600ms limit below in this turn. An existing purchase can open at once.
           queueMicrotask(() => {
-            if (!active() || pending || state?.own?.ticket !== ticket) return
+            if (!onPage() || pending || state?.own?.ticket !== ticket) return
             pending = pendingPack(ticket)
             displayPending(pending)
           })
         }
       },
       onSubmitted(submission) {
+        if (!onPage()) return
         const entry = (pending = pendingPack(submission.ticket))
+        let opened = false
         const open = () => {
-          if (pending !== entry) return
-          clearTimeout(showTimer)
-          showTimer = undefined
+          if (opened || pending !== entry) return
+          opened = true
+          stopShowTimer()
           displayPending(entry, machinePack)
         }
         showTimer = setTimeout(open, Math.max(0, submission.signedAt + 600 - performance.now()))
@@ -447,15 +470,21 @@ export default function market(signal: AbortSignal) {
     const { resume } = flow
     resumePurchase = (check, activate) => {
       if (state?.own?.stage === "refunding" && !pending?.live) {
-        clearPurchaseToast()
-        show(state)
+        if (check) void flow?.check()
+        else {
+          clearPurchaseToast()
+          show(state)
+        }
         return true
       }
       if (!pending) return false
       if (pending.fallback) {
         if (state?.own?.unread) {
           if (check) void flow?.check()
-          else show(state, true)
+          else {
+            clearPurchaseToast()
+            show(state)
+          }
         }
         return true
       }
@@ -480,20 +509,20 @@ export default function market(signal: AbortSignal) {
       },
     )
     void source.replaced?.then(() => {
-      if (!active()) return
+      if (!onPage()) return
       current = undefined
       startFlow()
     })
     if (source.unchecked) void source.checkBlock(source.unchecked)
     if (wallet) await readBalance(wallet).catch(() => {})
-    if (active()) continueDraw()
+    if (onPage()) continueDraw()
 
     function displayPending(
       entry: NonNullable<typeof pending>,
       origin?: HTMLElement,
       fromLight = false,
     ) {
-      if (!active() || pending !== entry || entry.live || entry.fallback || entry.failed) return
+      if (!onPage() || pending !== entry || entry.live || entry.fallback || entry.failed) return
       if (fromLight && !canReopen(entry)) return
       if (document.hidden) {
         onVisible = () => displayPending(entry, origin, fromLight)
@@ -518,23 +547,34 @@ export default function market(signal: AbortSignal) {
           entry.live = false
           entry.fallback = true
           delete machinePack.dataset.purchaseLift
-          if (state) show(state, true)
+          if (state) show(state, { unseen: entry.ready })
         },
         () => {
           entry.seen?.()
-          if (pending === entry) pending = undefined
+          if (pending === entry) {
+            pending = undefined
+            paintPending()
+          }
         },
-        (reason, waiting) => {
+        (waiting) => {
           entry.live = false
-          if (!active() || pending !== entry) return
-          if (entry.failed) pending = undefined
-          else entry.closed = true
-          entry.waiting = reason === "closed" ? waiting : undefined
-          if (tellAfterPackExit({ failed: entry.failed, reason })) {
-            if (state) show(state, true)
-            focusPurchase()
-          } else if (entry.ready && canReopen(entry)) notifyDelivery(entry)
+          entry.fallback = false
+          if (!onPage() || pending !== entry) return
+          stopShowTimer()
+          onVisible = undefined
           delete machinePack.dataset.purchaseLift
+          entry.waiting = waiting
+          entry.closed = true
+          if (entry.failed) {
+            pending = undefined
+            if (state) show(state)
+            focusPurchase()
+          } else if (entry.ready) {
+            if (canReopen(entry)) notifyDelivery(entry)
+          } else if (state?.own?.unread) {
+            show(state)
+            focusPurchase()
+          }
         },
       )
       reveal?.unread(!!state?.own?.unread && !state?.checking)
@@ -546,6 +586,7 @@ export default function market(signal: AbortSignal) {
       pending = undefined
       onVisible = undefined
       clearReady?.()
+      paintPending()
       return false
     }
 
@@ -566,7 +607,7 @@ export default function market(signal: AbortSignal) {
     }
 
     function deliver(result: SavedPurchase, seen: () => void) {
-      if (!active()) return
+      if (!onPage()) return
       drawWhenReady = false
       if (result.ticket === openedElsewhere) return
       const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))
@@ -581,6 +622,7 @@ export default function market(signal: AbortSignal) {
       }
       entry.seen = seen
       entry.ready = true
+      paintPending()
       entry.result.resolve({
         tier: prizeOf(result.serial).tier,
         renderCard: () => (card = purchaseResultCard(result, check, again)),
@@ -614,15 +656,14 @@ export default function market(signal: AbortSignal) {
     draw: PackDraw,
     onFallback: () => void,
     seen: () => void,
-    onExit: (reason?: PackExit, waiting?: PackWait) => void,
+    onExit: (waiting?: PackWait) => void,
   ) {
-    const page = location.href
     const isCurrent = () =>
       !signal.aborted &&
       machine.isConnected &&
       reveal === opening &&
       walletScope() === owner &&
-      location.href.split("#")[0] === page.split("#")[0]
+      location.pathname === path
     // A coin can arrive while the buyer reads another sheet. The opening covers it and gives it back.
     const before = document.activeElement
     const focusDraw = () => {
@@ -643,13 +684,11 @@ export default function market(signal: AbortSignal) {
       isCurrent,
       onFallback,
       onResultShown: seen,
-      onOpeningDone: (withoutResult, reason, waiting) => {
-        if (withoutResult) {
-          onExit(reason, waiting)
-          requestAnimationFrame(() => {
-            if (document.activeElement === document.body) focusDraw()
-          })
-        }
+      onExit: (waiting) => {
+        onExit(waiting)
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body) focusDraw()
+        })
       },
       onResultClose: focusDraw,
     })
@@ -661,6 +700,7 @@ export default function market(signal: AbortSignal) {
       drawWhenReady = false
       running?.abort()
       flow = undefined
+      sourceFailed = false
       resumePurchase = () => false
       current = undefined
       purchased = undefined

@@ -242,6 +242,7 @@ export function playOpening(
   let unread = false
   let longWait = false
   let waitingState: PackWait | undefined
+  let tornAt: number | undefined
   let flight: string | undefined
 
   function setPhase(value: Phase) {
@@ -258,6 +259,7 @@ export function playOpening(
       dialog.focus({ preventScroll: true })
     }
     hint.hidden = pack.hidden = !opening
+    guide.hidden = value === "wait" && reduceMotion()
     if (value === "idle" && restorePackFocus) {
       restorePackFocus = false
       if (document.activeElement === dialog) {
@@ -674,7 +676,7 @@ export function playOpening(
     if (stage.aborted) return
 
     torn = true
-    const tornAt = performance.now()
+    tornAt = performance.now()
     swell.style.transform = `scale(${orbRestScale})`
     setPhase("open")
     vibration(14)
@@ -746,7 +748,7 @@ export function playOpening(
     }
     const prize = ready
     if (!prize || stage.aborted) return
-    if (!image) return handoff(prize, null, stage)
+    if (!image || reduceMotion()) return handoff(prize, null, stage)
 
     // Nothing after this waits for anything: the picture and the sound follow the same table from the same moment. With
     // the coin at hand that moment is the tear itself.
@@ -884,7 +886,7 @@ export function playOpening(
     if (close) close.disabled = true
     resultDialog.tabIndex = -1
     resultDialog.focus({ preventScroll: true })
-    const resultKeys = new AbortController()
+    const handoffInput = new AbortController()
     document.addEventListener(
       "keydown",
       (event) => {
@@ -896,9 +898,18 @@ export function playOpening(
           event.stopImmediatePropagation()
         }
       },
-      { capture: true, signal: resultKeys.signal },
+      { capture: true, signal: handoffInput.signal },
     )
-    resultDialog.addEventListener("close", () => resultKeys.abort(), { once: true })
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.target !== resultDialog) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      },
+      { capture: true, signal: handoffInput.signal },
+    )
+    resultDialog.addEventListener("close", () => handoffInput.abort(), { once: true })
     dialog.close()
     if (before && target && !reduced) {
       const after = target.getBoundingClientRect()
@@ -936,7 +947,7 @@ export function playOpening(
       stage,
     )
     // Restore the real image and controls together after the flying image reaches its layout box.
-    resultKeys.abort()
+    handoffInput.abort()
     delete resultDialog.dataset.packHandoff
     cover.remove()
     content.inert = false
@@ -997,7 +1008,7 @@ export function playOpening(
     )
     const indicator = new AbortController()
     const pending = AbortSignal.any([stage, indicator.signal])
-    const since = resume?.since ?? performance.now()
+    const since = waitingState?.since ?? tornAt ?? resume?.since ?? performance.now()
     let stopWaiting: ReturnType<typeof startWaiting> | undefined
     void wait(keepPack || fromLight ? 0 : 350, pending).then(() => {
       if (pending.aborted) return
@@ -1208,13 +1219,18 @@ export function playOpening(
         sparks.clear()
         light.field.clear()
         tilt.style.transform = ""
-        if (phase === "wait") orb.style.opacity = "0"
+        if (phase === "wait") {
+          orb.style.opacity = "0"
+          guide.hidden = true
+          waitControls(true)
+          if (unread && !ready) void fail("unread")
+        }
         if (phase === "enter") {
           restart()
           bg.style.opacity = drop.style.opacity = "1"
           setPhase("idle")
         } else if (phase === "handoff" && !dialog.open) sequence.abort()
-        else if (["tear", "open", "core", "wait", "reveal"].includes(phase)) void advance()
+        else if (["tear", "open", "core", "reveal"].includes(phase)) void advance()
       }
       if (["idle", "drag", "returning"].includes(phase)) paintTear()
     },

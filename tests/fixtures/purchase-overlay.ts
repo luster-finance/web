@@ -1,0 +1,661 @@
+import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test"
+
+import type { PackExit, PackResult } from "../../src/edition/pack-reveal"
+import type { Sheet } from "../../src/edition/sheet"
+import type { BuyOutcome, PurchaseRead, PurchaseServices } from "../../src/gacha/purchase"
+import type { SavedPurchase } from "../../src/gacha/purchase-record"
+import type { Pool } from "../../src/gacha/purchase-view"
+
+class Element extends EventTarget {
+  readonly dataset: Record<string, string> = {}
+  readonly classList = { remove() {} }
+  readonly style = { setProperty() {} }
+  readonly elements = new Map<string, Element>()
+  readonly attributes = new Map<string, string>()
+  readonly parentElement = { style: this.style }
+  textContent = ""
+  isConnected = true
+  onclick?: (event: MouseEvent) => void
+  querySelector(selector: string) {
+    return this.elements.get(selector) ?? null
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes.set(name, value)
+  }
+  removeAttribute(name: string) {
+    this.attributes.delete(name)
+  }
+  append(...nodes: unknown[]) {
+    this.textContent += nodes.join("")
+  }
+  replaceChildren(...nodes: unknown[]) {
+    this.textContent = nodes.join("")
+  }
+  focus() {
+    doc.activeElement = this
+  }
+  getClientRects() {
+    return [true]
+  }
+  click() {
+    this.onclick?.({ currentTarget: this, isTrusted: false } as unknown as MouseEvent)
+  }
+}
+
+class Document extends EventTarget {
+  readonly elements = new Map<string, Element>()
+  readonly body = new Element()
+  readonly documentElement = { lang: "en" }
+  activeElement = this.body
+  hidden = false
+  getElementById(id: string) {
+    return this.elements.get(id) ?? null
+  }
+  querySelector() {
+    return null
+  }
+  querySelectorAll() {
+    return []
+  }
+  createElement() {
+    return new Element()
+  }
+  createTextNode(text: string) {
+    return { toString: () => text }
+  }
+}
+
+let doc: Document
+let win: EventTarget
+let page: AbortController
+let location: URL
+const scope = { address: "buyer" }
+const ticket = "ticket"
+const signature = "signature"
+const purchase: SavedPurchase = {
+  ticket,
+  signature,
+  serial: 1,
+  buyer: scope.address,
+  blockValue: "block",
+  slot: 1,
+  at: 1,
+  poolBefore: 2,
+}
+type Toast = Parameters<typeof import("../../src/toast").showToast>[0]
+let notices: Toast[]
+let toast: (Toast & { dismiss(): void }) | undefined
+const receipt = { close() {} }
+let read: () => PurchaseRead<SavedPurchase>
+let pool: Pool
+let poolAnswer: Promise<Exclude<Pool, "unreadable">> | undefined
+let sourceFailures: number
+let loads: number
+let reads: number
+let signatures: number
+let seen: number
+let outage: boolean
+let accepted: PromiseWithResolvers<boolean>
+let sending: Promise<BuyOutcome>
+let unprepared = false
+let mockOpening: ReturnType<typeof opening> | undefined
+let opens: number
+let resultSheet: Sheet | undefined
+let holdResult: boolean
+const delivered = () => ({
+  delivered: purchase,
+  ...receipt,
+  seen() {
+    seen++
+    return true
+  },
+})
+const settle = async () => {
+  for (let turn = 0; turn < 3; turn++) await new Promise<void>((resolve) => setImmediate(resolve))
+}
+async function time(ms = 2_500) {
+  jest.advanceTimersByTime(ms)
+  await settle()
+}
+function visibility(hidden: boolean) {
+  doc.hidden = hidden
+  doc.dispatchEvent(new Event("visibilitychange"))
+}
+const button = () => doc.getElementById("m-action")!.querySelector("button")!
+async function draw() {
+  button().click()
+  await settle()
+}
+const headlines = () => notices.map(({ title }) => title)
+const failed = "You weren’t charged for the draw"
+const unknown = "We can’t confirm the result yet"
+const returning = "Returning 0.00012 SOL"
+const refunded = "0.00012 SOL returned"
+const ready = "Your coin is here"
+
+function opening(
+  _id: string,
+  result: Promise<PackResult | null>,
+  show: (card: ReturnType<PackResult["renderCard"]>) => Sheet | undefined,
+  signal: AbortSignal,
+  _current: () => boolean,
+  _speaker: unknown,
+  { onExit }: { onExit: (reason: PackExit) => void },
+) {
+  opens++
+  const finished = Promise.withResolvers<void>()
+  let closing: PackExit | undefined
+  function end() {
+    if (closing) onExit(closing)
+    finished.resolve()
+  }
+  signal.addEventListener("abort", () => finished.resolve(), { once: true })
+  void result.then((value) => {
+    if (signal.aborted || closing) return
+    if (value) {
+      show(value.renderCard())
+      if (!holdResult) end()
+    } else {
+      closing = "failed"
+      end()
+    }
+  })
+  const instance = {
+    done: finished.promise,
+    unread(_unread: boolean) {},
+    startClose(reason: PackExit) {
+      closing = reason
+    },
+    end,
+  }
+  mockOpening = instance
+  return instance
+}
+
+await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
+await mock.module("../../src/privy", () => ({
+  session: () => ({ ready: true, authenticated: true }),
+  signIn: async () => true,
+
+  onSession(fn: (state: { ready: boolean }) => void) {
+    fn({ ready: true })
+    return () => {}
+  },
+}))
+await mock.module("../../src/wallet-scope", () => ({ walletScope: () => scope }))
+await mock.module("../../src/edition/coin-grid", () => ({ bindCoinGrid: () => () => {} }))
+await mock.module("../../src/edition/coin-sheet", () => ({ openCoin() {} }))
+await mock.module("../../src/edition/deposit", () => ({
+  invalidateBalance() {},
+  openDeposit() {},
+  readBalance: async () => 100_000_000,
+}))
+await mock.module("../../src/edition/draw-audio", () => ({ prepareDrawAudio() {} }))
+await mock.module("../../src/edition/free-draw-intent", () => ({ takeLinkedDrawAudio() {} }))
+await mock.module("../../src/edition/pack-opening/audio-context", () => ({
+  packSpeaker: () => ({ rest() {}, activate() {} }),
+}))
+await mock.module("../../src/v3/api", () => ({
+  events: async () => ({ events: [], pages: 1 }),
+  indexPoll: () => () => {},
+  inventory: () => new Promise(() => {}),
+  latestPool: () => null,
+  latestPulls: () => null,
+}))
+await mock.module("../../src/v3/view", () => ({
+  txLink: () => ({ href: "#", label: "Transaction" }),
+}))
+await mock.module("../../src/edition/machine", () => ({
+  pullItem() {},
+  openResultSheet() {},
+}))
+await mock.module("../../src/edition/ticker", () => ({ ticker: () => ({ show() {}, note() {} }) }))
+await mock.module("../../src/edition/recent-draws", () => ({ settlements: () => [] }))
+await mock.module("../../src/edition/purchase-result", () => ({
+  purchaseResultCard: () => ({ content: new Element(), title: new Element(), showCheck() {} }),
+}))
+await mock.module("../../src/edition/sheet", () => ({
+  topSheet: () => null,
+  openSheet(_name: string, _content: unknown, options: { onClose(): void }) {
+    let open = true
+    const close = () => {
+      if (!open) return
+      open = false
+      options.onClose()
+    }
+    resultSheet = {
+      get isOpen() {
+        return open
+      },
+      close,
+      dispose: close,
+    } as Sheet
+    return resultSheet
+  },
+}))
+await mock.module("../../src/toast", () => ({
+  showToast(notice: Toast) {
+    const entry = {
+      ...notice,
+      dismiss() {
+        notice.onVisibility?.("dismissed")
+        remove()
+      },
+    }
+    const remove = () => {
+      if (toast === entry) toast = undefined
+    }
+    notice.onDetail?.((detail) => {
+      notice.detail = detail
+    })
+    notices.push(notice)
+    toast = entry
+    return remove
+  },
+}))
+await mock.module("../../src/edition/purchase-source", () => ({
+  async purchaseSource() {
+    loads++
+    if (sourceFailures-- > 0) throw new Error("Fixture source import failed")
+    const services = {
+      async readPool() {
+        if (pool === "unreadable") throw new Error("Fixture pool unreadable")
+        return poolAnswer ?? pool
+      },
+      readIntake: async () => "open",
+      readCost: async () => 3_000_000,
+      canPay: async () => true,
+      async buy({ walletOpens, signed, submitted }) {
+        if (unprepared) {
+          pool = "busy"
+          return "unprepared"
+        }
+        walletOpens()
+        signatures++
+        signed(signature, ticket)
+        submitted({ ticket, signature, signedAt: performance.now(), accepted: accepted.promise })
+        return sending
+      },
+      async readPurchase() {
+        reads++
+        return read()
+      },
+    } satisfies PurchaseServices<SavedPurchase>
+    return { start: {}, services, checkBlock: async () => null, indexDelivery: async () => {} }
+  },
+}))
+await mock.module("../../src/edition/pack-opening/opening", () => ({
+  playOpening: opening,
+  then(resolve: (module: { playOpening: typeof opening }) => void, reject: (error: Error) => void) {
+    if (outage) reject(new Error("Fixture opening import failed"))
+    else resolve({ playOpening: opening })
+  },
+}))
+const { default: market } = await import("../../src/edition/market")
+const { clearPurchaseToast } = await import("../../src/edition/purchase-toast")
+
+async function boot() {
+  market(page.signal)
+  await settle()
+}
+beforeEach(() => {
+  jest.useFakeTimers()
+  page = new AbortController()
+  doc = new Document()
+  win = new EventTarget()
+  location = new URL("https://example.test/?lang=en")
+  Object.assign(globalThis, {
+    document: doc,
+    window: win,
+    location,
+    Node: Element,
+    Element,
+    HTMLElement: Element,
+    HTMLAnchorElement: Element,
+    matchMedia: () => new EventTarget(),
+    IntersectionObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    reportError() {},
+    requestAnimationFrame: (fn: () => void) => setTimeout(fn, 16),
+  })
+  for (const id of ["m-action", "m-stage", "m-ev", "m-left", "m-recent", "m-fresh", "draw-bar"]) {
+    const el = new Element()
+    el.elements.set("button", new Element())
+    el.elements.set(".network-cost dd", new Element())
+    doc.elements.set(id, el)
+  }
+  clearPurchaseToast()
+  notices = []
+  toast = undefined
+  read = () => ({ stage: "drawing" })
+  pool = "open"
+  poolAnswer = undefined
+  sourceFailures = loads = reads = signatures = seen = opens = 0
+  accepted = Promise.withResolvers()
+  sending = Promise.resolve("sent")
+  unprepared = false
+  outage = false
+  mockOpening = undefined
+  resultSheet = undefined
+  holdResult = false
+})
+afterEach(async () => {
+  page.abort()
+  await settle()
+  jest.useRealTimers()
+})
+
+async function begin() {
+  await boot()
+  await draw()
+  accepted.resolve(true)
+  await settle()
+}
+
+async function afterRead(readNext: () => PurchaseRead<SavedPurchase>) {
+  read = readNext
+  await time()
+}
+
+for (const stage of ["visible", "closing", "closed", "hidden", "fallback", "restored"] as const) {
+  for (const outcome of ["refused", "expired", "refunded", "unread", "delivered"] as const) {
+    test(`${stage} × ${outcome}: the purchase is kept and the buyer can continue`, async () => {
+      outage = stage === "fallback"
+      visibility(stage === "hidden")
+      await begin()
+      expect(signatures).toBe(1)
+      if (stage === "closing" || stage === "closed") mockOpening!.startClose("closed")
+      if (stage === "closed") mockOpening!.end()
+      if (stage === "restored") {
+        visibility(true)
+        win.dispatchEvent(new Event("pagehide"))
+        visibility(false)
+      }
+      await settle()
+
+      switch (outcome) {
+        case "refused":
+          await afterRead(() => ({ refused: true, ...receipt }))
+          break
+        case "expired":
+          await afterRead(() => ({ notReceived: true, ...receipt }))
+          break
+        case "refunded":
+          await afterRead(() => ({ stage: "refunding" }))
+          break
+        case "unread":
+          await afterRead(() => {
+            throw new Error("Fixture purchase unreadable")
+          })
+          await time()
+          if (stage === "visible") {
+            mockOpening!.startClose("unread")
+            mockOpening!.end()
+          }
+          break
+        case "delivered":
+          await afterRead(delivered)
+          break
+      }
+      if (stage === "closing") mockOpening!.end()
+      if (stage === "hidden") visibility(false)
+      await settle()
+      if (stage === "hidden" && outcome === "unread") {
+        mockOpening!.startClose("unread")
+        mockOpening!.end()
+        await settle()
+      }
+
+      expect(signatures).toBe(1)
+      if (outcome === "refunded") {
+        expect(headlines()).toEqual([returning])
+        await afterRead(() => ({ refunded: { paid: 120_000, signature }, ...receipt }))
+        expect(headlines()).toEqual([returning, refunded])
+      } else if (outcome === "unread") {
+        expect(headlines()).toEqual([unknown])
+        await draw()
+        expect(signatures).toBe(1)
+        return
+      } else if (outcome === "delivered") {
+        if (stage === "closing" || stage === "closed" || stage === "restored") {
+          expect(headlines()).toEqual([ready])
+          expect(seen).toBe(0)
+          await draw()
+          expect(signatures).toBe(1)
+        } else expect(headlines()).toEqual([])
+        expect(seen).toBe(1)
+        resultSheet?.close()
+      } else expect(headlines()).toEqual([failed])
+
+      read = () => ({ stage: "drawing" })
+      await draw()
+      expect(signatures).toBe(2)
+    })
+  }
+}
+
+test("an unread exit announces the coin that arrived during its animation", async () => {
+  await begin()
+  mockOpening!.startClose("unread")
+  await afterRead(delivered)
+  mockOpening!.end()
+  await settle()
+  expect(headlines()).toEqual([ready])
+  await draw()
+  expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+test("without a seen result a card dismissed during handoff can be reopened", async () => {
+  holdResult = true
+  await begin()
+  await afterRead(delivered)
+  expect(resultSheet?.isOpen).toBe(true)
+  expect(seen).toBe(0)
+  resultSheet?.close()
+  mockOpening!.end()
+  await settle()
+  expect(headlines()).toEqual([ready])
+  holdResult = false
+  await draw()
+  expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+test("a same-page popstate releases the pack without losing the result", async () => {
+  await begin()
+  location.hash = "#content"
+  win.dispatchEvent(new Event("popstate"))
+  await afterRead(delivered)
+  expect(headlines()).toEqual([ready])
+  await draw()
+  expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+test("after leaving the purchase page the old opening only cleans up", async () => {
+  await begin()
+  location.pathname = "/profile"
+  win.dispatchEvent(new Event("popstate"))
+  await afterRead(() => ({ refused: true, ...receipt }))
+  expect(headlines()).toEqual([])
+  expect(seen).toBe(0)
+  expect(signatures).toBe(1)
+})
+
+test("the fallback still presents the purchase after switching the page language", async () => {
+  outage = true
+  await begin()
+  expect(opens).toBe(0)
+  location.searchParams.set("lang", "ja")
+  doc.dispatchEvent(new Event("luster-display"))
+  await afterRead(delivered)
+  expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+test("fallback does not show or mark a result seen before the page becomes visible", async () => {
+  outage = true
+  await begin()
+  expect(opens).toBe(0)
+  visibility(true)
+  await afterRead(delivered)
+  expect(resultSheet).toBeUndefined()
+  expect(seen).toBe(0)
+  visibility(false)
+  await settle()
+  expect(resultSheet?.isOpen).toBe(true)
+  expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+test("after a failed purchase source a press retries and signs at most once", async () => {
+  sourceFailures = 1
+  await boot()
+  expect(loads).toBe(1)
+  expect(signatures).toBe(0)
+  await Promise.all([draw(), draw(), draw()])
+  expect(loads).toBe(2)
+  expect(signatures).toBe(1)
+})
+
+test("repeated purchase source failures answer each press without signing", async () => {
+  sourceFailures = 3
+  await boot()
+  expect(headlines()).toEqual([])
+  await draw()
+  expect(loads).toBe(2)
+  expect(signatures).toBe(0)
+  expect(headlines()).toEqual(["Can’t check now"])
+  toast!.dismiss()
+  await draw()
+  expect(loads).toBe(3)
+  expect(signatures).toBe(0)
+  expect(headlines()).toEqual(["Can’t check now", "Can’t check now"])
+})
+
+test("a late acceptance cannot reopen a pack the buyer already closed", async () => {
+  await boot()
+  await draw()
+  await time(700)
+  mockOpening!.startClose("closed")
+  mockOpening!.end()
+  await settle()
+  accepted.resolve(true)
+  await settle()
+  expect(opens).toBe(1)
+  await draw()
+  expect(opens).toBe(2)
+  expect(signatures).toBe(1)
+})
+
+test("the draw stays available for the unseen last coin after its notice is dismissed", async () => {
+  await begin()
+  mockOpening!.startClose("closed")
+  mockOpening!.end()
+  await settle()
+  pool = "soldOut"
+  await afterRead(delivered)
+  await time(5_000)
+  toast!.dismiss()
+  expect(button().textContent).toBe("Draw now")
+  await draw()
+  expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+  expect(button().textContent).toBe("All coins drawn")
+})
+
+test("refusal cancels the 600 ms opening before the next condition read answers", async () => {
+  const sent = Promise.withResolvers<BuyOutcome>()
+  sending = sent.promise
+  await boot()
+  await draw()
+  poolAnswer = new Promise(() => {})
+  sent.resolve("refused")
+  await settle()
+  expect(headlines()).toEqual([failed])
+  expect(notices[0]?.detail).not.toContain("You can draw again.")
+  await time(700)
+  expect(opens).toBe(0)
+  await draw()
+  expect(signatures).toBe(1)
+})
+
+test("the refused retry stays guarded through the second slow condition read", async () => {
+  sending = Promise.resolve("refused")
+  await boot()
+  await draw()
+  const read = Promise.withResolvers<"open">()
+  poolAnswer = read.promise
+  // The first read of this draw also needs an answer.
+  const attempt = Promise.withResolvers<BuyOutcome>()
+  sending = attempt.promise
+  await draw()
+  read.resolve("open")
+  await settle()
+  expect(signatures).toBe(2)
+  const recheck = Promise.withResolvers<"open">()
+  poolAnswer = recheck.promise
+  attempt.resolve("refused")
+  await settle()
+  expect(headlines()).toEqual([failed, failed])
+  expect(notices.at(-1)?.detail).not.toContain("You can draw again.")
+  await draw()
+  expect(signatures).toBe(2)
+  recheck.resolve("open")
+  await settle()
+  await draw()
+  expect(signatures).toBe(2)
+  expect(notices.at(-1)?.detail).toContain("You can draw again.")
+})
+
+test("an unprepared quote reports a newly busy pool for that press", async () => {
+  unprepared = true
+  await boot()
+  await draw()
+  expect(headlines()).toEqual(["Someone is drawing"])
+  expect(signatures).toBe(0)
+})
+
+test("the busy notice does not return with a background pool read", async () => {
+  await boot()
+  pool = "busy"
+  await draw()
+  expect(headlines()).toEqual(["Someone is drawing"])
+  pool = "open"
+  await time(5_000)
+  pool = "busy"
+  await time(5_000)
+  expect(headlines()).toEqual(["Someone is drawing"])
+})
+
+test("Check again can read an unreadable refund without another signature", async () => {
+  await begin()
+  await afterRead(() => ({ stage: "refunding" }))
+  await afterRead(() => {
+    throw new Error("Fixture refund unreadable")
+  })
+  await time()
+  expect(headlines()).toEqual([returning, unknown])
+  const before = reads
+  toast!.action!.run()
+  await settle()
+  expect(reads).toBe(before + 1)
+  expect(signatures).toBe(1)
+})
+
+test("Draw now repeats a dismissed unread notice while the opening module is unavailable", async () => {
+  outage = true
+  await begin()
+  await afterRead(() => {
+    throw new Error("Fixture purchase unreadable")
+  })
+  await time()
+  expect(headlines()).toEqual([unknown])
+  toast!.dismiss()
+  await draw()
+  expect(headlines()).toEqual([unknown, unknown])
+  expect(signatures).toBe(1)
+})

@@ -175,10 +175,12 @@ export function purchaseFlow<Result>({
 
   async function refused(reason: "send" | "chain", close?: () => void) {
     refusals++
+    const after = { kind: "refused", reason } as const
+    set({ own: null, checking: true, after })
     const next = await readConditions()
     if (signal.aborted) return
     close?.()
-    answer(next, { after: { kind: "refused", reason }, held: canDraw(next) && refusals > 1 })
+    answer(next, { after, held: canDraw(next) && refusals > 1 })
   }
 
   async function draw() {
@@ -239,7 +241,10 @@ export function purchaseFlow<Result>({
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
       // keeps the message until the buyer's next press.
       const next = await readConditions()
-      return answer(next, { held: canDraw(next) })
+      return answer(next, {
+        after: next.pool === "busy" ? { kind: "busy" } : null,
+        held: canDraw(next),
+      })
     }
     purchaseFailures = 0
     set({ own: { stage: "sent", paid: price, signature, ticket, unread: outcome === "unknown" } })

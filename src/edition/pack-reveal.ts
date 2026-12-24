@@ -16,10 +16,6 @@ export type PackDraw = Readonly<{
 export type PackExit = "closed" | "failed" | "unread"
 export type PackWait = { since: number; skipped: boolean }
 
-export function tellAfterPackExit({ failed, reason }: { failed: boolean; reason?: PackExit }) {
-  return failed || reason === "failed" || reason === "unread"
-}
-
 export type PackReveal = {
   close(): void
   dispose(): void
@@ -31,15 +27,15 @@ export function presentPackReveal(
   {
     isCurrent,
     onFallback,
-    onOpeningDone,
+    onExit,
     onResultShown,
     onResultClose,
     speaker,
   }: {
     isCurrent: () => boolean
     onFallback?: () => void
-    /** `withoutResult` when the buyer closed the pack, or no result came. */
-    onOpeningDone: (withoutResult: boolean, reason?: PackExit, waiting?: PackWait) => void
+    /** Ends the presentation if the buyer never saw the result. */
+    onExit: (waiting?: PackWait) => void
     onResultShown?: () => void
     onResultClose: () => void
     speaker: PackSpeaker
@@ -47,30 +43,43 @@ export function presentPackReveal(
 ): PackReveal {
   const scope = new AbortController()
   const { signal } = scope
-  let playing = true
+  let ended = false
+  let shown = false
   let sheet: Sheet | undefined
-  let result: PackResult | undefined
-  let reason: PackExit | undefined
   let waiting: PackWait | undefined
   let unread = false
   let updateUnread: ((value: boolean) => void) | undefined
 
-  function done(withoutResult = false) {
-    if (!playing) return
-    playing = false
-    onOpeningDone(withoutResult, reason, waiting)
+  function end() {
+    if (ended) return
+    ended = true
+    if (!shown) onExit(waiting)
   }
   function finish(dispose: boolean) {
     scope.abort()
     if (!openingStarted) speaker.rest()
     if (dispose) sheet?.dispose()
     else sheet?.close()
-    done()
+    end()
   }
   const dispose = () => finish(true)
   let openingStarted = false
   window.addEventListener("pagehide", dispose, { signal })
   window.addEventListener("popstate", dispose, { signal })
+
+  function waitUntilVisible() {
+    if (!document.hidden || signal.aborted) return
+    return new Promise<void>((resolve) => {
+      function change() {
+        if (document.hidden && !signal.aborted) return
+        document.removeEventListener("visibilitychange", change)
+        signal.removeEventListener("abort", change)
+        resolve()
+      }
+      document.addEventListener("visibilitychange", change)
+      signal.addEventListener("abort", change, { once: true })
+    })
+  }
 
   function show(card: PackCard) {
     if (signal.aborted || !isCurrent()) return
@@ -79,7 +88,9 @@ export function presentPackReveal(
       card.title.dataset.packResultHeading = ""
     }
     function onClose() {
-      if (!signal.aborted && isCurrent()) onResultClose()
+      if (signal.aborted) return
+      if (isCurrent()) onResultClose()
+      finish(true)
     }
     sheet =
       "name" in card
@@ -89,10 +100,7 @@ export function presentPackReveal(
   }
 
   const confirmed = draw.result.then(
-    (value) => {
-      if (!signal.aborted && isCurrent() && value) result = value
-      return result ?? null
-    },
+    (value) => (!signal.aborted && isCurrent() ? value : null),
     () => null,
   )
   void import("./pack-opening/opening")
@@ -106,8 +114,7 @@ export function presentPackReveal(
           fromLight: draw.fromLight,
           waiting: draw.waiting,
           onExit(exit, wait) {
-            reason = exit
-            waiting = wait
+            if (exit === "closed") waiting = wait
           },
         })
         updateUnread = opening.unread
@@ -118,6 +125,7 @@ export function presentPackReveal(
         if (signal.aborted || !isCurrent()) return
         onFallback?.()
         const value = await confirmed
+        if (value) await waitUntilVisible()
         if (value && !signal.aborted && isCurrent()) {
           const card = value.renderCard()
           show(card)
@@ -125,10 +133,15 @@ export function presentPackReveal(
         }
       },
     )
-    .finally(() => {
+    .catch(reportError)
+    .finally(async () => {
       if (!openingStarted) speaker.rest()
-      if (!signal.aborted && isCurrent() && sheet?.isOpen) onResultShown?.()
-      done(!signal.aborted && !sheet)
+      if (sheet?.isOpen) await waitUntilVisible()
+      if (!signal.aborted && !document.hidden && isCurrent() && sheet?.isOpen) {
+        shown = true
+        onResultShown?.()
+      }
+      end()
     })
 
   return {

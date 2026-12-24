@@ -939,6 +939,7 @@ dialog.pack-opening .pill:focus-visible {
   outline-offset: 3px;
 }
 dialog.pack-opening .hint[hidden],
+dialog.pack-opening .guide[hidden],
 dialog.pack-opening .pack-skip[hidden] {
   display: none;
 }

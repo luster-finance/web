@@ -59,7 +59,7 @@ export function tellPurchase(
     const checkingRefusals = state.held && state.after?.kind === "refused"
     if (told?.closed && (checkingRefusals || !isEnding(told.notice))) clearPurchaseToast()
     if (told) removeRetry(told)
-    return
+    if (notice?.about !== "refused" || checkingRefusals) return
   }
   if (!notice) {
     if (told && !isEnding(told.notice)) clearPurchaseToast()
@@ -67,7 +67,7 @@ export function tellPurchase(
   }
   if (told && notice.about === told.notice.about) return setDetail(told, notice.detail)
   // Background reads alone do not tell the buyer why a press cannot start a purchase.
-  if (notice.about === "unreadable" && !asked) return
+  if ((notice.about === "unreadable" || notice.about === "busy") && !asked) return
   clearPurchaseToast()
   show(notice, check)
 }

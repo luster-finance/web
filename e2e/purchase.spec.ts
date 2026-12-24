@@ -142,6 +142,71 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
 
+for (const oldAnswer of ["times out", "arrives late"] as const) {
+  test(`the purchase keeps the new pool count when the old read ${oldAnswer}`, async ({ page }) => {
+    const { chain, signed } = await serve(page)
+    const started = Promise.withResolvers<void>()
+    const finishOld = Promise.withResolvers<void>()
+    const pool = (availableSerials: number[], running: boolean) => ({
+      index: {
+        indexedAt: Date.now(),
+        running,
+        pool: { seeded: 100, pending: 0, availableSerials },
+      },
+      items: [],
+      pages: 1,
+      total: 0,
+    })
+    let reads = 0
+    await page.clock.install()
+    await page.route("**/api/v3/events?*", (route) =>
+      route.fulfill({ json: { items: [], pages: 1 } }),
+    )
+    await page.route("**/api/v3/inventory?*", async (route) => {
+      if (new URL(route.request().url()).searchParams.get("limit") !== "1") return route.fallback()
+      if (++reads > 1) return route.fulfill({ json: pool([7, 29], false) })
+      started.resolve()
+      await finishOld.promise
+      if (oldAnswer === "arrives late") await route.fulfill({ json: pool([7, 29, 41], true) })
+      else await route.abort().catch(() => {})
+    })
+    await page.route("**/api/v3/refresh?force=1", (route) => route.fulfill({ json: {} }))
+
+    try {
+      await connect(page)
+      await started.promise
+      await expect(page.locator("#m-left")).toHaveText("—")
+      await button(page).click()
+      await expect(button(page)).toHaveText("Drawing your coin…")
+      const refresh = page.waitForRequest((request) => request.url().includes("/api/v3/refresh?"))
+      await chain.settle()
+      await page.clock.fastForward(3_000)
+      expect((await refresh).method()).toBe("POST")
+      const left = page.locator("#m-left")
+      await expect(left).toHaveText("2/100", { timeout: 5_000 })
+      expect(reads).toBe(2)
+      expect(signed).toHaveLength(1)
+
+      if (oldAnswer === "arrives late") {
+        const oldResponse = page.waitForResponse(async (response) => {
+          if (!response.url().includes("/api/v3/inventory?page=1&limit=1&")) return false
+          return (await response.json()).index.running === true
+        })
+        finishOld.resolve()
+        await oldResponse
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        await expect(left).toHaveText("2/100", { timeout: 500 })
+      }
+      await page.clock.fastForward(10_001)
+      await expect(left).toHaveText("2/100", { timeout: 500 })
+      await expect(page.locator("#m-fresh")).toBeEmpty()
+      expect(reads).toBe(2)
+    } finally {
+      finishOld.resolve()
+    }
+  })
+}
+
 test("a purchase that is not completed returns what it paid", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)

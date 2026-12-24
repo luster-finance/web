@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
 
 import { fixtureWallet, pool } from "../scripts/design-review/data"
 import { message } from "../src/i18n/messages"
@@ -140,6 +140,18 @@ const readFailures = [
   ["ko", "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요."],
 ] as const
 
+async function expectWholeLastWord(alert: Locator) {
+  const lines = await alert.locator("p").evaluate(async (paragraph) => {
+    await document.fonts.ready
+    const text = paragraph.firstChild!
+    const range = document.createRange()
+    range.setStart(text, paragraph.textContent!.lastIndexOf(" ") + 1)
+    range.setEnd(text, paragraph.textContent!.length)
+    return range.getClientRects().length
+  })
+  expect(lines).toBe(1)
+}
+
 for (const [locale, errorMessage] of readFailures) {
   test(`coin Proof shows the localized read failure and recovers (${locale})`, async ({ page }) => {
     const pending = await stallFirst(page, "**/api/v3/assets/12", {
@@ -160,6 +172,7 @@ for (const [locale, errorMessage] of readFailures) {
       await expect(coin.getByRole("alert").locator("p")).toHaveText(errorMessage, {
         timeout: 3_000,
       })
+      if (locale === "ko") await expectWholeLastWord(coin.getByRole("alert"))
       await coin.getByRole("button", { name: message("Try again", locale) }).click()
       await expect(coin.locator(".chip-status")).toHaveText(message("In the pool", locale))
       expect(pending.requests()).toBe(2)
@@ -192,6 +205,7 @@ for (const [locale, errorMessage] of readFailures) {
       await expect(coins.getByRole("alert").locator("p")).toHaveText(errorMessage, {
         timeout: 3_000,
       })
+      if (locale === "ko") await expectWholeLastWord(coins.getByRole("alert"))
       await coins.getByRole("button", { name: message("Try again", locale) }).click()
       await expect(coins.locator(".prize-name")).toHaveText("Rialva Mandorla Ducat")
       expect(pending.requests()).toBe(2)

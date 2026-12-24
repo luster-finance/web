@@ -24,7 +24,10 @@ const related = new Map<string, string[]>([
   ["src/app/trade-demo/page.tsx", demo],
   ["src/app/trade-demo/trade-demo.tsx", demo],
   ["src/app/trade-demo/amount.ts", ["trade-demo.spec.ts"]],
-  ["src/app/(site)/market/page.tsx", ["navigation.spec.ts", "sort-filter.spec.ts"]],
+  [
+    "src/app/(site)/market/page.tsx",
+    ["navigation.spec.ts", "routes.spec.ts", "sort-filter.spec.ts"],
+  ],
   ["src/app/(site)/[...path]/page.tsx", ["routes.spec.ts"]],
   ["src/edition/coin-photo-entry.ts", ["routes.spec.ts"]],
 ])

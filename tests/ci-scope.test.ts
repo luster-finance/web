@@ -37,6 +37,11 @@ test("unit changes add unit tests, and display components add only their related
 })
 
 test("screen changes select the union of related specs, or the full suite if one disappears", () => {
+  const market = modified("src/app/(site)/market/page.tsx")
+  expect(classify(market)).toMatchObject({
+    tier: 2,
+    specs: ["navigation.spec.ts", "routes.spec.ts", "sort-filter.spec.ts"],
+  })
   const files =
     css +
     demo +

@@ -13,12 +13,3 @@ jobs:
     uses: ./.github/workflows/check.yml
     with:
       force_full: true
-
-  # Publish the required check for this head only when a full run was requested.
-  result:
-    name: ${{ github.event.label.name == 'full-e2e' && 'check' || 'ignored label' }}
-    if: always() && github.event.label.name == 'full-e2e'
-    needs: full-e2e
-    runs-on: ubuntu-latest
-    steps:
-      - run: test "${{ needs.full-e2e.result }}" = success

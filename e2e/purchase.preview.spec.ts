@@ -634,6 +634,8 @@ for (const { name, actual, expected, wait } of [
   { name: "fast settlement", actual: "won", expected: "won", wait: "1" },
   { name: "slow settlement", actual: "won", expected: "won", wait: "7" },
   { name: "a refund", actual: "refunded", expected: "refunded", wait: "1" },
+  { name: "an underpaid refund", actual: "refunded", expected: "refunded", wait: "1" },
+  { name: "an unreadable refund", actual: "refunded", expected: "refunded", wait: "1" },
   { name: "an unexpected refund", actual: "refunded", expected: "won", wait: "1" },
   { name: "an unexpected win", actual: "won", expected: "refunded", wait: "1" },
 ] as const) {
@@ -663,7 +665,8 @@ for (const { name, actual, expected, wait } of [
     const out = info.outputDir
     const before = 1_000_000_000
     const signatures = { asked: 0, given: 0 }
-    const run = recordPurchase({
+    let refundReads = 0
+    const options = {
       page,
       out,
       buyer: fixtureWallet,
@@ -674,22 +677,68 @@ for (const { name, actual, expected, wait } of [
         Object.assign(signatures, { asked: 1, given: 1 })
       },
       balance: async () => before - (signatures.given ? cost + 10_000 : 0),
-      async settlementSlot(signature) {
+      async settlementSlot(signature: string) {
         expect(signature).toBe(receipt.signature)
         return receipt.slot + 8
+      },
+      async refundTransaction(signature: string) {
+        expect(signature).toBe("4".repeat(88))
+        refundReads++
+        if (name === "an unreadable refund" || (name === "a refund" && refundReads === 1))
+          throw new Error("HTTP 429")
+        const fee = 5_000
+        if (name === "an underpaid refund")
+          return {
+            transaction: {
+              message: { accountKeys: [{ pubkey: signed.ticket }, { pubkey: fixtureWallet }] },
+            },
+            meta: {
+              err: null,
+              preBalances: [before, before],
+              postBalances: [before - fee, before + cost - 1],
+              fee,
+            },
+          }
+        return {
+          transaction: { message: { accountKeys: [{ pubkey: fixtureWallet }] } },
+          meta: {
+            err: null,
+            preBalances: [before],
+            postBalances: [before + cost + 1_000 - fee],
+            fee,
+          },
+        }
       },
       signatures,
       purchase: () => (signatures.given ? signed : undefined),
       verifySubmission: () => expect(action).toHaveAttribute("data-signatures", "1"),
-    })
-    if (expected !== actual) {
-      await expect(run).rejects.toThrow(`Expected ${expected}, saw ${actual}`)
-      expect(JSON.parse(readFileSync(`${out}/purchase-failure.json`, "utf8"))).toMatchObject({
+    }
+    const failure =
+      name === "an underpaid refund"
+        ? "The refund credited less than the purchase price"
+        : name === "an unreadable refund"
+          ? "Could not verify the refund amount"
+          : expected !== actual
+            ? `Expected ${expected}, saw ${actual}`
+            : null
+    const run = recordPurchase(options)
+    if (failure) {
+      await expect(run).rejects.toThrow(failure)
+      const report = JSON.parse(readFileSync(`${out}/purchase-failure.json`, "utf8"))
+      expect(report).toMatchObject({
         outcome: actual,
         purchaseSignature: signed.signature,
         ticket: signed.ticket,
         stages: expect.arrayContaining([expect.objectContaining({ label: "Checking purchase…" })]),
       })
+      if (name === "an unreadable refund") {
+        expect(refundReads).toBe(3)
+        expect(report.refund).toEqual({ status: "unverified", paid: cost })
+      }
+      if (name === "an underpaid refund") {
+        expect(refundReads).toBe(1)
+        expect(report.refund).toMatchObject({ status: "measured", returned: cost - 1, feePaid: 0 })
+      }
       expect(() => readFileSync(`${out}/purchase.json`, "utf8")).toThrow()
       return
     }
@@ -702,8 +751,16 @@ for (const { name, actual, expected, wait } of [
       purchaseSignature: signed.signature,
     })
     if (actual === "refunded") {
+      expect(refundReads).toBe(2)
       expect(report).toMatchObject({
-        refund: { paid: cost, returned: cost, seconds: expect.any(Number) },
+        refund: {
+          paid: cost,
+          returned: cost + 1_000,
+          walletDelta: cost - 4_000,
+          feePaid: 5_000,
+          beyondPrice: 1_000,
+          seconds: expect.any(Number),
+        },
         times: { delivered: null, refunded: expect.any(String) },
         balance: null,
         slots: null,

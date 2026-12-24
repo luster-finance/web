@@ -10,6 +10,7 @@ import {
   purchaseTestTimeout,
   recordPurchase,
   type PurchaseId,
+  type RefundTransaction,
 } from "./purchase-evidence"
 import { signerCommand, signWithCommand } from "./signer-command"
 import { injectWallet } from "./wallet"
@@ -116,6 +117,25 @@ test(`a declined signature sends nothing, and one approval ends as ${expected}`,
     approve: () => button.click(),
     balance,
     settlementSlot,
+    async refundTransaction(signature) {
+      const response = await fetch(clusters.devnet.rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "getTransaction",
+          params: [
+            signature,
+            { commitment: "finalized", encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+          ],
+        }),
+        signal: AbortSignal.timeout(4_000),
+      })
+      if (!response.ok) return null
+      const { result } = (await response.json()) as { result?: RefundTransaction | null }
+      return result ?? null
+    },
     signatures,
     purchase: () => purchase,
     verifySubmission() {

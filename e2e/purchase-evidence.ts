@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs"
+import { setTimeout as wait } from "node:timers/promises"
 
 import { expect, type Page } from "@playwright/test"
 
@@ -17,6 +18,29 @@ const REFUND_TIMEOUT_MS = 250_000
 type Outcome = "won" | "refunded"
 export type PurchaseId = { signature: string; ticket: string }
 type Stage = { label: string; at: string }
+export type RefundTransaction = {
+  transaction: { message: { accountKeys: { pubkey: string }[] } }
+  meta: { err: unknown; preBalances: number[]; postBalances: number[]; fee: number } | null
+}
+type ReadRefundTransaction = (signature: string) => Promise<RefundTransaction | null>
+
+async function refundCredit(read: ReadRefundTransaction, signature: string, buyer: string) {
+  for (const delay of [0, 2_000, 4_000]) {
+    if (delay) await wait(delay)
+    const tx = await read(signature).catch(() => null)
+    if (tx?.meta?.err !== null) continue
+    const index = tx.transaction.message.accountKeys.findIndex(({ pubkey }) => pubkey === buyer)
+    const before = tx.meta.preBalances[index]
+    const after = tx.meta.postBalances[index]
+    // The first account in the transaction message pays its fee.
+    const feePaid = index === 0 ? tx.meta.fee : 0
+    if (![before, after, feePaid].every(Number.isSafeInteger)) continue
+    const walletDelta = after - before
+    const returned = walletDelta + feePaid
+    return { paid: price, returned, walletDelta, feePaid, beyondPrice: returned - price }
+  }
+  throw new Error("Could not verify the refund amount in the finalized transaction")
+}
 
 export function purchaseExpectation(value: string | undefined): Outcome {
   if (value === undefined || value === "won") return "won"
@@ -35,6 +59,7 @@ export async function recordPurchase({
   approve,
   balance,
   settlementSlot,
+  refundTransaction,
   signatures,
   purchase,
   verifySubmission,
@@ -46,6 +71,7 @@ export async function recordPurchase({
   approve: () => Promise<void>
   balance: () => Promise<number>
   settlementSlot: (signature: string) => Promise<number>
+  refundTransaction: ReadRefundTransaction
   signatures: { asked: number; given: number }
   purchase: () => PurchaseId | undefined
   verifySubmission: () => Promise<void> | void
@@ -95,6 +121,7 @@ export async function recordPurchase({
   const refusal = toast.getByText(/You weren’t charged for the (?:earlier )?draw/)
   const pressed = Date.now()
   let outcome: Outcome | null = null
+  let refundAmounts: Awaited<ReturnType<typeof refundCredit>> | null | undefined
   try {
     await approve()
     const limit = expected === "won" ? WIN_TIMEOUT_MS : REFUND_TIMEOUT_MS
@@ -142,10 +169,16 @@ export async function recordPurchase({
         "href",
         new RegExp(`/tx/${saved.refund.signature}(?:\\?|$)`),
       )
+      refundAmounts = null
+      refundAmounts = await refundCredit(refundTransaction, saved.refund.signature, buyer)
+      expect(
+        refundAmounts.returned,
+        "The refund credited less than the purchase price",
+      ).toBeGreaterThanOrEqual(price)
       const report = {
         ...common,
         times: { ...common.times, delivered: null },
-        refund: { paid: price, returned: saved.refund.paid, seconds: (ended - pressed) / 1_000 },
+        refund: { ...refundAmounts, seconds: (ended - pressed) / 1_000 },
         balance: null,
         slots: null,
         serial: null,
@@ -206,6 +239,11 @@ export async function recordPurchase({
         ticket: id?.ticket ?? null,
         pressed: new Date(pressed).toISOString(),
         stages,
+        ...(refundAmounts !== undefined && {
+          refund: refundAmounts
+            ? { status: "measured", ...refundAmounts }
+            : { status: "unverified", paid: price },
+        }),
       })
     throw error
   } finally {

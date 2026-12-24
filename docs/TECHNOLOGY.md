@@ -8,9 +8,11 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
-Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に渡し、SP のコイン詳細の往復だけを `runRouteTransition` の View Transition で包む。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。リンクで開いた画面は、最初のコマからスクロール位置 0 で始める。Vinext は新しい画面の先頭がヘッダーの裏にあっても見えていると判定して位置を残すため、アダプターがその判定を外す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に通知し、確定そのものは Vinext の順序のまま行う。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。リンクで開いた画面は、最初のコマからスクロール位置 0 で始める。Vinext は新しい画面の先頭がヘッダーの裏にあっても見えていると判定して位置を残すため、アダプターがその判定を外す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
 
-Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。コイン詳細と一覧（Gacha・Market）の間の遷移では本文をフェードさせ、ヘッダーとモバイルの下部タブを固定する。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。ヘッダーとモバイルの下部タブは固定し、本文の動きは [DESIGN.md](DESIGN.md) に従う。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+
+再読み込みでは、Privyが認証した利用者の登録済みSolanaアドレスで残高とコインを読む。外部ウォレットへの接続許可は購入時、または複数の登録から口座を決められない時の再接続操作で求める。見積もり、署名、送信の前に、接続中のアドレスが表示に使うアドレスと一致することを確認する。Playwrightの`wallet-reload`ビルドはPrivyの認証応答とウォレットだけを模擬する。実アカウントの作成や購入の署名、送信は行わない。
 
 ### メニューの切り替え
 
@@ -79,7 +81,7 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 [check.yml](../.github/workflows/check.yml) は `static`（整形、lint、型）、`unit`、`build`、`e2e` を並列に動かし、最後の `check` が全 job の成功を確かめる。1つでも失敗・取り消し・スキップになると `check` は失敗する。マージの条件に使うのは `check` だけ。
 
-`e2e` の各行は、自分の runner で Worker をビルドして起動し、`tests` のコマンドを上から順に実行する。`server` は、公開ビルドの `public`（5179）、確認用ビルドの `design-review`（5180）、PR プレビューの `pr-preview`（5181）から選ぶ。E2E のファイルを増やすときは、同じ `server` で所要時間の短い行に追記する。別のビルドが要るときは、起動 step の `case` に1つ、行を1つ足す。`check` の `needs` は変えなくてよい。
+`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
 ### 開封のレビュー用 Worker
 

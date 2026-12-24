@@ -7,12 +7,13 @@
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)     | ガチャと Profile の本文。後から届く値の枠（`.sk`）と未ログインの案内を最終寸法で出す                 |
 | [src/market-catalog.tsx](../src/market-catalog.tsx)                                                | Market（`/market`）の本文                                                                            |
 | [src/page-frame.tsx](../src/page-frame.tsx)・[src/menu-press.ts](../src/menu-press.ts)             | メニューで押した画面の選択表示と、本文が確定するまでの最初の画面                                     |
-| [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェードと SP のコイン詳細の往復）と、Vinext の確定更新との接続      |
+| [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェード）と、Vinext の確定更新との接続                              |
 | [src/app/(site)](../src/app/%28site%29)・[src/coin-grid.tsx](../src/coin-grid.tsx)                 | Gacha、Market、コイン単品、Profile と共有レイアウト。100枚のコインは個別の URL を持つ                |
 | [public/gacha](../public/gacha)                                                                    | Luster Coin Pack のパック画像と待機ループ                                                            |
 | [src/app/trade-demo](../src/app/trade-demo)                                                        | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                          |
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                   |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                  |
+| [src/wallet-access.ts](../src/wallet-access.ts)                                                    | 認証済みセッションに表示するアドレスの選択と、署名可能なウォレットの区別                             |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                     |
 | [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                                   |
 | [src/contracts](../src/contracts)                                                                  | 接続先とプログラム ID、抽選 SDK の写し                                                               |

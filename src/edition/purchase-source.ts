@@ -8,7 +8,7 @@ import type { NetworkCost } from "../gacha/network-cost"
 import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
-import { isWalletCancellation, signTransaction } from "../privy"
+import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
 import { refresh } from "../v3/api"
 import { readBalance } from "./deposit"
 import { balanceForDraw, networkCost } from "./draw-balance"
@@ -110,6 +110,7 @@ export async function purchaseSource({
         price,
         record,
         active,
+        canSign: () => canSignTransaction(wallet),
         quote: (request) => requestDrawQuote({ ...request, signal }),
         signTransaction,
         isCancellation: isWalletCancellation,

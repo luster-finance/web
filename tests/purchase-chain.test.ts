@@ -65,6 +65,7 @@ async function visit(
     price: PRICE,
     record,
     active: () => active,
+    canSign: async () => true,
     quote: (request) => chain.quote(request),
     signTransaction(bytes) {
       wallet.asked++
@@ -126,6 +127,19 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
+    let connected = true
+    const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
+    tab.wallet.answer = async (bytes) => {
+      connected = false
+      return tab.chain.sign(bytes)
+    }
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.chain.calls.sent).toBe(0)
+  })
+
   test("asks the wallet once, for the price on the page, and delivers the verified coin", async () => {
     const tab = await visit()
     let signed: Transaction | undefined

@@ -1232,9 +1232,16 @@ test.describe("submitted pack opening", () => {
   }) => {
     const id = await visit(page, "pack-grail")
     const { width, height } = page.viewportSize()!
+    // The new height shows before the page hears of it, so wait until the opening has laid itself out again.
     const resize = async (by: number) => {
+      await page.evaluate((next) => {
+        document.body.dataset.heard = ""
+        window.addEventListener("resize", () => {
+          if (innerHeight === next) document.body.dataset.heard = String(next)
+        })
+      }, height - by)
       await page.setViewportSize({ width, height: height - by })
-      await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height - by)
+      await expect(page.locator("body")).toHaveAttribute("data-heard", String(height - by))
     }
     const light = opening(page).locator(".amb")
     const strength = () => light.evaluate((node) => Number(getComputedStyle(node).opacity))

@@ -27,6 +27,28 @@ const returnedFeeLabel = {
   "zh-CN": "+ 网络费用（账户租金稍后退还）",
   ko: "+ 네트워크 비용(계정 보관료는 나중에 반환)",
 }
+const proofCopy = {
+  en: {
+    unavailable: "Proof not verified. History unavailable",
+    mismatch: "Draw proof doesn’t match the purchase",
+    alert: "Draw proof doesn’t match the purchase. This result can’t be confirmed.",
+  },
+  ja: {
+    unavailable: "取引履歴を読めず、証明を検証できません",
+    mismatch: "抽選の証明が購入記録と一致しません",
+    alert: "抽選の証明が購入記録と一致しません。この結果は確認できません。",
+  },
+  "zh-CN": {
+    unavailable: "无法读取交易历史，无法验证证明",
+    mismatch: "抽取证明与购买记录不符",
+    alert: "抽取证明与购买记录不符，无法确认此结果。",
+  },
+  ko: {
+    unavailable: "거래 기록을 읽을 수 없어 증명을 검증할 수 없습니다",
+    mismatch: "뽑기 증명이 구매 기록과 일치하지 않습니다",
+    alert: "뽑기 증명이 구매 기록과 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
+  },
+}
 const viewports = [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
@@ -926,21 +948,61 @@ const resultSheet = (page: Page) =>
 
 test.describe("the block check in the proof", () => {
   test("the preview opens each draw proof state from its URL", async ({ page }) => {
-    for (const [state, tone] of [
-      ["checking", "pending"],
-      ["unavailable", "pending"],
-      ["mismatch", "bad"],
-    ]) {
+    for (const state of ["checking", "unavailable", "mismatch"] as const) {
       await open(page, { "draw-proof": state })
       const sheet = resultSheet(page)
       const proof = sheet.locator("details.proof")
       await expect(proof).toHaveJSProperty("open", true)
-      await expect(proof.locator(".draw-checks li").first()).toHaveClass(tone)
+      await expect(proof.locator(".draw-checks li:first-child span:last-child")).toHaveText(
+        state === "checking" ? "Checking draw proof…" : proofCopy.en[state],
+      )
       await expect(proof.locator(".draw-checks li").nth(1)).toContainText("Block value matches")
       await expect(proof.getByText("Draw calculation verified")).toHaveCount(0)
       await expect(sheet.getByRole("alert")).toHaveCount(state === "mismatch" ? 1 : 0)
     }
   })
+
+  for (const lang of languages)
+    test(`the unavailable draw proof stays on one line without moving the details (${lang})`, async ({
+      browser,
+    }) => {
+      await onEveryScreen(browser, async (page, { width }) => {
+        await open(page, { "draw-proof": "checking", lang })
+        const proof = resultSheet(page).locator("details.proof")
+        await expect(proof).toHaveJSProperty("open", true)
+        const status = proof.locator(".draw-checks li:first-child span:last-child")
+        await expect(status).toHaveText(message("Checking draw proof…", lang))
+        const layout = () =>
+          proof.evaluate((element) => {
+            const bounds = element.getBoundingClientRect()
+            const row = element.querySelector(".draw-checks li:first-child span:last-child")!
+            const range = document.createRange()
+            range.selectNodeContents(row)
+            const boxes = [...range.getClientRects()]
+            const top = (part: string) =>
+              element.querySelector(part)!.getBoundingClientRect().top - bounds.top
+            return {
+              lines: new Set(boxes.map((box) => box.top)).size,
+              overflow: Math.max(0, ...boxes.map((box) => box.right - bounds.right)),
+              facts: top(".facts"),
+              limits: top(".proof-limits"),
+            }
+          })
+        const checking = await layout()
+        expect(checking.lines, `${lang} ${width}px checking`).toBe(1)
+        expect(checking.overflow, `${lang} ${width}px checking`).toBe(0)
+        await send(page, { drawProof: "unavailable" })
+        await expect(status).toHaveText(proofCopy[lang].unavailable)
+        expect(await layout(), `${lang} ${width}px unavailable`).toEqual(checking)
+
+        await open(page, { "draw-proof": "mismatch", lang })
+        const result = resultSheet(page)
+        await expect(result.locator(".draw-checks li:first-child span:last-child")).toHaveText(
+          proofCopy[lang].mismatch,
+        )
+        await expect(result.getByRole("alert")).toHaveText(proofCopy[lang].alert)
+      })
+    })
 
   test("says which of the three answers it is in words alone", async ({ page }) => {
     const words = new Set<string>()

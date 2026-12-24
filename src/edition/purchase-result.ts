@@ -67,9 +67,9 @@ export function purchaseResultCard(
       case "checking":
         return line("pending", "Checking draw proof…")
       case "unavailable":
-        return line("pending", "Draw proof unavailable. Transaction history could not be checked.")
+        return line("pending", "Proof not verified. History unavailable")
       case "mismatch":
-        return line("bad", "Draw proof doesn’t match the purchase.")
+        return line("bad", "Draw proof doesn’t match the purchase")
       case "verified":
         return line("ok", "Draw calculation verified with Luster’s proof")
     }
@@ -140,7 +140,7 @@ export function purchaseResultCard(
           "p",
           { role: "alert" },
           proofStatus === "mismatch"
-            ? "Draw proof doesn’t match the purchase."
+            ? "Draw proof doesn’t match the purchase. This result can’t be confirmed."
             : "Block value doesn’t match. This result can’t be confirmed.",
         ),
         h(

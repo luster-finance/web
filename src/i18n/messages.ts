@@ -321,15 +321,20 @@ const messages = {
     "네트워크 시간이 늦어 뽑기를 일시 중지했습니다.",
   ],
   "Checking draw proof…": ["抽選の証明を確認中…", "正在核对抽取证明…", "뽑기 증명 확인 중…"],
-  "Draw proof unavailable. Transaction history could not be checked.": [
-    "取引履歴を確認できないため、抽選の証明を検証できません。",
-    "无法核对交易历史，因此无法验证抽取证明。",
-    "거래 기록을 확인할 수 없어 뽑기 증명을 검증할 수 없습니다.",
+  "Proof not verified. History unavailable": [
+    "取引履歴を読めず、証明を検証できません",
+    "无法读取交易历史，无法验证证明",
+    "거래 기록을 읽을 수 없어 증명을 검증할 수 없습니다",
   ],
-  "Draw proof doesn’t match the purchase.": [
-    "抽選の証明が購入記録と一致しません。",
-    "抽取证明与购买记录不符。",
-    "뽑기 증명이 구매 기록과 일치하지 않습니다.",
+  "Draw proof doesn’t match the purchase": [
+    "抽選の証明が購入記録と一致しません",
+    "抽取证明与购买记录不符",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다",
+  ],
+  "Draw proof doesn’t match the purchase. This result can’t be confirmed.": [
+    "抽選の証明が購入記録と一致しません。この結果は確認できません。",
+    "抽取证明与购买记录不符，无法确认此结果。",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
   ],
   "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.":
     [

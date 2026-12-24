@@ -238,8 +238,8 @@ for (const state of ["verified", "mismatch", "unavailable"] as const) {
     await result.getByText("Proof", { exact: true }).click()
     const line = {
       verified: "Draw calculation verified with Luster’s proof",
-      mismatch: "Draw proof doesn’t match the purchase.",
-      unavailable: "Draw proof unavailable. Transaction history could not be checked.",
+      mismatch: "Draw proof doesn’t match the purchase",
+      unavailable: "Proof not verified. History unavailable",
     }[state]
     await expect(result.locator(".draw-checks")).toContainText(line)
     expect(control.forbiddenReads).toBe(0)

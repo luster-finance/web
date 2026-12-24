@@ -38,6 +38,8 @@ function restoreResultsPosition(list: HTMLElement) {
 }
 
 export function bindCoinGrid(market = false, signal?: AbortSignal) {
+  const catalog = document.querySelector<HTMLElement>(market ? ".market-catalog" : ".pool")
+  if (catalog && signal) prefetchVisibleCoins(catalog, signal)
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
   const row = document.querySelector<HTMLElement>(".coin-filters")
@@ -237,8 +239,6 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
 }
 
 export default function marketGrid(signal: AbortSignal) {
-  const catalog = document.querySelector<HTMLElement>(".market-catalog")!
-  prefetchVisibleCoins(catalog, signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!

@@ -136,3 +136,54 @@ test("POST refresh can finish after the GET deadline and only invalidates when i
     fetching.mockRestore()
   }
 })
+
+test("inventory recovery and purchase delivery finish on their own schedules", async () => {
+  const pendingRead = Promise.withResolvers<Response>()
+  const followUp = Promise.withResolvers<Response>()
+  const retryAfterMs = 12_000
+  const fetching = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ result: { skipped: "fresh", retryAfterMs } }))
+    .mockReturnValueOnce(pendingRead.promise)
+    .mockResolvedValueOnce(Response.json(inventory(12)))
+    .mockReturnValueOnce(followUp.promise)
+    .mockResolvedValueOnce(Response.json(inventory(29)))
+  const readFailed = mock()
+  const serials: number[] = []
+  const lifetime = new AbortController()
+  const methods = () => fetching.mock.calls.map(([, init]) => init?.method ?? "GET")
+  const delivery = api.refreshAfterDraw(lifetime.signal, () => {
+    void api.inventory(pool).then((data) => serials.push(data.items[0].serial), readFailed)
+  })
+  void delivery.catch(() => {})
+  try {
+    await settle()
+    expect(methods()).toEqual(["POST", "GET"])
+    jest.advanceTimersByTime(api.INDEX_READ_MS)
+    await settle()
+    expect(readFailed).toHaveBeenCalledWith(expect.objectContaining({ status: 0 }))
+    expect(fetching.mock.calls[1][1]?.signal?.aborted).toBe(true)
+    expect((await api.inventory(pool)).items[0].serial).toBe(12)
+
+    jest.advanceTimersByTime(retryAfterMs - api.INDEX_READ_MS - 1)
+    await settle()
+    expect(methods()).toEqual(["POST", "GET", "GET"])
+    jest.advanceTimersByTime(1)
+    await settle()
+    expect(methods()).toEqual(["POST", "GET", "GET", "POST"])
+
+    jest.advanceTimersByTime(api.INDEX_READ_MS + 1)
+    await settle()
+    expect(fetching.mock.calls[3][1]?.signal?.aborted).toBe(false)
+    expect(api.latestPool()?.items[0]?.serial).toBe(12)
+    followUp.resolve(Response.json({ result: { indexedSlot: 1010 } }))
+    await delivery
+    await settle()
+    expect(serials).toEqual([29])
+    expect(methods()).toEqual(["POST", "GET", "GET", "POST", "GET"])
+  } finally {
+    lifetime.abort()
+    pendingRead.resolve(Response.json(inventory(99)))
+    followUp.resolve(Response.json({ result: {} }))
+    fetching.mockRestore()
+  }
+})

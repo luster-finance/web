@@ -1,5 +1,4 @@
 import {
-  type PrivyClientConfig,
   PrivyProvider,
   useConnectWallet,
   useLogin,
@@ -157,11 +156,10 @@ function mount(rpcUrl: string) {
     e(PrivyProvider, {
       appId: PRIVY_APP_ID,
       config: {
-        // Only what the Privy app enables (email and Solana wallets). VITE_PRIVY_LOGIN_METHODS overrides it.
-        loginMethods: (import.meta.env.VITE_PRIVY_LOGIN_METHODS || "email,wallet")
-          .split(",")
-          .map((m: string) => m.trim())
-          .filter(Boolean) as PrivyClientConfig["loginMethods"],
+        loginMethodsAndOrder: {
+          primary: ["email", "phantom", "solflare"],
+          overflow: ["detected_solana_wallets", "wallet_connect"],
+        },
         appearance: {
           walletChainType: "solana-only",
           theme: "light",
@@ -274,7 +272,21 @@ export async function connect(account: LinkedWallet | undefined, signal: AbortSi
         ),
   })
   try {
-    actions.connectWallet({ walletChainType: "solana-only" })
+    actions.connectWallet({
+      walletChainType: "solana-only",
+      // Keep Privy's default list here because loginMethodsAndOrder also replaces it globally.
+      walletList: [
+        "detected_ethereum_wallets",
+        "detected_solana_wallets",
+        "metamask",
+        "coinbase_wallet",
+        "rainbow",
+        "robinhood_wallet",
+        "base_account",
+        "wallet_connect",
+        "phantom",
+      ],
+    })
     return await untilAborted(signal, answer.promise)
   } finally {
     clearTimeout(attempt.opening)

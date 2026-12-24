@@ -736,6 +736,33 @@ describe("an answer that never comes from the wallet", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
 
+  for (const [wall, expired] of [
+    [46_000, true],
+    [91_000, true],
+    [-46_000, false],
+  ] as const)
+    test(`wallet approval after a wall clock shift of ${wall}ms ${expired ? "does not" : "can"} send`, async () => {
+      const chain = testChain()
+      const height = mock(
+        async () => (await chain.rpc.getLatestBlockhash()).lastValidBlockHeight + 1,
+      )
+      chain.connection.getBlockHeight = height
+      const tab = await visit(chain)
+      const release = Promise.withResolvers<void>()
+      const sign = tab.wallet.answer
+      tab.wallet.answer = async (bytes) => {
+        await release.promise
+        return sign(bytes)
+      }
+      await tab.press()
+      jest.setSystemTime(Date.now() + wall)
+      release.resolve()
+      await settle()
+      expect(height).toHaveBeenCalledTimes(Number(wall === 46_000))
+      expect(chain.calls.sent).toBe(Number(!expired))
+      if (expired) expect(tab.view().notice?.about).toBe("signatureTimeout")
+    })
+
   for (const [seconds, height, expected, reads] of [
     [44, "expired", "sent", 0],
     [46, "last", "sent", 1],

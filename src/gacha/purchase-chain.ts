@@ -46,6 +46,10 @@ const CHECK_HEIGHT_AFTER_MS = 45_000
 /** The longest wait for the answer to one sending. Later, only the chain says whether it arrived. */
 export const SEND_MS = 10_000
 
+const approvalClock = () => ({ monotonic: performance.now(), wall: Date.now() })
+const elapsed = (start: ReturnType<typeof approvalClock>, end = approvalClock()) =>
+  Math.max(0, end.monotonic - start.monotonic, end.wall - start.wall)
+
 type IssuedQuote = SignedQuote & { serverTime: number }
 export type PurchaseChainOptions = {
   connection: Connection
@@ -149,7 +153,7 @@ export function purchaseChain({
     const [{ paid, quotedAt }, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
       quote({ buyer: address, requestId: hex, price }).then((paid) => ({
         paid,
-        quotedAt: performance.now(),
+        quotedAt: approvalClock(),
       })),
       readPaidConfig(connection),
       connection.getLatestBlockhash("confirmed"),
@@ -170,7 +174,8 @@ export function purchaseChain({
       ticket: ticket.toBase58(),
       transaction,
       lastValidBlockHeight,
-      signBy: quotedAt + Math.min(SIGN_MS, quoteMs),
+      quotedAt,
+      quoteMs: Math.min(SIGN_MS, quoteMs),
     }
   }
 
@@ -197,12 +202,12 @@ export function purchaseChain({
         return "unprepared"
       }
       if (!active()) return "unprepared"
-      const { transaction, signBy, ...purchase } = prepared
+      const { transaction, quotedAt, quoteMs, ...purchase } = prepared
       let bytes: Uint8Array
       let approved: Transaction
-      let approvedAt: number
-      const walletAt = performance.now()
-      const signMs = signBy - walletAt
+      let approvedAt: ReturnType<typeof approvalClock>
+      const walletAt = approvalClock()
+      const signMs = quoteMs - elapsed(quotedAt, walletAt)
       if (signMs <= 0) return "unprepared"
       walletOpens()
       try {
@@ -213,8 +218,8 @@ export function purchaseChain({
             address,
           ),
         )
-        approvedAt = performance.now()
-        if (approvedAt >= signBy) return "signatureTimeout"
+        approvedAt = approvalClock()
+        if (elapsed(quotedAt, approvedAt) >= quoteMs) return "signatureTimeout"
         approved = Transaction.from(bytes)
       } catch (error) {
         if (error instanceof NoAnswer) return "signatureTimeout"
@@ -229,7 +234,7 @@ export function purchaseChain({
         return "unprepared"
       }
       if (!active()) return "unprepared"
-      if (approvedAt - walletAt >= CHECK_HEIGHT_AFTER_MS) {
+      if (elapsed(walletAt, approvedAt) >= CHECK_HEIGHT_AFTER_MS) {
         const height = await within(SEND_MS, connection.getBlockHeight("confirmed")).catch(
           () => undefined,
         )

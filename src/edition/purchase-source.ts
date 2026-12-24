@@ -47,6 +47,17 @@ const recordOf = (wallet: string) =>
 /** The buyer's finished purchases in this browser, newest first. */
 export const savedPurchases = (wallet: string) => recordOf(wallet).read()
 
+/** Opening a saved result in Pulls also catches up a purchase whose pack never reached its result. */
+export function seeSavedPurchase(wallet: string, ticket: string) {
+  const record = recordOf(wallet)
+  if (record.read().open?.ticket !== ticket) return
+  try {
+    record.close(ticket)
+  } catch (error) {
+    reportError(error)
+  }
+}
+
 /** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
 const lock = <T>(key: string, run: () => Promise<T>) =>
   navigator.locks.request(key, { ifAvailable: true }, async (held) => (held ? run() : null))

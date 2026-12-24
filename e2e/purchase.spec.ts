@@ -191,6 +191,36 @@ test("reloading before opening the pack presents the same purchased coin", async
   expect(chain.calls.sent).toBe(1)
 })
 
+test("viewing the saved result in Pulls clears a pack that could not show it", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await pack.evaluate((dialog) => dialog.remove())
+
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  await page.locator("#p-pulls .rows li").getByRole("button").click()
+  await expect(page.locator(".result-card")).toBeVisible()
+
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await expect(pack).toHaveCount(0)
+  const open = await page.evaluate(() =>
+    Object.entries(localStorage)
+      .filter(([key]) => key.startsWith("luster-draw:"))
+      .some(([, value]) => JSON.parse(value).open),
+  )
+  expect(open).toBe(false)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
 test("a purchase that is not completed returns what it paid", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)

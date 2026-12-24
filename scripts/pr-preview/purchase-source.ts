@@ -301,3 +301,6 @@ export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" |
   }
   return { results: [result], refunds }
 }
+
+/** The preview has no persisted purchases. */
+export function seeSavedPurchase() {}

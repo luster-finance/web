@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { randomUUID } from "node:crypto"
 
 export const worker = "luster-testnet"
 export const origin = "https://testnet.luster.finance"
@@ -16,6 +17,9 @@ type CommandOptions = {
   timeout?: number
   input?: string
   env?: Record<string, string | undefined>
+  signal?: AbortSignal
+  lockDescriptor?: number
+  queue?: { marker: string; timeout: number }
 }
 
 export const quietEnv = {
@@ -28,18 +32,24 @@ export const quietEnv = {
 export function command(
   label: string,
   args: string[],
-  { cwd, timeout = 30_000, input, env }: CommandOptions = {},
+  { cwd, timeout = 30_000, input, env, queue, lockDescriptor, signal: abort }: CommandOptions = {},
 ): Promise<string> {
+  if (abort?.aborted) return Promise.reject(new ReleaseError("シグナルを受けて中断しました。"))
   return new Promise((resolve, reject) => {
     const child = spawn(args[0], args.slice(1), {
       cwd,
       env: { ...process.env, ...quietEnv, ...env },
       detached: true,
-      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+      stdio: [
+        input === undefined ? "ignore" : "pipe",
+        "pipe",
+        "pipe",
+        ...(lockDescriptor === undefined ? [] : [lockDescriptor]),
+      ],
     })
     const output: Buffer[] = []
     let bytes = 0
-    let exceeded = false
+    let stopped = false
     let killTimer: ReturnType<typeof setTimeout> | undefined
     const signal = (value: NodeJS.Signals) => {
       try {
@@ -49,37 +59,65 @@ export function command(
       }
     }
     const stop = () => {
-      if (exceeded) return
-      exceeded = true
+      if (stopped) return
+      stopped = true
       signal("SIGTERM")
       killTimer = setTimeout(() => signal("SIGKILL"), 10_000)
     }
-    const timer = setTimeout(stop, timeout)
+    abort?.addEventListener("abort", stop, { once: true })
+    let started = !queue
+    let timer = setTimeout(stop, queue?.timeout ?? timeout)
     child.stdout?.on("data", (chunk: Buffer) => {
       bytes += chunk.length
-      if (bytes <= 16 * 1024 * 1024) output.push(chunk)
-      else stop()
+      if (bytes > 16 * 1024 * 1024) {
+        stop()
+        return
+      }
+      output.push(chunk)
+      if (!started && !stopped && queue && Buffer.concat(output).includes(queue.marker + "\n")) {
+        started = true
+        clearTimeout(timer)
+        timer = setTimeout(stop, timeout)
+      }
     })
     child.stderr?.resume()
     child.stdin?.on("error", () => {})
     child.stdin?.end(input)
-    child.once("error", () => {
+    const cleanup = () => {
+      abort?.removeEventListener("abort", stop)
       clearTimeout(timer)
       clearTimeout(killTimer)
+    }
+    child.once("error", () => {
+      cleanup()
       reject(new ReleaseError(`${label}を起動できません。`))
     })
     child.once("close", (code) => {
-      clearTimeout(timer)
-      clearTimeout(killTimer)
-      if (exceeded || code !== 0)
+      cleanup()
+      if (abort?.aborted) reject(new ReleaseError("シグナルを受けて中断しました。"))
+      else if (stopped || code !== 0)
         reject(
           new ReleaseError(
-            `${label}が失敗しました (${exceeded ? "制限超過" : (code ?? "中断")})。`,
+            `${label}が失敗しました (${stopped ? (started ? "実行時間の上限" : "順番待ちの上限") : (code ?? "中断")})。`,
           ),
         )
       else resolve(Buffer.concat(output).toString())
     })
   })
+}
+
+export function heavyCommand(label: string, args: string[], options: CommandOptions = {}) {
+  const wrapper = process.env.LUSTER_RELEASE_HEAVY
+  if (!wrapper) return command(label, args, options)
+  const marker = `LUSTER_HEAVY_STARTED_${randomUUID()}`
+  return command(
+    label,
+    [wrapper, "/bin/sh", "-c", `printf "%s\\n" "$0"; exec "$@"`, marker, ...args],
+    {
+      ...options,
+      queue: { marker, timeout: 60 * 60_000 },
+    },
+  )
 }
 
 export function parseJSON<T>(label: string, value: string): T {

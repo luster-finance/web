@@ -1,5 +1,6 @@
 import {
   closeSync,
+  constants,
   cpSync,
   existsSync,
   fsyncSync,
@@ -15,7 +16,7 @@ import {
 import { dirname, join, relative } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
-import { fullSHA, parseJSON, requireCheck, versionID, worker } from "./process"
+import { fullSHA, parseJSON, requireCheck, stages, versionID, worker } from "./process"
 
 export type Hashes = Record<string, string>
 export type StaticManifest = { previous: Hashes; next: Hashes }
@@ -54,6 +55,25 @@ export function hashes(root: string): Hashes {
     })
     .sort()
   return Object.fromEntries(files.map((path) => [path, sha256(readFileSync(join(root, path)))]))
+}
+
+export const copyDist = (source: string, target: string) =>
+  cpSync(source, target, { recursive: true, mode: constants.COPYFILE_FICLONE })
+
+export function localRollout(
+  source: string,
+  target: string,
+  snapshots: Record<(typeof stages)[number], Hashes>,
+) {
+  for (const stage of stages) {
+    const copy = stageDist(target, stage)
+    copyDist(stageDist(source, stage), copy)
+    requireCheck(
+      isDeepStrictEqual(hashes(copy), snapshots[stage]),
+      "ローカル確認用に複製したdistのSHA-256が一致しません。",
+    )
+  }
+  cpSync(join(source, "assets.json"), join(target, "assets.json"))
 }
 
 export const staticHashes = (dist: string) => hashes(join(dist, "client/_next/static"))
@@ -122,7 +142,7 @@ export function saveArchive(store: string, data: Archive, source: string) {
   const temp = mkdtempSync(join(parent, ".pending-"))
   try {
     const dist = join(temp, "dist")
-    cpSync(source, dist, { recursive: true })
+    copyDist(source, dist)
     checkArchive(data, dist)
     for (const path of Object.keys(data.files)) syncFile(join(dist, path))
     // Flush nested entries before publishing the archive's name.
@@ -205,10 +225,8 @@ export function verifyStaging(rollout: string, previous: ArchivedDist): StaticMa
     "bridgeとnextの静的ファイルまたは旧Workerが一致しません。",
   )
   requireCheck(
-    Object.keys(manifest.next).some(
-      (path) => path.startsWith("chunks/") && path.endsWith(".js") && !(path in manifest.previous),
-    ),
-    "伝播を確認できる次版専用JSがありません。",
+    Object.keys(manifest.next).some((path) => !(path in manifest.previous)),
+    "伝播を確認できる次版専用ファイルがありません。",
   )
   return manifest
 }
@@ -221,7 +239,7 @@ export function prepareStop(rollout: string) {
     settings.no_bundle && settings.vars && Object.hasOwn(settings.vars, "QUOTE_BUYERS"),
     "stopの元になるnextの設定が想定と違います。",
   )
-  cpSync(next, stop, { recursive: true })
+  copyDist(next, stop)
   requireCheck(isDeepStrictEqual(hashes(next), hashes(stop)), "stopの複製がnextと一致しません。")
   delete settings.vars.QUOTE_BUYERS
   writeFileSync(configPath(stop), JSON.stringify(settings, null, 2) + "\n")

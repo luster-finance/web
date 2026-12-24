@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { basename } from "node:path"
+import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 
 import { config, configPath, type WorkerConfig } from "./artifacts"
@@ -66,37 +67,59 @@ type Run = {
 }
 
 export async function requireCI(sha: string, waitSeconds: number, checkInterrupted: () => void) {
-  const deadline = performance.now() + waitSeconds * 1_000
+  const start = performance.now()
+  const deadline = start + waitSeconds * 1_000
+  const creationDeadline = Math.min(deadline, start + 180_000)
+  const interval = Math.max(100, Math.min(15_000, waitSeconds * 500))
+  const requestTimeout = () => Math.max(1_000, Math.min(30_000, deadline - performance.now()))
+  let sawRun = false
+  let lastReadFailed = false
   do {
     checkInterrupted()
-    const { workflow_runs } = await gh<{ workflow_runs: Run[] }>(
+    const runs = await gh<{ workflow_runs: Run[] }>(
       `actions/workflows/check.yml/runs?event=push&branch=${encodeURIComponent(targetBranch)}&head_sha=${sha}&per_page=1`,
-      Math.max(1_000, Math.min(30_000, deadline - performance.now())),
+      requestTimeout(),
+    ).catch(() => undefined)
+    lastReadFailed = runs === undefined
+    const run = runs?.workflow_runs.find(
+      (entry) =>
+        entry.head_sha === sha && entry.event === "push" && entry.head_branch === targetBranch,
     )
-    const run = workflow_runs[0]
-    requireCheck(
-      run?.head_sha === sha && run.event === "push" && run.head_branch === targetBranch,
-      "対象SHAのrelease pushにcheck.ymlの実行がありません。",
-    )
-    requireCheck(
-      Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt),
-      "check.ymlの実行を特定できません。",
-    )
-    if (run.status === "completed") {
-      requireCheck(run.conclusion === "success", "対象SHAのcheck.ymlが成功していません。")
-      const { jobs } = await gh<{
-        jobs: { id: number; name: string; status: string; conclusion: string }[]
-      }>(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`)
-      const check = jobs.filter(({ name }) => name === "check").sort((a, b) => b.id - a.id)[0]
+    if (run) {
+      sawRun = true
       requireCheck(
-        check?.status === "completed" && check.conclusion === "success",
-        "最後のcheckジョブが成功していません。",
+        Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt),
+        "check.ymlの実行を特定できません。",
       )
-      return run.id
+      if (run.status === "completed") {
+        requireCheck(run.conclusion === "success", "対象SHAのcheck.ymlが成功していません。")
+        const jobs = await gh<{
+          jobs: { id: number; name: string; status: string; conclusion: string }[]
+        }>(
+          `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
+          requestTimeout(),
+        ).catch(() => undefined)
+        if (jobs) {
+          const check = jobs.jobs
+            .filter(({ name }) => name === "check")
+            .sort((a, b) => b.id - a.id)[0]
+          requireCheck(
+            check?.status === "completed" && check.conclusion === "success",
+            "最後のcheckジョブが成功していません。",
+          )
+          return run.id
+        }
+        lastReadFailed = true
+      }
+    } else if (runs && !sawRun && performance.now() >= creationDeadline) {
+      break
     }
-    if (performance.now() >= deadline) break
-    await Bun.sleep(Math.min(5_000, Math.max(0, deadline - performance.now()) / 2 + 1))
+    const remaining = (sawRun || !runs ? deadline : creationDeadline) - performance.now()
+    if (remaining > 0) await Bun.sleep(Math.min(interval, remaining))
   } while (performance.now() < deadline)
+  if (lastReadFailed)
+    throw new ReleaseError("GitHubからcheck.ymlを待機上限までに読み取れませんでした。")
+  if (!sawRun) throw new ReleaseError("対象SHAのrelease pushにcheck.ymlの実行がありません。")
   throw new ReleaseError("check.ymlが待機上限までに完了しませんでした。")
 }
 
@@ -111,6 +134,9 @@ export async function mergeTime(sha: string) {
   // A direct push can have a successful release workflow without an associated PR.
   return null
 }
+
+const trafficConfig = fileURLToPath(new URL("./traffic.json", import.meta.url))
+const deploymentChild = fileURLToPath(new URL("./deployment-child.ts", import.meta.url))
 
 export class Cloud {
   constructor(
@@ -207,32 +233,76 @@ export class Cloud {
     )
   }
 
-  async upload(settings: string, tag: string, message: string) {
-    const reply = await this.run(
+  async upload(settings: string, tag: string, message: string, signal: AbortSignal) {
+    const reply = await command(
       "バージョン登録",
-      ["versions", "upload", "--tag", tag, "--message", message],
-      300_000,
-      settings,
+      [
+        this.wrangler,
+        "versions",
+        "upload",
+        "--tag",
+        tag,
+        "--message",
+        message,
+        "--config",
+        settings,
+        "--name",
+        worker,
+      ],
+      { timeout: 300_000, signal },
     )
     const id = /Worker Version ID:\s*([a-f0-9-]{36})(?:\s|$)/.exec(reply)?.[1]
     requireCheck(id && versionID.test(id), "登録した版IDを読み取れません。")
     return id
   }
 
-  deploy(id: string, dryRun = false, tag = false) {
-    return this.run(
-      dryRun ? "バージョン選択の照合" : "配分変更",
-      [
-        "versions",
-        "deploy",
-        ...(tag ? ["--version-tag"] : []),
-        `${id}@100%`,
-        "--yes",
-        "--message",
-        "Luster release",
-        ...(dryRun ? ["--dry-run"] : []),
-      ],
-      40_000,
+  private deployArgs(id: string, message: string, tag = false) {
+    return [
+      this.wrangler,
+      "versions",
+      "deploy",
+      ...(tag ? ["--version-tag"] : []),
+      `${id}@100%`,
+      "--yes",
+      "--message",
+      message,
+      "--config",
+      trafficConfig,
+      "--name",
+      worker,
+    ]
+  }
+
+  private trafficEnv() {
+    const account = config(this.settings).account_id
+    return {
+      CLOUDFLARE_ACCOUNT_ID:
+        typeof account === "string" ? account : process.env.CLOUDFLARE_ACCOUNT_ID,
+    }
+  }
+
+  verifyDeploy(id: string, tag = false) {
+    return command(
+      "バージョン選択の照合",
+      [...this.deployArgs(id, "Luster release", tag), "--dry-run"],
+      {
+        timeout: 40_000,
+        env: this.trafficEnv(),
+      },
+    )
+  }
+
+  switchTo(id: string, message: string, lockDescriptor: number) {
+    // Omitting logpush, observability, tail consumers and images settings keeps
+    // Wrangler's non-versioned settings sync out of this traffic operation.
+    return command(
+      "配分変更",
+      [process.execPath, deploymentChild, ...this.deployArgs(id, message)],
+      {
+        timeout: 60_000,
+        env: this.trafficEnv(),
+        lockDescriptor,
+      },
     )
   }
 }
@@ -253,28 +323,67 @@ const kind = (binding: Binding) =>
       ? "vars"
       : "bindings"
 
-function bindingNames(settings: WorkerConfig) {
+type BindingDefinition = { section: string; value: Record<string, unknown> }
+
+function configuredBindings(settings: WorkerConfig) {
   const { vars: _vars, ratelimits, ...other } = settings
-  const names: string[] = []
-  function visit(value: unknown) {
+  const bindings = new Map<string, BindingDefinition>()
+  function visit(section: string, value: unknown) {
     if (!value || typeof value !== "object") return
-    if ("binding" in value && validName(value.binding)) names.push(value.binding)
-    Object.values(value).forEach(visit)
-  }
-  visit(other)
-  if (Array.isArray(ratelimits))
-    for (const entry of ratelimits as { name: unknown }[]) {
-      requireCheck(validName(entry.name), "rate limit名が不正です。")
-      names.push(entry.name)
+    if ("binding" in value && validName(value.binding)) {
+      const {
+        directory: _directory,
+        migrations_dir: _migrations,
+        ...stable
+      } = value as Record<string, unknown>
+      bindings.set(value.binding, { section, value: stable })
     }
-  return names
+    Object.values(value).forEach((entry) => visit(section, entry))
+  }
+  for (const [section, value] of Object.entries(other)) visit(section, value)
+  if (Array.isArray(ratelimits))
+    for (const entry of ratelimits as ({ name: unknown } & Record<string, unknown>)[]) {
+      requireCheck(validName(entry.name), "rate limit名が不正です。")
+      bindings.set(entry.name, { section: "ratelimits", value: entry })
+    }
+  return bindings
+}
+
+// Match the fields reported by Worker Versions for the bindings used by this Worker.
+function compareBinding(binding: Binding, definition: BindingDefinition) {
+  const { section, value } = definition
+  switch (section) {
+    case "ratelimits":
+      return (
+        binding.type === "ratelimit" &&
+        String(binding.namespace_id) === String(value.namespace_id) &&
+        isDeepStrictEqual(binding.simple, value.simple)
+      )
+    case "services":
+      return (
+        binding.type === "service" &&
+        binding.service === value.service &&
+        binding.entrypoint === value.entrypoint &&
+        (binding.environment ?? "production") === (value.environment ?? "production")
+      )
+    case "d1_databases":
+      return binding.type === "d1" && (binding.database_id ?? binding.id) === value.database_id
+    case "r2_buckets":
+      return (
+        binding.type === "r2_bucket" &&
+        binding.bucket_name === value.bucket_name &&
+        (binding.jurisdiction ?? "default") === (value.jurisdiction ?? "default")
+      )
+    default:
+      return undefined
+  }
 }
 
 const configuredNames = (settings: WorkerConfig, secrets: string[]) =>
   [
     ...Object.keys(settings.vars ?? {}).map((name) => `vars:${name}`),
     ...secrets.map((name) => `secrets:${name}`),
-    ...bindingNames(settings).map((name) => `bindings:${name}`),
+    ...[...configuredBindings(settings).keys()].map((name) => `bindings:${name}`),
   ].sort()
 
 const deployedNames = (version: Version) =>
@@ -302,6 +411,17 @@ export async function guardChanges(
     ...before.filter((name) => !after.includes(name)),
     ...after.filter((name) => !before.includes(name)),
   ]
+  const oldBindings = configuredBindings(archived)
+  const newBindings = configuredBindings(settings)
+  for (const binding of live.resources.bindings) {
+    if (kind(binding) !== "bindings") continue
+    const target = newBindings.get(binding.name)
+    if (!target) continue
+    const matches = compareBinding(binding, target)
+    if (matches === false || !isDeepStrictEqual(oldBindings.get(binding.name), target)) {
+      changes.push(`bindings:${binding.name}`)
+    }
+  }
   const db = await command(
     "D1マイグレーションの照合",
     ["git", "diff", "--name-only", "--no-renames", previous.commit, sha, "--", "migrations/"],
@@ -350,9 +470,11 @@ export function verifyUploaded(
   secrets: string[],
   tag: string,
   message: string,
+  approvals: string[],
   next?: Version,
 ) {
   const liveBindings = new Map(base.resources.bindings.map((binding) => [binding.name, binding]))
+  const bindings = configuredBindings(settings)
   const runtime = uploaded.resources.script_runtime
   const expectedRuntime = {
     ...base.resources.script_runtime,
@@ -366,7 +488,13 @@ export function verifyUploaded(
         settings.vars?.[binding.name],
       )
     const original = liveBindings.get(binding.name)
-    return !original || isDeepStrictEqual(binding, original)
+    if (kind(binding) === "secrets") return !original || isDeepStrictEqual(binding, original)
+    const definition = bindings.get(binding.name)
+    if (!definition) return false
+    const matches = compareBinding(binding, definition)
+    if (matches === false) return false
+    if (!original || isDeepStrictEqual(binding, original)) return true
+    return approvals.includes(`bindings:${binding.name}`)
   }
   requireCheck(
     isDeepStrictEqual(deployedNames(uploaded), configuredNames(settings, secrets)) &&

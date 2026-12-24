@@ -60,6 +60,7 @@ function samplesFor(manifest: StaticManifest, active: Hashes) {
     const chosen = new Set(
       [".js", ".css"].map((kind) => ordered.find((path) => path.endsWith(kind))),
     )
+    if (side === "next") chosen.add(ordered[0])
     if (side !== "shared") chosen.add(ordered.find((path) => path.endsWith("/_buildManifest.js")))
     for (const path of chosen) {
       if (path) samples.push({ path: prefix + path, hash: files[path], mime: mime[extname(path)] })
@@ -184,13 +185,29 @@ export async function checkEdge(
 }
 
 export async function checkInventory(base: string, table: string) {
+  const inventoryMime = {
+    ".json": /^application\/json\b/i,
+    ".webp": /^image\/webp\b/i,
+  }
+  const found = new Set<string>()
+  const counts = { ".json": 0, ".webp": 0 }
   const probes = readFileSync(table, "utf8")
     .trimEnd()
     .split("\n")
     .map((line) => {
       const entry = /^([a-f0-9]{64}) [ *]([a-zA-Z0-9_/.-]+)$/.exec(line)
       requireCheck(entry, "在庫の照合表の書式が不正です。")
-      return { hash: entry[1], path: "/inventory/" + entry[2] }
+      const file = entry[2]
+      const kind = extname(file)
+      requireCheck(kind === ".json" || kind === ".webp", "在庫のファイル形式が不正です。")
+      requireCheck(!found.has(file), "在庫の照合表にファイルが重複しています。")
+      found.add(file)
+      counts[kind]++
+      return { hash: entry[1], path: "/inventory/" + file, mime: inventoryMime[kind] }
     })
+  requireCheck(
+    counts[".json"] === 112 && counts[".webp"] === 112,
+    "在庫の照合表にはJSONとWebPが各112件必要です。",
+  )
   return checkAt({ name: "inventory", origin: base }, probes, 0)
 }

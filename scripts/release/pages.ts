@@ -3,12 +3,30 @@ import { join } from "node:path"
 
 import { chromium, devices, webkit, type BrowserType } from "@playwright/test"
 
-import { requireCheck } from "./process"
+import { ReleaseError, requireCheck } from "./process"
 
 const fullscreen =
   "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'."
 type Engine = "chromium" | "webkit"
 type PageError = { type: "console.error" | "pageerror"; message: string; url: string }
+
+export function redactDiagnostic(message: string) {
+  return message
+    .replace(
+      /(?<![\w+./-])(["'`]?)((?:[a-z][a-z\d+.-]*:\/\/|(?:about|blob|data|mailto|urn):|(?:[\w.~-]*\/)+|www\.)[^\s<>]+)/gi,
+      (whole, quote: string, url: string) => {
+        const clean = url.split(/[?#]/, 1)[0]
+        return quote + clean + (clean !== url && quote && whole.endsWith(quote) ? quote : "")
+      },
+    )
+    .slice(0, 1000)
+}
+
+export function exceptionDetails(error: unknown) {
+  return error instanceof Error
+    ? { name: redactDiagnostic(error.name), message: redactDiagnostic(error.message) }
+    : { name: "Error", message: redactDiagnostic(String(error)) }
+}
 
 export function isKnownPageError(engine: Engine, error: PageError, emailEntered: boolean) {
   if (
@@ -39,6 +57,7 @@ export async function checkPages(
   output: string,
   extra: string[],
   bothEngines: boolean,
+  signal?: AbortSignal,
 ) {
   mkdirSync(output, { recursive: true })
   const engines: [Engine, BrowserType][] = bothEngines
@@ -50,8 +69,26 @@ export async function checkPages(
   const rows = (
     await Promise.all(
       engines.map(async ([engine, type]) => {
-        const browser = await type.launch({ timeout: 25_000 })
+        const browser = await type.launch({ timeout: 25_000 }).catch((error: unknown) => ({
+          status: "failed" as const,
+          exception: exceptionDetails(error),
+        }))
+        if ("status" in browser) {
+          return [
+            {
+              engine,
+              screen: "",
+              failedAt: "browser",
+              reason: "ブラウザーを起動できません。",
+              exception: browser.exception,
+              passed: false,
+            },
+          ]
+        }
+        const stop = () => void browser.close().catch(() => {})
+        signal?.addEventListener("abort", stop, { once: true })
         try {
+          signal?.throwIfAborted()
           return await Promise.all(
             (
               [
@@ -70,10 +107,11 @@ export async function checkPages(
                   scrollWidth: number
                   bodyLength: number
                 }[] = []
-                const errors: PageError[] = []
-                const http: { status: number; host: string; path: string }[] = []
+                const errors: (PageError & { step: string })[] = []
+                const http: { step: string; status: number; host: string; path: string }[] = []
                 let emailEntered = false
-                let failedAt: string | undefined
+                let exception: ReturnType<typeof exceptionDetails> | undefined
+                let failureReason: string | undefined
                 let step = "gacha"
                 page.on("console", (event) => {
                   if (event.type() === "error")
@@ -81,13 +119,21 @@ export async function checkPages(
                       type: "console.error",
                       message: event.text(),
                       url: event.location().url,
+                      step,
                     })
                 })
-                page.on("pageerror", () => errors.push({ type: "pageerror", message: "", url: "" }))
+                page.on("pageerror", (error) =>
+                  errors.push({ type: "pageerror", message: error.message, url: "", step }),
+                )
                 page.on("response", (response) => {
                   if (response.status() < 400) return
                   const url = new URL(response.url())
-                  http.push({ status: response.status(), host: url.host, path: url.pathname })
+                  http.push({
+                    step,
+                    status: response.status(),
+                    host: url.host,
+                    path: url.pathname,
+                  })
                 })
                 const visit = async (path: string) => {
                   const response = await page.goto(`${base}${path}?lang=en`, { timeout: 20_000 })
@@ -171,6 +217,16 @@ export async function checkPages(
                   const reloaded = await page.reload({ timeout: 15_000 })
                   requireCheck(reloaded?.ok(), "再読み込みのHTTP応答に失敗しました。")
                   await check("profile-reload", "/profile", "Profile")
+                  if (bothEngines) {
+                    for (const [name, path, heading] of [
+                      ["market-direct", "/market", "Market"],
+                      ["coin-direct", "/coins/10", "Korvia Owl"],
+                    ]) {
+                      step = name
+                      await visit(path)
+                      await check(name, path, heading)
+                    }
+                  }
                   for (const [index, path] of ["/trade-demo", ...extra].entries()) {
                     step = index === 0 ? "trade-demo" : `extra-${index}`
                     await visit(path)
@@ -201,22 +257,38 @@ export async function checkPages(
                     emailEntered && new URL(page.url()).origin === base,
                     "ログインのメール入力を確認できません。",
                   )
-                } catch {
-                  failedAt = step
+                } catch (error) {
+                  exception = exceptionDetails(error)
+                  failureReason =
+                    error instanceof ReleaseError
+                      ? error.message
+                      : exception.name === "TimeoutError"
+                        ? "画面の応答を待つ上限に達しました。"
+                        : "ブラウザー操作に失敗しました。"
                 }
-                const known = errors.filter((error) =>
-                  isKnownPageError(engine, error, emailEntered),
-                ).length
+                const diagnostics = errors.map((error) => ({
+                  ...error,
+                  allowed: isKnownPageError(engine, error, emailEntered),
+                  message: redactDiagnostic(error.message),
+                  url: error.url.split(/[?#]/, 1)[0],
+                }))
+                const unexpected = diagnostics.find((error) => !error.allowed)
+                const badResponse = http[0]
+                const failedAt = exception ? step : (badResponse?.step ?? unexpected?.step)
+                const reason =
+                  failureReason ?? (badResponse ? `HTTP ${badResponse.status}` : unexpected?.type)
                 return {
                   engine,
                   screen,
                   rows,
                   failedAt,
+                  exception,
+                  reason,
                   emailEntered,
-                  known,
+                  known: diagnostics.filter(({ allowed }) => allowed).length,
                   http,
-                  errors: errors.length - known,
-                  passed: !failedAt && errors.length === known && http.length === 0,
+                  errors: diagnostics,
+                  passed: !failedAt,
                 }
               } finally {
                 await context.close()
@@ -224,10 +296,20 @@ export async function checkPages(
             }),
           )
         } finally {
+          signal?.removeEventListener("abort", stop)
           await browser.close()
         }
       }),
     )
   ).flat()
-  return { passed: rows.every(({ passed }) => passed), rows }
+  const failed = rows.find(({ passed }) => !passed)
+  const extraIndex = failed?.failedAt?.match(/^extra-(\d+)$/)?.[1]
+  const screen = extraIndex === undefined ? failed?.failedAt : extra[Number(extraIndex)]
+  return {
+    passed: !failed,
+    rows,
+    summary: failed
+      ? [failed.engine, failed.screen, screen, failed.reason].filter(Boolean).join(" ")
+      : undefined,
+  }
 }

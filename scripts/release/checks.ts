@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process"
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { join } from "node:path"
 
@@ -12,8 +12,8 @@ import {
   type StaticManifest,
 } from "./artifacts"
 import { checkEdge, checkInventory, checkLocalAssets, checkObservers } from "./assets-check"
-import { checkPages } from "./pages"
-import { command, origin, parseJSON, quietEnv, requireCheck, stages } from "./process"
+import { checkPages, exceptionDetails } from "./pages"
+import { command, origin, parseJSON, quietEnv, ReleaseError, requireCheck, stages } from "./process"
 import type { Observer } from "./store"
 
 const [phase, ...args] = process.argv.slice(2)
@@ -176,24 +176,27 @@ async function local(rollout: string, extra: string[]) {
   mkdirSync(checks, { recursive: true })
   const wrangler = join(process.cwd(), "node_modules/.bin/wrangler")
   const children: LocalWorker[] = []
-  const cleanup = async () => Promise.all(children.map(closeWorker))
+  let cleanupTask: Promise<void[]> | undefined
+  const cleanup = () => (cleanupTask ??= Promise.all(children.map(closeWorker)))
+  const cancellation = new AbortController()
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const
   const interrupt = () => {
-    void cleanup().finally(() => process.exit(1))
+    cancellation.abort()
+    void cleanup().catch(() => {})
   }
-  process.once("SIGINT", interrupt)
-  process.once("SIGTERM", interrupt)
+  for (const signal of signals) process.once(signal, interrupt)
   try {
     for (const stage of stages) {
       const path = configPath(stageDist(rollout, stage))
       await command(
         `${stage}のdeploy dry run`,
         [wrangler, "deploy", "--config", path, "--dry-run"],
-        { timeout: 90_000 },
+        { timeout: 90_000, signal: cancellation.signal },
       )
       await command(
         `${stage}のversions upload dry run`,
         [wrangler, "versions", "upload", "--config", path, "--dry-run"],
-        { timeout: 90_000 },
+        { timeout: 90_000, signal: cancellation.signal },
       )
       const persist = join(checks, `state-${stage}`)
       const d1 = join(checks, `d1-${stage}.json`)
@@ -209,12 +212,18 @@ async function local(rollout: string, extra: string[]) {
           })),
         }),
       )
-      await command(
-        `${stage}のローカルD1準備`,
-        ["bun", "run", "db:prepare", "--local", "--config", d1, "--persist-to", persist],
-        { timeout: 90_000 },
-      )
-      const child = dev(wrangler, path, persist, await localPort())
+      try {
+        await command(
+          `${stage}のローカルD1準備`,
+          ["bun", "run", "db:prepare", "--local", "--config", d1, "--persist-to", persist],
+          { timeout: 90_000, signal: cancellation.signal },
+        )
+      } finally {
+        rmSync(d1, { force: true })
+      }
+      const port = await localPort()
+      cancellation.signal.throwIfAborted()
+      const child = dev(wrangler, path, persist, port)
       children.push(child)
       await ready(child)
     }
@@ -240,11 +249,26 @@ async function local(rollout: string, extra: string[]) {
           join(checks, child === bridge ? "bridge" : "next"),
           child === bridge ? [] : extra,
           true,
+          cancellation.signal,
         ),
       )
     }
+    const quoteFailed = quote.findIndex(({ passed }) => !passed)
+    const assetsFailed = assets.findIndex(({ passed }) => !passed)
+    const pagesFailed = pages.findIndex(({ passed }) => !passed)
+    const summary =
+      quoteFailed >= 0
+        ? `${stages[quoteFailed]}のローカル見積もり拒否を確認できません。`
+        : assetsFailed >= 0
+          ? `${stages[assetsFailed]}の静的ファイルが一致しません。`
+          : !inventory.passed
+            ? "在庫のSHA-256またはContent-Typeが一致しません。"
+            : pagesFailed >= 0
+              ? `${stages[pagesFailed]} ${pages[pagesFailed].summary}`
+              : undefined
     return {
-      passed: [...quote, ...assets, inventory, ...pages].every(({ passed }) => passed),
+      passed: summary === undefined,
+      summary,
       quote,
       assets,
       inventory,
@@ -252,8 +276,7 @@ async function local(rollout: string, extra: string[]) {
     }
   } finally {
     await cleanup()
-    process.off("SIGINT", interrupt)
-    process.off("SIGTERM", interrupt)
+    for (const signal of signals) process.off(signal, interrupt)
   }
 }
 
@@ -283,7 +306,14 @@ async function run() {
 
 try {
   console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify(await run()))
-} catch {
-  // The orchestrator records the failed phase without persisting output from the tools.
-  console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed: false }))
+} catch (error) {
+  console.log(
+    "LUSTER_RELEASE_CHECKS " +
+      JSON.stringify({
+        passed: false,
+        phase,
+        summary: error instanceof ReleaseError ? error.message : "検証処理で例外が発生しました。",
+        exception: exceptionDetails(error),
+      }),
+  )
 }

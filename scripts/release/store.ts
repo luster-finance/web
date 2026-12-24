@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmSync,
   unlinkSync,
 } from "node:fs"
 import { isAbsolute, join } from "node:path"
@@ -37,9 +38,10 @@ export type ReleaseRecord = {
   failure?: string
 }
 
-type Lock = "release" | "traffic"
+type Lock = "release" | "traffic" | "waiter"
+export type StoreLock = { descriptor: number; release(): void }
 export interface ReleaseStore {
-  lock(name: Lock): (() => void) | undefined
+  lock(name: Lock): StoreLock | undefined
   pending(): ReleaseRecord | undefined
   save(record: ReleaseRecord): void
   archives: {
@@ -47,6 +49,7 @@ export interface ReleaseStore {
     save(data: Parameters<typeof saveArchive>[1], source: string): void
   }
   runDirectory(id: string): string
+  prune(live: string[], currentRun: string): string[]
   holds(): HoldState
   saveHolds(holds: Hold[]): void
   deferRelease(sha: string): void
@@ -84,31 +87,35 @@ export function localStore(path: string): ReleaseStore {
   }
   const read = <T>(file: string) =>
     existsSync(file) ? parseJSON<T>("保管記録", readFileSync(file, "utf8")) : undefined
+  const readRuns = () =>
+    readdirSync(runs)
+      .filter((id) => rolloutID.test(id))
+      .flatMap((id) => {
+        const record = read<ReleaseRecord>(join(runDirectory(id), "release.json"))
+        if (!record) return []
+        requireCheck(
+          record.id === id &&
+            fullSHA.test(record.sha) &&
+            versionID.test(record.previous) &&
+            Object.values(record.versions).every((value) => versionID.test(value)),
+          "公開記録を読み取れません。",
+        )
+        return [record]
+      })
   return {
     lock(name) {
       const descriptor = openSync(join(root, `${name}.lock`), "a", 0o600)
-      // flock(LOCK_EX | LOCK_NB). The kernel releases it if the owner exits or is killed.
+      // flock(LOCK_EX | LOCK_NB). Copies of this descriptor keep the lock until the last holder exits.
       if (flock(descriptor, 2 | 4) !== 0) {
         closeSync(descriptor)
         return undefined
       }
-      return () => closeSync(descriptor)
+      return { descriptor, release: () => closeSync(descriptor) }
     },
     pending() {
-      const unfinished = readdirSync(runs)
-        .filter((id) => rolloutID.test(id))
-        .flatMap((id) => {
-          const record = read<ReleaseRecord>(join(runDirectory(id), "release.json"))
-          if (!record || !["preparing", "switching"].includes(record.result)) return []
-          requireCheck(
-            record.id === id &&
-              fullSHA.test(record.sha) &&
-              versionID.test(record.previous) &&
-              Object.values(record.versions).every((value) => versionID.test(value)),
-            "未完了の公開記録を読み取れません。",
-          )
-          return [record]
-        })
+      const unfinished = readRuns().filter(
+        ({ result }) => result === "preparing" || result === "switching",
+      )
       requireCheck(unfinished.length <= 1, "未完了の公開記録が複数あります。")
       return unfinished[0]
     },
@@ -118,6 +125,34 @@ export function localStore(path: string): ReleaseStore {
       atomicJSON(join(dir, "release.json"), record)
     },
     runDirectory,
+    prune(live, currentRun) {
+      const records = readRuns()
+      const recent = records
+        .filter(({ result }) => result === "released")
+        .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
+        .slice(0, 10)
+      const byVersion = (record: ReleaseRecord) => Object.values(record.versions)
+      const kept = new Set(live)
+      const incomplete = (record: ReleaseRecord) =>
+        record.result === "preparing" || record.result === "switching"
+      for (const record of records) {
+        const versions = byVersion(record)
+        if (
+          incomplete(record) ||
+          recent.includes(record) ||
+          versions.some((id) => live.includes(id))
+        ) {
+          for (const id of [record.previous, ...versions]) kept.add(id)
+        }
+      }
+      const archived = join(root, "versions")
+      for (const id of readdirSync(archived)) {
+        if (versionID.test(id) && !kept.has(id)) rmSync(join(archived, id), { recursive: true })
+      }
+      return records.flatMap((record) =>
+        record.id === currentRun || incomplete(record) ? [] : [runDirectory(record.id)],
+      )
+    },
     archives: {
       read: (version) => readArchive(root, version),
       save: (data, source) => saveArchive(root, data, source),

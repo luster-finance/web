@@ -43,6 +43,7 @@ function fixture() {
       no_bundle: true,
       compatibility_date: "2026-01-01",
       vars: { QUOTE_BUYERS: "*" },
+      ratelimits: [{ name: "QUOTE_LIMIT", namespace_id: "1", simple: { limit: 3, period: 60 } }],
       routes: [{ pattern: "testnet.luster.finance", custom_domain: true }],
     }),
     "client/_next/static/chunks/oldchunk.js": "old",
@@ -61,7 +62,7 @@ function fixture() {
   )
   writeFileSync(join(root, "events"), "")
   writeFileSync(join(root, "head"), sha)
-  for (const cli of ["bun", "gh", "git", "wrangler", "ssh"]) {
+  for (const cli of ["bun", "gh", "git", "wrangler"]) {
     writeFileSync(
       join(bin, cli),
       `#!/bin/sh\nexec "${process.execPath}" "${fake}" "${cli}" "$@"\n`,
@@ -84,6 +85,8 @@ function fixture() {
       stdout: "pipe",
       stderr: "pipe",
     })
+    if (["signal", "hangup", "crash"].includes(scenario))
+      writeFileSync(join(root, "release-pid"), String(child.pid))
     running.add(child)
     void child.exited.then(() => running.delete(child))
     const result = Promise.all([
@@ -104,6 +107,13 @@ function fixture() {
     store,
     head: (target: string) => writeFileSync(join(root, "head"), target),
     resume: () => writeFileSync(join(root, "continue"), ""),
+    liveVersion: (version: string) => {
+      const path = join(root, "cloud.json")
+      writeFileSync(
+        path,
+        JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), live: version }),
+      )
+    },
     live: () => JSON.parse(readFileSync(join(root, "cloud.json"), "utf8")).live,
     events: () => readFileSync(join(root, "events"), "utf8").trim().split("\n").filter(Boolean),
   }
@@ -120,6 +130,10 @@ async function prepared() {
 const cases = [
   ["success", 0, 3, [2, 3]],
   ["ci-wait", 0, 3, [2, 3]],
+  ["ci-appears", 0, 3, [2, 3]],
+  ["ci-flaky", 0, 3, [2, 3]],
+  ["manifest-only", 0, 3, [2, 3]],
+  ["local-wrangler-scratch", 0, 3, [2, 3]],
   ["ci-timeout", 9, 1, []],
   ["ci-fail", 9, 1, []],
   ["ci-job-fail", 9, 1, []],
@@ -130,7 +144,15 @@ const cases = [
   ["next-fails", 10, 1, [2, 3, 1]],
   ["pages-fail", 10, 1, [2, 3, 1]],
   ["signal", 10, 1, [2, 1]],
-  ["restore-fails", 11, 2, [2, 1]],
+  ["hangup", 10, 1, [2, 1]],
+  ["restore-fails", 11, 2, [2, 1, 1, 1]],
+  ["deploy-fails-after-write", 10, 1, [2, 1]],
+  ["journal-fails", 11, 1, [2, 3, 1]],
+  ["restored-foreign", 11, 9, [2, 1]],
+  ["latest-moved", 10, 1, [2, 1]],
+  ["restore-read-flaky", 10, 1, [2, 1]],
+  ["restore-write-flaky", 10, 1, [2, 1, 1]],
+  ["head-moved-after-bridge", 0, 3, [2, 3]],
   ["foreign", 11, 9, [2]],
   ["not-ancestor", 9, 1, []],
   ["head-moved", 12, 1, []],
@@ -150,13 +172,24 @@ for (const [scenario, code, end, moves] of cases) {
       expect(new Set(uploads.map((row) => row.slice(0, row.lastIndexOf("-")))).size).toBe(1)
       expect(writes.slice(0, 4)).toEqual(["maps", ...uploads])
     }
-    if ((scenario.startsWith("ci-") && scenario !== "ci-wait") || scenario === "not-ancestor")
+    if (
+      (scenario.startsWith("ci-") && code === 9) ||
+      ["not-ancestor", "head-moved"].includes(scenario)
+    )
       expect(writes).toEqual([])
     expect(writes.filter((row) => row.startsWith("deploy "))).toEqual(
       moves.map((n) => `deploy ${id(n)}`),
     )
     if (code === 11) expect(result.err).toContain(`${id(end)}@100%`)
-  }, 20_000)
+    if (scenario === "journal-fails") {
+      const runs = join(f.store, "runs")
+      const record = JSON.parse(
+        readFileSync(join(runs, readdirSync(runs)[0], "release.json"), "utf8"),
+      )
+      expect(record.result).toBe("switching")
+      expect(f.events()).toContain("check restored-pages")
+    }
+  }, 25_000)
 }
 
 test("restore recovers after a killed switch and blocks another release meanwhile", async () => {
@@ -178,10 +211,47 @@ test("restore recovers after a killed switch and blocks another release meanwhil
   expect(f.events()).toContain("check restored-pages")
 })
 
+test("the traffic lock survives its parent while a deployment child can still write", async () => {
+  const f = await prepared()
+  const release = f.start("pause-deploy", sha)
+  await eventually(() => f.events().includes(`deploy ${id(2)}`))
+  release.child.kill("SIGKILL")
+  expect(await release.result).toMatchObject({ code: 137 })
+  const hold = f.start("", "--hold", "--reason", "検証", "--by", "試験")
+  const restore = f.start("", "--restore")
+  try {
+    expect(await Promise.race([hold.result, restore.result, Bun.sleep(750)])).toBeUndefined()
+    expect(f.live()).toBe(id(1))
+  } finally {
+    f.resume()
+  }
+  expect((await restore.result).code).toBe(10)
+  expect([0, 9]).toContain((await hold.result).code)
+  expect(f.live()).toBe(id(1))
+  expect(written(f).slice(-2)).toEqual([`deploy ${id(2)}`, `deploy ${id(1)}`])
+}, 25_000)
+
+test("a stopped version blocks any writes", async () => {
+  const f = await prepared()
+  expect((await f.run("", sha)).code).toBe(0)
+  f.liveVersion(id(4))
+  const before = written(f)
+  expect((await f.run("")).code).toBe(9)
+  f.head("b".repeat(40))
+  expect((await f.run("")).code).toBe(9)
+  expect(written(f)).toEqual(before)
+  expect(f.live()).toBe(id(4))
+}, 25_000)
+
 test("dry run verifies the local built artifacts with no remote writes", async () => {
   const f = await prepared()
   expect(await f.run("", "--dry-run", sha)).toMatchObject({ code: 0 })
-  expect(f.events()).toEqual(["check observers", "check local"])
+  expect(f.events()).toEqual([
+    "check observers",
+    "check local",
+    "check restored-edge",
+    "check restored-pages",
+  ])
   expect(f.live()).toBe(id(1))
   expect(readdirSync(join(f.store, "runs"))).toHaveLength(1)
 })
@@ -223,6 +293,53 @@ test("no SHA means the latest head, and simultaneous invocations publish it once
   expect(written(f)).toEqual(before)
 }, 25_000)
 
+test("binding changes require approval by name before any writes", async () => {
+  const f = await prepared()
+  const rejected = await f.run("binding-change", sha)
+  expect(rejected.code).toBe(9)
+  expect(rejected.err).toContain("bindings:QUOTE_LIMIT")
+  expect(rejected.err).toContain("vars:RELEASE_FLAG")
+  expect(rejected.err).not.toContain("fixture-private-value")
+  expect(written(f)).toEqual([])
+  expect(f.live()).toBe(id(1))
+  expect(
+    await f.run(
+      "binding-change",
+      sha,
+      "--approve",
+      "bindings:QUOTE_LIMIT",
+      "--approve",
+      "vars:RELEASE_FLAG",
+    ),
+  ).toMatchObject({ code: 0 })
+  expect(f.live()).toBe(id(3))
+}, 25_000)
+
+test("the release stops if the currently deployed archive was changed", async () => {
+  const f = await prepared()
+  writeFileSync(join(f.store, "versions", id(1), "dist", "server", "index.js"), "tampered")
+  expect(await f.run("", sha)).toMatchObject({ code: 9, err: expect.stringContaining("SHA-256") })
+  expect(written(f)).toEqual([])
+  expect(f.live()).toBe(id(1))
+})
+
+test("SIGHUP cancels local verification before switching", async () => {
+  const f = await prepared()
+  const release = f.start("pause-local", "--dry-run", sha)
+  await eventually(() => f.events().includes("check local"))
+  release.child.kill("SIGHUP")
+  try {
+    expect(await Promise.race([release.result, Bun.sleep(3_000)])).toMatchObject({
+      code: 9,
+      err: expect.stringContaining("シグナル"),
+    })
+    expect(written(f)).toEqual([])
+    expect(f.live()).toBe(id(1))
+  } finally {
+    f.resume()
+  }
+}, 25_000)
+
 test("an explicit obsolete commit stops before writing", async () => {
   const f = await prepared()
   expect(await f.run("", "b".repeat(40))).toMatchObject({ code: 12 })
@@ -244,6 +361,7 @@ test("all holds must be removed before publishing the newest head", async () => 
     }
   })
   expect(written(f)).toEqual([])
+  expect(await f.run("")).toMatchObject({ code: 13 })
   expect((await f.run("", "--unhold", first)).code).toBe(0)
   f.head("b".repeat(40))
   expect(await Promise.race([release.result, Bun.sleep(500)])).toBeUndefined()
@@ -270,6 +388,24 @@ test("a hold added while verifying locally prevents any allocation change", asyn
   expect(f.live()).toBe(id(1))
   expect((await f.run("", "--unhold", hold)).code).toBe(0)
   expect(await release.result).toMatchObject({ code: 0 })
+  expect(f.live()).toBe(id(3))
+}, 25_000)
+
+test("an invocation already waiting for the release lock can delegate when a hold appears", async () => {
+  const f = await prepared()
+  const first = f.start("pause-local")
+  await eventually(() => f.events().includes("check local"))
+  const second = f.start("")
+  expect(await Promise.race([second.result, Bun.sleep(350)])).toBeUndefined()
+  const hold = await putHold(f)
+  f.resume()
+  try {
+    expect(await Promise.race([second.result, Bun.sleep(3_000)])).toMatchObject({ code: 13 })
+    expect(f.live()).toBe(id(1))
+  } finally {
+    await f.run("", "--unhold", hold)
+  }
+  expect(await first.result).toMatchObject({ code: 0 })
   expect(f.live()).toBe(id(3))
 }, 25_000)
 
@@ -322,3 +458,15 @@ test("unhold reports a release left waiting after the process was killed", async
   })
   expect(written(f)).toEqual([])
 })
+
+test("a killed preparation can resume automatically if the original version is still live", async () => {
+  const f = await prepared()
+  const first = f.start("pause-local", "--dry-run", sha)
+  await eventually(() => f.events().includes("check local"))
+  first.child.kill("SIGKILL")
+  expect(await first.result).toMatchObject({ code: 137 })
+  f.resume()
+  expect(written(f)).toEqual([])
+  expect(await f.run("", sha)).toMatchObject({ code: 0 })
+  expect(f.live()).toBe(id(3))
+}, 25_000)

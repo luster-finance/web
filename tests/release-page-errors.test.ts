@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { isKnownPageError } from "../scripts/release/pages"
+import { isKnownPageError, redactDiagnostic } from "../scripts/release/pages"
 
 const known = {
   type: "console.error" as const,
@@ -28,4 +28,12 @@ test("only the precise WebKit challenge error after usable login is allowed", ()
   expect(
     isKnownPageError("webkit", { ...known, url: known.url.replace("main.js", "other.js") }, true),
   ).toBe(false)
+})
+
+test("diagnostics retain the message and source path but omit URL credentials in queries and fragments", () => {
+  expect(
+    redactDiagnostic(
+      `GET https://example.invalid/a?private=42#key failed for <iframe src="/b?private=55">`,
+    ),
+  ).toBe(`GET https://example.invalid/a failed for <iframe src="/b">`)
 })

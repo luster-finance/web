@@ -15,7 +15,7 @@ import {
 } from "../src/contracts/idl/sdk/gacha.mts"
 import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
-import { BLOCK_READ_MS, checkBlockValue } from "../src/gacha/block-value"
+import { BLOCK_READ_MS, checkBlockValue, checkSavedBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
 import { PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
 import {
@@ -999,6 +999,46 @@ test("the deployed index reads the program of the IDL into the database made for
 })
 
 describe("the saved record", () => {
+  test("keeps the mismatch warning in Pulls when only the shown result fits in storage", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage, {}, false)
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.length > 500) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.press()
+    const open = tab.record.read().open!
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.record.read()).toEqual({ open, results: [], refunds: [] })
+    expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
+
+    const slotHash = Buffer.alloc(32, 9)
+    const result = tab.delivered[0]!
+    const check = await checkSavedBlockValue(result, tab.record, {
+      active: () => true,
+      read: async () => ({
+        status: "mismatch",
+        sources: ["solana", "onfinality"].map((name) => ({
+          name,
+          status: "found",
+          contextSlot: result.slot,
+          slotHash: slotHash.toString("hex"),
+        })),
+      }),
+    })
+    expect(check).toEqual({ kind: "mismatched", value: bs58.encode(slotHash) })
+    expect(tab.record.read().results).toEqual([])
+
+    tab.showResult()
+    const pulls = purchaseRecord(storage, { program: gachaProgram.toBase58(), buyer: result.buyer })
+    expect(pulls.read().open).toBeUndefined()
+    expect(pulls.read().results).toMatchObject([
+      { buyer: result.buyer, ticket: result.ticket, check },
+    ])
+  })
+
   for (const newOpen of [false, true]) {
     test(`saves a delivered coin after its open record ${newOpen ? "was replaced" : "disappeared"}`, async () => {
       const tab = await visit(testChain(), memoryStorage(), {}, false)

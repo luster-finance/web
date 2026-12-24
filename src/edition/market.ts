@@ -392,8 +392,11 @@ export default function market(signal: AbortSignal) {
         if (!answer) return
         check = answer
         card?.showCheck(answer)
-        if (answer.kind === "mismatched")
-          reportError(new Error("Both providers contradict the block value of a draw"))
+        if (answer.kind === "mismatched") {
+          const error = new Error("Both providers contradict the block value of a draw")
+          error.name = "BlockValueMismatch"
+          reportError(error)
+        }
       })
       if (wallet) {
         invalidateBalance(wallet)

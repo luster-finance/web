@@ -727,7 +727,8 @@ test("a late refusal is never told to the next buyer who signs in", async ({ pag
   // Long enough for a notice to appear.
   await page.waitForTimeout(1_000)
   await expect(toast(page)).toHaveCount(0)
-  await expect(spoken(page)).toBeEmpty()
+  // Signing out gave the button back. Nothing about the refusal follows.
+  await expect(spoken(page)).toHaveText("Draw now")
   expect(control.asked.sendTransaction).toBeUndefined()
 })
 

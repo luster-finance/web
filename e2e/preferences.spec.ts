@@ -533,14 +533,16 @@ test("the coin sheet keeps both mobile gutters in every language", async ({ page
 
 displayTest.describe("inventory before the first successful index run", () => {
   displayTest.use({ emptyIndex: true })
+  const unavailable = "The index could not update. Try again in a moment."
   displayTest(
     "a failed scheduled read reports an exception and leaves the index uninitialized",
     async ({ request, displayTarget }) => {
       const result = await displayTarget.harness!.getWorker().scheduled({ cron: "* * * * *" })
       expect(result.outcome).toBe("exception")
       const inventory = await request.get(displayTarget.url + "/api/v3/inventory?limit=1")
+      expect(inventory.headers()["x-test-rpc-authenticated"]).toBe("true")
       expect((await inventory.json()).index).toMatchObject({
-        lastError: expect.stringContaining("RPC HTTP 503 from offline.quiknode.pro"),
+        lastError: unavailable,
         indexedAt: null,
         indexedSlot: null,
       })
@@ -551,8 +553,11 @@ displayTest.describe("inventory before the first successful index run", () => {
     async ({ request, displayURL }) => {
       const response = await request.post(displayURL + "/api/v3/refresh")
       expect(response.status()).toBe(502)
-      expect((await response.json()).index).toMatchObject({
-        lastError: expect.stringContaining("RPC HTTP 503 from offline.quiknode.pro"),
+      expect(response.headers()["x-test-rpc-authenticated"]).toBe("true")
+      expect(await response.json()).toEqual({ error: unavailable, code: "upstream" })
+      const inventory = await request.get(displayURL + "/api/v3/inventory?limit=1")
+      expect((await inventory.json()).index).toMatchObject({
+        lastError: unavailable,
         indexedAt: null,
         indexedSlot: null,
       })

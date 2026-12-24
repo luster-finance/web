@@ -1,7 +1,7 @@
 // The chain and the draw API of a test, answered inside the browser context. The built page reads them as if they
 // were the public RPC and the Worker.
 import type { Page } from "@playwright/test"
-import { PublicKey, SendTransactionError } from "@solana/web3.js"
+import { PublicKey, SendTransactionError, Transaction } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
@@ -13,7 +13,17 @@ export const price = drawPrice()!
 export const RENT_PER_BYTE = 2_575
 
 /** Serves the chain as JSON-RPC, the draw API, and a wallet the page can connect with `?signer=injected`. */
-export async function serve(page: Page, chain = testChain(), { injectSigner = true } = {}) {
+export async function serve(
+  page: Page,
+  chain = testChain(),
+  {
+    injectSigner = true,
+    augment,
+  }: {
+    injectSigner?: boolean
+    augment?: (transaction: Transaction) => void
+  } = {},
+) {
   await chain.ready()
   const signed: Uint8Array[] = []
   const control = {
@@ -33,6 +43,7 @@ export async function serve(page: Page, chain = testChain(), { injectSigner = tr
   const count = (name: string) => (control.asked[name] = (control.asked[name] ?? 0) + 1)
   if (injectSigner)
     await injectWallet(page, chain.wallet, {
+      augment,
       async beforeSign(bytes) {
         if (control.decline) throw new Error("User rejected the request.")
         signed.push(bytes)

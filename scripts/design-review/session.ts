@@ -2,7 +2,7 @@
 import "./review.css"
 import { clusters } from "../../src/clusters"
 import { showOperationFailure } from "../../src/operation-notice"
-import type { Session } from "../../src/privy"
+import type { LoginAccount, Session } from "../../src/privy"
 import { connectedWallet, noWallet } from "../../src/wallet-access"
 import { fixtureWallet } from "./data"
 
@@ -39,7 +39,7 @@ export function onSession(fn: (s: Session) => void) {
     listeners.delete(fn)
   }
 }
-export async function signIn(done?: () => void) {
+export async function signIn(done?: (account: LoginAccount) => void) {
   if (failLogin) {
     failLogin = false
     showOperationFailure("login", () => void signIn(done))
@@ -48,11 +48,11 @@ export async function signIn(done?: () => void) {
   if (lateLogin) {
     lateLogin = false
     setTimeout(() => connected(true), 150)
-    done?.()
+    done?.({ user: null, address: wallet.address })
     return true
   }
   connected(true)
-  done?.()
+  done?.({ user: null, address: wallet.address })
   return true
 }
 export async function signOut() {

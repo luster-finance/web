@@ -44,7 +44,11 @@ export function purchasePanel({
 
   return function show(
     state: PurchaseState,
-    { tell = true, asked = !!(shown?.own || shown?.checking), unseen = false } = {},
+    {
+      tell = true,
+      asked = !!(shown?.own || shown?.checking || state.after?.kind === "expiredPress"),
+      unseen = false,
+    } = {},
   ) {
     const view = purchaseView(state)
     const before = shown && purchaseView(shown)

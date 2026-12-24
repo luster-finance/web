@@ -25,6 +25,7 @@ export type Aftermath =
   | { kind: "cancelled" }
   | { kind: "busy" }
   | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
+  | { kind: "expiredPress" }
   | { kind: "refunded"; paid: number; signature?: string }
 
 export type PurchaseState = {
@@ -184,7 +185,7 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
       detail: "You weren’t charged for the draw. Wait a moment, then draw again.",
       stays: false,
     }
-  if (step === "unreadable")
+  if (step === "unreadable" || after?.kind === "expiredPress")
     return {
       about: "unreadable",
       kind: "error",

@@ -1719,7 +1719,9 @@ for (const hydrated of [false, true]) {
         }
         Storage.prototype.setItem = function (key, value) {
           if (this === sessionStorage && key === "luster-open-free") {
-            write.call(this, "draw-writes", String(Number(this.getItem("draw-writes")) + 1))
+            const ids = JSON.parse(this.getItem("draw-ids") ?? "[]") as string[]
+            const { id } = JSON.parse(value) as { id: string }
+            write.call(this, "draw-ids", JSON.stringify([...new Set([...ids, id])]))
             write.call(this, "draw-request", value)
           }
           write.call(this, key, value)
@@ -1756,13 +1758,18 @@ for (const hydrated of [false, true]) {
       await expect(page).toHaveURL(/\/\?lang=en$/, { timeout: 3000 })
       release.resolve()
       const intent = await page.evaluate(() => ({
-        count: sessionStorage.getItem("draw-writes"),
+        ids: JSON.parse(sessionStorage.getItem("draw-ids") ?? "[]"),
         request: JSON.parse(sessionStorage.getItem("draw-request") ?? "null"),
       }))
       expect(intent).toMatchObject({
-        count: "1",
-        request: { source: "/coins/51", target: page.url() },
+        ids: [expect.any(String)],
+        request: {
+          id: expect.any(String),
+          source: new URL("/coins/51?lang=en", page.url()).href,
+          target: page.url(),
+        },
       })
+      expect(intent.request.id).toBe(intent.ids[0])
       // The press goes on where it stopped: a visitor signs in first.
       await expect(page.locator("#privy-modal-content")).toBeVisible()
       expect(await page.evaluate(() => sessionStorage.getItem("draw-starts"))).toBe("1")

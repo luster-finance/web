@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test"
 
+import type { DrawAccount, LinkedDraw } from "../../src/edition/draw-intent"
 import type { PackExit, PackResult } from "../../src/edition/pack-reveal"
 import type { Sheet } from "../../src/edition/sheet"
 import type { BuyOutcome, PurchaseRead, PurchaseServices } from "../../src/gacha/purchase"
 import type { SavedPurchase } from "../../src/gacha/purchase-record"
 import type { OwnPurchase, Pool } from "../../src/gacha/purchase-view"
-import type { Session } from "../../src/privy"
+import type { LoginAccount, Session } from "../../src/privy"
 import {
   connectedWallet,
   noWallet,
@@ -32,6 +33,10 @@ class Element extends EventTarget {
   removeAttribute(name: string) {
     this.attributes.delete(name)
   }
+  toggleAttribute(name: string, on: boolean) {
+    if (on) this.attributes.set(name, "")
+    else this.attributes.delete(name)
+  }
   append(...nodes: unknown[]) {
     this.textContent += nodes.join("")
   }
@@ -55,6 +60,7 @@ class Document extends EventTarget {
   readonly documentElement = { lang: "en" }
   activeElement = this.body
   hidden = false
+  linkedDraw?: LinkedDraw
   getElementById(id: string) {
     return this.elements.get(id) ?? null
   }
@@ -116,6 +122,7 @@ let sourceReady: Promise<void> | undefined
 let authenticated: boolean
 let buyerId: string
 let signingIn: PromiseWithResolvers<void>
+let claiming: Promise<void> | undefined
 let wallet: WalletAccess
 let reconnecting: PromiseWithResolvers<WalletConnection>
 let connections: number
@@ -148,6 +155,19 @@ function visibility(hidden: boolean) {
 function traverse(destination: string) {
   location.href = new URL(destination, location.href).href
   win.dispatchEvent(new Event("popstate"))
+}
+/** A press on Draw now in Profile, which the router brought here. */
+function linkDraw(account: DrawAccount | null) {
+  const intent: LinkedDraw = {
+    id: "linked-press",
+    at: Date.now(),
+    account,
+    source: "https://example.test/profile",
+    target: location.href,
+    route: "client",
+  }
+  doc.linkedDraw = intent
+  sessionStorage.getItem = () => JSON.stringify(intent)
 }
 const button = () => doc.getElementById("m-action")!.querySelector("button")!
 const lifted = () => Object.hasOwn(doc.getElementById("m-stage")!.dataset, "purchaseLift")
@@ -213,9 +233,9 @@ function opening(
 await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
 await mock.module("../../src/privy", () => ({
   session,
-  async signIn(afterLogin: () => void) {
+  async signIn(afterLogin: (account: LoginAccount) => void) {
     await signingIn.promise
-    afterLogin()
+    afterLogin({ user: buyerId, address: wallet.account?.address ?? null })
     return true
   },
 
@@ -373,6 +393,7 @@ beforeEach(() => {
     window: win,
     location,
     sessionStorage: { getItem: () => null, removeItem() {} },
+    localStorage: { getItem: () => null, setItem() {} },
     Node: Element,
     Element,
     HTMLElement: Element,
@@ -384,6 +405,15 @@ beforeEach(() => {
     },
     reportError() {},
     requestAnimationFrame: (fn: () => void) => setTimeout(fn, 16),
+  })
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      async request(_key: string, claim: () => boolean) {
+        await claiming
+        return claim()
+      },
+    },
   })
   for (const id of ["m-action", "m-stage", "m-ev", "m-left", "m-recent", "m-fresh", "draw-bar"]) {
     const el = new Element()
@@ -398,6 +428,7 @@ beforeEach(() => {
   reconnecting = Promise.withResolvers()
   connections = balanceReads = rests = 0
   signingIn = Promise.withResolvers()
+  claiming = undefined
   balance = undefined
   funded = true
   sourceReady = undefined
@@ -667,8 +698,8 @@ for (const origin of ["source retry", "sign-in", "linked draw"] as const) {
           break
         }
         case "linked draw":
-          sessionStorage.getItem = () =>
-            JSON.stringify({ source: "/profile", target: location.href, at: Date.now() })
+          claiming = balanceRead.promise.then(() => {})
+          linkDraw(scope)
           await boot()
           break
       }
@@ -842,8 +873,7 @@ test("history changes to the query or hash keep the wallet handoff on the same p
 test("a linked draw continues through sign-in and wallet selection on the same page", async () => {
   authenticated = false
   wallet = { ...noWallet, kind: "unselected" }
-  sessionStorage.getItem = () =>
-    JSON.stringify({ source: "/profile", target: location.href, at: Date.now() })
+  linkDraw(null)
   await boot()
   expect(connections).toBe(0)
   authenticated = true
@@ -926,6 +956,21 @@ test("repeated purchase source failures answer each press without signing", asyn
   expect(loads).toBe(3)
   expect(signatures).toBe(0)
   expect(headlines()).toEqual(["Can’t check now", "Can’t check now"])
+})
+
+test("a linked press that waited 30 seconds for its purchase source is answered without a signature", async () => {
+  const source = Promise.withResolvers<void>()
+  sourceReady = source.promise
+  linkDraw(scope)
+  await boot()
+  await time(30_000)
+  source.resolve()
+  await settle()
+  expect(signatures).toBe(0)
+  expect(lifted()).toBe(false)
+  expect(headlines()).toEqual(["Can’t check now"])
+  await draw()
+  expect(signatures).toBe(1)
 })
 
 test("a late acceptance cannot reopen a pack the buyer already closed", async () => {

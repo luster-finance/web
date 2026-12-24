@@ -909,7 +909,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
     else await again.click()
     await expect(page.locator("dialog:modal")).toHaveCount(0)
     const draw = page.locator("#m-action button")
-    await expect(draw).toHaveText("Checking…")
+    await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "preparing")
     await expect(draw).toBeInViewport({ ratio: 1 })
     answerBalance()
     await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()

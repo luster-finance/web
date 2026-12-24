@@ -127,7 +127,7 @@ export function rpcClient(
     const endpoint = URL.parse(url)
     if (!endpoint) throw new RpcFailure("Invalid RPC URL")
     const headers = new Headers({ "content-type": "application/json" })
-    let redirect: RequestRedirect | undefined
+    let target = url
     if (endpoint.hostname.replace(/\.$/, "").endsWith(".quiknode.pro")) {
       const token = /^\/([^/]+)\/?$/.exec(endpoint.pathname)?.[1]
       if (
@@ -146,14 +146,14 @@ export function rpcClient(
           throw new RpcFailure("Invalid QuickNode RPC token")
         }
         endpoint.pathname = "/"
-        redirect = "error"
+        target = endpoint.href
       }
     }
     // A hung request would hold the run (and its lease) until the platform kills it; give up after `timeoutMs`.
-    const response = await doFetch(redirect === "error" ? endpoint.href : url, {
+    const response = await doFetch(target, {
       method: "POST",
       headers,
-      redirect,
+      redirect: "error",
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     }).catch((error) => {

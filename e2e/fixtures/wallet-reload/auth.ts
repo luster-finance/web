@@ -13,7 +13,7 @@ type User = {
   email?: { address: string }
   linkedAccounts: (Omit<FixtureWallet, "latestVerifiedAt"> & { latestVerifiedAt: Date })[]
 }
-type Fixture = { linked: FixtureWallet[]; email?: string }
+type Fixture = { linked: FixtureWallet[]; email?: string; id?: string }
 const sessionKey = "privy:wallet-reload-fixture"
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
@@ -26,7 +26,7 @@ const read = (): User | null => {
   if (!raw) return null
   const fixture: Fixture = JSON.parse(raw)
   return {
-    id: "wallet-reload-user",
+    id: fixture.id ?? "wallet-reload-user",
     email: fixture.email ? { address: fixture.email } : undefined,
     linkedAccounts: fixture.linked.map((wallet) => ({
       ...wallet,
@@ -35,6 +35,11 @@ const read = (): User | null => {
   }
 }
 let user = read()
+window.addEventListener("wallet-test-reconnect", async () => {
+  const { reconnectWallet } = await import("../../../src/privy")
+  const result = await reconnectWallet(new AbortController().signal)
+  document.documentElement.dataset.walletTestReconnect = result
+})
 type ConnectCallbacks = {
   onSuccess: (value: { wallet: { address: string } }) => void
   onError: (error: string) => void
@@ -104,6 +109,13 @@ export function usePrivy() {
     authenticated: !!current,
     user: current,
     async logout() {
+      if (sessionStorage.getItem("wallet-test-logout") === "hold") {
+        const complete = new Promise<void>((resolve) =>
+          window.addEventListener("wallet-test-complete-logout", () => resolve(), { once: true }),
+        )
+        document.documentElement.dataset.walletTestLogout = "waiting"
+        await complete
+      }
       localStorage.removeItem(sessionKey)
       user = null
       update()
@@ -121,6 +133,7 @@ export function useLogin(callbacks: {
 }) {
   return {
     async login() {
+      window.dispatchEvent(new Event("wallet-test-login"))
       const fixture: Fixture = JSON.parse(sessionStorage.getItem("wallet-reload-test")!)
       const account = fixture.email ? undefined : await connect()
       localStorage.setItem(sessionKey, JSON.stringify(fixture))

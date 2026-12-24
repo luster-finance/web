@@ -59,10 +59,20 @@ export async function signIn() {
 }
 export async function signOut() {}
 export async function reconnectWallet(signal: AbortSignal): Promise<WalletConnection> {
+  if (signal.aborted) return "cancelled"
   const before = fixture
   if (!before || before.kind === "connecting") return "unavailable"
   publish({ kind: "connecting", account: before.account, signer: null })
-  await new Promise<void>((resolve) => setTimeout(resolve, scenario === "slow" ? 13_000 : 700))
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      signal.removeEventListener("abort", finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, scenario === "slow" ? 13_000 : 700)
+    signal.addEventListener("abort", finish, { once: true })
+    if (signal.aborted) finish()
+  })
   if (signal.aborted) {
     publish(before)
     return "cancelled"

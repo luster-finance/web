@@ -14,6 +14,13 @@ export function restLinkedDrawAudio() {
   takeLinkedDrawAudio()?.rest()
 }
 
+export function clearLinkedDrawIntent() {
+  try {
+    sessionStorage.removeItem("luster-open-free")
+  } catch {}
+  restLinkedDrawAudio()
+}
+
 export function primeLinkedDrawAudio() {
   primed ??= packSpeaker()
   primed.activate()

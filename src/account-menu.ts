@@ -1,5 +1,6 @@
 import { copyButton } from "./copy-button"
 import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
+import { clearLinkedDrawIntent } from "./edition/free-draw-intent"
 import { openSheet, restoreSheetFocus, type Sheet, waitForSheetExit } from "./edition/sheet"
 import { setText } from "./i18n/browser"
 import { onSession, signIn, signOut } from "./privy"
@@ -104,6 +105,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   }
   const requestSignOut = (event: MouseEvent) => {
     close(true, event)
+    clearLinkedDrawIntent()
     void signOut().catch(() => {})
   }
 

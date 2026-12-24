@@ -436,6 +436,181 @@ test("signing out cancels a wallet connection without a failure toast or purchas
   expect(control.asked.sendTransaction).toBeUndefined()
 })
 
+test("signing out after choosing a wallet discards the draw before another buyer signs in", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  const balanceWaiting = Promise.withResolvers<void>()
+  const releaseBalance = Promise.withResolvers<void>()
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    const { method, params } = route.request().postDataJSON()
+    if (method === "getBalance" && params[0] === address) {
+      balanceWaiting.resolve()
+      await releaseBalance.promise
+    }
+    return route.fallback()
+  })
+  const countLogins = () => page.locator("html").getAttribute("data-wallet-test-logins")
+  try {
+    await draw(page).click()
+    await connect(page).click()
+    await balanceWaiting.promise
+    expect(await remembered(page)).toBe(address)
+    await account(page).click()
+    await page.evaluate((wallet) => {
+      sessionStorage.setItem(
+        "wallet-reload-test",
+        JSON.stringify({ id: "wallet-reload-next-user", linked: [wallet] }),
+      )
+      sessionStorage.setItem("wallet-connect-mode", "wrong")
+      const root = document.documentElement
+      root.dataset.walletTestLogins = "0"
+      window.addEventListener("wallet-test-login", () => {
+        root.dataset.walletTestLogins = String(Number(root.dataset.walletTestLogins) + 1)
+      })
+    }, linked(wrong))
+    await page.getByRole("menuitem", { name: "Sign out" }).click()
+    const signInControl = page.getByRole("button", { name: "SIGN IN", exact: true })
+    await expect(signInControl).toBeVisible({ timeout: 2000 })
+    expect(await countLogins()).toBe("0")
+    releaseBalance.resolve()
+    await signInControl.click()
+    await expect(account(page)).toBeVisible()
+    await account(page).click()
+    await expect(page.locator(".account-identity")).toContainText(short(wrong.toBase58()))
+    await expect(draw(page)).toHaveText("Draw now")
+    expect(await countLogins()).toBe("1")
+    expect(control.asked.quote).toBeUndefined()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  } finally {
+    releaseBalance.resolve()
+  }
+})
+
+test("changing buyers before intake returns discards the unselected buyer's draw", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await expect(draw(page)).toHaveText("Draw now")
+  await expect(draw(page)).toBeEnabled()
+  const intakeWaiting = Promise.withResolvers<void>()
+  const releaseIntake = Promise.withResolvers<void>()
+  await page.route("**/api/gacha/status", async (route) => {
+    intakeWaiting.resolve()
+    await releaseIntake.promise
+    return route.fallback()
+  })
+  try {
+    await draw(page).click()
+    await intakeWaiting.promise
+    await expect(draw(page)).toHaveText("Checking…")
+    await account(page).click()
+    await page.evaluate(
+      (wallets) => {
+        sessionStorage.setItem(
+          "wallet-reload-test",
+          JSON.stringify({ id: "wallet-reload-next-user", linked: wallets }),
+        )
+        sessionStorage.setItem("wallet-connect-mode", "wrong")
+      },
+      [linked(wrong), linked(other)],
+    )
+    await page.getByRole("menuitem", { name: "Sign out" }).click()
+    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+    await expect(account(page)).toBeVisible()
+    releaseIntake.resolve()
+
+    await expect(draw(page)).toHaveText("Draw now", { timeout: 4000 })
+    await expect(connect(page)).toHaveCount(0)
+    await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-reconnect")))
+    await connect(page).click()
+    await expect(page.locator("html")).toHaveAttribute("data-wallet-test-reconnect", "connected")
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("luster-wallet-selection:wallet-reload-next-user"),
+      ),
+    ).toBe(wrong.toBase58())
+    await expect(draw(page)).toHaveText("Draw now")
+    await expect(draw(page)).toBeEnabled()
+    expect(control.asked.quote).toBeUndefined()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  } finally {
+    releaseIntake.resolve()
+  }
+})
+
+test("changing buyers while Gacha loads discards a draw from Market", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  const gachaWaiting = Promise.withResolvers<void>()
+  const releaseGacha = Promise.withResolvers<void>()
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch()
+    const script = await response.text()
+    if (script.includes("Missing #") && script.includes("m-ev") && script.includes("m-recent")) {
+      gachaWaiting.resolve()
+      await releaseGacha.promise
+    }
+    return route.fulfill({ response })
+  })
+  const finishLogout = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("wallet-test-complete-logout")))
+  try {
+    await page.locator("a[data-free-draw]").click()
+    await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+    await gachaWaiting.promise
+    expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).not.toBeNull()
+    await expect(draw(page)).toBeDisabled()
+    await page.evaluate(() => sessionStorage.setItem("wallet-test-logout", "hold"))
+    await account(page).click()
+    await page.getByRole("menuitem", { name: "Sign out" }).click()
+    await expect(page.locator("html")).toHaveAttribute("data-wallet-test-logout", "waiting")
+    await expect(account(page)).toBeVisible()
+    expect.soft(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+    await finishLogout()
+    await page.evaluate(
+      (wallet) => {
+        sessionStorage.setItem(
+          "wallet-reload-test",
+          JSON.stringify({ id: "wallet-reload-next-user", linked: [wallet] }),
+        )
+        sessionStorage.setItem("wallet-connect-mode", "no-signer")
+      },
+      linked(wrong, 20, "different_test_wallet"),
+    )
+    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+    await expect(account(page)).toBeVisible()
+    await account(page).click()
+    await expect(page.locator(".account-identity")).toContainText(short(wrong.toBase58()))
+    await expect(page.locator("#account-balance")).toHaveText("1.0000 SOL")
+    await page.keyboard.press("Escape")
+    const pendingDraw = await page.evaluate(() => sessionStorage.getItem("luster-open-free"))
+    const connects = requests.connects
+    releaseGacha.resolve()
+
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await expect(draw(page)).toBeEnabled({ timeout: 4000 })
+    await expect(draw(page)).toHaveText("Draw now")
+    await expect(connect(page)).toHaveCount(0)
+    expect(pendingDraw).toBeNull()
+    expect(requests.connects).toBe(connects)
+    expect(control.asked.quote).toBeUndefined()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  } finally {
+    releaseGacha.resolve()
+    await finishLogout().catch(() => {})
+  }
+})
+
 test("a wallet without transaction signing cannot take a quote", async ({ page }) => {
   const { control, requests } = await setup(page)
   await signIn(page)

@@ -74,6 +74,9 @@ export default function market(signal: AbortSignal) {
     fresh = slot("m-fresh")
   // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
   let drawWhenReady = cameToDraw()
+  // Guests have no buyer ID. A signed-in buyer without a Privy ID can still have a pending draw.
+  let buyerId: string | null | undefined
+  let buyerLifetime = new AbortController()
   let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
   prepareDrawAudio(signal)
   const restDrawAudio = () => drawAudio.rest()
@@ -213,7 +216,7 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  // --- The purchase. It belongs to one wallet: another wallet, or none, starts another flow.
+  // --- The purchase belongs to the current buyer and wallet.
   type Flow = ReturnType<typeof purchaseFlow<SavedPurchase>>
   const price = drawPrice()
   let flow: Flow | undefined
@@ -302,23 +305,25 @@ export default function market(signal: AbortSignal) {
     receipt("remember", "draw", signature)
   }
 
-  function startFlow() {
+  function startFlow(restart = false) {
     const scope = walletScope()
-    if (scope === current || signal.aborted) return
-    if (current && current !== scope) restDrawAudio()
+    if (signal.aborted || (!restart && scope === current)) return
+    if (restart || current) restDrawAudio()
     current = scope
-    void runFlow(scope).catch((error: unknown) => {
-      if (signal.aborted || current !== scope) return
+    running?.abort()
+    connectionNotice?.()
+    running = new AbortController()
+    const flowSignal = AbortSignal.any([signal, running.signal])
+    void runFlow(scope, flowSignal).catch((error: unknown) => {
+      if (flowSignal.aborted) return
       restDrawAudio()
       console.error(error)
       onState({ ...initialPurchase, pool: "unreadable" })
     })
   }
-  async function runFlow(scope: ReturnType<typeof walletScope>) {
-    running?.abort()
-    connectionNotice?.()
-    const owner = (running = new AbortController())
-    const flowSignal = AbortSignal.any([signal, owner.signal])
+  async function runFlow(scope: ReturnType<typeof walletScope>, flowSignal: AbortSignal) {
+    // Selecting a wallet starts its own flow, but the buyer's connection can finish across that change.
+    const connectionSignal = scope ? flowSignal : AbortSignal.any([signal, buyerLifetime.signal])
     // A finished reveal belongs to the wallet that drew it.
     reveal?.dispose()
     reveal = null
@@ -347,8 +352,8 @@ export default function market(signal: AbortSignal) {
         connectWallet(walletOpens) {
           if (wallet && session().wallet.signer?.address === wallet) return
           walletOpens()
-          return reconnectWallet(wallet ? flowSignal : signal).then((result) => {
-            if (result === "connected" && !wallet && !signal.aborted) {
+          return reconnectWallet(connectionSignal).then((result) => {
+            if (result === "connected" && !wallet && !connectionSignal.aborted) {
               drawWhenReady = true
               continueDraw()
             }
@@ -468,9 +473,17 @@ export default function market(signal: AbortSignal) {
     reveal = opening
   }
 
-  const off = onSession(({ ready }) => {
+  const off = onSession(({ ready, authenticated, user }) => {
     if (!ready) return
-    startFlow()
+    const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
+    const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
+    if (buyerChanged) {
+      drawWhenReady = false
+      buyerLifetime.abort()
+      buyerLifetime = new AbortController()
+    }
+    buyerId = nextBuyerId
+    startFlow(buyerChanged)
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })

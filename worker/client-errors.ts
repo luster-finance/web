@@ -86,6 +86,7 @@ export async function ingest(request: Request, bucket: MapBucket, log: (event: u
     event_id: event.event_id,
     release: event.release,
     exception: error.type,
+    ...(error.value ? { reason: error.value } : {}),
     mechanism: error.mechanism.type,
     frames: await restore(event, bucket),
     breadcrumbs: event.breadcrumbs,

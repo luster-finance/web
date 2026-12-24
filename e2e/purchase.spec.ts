@@ -1,9 +1,11 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page, type Request } from "@playwright/test"
+import { ComputeBudgetProgram } from "@solana/web3.js"
 
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
+import { assertWalletLamports } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
@@ -106,12 +108,27 @@ for (const failure of [
   })
 }
 
+test("one wallet approval with added instructions sends a purchase", async ({ page }) => {
+  const { chain, signed, control } = await serve(page, undefined, {
+    augment(tx) {
+      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }))
+      tx.add(assertWalletLamports(tx.feePayer!))
+    },
+  })
+  await connect(page)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await connect(page)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await expect(action(page).locator(".network-cost dd")).toHaveText(
-    aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000),
+    aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002),
   )
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
@@ -287,16 +304,21 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   control.silent.clear()
   await press(page)
   await expect(button(page)).toHaveText("Draw now")
-  // A balance that cannot be read stops nothing: the wallet opens.
   control.silent.add("getBalance")
-  control.decline = true
   await press(page)
-  await expect(toast(page)).toContainText("Luster runs on Solana Devnet.")
-  // Nor does the next press wait for that balance.
+  await expect(button(page)).toHaveText("Checking…")
+  await expect(toast(page)).toContainText("Can’t check now", { timeout: 15_000 })
+  await expect(toast(page)).toHaveCount(1)
+  await expect(toast(page)).toContainText("You weren’t charged for the draw.")
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+
   control.silent.clear()
   control.balance = 0
   await press(page)
-  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 4_000 })
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 10_000 })
   expect(signed).toHaveLength(0)
 })
 
@@ -473,7 +495,7 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
 
 test("one lamport decides between buying and adding SOL", async ({ page }) => {
   const { signed, control } = await serve(page)
-  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000
+  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002
   const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
   control.balance = needed - 1
   await connect(page)

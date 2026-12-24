@@ -20,6 +20,9 @@ export function MarketPage({ display, first }: { display: Display; first?: numbe
   const amount = lamports === null ? "—" : solAmount(lamports)
   return (
     <div className="market">
+      <template id="result-draw-cost-template">
+        <DrawCost id="result-draw-cost" display={display} />
+      </template>
       <div className="market-grid">
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">

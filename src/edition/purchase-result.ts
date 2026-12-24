@@ -4,6 +4,7 @@ import { proofLimits } from "../gacha/purchase-view"
 import { asset, coinDisplayName } from "../inventory/v3"
 import { h, number, short } from "../ui"
 import { addressLink } from "../v3/view"
+import { mountDrawCost } from "./draw-cost"
 import { drawResultFrame, resultPrize } from "./machine"
 
 const support = "support@luster.finance"
@@ -13,6 +14,7 @@ export function purchaseResultCard(
   result: PurchaseResult,
   check: BlockCheck,
   again?: (event: MouseEvent) => void,
+  feeSignal?: AbortSignal,
 ) {
   const { serial } = result
   const line = (tone: "ok" | "pending" | "bad", text: string) =>
@@ -42,9 +44,21 @@ export function purchaseResultCard(
     facts,
     h("p", { className: "proof-limits" }, proofLimits),
   )
+  const template =
+    again && feeSignal && document.querySelector<HTMLTemplateElement>("#result-draw-cost-template")
+  const amounts = template?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined
   const drawAgain =
     again &&
-    h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Draw again")
+    h(
+      "button",
+      {
+        type: "button",
+        className: "btn btn-primary",
+        ariaDescribedBy: amounts?.id,
+        onclick: again,
+      },
+      "Draw again",
+    )
   const coins = h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins")
 
   const matched = "Block value matches 2 network providers"
@@ -101,14 +115,21 @@ export function purchaseResultCard(
     proof.open = true
     if (drawAgain && document.activeElement === drawAgain) coins.focus({ preventScroll: true })
     drawAgain?.remove()
+    amounts?.remove()
   }
 
   const card = drawResultFrame(
     coinDisplayName(asset(serial)),
     serial,
     [...resultPrize(serial, result.poolBefore), proof],
-    drawAgain && h("div", {}, drawAgain, coins),
+    drawAgain && h("div", {}, amounts, drawAgain, coins),
   )
   showCheck(check)
-  return { ...card, showCheck }
+  return {
+    ...card,
+    showCheck,
+    onOpen() {
+      if (amounts?.isConnected && feeSignal) void mountDrawCost(amounts, feeSignal)
+    },
+  }
 }

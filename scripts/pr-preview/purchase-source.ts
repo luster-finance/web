@@ -226,10 +226,15 @@ document.addEventListener("purchase-preview", (event) => {
 
 function showResult(check: Check, buyer: string, signal: AbortSignal) {
   answer = sampleCheck(check)
-  card = purchaseResultCard({ ...sample, buyer }, answer, () => {
-    sheet?.close()
-    document.querySelector<HTMLElement>("#m-action button")?.click()
-  })
+  card = purchaseResultCard(
+    { ...sample, buyer },
+    answer,
+    () => {
+      sheet?.close()
+      document.querySelector<HTMLElement>("#m-action button")?.click()
+    },
+    signal,
+  )
   sheet = openResultSheet(card, { fullHeight: true, opener: null })
   signal.addEventListener("abort", () => sheet?.dispose(), { once: true })
 }

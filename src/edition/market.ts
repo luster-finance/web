@@ -591,7 +591,7 @@ export default function market(signal: AbortSignal) {
         result.ticket,
         Promise.resolve({
           tier: prizeOf(result.serial).tier,
-          renderCard: () => (card = purchaseResultCard(result, check, again)),
+          renderCard: () => (card = purchaseResultCard(result, check, again, flowSignal)),
         }),
       )
       void source.checkBlock(result).then((answer) => {

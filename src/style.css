@@ -310,6 +310,7 @@ dialog.sheet :where(.sheet-close, .tile, .notice) { background: var(--surface) }
 dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
+.sheet-actions:has(> #result-draw-cost) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px }
 .framed-sheet:has(.result-card) .sheet-heading h2 { grid-column: 1 / -1; grid-row: 1; margin-inline: 44px; text-align: center }
 .framed-sheet:has(.result-card) > .sheet-body { align-content: safe center }
 .account-sheet.framed-sheet .sheet-heading { border-bottom: 0 }
@@ -812,6 +813,10 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 @media (640px <= width <= 1023px) {
   .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
   .draw-bar .draw-cost-label {margin-left:10px}
+}
+@media (width >= 640px) {
+  #result-draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
+  #result-draw-cost .draw-cost-label {margin-left:10px}
 }
 .btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
 .draw-bar > .btn {min-width:0}

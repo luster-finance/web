@@ -749,6 +749,7 @@ test.describe("the block check in the proof", () => {
       await expect(sheet.getByText("Draw calculation verified")).toHaveCount(1 - warnings)
       await expect(sheet.getByText("Provider value")).toHaveCount(warnings)
       await expect(sheet.getByRole("button", { name: "Draw again" })).toHaveCount(1 - warnings)
+      await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(1 - warnings)
       await expect(sheet.locator(".facts a")).toHaveCount(1)
       await expect(sheet.locator(".proof-limits")).toContainText("the proof can’t rule this out")
     }
@@ -803,10 +804,13 @@ test.describe("the block check in the proof", () => {
       await open(page, { check: "checking" })
       const sheet = resultSheet(page)
       await expect(sheet.locator(".draw-checks .sk")).toHaveCount(1)
+      await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(1)
       await expect(sheet.locator(".draw-checks")).not.toContainText("not checked")
       await sheet.getByRole("button", { name: focused }).focus()
       await send(page, { check: "mismatched" })
       await expect(sheet.getByRole("alert")).toHaveCount(1)
+      await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(0)
+      await expect(sheet.locator(".sheet-actions > a:only-child")).toBeVisible()
       await expect(
         focused === "Close"
           ? sheet.getByRole("button", { name: "Close" })

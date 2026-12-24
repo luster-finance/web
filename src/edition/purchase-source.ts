@@ -97,7 +97,7 @@ export async function purchaseSource({
       ...shared,
       async canPay(cost) {
         const balance = await readBalance(wallet, false)
-        if (balance === null || !current) throw new Error("The wallet's balance is not known")
+        if (balance === null || !current) return null
         return balance >= balanceForDraw(price, { ...current, cost })
       },
       ...chain.purchaseChain({

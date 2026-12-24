@@ -21,12 +21,12 @@ type Answer<T> = T | Error | Promise<T>
 function setup(start: Partial<PurchaseState> = {}) {
   page = new AbortController()
   const chain = { pool: "open", intake: "open", cost: 3_000_000, funded: true } as {
-    funded: Answer<boolean>
+    funded: Answer<boolean | null> | (() => Promise<boolean | null>)
     pool: Answer<"open" | "busy" | "soldOut" | "notOpen">
     intake: Answer<"open" | "paused">
     cost: Answer<number>
   }
-  const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0 }
+  const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0, balance: 0 }
   const tab = { hidden: false }
   let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
   let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
@@ -41,7 +41,12 @@ function setup(start: Partial<PurchaseState> = {}) {
     },
     readIntake: () => read(chain.intake),
     readCost: () => read(chain.cost),
-    canPay: () => read(chain.funded),
+    canPay() {
+      calls.balance++
+      const answer = chain.funded
+      // A balance discarded by the service is also unreadable.
+      return typeof answer === "function" ? answer() : read(answer)
+    },
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
@@ -145,7 +150,7 @@ describe("a read that never answers", () => {
     }
   })
 
-  test("of the balance stops nothing, and its late answer changes nothing", async () => {
+  test("of the balance stops the purchase, even if it later says there was enough", async () => {
     const p = setup()
     await settle()
     const late = Promise.withResolvers<boolean>()
@@ -154,11 +159,25 @@ describe("a read that never answers", () => {
     await pass(READ_MS - 1)
     expect(p.calls.buy).toBe(0)
     await pass(1)
-    expect(p.view().step).toBe("wallet")
-    late.resolve(false)
+    expect(p.view().notice?.about).toBe("unreadable")
+    late.resolve(true)
     await settle()
-    expect(p.view().step).toBe("wallet")
-    expect(p.calls).toMatchObject({ short: 0, buy: 1, wallet: 1 })
+    expect(p.view().notice?.about).toBe("unreadable")
+    expect(p.calls).toMatchObject({ balance: 1, short: 0, buy: 0, wallet: 0 })
+  })
+
+  test("the second balance read shares the original deadline", async () => {
+    const p = setup()
+    const first = Promise.withResolvers<boolean>()
+    p.chain.funded = () => (p.calls.balance === 1 ? first.promise : new Promise(() => {}))
+    await p.press()
+    await pass(READ_MS - 1)
+    first.reject(failure)
+    await settle()
+    expect(p.calls.balance).toBe(2)
+    await pass(1)
+    expect(p.view().notice?.about).toBe("unreadable")
+    expect(p.calls).toMatchObject({ short: 0, buy: 0, wallet: 0 })
   })
 
   test("after Check again or in the background does not stop the next read", async () => {
@@ -328,12 +347,28 @@ describe("a press", () => {
     expect(p.calls.short).toBe(1)
   })
 
-  test("goes on when the balance cannot be read", async () => {
+  for (const unknown of [new Error("HTTP 429"), null]) {
+    test(`a missing balance (${unknown?.message ?? "discarded read"}) stops before the quote`, async () => {
+      const p = setup()
+      p.chain.funded = unknown
+      await p.press()
+      expect(p.view().notice?.about).toBe("unreadable")
+      expect(p.view().step).toBe("ready")
+      expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
+      p.chain.funded = true
+      await p.press()
+      expect(p.calls).toMatchObject({ balance: 3, short: 0, buy: 1, wallet: 1 })
+    })
+  }
+
+  test("a retry that finds a shortage opens Add SOL without a quote", async () => {
     const p = setup()
-    await settle()
-    p.chain.funded = failure
+    p.chain.funded = async () => {
+      if (p.calls.balance === 1) throw failure
+      return false
+    }
     await p.press()
-    expect(p.calls).toMatchObject({ short: 0, buy: 1, wallet: 1 })
+    expect(p.calls).toMatchObject({ balance: 2, short: 1, buy: 0, wallet: 0 })
   })
 
   test("says to confirm in the wallet only when the wallet opens", async () => {

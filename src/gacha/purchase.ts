@@ -44,7 +44,7 @@ export interface PurchaseServices<Result> {
   /** Lamports besides the price, at the chain's current rates. */
   readCost(): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
-  canPay(cost: number): Promise<boolean>
+  canPay(cost: number): Promise<boolean | null>
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
   connectWallet?(walletOpens: () => void): Promise<WalletConnection> | undefined
   /**
@@ -156,6 +156,27 @@ export function purchaseFlow<Result>({
     answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
   }
 
+  async function readFunding(cost: number) {
+    let finished = false
+    const read = async () => {
+      try {
+        return await services.canPay(cost)
+      } catch {
+        return null
+      }
+    }
+    try {
+      return await within(
+        READ_MS,
+        read().then((funded) => funded ?? (finished || signal.aborted ? null : read())),
+      )
+    } catch {
+      return null
+    } finally {
+      finished = true
+    }
+  }
+
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
     turn++
@@ -163,10 +184,10 @@ export function purchaseFlow<Result>({
     const read = await readConditions()
     if (signal.aborted) return
     if (!canDraw(read)) return answer(read)
-    // Only once the buyer can draw: more SOL would not help with a pool that is taken or closed. A balance that
-    // cannot be read stops nothing, because the network refuses a purchase the wallet cannot pay.
-    const funded = await within(READ_MS, services.canPay(read.cost!)).catch(() => true)
+    // A closed pool needs no balance read. An open pool still needs a known balance.
+    const funded = await readFunding(read.cost!)
     if (signal.aborted) return
+    if (funded === null) return answer(read, { after: { kind: "unprepared" } })
     if (!funded) {
       answer(read)
       return onShort()

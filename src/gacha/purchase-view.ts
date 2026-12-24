@@ -24,6 +24,7 @@ export type Aftermath =
   | { kind: "refused" }
   | { kind: "cancelled" }
   | { kind: "walletCancelled" }
+  | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }
 
 export type PurchaseState = {
@@ -174,7 +175,7 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
           detail: "A network fee may have been charged.",
           stays: true,
         }
-  if (step === "unreadable")
+  if (step === "unreadable" || after?.kind === "unprepared")
     return {
       about: "unreadable",
       kind: "error",

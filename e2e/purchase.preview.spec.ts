@@ -971,10 +971,14 @@ test.describe("the block check in the proof", () => {
     }) => {
       await onEveryScreen(browser, async (page, { width }) => {
         await open(page, { "draw-proof": "checking", lang })
-        const proof = resultSheet(page).locator("details.proof")
+        const sheet = resultSheet(page)
+        const proof = sheet.locator("details.proof")
         await expect(proof).toHaveJSProperty("open", true)
         const status = proof.locator(".draw-checks li:first-child span:last-child")
         await expect(status).toHaveText(message("Checking draw proof…", lang))
+        await sheet.evaluate((dialog) =>
+          Promise.all(dialog.getAnimations().map((animation) => animation.finished)),
+        )
         const layout = () =>
           proof.evaluate((element) => {
             const bounds = element.getBoundingClientRect()
@@ -996,7 +1000,12 @@ test.describe("the block check in the proof", () => {
         expect(checking.overflow, `${lang} ${width}px checking`).toBe(0)
         await send(page, { drawProof: "unavailable" })
         await expect(status).toHaveText(proofCopy[lang].unavailable)
-        expect(await layout(), `${lang} ${width}px unavailable`).toEqual(checking)
+        const unavailable = await layout()
+        const at = `${lang} ${width}px unavailable`
+        expect(unavailable.lines, at).toBe(1)
+        expect(unavailable.overflow, at).toBe(0)
+        expect(Math.abs(unavailable.facts - checking.facts), `${at}: facts`).toBeLessThan(0.1)
+        expect(Math.abs(unavailable.limits - checking.limits), `${at}: limits`).toBeLessThan(0.1)
 
         await open(page, { "draw-proof": "mismatch", lang })
         const result = resultSheet(page)

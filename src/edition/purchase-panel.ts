@@ -66,7 +66,11 @@ export function purchasePanel({
       }
       onStock(view.step === "soldOut")
     }
-    tellPurchase(state, view.notice, !!(shown?.own || shown?.checking))
+    tellPurchase(
+      state,
+      view.notice,
+      !!(shown?.own || shown?.checking || state.after?.kind === "expiredPress"),
+    )
     if (
       before &&
       (view.label !== before.label || view.spoken !== before.spoken) &&

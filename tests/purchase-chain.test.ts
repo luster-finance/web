@@ -109,8 +109,8 @@ async function visit(
       active = false
       page.abort()
     },
-    async press() {
-      void flow.draw()
+    async press(guard?: Parameters<typeof flow.draw>[0]) {
+      void flow.draw(guard)
       await settle()
     },
     async check() {
@@ -127,6 +127,52 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const reason of ["expired", "differentAccount"] as const)
+    test(`an intent blocked by ${reason} before the quote leaves the next draw available`, async () => {
+      const chain = testChain()
+      const check = chain.rpc.getGenesisHash
+      let valid = true
+      let quotes = 0
+      chain.rpc.getGenesisHash = async () => {
+        valid = false
+        return check()
+      }
+      const tab = await visit(chain, memoryStorage(), {
+        quote: (request) => {
+          quotes++
+          return chain.quote(request)
+        },
+      })
+      await tab.press(() => (valid ? null : reason))
+      expect(quotes).toBe(0)
+      expect(tab.wallet.asked).toBe(0)
+      expect(tab.view().step).toBe("ready")
+      if (reason === "expired")
+        expect(tab.view().notice).toMatchObject({ about: "unreadable", title: "Can’t check now" })
+      else expect(tab.view().notice).toBeNull()
+      await tab.press()
+      expect(quotes).toBe(1)
+      expect(tab.chain.calls.sent).toBe(1)
+    })
+
+  test("an abandoned press asks for no signature once its quote arrives", async () => {
+    const chain = testChain()
+    let valid = true
+    const tab = await visit(chain, memoryStorage(), {
+      async quote(request) {
+        const answer = await chain.quote(request)
+        valid = false
+        return answer
+      },
+    })
+    await tab.press(() => (valid ? null : "differentAccount"))
+    expect(tab.wallet.asked).toBe(0)
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+  })
+
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
     const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })

@@ -656,6 +656,128 @@ test("Gacha continues after a slow approval in the open Privy modal", async ({ p
   expect(control.asked.sendTransaction).toBeUndefined()
 })
 
+test("a connection open for five minutes expires the draw with one notice", async ({ page }) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.clock.install()
+  await draw(page).click()
+  await expect(connect(page)).toBeVisible()
+
+  await page.clock.fastForward(300_001)
+  const expired = toast(page).filter({ hasText: "Can’t check now" })
+  await expect(expired).toHaveCount(1)
+  await expect(draw(page)).toHaveText("Draw now")
+  await connect(page).click()
+  await expect(connect(page)).toHaveCount(0)
+  await expect(expired).toHaveCount(1)
+  expect(control.asked.quote).toBeUndefined()
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a draw waiting on an existing connection expires without another wallet prompt", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  await page.clock.install()
+  await page.evaluate(() => {
+    sessionStorage.setItem("wallet-connect-mode", "late")
+    window.dispatchEvent(new Event("wallet-test-reconnect"))
+  })
+  await expect.poll(() => requests.connects).toBe(2)
+  await page.evaluate(() => {
+    document.addEventListener(
+      "luster-draw-intent",
+      () => {
+        const press = JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null") as {
+          at: number
+        } | null
+        if (!press) return
+        const deadline = press.at + 30_000
+        const timers: Window = window
+        const schedule = timers.setTimeout.bind(timers)
+        timers.setTimeout = (handler, delay, ...args) => {
+          const timer = schedule(handler, delay, ...args)
+          // The route can paint the draw button before it takes the press and schedules expiry.
+          if (location.pathname === "/" && delay && Math.abs(Date.now() + delay - deadline) <= 5) {
+            timers.setTimeout = schedule
+            document.documentElement.dataset.drawDeadlineArmed = "true"
+          }
+          return timer
+        }
+      },
+      { once: true },
+    )
+  })
+  await page.locator("a[data-free-draw]").click()
+  await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+  await expect(page.locator("html")).toHaveAttribute("data-draw-deadline-armed", "true")
+  await page.clock.fastForward(30_001)
+  await expect(toast(page).filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-reconnect", "connected")
+  await expect(draw(page)).toHaveText("Draw now")
+  expect(requests).toEqual({ connects: 2, signatures: 0 })
+  expect(control.asked.quote).toBeUndefined()
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a second buyer can sign in during a connection without taking over the draw", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "late"))
+  await draw(page).click()
+  await expect.poll(() => requests.connects).toBe(2)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).waitFor()
+  await page.evaluate((wallet) => {
+    sessionStorage.setItem(
+      "wallet-reload-test",
+      JSON.stringify({ id: "wallet-reload-next-user", linked: [wallet] }),
+    )
+    sessionStorage.setItem("wallet-connect-mode", "wrong")
+  }, linked(wrong))
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await expect(account(page)).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+  await expect(draw(page)).toHaveText("Draw now")
+  await expect(toast(page)).toHaveCount(0)
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("repeated presses while a reconnected draw is signing request one signature", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await connect(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await draw(page).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+    button.click()
+  })
+  await expect(draw(page)).toHaveText("Confirm in your wallet…")
+  expect(requests).toEqual({ connects: 2, signatures: 1 })
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
 test("a Privy modal that never opens can be retried and closed", async ({ page }) => {
   await setup(page, [linked(other), linked(buyer)])
   await signIn(page)

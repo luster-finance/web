@@ -2,7 +2,7 @@ name: check
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
 
 permissions:
   contents: read
@@ -86,6 +86,9 @@ jobs:
             tests: |
               bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
               bunx playwright test draw-cost.spec.ts --project="desktop-*"
+          - name: draw from another page
+            server: draw-account
+            tests: bunx playwright test draw-account.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: external wallet reload
             server: wallet-reload
             tests: bunx playwright test wallet-reload.spec.ts --project="desktop-*"
@@ -98,6 +101,7 @@ jobs:
           SERVER: ${{ matrix.server }}
         run: |
           mode=production
+          config=()
           case "$SERVER" in
             public)
               port=5179 ready=/market
@@ -114,6 +118,12 @@ jobs:
               bun run build --mode pr-preview
               echo "PR_PREVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
               ;;
+            draw-account)
+              port=5180 ready=/market
+              config=(--config e2e/fixtures/draw-account/vite.config.ts)
+              bun run build "${config[@]}"
+              echo "DRAW_ACCOUNT_E2E=1" >> "$GITHUB_ENV"
+              ;;
             wallet-reload)
               port=5179 ready=/profile mode=wallet-reload
               bun run build --mode "$mode"
@@ -125,7 +135,7 @@ jobs:
               ;;
           esac
           echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
-          nohup node node_modules/vite/bin/vite.js preview --mode "$mode" --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          nohup node node_modules/vite/bin/vite.js preview "${config[@]}" --mode "$mode" --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
           for _ in {1..30}; do
             curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
             sleep 1

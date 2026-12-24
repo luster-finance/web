@@ -1,8 +1,9 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
+import { discardLinkedDraw, rememberDrawAccount } from "./edition/draw-intent"
 import {
-  clearLinkedDrawIntent,
+  drawIntentSettings,
   installFreeDrawIntent,
   primeLinkedDrawAudio,
   restLinkedDrawAudio,
@@ -10,11 +11,12 @@ import {
 import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
 import { noPress } from "./menu-press"
-import { mountPrivy, onSession } from "./privy"
+import { mountPrivy, onSession, session } from "./privy"
 import type { PageId } from "./routes"
 import { rememberSession } from "./session-hint"
 import { h } from "./ui"
 import { warmIndex } from "./v3/api"
+import { walletScope } from "./wallet-scope"
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
@@ -25,12 +27,25 @@ export function mountShellControls() {
     document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
     if (!ready) return
     const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
-    if (buyerId !== undefined && buyerId !== nextBuyerId) clearLinkedDrawIntent()
+    const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
+    if ((!authenticated || buyerChanged) && discardLinkedDraw("signedIn")) restLinkedDrawAudio()
     buyerId = nextBuyerId
     rememberSession(authenticated)
+    const account = walletScope()
+    if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
   })
   warmIndex()
-  const stopDraw = installFreeDrawIntent()
+  const stopDraw = installFreeDrawIntent(drawIntentSettings, () => {
+    const { ready, authenticated, user, wallet } = session()
+    if (!ready) return
+    if (!authenticated) return null
+    return (
+      walletScope() ??
+      ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
+        ? { user: user.id, address: null }
+        : undefined)
+    )
+  })
   const account = document.querySelector(".account")
   const lifetime = new AbortController()
   document.addEventListener("luster-draw-intent", primeLinkedDrawAudio, { signal: lifetime.signal })

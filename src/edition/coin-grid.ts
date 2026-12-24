@@ -8,6 +8,7 @@ import { h } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
 import { availableIn } from "../v3/pool"
 import type { Inventory } from "../v3/types"
+import { mountDrawCost } from "./draw-cost"
 import { showFocused } from "./focus-room"
 import { marketCardDepartureResumedEvent } from "./market-departure-entry"
 import { bindSortFilter } from "./sort-filter"
@@ -238,6 +239,7 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
 
 export default function marketGrid(signal: AbortSignal) {
   const catalog = document.querySelector<HTMLElement>(".market-catalog")!
+  void mountDrawCost(catalog, signal)
   prefetchVisibleCoins(catalog, signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!

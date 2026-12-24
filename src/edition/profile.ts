@@ -1,10 +1,12 @@
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { copyButton } from "../copy-button.ts"
+import { drawPrice } from "../gacha/draw-price"
 import { prizeOf } from "../gacha/prizes.ts"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { sol } from "../gacha/purchase-view"
-import { displayYen as yen, setText } from "../i18n/browser"
+import { display, displayYen as yen, setText } from "../i18n/browser"
+import { message } from "../i18n/messages"
 import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
@@ -15,7 +17,8 @@ import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
 import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "./deposit"
-import { readBalanceForDraw } from "./draw-balance"
+import { balanceForDraw } from "./draw-balance"
+import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
 import { savedPurchases } from "./purchase-source"
@@ -80,6 +83,7 @@ export default function profile(signal: AbortSignal) {
   if (!walletBox || !coinsBox || !pullsBox) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
+  const drawCost = walletBox.querySelector<HTMLElement>("#profile-draw-cost")!
   let historySheet: Sheet | null = null,
     address: string | null = null,
     page = 1
@@ -160,7 +164,7 @@ export default function profile(signal: AbortSignal) {
     reconnectStatus?.replaceChildren()
   }
 
-  function showWallet(current: NonNullable<typeof scope>) {
+  function showWallet(current: NonNullable<typeof scope>, walletSignal: AbortSignal) {
     const balance = h("span")
     const add = h(
       "button",
@@ -173,18 +177,20 @@ export default function profile(signal: AbortSignal) {
     )
     const draw = h(
       "a",
-      { className: "btn btn-secondary", href: "/", dataset: { freeDraw: "" } },
+      {
+        className: "btn btn-secondary",
+        href: "/",
+        dataset: { freeDraw: "" },
+        ariaDescribedBy: drawCost.id,
+      },
       "Draw now",
     )
     walletCard = { balance, add, draw }
+    needed = undefined
     paintBalance()
-    void readBalanceForDraw().then(
-      (value) => {
-        needed = value
-        if (!signal.aborted) paintBalance()
-      },
-      () => {}, // Without it neither button is singled out as the next step.
-    )
+    // The first-render row may have been detached during sign-in or a language change.
+    for (const label of drawCost.querySelectorAll<HTMLElement>("[data-copy]"))
+      label.textContent = message(label.dataset.copy!, display().locale)
     walletBox!.replaceChildren(
       h(
         "div",
@@ -202,8 +208,19 @@ export default function profile(signal: AbortSignal) {
           h("span", { className: "wallet-network" }, "Devnet"),
         ),
       ),
-      h("div", { className: "wallet-actions" }, add, draw),
+      h(
+        "div",
+        { className: "wallet-purchase" },
+        drawCost,
+        h("div", { className: "wallet-actions" }, add, draw),
+      ),
     )
+    void mountDrawCost(drawCost, walletSignal).then((cost) => {
+      const price = drawPrice()
+      if (!cost || price === null || walletSignal.aborted || walletScope() !== current) return
+      needed = balanceForDraw(price, cost)
+      paintBalance()
+    })
   }
 
   function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
@@ -364,7 +381,7 @@ export default function profile(signal: AbortSignal) {
     page = 1
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
-    showWallet(next)
+    showWallet(next, AbortSignal.any([signal, polling.signal]))
     coinsBox.replaceChildren(
       h("p", { className: "sr-only", role: "status" }, "Loading…"),
       placeholders?.cloneNode(true) ?? "",

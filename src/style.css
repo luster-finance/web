@@ -494,7 +494,8 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 .wallet-id { display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; font: 400 14px/20px var(--mono); font-feature-settings: "tnum" 1 }
 .wallet-id .ext { text-decoration: none; white-space: nowrap }
 .wallet-network { margin-inline-start: 6px; font: 400 13px/20px var(--sans); color: var(--secondary) }
-.wallet-actions { display: flex; gap: 8px; align-self: flex-end }
+.wallet-purchase { display: grid; gap: 4px; align-self: flex-end }
+.wallet-actions { display: flex; gap: 8px }
 /* Add SOL and Draw now trade primary and secondary when the balance arrives, so both keep one padding and neither moves. */
 .wallet-actions .btn { padding-inline: 22px }
 .copy-button:not(.btn) { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--secondary); cursor: pointer; transition: transform 160ms var(--quick) }
@@ -520,7 +521,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 @media (max-width: 639px) {
   .wallet-card:not(:has(.wallet-actions)), html[data-session=out] .wallet-card { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
   .wallet-card { padding: 16px 20px; min-height: 198px }
-  .wallet-actions { width: 100% }
+  .wallet-purchase { width: 100% }
   .wallet-actions .btn { flex: 1; padding-inline: 12px }
 }
 @media (min-width: 640px) {
@@ -724,10 +725,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
 .market-catalog .prize-row b {white-space:normal;font-size:12px}
 .market-catalog>.btn {justify-self:start}
-.catalog-head,.pack-link {display:flex;align-items:center;justify-content:space-between;gap:16px}
-.catalog-head {padding:12px 0 20px;border-bottom:1px solid var(--outline)}
-.pack-link {padding:6px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg)}
-.catalog-head .pack-link {min-height:74px}
+.catalog-head {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 20px;border-bottom:1px solid var(--outline)}
+.pack-link {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 16px;padding:8px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg)}
 .catalog-head .pack-link:not(:has(.btn)) {visibility:hidden}
 .pack-link small {display:block;color:var(--secondary)}
 .market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -735,7 +734,11 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-view {gap:32px}
 /* At 40px a two-word coin name wraps on a phone and pushes Draw now under the tab bar. */
-@media (max-width: 767px) { #coin-page h1 { font: var(--headline-sm) } }
+@media (max-width: 767px) {
+  #coin-page h1 {font:var(--headline-sm)}
+  .back-link:has(+ #coin-page) {margin-bottom:8px}
+  #coin-page .coin-view {gap:16px}
+}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
@@ -749,24 +752,23 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
   .market-grid {gap:24px}
   .machine {padding:8px 14px;gap:7px}
   .machine .stage {--pack-width:118px}
-  .draw-bar:not([hidden]) {display:flex;position:fixed;inset:auto 0 0;z-index:30;align-items:center;gap:12px;min-height:calc(72px + env(safe-area-inset-bottom));padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);border-top:1px solid var(--outline)}
+  .draw-bar:not([hidden]) {display:grid;position:fixed;inset:auto 0 0;z-index:30;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 12px;min-height:calc(88px + env(safe-area-inset-bottom));padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);box-shadow:inset 0 1px var(--outline)}
   /* Room for the fixed Draw bar after the footer, so the whole footer scrolls clear of it. */
-  #app:has(#draw-bar) {padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  #app:has(#draw-bar) {padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .market-catalog .prizes {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:767px){
   .market .prizes,.market-catalog .prizes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
-  .pack-link {gap:8px}
-  .pack-link > div {flex:1;min-width:0}
-  .pack-link > .btn {flex:none;max-width:50%;height:auto;min-height:48px;padding:8px 12px;white-space:normal;text-align:center}
+  .pack-link {column-gap:8px}
+  .pack-link > .btn {padding-inline:12px;text-align:center}
   dialog.sheet.framed-sheet[data-sheet-full] {width:100%;height:100dvh;max-height:100dvh;border-radius:0}
   .coin-filters {gap:4px}
 }
 @media(max-width:639px){
   #app {--tab-bar:calc(56px + env(safe-area-inset-bottom));padding-bottom:var(--tab-bar)}
-  #app:has(#draw-bar) {padding-bottom:calc(72px + var(--tab-bar))}
-  .draw-bar:not([hidden]) {bottom:var(--tab-bar);min-height:72px;padding-bottom:8px}
+  #app:has(#draw-bar) {padding-bottom:calc(88px + var(--tab-bar))}
+  .draw-bar:not([hidden]) {bottom:var(--tab-bar);min-height:88px;padding-bottom:8px}
   .bar {width:calc(100% - 32px);gap:8px}
   .bar .brand .lockup {display:none}
   .bar .brand .mark {display:block}
@@ -796,8 +798,20 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .network-cost dt {color:var(--secondary)}
 /* Room for every two-digit amount, so the answer takes the place of its placeholder. */
 .network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
+.draw-cost {display:grid;grid-column:1 / -1;grid-template-columns:minmax(0,1fr) auto auto;column-gap:6px;height:20px;line-height:20px;white-space:nowrap}
+.draw-cost-price {container-type:inline-size;color:var(--on-surface);font:500 14px/20px var(--mono)}
+.draw-cost-price > span {font-size:clamp(11px,calc((100cqi/var(--characters) - .5px)/.6),14px)}
+.draw-cost-label {color:var(--secondary);font-size:12px}
+.draw-cost-fee {width:11ch;color:var(--on-surface);font:500 12px/20px var(--mono);text-align:right}
+.draw-cost-stacked {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+.draw-cost-stacked :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+.draw-cost-stacked .draw-cost-price {width:100%}
+@media (640px <= width <= 1023px) {
+  .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
+  .draw-bar .draw-cost-label {margin-left:10px}
+}
 .btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
-.draw-bar > .btn {flex:1;min-width:0}
+.draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
@@ -835,6 +849,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-content label {min-height:44px}
 }
 #coin-page .pack-link {margin-block:12px}
+@media (max-width: 767px) { #coin-page .pack-link {margin-top:8px} }
 .btn-draw[data-look=draw]::before,.draw-bar > [data-look=draw]::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
@@ -864,7 +879,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}
 @media(max-width:639px){
-  .pack-link {gap:6px}
+  .pack-link {column-gap:6px}
   .pack-link b,.pack-link small,.pack-link>.btn,.draw-bar>.btn {white-space:nowrap}
   .pack-link b {font-size:14px}
   .pack-link small {font-size:11px}

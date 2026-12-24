@@ -1,0 +1,240 @@
+import { expect, test, type Locator, type Page } from "@playwright/test"
+
+import { rentPerByte, sampleCost } from "../scripts/pr-preview/purchase-scenarios"
+import { drawPrice } from "../src/gacha/draw-price"
+import { aboutSol, sol } from "../src/gacha/purchase-view"
+import { message } from "../src/i18n/messages"
+
+const origin = process.env.PR_PREVIEW_URL
+test.skip(!origin, "Requires the read-only PR preview")
+
+const locations = [
+  { path: "/", row: "#bar-draw-cost", button: "#draw-bar button", unit: "#draw-bar", height: 88 },
+  {
+    path: "/market",
+    row: "#market-draw-cost",
+    button: ".pack-link a",
+    unit: ".pack-link",
+    height: 90,
+  },
+  {
+    path: "/profile",
+    row: "#profile-draw-cost",
+    button: "#p-wallet a[data-free-draw]",
+    unit: "#p-wallet",
+    height: 144,
+  },
+  {
+    path: "/coins/51",
+    row: "#coin-draw-cost",
+    button: ".pack-link a",
+    unit: ".pack-link",
+    height: 90,
+  },
+] as const
+const rentMethod = "getMinimumBalanceForRentExemption"
+const price = sol(drawPrice()!)
+const amount = aboutSol(sampleCost())
+
+function geometry(row: Locator) {
+  return row.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    const contents = (selector: string) => {
+      const range = document.createRange()
+      range.selectNodeContents(node.querySelector(selector)!)
+      return range.getBoundingClientRect()
+    }
+    const price = contents(".draw-cost-price")
+    const label = contents(".draw-cost-label:not(.sr-only)")
+    const fee = contents(".draw-cost-fee")
+    const button = document
+      .querySelector(`[aria-describedby="${node.id}"]`)!
+      .getBoundingClientRect()
+    return {
+      height: box.height,
+      buttonGap: button.top - box.bottom,
+      textFits:
+        price.left >= box.left &&
+        fee.right <= box.right + 0.5 &&
+        (node.classList.contains("draw-cost-stacked") || price.right <= label.left),
+    }
+  })
+}
+
+async function open(page: Page, path: string, query: string) {
+  await page.goto(`${origin}${path}?${query}`)
+  await page.evaluate(() => document.fonts.ready)
+}
+
+async function revealBar(page: Page) {
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(page.locator("#draw-bar")).toBeVisible()
+}
+
+for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
+  for (const width of [1440, 390, 360])
+    test(`draw costs keep their place at ${width}px (${lang})`, async ({ browser }, info) => {
+      const mobile = width < 1024
+      const context = await browser.newContext({
+        viewport: { width, height: mobile ? 664 : 1000 },
+        isMobile: mobile,
+        hasTouch: mobile,
+        reducedMotion: "reduce",
+      })
+      try {
+        for (const point of locations) {
+          const page = await context.newPage()
+          await page.addInitScript(() => sessionStorage.clear())
+          if (point.path === "/" && !mobile) {
+            await open(page, "/", `lang=${lang}&purchase=ready`)
+            await expect(page.locator("#draw-bar")).toBeHidden()
+            await expect(page.locator("#m-action .network-cost dd")).toHaveText(amount)
+            await page.close()
+            continue
+          }
+          const reply = Promise.withResolvers<void>()
+          await page.route("**/api/design-rpc?*", async (route) => {
+            const { method, id, params } = route.request().postDataJSON()
+            if (method !== rentMethod || route.request().url().includes("fee=unavailable"))
+              return route.continue()
+            await reply.promise
+            return route.fulfill({
+              json: { jsonrpc: "2.0", id, result: (Number(params[0]) + 128) * rentPerByte },
+            })
+          })
+
+          const row = page.locator(point.row)
+          const fee = row.locator(".draw-cost-fee")
+          const button = page.locator(point.button)
+          const query = `lang=${lang}&purchase=ready`
+          const box = page.locator(point.unit)
+          try {
+            await open(page, point.path, query + "&fee=loading")
+            if (point.path === "/") await revealBar(page)
+            await expect(fee.locator(".sk")).toBeVisible()
+            await expect(row.locator(".draw-cost-price")).toHaveText(price)
+            const loading = await geometry(row)
+            expect(loading).toEqual({
+              height: point.path === "/profile" ? 36 : 20,
+              buttonGap: 4,
+              textFits: true,
+            })
+            if (point.path !== "/profile" || !mobile)
+              expect((await box.boundingBox())!.height).toBe(point.height)
+            if (point.path === "/coins/51" && mobile) {
+              const bar = await page.locator("#main-navigation").boundingBox()
+              const bounds = await button.boundingBox()
+              expect(bounds!.y + bounds!.height).toBeLessThan(bar!.y)
+              await button.click({ trial: true })
+            }
+            if (process.env.DRAW_COST_SCREENSHOTS)
+              await info.attach(`${point.unit}-loading`, {
+                body: await box.screenshot({ animations: "disabled" }),
+                contentType: "image/png",
+              })
+
+            reply.resolve()
+            await expect(fee).toHaveText(amount)
+            expect(await geometry(row)).toEqual(loading)
+            await expect(button).toHaveAccessibleDescription(
+              [message("Per draw", lang), price, message("+ Network costs", lang), amount].join(
+                " ",
+              ),
+            )
+            if (point.path === "/") {
+              await expect(page.locator("#m-action .network-cost dd")).toHaveText(amount)
+              const panelPrice = (await page.locator("#m-price b").textContent())! + " SOL"
+              await expect(row.locator(".draw-cost-price")).toHaveText(panelPrice)
+            }
+            if (process.env.DRAW_COST_SCREENSHOTS)
+              await info.attach(`${point.unit}-ready`, {
+                body: await box.screenshot({ animations: "disabled" }),
+                contentType: "image/png",
+              })
+
+            await open(page, point.path, query + "&fee=unavailable")
+            if (point.path === "/") await revealBar(page)
+            await expect(fee).toHaveText("—")
+            expect(await geometry(row)).toEqual(loading)
+            if (process.env.DRAW_COST_SCREENSHOTS)
+              await info.attach(`${point.unit}-unavailable`, {
+                body: await box.screenshot({ animations: "disabled" }),
+                contentType: "image/png",
+              })
+          } finally {
+            reply.resolve()
+            await page.close()
+          }
+        }
+      } finally {
+        await context.close()
+      }
+    })
+
+test("the price row shares one rent request across page loads until it expires", async ({
+  page,
+}) => {
+  let rentReads = 0
+  await page.route("**/api/design-rpc?*", (route) => {
+    const { method, id, params } = route.request().postDataJSON()
+    if (method !== rentMethod) return route.continue()
+    rentReads++
+    return route.fulfill({
+      json: { jsonrpc: "2.0", id, result: (Number(params[0]) + 128) * rentPerByte },
+    })
+  })
+  for (const { path, row } of locations.slice(1)) {
+    await open(page, path, "lang=en&purchase=ready&fee=loading")
+    await expect(page.locator(`${row} .draw-cost-fee`)).toHaveText(amount)
+    expect(rentReads).toBe(1)
+  }
+  await open(page, "/", "lang=en&purchase=ready&fee=loading")
+  await expect(page.locator("#m-action .network-cost dd")).toHaveText(amount)
+  expect(rentReads).toBe(1)
+  await page.clock.setFixedTime(Date.now() + 61_000)
+  await open(page, "/market", "lang=en&purchase=ready&fee=loading")
+  await expect(page.locator("#market-draw-cost .draw-cost-fee")).toHaveText(amount)
+  expect(rentReads).toBe(2)
+})
+
+for (const { path, row } of locations.slice(1))
+  test(`the ${path} price row retries one failed RPC read only when visible`, async ({ page }) => {
+    await page.clock.install()
+    await page.addInitScript(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true })
+    })
+    const limit = path === "/market"
+    let rentReads = 0
+    await page.route("**/api/design-rpc?*", (route) => {
+      const { method, id, params } = route.request().postDataJSON()
+      if (method !== rentMethod) return route.continue()
+      rentReads++
+      if (limit && rentReads === 1)
+        return route.fulfill({ status: 429, headers: { "Retry-After": "45" } })
+      if (path === "/coins/51" || rentReads === 1) return route.fulfill({ status: 503 })
+      return route.fulfill({
+        json: { jsonrpc: "2.0", id, result: (Number(params[0]) + 128) * rentPerByte },
+      })
+    })
+    await open(page, path, "lang=en&purchase=ready")
+    const fee = page.locator(`${row} .draw-cost-fee`)
+    const show = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, value })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }, hidden)
+    await expect(fee).toHaveText("—")
+    const height = (await page.locator(row).boundingBox())!.height
+    await show(false)
+    await page.clock.fastForward(limit ? 43_000 : 3_000)
+    expect(rentReads).toBe(1)
+    await show(true)
+    await page.clock.fastForward(3_000)
+    expect(rentReads).toBe(1)
+    await show(false)
+    await expect.poll(() => rentReads).toBe(2)
+    await expect(fee).toHaveText(path === "/coins/51" ? "—" : amount)
+    await page.clock.fastForward(60_000)
+    expect(rentReads).toBe(2)
+    expect((await page.locator(row).boundingBox())!.height).toBe(height)
+  })

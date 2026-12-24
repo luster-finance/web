@@ -42,7 +42,7 @@ export interface PurchaseServices<Result> {
   readPool(): Promise<Exclude<Pool, "unreadable">>
   readIntake(): Promise<Exclude<Intake, "unreadable">>
   /** Lamports besides the price, at the chain's current rates. */
-  readCost(): Promise<number>
+  readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean>
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
@@ -120,6 +120,7 @@ export function purchaseFlow<Result>({
   let purchaseFailures = 0
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
+  let firstConditionRead = true
   let wake = () => {}
 
   function set(change: Partial<PurchaseState>) {
@@ -128,11 +129,11 @@ export function purchaseFlow<Result>({
     onChange(state)
   }
 
-  async function readConditions(): Promise<Conditions> {
+  async function readConditions(reuseCost = false): Promise<Conditions> {
     const [pool, intake, cost] = await Promise.all([
       within(READ_MS, services.readPool()).catch(() => "unreadable" as const),
       within(READ_MS, services.readIntake()).catch(() => "unreadable" as const),
-      within(READ_MS, services.readCost()).catch(() => null),
+      within(READ_MS, services.readCost(reuseCost)).catch(() => null),
     ])
     return { pool, intake, cost }
   }
@@ -236,7 +237,9 @@ export function purchaseFlow<Result>({
 
   async function watchConditions() {
     const at = turn
-    const read = await readConditions()
+    const pending = readConditions(firstConditionRead)
+    firstConditionRead = false
+    const read = await pending
     if (signal.aborted || at !== turn) return
     failures.pool = read.pool === "unreadable" ? failures.pool + 1 : 0
     failures.intake = read.intake === "unreadable" ? failures.intake + 1 : 0

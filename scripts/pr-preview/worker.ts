@@ -17,9 +17,17 @@ export default {
     env: PreviewEnv,
     context: { waitUntil(task: Promise<unknown>): void },
   ) {
-    const { pathname } = new URL(request.url)
+    const { pathname, searchParams } = new URL(request.url)
     // The sample wallet's balance. It is a fixture, but JSON-RPC reads are POST requests.
     if (pathname === "/api/design-rpc") {
+      const fee = searchParams.get("fee")
+      if (fee === "loading" || fee === "unavailable") {
+        const { method } = (await request.clone().json()) as { method: string }
+        if (method === "getMinimumBalanceForRentExemption") {
+          if (fee === "unavailable") return json({ error: "Sample read failure" }, 503)
+          await new Promise((resolve) => setTimeout(resolve, 4_000))
+        }
+      }
       const fixture = await designRequest(request, { includeActivityScenarios: false })
       if (fixture) return fixture
     }

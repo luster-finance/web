@@ -58,7 +58,7 @@ jobs:
               bun run test:e2e
               bunx playwright test purchase.spec.ts purchase-audio.spec.ts --project=desktop-chromium
               bunx playwright test page-module.spec.ts purchase-audio.spec.ts --project=mobile-webkit
-              bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values"
+              bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values|above the tab bar"
               bunx playwright test sort-filter.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
           - name: navigation, desktop
@@ -83,7 +83,9 @@ jobs:
               bunx playwright test sheet-focus.spec.ts --grep "design review"
           - name: purchase preview
             server: pr-preview
-            tests: bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
+            tests: |
+              bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
+              bunx playwright test draw-cost.spec.ts --project="desktop-*"
           - name: external wallet reload
             server: wallet-reload
             tests: bunx playwright test wallet-reload.spec.ts --project="desktop-*"

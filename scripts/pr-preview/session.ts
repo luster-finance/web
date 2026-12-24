@@ -1,6 +1,12 @@
 // Replaces the wallet provider in pull request previews. Nothing here can sign in or sign.
 import { clusters } from "../../src/clusters"
 import type { Session } from "../../src/privy"
+import {
+  connectedWallet,
+  noWallet,
+  type WalletAccess,
+  type WalletConnection,
+} from "../../src/wallet-access"
 import { fixtureWallet } from "../design-review/data"
 import { balances, isBalance } from "./purchase-scenarios"
 
@@ -8,32 +14,67 @@ const anonymous: Session = {
   ready: true,
   authenticated: false,
   user: null,
-  wallet: null,
-  wallets: [],
+  wallet: noWallet,
 }
-const wallet = { address: fixtureWallet, label: "Simulated wallet" }
-/** The purchase screens belong to a buyer. Every other preview page shows what a visitor sees. */
+const wallet = connectedWallet(fixtureWallet, "Simulated wallet")
+const disconnected: WalletAccess = { kind: "disconnected", account: wallet, signer: null }
+const connected: WalletAccess = { kind: "connected", account: wallet, signer: wallet }
+const unselected: WalletAccess = { kind: "unselected", account: null, signer: null }
+const listeners = new Set<(session: Session) => void>()
+let scenario: string | null
+let fixture: WalletAccess | undefined
+
+function publish(access: WalletAccess) {
+  fixture = access
+  for (const listener of listeners) listener(current())
+}
+
 const current = (): Session => {
+  if (fixture) return { ...anonymous, authenticated: true, wallet: fixture }
   const query = new URLSearchParams(location.search)
   return query.has("purchase") || query.has("check")
-    ? { ...anonymous, authenticated: true, wallet, wallets: [wallet] }
+    ? { ...anonymous, authenticated: true, wallet: connected }
     : anonymous
 }
 
 export const session = current
 export function onSession(listener: (value: Session) => void) {
+  listeners.add(listener)
   listener(current())
-  return () => {}
+  return () => listeners.delete(listener)
 }
 export function mountPrivy() {
-  const chosen = new URLSearchParams(location.search).get("balance")
+  const query = new URLSearchParams(location.search)
+  const chosen = query.get("balance")
   const { lamports } = balances[isBalance(chosen) ? chosen : "enough"]
   clusters.devnet.rpc = `${location.origin}/api/design-rpc?lamports=${lamports ?? "unreadable"}`
+  scenario = query.get("wallet-reload")
+  if (scenario === "unselected") publish(unselected)
+  else if (scenario === "creating") publish({ kind: "creating", account: null, signer: null })
+  else if (["ready", "unavailable", "different", "cancelled"].includes(scenario ?? ""))
+    publish(disconnected)
 }
 export async function signIn() {
   throw new Error("Sign-in is disabled in PR previews.")
 }
 export async function signOut() {}
+export async function reconnectWallet(signal: AbortSignal): Promise<WalletConnection> {
+  const before = fixture
+  if (!before || before.kind === "connecting") return "unavailable"
+  publish({ kind: "connecting", account: before.account, signer: null })
+  await new Promise<void>((resolve) => setTimeout(resolve, 700))
+  if (signal.aborted) {
+    publish(before)
+    return "cancelled"
+  }
+  if (scenario === "ready" || scenario === "unselected") {
+    publish(connected)
+    return "connected"
+  }
+  publish(before)
+  if (scenario === "cancelled") return "cancelled"
+  return scenario === "different" ? "mismatch" : "unavailable"
+}
 export async function signTransaction() {
   throw new Error("Signing is disabled in PR previews.")
 }

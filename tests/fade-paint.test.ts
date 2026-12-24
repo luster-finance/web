@@ -98,6 +98,79 @@ describe("the number falls as the fade ends", () => {
     }
   })
 
+  // Every failure of comparison run 51539291589, as recorded: time, opacity and the fade's clock up to the next frame. A
+  // slow runner skips much of a fade, so the frame before can be far from its end.
+  const menu = "route-enter-menu-a 0.4s ease"
+  const seen: [string, number, [number, number, number | null][]][] = [
+    [
+      "wave 2-0",
+      400,
+      [
+        [253, 0.566903, 76],
+        [525, 0.994353, 349],
+        [717, 0.563504, null],
+        [846, 1, null],
+      ],
+    ],
+    [
+      "wave 11-0",
+      200,
+      [
+        [132, 0.453904, 15],
+        [206, 0.90625, 89],
+        [316, 0.445847, 198],
+        [322, 1, null],
+      ],
+    ],
+    [
+      "wave 3-2, a menu",
+      400,
+      [
+        [23, 0.4, 0],
+        [156, 0.744625, 132],
+        [459, 0.741933, null],
+        [549, 1, null],
+      ],
+    ],
+    [
+      "wave 3-2, a cut",
+      200,
+      [
+        [162, 0.445847, 14],
+        [256, 0.942018, 109],
+        [347, 0.438601, 199],
+        [363, 1, null],
+      ],
+    ],
+    [
+      "wave 3-2, Back",
+      200,
+      [
+        [321, 0.993965, 167],
+        [340, 0.998978, 186],
+        [354, 0.780241, 199],
+        [371, 1, null],
+      ],
+    ],
+  ]
+  for (const [name, duration, rows] of seen)
+    test(`${name}: a real failure is a candidate, and a faint picture still fails`, () => {
+      const frames = rows.map(([t, opacity, fadeTime], index) =>
+        frame(t, opacity, fadeTime, {
+          // The menu's opening screen gave way right after the fallen frame of wave 2-0.
+          ...(duration === 400 && { animation: menu, opening: name === "wave 2-0" && index < 3 }),
+        }),
+      )
+      expect(findDrop({ frames, fades: [duration], starts: [{ name }] }, "Coin")).toEqual({
+        at: 2,
+        reason: null,
+      })
+      const verdict = (strength: number) =>
+        judgeDrop(frames, 2, [picture(3, strength), picture(4, 1)], viewport, background).verdict
+      expect(verdict(1)).toBe("not fainter")
+      expect(verdict(rows[2]![1] - 0.05)).toBe("fainter")
+    })
+
   test("a page that still grows stronger is not fainter", () => {
     const fade = recording({ before: 0.983 })
     expect(findDrop(fade, "Coin")).toEqual({ at: 4, reason: null })

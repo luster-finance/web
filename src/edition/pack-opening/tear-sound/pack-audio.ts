@@ -207,7 +207,9 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       revealStart = origin
       follow()
     },
+    /** The page moves on to the result: what sounds fades, and nothing starts any more. */
     leave() {
+      over = true
       try {
         sounding?.leave()
       } catch {}

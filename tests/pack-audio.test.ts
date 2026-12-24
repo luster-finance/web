@@ -338,6 +338,27 @@ test("after Skip no sound loads or starts", async () => {
 
 const poll = () => new Promise((resolve) => setTimeout(resolve, 130))
 
+test("a sound that is ready only as the page moves on to the result never starts", async () => {
+  const page = fakePage()
+  const { audio, requests, starts, restore } = page
+  const decoding = Promise.withResolvers<void>()
+  page.holdDecoding(decoding.promise)
+  try {
+    audio.activate()
+    await page.tearLoaded()
+    audio.expect("grail")
+    await page.settle()
+    expect(requests).toEqual(["recorded", "grail"])
+    audio.reveal(performance.now())
+    audio.leave()
+    decoding.resolve()
+    await poll()
+    expect(starts).toEqual([])
+  } finally {
+    restore()
+  }
+})
+
 test("a speaker that connects after the reveal began joins where the picture is", async () => {
   const page = fakePage({ connected: false })
   const { audio, requests, starts, restore } = page

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
+import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test"
 
 import { fixtureWallet, pool } from "../scripts/design-review/data"
 import { message } from "../src/i18n/messages"
@@ -21,12 +21,12 @@ const events = {
 }
 
 async function stallFirst(page: Page, path: string | RegExp, json: object) {
-  const seen = Promise.withResolvers<void>()
+  const seen = Promise.withResolvers<Request>()
   const release = Promise.withResolvers<void>()
   let requests = 0
   await page.route(path, async (route) => {
     if (++requests > 1) return route.fulfill({ json })
-    seen.resolve()
+    seen.resolve(route.request())
     await release.promise
     await route.abort().catch(() => {})
   })
@@ -97,18 +97,30 @@ test("Market starts a fresh inventory read when navigation leaves an aged pendin
   const stock = await stallFirst(page, inventoryPath, inventory)
   try {
     await page.goto("/?lang=en")
-    await stock.seen
+    const oldRequest = await stock.seen
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
     await expect(page.locator("#m-action button")).toBeEnabled()
     expect(stock.requests()).toBe(1)
     const sameDocument = await markDocument(page)
-    await page.clock.fastForward(9_000)
+    await page.clock.runFor(6_000)
 
-    await nav(page, "/market")
+    await page.locator('#main-navigation a[data-locale-path="/market"]').press("Enter")
+    await expect
+      .poll(
+        async () => {
+          // The new route mounts its reader after the next frame.
+          await page.clock.runFor(32)
+          return stock.requests()
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(2)
+    expect(oldRequest.failure()).toBeNull()
     await expect(page.locator("#market-left")).toHaveText("3 of 100 coins left", { timeout: 3_000 })
-    expect(stock.requests()).toBe(2)
     expect(await sameDocument()).toBe(true)
 
-    await page.clock.fastForward(2_000)
+    await page.clock.runFor(4_001)
+    await expect.poll(() => oldRequest.failure()).not.toBeNull()
     await expect(page.locator("#market-left")).toHaveText("3 of 100 coins left")
     await expect(page.locator("#market-fresh")).toBeEmpty()
   } finally {
@@ -133,6 +145,69 @@ test("Market offers Retry and shows the odds from the new inventory", async ({ p
   }
 })
 
+for (const oldAnswer of ["times out", "arrives late"] as const) {
+  test(`Market keeps the newer Retry result when the old read ${oldAnswer}`, async ({ page }) => {
+    const started = Promise.withResolvers<Request>()
+    const failInitial = Promise.withResolvers<void>()
+    const finishOld = Promise.withResolvers<void>()
+    let reads = 0
+    await page.route(inventoryPath, async (route) => {
+      const params = new URL(route.request().url()).searchParams
+      if (params.get("limit") !== "1" || params.has("owner")) return route.fallback()
+      if (++reads === 1) {
+        await failInitial.promise
+        return route.fulfill({ status: 503, json: {} }).catch(() => {})
+      }
+      if (reads === 2) {
+        started.resolve(route.request())
+        await finishOld.promise
+        if (oldAnswer === "arrives late")
+          return route.fulfill({ json: { ...inventory, index: { ...index, running: true } } })
+        return route.abort().catch(() => {})
+      }
+      return route.fulfill({
+        json: {
+          ...inventory,
+          index: { ...index, pool: { ...index.pool, availableSerials: [7, 29] } },
+        },
+      })
+    })
+
+    try {
+      await page.goto("/market?lang=en")
+      await expect(page.getByRole("button", { name: "In gacha" })).toBeEnabled()
+      failInitial.resolve()
+      const status = page.locator("#market-fresh")
+      await expect(status).toContainText("Pool unavailable")
+      const retry = status.getByRole("button", { name: "Retry" })
+      await retry.click()
+      const oldRequest = await started.promise
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+      await page.clock.runFor(6_000)
+      await retry.press("Enter")
+      const left = page.locator("#market-left")
+      await expect(left).toHaveText("2 of 100 coins left")
+      expect(reads).toBe(3)
+      expect(oldRequest.failure()).toBeNull()
+
+      if (oldAnswer === "arrives late") {
+        finishOld.resolve()
+        const response = await oldRequest.response()
+        expect(await response?.finished()).toBeNull()
+      }
+      await page.clock.runFor(4_001)
+      if (oldAnswer === "times out") await expect.poll(() => oldRequest.failure()).not.toBeNull()
+      await expect(left).toHaveText("2 of 100 coins left", { timeout: 500 })
+      await expect(status).toBeEmpty()
+      await page.clock.runFor(10_000)
+      expect(reads).toBe(3)
+    } finally {
+      failInitial.resolve()
+      finishOld.resolve()
+    }
+  })
+}
+
 const readFailures = [
   ["en", "Couldn't load this data. Check your connection and try again."],
   ["ja", "データを読み込めません。通信を確認して、もう一度お試しください。"],
@@ -154,6 +229,7 @@ async function expectWholeLastWord(alert: Locator) {
 
 for (const [locale, errorMessage] of readFailures) {
   test(`coin Proof shows the localized read failure and recovers (${locale})`, async ({ page }) => {
+    if (locale === "ko") await page.setViewportSize({ width: 390, height: 844 })
     const pending = await stallFirst(page, "**/api/v3/assets/12", {
       pool,
       index,
@@ -182,6 +258,7 @@ for (const [locale, errorMessage] of readFailures) {
   })
 
   test(`Profile shows the localized read failure and recovers (${locale})`, async ({ page }) => {
+    if (locale === "ko") await page.setViewportSize({ width: 390, height: 844 })
     const preview = !!process.env.PR_PREVIEW_URL
     const owner = preview ? fixtureWallet : firstWallet
     const pending = await stallFirst(page, ownedPath, {

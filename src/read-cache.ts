@@ -6,7 +6,7 @@ type Read<T> = { promise: Promise<T>; shareUntil: number; expiresAt: number }
  */
 export const SHARED_READ_MS = 6_000
 
-/** A browser read can be reused until it expires. Concurrent callers share the same in-flight result. */
+/** A cached answer can be reused until it expires. A pending read is shared while its sharing window is open. */
 export class ReadCache<T> {
   private reads = new Map<string, Read<T>>()
   private answers = new Map<string, T>()

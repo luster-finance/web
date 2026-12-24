@@ -3,16 +3,16 @@ import "./review.css"
 import { clusters } from "../../src/clusters"
 import { showOperationFailure } from "../../src/operation-notice"
 import type { Session } from "../../src/privy"
+import { connectedWallet, noWallet } from "../../src/wallet-access"
 import { fixtureWallet } from "./data"
 
-const wallet = { address: fixtureWallet, label: "Simulated wallet" }
+const wallet = connectedWallet(fixtureWallet, "Simulated wallet")
 const secondWallet = { ...wallet, address: "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN" }
 const listeners = new Set<(s: Session) => void>()
 let current: Session = {
   ready: true,
   authenticated: false,
-  wallet: null,
-  wallets: [],
+  wallet: noWallet,
   user: null,
 }
 let failLogin = false
@@ -24,8 +24,11 @@ function connected(active: boolean, account: typeof wallet | null = wallet) {
     ...current,
     ready: true,
     authenticated: active,
-    wallet: active ? account : null,
-    wallets: active && account ? [account] : [],
+    wallet: active
+      ? account
+        ? { kind: "connected", account, signer: account }
+        : { kind: "creating", account: null, signer: null }
+      : noWallet,
   }
   for (const fn of listeners) fn(current)
 }
@@ -60,6 +63,9 @@ export async function signOut() {
   }
   connected(false)
 }
+export async function reconnectWallet(): Promise<"unavailable"> {
+  return "unavailable"
+}
 export async function signTransaction(): Promise<never> {
   throw new Error("Simulated wallet cannot sign transactions.")
 }
@@ -80,7 +86,7 @@ export function mountPrivy() {
   document.addEventListener(
     "design-review:wallet-changing",
     () => {
-      current = { ...current, ready: false, authenticated: false, wallet: null, wallets: [] }
+      current = { ...current, ready: false, authenticated: false, wallet: noWallet }
       for (const fn of listeners) fn(current)
     },
     { once: true },

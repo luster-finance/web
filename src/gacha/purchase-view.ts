@@ -24,6 +24,7 @@ export type Aftermath =
   | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
   | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
+  | { kind: "walletCancelled" }
   | { kind: "refunded"; paid: number; signature?: string }
 
 export type PurchaseState = {
@@ -119,6 +120,7 @@ export const proofLimits =
 function speak(step: PurchaseStep, { own, after }: PurchaseState) {
   // Nothing on screen says it, so only a screen reader needs to be told that the wallet is out of the way.
   if (!own && after?.kind === "cancelled") return "Signature cancelled. Nothing was sent."
+  if (!own && after?.kind === "walletCancelled") return "Wallet not connected. Nothing was sent."
   switch (step) {
     case "busy":
       return "You can draw here when it finishes."

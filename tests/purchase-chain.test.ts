@@ -17,7 +17,7 @@ import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { BLOCK_READ_MS, checkBlockValue, checkSavedBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
+import { PURCHASE_READ_MS, purchaseFlow, type PurchaseServices } from "../src/gacha/purchase"
 import {
   checkQuote,
   PREPARE_MS,
@@ -48,6 +48,7 @@ async function visit(
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
   autoShow = true,
+  connection: Pick<PurchaseServices<SavedPurchase>, "connectWallet"> = {},
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -66,6 +67,7 @@ async function visit(
     price: PRICE,
     record,
     active: () => active,
+    canSign: async () => true,
     quote: (request) => chain.quote(request),
     signTransaction(bytes) {
       wallet.asked++
@@ -86,6 +88,7 @@ async function visit(
       readIntake: async () => "open",
       readCost: async () => COST,
       canPay: async () => true,
+      ...connection,
     },
     price: PRICE,
     start: open && {
@@ -153,6 +156,19 @@ describe("one purchase", () => {
     expect(tab.wallet.asked).toBe(1)
     expect(saves).toHaveBeenCalledTimes(1)
     expect(tab.chain.calls.sent).toBe(1)
+  })
+
+  test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
+    let connected = true
+    const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
+    tab.wallet.answer = async (bytes) => {
+      connected = false
+      return tab.chain.sign(bytes)
+    }
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.chain.calls.sent).toBe(0)
   })
 
   test("asks the wallet once, for the price on the page, and delivers the verified coin", async () => {
@@ -749,6 +765,66 @@ describe("a preparation that never finishes", () => {
 describe("an answer that never comes from the wallet", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
+
+  test("reconnecting comes before the quote and the full signature window", async () => {
+    const chain = testChain()
+    chain.connection.getBlockHeight = async () =>
+      (await chain.rpc.getLatestBlockhash()).lastValidBlockHeight
+    const connection = Promise.withResolvers<"connected">()
+    const quote = mock((request: Parameters<typeof chain.quote>[0]) => chain.quote(request))
+    const tab = await visit(chain, memoryStorage(), { quote }, true, {
+      connectWallet(walletOpens) {
+        walletOpens()
+        return connection.promise
+      },
+    })
+    const approval = Promise.withResolvers<void>()
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await approval.promise
+      return sign(bytes)
+    }
+    await tab.press()
+    jest.advanceTimersByTime(100_000)
+    await tab.press()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    connection.resolve("connected")
+    await settle()
+    expect(quote).toHaveBeenCalledTimes(1)
+    expect(tab.wallet.asked).toBe(1)
+    jest.advanceTimersByTime(89_000)
+    approval.resolve()
+    await settle()
+    expect(tab.record.read().open).toBeDefined()
+    expect(chain.calls.sent).toBe(1)
+  })
+
+  test("disconnecting during the block height check prevents saving and sending", async () => {
+    const chain = testChain()
+    const height = Promise.withResolvers<number>()
+    const approval = Promise.withResolvers<void>()
+    const read = mock(() => height.promise)
+    chain.connection.getBlockHeight = read
+    let connected = true
+    const tab = await visit(chain, memoryStorage(), { canSign: async () => connected })
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await approval.promise
+      return sign(bytes)
+    }
+    const saves = spyOn(tab.record, "open")
+    await tab.press()
+    jest.advanceTimersByTime(46_000)
+    approval.resolve()
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    connected = false
+    height.resolve((await chain.rpc.getLatestBlockhash()).lastValidBlockHeight)
+    await settle()
+    expect(saves).not.toHaveBeenCalled()
+    expect(chain.calls.sent).toBe(0)
+  })
 
   test("a still valid blockhash cannot revive a quote that expired during the height check", async () => {
     const chain = testChain()

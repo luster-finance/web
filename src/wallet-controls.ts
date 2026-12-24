@@ -2,6 +2,7 @@ import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
 import {
+  clearLinkedDrawIntent,
   installFreeDrawIntent,
   primeLinkedDrawAudio,
   restLinkedDrawAudio,
@@ -18,10 +19,15 @@ import { warmIndex } from "./v3/api"
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  let buyerId: string | null | undefined
   // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
-  const stopSession = onSession(({ ready, authenticated }) => {
+  const stopSession = onSession(({ ready, authenticated, user }) => {
     document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
-    if (ready) rememberSession(authenticated)
+    if (!ready) return
+    const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
+    if (buyerId !== undefined && buyerId !== nextBuyerId) clearLinkedDrawIntent()
+    buyerId = nextBuyerId
+    rememberSession(authenticated)
   })
   warmIndex()
   const stopDraw = installFreeDrawIntent()

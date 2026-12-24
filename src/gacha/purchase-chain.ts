@@ -60,6 +60,7 @@ export type PurchaseChainOptions = {
   record: ReturnType<typeof purchaseRecord>
   /** Whether this wallet is still the one on the page. Nothing is signed or sent for another. */
   active: () => boolean
+  canSign: () => Promise<boolean>
   quote: (request: { buyer: string; requestId: string; price: number }) => Promise<IssuedQuote>
   signTransaction: (bytes: Uint8Array, buyer: string) => Promise<Uint8Array>
   isCancellation: (error: unknown) => boolean
@@ -130,6 +131,7 @@ export function purchaseChain({
   price,
   record,
   active,
+  canSign,
   quote,
   signTransaction,
   isCancellation,
@@ -146,6 +148,7 @@ export function purchaseChain({
     if ((await connection.getGenesisHash()) !== genesisHash)
       throw new Error("The RPC is on another network")
     // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+    if (!(await canSign()) || !active()) return null
     signal.throwIfAborted()
     const requestId = crypto.getRandomValues(new Uint8Array(16))
     const ticket = machineTicket(poolAddress, buyer, requestId)
@@ -201,6 +204,7 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
+      if (!prepared) return "walletUnavailable"
       if (!active()) return "unprepared"
       const { transaction, quotedAt, quoteMs, ...purchase } = prepared
       let bytes: Uint8Array
@@ -234,14 +238,13 @@ export function purchaseChain({
         return "unprepared"
       }
       if (!active()) return "unprepared"
-      if (elapsed(walletAt, approvedAt) >= CHECK_HEIGHT_AFTER_MS) {
-        const height = await within(SEND_MS, connection.getBlockHeight("confirmed")).catch(
-          () => undefined,
-        )
-        if (!active()) return "unprepared"
-        if (height !== undefined && height > purchase.lastValidBlockHeight)
-          return "signatureExpired"
-      }
+      const height =
+        elapsed(walletAt, approvedAt) >= CHECK_HEIGHT_AFTER_MS
+          ? await within(SEND_MS, connection.getBlockHeight("confirmed")).catch(() => undefined)
+          : undefined
+      if (!active()) return "unprepared"
+      if (!(await canSign().catch(() => false)) || !active()) return "walletUnavailable"
+      if (height !== undefined && height > purchase.lastValidBlockHeight) return "signatureExpired"
       const open: OpenPurchase = {
         ...purchase,
         paid: price,

@@ -54,6 +54,22 @@ describe("what the buyer is told", () => {
   const refused = { kind: "refused" } as const
   const told = (state: Partial<PurchaseState>) => view(state).notice
 
+  test("a rejected quote tells the reason and offers a reload or a check without payment", () => {
+    expect(view({ quoteIssue: "reload" })).toMatchObject({
+      look: "reload",
+      label: "Reload this page",
+      notice: { title: "This page is out of date", detail: "No payment was made." },
+    })
+    expect(view({ quoteIssue: "paused" })).toMatchObject({
+      look: "check",
+      label: "Check again",
+      notice: {
+        title: "Draws are paused because the network clock is behind.",
+        detail: "No payment was made.",
+      },
+    })
+  })
+
   test("only a failure and a refund are told, and a cancelled signature is not", () => {
     const quiet = Object.entries(scenarios).filter(([, { state }]) => !told(state))
     expect(quiet.map(([name]) => name)).toEqual([

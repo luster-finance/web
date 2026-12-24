@@ -51,15 +51,16 @@ export const initialPurchase: PurchaseState = {
   held: false,
 }
 
-/** draw starts a purchase, blocked and working take no press, check reads again without opening the wallet. */
-export type Look = "draw" | "blocked" | "working" | "check"
+/** draw starts a purchase, check rereads, reload refreshes the page, and blocked and working take no press. */
+export type Look = "draw" | "blocked" | "working" | "check" | "reload"
 
 const buttons = {
   ready: ["draw", "Draw now"],
   busy: ["blocked", "Someone is drawing"],
   soldOut: ["blocked", "All coins drawn"],
   notOpen: ["blocked", "Not open now"],
-  reload: ["blocked", "Reload this page"],
+  reload: ["reload", "Reload this page"],
+  clockPaused: ["check", "Check again"],
   unreadable: ["check", "Check again"],
   checking: ["working", "Checking…"],
   preparing: ["working", "Checking…"],
@@ -112,7 +113,7 @@ function stepOf({
 }: PurchaseState): PurchaseStep {
   if (own?.unread) return checking ? "checkingResult" : "resultUnknown"
   if (own) return stages.get(own.stage) ?? "confirming"
-  if (quoteIssue) return quoteIssue === "reload" ? "reload" : "notOpen"
+  if (quoteIssue) return quoteIssue === "reload" ? "reload" : "clockPaused"
   if (checking) return "checking"
   if (pool === "soldOut") return pool
   if (intake === "paused") return "notOpen"
@@ -171,11 +172,11 @@ function noticeOf(
     return {
       about: "quoteIssue",
       kind: "info",
-      title: quoteIssue === "reload" ? "Reload this page" : "Not open now",
-      detail:
+      title:
         quoteIssue === "reload"
-          ? "Reload this page before drawing again."
-          : "Draws are paused because the network clock is behind. Reload this page to check again.",
+          ? "This page is out of date"
+          : "Draws are paused because the network clock is behind.",
+      detail: "No payment was made.",
       stays: true,
     }
   if (after?.kind === "refunded")

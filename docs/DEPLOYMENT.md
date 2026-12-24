@@ -93,25 +93,49 @@ bunx wrangler versions upload --no-experimental-provision --config "$rollout/sto
 3. もう一度 `deployments status` で stop が 100% であることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
 
    ```sh
+   request_id_bytes=8  # timed-only にする前の版では 16
    curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
      -H 'content-type: application/json' \
-     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex 16)\"}"
+     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
    ```
 
 4. 出した見積もりの期限を待たずに、[contracts の手順](https://github.com/luster-finance/contracts/blob/main/docs/SETTLER.md#automatic-stop-and-resume)で精算の Worker も止める。`curl -sS https://testnet.luster.finance/api/gacha/status` が `{"state":"stopped"}` を返すまでは、止まったとみなさない。
+   有効な許可リストがある版では、ヘッダーなしの要求は精算の状態によらず`stopped`を返す。
+   試験者の公開アドレスを指定して精算の状態を確かめる。
+
+   ```sh
+   buyer='<許可リストに入っている試験者の公開アドレス>'
+   curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status
+   ```
 
 2026-12-23 に1つの拠点で1回測った時は、切り替えから8.9秒で web の見積もりが止まった。
 
 ### 戻す
 
 1. 精算の Worker を contracts の手順で再開し、`/api/gacha/status` が `{"state":"open"}` を返すことを確かめる。
+   有効な許可リストがある版では、止める手順4と同じ`curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を使う。
 2. 控えたタグの版に戻す。
 
    ```sh
    bunx wrangler versions deploy --name luster-testnet --version-tag "<控えたタグ>@100%" --yes
    ```
 
-3. `deployments status` で配分を確かめ、止める時と同じ要求を1回送る。`200` と `"state":"signed"` が返れば戻っている。使わない予約が1件でき、約2分で消える。
+3. `deployments status`で配分を確かめる。許可リストの版へ戻した場合は、試験者の公開アドレスで
+   `curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を送り、`open`を確かめる。
+   次に見積もりの要求を1回送る。`timed-only`の版へ戻した時は`openssl rand -hex 8`、
+   それより前の版へ戻した時は`openssl rand -hex 16`を使う。`200`と`"state":"signed"`が返れば戻っている。
+   使わない予約が1件でき、約2分で消える。
+
+   ```sh
+   buyer='11111111111111111111111111111111' # 許可リストの版では試験者の公開アドレス
+   request_id_bytes=8  # timed-only にする前の版へ戻した時は 16
+   curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
+     -H 'content-type: application/json' \
+     --data "{\"buyer\":\"$buyer\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
+   ```
+
+試験者だけに発行している間は`DRAW_RENT_RETURN`を設定しない。一般再開で`DRAW_RENT_RETURN=1`にした後は、
+緊急停止中もその設定を保ち、費用、返金、Proofに保管料の説明を出す。
 
 ### 止めた後に起きること
 

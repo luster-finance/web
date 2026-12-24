@@ -308,15 +308,12 @@ const messages = {
     "구매가 확인되었습니다. 결과를 확인할 수 없습니다.",
   ],
   "Reload this page": ["ページを再読み込み", "重新加载此页面", "페이지 새로고침"],
-  "Reload this page before drawing again.": [
-    "抽選する前に、このページを再読み込みしてください。",
-    "请重新加载此页面后再抽取。",
-    "다시 뽑기 전에 이 페이지를 새로고침해 주세요.",
-  ],
-  "Draws are paused because the network clock is behind. Reload this page to check again.": [
-    "ネットワークの時計に遅れがあるため、抽選を一時停止しています。再確認するにはページを再読み込みしてください。",
-    "网络时钟暂时落后，抽取已暂停。请重新加载此页面以再次确认。",
-    "네트워크 시간이 늦어 뽑기를 일시 중지했습니다. 다시 확인하려면 페이지를 새로고침해 주세요.",
+  "This page is out of date": ["画面が古くなっています", "此页面已过时", "페이지가 오래되었습니다"],
+  "No payment was made.": ["代金は支払われていません。", "尚未支付款项。", "결제되지 않았습니다."],
+  "Draws are paused because the network clock is behind.": [
+    "ネットワークの時計に遅れがあるため、抽選を一時停止しています。",
+    "网络时钟暂时落后，抽取已暂停。",
+    "네트워크 시간이 늦어 뽑기를 일시 중지했습니다.",
   ],
   "Checking draw proof…": ["抽選の証明を確認中…", "正在核对抽取证明…", "뽑기 증명 확인 중…"],
   "Draw proof unavailable. Transaction history could not be checked.": [

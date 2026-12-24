@@ -17,7 +17,7 @@ export default {
     env: PreviewEnv,
     context: { waitUntil(task: Promise<unknown>): void },
   ) {
-    const { pathname } = new URL(request.url)
+    const { pathname, searchParams } = new URL(request.url)
     // The sample wallet's balance. It is a fixture, but JSON-RPC reads are POST requests.
     if (pathname === "/api/design-rpc") {
       const fixture = await designRequest(request, { includeActivityScenarios: false })
@@ -46,7 +46,12 @@ export default {
     if (pathname.startsWith("/api/")) {
       return json({ error: "This API is disabled in PR previews." }, 404)
     }
-    const response = await application.fetch(request, { ASSETS: env.ASSETS }, context)
+    const pageRequest = new Request(request)
+    pageRequest.headers.set(
+      "x-luster-preview-rent-return",
+      searchParams.get("rent") === "returned" ? "1" : "0",
+    )
+    const response = await application.fetch(pageRequest, { ASSETS: env.ASSETS }, context)
     if (!response.headers.get("Content-Type")?.includes("text/html")) return response
     const page = new Response(response.body, response)
     page.headers.set("X-Robots-Tag", "noindex")

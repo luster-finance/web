@@ -19,6 +19,12 @@ export const purchaseList =
       item(`${number} ${label}`, "/", { purchase: name }),
     ),
   )}
+<h2>保管料の返還案内</h2>${list([
+    item("切替前の費用・返金", "/", { purchase: "refunded", rent: "before" }),
+    item("切替後の費用・返金", "/", { purchase: "refunded", rent: "returned" }),
+    item("切替前のProof", "/", { check: "matched", rent: "before" }),
+    item("切替後のProof", "/", { check: "matched", rent: "returned" }),
+  ])}
 <h2>トースト</h2><p>T1だけが自動で消えます。T3は、押した時だけ出ます。</p>${list([
     item("T1 断られた後、もう引ける", "/", { purchase: "refused-ready" }),
     item("T2 断られた後、まだ引けない(ほかの人が抽選中)", "/", { purchase: "refused-busy" }),

@@ -1,9 +1,13 @@
 import { expect, mock, spyOn, test } from "bun:test"
 
-// Vite provides the renderer at build time. The API fixture routes do not render pages.
+// Vite provides the renderer at build time. Observe only what the Worker passes to it.
 await mock.module("virtual:vinext-worker-entry", () => ({
   default: {
-    fetch() {
+    fetch(request: Request) {
+      if (new URL(request.url).pathname === "/")
+        return new Response(request.headers.get("x-luster-preview-rent-return"), {
+          headers: { "Content-Type": "text/html" },
+        })
       throw new Error("Fixture route fell through to the renderer")
     },
   },
@@ -11,6 +15,21 @@ await mock.module("virtual:vinext-worker-entry", () => ({
 
 const asset = (serial: number) => new Request(`https://example.test/api/v3/assets/${serial}`)
 const context = { waitUntil() {} }
+
+test("only the preview URL switches the rent policy passed to the renderer for this request", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const fetchPage = (query: string, header: string) =>
+    preview.fetch(
+      new Request("https://example.test/" + query, {
+        headers: { "x-luster-preview-rent-return": header },
+      }),
+      {},
+      context,
+    )
+  expect(await (await fetchPage("?rent=returned", "0")).text()).toBe("1")
+  expect(await (await fetchPage("?rent=before", "1")).text()).toBe("0")
+  expect(await (await fetchPage("", "1")).text()).toBe("0")
+})
 
 test("ordinary PR previews return fixture data for the unavailable and slow design-review coins", async () => {
   const { default: preview } = await import("../scripts/pr-preview/worker")

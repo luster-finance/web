@@ -1,6 +1,4 @@
-import { env } from "cloudflare:workers"
-
-import { showRentReturn } from "../../../worker/env"
+import { requestRentReturn } from "../../gacha/rent-return.server"
 import { requestDisplay } from "../../i18n/server"
 import { MarketPage } from "../../market-page"
 import { metadataFor } from "../../routes"
@@ -20,7 +18,7 @@ export default async function Page() {
           inLanguage: (await requestDisplay()).locale,
         })}
       </script>
-      <MarketPage display={await requestDisplay()} rentReturns={showRentReturn(env)} />
+      <MarketPage display={await requestDisplay()} rentReturns={await requestRentReturn()} />
     </Screen>
   )
 }

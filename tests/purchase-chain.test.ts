@@ -32,7 +32,7 @@ import * as evidence from "../src/gacha/purchase-evidence"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
-import { GENESIS, memoryStorage, testChain } from "./purchase-fixture"
+import { fixtureRpcError, GENESIS, memoryStorage, testChain } from "./purchase-fixture"
 
 const PRICE = 120_000
 const COST = 3_000_000
@@ -218,6 +218,40 @@ describe("claimed and closed purchases", () => {
     expect(tab.delivered[0]).toMatchObject({ serial: result.position })
   })
 
+  test("shows a claimed win while an extra account read would still be pending", async () => {
+    const tab = await visit()
+    await tab.press()
+    const result = await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    const rpc = tab.chain.connection
+    const readAccounts = rpc.getMultipleAccountsInfoAndContext.bind(rpc)
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof readAccounts>>>()
+    rpc.getMultipleAccountsInfoAndContext = (addresses, options) =>
+      typeof options === "object" && options.minContextSlot !== undefined
+        ? pending.promise
+        : readAccounts(addresses, options)
+    try {
+      await tab.tick()
+      expect(tab.delivered[0]).toMatchObject({ serial: result.position })
+    } finally {
+      rpc.getMultipleAccountsInfoAndContext = readAccounts
+      pending.resolve(await readAccounts([]))
+    }
+  })
+
+  test("verifies an open draw without requesting a published copy", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.tick()
+    const published = jest.fn(async () => ({ kind: "missing" }) as const)
+    expect(
+      await evidence.verifySavedProof(tab.chain.connection, tab.delivered[0]!, published),
+    ).toBe("verified")
+    expect(published).not.toHaveBeenCalled()
+  })
+
   for (const cpi of [false, true]) {
     const path = cpi ? "CPI" : "direct"
     test(`an old saved purchase recovers a third-party close, settle and claim with a trailing byte (${path})`, async () => {
@@ -249,7 +283,7 @@ describe("claimed and closed purchases", () => {
     })
   }
 
-  test("the displayed result verifies its closed proof with account reads disabled", async () => {
+  test("closed results with complete history skip the accounts and even an old saved copy hint", async () => {
     const tab = await visit()
     await tab.press()
     const open = tab.record.read().open!
@@ -257,7 +291,7 @@ describe("claimed and closed purchases", () => {
     await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
     await tab.chain.close()
     await tab.tick()
-    const result = tab.delivered[0]!
+    const result = { ...tab.delivered[0]!, closed: true }
     const { connection, rpc } = tab.chain
     const rejectAccounts = () => {
       throw new Error("Account reads are disabled")
@@ -269,35 +303,44 @@ describe("claimed and closed purchases", () => {
       ticket: new PublicKey(open.ticket),
       purchaseSignature: open.signature,
     })
-    const rpcReads = {
-      slot: spyOn(connection, "getSlot"),
-      transaction: spyOn(connection, "getTransaction"),
-      ticketHistory: spyOn(connection, "getSignaturesForAddress"),
+    const published = jest.fn(async () => ({
+      kind: "found" as const,
+      proof: { ...proof, admission: { ...proof.admission, root: "00".repeat(32) } },
+    }))
+    expect(await evidence.verifySavedProof(connection, result, published)).toBe("verified")
+    expect(published).not.toHaveBeenCalled()
+  })
+
+  test("a closed draw never verifies a changed copy when the purchase event is missing", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    await tab.tick()
+    const { connection, rpc } = tab.chain
+    const proof = await restoreEcvrfProof(connection, {
+      ticket: new PublicKey(open.ticket),
+      purchaseSignature: open.signature,
+    })
+    const readTransaction = rpc.getTransaction.bind(rpc)
+    rpc.getTransaction = async (signature) => {
+      const tx = await readTransaction(signature)
+      return signature === open.signature && tx?.meta
+        ? { ...tx, meta: { ...tx.meta, logMessages: [] } }
+        : tx
     }
-    const reads = () => Object.values(rpcReads).map((method) => method.mock.calls.length)
-    try {
-      expect(
-        await evidence.verifySavedProof(connection, result, async () => ({ kind: "found", proof })),
-      ).toBe("verified")
-      expect(reads()).toEqual([1, 2, 0])
-      for (const method of Object.values(rpcReads)) method.mockClear()
-      expect(
-        await evidence.verifySavedProof(connection, result, async () => ({ kind: "missing" })),
-      ).toBe("verified")
-      expect(reads()).toEqual([2, 4, 0])
-    } finally {
-      for (const method of Object.values(rpcReads)) method.mockRestore()
-    }
-    expect(
-      await evidence.verifySavedProof(connection, result, async () => ({
-        kind: "found",
-        proof: { ...proof, admission: { ...proof.admission, root: "00".repeat(32) } },
-      })),
-    ).toBe("mismatch")
-    tab.chain.pruneHistory()
+    const published = jest.fn(async () => ({
+      kind: "found" as const,
+      proof: { ...proof, admission: { ...proof.admission, root: "00".repeat(32) } },
+    }))
+    const result = tab.delivered[0]!
+    expect(await evidence.verifySavedProof(connection, result, published)).toBe("mismatch")
+    expect(published).toHaveBeenCalledTimes(1)
     expect(
       await evidence.verifySavedProof(connection, result, async () => ({ kind: "found", proof })),
-    ).toBe("unavailable")
+    ).toBe("verified")
   })
 
   for (const failure of ["public RPC returns 429", "the copy fetch times out at four seconds"]) {
@@ -450,6 +493,47 @@ describe("the quote", () => {
 })
 
 describe("a purchase the program refuses", () => {
+  test.each([
+    [7005, "ready"],
+    ["duplicate", "drawing"],
+  ] as const)("the RPC wire message for %s leads to %s", async (failure, step) => {
+    const tab = await visit()
+    const send = tab.chain.rpc.sendRawTransaction
+    let wireMessage: string | undefined
+    const respond = async (...[, options]: Parameters<typeof fetch>) => {
+      const body = options?.body
+      if (typeof body !== "string") throw new Error("Expected a JSON-RPC request body")
+      const { id, params } = JSON.parse(body)
+      try {
+        const result = await send(Buffer.from(params[0], "base64"))
+        return Response.json({ jsonrpc: "2.0", id, result })
+      } catch (error) {
+        const rpcError = fixtureRpcError(error)
+        wireMessage = rpcError.message
+        return Response.json({ jsonrpc: "2.0", id, error: rpcError })
+      }
+    }
+    const transport = new Connection("http://127.0.0.1:1", {
+      fetch: Object.assign(respond, { preconnect: fetch.preconnect }),
+    })
+    tab.chain.rpc.sendRawTransaction = (raw) => transport.sendRawTransaction(raw)
+    tab.chain.network.send = failure
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe(step)
+    if (failure === "duplicate") {
+      expect(wireMessage).toBe(
+        "Transaction simulation failed: This transaction has already been processed",
+      )
+      expect(tab.record.read().open?.signature).toBeDefined()
+      expect(tab.view().notice).toBeNull()
+    } else {
+      expect(wireMessage).toBe("Transaction simulation failed: custom program error: 0x1b5d")
+      expect(tab.record.read().open).toBeUndefined()
+      expect(tab.view().notice?.title).toBe("You can draw now")
+    }
+  })
+
   test("before it is sent leaves nothing open", async () => {
     for (const code of [7005, 6009, 6012, 7003] as const) {
       const tab = await visit()

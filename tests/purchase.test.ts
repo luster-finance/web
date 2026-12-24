@@ -28,7 +28,7 @@ function setup(start: Partial<PurchaseState> = {}) {
   }
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0 }
   const tab = { hidden: false }
-  let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
+  let quote: Promise<"ready" | "unprepared" | "paused"> = Promise.resolve("ready")
   let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
   type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
   let purchase: Answer<Read> = { stage: "sent" }
@@ -45,7 +45,8 @@ function setup(start: Partial<PurchaseState> = {}) {
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
-      if ((await quote) === "unprepared") return "unprepared"
+      const offer = await quote
+      if (offer !== "ready") return offer
       walletOpens()
       calls.wallet++
       const outcome = await buying.promise
@@ -102,7 +103,7 @@ function setup(start: Partial<PurchaseState> = {}) {
       else buying.resolve(outcome)
       await settle()
     },
-    quotes(next: Promise<"ready" | "unprepared">) {
+    quotes(next: typeof quote) {
       quote = next
     },
     reads(next: Answer<Read>) {
@@ -111,6 +112,27 @@ function setup(start: Partial<PurchaseState> = {}) {
   }
 }
 const failure = new Error("Read failed")
+
+test("checking a clock pause rereads the intake without buying or opening the wallet", async () => {
+  const p = setup()
+  await settle()
+  p.quotes(Promise.resolve("paused"))
+  await p.press()
+  expect(p.state().quoteIssue).toBe("paused")
+  const previous = p.calls.conditions
+  p.chain.intake = "paused"
+  await p.flow.check()
+  expect(p.calls.conditions).toBeGreaterThan(previous)
+  expect(p.state().quoteIssue).toBeUndefined()
+  expect(p.view().step).toBe("notOpen")
+  expect(p.calls).toMatchObject({ buy: 1, wallet: 0 })
+  p.chain.intake = "open"
+  await p.flow.check()
+  expect(p.view().step).toBe("ready")
+  await p.press()
+  expect(p.state().quoteIssue).toBe("paused")
+  expect(p.calls).toMatchObject({ buy: 2, wallet: 0 })
+})
 
 describe("a read that never answers", () => {
   beforeEach(() => void jest.useFakeTimers())

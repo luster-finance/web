@@ -23,8 +23,7 @@ export interface GachaEnv {
   SETTLER?: SettlerApi
 }
 
-export const showRentReturn = ({ DRAW_RENT_RETURN, QUOTE_BUYERS }: GachaEnv) =>
-  DRAW_RENT_RETURN === "1" && QUOTE_BUYERS?.trim() === "*"
+export const showRentReturn = ({ DRAW_RENT_RETURN }: GachaEnv) => DRAW_RENT_RETURN === "1"
 
 export interface ProofEnv {
   ECVRF_PROOFS?: import("./ecvrf-proofs").ProofBucket

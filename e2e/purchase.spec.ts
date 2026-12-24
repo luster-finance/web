@@ -149,11 +149,18 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
     .getByRole("button", { name: "Skip" })
     .click()
   const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+  const errors: string[] = []
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text())
+  })
+  page.on("pageerror", (error) => errors.push(error.message))
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks .ok").first()).toHaveText(
     /Draw calculation verified with Luster’s proof/,
   )
   await expect(result).toContainText("1/100")
+  expect(control.asked.proof ?? 0).toBe(0)
+  expect(errors).toEqual([])
   expect(signed).toHaveLength(1)
   await page.keyboard.press("Escape")
   await page.goto("/profile?lang=en&signer=injected")
@@ -193,8 +200,20 @@ for (const state of ["verified", "mismatch", "unavailable"] as const) {
     await opening.getByRole("button", { name: "Skip" }).click()
     const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
     await expect(result).toContainText("1/100")
-    if (state === "unavailable") chain.pruneHistory()
-    control.forbiddenAccount = saved.ticket
+    if (state === "verified") {
+      control.forbiddenAccount = saved.ticket
+    } else if (state === "mismatch") {
+      const readTransaction = chain.transaction.bind(chain)
+      chain.transaction = (signature) => {
+        const tx = readTransaction(signature)
+        return signature === saved.signature && tx?.meta
+          ? { ...tx, meta: { ...tx.meta, logMessages: [] } }
+          : tx
+      }
+    } else {
+      chain.pruneHistory()
+    }
+    const copyReads = control.asked.proof ?? 0
     await result.getByText("Proof", { exact: true }).click()
     const line = {
       verified: "Draw calculation verified with Luster’s proof",
@@ -203,6 +222,7 @@ for (const state of ["verified", "mismatch", "unavailable"] as const) {
     }[state]
     await expect(result.locator(".draw-checks")).toContainText(line)
     expect(control.forbiddenReads).toBe(0)
+    expect(control.asked.proof ?? 0).toBe(copyReads + (state === "verified" ? 0 : 1))
     expect(signed).toHaveLength(0)
     expect(chain.calls.sent).toBe(0)
   })
@@ -233,6 +253,8 @@ test("an unread confirmed result keeps its receipt and recovers without a new si
     },
   )
   await connect(page)
+  const cost = action(page).locator(".network-cost dd")
+  await expect(cost).toHaveText("—")
   await expect(toast(page)).toContainText("Purchase confirmed. Result unavailable.")
   await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
   expect(signed).toHaveLength(0)
@@ -242,6 +264,7 @@ test("an unread confirmed result keeps its receipt and recovers without a new si
     "Purchase confirmed. Result unavailable.",
   )
   await expect(toast(page).locator(".toast-detail")).toHaveText("Checking again won’t charge you.")
+  await expect(cost).toHaveText("—")
   await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
   await expect(button(page)).toHaveText("Check again")
   await expect(page.locator("#draw-bar button")).toHaveText("Check again")
@@ -254,36 +277,86 @@ test("an unread confirmed result keeps its receipt and recovers without a new si
     .getByRole("button", { name: "Skip" })
     .click()
   await expect(page.locator(".result-card")).toBeVisible()
+  await expect(cost).toContainText("SOL")
   expect(signed).toHaveLength(0)
   expect(chain.calls.sent).toBe(0)
 })
 
-test("clock lag and legacy request IDs stop the draw before wallet approval", async ({ page }) => {
-  const { chain, signed } = await serve(page)
+for (const stage of ["drawing", "result unavailable"] as const) {
+  test(`reloading from a rejected legacy quote preserves an open purchase (${stage})`, async ({
+    page,
+  }) => {
+    const { chain, signed } = await serve(page)
+    await connect(page)
+    await page.route("**/api/gacha/quote", (route) =>
+      route.fulfill({ status: 409, json: { state: "reload", reason: "LegacyRequestId" } }),
+    )
+    await button(page).click()
+    await expect(button(page)).toHaveText("Reload this page")
+    await expect(toast(page).locator(".toast-title")).toHaveText("This page is out of date")
+    await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+
+    // Another tab can save an open purchase while this one still shows the rejected quote.
+    const saved = await chain.startLegacy(price)
+    const unknown = stage === "result unavailable"
+    if (unknown) {
+      await chain.settle()
+      await chain.claim(new PublicKey(chain.facts.treasury))
+      await chain.close()
+      chain.pruneHistory()
+      chain.pass({ blocks: 200 })
+    }
+    const key = ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":")
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+      key,
+      value: JSON.stringify({ open: { ...saved, confirmed: true }, results: [], refunds: [] }),
+    })
+    const navigated = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
+    await button(page).click()
+    await navigated
+    await page.locator(".account button").click()
+    if (unknown) {
+      await expect(toast(page).locator(".toast-title")).toHaveText(
+        "Purchase confirmed. Result unavailable.",
+      )
+      await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+    } else {
+      await expect(button(page)).toHaveText("Drawing your coin…")
+    }
+    expect(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).open.signature, key),
+    ).toBe(saved.signature)
+    expect(signed).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+}
+
+test("a clock pause offers an intake check and asks for no wallet approval", async ({ page }) => {
+  const { chain, control, signed } = await serve(page)
   await connect(page)
-  await page.route("**/api/gacha/quote", (route) =>
-    route.fulfill({
-      status: 409,
-      json: { state: "reload", reason: "LegacyRequestId" },
-    }),
-  )
-  await button(page).click()
-  await expect(button(page)).toHaveText("Reload this page")
-  await expect(toast(page)).toContainText("Reload this page before drawing again.")
-  await page.unroute("**/api/gacha/quote")
-  await page.reload()
-  await page.locator(".account button").click()
-  await page.route("**/api/gacha/quote", (route) =>
-    route.fulfill({
+  let quotes = 0
+  await page.route("**/api/gacha/quote", (route) => {
+    quotes++
+    return route.fulfill({
       status: 503,
       json: { state: "stopped", reason: "QuoteTtlTooLong" },
-    }),
-  )
+    })
+  })
   await button(page).click()
-  await expect(button(page)).toHaveText("Not open now")
-  await expect(toast(page)).toContainText(
-    "Draws are paused because the network clock is behind. Reload this page to check again.",
+  await expect(button(page)).toHaveText("Check again")
+  await expect(toast(page).locator(".toast-title")).toHaveText(
+    "Draws are paused because the network clock is behind.",
   )
+  await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+  const reads = control.asked.status ?? 0
+  await button(page).click()
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.status).toBeGreaterThan(reads)
+  expect(quotes).toBe(1)
+  await expect(toast(page)).toHaveCount(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  expect(quotes).toBe(2)
   expect(signed).toHaveLength(0)
   expect(chain.calls.sent).toBe(0)
 })
@@ -561,6 +634,11 @@ test("an unreadable result keeps its transaction and asks for no second signatur
   await expect(button(page)).toHaveText("Check again")
   await expect(toast(page)).toContainText("Checking again won’t charge you.")
   const purchase = await transaction(page).getAttribute("href")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(toast(page)).toContainText("We can’t confirm the result yet")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  await expect(action(page).locator(".network-cost dd")).toHaveText("—")
   // The sample chain can answer between two looks from outside the page.
   const checking = button(page).evaluate(
     (element) =>

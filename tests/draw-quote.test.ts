@@ -231,7 +231,18 @@ describe("an issued quote", () => {
       body: { state: "reload", reason: "LegacyRequestId" },
     })
     expect(reservations).toHaveLength(0)
-    expect((await post({ buyer, requestId: requestId.slice(0, 16) })).body.state).toBe("signed")
+    expect(await post({ buyer, requestId: requestId.slice(0, 16) })).toMatchObject({
+      status: 200,
+      body: { state: "signed" },
+    })
+  })
+
+  test.each([8, 16])("the compatible phase issues a quote for %i request bytes", async (bytes) => {
+    env.QUOTE_REQUEST_ID = "compatible"
+    expect(await post({ buyer, requestId: requestId.slice(0, 2 * bytes) })).toMatchObject({
+      status: 200,
+      body: { state: "signed" },
+    })
   })
 
   test("an invalid request ID setting never signs or reserves either format", async () => {
@@ -566,11 +577,23 @@ describe("draw status", () => {
     expect(await readIntake()).toBe("paused")
     const listed = await route("/api/gacha/status", { headers: { "x-draw-buyer": buyer } })
     expect(await listed.json()).toEqual({ state: "open" })
+    const unlisted = await route("/api/gacha/status", { headers: { "x-draw-buyer": other } })
+    expect(await unlisted.json()).toEqual({ state: "stopped" })
     expect((await post({ buyer, requestId })).body.state).toBe("signed")
     expect((await post({ buyer: other, requestId })).body.state).toBe("unavailable")
     reservations.length = 0
     spies.sign.mockClear()
   })
+
+  test.each([undefined, "invalid-list"])(
+    "reports the settlement Worker in the stop build with QUOTE_BUYERS %s",
+    async (setting) => {
+      env.QUOTE_BUYERS = setting
+      expect(await status()).toEqual({ status: 200, body: { state: "open" } })
+      env.SETTLER = settler({ status: async () => stopped })
+      expect(await status()).toEqual({ status: 200, body: { state: "stopped" } })
+    },
+  )
 
   test("is open for everyone at public reopening", async () => {
     env.QUOTE_BUYERS = "*"
@@ -599,9 +622,11 @@ describe("draw status", () => {
   })
 })
 
-test("rent return copy is enabled for public reopening only", () => {
+test("rent return copy stays enabled through an emergency stop", () => {
   expect(showRentReturn({ QUOTE_BUYERS: "*" })).toBe(false)
-  expect(showRentReturn({ QUOTE_BUYERS: buyer, DRAW_RENT_RETURN: "1" })).toBe(false)
+  expect(showRentReturn({ QUOTE_BUYERS: buyer })).toBe(false)
+  expect(showRentReturn({ DRAW_RENT_RETURN: "0" })).toBe(false)
+  expect(showRentReturn({ DRAW_RENT_RETURN: "1" })).toBe(true)
   expect(showRentReturn({ QUOTE_BUYERS: "*", DRAW_RENT_RETURN: "1" })).toBe(true)
 })
 

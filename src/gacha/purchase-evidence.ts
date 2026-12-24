@@ -2,6 +2,7 @@ import {
   PublicKey,
   SolanaJSONRPCError,
   SolanaJSONRPCErrorCode,
+  SystemProgram,
   type Connection,
 } from "@solana/web3.js"
 
@@ -26,6 +27,25 @@ type PublishedProof =
   | { kind: "unavailable" }
 
 export type ReadPublished = (ticket: string, signature: string) => Promise<PublishedProof>
+
+async function drawAccountsClosed(
+  connection: Connection,
+  ticket: PublicKey,
+  minContextSlot: number,
+) {
+  const {
+    context,
+    value: [draw, record],
+  } = await connection.getMultipleAccountsInfoAndContext([ticket, ecvrfRecordAddress(ticket)], {
+    commitment: "finalized",
+    minContextSlot,
+  })
+  // The SDK also treats empty system accounts left by a transfer to a closed address as closed.
+  const closed = (account: typeof draw) =>
+    account === null ||
+    (account?.data.length === 0 && account.owner.equals(SystemProgram.programId))
+  return context.slot >= minContextSlot && closed(draw) && closed(record)
+}
 
 export const fetchPublishedProof: ReadPublished = async (ticket, signature) => {
   const { genesisHash, programId } = clusters.devnet
@@ -175,7 +195,7 @@ export async function readDraw(
   return recover(false, true)
 }
 
-/** Compare the published copy (or reconstruct it from history) using the same SDK check as the settler. */
+/** Verify the purchase from history, using the published copy or close event only if necessary. */
 export async function verifySavedProof(
   connection: Connection,
   result: SavedPurchase,
@@ -187,13 +207,13 @@ export async function verifySavedProof(
   const history = { ...expected, settlementSignature: result.signature }
   let proof: EcvrfProof
   try {
-    const published = await readPublished(ticket, purchaseSignature)
-    proof =
-      published.kind === "found"
+    proof = await readEcvrfProof(connection, history).catch(async (error) => {
+      if (!(await drawAccountsClosed(connection, expected.ticket, result.slot))) throw error
+      const published = await readPublished(ticket, purchaseSignature)
+      return published.kind === "found"
         ? (published.proof as EcvrfProof)
-        : await readEcvrfProof(connection, history).catch(() =>
-            restoreEcvrfProof(connection, history),
-          )
+        : restoreEcvrfProof(connection, history)
+    })
   } catch {
     return "unavailable"
   }

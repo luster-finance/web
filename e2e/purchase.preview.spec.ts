@@ -9,7 +9,7 @@ import {
   type ScenarioName,
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
-import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
+import { aboutSol, proofLimits, sol, solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 
 const origin = process.env.PR_PREVIEW_URL
@@ -184,29 +184,46 @@ const told: Partial<Record<ScenarioName, { title: string; asked?: true }>> = {
   "cost-unreadable": { title: "Can’t check now", asked: true },
   "result-unknown": { title: "We can’t confirm the result yet" },
   "closed-history-unavailable": { title: "Purchase confirmed. Result unavailable." },
-  "legacy-reload": { title: "Reload this page" },
-  "clock-paused": { title: "Not open now" },
+  "legacy-reload": { title: "This page is out of date" },
+  "clock-paused": { title: "Draws are paused because the network clock is behind." },
   refunded: { title: "1.23456789 SOL returned" },
 }
 
 for (const lang of languages)
-  test(`the refund toast shows the amount and rent explanation together (${lang})`, async ({
+  test(`the preview URL switches the rendered fee, refund and proof together (${lang})`, async ({
     page,
   }) => {
-    await open(page, { purchase: "ready", lang, paid: "1234567890" })
-    await page.evaluate(() => {
-      document.documentElement.dataset.rentReturns = "1"
-    })
-    await send(page, { scenario: "refunded" })
-    const { toast } = panel(page)
-    await expect(toast).toHaveCount(1)
-    await expect(toast.locator(".toast-title")).toHaveText(message(told.refunded!.title, lang))
-    await expect(toast.locator(".toast-detail")).toHaveText(
-      message(
-        "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.",
+    for (const rent of ["returned", "before"]) {
+      const returned = rent === "returned"
+      const params = { purchase: "refunded", lang, rent, paid: "1234567890" }
+      const response = await page.request.get(`${origin}/?${new URLSearchParams(params)}`)
+      expect(response.ok()).toBe(true)
+      const html = await response.text()
+      expect(html.includes('data-rent-returns="1"')).toBe(returned)
+      const fee = message(
+        returned
+          ? "+ Network costs (account rent is returned later)"
+          : "+ Network costs (non-refundable)",
         lang,
-      ),
-    )
+      )
+      expect(html).toContain(fee)
+      await open(page, params)
+      const { toast, action } = panel(page)
+      await expect(action.locator(".network-cost dt")).toHaveText(fee)
+      await expect(toast.locator(".toast-title")).toHaveText(message(told.refunded!.title, lang))
+      await expect(toast.locator(".toast-detail")).toHaveText(
+        message(
+          returned
+            ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
+            : "The draw didn’t finish in time. Network costs aren’t refunded.",
+          lang,
+        ),
+      )
+      await open(page, { check: "matched", lang, rent })
+      const proof = page.locator("dialog[open] details.proof")
+      await proof.locator("summary").click()
+      await expect(proof.locator(".proof-limits")).toHaveText(message(proofLimits(returned), lang))
+    }
   })
 
 for (const lang of languages)

@@ -120,7 +120,8 @@ export async function drawIntake(
   buyer: string | null,
 ): Promise<IntakeReply | { state: "paused" }> {
   const buyers = allowedBuyers(QUOTE_BUYERS)
-  if (buyers !== "everyone" && (buyer === null || !buyers?.has(buyer))) return { state: "paused" }
+  if (buyers && buyers !== "everyone" && (buyer === null || !buyers.has(buyer)))
+    return { state: "paused" }
   if (!settler) return unavailable("settler-binding")
   const { state } = await askSettler(
     () => settler.status(pool),

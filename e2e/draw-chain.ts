@@ -7,7 +7,7 @@ import { clusters } from "../src/clusters"
 import type { EcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
 import { drawPrice } from "../src/gacha/draw-price"
-import { testChain } from "../tests/purchase-fixture"
+import { fixtureRpcError, testChain } from "../tests/purchase-fixture"
 import { injectWallet } from "./wallet"
 
 export const price = drawPrice()!
@@ -113,9 +113,8 @@ export async function serve(page: Page, chain = testChain()) {
       await route.fulfill({ json: { jsonrpc: "2.0", id, result } })
     } catch (error) {
       if (error instanceof TypeError) return route.abort()
-      const { message, logs } = error as { message: string; logs?: string[] }
       await route.fulfill({
-        json: { jsonrpc: "2.0", id, error: { code: -32002, message, data: { err: {}, logs } } },
+        json: { jsonrpc: "2.0", id, error: fixtureRpcError(error) },
       })
     }
   })

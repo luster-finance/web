@@ -54,6 +54,16 @@ const key = (address: PublicKey) => address.toBytes()
 const bytes = (value: Uint8Array | number[]) => Array.from(value)
 
 export type RefusalCode = 6009 | 6012 | 7003 | 7005
+
+export function fixtureRpcError(error: unknown) {
+  // The receiving Connection wraps the wire message itself.
+  const { message, logs } =
+    error instanceof SendTransactionError
+      ? error.transactionError
+      : (error as { message: string; logs?: string[] })
+  return { code: -32002, message, data: { err: {}, logs } }
+}
+
 type Inner = {
   index: number
   instructions: { programIdIndex: number; accounts: number[]; data: string; stackHeight: number }[]
@@ -379,7 +389,7 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
         throw new SendTransactionError({
           action: "simulate",
           signature: "",
-          transactionMessage: "Transaction simulation failed",
+          transactionMessage: `Transaction simulation failed: custom program error: 0x${failure.toString(16)}`,
           logs: [
             `Program ${gachaProgram.toBase58()} invoke [1]`,
             `Program ${gachaProgram.toBase58()} failed: custom program error: 0x${failure.toString(16)}`,
@@ -391,7 +401,8 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
         throw new SendTransactionError({
           action: "simulate",
           signature: "",
-          transactionMessage: "This transaction has already been processed",
+          transactionMessage:
+            "Transaction simulation failed: This transaction has already been processed",
         })
       if (failure === "lostAnswer") throw new TypeError("Failed to fetch")
       return signature

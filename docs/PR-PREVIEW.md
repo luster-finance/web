@@ -40,6 +40,11 @@ routes or cron.
 `scripts/pr-preview/purchase*.ts`, open by URL parameters and never reach a wallet or an RPC. The production build
 leaves them out, and `scripts/check-public-build.ts` fails when their markers appear in it.
 
+The review list links to both rent policies. Use `?purchase=refunded&rent=returned` for the
+fee and refund notice, and `?check=matched&rent=returned` for the Proof note. Use
+`rent=before` or omit `rent` for the current policy. The preview chooses the policy
+before rendering the page. The production Worker uses its rollout settings.
+
 POST requests, including quote requests, return 405. The one exception is `/api/design-rpc`, a fixture that
 answers the sample wallet's balance.
 

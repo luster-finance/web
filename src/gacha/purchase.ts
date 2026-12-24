@@ -202,14 +202,14 @@ export function purchaseFlow<Result>({
 
   /** Reads again. It never opens the wallet, whatever the answer. */
   async function check() {
-    if (state.checking || state.quoteIssue || signal.aborted) return
+    if (state.checking || state.quoteIssue === "reload" || signal.aborted) return
     if (state.own) {
       if (!state.own.unread) return
       set({ checking: true })
       return wake()
     }
     turn++
-    set({ checking: true })
+    set({ checking: true, quoteIssue: undefined })
     const after = state.after?.kind === "cancelled" ? null : state.after
     answer(await readConditions(), { after })
   }

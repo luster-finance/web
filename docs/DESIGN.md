@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Luster Web
-description: testnet.luster.finance のアプリ画面（Market・Profile）で使う値と使い方。ブランド共通の正本は luster-finance/lp の docs/DESIGN.md。
+description: testnet.luster.finance のアプリ画面（Gacha・Market・コイン詳細・Profile）で使う値と使い方。
 colors:
   primary: "#16140F"
   on-primary: "#FFFFFF"
@@ -158,13 +158,21 @@ components:
 
 # Luster Web — Design System
 
-ブランド共通の正本は [lp の DESIGN.md](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md) で、色・書体・形・言葉のルールはそちらが上位になる。ブランドの考え方と言葉のルールは lp の [Overview](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#overview)、ロゴは [Logo](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#logo)、画像は [Imagery](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#imagery) に従う。このファイルには `testnet.luster.finance` のアプリ画面で使う値と使い方だけを書く。
+このファイルには、`testnet.luster.finance` のアプリ画面で使う値と使い方、画面を作るときに守るブランドの決まりを書く。
 
-[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。ヘッダー（固定・透明から `neutral` 60% への切り替え・PC の高さ 72px）は、まだ `src/style.css` が lp の値に揃っていない。
+[Google Labs DESIGN.md 形式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md)（version: alpha）に従う。冒頭の YAML のトークンが正の値で、本文はその使い方を書く。値を変えるときは、このファイルのトークンと [src/style.css](../src/style.css) を同じ変更で直す。ヘッダー（固定・透明から `neutral` 60% への切り替え・PC の高さ 72px）は、まだ `src/style.css` がこのファイルの値に揃っていない。
 
 ## Overview
 
-Solana Devnet のコインガチャのアプリで、画面は Gacha、Market、Profile の 3 つ。見た目は lp と同じ **"Private bank meets trading terminal"** を軸にし、white theme だけを使う。アプリの画面では、一番大事な情報と操作がすぐわかることと、読み込みや状態の切り替えで画面が動かないことを優先する。
+Solana Devnet のコインガチャのアプリで、主な画面は Gacha、Market、コイン詳細、Profile（加えてタブ内売買デモの `/trade-demo`）。見た目は luster.finance と同じ **"Private bank meets trading terminal"** を軸にし、white theme だけを使う。アプリの画面では、一番大事な情報と操作がすぐわかることと、読み込みや状態の切り替えで画面が動かないことを優先する。
+
+## Brand
+
+- **性格**：落ち着いていて、精密で、透明に見せる。煽る言い方や急かす言い方をしない。
+- **言葉**：`onchain` はハイフンなしで書く。invest、returns、yield、profit、guaranteed、Live、Now trading、Partnered with と、それを思わせる訳語は使わない。
+- **ロゴ**：`public/brand/` のファイルをそのまま使う。広い幅では `lockup-ink.svg`（高さ 26px）、狭い幅では `mark-ink.svg`（28px）を置く。文字は `Luster` だけにし、`Luster Finance` はロゴに入れない。明るい面では墨色の単色にし、金、グラデーション、影、輪郭線を付けない。比率、間隔、傾きを変えず、周りにロゴの高さの半分以上の余白を空ける。
+- **画像**：主役はコインの写真にする。均一な白い背景に、左上からの斜めの光で、レリーフと摩耗が見えるようにする。生成した画像は架空のコインとして扱い、実在の鑑定会社のロゴ、認証番号、実在のトークンのロゴを写し込まない。他社やチェーンのロゴは、公式の配布物をそのまま使う。
+- **図案**：円はコインとトークンの意味に使い、飾りのためには増やさない。人物の横顔、月桂冠、王冠、`$` の入ったコイン、Bitcoin を思わせる形を、ブランドの図案に使わない。
 
 ## 情報の量と表し方
 
@@ -194,7 +202,7 @@ Solana Devnet のコインガチャのアプリで、画面は Gacha、Market、
    - 保管料を返す版では、保管料が後で戻ることを名前に書く。戻らないネットワーク手数料は、返金のトーストとProofの末尾で伝える。
    - 保管料を返す版の費用の名前は、カードが狭いときだけ2行まで折り返す。金額は右側の1行に保ち、名前の1行目と高さを揃える。読み込み中と読み込み後で、費用の行の高さと購入ボタンの位置は変えない。
    - 理由：代金を取る抽選に替えたため（オーナーの決定、2026-12-23。それまでは本番の価格を打ち消し線で消し、0 を出していた）。
-4. **表示言語はヘッダー右端のメニューで選ぶ**。左端のロゴはホームへのリンク。右端のメニューボタンは 40×40px の操作領域に三本線を表示し、通常時は背景なし。枠・影は付けず、キーボードフォーカスのリングを残す。三本線は幅 20px、太さ 1.75px、間隔 6px で、開いている間は × に変わる。読み上げ名は変えない。直左の SIGN IN／Jazzicon との間隔は PC で 12px、SP で 8px。パネルは lp のメニューと同じ見た目にする（オーナーの決定、2026-12-23）。
+4. **表示言語はヘッダー右端のメニューで選ぶ**。左端のロゴはホームへのリンク。右端のメニューボタンは 40×40px の操作領域に三本線を表示し、通常時は背景なし。枠・影は付けず、キーボードフォーカスのリングを残す。三本線は幅 20px、太さ 1.75px、間隔 6px で、開いている間は × に変わる。読み上げ名は変えない。直左の SIGN IN／Jazzicon との間隔は PC で 12px、SP で 8px。パネルは luster.finance のメニューと同じ見た目にする（オーナーの決定、2026-12-23）。
    - パネルはヘッダーの下端から `neutral` の面で続け、角丸も影も付けない。開いている間は、パネルの幅だけヘッダーの下罫線を覆う。767px 以下は画面の全幅で、下にだけ 1px の `outline` を引く。768px 以上は幅 240px でボタンの右端に揃え、左・右・下に 1px の `outline` を引く。画面が低いときはヘッダーの下（SP は下タブの上）に収め、中で縦に送る。
    - パネルを開くと、English、日本語、简体中文、한국어のうち現在の言語を除いた 3 択を自言語名で表示する。各行は区切り線を含めて高さ 56px、文字は 16px、2 行目からは上に 1px の `outline` を引く。左右の余白は、767px 以下ではヘッダーの中身に揃え、768px 以上では 16px。全部の行の左に 20px の地球を置き、文字との間を 12px 空ける。先頭の地球はローカライズされた読み上げ名を持つ非操作のグループラベルで、ほかの地球は読み上げない。ホバーした行は `surface` にし、フォーカスのリングは行の内側 3px に出す。
    - 開いたときは最初の選択肢にフォーカスする。上下キーで移動し、Enter／Space で選ぶ。選択、Esc、非操作領域の外側クリックでパネルを閉じると Menu にフォーカスが戻る。
@@ -215,14 +223,15 @@ Solana Devnet のコインガチャのアプリで、画面は Gacha、Market、
 
 ## Colors
 
-色の役割と値は lp の [Colors](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#colors) と同じにする。本文の文字は `on-surface`、Luster sweep の光の帯とテキスト選択の背景は `luster-highlight` にする。アプリでは次の使い方が加わる。
+色の役割と値は冒頭の YAML トークンと [src/style.css](../src/style.css) に揃える。本文の文字は `on-surface`、Luster sweep の光の帯とテキスト選択の背景は `luster-highlight` にする。アプリでは次の使い方が加わる。
 
+- **金（`tertiary`）**：唯一のアクセントにし、強調の下線、フォーカスの枠、認証のアイコン、Grail の印、グラフの基準線に使う。ボタンの塗り、本文や小さい文字、ロゴには使わない。画面の面積の 5% 以下にする。
 - **Placeholder（`sk`）**：後から届く値の枠（プレースホルダー）の面に使う。
 - **Tier（`tier-grail`・`tier-rare`・`tier-scarce`・`tier-common`）**：賞品の tier の印（名前の前の点、排出率のバー、Grail の賞品カードの枠）にだけ使う。tier は名前の文字とバーの長さで見分けられるようにし、色は補助にする。
 
 ## Typography
 
-書体の役割と段階は lp の [Typography](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#typography) と同じにし、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`（コイン詳細のページは、767px 以下で名前が折り返して Draw now がタブの下に隠れないよう `headline-sm`）、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は lp の値に合わせて詰める。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
+書体の役割と段階は冒頭の YAML トークンと [src/style.css](../src/style.css) に揃え、フォントは `public/fonts/` の自前の woff2 を読み込む。ページの見出しは `headline-md`（コイン詳細のページは、767px 以下で名前が折り返して Draw now がタブの下に隠れないよう `headline-sm`）、シートやパネルの見出しは `headline-sm`、本文は `body-md`、補足は `body-sm` にし、見出しの字間は、英語の `headline-md` だけ -0.01em 詰め、`headline-sm` と英語以外の見出しは 0 にする。価格・金額・数量・残り枚数は `data-md`（Geist Mono の等幅数字）にする。
 
 - **差し替え**：書体が差し替わるときに文字を動かさない。英字の subset を先読みし、代替フォント（Georgia・Arial）の大きさと縦の寸法を web フォントに合わせる。文字の箱は行の高さを固定し、隣の要素の位置が文字の幅で変わらないようにする。
 - **日本語・中国語（簡体字）・韓国語**：見出しも本文も OS 標準のゴシック体で表示し、そのための web フォントは追加で読み込まない。数字と英字は今の書体（Newsreader・Geist・Geist Mono）のままにする。日本語の見出しは語の途中で折らず、スマホで 2 行になるものは `src/i18n/messages.ts` に折ってよい位置（`\u200b`）を入れる。
@@ -241,7 +250,7 @@ Solana Devnet のコインガチャのアプリで、画面は Gacha、Market、
 
 ## Elevation & Depth
 
-階層は lp の [Elevation & Depth](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#elevation--depth) と同じく色の段差で表す。影は `--shadow` の 1 種類にして、浮いている要素（シート、ドロップダウン）にだけ付ける。ヘッダー右端のメニューはヘッダーと 1 枚の面に見せるので、影を付けない。シートの背後は墨色を薄く敷く。lp と違い、`blur(4px)` はかけない。Linux の WebKit で 1 コマの最長が約 50ms から 110〜200ms に延び、シートの開閉で背後の暗さが途切れるためで、軽い方法が見つかれば戻す（[LUS-166](https://linear.app/luster-finance/issue/LUS-166)）。
+階層は色の段差で表す。影は `--shadow` の 1 種類にして、浮いている要素（シート、ドロップダウン）にだけ付ける。ヘッダー右端のメニューはヘッダーと 1 枚の面に見せるので、影を付けない。シートの背後は墨色を薄く敷く。`blur(4px)` はかけない。Linux の WebKit で 1 コマの最長が約 50ms から 110〜200ms に延び、シートの開閉で背後の暗さが途切れるためで、軽い方法が見つかれば戻す（[LUS-166](https://linear.app/luster-finance/issue/LUS-166)）。
 
 ## Shapes
 
@@ -263,7 +272,7 @@ Solana Devnet のコインガチャのアプリで、画面は Gacha、Market、
 
 ## Motion
 
-動きの性格、イージング（`--ease`・`--quick`）、長さ、Luster sweep、reduced motion の扱いは lp の [Motion](https://github.com/luster-finance/lp/blob/main/docs/DESIGN.md#motion) に従う。
+動きは落ち着いた速さにし、揺り戻しや跳ねる動きを使わない。例外は、抽選の演出に書いたものだけにする。イージングは `--ease` を基本にし、押下などの素早い動きは `--quick` にする。長さは、ホバー・押下・カードが 200ms、Luster sweep と排出率バーが 450ms を目安にし、オーバーレイと画面遷移は下の表に従う。Luster sweep は左から右へ 1 回だけ流し、1 画面で同時に動くのは 1 つまでにする。`prefers-reduced-motion: reduce` のときは、ループと移動を止め、必要なものは `opacity` のフェードだけにする。
 
 ### オーバーレイと画面遷移
 

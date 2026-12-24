@@ -297,9 +297,9 @@ export function purchaseChain({
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
         check()
-        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
         if (!(await canSign()) || !active()) return null
         check()
+        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
         if (!canStart()) return null
         const paid = await quote({ buyer: address, requestId: hex, price, signal })
         check()
@@ -335,9 +335,9 @@ export function purchaseChain({
 
   const buy: PurchaseServices<SavedPurchase>["buy"] = async ({
     deadline,
-    canStart,
     walletOpens,
     signed,
+    canStart,
   }) => {
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open

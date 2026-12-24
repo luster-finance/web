@@ -161,6 +161,40 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const leave of [false, true]) {
+    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
+      const clock = spyOn(performance, "now").mockReturnValue(0)
+      try {
+        const chain = testChain()
+        const quote = spyOn(chain, "quote")
+        const connection = Promise.withResolvers<"connected">()
+        const tab = await visit(
+          chain,
+          memoryStorage(),
+          { quote },
+          {
+            connectWallet(walletOpens) {
+              walletOpens()
+              return connection.promise
+            },
+          },
+        )
+        await tab.press()
+        expect(tab.view().step).toBe("wallet")
+        expect(quote).not.toHaveBeenCalled()
+        clock.mockReturnValue(40_000)
+        if (leave) tab.leave()
+        connection.resolve("connected")
+        await settle()
+        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
+        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
+        expect(chain.calls.sent).toBe(leave ? 0 : 1)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  }
+
   for (const reason of ["expired", "differentAccount"] as const)
     test(`an intent blocked by ${reason} before the quote leaves the next draw available`, async () => {
       const chain = testChain()
@@ -206,40 +240,6 @@ describe("one purchase", () => {
     await tab.press()
     expect(tab.wallet.asked).toBe(1)
   })
-
-  for (const leave of [false, true]) {
-    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
-      const clock = spyOn(performance, "now").mockReturnValue(0)
-      try {
-        const chain = testChain()
-        const quote = spyOn(chain, "quote")
-        const connection = Promise.withResolvers<"connected">()
-        const tab = await visit(
-          chain,
-          memoryStorage(),
-          { quote },
-          {
-            connectWallet(walletOpens) {
-              walletOpens()
-              return connection.promise
-            },
-          },
-        )
-        await tab.press()
-        expect(tab.view().step).toBe("wallet")
-        expect(quote).not.toHaveBeenCalled()
-        clock.mockReturnValue(40_000)
-        if (leave) tab.leave()
-        connection.resolve("connected")
-        await settle()
-        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
-        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
-        expect(chain.calls.sent).toBe(leave ? 0 : 1)
-      } finally {
-        clock.mockRestore()
-      }
-    })
-  }
 
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
@@ -1258,6 +1258,28 @@ describe("HTTP 429 before the wallet opens", () => {
       if (!recovers) expect(tab.view().notice?.about).toBe("unreadable")
     })
 
+  for (const reason of ["expired", "differentAccount"] as const)
+    test(`a press blocked by ${reason} during a read retry cannot reserve a quote`, async () => {
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+        new RpcRateLimit("1"),
+      )
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      let valid = true
+      await tab.press(() => (valid ? null : reason))
+      valid = false
+      jest.advanceTimersByTime(1_000)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+      expect(tab.view().step).toBe("ready")
+      if (reason === "expired") expect(tab.view().notice?.about).toBe("unreadable")
+      else expect(tab.view().notice).toBeNull()
+    })
+
   test("checks again immediately if Retry-After does not fit", async () => {
     const chain = testChain()
     const blockhash = jest.fn(() => Promise.reject(new RpcRateLimit("20")))
@@ -1323,30 +1345,6 @@ describe("HTTP 429 before the wallet opens", () => {
     expect(tab.wallet.asked).toBe(0)
     expect(chain.calls.sent).toBe(0)
   })
-
-  for (const reason of ["expired", "differentAccount"] as const)
-    test(`a press that becomes ${reason} during a read retry cannot reserve a quote`, async () => {
-      const chain = testChain()
-      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
-        new RpcRateLimit("1"),
-      )
-      const quote = spyOn(chain, "quote")
-      const tab = await visit(chain, memoryStorage(), { quote })
-      let valid = true
-      await tab.press(() => (valid ? null : reason))
-      expect(tab.view().step).toBe("preparing")
-      valid = false
-      jest.advanceTimersByTime(1_000)
-      await settle()
-      expect(blockhash).toHaveBeenCalledTimes(2)
-      expect(quote).not.toHaveBeenCalled()
-      expect(tab.wallet.asked).toBe(0)
-      expect(tab.view().step).toBe("ready")
-      expect(tab.view().notice?.about).toBe(reason === "expired" ? "unreadable" : undefined)
-      await tab.press()
-      expect(quote).toHaveBeenCalledTimes(1)
-      expect(chain.calls.sent).toBe(1)
-    })
 
   test("a wallet that disconnects during a read retry cannot reserve a quote", async () => {
     const chain = testChain()

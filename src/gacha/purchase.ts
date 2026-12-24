@@ -172,10 +172,10 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  function rateLimited(read: Conditions) {
+  function rateLimited(read: Conditions, change?: Partial<PurchaseState>) {
     // Leave time for the rate limit to clear before resuming the ordinary watch.
     watchAfter = performance.now() + POOL_MS
-    return answer(read)
+    return answer(read, change)
   }
 
   async function refused(close?: () => void) {
@@ -232,11 +232,12 @@ export function purchaseFlow<Result>({
       })
     const read = await readConditions(readRpc)
     if (signal.aborted) return
+    const finish = limited ? rateLimited : answer
     const abandon = (reason: ReturnType<DrawGuard>) =>
-      answer(read, { after: reason === "expired" ? { kind: "expiredPress" } : null })
+      finish(read, { after: reason === "expired" ? { kind: "expiredPress" } : null })
     const beforeFunding = guard()
     if (beforeFunding) return abandon(beforeFunding)
-    if (!canDraw(read)) return limited ? rateLimited(read) : answer(read)
+    if (!canDraw(read)) return finish(read)
     // A closed pool needs no balance read. An open pool still needs a known balance.
     const funded = await readFunding(read.cost!)
     if (signal.aborted) return

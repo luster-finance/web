@@ -1,0 +1,42 @@
+name: Install Playwright browsers
+description: Restore or install the browsers a job uses and their system packages. Run the setup action first.
+inputs:
+  browsers:
+    description: Playwright browser names, separated by spaces.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: versions
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        version=$(bunx playwright --version)
+        echo "prefix=playwright-$ImageOS-$(uname -m)-${version#Version }-${BROWSERS// /+}-" >> "$GITHUB_OUTPUT"
+        echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+    # The packages follow the runner image, so a new image refreshes the cache from the previous one.
+    - id: cache
+      uses: actions/cache/restore@v6
+      env:
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: 2
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          /var/tmp/playwright-packages
+        key: ${{ steps.versions.outputs.prefix }}${{ steps.versions.outputs.image }}
+        restore-keys: ${{ steps.versions.outputs.prefix }}
+    - shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+        PACKAGES_DIR: /var/tmp/playwright-packages
+      run: bun scripts/install-playwright.ts $BROWSERS
+    # Saved here instead of at the end of the job, so a failed test does not lose it.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          /var/tmp/playwright-packages
+        key: ${{ steps.cache.outputs.cache-primary-key }}

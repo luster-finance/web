@@ -23,6 +23,7 @@ import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from
 import {
   confirmedLoginWallet,
   connectedWallet,
+  isEmbeddedClient,
   type LinkedWallet,
   type WalletSignature,
 } from "./wallet-access"
@@ -77,8 +78,9 @@ function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[
               client: account.walletClientType,
               verifiedAt: account.latestVerifiedAt?.getTime(),
               index: account.walletIndex ?? undefined,
-              label:
-                account.walletClientType === "privy" ? "Privy embedded wallet" : "External wallet",
+              label: isEmbeddedClient(account.walletClientType)
+                ? "Privy embedded wallet"
+                : "External wallet",
             },
           ]
         : [],
@@ -130,7 +132,8 @@ function Bridge() {
     actions = { login, logout, wallets, signing, connectWallet }
     if (ready) resolveReady?.()
     const linked = linkedWallets(user)
-    const externalOnly = linked.length > 0 && linked.every((wallet) => wallet.client !== "privy")
+    const externalOnly =
+      linked.length > 0 && linked.every((wallet) => !isEmbeddedClient(wallet.client))
     publishProviderSession(
       {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),

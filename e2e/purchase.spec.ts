@@ -1,6 +1,7 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page, type Route } from "@playwright/test"
+import { SYSVAR_SLOT_HASHES_PUBKEY } from "@solana/web3.js"
 
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
@@ -12,6 +13,7 @@ const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
 const toast = (page: Page) => page.locator(".operation-toast")
 const transaction = (page: Page) => toast(page).getByRole("link", { name: "Transaction" })
+const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
 
 /** Presses at once. The page also reads on its own, and may already have the answer the press would bring. */
 const press = (page: Page) => button(page).dispatchEvent("click")
@@ -22,6 +24,110 @@ async function connect(page: Page) {
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
+
+async function closeWaitingPack(page: Page) {
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await page.clock.fastForward(10_100)
+  await pack(page).getByRole("button", { name: "Close", exact: true }).click()
+  await expect(pack(page)).toHaveCount(0)
+}
+
+test("a closed pack does not repeat arrival reads when its result is opened", async ({ page }) => {
+  const { chain, control, signed } = await serve(page)
+  let refreshed = 0
+  let proofReads = 0
+  let purchaseSlot = 0
+  const respond = async (route: Route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getAccountInfo" || params?.[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+      return route.fallback()
+    proofReads++
+    const account = Buffer.alloc(8 + 512 * 40)
+    account.writeBigUInt64LE(1n, 0)
+    account.writeBigUInt64LE(BigInt(purchaseSlot), 8)
+    account.fill(6, 16, 48)
+    return route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          context: { slot: chain.slot() },
+          value: {
+            owner: "Sysvar1111111111111111111111111111111111111",
+            data: [account.toString("base64"), "base64"],
+            executable: false,
+            lamports: 1,
+            rentEpoch: 0,
+          },
+        },
+      },
+    })
+  }
+  await page.route("https://api.devnet.solana.com/**", respond)
+  await page.route("https://solana-devnet.api.onfinality.io/**", respond)
+  await page.route("**/api/v3/refresh?force=1", (route) => {
+    refreshed++
+    return route.fulfill({ json: { result: { skipped: false } } })
+  })
+  await page.clock.install()
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  purchaseSlot = chain.slot()
+  await closeWaitingPack(page)
+  const before = control.asked.getBalance!
+  await chain.settle()
+  const see = toast(page).getByRole("button", { name: "See it" })
+  await expect(see).toBeVisible()
+  await expect
+    .poll(() => [refreshed, proofReads, control.asked.getBalance! - before])
+    .toEqual([1, 2, 1])
+  await see.click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect([refreshed, proofReads, control.asked.getBalance! - before]).toEqual([1, 2, 1])
+  expect(signed).toHaveLength(1)
+})
+
+test("an older tab cannot reopen the coin already shown in another tab", async ({
+  page,
+  context,
+}) => {
+  const { chain, signed } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await closeWaitingPack(page)
+  await chain.settle()
+  const see = toast(page).getByRole("button", { name: "See it" })
+  await expect(see).toBeVisible()
+
+  const other = await context.newPage()
+  const following = await serve(other, chain)
+  await connect(other)
+  await pack(other).getByRole("button", { name: "Skip" }).click()
+  await expect(other.locator(".result-card")).toBeVisible()
+  await expect
+    .poll(() =>
+      other.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) => key.startsWith("luster-draw:") && JSON.parse(value).open,
+        ),
+      ),
+    )
+    .toBe(false)
+  expect(following.signed).toHaveLength(0)
+  await other.close()
+
+  await see.click()
+  await expect(pack(page)).toHaveCount(0)
+  await expect(page.locator(".result-card")).toHaveCount(0)
+  expect(signed).toHaveLength(1)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(2)
+  expect(signed).toHaveLength(2)
+})
 
 for (const failure of [
   "constructor",

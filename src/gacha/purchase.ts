@@ -14,6 +14,8 @@ export type PurchaseEnd<Result> =
       delivered: Result
       /** The next draw may clear only the open record if a shown result still cannot be saved. */
       seen?: (discardOnFailure?: boolean) => boolean
+      /** A different tab may have already shown the result and cleared this record. */
+      canReopen?: () => boolean
     }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
@@ -135,7 +137,13 @@ export function purchaseFlow<Result>({
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let unseenDelivery:
-    | { result: Result; seen: () => void; shown: boolean; retry: () => boolean }
+    | {
+        result: Result
+        seen: () => void
+        shown: boolean
+        retry: () => boolean
+        canReopen?: () => boolean
+      }
     | undefined
   let wake = () => {}
 
@@ -176,8 +184,11 @@ export function purchaseFlow<Result>({
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
     if (unseenDelivery) {
-      if (!unseenDelivery.shown) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
-      if (!unseenDelivery.retry()) return
+      if (unseenDelivery.shown) {
+        if (!unseenDelivery.retry()) return
+      } else if (unseenDelivery.canReopen?.() !== false) {
+        return onDelivered(unseenDelivery.result, unseenDelivery.seen)
+      }
       unseenDelivery = undefined
     }
     if (
@@ -320,6 +331,7 @@ export function purchaseFlow<Result>({
         result: read.delivered,
         shown: false,
         retry: () => seen(true),
+        canReopen: read.canReopen,
         seen() {
           if (signal.aborted || unseenDelivery !== delivery) return
           delivery.shown = true

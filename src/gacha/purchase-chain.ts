@@ -331,6 +331,7 @@ export function purchaseChain({
     const open = current
     const delivery = (delivered: SavedPurchase) => ({
       delivered,
+      canReopen: () => record.hasOpen(open.ticket),
       close() {
         try {
           record.deliver(open.ticket, delivered)

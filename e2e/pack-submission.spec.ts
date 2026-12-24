@@ -64,6 +64,25 @@ test("falls back to the 600 ms gate and tears while the RPC answer is still pend
   await expect(action(page)).toHaveAttribute("data-signatures", "1")
 })
 
+test("a failed opening module goes directly to the saved result card", async ({ page }) => {
+  let blocked = 0
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch()
+    const code = await response.text()
+    if (code.includes("Open your pack") && code.includes("openingId")) {
+      blocked++
+      return route.abort()
+    }
+    await route.fulfill({ response })
+  })
+  await page.goto(new URL("/?lang=en&review=opening", review).href)
+  await expect(result(page)).toBeVisible()
+  await expect(pack(page)).toHaveCount(0)
+  await expect(result(page).getByText("Proof", { exact: true })).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-signatures", "0")
+  expect(blocked).toBeGreaterThan(0)
+})
+
 for (const reducedMotion of ["no-preference", "reduce"] as const)
   for (const seconds of [15, 40])
     test(`waits ${seconds}s with ${reducedMotion}, can close and see the same coin later`, async ({

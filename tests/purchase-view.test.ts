@@ -88,6 +88,7 @@ describe("what the buyer is told", () => {
       kind: "success",
       title: "1.23456789 SOL returned",
       detail: "The draw didn’t finish in time. Network costs aren’t refunded.",
+      detailWithoutRetry: "The draw didn’t finish in time. Network costs aren’t refunded.",
       stays: true,
       signature: "refund",
     })
@@ -109,6 +110,7 @@ describe("what the buyer is told", () => {
         kind: "info",
         title: "You weren’t charged for the draw",
         detail: "A network fee may have been charged.",
+        detailWithoutRetry: "A network fee may have been charged.",
         stays: true,
       })
     expect(told({ after: refused })).toEqual({
@@ -116,6 +118,7 @@ describe("what the buyer is told", () => {
       kind: "info",
       title: "You weren’t charged for the draw",
       detail: "A network fee may have been charged. You can draw again.",
+      detailWithoutRetry: "A network fee may have been charged.",
       stays: true,
     })
   })

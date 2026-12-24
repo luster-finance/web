@@ -17,7 +17,7 @@ import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { BLOCK_READ_MS, checkBlockValue, checkSavedBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
+import { PURCHASE_READ_MS, purchaseFlow, type PurchaseSubmission } from "../src/gacha/purchase"
 import {
   checkQuote,
   PREPARE_MS,
@@ -25,7 +25,7 @@ import {
   SEND_MS,
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
-import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import { purchaseRecord, type OpenPurchase, type SavedPurchase } from "../src/gacha/purchase-record"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
 import { GENESIS, memoryStorage, testChain } from "./purchase-fixture"
@@ -77,6 +77,7 @@ async function visit(
   })
   const states: PurchaseState[] = []
   const delivered: SavedPurchase[] = []
+  const submissions: { submission: PurchaseSubmission; saved: OpenPurchase | undefined }[] = []
   let showResult = (): void => {}
   let wait = Promise.withResolvers<void>()
   const open = record.read().open
@@ -97,6 +98,7 @@ async function visit(
       showResult = seen
       if (autoShow) showResult()
     },
+    onSubmitted: (submission) => submissions.push({ submission, saved: record.read().open }),
     onShort: () => {},
     signal: page.signal,
     sleep: () => wait.promise,
@@ -108,6 +110,7 @@ async function visit(
     record,
     wallet,
     delivered,
+    submissions,
     showResult: () => showResult(),
     view: () => purchaseView(states.at(-1)!),
     steps: () => [...new Set(states.map((state) => purchaseView(state).step))],
@@ -133,6 +136,41 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const rpc of ["accepted", "different signature", "lost response"] as const)
+    test(`reports submission after one save and send, with ${rpc}`, async () => {
+      const chain = testChain()
+      const reply = Promise.withResolvers<void>()
+      const send = chain.rpc.sendRawTransaction
+      const sending = mock(async (bytes: Uint8Array) => {
+        const signature = await send(bytes)
+        await reply.promise
+        if (rpc === "lost response") throw new TypeError("Failed to fetch")
+        return rpc === "accepted" ? signature : "another signature"
+      })
+      chain.rpc.sendRawTransaction = sending
+      const tab = await visit(chain)
+      const saves = spyOn(tab.record, "open")
+      await tab.press()
+      await tab.press()
+      expect(saves).toHaveBeenCalledTimes(1)
+      expect(sending).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(tab.submissions).toHaveLength(1)
+      const { submission, saved } = tab.submissions[0]!
+      expect(saved).toMatchObject({ ticket: submission.ticket, signature: submission.signature })
+      expect(submission.signedAt).toBeLessThanOrEqual(performance.now())
+      expect(await Promise.race([submission.accepted, settle().then(() => "waiting")])).toBe(
+        "waiting",
+      )
+
+      const follower = await visit(chain, tab.storage)
+      expect(follower.submissions).toEqual([])
+      expect(follower.wallet.asked).toBe(0)
+      reply.resolve()
+      expect(await submission.accepted).toBe(rpc === "accepted")
+      expect(chain.calls.sent).toBe(1)
+    })
+
   test("repeated presses during signature request save and send exactly one purchase", async () => {
     const tab = await visit()
     const signed = Promise.withResolvers<Uint8Array>()
@@ -515,6 +553,23 @@ describe("a purchase that is not completed in time", () => {
 })
 
 describe("coming back", () => {
+  test("a stale tab draws anew after another tab shows its saved result", async () => {
+    const chain = testChain()
+    const old = await visit(chain, memoryStorage(), {}, false)
+    await old.press()
+    await chain.settle()
+    await old.tick()
+    expect(old.delivered).toHaveLength(1)
+
+    const current = await visit(chain, old.storage)
+    expect(current.delivered).toEqual(old.delivered)
+    expect(old.record.read().open).toBeUndefined()
+    await old.press()
+    expect(old.delivered).toHaveLength(1)
+    expect(old.wallet.asked).toBe(2)
+    expect(old.record.read().open?.ticket).not.toBe(old.delivered[0]!.ticket)
+  })
+
   test("an unseen result follows the same wallet across reloads and tabs without paying again", async () => {
     const chain = testChain()
     const storage = memoryStorage()
@@ -1069,7 +1124,11 @@ describe("the saved record", () => {
     const tab = await visit(testChain(), storage, {}, false)
     await tab.press()
     const open = tab.record.read().open!
-    const capacity = storage.getItem(tab.record.key)!.length
+    // Both purchases fit even when their encoded addresses or signatures have different lengths.
+    const capacity = JSON.stringify({
+      ...tab.record.read(),
+      open: { ...open, ticket: "2".repeat(44), signature: "2".repeat(88) },
+    }).length
     const write = storage.setItem.bind(storage)
     storage.setItem = (key, value) => {
       if (value.length > capacity) throw new DOMException("Full", "QuotaExceededError")
@@ -1087,9 +1146,12 @@ describe("the saved record", () => {
     expect(tab.record.read().open).toEqual(open)
     expect(tab.wallet.asked).toBe(1)
     reported.mockClear()
+    const sends = tab.chain.calls.sent
     await tab.press()
     expect(tab.delivered).toHaveLength(2)
     expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent - sends).toBe(1)
+    expect(tab.record.read().open).toBeDefined()
     expect(tab.record.read().open?.ticket).not.toBe(open.ticket)
     expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
   })

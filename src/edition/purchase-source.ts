@@ -17,6 +17,8 @@ export type PurchaseSource = {
   /** What is already known before the first read. */
   start: Partial<PurchaseState>
   services: PurchaseServices<SavedPurchase>
+  /** Whether this wallet's browser record still has the same purchase to open. */
+  hasOpen?(ticket: string): boolean
   /** Compares a delivered draw's block value and saves the answer. Null once the page has moved on. */
   checkBlock(result: SavedPurchase): Promise<BlockAnswer | null>
   /** Asks for an index run, so the lists show the coin before the next scheduled one. */
@@ -130,6 +132,7 @@ export async function purchaseSource({
         lock,
       }),
     },
+    hasOpen: record.hasOpen,
     checkBlock: (result) => block.checkSavedBlockValue(result, record, { active }),
     indexDelivery: () => within(INDEX_MS, refresh({ force: true })),
     unchecked: results[0]?.check || results[0]?.ticket === open?.ticket ? undefined : results[0],

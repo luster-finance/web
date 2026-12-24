@@ -372,6 +372,7 @@ export default function market(signal: AbortSignal) {
     purchased = source.start.own?.signature
     const restored = source.start.own?.ticket
     let pending = restored ? pendingPack(restored) : undefined
+    let openedElsewhere: string | undefined
     let onVisible: (() => void) | undefined
     let clearReady: (() => void) | undefined
     let showTimer: ReturnType<typeof setTimeout> | undefined
@@ -446,6 +447,7 @@ export default function market(signal: AbortSignal) {
       }
       if (!pending) return false
       if (pending.closed && !pending.failed) {
+        if (!canReopen(pending)) return false
         if (activate) drawAudio.activate()
         if (check) void flow?.check()
         displayPending(pending, undefined, true)
@@ -479,6 +481,7 @@ export default function market(signal: AbortSignal) {
       fromLight = false,
     ) {
       if (!active() || pending !== entry || entry.live || entry.failed) return
+      if (fromLight && !canReopen(entry)) return
       if (document.hidden) {
         onVisible = () => displayPending(entry, origin, fromLight)
         return
@@ -511,11 +514,20 @@ export default function market(signal: AbortSignal) {
           if (reason === "failed" || reason === "unread") {
             if (state) show(state, true)
             focusPurchase()
-          } else if (entry.ready) notifyDelivery(entry)
+          } else if (entry.ready && canReopen(entry)) notifyDelivery(entry)
           delete machinePack.dataset.purchaseLift
         },
       )
       reveal?.unread(!!state?.own?.unread && !state?.checking)
+    }
+
+    function canReopen(entry: NonNullable<typeof pending>) {
+      if (source.hasOpen?.(entry.id) !== false) return true
+      openedElsewhere = entry.id
+      pending = undefined
+      onVisible = undefined
+      clearReady?.()
+      return false
     }
 
     function notifyDelivery(entry: NonNullable<typeof pending>) {
@@ -537,6 +549,9 @@ export default function market(signal: AbortSignal) {
     function deliver(result: SavedPurchase, seen: () => void) {
       if (!active()) return
       drawWhenReady = false
+      if (result.ticket === openedElsewhere) return
+      const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))
+      if (entry.ready) return
       if (purchased) receipt("confirm", "draw", purchased)
       let check: BlockCheck = result.check ?? { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
@@ -545,15 +560,15 @@ export default function market(signal: AbortSignal) {
         if (event.isTrusted) drawAudio.activate()
         draw()
       }
-      const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))
       entry.seen = seen
       entry.ready = true
       entry.result.resolve({
         tier: prizeOf(result.serial).tier,
         renderCard: () => (card = purchaseResultCard(result, check, again)),
       })
-      if (entry.closed) notifyDelivery(entry)
-      else if (!entry.live && showTimer === undefined) displayPending(entry)
+      if (entry.closed) {
+        if (canReopen(entry)) notifyDelivery(entry)
+      } else if (!entry.live && showTimer === undefined) displayPending(entry)
       void source.checkBlock(result).then((answer) => {
         if (!answer) return
         check = answer
@@ -621,8 +636,8 @@ export default function market(signal: AbortSignal) {
   }
 
   const off = onSession(({ ready }) => {
-    if (current !== undefined && walletScope() !== current) {
-      if (current) drawWhenReady = false
+    if (current && walletScope() !== current) {
+      drawWhenReady = false
       running?.abort()
       flow = undefined
       resumePurchase = () => false

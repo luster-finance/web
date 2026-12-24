@@ -455,11 +455,12 @@ test("nothing opens the wallet while the buyer cannot draw", async ({ page }) =>
   control.unreadable = true
   await press(page)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
-  // While nothing can be read, this press only reads again. Later the page finds out on its own.
+  // While nothing can be read, Draw now explains why it cannot start the purchase.
   await button(page).click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
+  await expect(toast(page)).toContainText("Can’t check now")
   control.unreadable = false
-  await expect(button(page)).toHaveText("Draw now")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   expect(signed).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
 })
@@ -472,16 +473,14 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   expect(signed).toHaveLength(0)
-  // The read that hangs is not waited for again.
+  // The same press that retries the failed cost read requests a signature if the read now succeeds.
   control.silent.clear()
-  await press(page)
-  await expect(button(page)).toHaveText("Draw now")
-  // A balance that cannot be read stops nothing: the wallet opens.
   control.silent.add("getBalance")
   control.decline = true
   await press(page)
   await expect.poll(() => control.declined).toBe(1)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  expect(control.quoted).toHaveLength(1)
   // Nor does the next press wait for that balance.
   control.silent.clear()
   control.balance = 0

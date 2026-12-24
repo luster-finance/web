@@ -12,7 +12,7 @@ const toast = (page: Page) => page.locator(".operation-toast")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const waitMessage = "You can close this and come back later."
 
-async function begin(page: Page, params: Record<string, string>, keyboard = false) {
+async function sign(page: Page, params: Record<string, string>, keyboard = false) {
   const query = new URLSearchParams({ review: "funded", lang: "en", ...params })
   await page.goto(new URL("/?" + query, review).href)
   await expect(action(page)).toHaveAttribute("data-signatures", "0")
@@ -27,6 +27,10 @@ async function begin(page: Page, params: Record<string, string>, keyboard = fals
   await expect(action(page)).toHaveAttribute("data-signatures", "1")
   if (keyboard) await approve.press("Enter")
   else await approve.click()
+}
+
+async function begin(page: Page, params: Record<string, string>, keyboard = false) {
+  await sign(page, params, keyboard)
   await expect(pack(page)).toBeVisible({ timeout: 3000 })
   await expect(pack(page)).toHaveAttribute("data-phase", "idle")
   await expect(draw(page)).toHaveText("Draw now")
@@ -64,7 +68,7 @@ test("falls back to the 600 ms gate and tears while the RPC answer is still pend
   await expect(action(page)).toHaveAttribute("data-signatures", "1")
 })
 
-test("a failed opening module goes directly to the saved result card", async ({ page }) => {
+async function blockOpening(page: Page) {
   let blocked = 0
   await page.route("**/_next/static/chunks/*.js", async (route) => {
     const response = await route.fetch()
@@ -75,12 +79,109 @@ test("a failed opening module goes directly to the saved result card", async ({ 
     }
     await route.fulfill({ response })
   })
+  return () => blocked
+}
+
+test("a failed opening module goes directly to the saved result card", async ({ page }) => {
+  const blocked = await blockOpening(page)
   await page.goto(new URL("/?lang=en&review=opening", review).href)
   await expect(result(page)).toBeVisible()
   await expect(pack(page)).toHaveCount(0)
   await expect(result(page).getByText("Proof", { exact: true })).toBeVisible()
   await expect(action(page)).toHaveAttribute("data-signatures", "0")
-  expect(blocked).toBeGreaterThan(0)
+  expect(blocked()).toBeGreaterThan(0)
+})
+
+test("a result arriving after the opening module fails is shown once", async ({ page }) => {
+  const blocked = await blockOpening(page)
+  await sign(page, { wait: "3", sendMs: "20" })
+  await expect.poll(blocked).toBeGreaterThan(0)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", /confirming|drawing/)
+  await draw(page).click()
+  await draw(page).click()
+  await expect(result(page)).toBeVisible()
+  await expect(result(page)).toHaveCount(1)
+  await expect(action(page)).toHaveAttribute("data-review-seen", "")
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})
+
+test("an RPC refusal is announced and returns focus when the opening module fails to load", async ({
+  page,
+}) => {
+  const blocked = await blockOpening(page)
+  await sign(page, { refused: "ready", sendMs: "3000" })
+  await expect.poll(blocked).toBeGreaterThan(0)
+  await expect(toast(page)).toContainText("You weren’t charged for the draw")
+  await expect(draw(page)).toBeFocused()
+  await expect(pack(page)).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})
+
+test("an expiry during the close animation still announces the failure and returns focus", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await begin(page, { ending: "expired", wait: "15", sendMs: "20" })
+  await tear(page)
+  await page.clock.fastForward(10_000)
+  await expect(close(page)).toBeVisible()
+  await pack(page).evaluate((dialog) => {
+    const animate = dialog.animate.bind(dialog)
+    dialog.animate = (frames, options) => {
+      const motion = animate(frames, options)
+      motion.pause()
+      return motion
+    }
+  })
+  await close(page).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "error")
+  await page.clock.runFor(7_000)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  await expect(pack(page)).toBeVisible()
+  await expect(toast(page)).toHaveCount(0)
+  await pack(page).evaluate((dialog) => {
+    for (const motion of dialog.getAnimations()) if (motion.playState === "paused") motion.finish()
+  })
+  await expect(pack(page)).toHaveCount(0)
+  await expect(toast(page)).toContainText("The purchase didn’t go through.")
+  await expect(draw(page)).toBeFocused()
+})
+
+for (const [ending, title] of [
+  ["unknown", "We can’t confirm the result yet"],
+  ["refunded", "Returning 0.00012 SOL"],
+] as const)
+  test(`the unavailable opening leaves the ${ending} notice and keeps the same purchase`, async ({
+    page,
+  }) => {
+    const blocked = await blockOpening(page)
+    await sign(page, { ending, wait: "4", sendMs: "20" })
+    await expect.poll(blocked).toBeGreaterThan(0)
+    await expect(toast(page)).toContainText(title, { timeout: 10_000 })
+    await expect(pack(page)).toHaveCount(0)
+    await expect(page.locator("#m-stage")).not.toHaveAttribute("data-purchase-lift")
+    await draw(page).click()
+    if (ending === "unknown") await toast(page).getByRole("button", { name: "Check again" }).click()
+    await expect(toast(page)).toContainText(title)
+    await expect(action(page)).toHaveAttribute("data-signatures", "1")
+    await expect(result(page)).toHaveCount(0)
+  })
+
+test("checking after two refusals replies without lifting the pack or opening the wallet", async ({
+  page,
+}) => {
+  await sign(page, { refused: "twice", sendMs: "20" })
+  await expect(toast(page)).toContainText("You can draw again.")
+  await draw(page).click()
+  await page.getByRole("button", { name: "Approve once", exact: true }).click()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
+  await expect(toast(page)).not.toContainText("You can draw again.")
+  await toast(page).getByRole("button", { name: "Close", exact: true }).click()
+  await draw(page).click()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "checking")
+  await expect(page.locator("#m-stage")).not.toHaveAttribute("data-purchase-lift")
+  await expect(toast(page)).toContainText("You can draw again.")
+  await expect(action(page)).toHaveAttribute("data-signatures", "2")
 })
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)

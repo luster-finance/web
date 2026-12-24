@@ -50,9 +50,14 @@ export function tellPurchase(
 ) {
   // Another purchase has begun.
   if (told && state.own && isEnding(told.notice)) clearPurchaseToast()
+  if (state.own?.stage === "preparing" && told?.notice.about === "unreadable") {
+    if (told.closed) clearPurchaseToast()
+    return
+  }
   if (state.checking) {
     // What the buyer was told stands while the check runs. Once closed, the same answer may be told again.
-    if (told?.closed && !isEnding(told.notice)) clearPurchaseToast()
+    const checkingRefusals = state.held && state.after?.kind === "refused"
+    if (told?.closed && (checkingRefusals || !isEnding(told.notice))) clearPurchaseToast()
     if (told) removeRetry(told)
     return
   }
@@ -61,7 +66,7 @@ export function tellPurchase(
     return
   }
   if (told && notice.about === told.notice.about) return setDetail(told, notice.detail)
-  // Nobody asked: the button already offers to check again.
+  // Background reads alone do not tell the buyer why a press cannot start a purchase.
   if (notice.about === "unreadable" && !asked) return
   clearPurchaseToast()
   show(notice, check)

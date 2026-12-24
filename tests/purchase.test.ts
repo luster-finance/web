@@ -408,6 +408,43 @@ describe("a press", () => {
     expect(p.steps()).not.toContain("wallet")
   })
 
+  test.each([
+    ["pool", "open"],
+    ["intake", "open"],
+    ["cost", 3_000_000],
+  ] as const)("Draw now can sign after an unreadable %s recovers", async (field, value) => {
+    const p = setup()
+    await settle()
+    p.chain[field] = failure
+    await p.tick()
+    await p.tick()
+    expect(p.view().step).toBe("unreadable")
+    Object.assign(p.chain, { [field]: value })
+    expect(p.calls).toMatchObject({ buy: 0, wallet: 0 })
+    await Promise.all([p.press(), p.press()])
+    expect(p.calls).toMatchObject({ buy: 1, wallet: 1 })
+  })
+
+  test("Draw now answers without opening the wallet when conditions remain unreadable", async () => {
+    const p = setup({ pool: "unreadable" })
+    p.chain.pool = failure
+    await p.press()
+    expect(p.view()).toMatchObject({ step: "unreadable", notice: { title: "Can’t check now" } })
+    expect(p.calls).toMatchObject({ buy: 0, wallet: 0 })
+  })
+
+  test("Draw now retries a missing quote with no extra signature request", async () => {
+    const p = setup()
+    p.quotes(Promise.resolve("unprepared"))
+    await p.press()
+    expect(p.state().held).toBe(true)
+    p.quotes(Promise.resolve("ready"))
+    await p.tick()
+    expect(p.calls).toMatchObject({ buy: 1, wallet: 0 })
+    await Promise.all([p.press(), p.press()])
+    expect(p.calls).toMatchObject({ buy: 2, wallet: 1 })
+  })
+
   test("a cancelled signature leaves the draw ready, with nothing to tell", async () => {
     const p = setup()
     await p.press()
@@ -451,7 +488,7 @@ describe("a refused purchase", () => {
     expect(p.calls.buy).toBe(1)
   })
 
-  test("twice in a row waits for the buyer to check", async () => {
+  test("twice in a row checks and tells the buyer they can draw again without a new signature", async () => {
     const p = setup()
     for (let i = 0; i < 2; i++) {
       await p.press()
@@ -460,9 +497,10 @@ describe("a refused purchase", () => {
     expect(p.view().step).toBe("unreadable")
     await p.tick()
     expect(p.view().step).toBe("unreadable")
-    await p.flow.check()
+    await Promise.all([p.press(), p.press()])
     expect(p.view().step).toBe("ready")
-    expect(p.calls.buy).toBe(2)
+    expect(p.view().notice?.detail).toContain("You can draw again.")
+    expect(p.calls).toMatchObject({ buy: 2, wallet: 2 })
   })
 
   test("counts when only a later read can tell", async () => {

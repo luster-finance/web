@@ -191,13 +191,7 @@ export function purchaseFlow<Result>({
       }
       unseenDelivery = undefined
     }
-    if (
-      state.held ||
-      state.pool === "unreadable" ||
-      state.intake === "unreadable" ||
-      state.cost === null
-    )
-      return check()
+    if (state.held && state.after?.kind === "refused") return check()
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     const read = await readConditions()
@@ -243,7 +237,7 @@ export function purchaseFlow<Result>({
       })
     if (outcome === "unprepared") {
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
-      // keeps the message until the buyer checks: the next read would take it away at once.
+      // keeps the message until the buyer's next press.
       const next = await readConditions()
       return answer(next, { held: canDraw(next) })
     }

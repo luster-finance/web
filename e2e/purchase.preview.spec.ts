@@ -273,7 +273,7 @@ test("an unreadable pool is told only to a buyer who asked, and again only after
   page,
 }) => {
   await open(page, { purchase: "unreadable" })
-  const { button, toast, step } = panel(page)
+  const { button, toast, step, wallet, signatures } = panel(page)
   await step("unreadable")
   await page.waitForTimeout(500)
   await expect(toast).toHaveCount(0)
@@ -294,20 +294,23 @@ test("an unreadable pool is told only to a buyer who asked, and again only after
   await expect(toast).toHaveCount(1)
   await send(page, { move: { pool: "open" } })
   await button.click()
-  await expect(button).toHaveText("Draw now")
+  await expect(wallet).toBeVisible()
+  expect(await signatures()).toBe("1")
   await expect(toast).toHaveCount(0)
 })
 
-test("a refusal that was closed is not told again by a check", async ({ page }) => {
+test("a retry tells the buyer about unreadable conditions without repeating the old refusal", async ({
+  page,
+}) => {
   await open(page, { purchase: "refused-unreadable" })
   const { button, toast, step } = panel(page)
   await toast.getByRole("button", { name: "Close" }).click()
   await expect(toast).toHaveCount(0)
   await button.click()
-  await step("checking")
+  await step("preparing")
   await step("unreadable")
-  await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(0)
+  await expect(toast).toContainText("Can’t check now")
+  await expect(toast).not.toContainText("A network fee may have been charged.")
 })
 
 test("a refusal stays as it was told when the draw comes back", async ({ page }) => {
@@ -322,19 +325,18 @@ test("a refusal stays as it was told when the draw comes back", async ({ page })
   expect(await first!.evaluate((element) => element.isConnected)).toBe(true)
 })
 
-test("a refund stays, with its link, when the buyer checks again", async ({ page }) => {
+test("a completed refund keeps its link until the buyer tries a new draw", async ({ page }) => {
   await open(page, { purchase: "refunded" })
   const { button, toast, step } = panel(page)
   await expect(toast).toHaveCount(1)
   await send(page, { move: { pool: "unreadable" } })
   await step("unreadable", 20_000)
-  await button.click()
-  await step("checking")
-  await step("unreadable")
-  await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(1)
   await expect(toast).toContainText("returned")
   await expect(toast.getByRole("link", { name: "Transaction" })).toBeVisible()
+  await button.click()
+  await step("unreadable")
+  await expect(toast).toContainText("Can’t check now")
+  await expect(toast.getByRole("link", { name: "Transaction" })).toHaveCount(0)
 })
 
 test("what was told once is not told again in another language", async ({ page }) => {
@@ -580,7 +582,7 @@ test("two refusals in a row wait for the buyer", async ({ page }) => {
   await expect(wallet).toHaveCount(0)
 })
 
-test("without a quote the wallet stays closed until the buyer checks and draws again", async ({
+test("without a quote Draw now retries on each press without opening the wallet", async ({
   page,
 }) => {
   await open(page, { purchase: "ready", ending: "unprepared" })
@@ -592,7 +594,8 @@ test("without a quote the wallet stays closed until the buyer checks and draws a
   await page.waitForTimeout(6_000)
   await step("unreadable")
   await button.click()
-  await expect(button).toHaveText("Draw now")
+  await step("preparing")
+  await step("unreadable")
   await expect(wallet).toHaveCount(0)
   expect(await signatures()).toBe("0")
 })

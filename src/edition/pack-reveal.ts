@@ -16,6 +16,10 @@ export type PackDraw = Readonly<{
 export type PackExit = "closed" | "failed" | "unread"
 export type PackWait = { since: number; skipped: boolean }
 
+export function tellAfterPackExit({ failed, reason }: { failed: boolean; reason?: PackExit }) {
+  return failed || reason === "failed" || reason === "unread"
+}
+
 export type PackReveal = {
   close(): void
   dispose(): void
@@ -26,12 +30,14 @@ export function presentPackReveal(
   draw: PackDraw,
   {
     isCurrent,
+    onFallback,
     onOpeningDone,
     onResultShown,
     onResultClose,
     speaker,
   }: {
     isCurrent: () => boolean
+    onFallback?: () => void
     /** `withoutResult` when the buyer closed the pack, or no result came. */
     onOpeningDone: (withoutResult: boolean, reason?: PackExit, waiting?: PackWait) => void
     onResultShown?: () => void
@@ -109,8 +115,10 @@ export function presentPackReveal(
         await opening.done
       },
       async () => {
+        if (signal.aborted || !isCurrent()) return
+        onFallback?.()
         const value = await confirmed
-        if (value) {
+        if (value && !signal.aborted && isCurrent()) {
           const card = value.renderCard()
           show(card)
           card.title?.focus({ preventScroll: true })

@@ -157,7 +157,7 @@ function traverse(destination: string) {
   win.dispatchEvent(new Event("popstate"))
 }
 /** A press on Draw now in Profile, which the router brought here. */
-function linkDraw(account: DrawAccount | null) {
+function linkDraw(account: DrawAccount | null, pointer?: boolean) {
   const intent: LinkedDraw = {
     id: "linked-press",
     at: Date.now(),
@@ -165,6 +165,7 @@ function linkDraw(account: DrawAccount | null) {
     source: "https://example.test/profile",
     target: location.href,
     route: "client",
+    pointer,
   }
   doc.linkedDraw = intent
   sessionStorage.getItem = () => JSON.stringify(intent)
@@ -919,6 +920,44 @@ for (const outcome of ["cancelled", "unavailable", "mismatch"] as const) {
     await settle()
     expect(lifted()).toBe(false)
     expect(signatures).toBe(0)
+  })
+}
+
+const input = (type: string, detail = {}) =>
+  doc.dispatchEvent(Object.assign(new Event(type), detail))
+for (const [name, act, hidden] of [
+  ["a pointer", () => input("pointerdown"), true],
+  ["no input at all", () => {}, false],
+  ["a key after a pointer", () => (input("pointerdown"), input("keydown", { key: "a" })), false],
+  [
+    "a shortcut after a pointer",
+    () => (input("pointerdown"), input("keydown", { key: "Meta", metaKey: true })),
+    true,
+  ],
+  [
+    "a screen reader whose press adds a pointer",
+    () => (input("pointerdown"), input("click", { detail: 0 })),
+    false,
+  ],
+  ["a click by a pointer", () => (input("pointerdown"), input("click", { detail: 1 })), true],
+] as const) {
+  test(`focus the page moves after ${name} ${hidden ? "hides" : "keeps"} its frame`, async () => {
+    signatureFailure = "signatureTimeout"
+    await boot()
+    act()
+    await draw()
+    expect(doc.activeElement).toBe(button())
+    expect(button().attributes.has("data-pack-pointer-focus")).toBe(hidden)
+  })
+}
+
+for (const pointer of [true, false]) {
+  test(`a draw linked by ${pointer ? "a pointer" : "a key"} on another page carries how it was pressed`, async () => {
+    signatureFailure = "signatureTimeout"
+    linkDraw(scope, pointer)
+    await boot()
+    expect(signatures).toBe(1)
+    expect(button().attributes.has("data-pack-pointer-focus")).toBe(pointer)
   })
 }
 

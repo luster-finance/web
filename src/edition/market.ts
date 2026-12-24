@@ -122,22 +122,26 @@ export default function market(signal: AbortSignal) {
   )
   document.addEventListener("luster-display", paint, { signal })
   // WebKit can show a keyboard outline when focus moves from a pointer-activated dialog.
-  let keyboardFocus = false
+  let pointerPressed = linkedIntent?.pointer === true
   const inputEvents = { capture: true, signal }
-  document.addEventListener("pointerdown", () => (keyboardFocus = false), inputEvents)
+  const showFocus = () => {
+    pointerPressed = false
+    for (const control of document.querySelectorAll("[data-pack-pointer-focus]"))
+      control.removeAttribute("data-pack-pointer-focus")
+  }
+  document.addEventListener("pointerdown", () => (pointerPressed = true), inputEvents)
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.metaKey || event.altKey || event.ctrlKey) return
-      if (!["Tab", "Enter", " ", "Escape"].includes(event.key)) return
-      keyboardFocus = true
-      for (const control of document.querySelectorAll("[data-pack-pointer-focus]"))
-        control.removeAttribute("data-pack-pointer-focus")
+      // Switching to the wallet's window with a shortcut is not a use of the page.
+      if (!event.metaKey && !event.altKey && !event.ctrlKey) showFocus()
     },
     inputEvents,
   )
+  // A screen reader or a switch can activate a control without a key. The browser can add a pointer press of its own.
+  document.addEventListener("click", ({ detail }) => detail || showFocus(), inputEvents)
   function focusControl(control: HTMLElement) {
-    control.toggleAttribute("data-pack-pointer-focus", !keyboardFocus)
+    control.toggleAttribute("data-pack-pointer-focus", pointerPressed)
     control.focus({ preventScroll: true })
   }
 

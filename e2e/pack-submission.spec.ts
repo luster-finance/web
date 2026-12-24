@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the isolated design-review Worker")
@@ -12,12 +12,19 @@ const toast = (page: Page) => page.locator(".operation-toast")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const waitMessage = "You can close this and come back later."
 
-async function sign(page: Page, params: Record<string, string>, keyboard = false) {
+type Input = "pointer" | "keyboard" | "assistive"
+const press = (button: Locator, input: Input) => {
+  if (input === "pointer") return button.click()
+  if (input === "keyboard") return button.press("Enter")
+  // A screen reader or a switch activates the button without a pointer or a key.
+  return button.evaluate((node: HTMLElement) => node.click())
+}
+
+async function sign(page: Page, params: Record<string, string>, input: Input = "pointer") {
   const query = new URLSearchParams({ review: "funded", lang: "en", ...params })
   await page.goto(new URL("/?" + query, review).href)
   await expect(action(page)).toHaveAttribute("data-signatures", "0")
-  if (keyboard) await draw(page).press("Enter")
-  else await draw(page).click()
+  await press(draw(page), input)
   const approve = page.getByRole("button", { name: "Approve once", exact: true })
   await expect(approve).toBeVisible()
   await expect(draw(page)).toHaveText("Draw now")
@@ -25,12 +32,11 @@ async function sign(page: Page, params: Record<string, string>, keyboard = false
   await expect(pack(page)).toHaveCount(0)
   await draw(page).dispatchEvent("click")
   await expect(action(page)).toHaveAttribute("data-signatures", "1")
-  if (keyboard) await approve.press("Enter")
-  else await approve.click()
+  await press(approve, input)
 }
 
-async function begin(page: Page, params: Record<string, string>, keyboard = false) {
-  await sign(page, params, keyboard)
+async function begin(page: Page, params: Record<string, string>, input: Input = "pointer") {
+  await sign(page, params, input)
   await expect(pack(page)).toBeVisible({ timeout: 3000 })
   await expect(pack(page)).toHaveAttribute("data-phase", "idle")
   await expect(draw(page)).toHaveText("Draw now")
@@ -148,8 +154,8 @@ test("the raised pack shows its whole top edge without moving the page", async (
   expect([await boxes(), (await stage.boundingBox())!.height]).toEqual(before)
 })
 
-for (const keyboard of [false, true])
-  test(`focus the page moves by itself shows a frame only for the keyboard (${keyboard ? "keyboard" : "pointer"})`, async ({
+for (const input of ["pointer", "keyboard", "assistive"] as const)
+  test(`focus the page moves by itself shows a frame except after a pointer (${input})`, async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -167,23 +173,21 @@ for (const keyboard of [false, true])
         (label) => (window as unknown as { frames_: Record<string, string> }).frames_[label],
         label,
       )
-    const press = (button: ReturnType<typeof skip>) =>
-      keyboard ? button.press("Enter") : button.click()
-    const expected = keyboard ? "solid" : "none"
+    const expected = input === "pointer" ? "none" : "solid"
     await page.clock.install()
-    await begin(page, { wait: "15", sendMs: "20" }, keyboard)
-    await press(packButton(page))
+    await begin(page, { wait: "15", sendMs: "20" }, input)
+    await press(packButton(page), input)
     await expect(pack(page)).toHaveAttribute("data-phase", "wait")
     await skip(page).evaluate((button) => button.focus())
     await page.clock.fastForward(10_000)
     await expect(close(page)).toBeFocused()
     expect(await frame("Close")).toBe(expected)
-    await press(close(page))
+    await press(close(page), input)
     await expect(pack(page)).toHaveCount(0)
     await expect(draw(page)).toBeFocused()
     expect(await frame("Draw now")).toBe(expected)
     await page.clock.fastForward(15_000)
-    await press(toast(page).getByRole("button", { name: "See it" }))
+    await press(toast(page).getByRole("button", { name: "See it" }), input)
     await expect(result(page)).toBeVisible()
     expect(await frame("Skip")).toBe(expected)
   })
@@ -199,7 +203,7 @@ test("a pointer purchase focuses the pack without a keyboard frame", async ({ pa
 test("the draw opens from the keyboard when the send is acknowledged and stays tearable when the coin is ready", async ({
   page,
 }) => {
-  await begin(page, { wait: "0.1", sendMs: "20" }, true)
+  await begin(page, { wait: "0.1", sendMs: "20" }, "keyboard")
   await expect(packButton(page)).toBeFocused()
   await expect.poll(() => packFocusOpacity(page)).toBe(1)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")

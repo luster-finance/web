@@ -2,7 +2,7 @@
 
 ## Gacha, Market, Profile and the trade demo
 
-https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system (`luster-finance/lp`, `docs/DESIGN.md`).
+https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system ([docs/DESIGN.md](docs/DESIGN.md)).
 
 | Page        | What it holds                                                                                                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -39,7 +39,7 @@ Both pages are indexable, each with its own title, description, canonical URL an
 - **Index** (`worker/v3/`): an event-backed, persistent index in Cloudflare D1 (`INDEX_DB`). Each run re-reads all 100 asset accounts and the pool, so ownership and escrow availability equal chain state at the reported slot, then pulls new signatures for the pool and the collection from saved cursors and stores every transaction as an event and every Core transfer with its previous owner. In production it runs on a one-minute cron and on `POST /api/v3/refresh`; ordinary browsing reads the stored snapshot and its age, and rereads while a run is in progress. Operators can explicitly request a run, and a confirmed draw still requests one to index its transfer. Plain reads never start a run in production (only `bun run dev`, which has no cron, starts one from a stale read). One run at a time (D1 lease). The owner read is one `getMultipleAccounts` call committed on its own; history follows at most 4 transactions per run, so a rate-limited history read never holds back ownership. Every API answer carries the index slot, age, history backlog, history and run errors; Market shows the age and flags a delayed index. Production needs `V3_RPC_URLS` (Cloudflare secret, comma-separated, tried in order): `api.devnet.solana.com` and `devnet.rpcpool.com` refuse Cloudflare Workers, and keyless OnFinality rate-limits cron runs.
   - `GET /api/v3/inventory?page&limit&status=all|escrow|claimed&owner=` · `GET /api/v3/assets/:serial` (with ownership history) · `GET /api/v3/tx/:signature` · `GET /api/v3/events` · `POST /api/v3/refresh`
   - `bun run dev` serves the same API with a local D1 database persisted by Wrangler.
-- **Sign-in**: Privy (`src/privy.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`, email login; `VITE_PRIVY_LOGIN_METHODS` adds methods once enabled in the Privy dashboard). Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key, and is labelled "direct, not Privy" wherever it shows.
+- **Sign-in**: Privy (`src/privy.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`, email login; `VITE_PRIVY_LOGIN_METHODS` adds methods once enabled in the Privy dashboard). Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key.
 - **Real Devnet purchase**: `DRAW_BUYER=<public address> DRAW_SIGNER='{"cwd":"...","command":["..."]}' BASE_URL=<site> bunx playwright test purchase.devnet --project=desktop-chromium` declines once, buys once, and writes the signatures asked for, the price, the change in balance and the slots until settlement to `shots/purchase-devnet/`. The command gets one unsigned transaction in base64 on its standard input and returns the signed one.
 
 ## Commands
@@ -65,6 +65,18 @@ bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next
 Agents verify UI changes with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md): `bun .agents/skills/verify-luster-web/scripts/verify.ts up`, `doctor`, `drive <spec> -g <title>`, `look <path>` and `down`, with evidence under `shots/verify-luster-web/`.
 
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The suite that sends real Devnet transactions (`purchase.devnet`) runs only when asked, with a test buyer whose key stays in another program; each run takes one coin of the shared stock.
+
+To test wallet reloads with simulated Privy and wallet connections, install Playwright's Chromium and WebKit, then build and start the fixture Worker in one terminal. Run the Playwright command in a second terminal. The tests stop at the signature request and send no transaction.
+
+```sh
+bunx playwright install chromium webkit
+bun run build --mode wallet-reload
+bun run start --mode wallet-reload --host 127.0.0.1 --port 5179 --strictPort
+```
+
+```sh
+WALLET_RELOAD_E2E=1 BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-reload.spec.ts --project='desktop-*'
+```
 
 See [Web PR previews](docs/PR-PREVIEW.md) for the approved upload and PR comment.
 See [Testnet deployment](docs/DEPLOYMENT.md) for the bridge, promotion and rollback steps.

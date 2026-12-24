@@ -42,7 +42,15 @@ export default defineConfig(({ mode }) => ({
               },
               samplePurchases,
             ]
-          : [],
+          : mode === "wallet-reload"
+            ? ["solana", "auth"].map((name) => ({
+                find:
+                  name === "solana" ? /^@privy-io\/react-auth\/solana$/ : /^@privy-io\/react-auth$/,
+                replacement: fileURLToPath(
+                  new URL(`./e2e/fixtures/wallet-reload/${name}.ts`, import.meta.url),
+                ),
+              }))
+            : [],
   },
   define: { "import.meta.env.VITE_CLIENT_ERROR_RELEASE": JSON.stringify(release) },
   environments: {

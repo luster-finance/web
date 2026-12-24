@@ -280,12 +280,13 @@ export function purchaseChain({
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
 
-  async function prepare(signal: AbortSignal) {
+  async function prepare(signal: AbortSignal, canStart: () => boolean) {
     if ((await connection.getGenesisHash()) !== genesisHash)
       throw new Error("The RPC is on another network")
     // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
     if (!(await canSign()) || !active()) return null
     signal.throwIfAborted()
+    if (!canStart()) return null
     const random = crypto.getRandomValues(new Uint8Array(8))
     const [paid, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
       quote({ buyer: address, requestId: Buffer.from(random).toString("hex"), price }),
@@ -316,7 +317,7 @@ export function purchaseChain({
     }
   }
 
-  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ walletOpens, signed }) => {
+  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ walletOpens, signed, canStart }) => {
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open
       if (saved) {
@@ -328,7 +329,7 @@ export function purchaseChain({
       let prepared: Awaited<ReturnType<typeof prepare>>
       const preparation = new AbortController()
       try {
-        prepared = await within(PREPARE_MS, prepare(preparation.signal))
+        prepared = await within(PREPARE_MS, prepare(preparation.signal, canStart))
       } catch (error) {
         preparation.abort()
         if (error instanceof DrawQuoteRejected)
@@ -336,7 +337,8 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
-      if (!prepared) return "walletUnavailable"
+      if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
+      if (!canStart()) return "abandoned"
       if (!active()) return "unprepared"
       const { transaction, ...purchase } = prepared
       let bytes: Uint8Array

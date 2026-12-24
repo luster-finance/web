@@ -779,6 +779,66 @@ for (const from of ["/market", "/coins/10", "/profile"])
     expect(signed).toHaveLength(1)
   })
 
+test("a direct draw URL leaves the wallet alone until the button is pressed", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.goto("/?lang=en&signer=injected&draw=1&source=%2Fmarket#m-action")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(signed).toHaveLength(1)
+})
+
+test("a cancelled linked draw leaves a later Gacha visit ready for a manual draw", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  const draw = page.locator("#content a[data-free-draw]").first()
+  await draw.evaluate((link) => {
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true })
+  })
+  await draw.click()
+  await expect(page).toHaveURL(/\/market/)
+  await page.locator("#main-navigation a[data-locale-path='/']").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
+test("unavailable shared intent storage leaves a manual purchase available", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.addInitScript(() => {
+    const write = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem")!.value
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === "luster-used-draw-intents")
+        throw new DOMException("Storage unavailable", "QuotaExceededError")
+      return write.call(this, key, value)
+    }
+  })
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await page.locator("#content a[data-free-draw]").first().click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
 test("signing in reads the pool again before anything else", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await chain.set({ busy: true })

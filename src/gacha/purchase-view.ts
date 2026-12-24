@@ -23,6 +23,7 @@ export type OwnPurchase = {
 export type Aftermath =
   | { kind: "refused" }
   | { kind: "cancelled" }
+  | { kind: "expiredPress" }
   | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }
@@ -210,7 +211,7 @@ function noticeOf(
           detail: "A network fee may have been charged.",
           stays: true,
         }
-  if (step === "unreadable" || after?.kind === "unprepared")
+  if (step === "unreadable" || after?.kind === "expiredPress" || after?.kind === "unprepared")
     return {
       about: "unreadable",
       kind: "error",

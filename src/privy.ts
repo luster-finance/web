@@ -147,16 +147,16 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
-export type LoginAccount = { user: string | null; address: string | null }
+export type LoginAccount = { user: string | null; address: string | null | undefined }
 type LoginOutcome = boolean | LoginAccount
-type LoginCompletion = { result: LoginResult; userId?: string; address: string | null }
+type LoginCompletion = { result: LoginResult; userId?: string; address: LoginAccount["address"] }
 let loginPending: Promise<LoginOutcome> | undefined
 let loginAttempt: PromiseWithResolvers<LoginCompletion> | undefined
 export function finishLogin(
   result: LoginResult,
   userId?: string,
   wallet?: string | null,
-  reportedAddress?: string,
+  reportedAddress?: string | null,
 ) {
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
@@ -170,10 +170,12 @@ export function finishLogin(
   if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
   const address =
-    reportedAddress ??
-    (wallet === undefined
-      ? ((userId === state.user?.id ? state.wallet.account?.address : null) ?? null)
-      : wallet)
+    reportedAddress === null
+      ? undefined
+      : (reportedAddress ??
+        (wallet === undefined
+          ? ((userId === state.user?.id ? state.wallet.account?.address : null) ?? null)
+          : wallet))
   loginAttempt?.resolve({ result, userId, address })
 }
 function beginLogin() {

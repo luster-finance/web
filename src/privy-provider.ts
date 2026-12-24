@@ -128,10 +128,9 @@ function Bridge() {
         wasAlreadyAuthenticated ? "existing" : "success",
         user.id,
         address,
-        loginAddress ??
-          (loginMethod === "siws"
-            ? undefined
-            : walletAccess(linked, [], null, false).account?.address),
+        loginMethod === "siws"
+          ? (loginAddress ?? null)
+          : walletAccess(linked, [], null, false).account?.address,
       )
     },
     onError: (error) => {

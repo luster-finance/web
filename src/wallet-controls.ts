@@ -1,7 +1,11 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
-import { discardLinkedDraw, rememberDrawAccount } from "./edition/draw-intent"
+import {
+  discardLinkedDraw,
+  rememberDrawAccount,
+  rememberLinkedDrawWallet,
+} from "./edition/draw-intent"
 import {
   drawIntentSettings,
   installFreeDrawIntent,
@@ -32,6 +36,7 @@ export function mountShellControls() {
     buyerId = nextBuyerId
     rememberSession(authenticated)
     const account = walletScope()
+    if (account) rememberLinkedDrawWallet(account)
     if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
   })
   warmIndex()

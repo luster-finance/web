@@ -174,6 +174,30 @@ for (const from of ["/", "/market", "/coins/10"]) {
     })
 }
 
+test("a press from Market stays with the first wallet while Gacha is loading", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: b }))
+  const calls = await installSession(page, { id: alice.id, address: null }, null)
+  const resume = await holdGacha(page)
+  try {
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await drawLink(page).click({ noWaitAfter: true })
+    await changeWallet(page, alice)
+    await changeWallet(page, changedWallet)
+    resume()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await expect(panel(page)).toHaveText("Draw now")
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    await panel(page).click()
+    await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+    expect(control.quoted).toEqual([BigInt(price)])
+  } finally {
+    resume()
+  }
+})
+
 test("a guest press does not use another wallet of the same newly signed-in buyer", async ({
   page,
 }) => {
@@ -212,6 +236,23 @@ test("a wallet login does not use another wallet while the extension is connecti
   expect(control.quoted).toHaveLength(0)
   await panel(page).click()
   await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+})
+
+test("a Solana login without a reported account waits for a new draw press", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: b }))
+  const calls = await installSession(page, null, changedWallet)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-authenticated-address", ""))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect(account(page)).toBeVisible()
+  await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(panel(page)).toHaveText("Draw now")
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+  expect(control.quoted).toEqual([BigInt(price)])
 })
 
 for (const first of ["timer", "session"] as const) {

@@ -43,8 +43,8 @@ function completeLogin() {
   finishLogin(
     "success",
     next.id,
-    authenticatedAddress ? null : next.address,
-    authenticatedAddress ?? undefined,
+    authenticatedAddress === null ? next.address : null,
+    authenticatedAddress === "" ? null : (authenticatedAddress ?? undefined),
   )
   const replacement = sessionStorage.getItem("draw-account-replacement")
   if (replacement) {

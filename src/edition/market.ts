@@ -12,7 +12,7 @@ import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { showWalletConnectionFailure } from "../operation-notice"
-import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
+import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
@@ -23,6 +23,7 @@ import { openCoin } from "./coin-sheet.ts"
 import { invalidateBalance, openDeposit, readBalance } from "./deposit"
 import { prepareDrawAudio } from "./draw-audio"
 import {
+  bindFirstDrawWallet,
   claimLinkedDraw,
   drawDeadline,
   drawInteractiveWaitMs,
@@ -61,7 +62,7 @@ type DrawRequest = {
   loginStarted?: boolean
   loginExpired?: boolean
   loginCancelled?: boolean
-  login?: DrawAccount
+  login?: LoginAccount
   event?: MouseEvent
   button?: EventTarget | null
   waitingForWallet?: boolean
@@ -349,9 +350,14 @@ export default function market(signal: AbortSignal) {
     }
     if (!pending.owner) {
       if (!authenticated) return
-      if (!pending.login || pending.login.user !== (user?.id ?? null)) return discard()
+      if (
+        !pending.login ||
+        pending.login.user !== (user?.id ?? null) ||
+        pending.login.address === undefined
+      )
+        return discard()
       if (!scope && wallet.kind !== "unselected") return
-      pending.owner = pending.login
+      pending.owner = { user: pending.login.user, address: pending.login.address }
     }
     let owner = pending.owner
     if (!authenticated || owner.user !== (user?.id ?? null)) return discard()
@@ -644,6 +650,7 @@ export default function market(signal: AbortSignal) {
     }
     buyerId = nextBuyerId
     if (!authenticated && awaitingClaim?.account) awaitingClaim = undefined
+    if (authenticated) bindFirstDrawWallet(awaitingClaim, walletScope())
     startFlow(buyerChanged)
     continueDraw()
   })

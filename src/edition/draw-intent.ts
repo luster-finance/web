@@ -31,6 +31,13 @@ export function sameDrawAccount(expected: DrawAccount, actual: DrawAccount | nul
   return actual !== null && expected.user === actual.user && expected.address === actual.address
 }
 
+export function bindFirstDrawWallet(press: DrawPress | undefined, account: DrawAccount | null) {
+  if (!account?.address || press?.account?.address !== null || press.account.user !== account.user)
+    return false
+  press.account = account
+  return true
+}
+
 /** A complete live session wins. During startup, the last complete account supplies the press's identity. */
 export function accountAtDrawPress(
   live: DrawAccount | null | undefined,
@@ -74,6 +81,18 @@ export function discardLinkedDraw(which: "all" | "signedIn" = "all") {
     return true
   } catch {}
   return false
+}
+
+export function rememberLinkedDrawWallet(account: DrawAccount) {
+  const tab = drawTab()
+  try {
+    const pending: LinkedDraw | undefined =
+      tab.linkedDraw ?? JSON.parse(sessionStorage.getItem(drawIntentKey) ?? "null")
+    if (bindFirstDrawWallet(pending, account))
+      sessionStorage.setItem(drawIntentKey, JSON.stringify(pending))
+  } catch {
+    discardLinkedDraw()
+  }
 }
 
 export function routeLinkedDraw(event: MouseEvent, target: string) {

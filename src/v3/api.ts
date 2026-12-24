@@ -176,12 +176,16 @@ export function invalidateIndex() {
   const scope = walletScope()
   if (scope) ownerReads.delete(scope)
 }
-export async function refresh({ force = false } = {}) {
+export async function refresh({
+  force = false,
+  signal,
+}: { force?: boolean; signal?: AbortSignal } = {}) {
   try {
     return await request<{ result?: { skipped?: boolean | string } }>(
       "/refresh" + (force ? "?force=1" : ""),
       {
         method: "POST",
+        signal,
       },
     )
   } finally {
@@ -200,6 +204,46 @@ export function indexPoll(reload: () => void, signal: AbortSignal) {
     else if (!signal.aborted && attempts < 6) {
       attempts++
       timer = setTimeout(reload, 10_000)
+    }
+  }
+}
+
+export async function refreshAfterDraw(lifetime: AbortSignal, readLists: () => void) {
+  const deadline = new AbortController()
+  const timeout = setTimeout(() => deadline.abort(), 30_000)
+  const signal = AbortSignal.any([lifetime, deadline.signal])
+  let deferred = false
+  try {
+    while (!signal.aborted) {
+      const { result } = await refresh({ force: true, signal })
+      const delay =
+        result && "retryAfterMs" in result
+          ? result.retryAfterMs
+          : result?.skipped === true
+            ? 1000
+            : null
+      if (signal.aborted || typeof delay !== "number" || !Number.isFinite(delay) || delay < 1)
+        return
+      if (!deferred) {
+        deferred = true
+        readLists()
+      }
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer)
+          signal.removeEventListener("abort", done)
+          resolve()
+        }
+        const timer = setTimeout(done, delay)
+        if (signal.aborted) done()
+        else signal.addEventListener("abort", done, { once: true })
+      })
+    }
+  } finally {
+    clearTimeout(timeout)
+    if (!lifetime.aborted) {
+      if (deadline.signal.aborted) invalidateIndex()
+      readLists()
     }
   }
 }

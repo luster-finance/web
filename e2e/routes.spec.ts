@@ -589,6 +589,7 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await page.goto("/?lang=en")
   await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
   await expect(page.locator("#privy-modal-content")).toBeVisible()
+  await expect(page.locator('#privy-modal-content input[type="email"]')).toBeVisible()
   await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
   await page.reload()
   const bar = page.locator("#draw-bar")

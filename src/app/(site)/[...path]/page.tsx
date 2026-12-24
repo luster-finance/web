@@ -1,28 +1,6 @@
-import { missingAction, missingHeading } from "../../../i18n/error-messages"
-import { labels } from "../../../i18n/labels"
-import { requestDisplay } from "../../../i18n/server"
-import { metadataFor } from "../../../routes"
-import { Screen } from "../../../site"
+import { notFound } from "next/navigation"
 
-export async function generateMetadata() {
-  return metadataFor(null, (await requestDisplay()).locale)
-}
-
-export default async function Page() {
-  const display = await requestDisplay()
-  const { copy } = labels(display)
-  return (
-    <Screen path={null}>
-      <div className="empty">
-        <h1>{copy(missingHeading)}</h1>
-        <a
-          className="btn btn-primary"
-          data-locale-path="/market"
-          href={display.linkedLocale ? "/market?lang=" + display.locale : "/market"}
-        >
-          {copy(missingAction)}
-        </a>
-      </div>
-    </Screen>
-  )
+// Any address that is neither a page nor a retired page (those redirect in src/proxy.ts).
+export default function Page() {
+  notFound()
 }

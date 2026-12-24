@@ -66,9 +66,10 @@ jobs:
             tests: |
               bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
               bunx playwright test index-read-failure.spec.ts --project=desktop-chromium
+              bunx playwright test localized-errors.spec.ts --project=desktop-webkit
           - name: navigation, mobile
             server: public
-            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts localized-errors.spec.ts --project="mobile-*"
           - name: opening, chromium
             server: design-review
             tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-chromium"

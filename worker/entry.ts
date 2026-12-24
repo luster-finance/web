@@ -8,6 +8,17 @@ import type { IndexEnv } from "./v3/types"
 interface Context {
   waitUntil(task: Promise<unknown>): void
 }
+
+function isMissingDocument(request: Request, url: URL) {
+  if (request.method !== "GET" && request.method !== "HEAD") return false
+  const path = url.pathname.replace(/\/$/, "")
+  if (path === "/analytics/frame" || path === "/api" || path.startsWith("/api/")) return false
+  if (path.slice(path.lastIndexOf("/") + 1).includes(".")) return false
+  if (request.headers.get("RSC") === "1" || url.searchParams.has("_rsc")) return false
+  const accept = request.headers.get("Accept")
+  return !accept || accept.includes("text/html") || accept === "*/*"
+}
+
 export default {
   ...renderer,
   async fetch(request: Request, env: IndexEnv, ctx: Context) {
@@ -26,7 +37,8 @@ export default {
     if (
       path === "/" ||
       /^\/coins\/\d{1,3}\/?$/.test(path) ||
-      ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
+      ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, "")) ||
+      isMissingDocument(request, url)
     ) {
       const pageRequest = new Request(request)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")

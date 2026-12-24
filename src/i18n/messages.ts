@@ -1,5 +1,7 @@
+import { errorMessages } from "./error-messages"
 import type { Locale } from "./preferences"
 const messages = {
+  ...errorMessages,
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
   Open: ["開封する", "拆包", "열기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
@@ -397,7 +399,6 @@ const messages = {
   Previous: ["前へ", "上一页", "이전"],
   Next: ["次へ", "下一页", "다음"],
   "One moment.": ["しばらくお待ちください。", "请稍候。", "잠시만 기다려 주세요."],
-  Reload: ["再読み込み", "重新加载", "새로고침"],
   Connected: ["接続済み", "已连接", "연결됨"],
   Connect: ["接続", "连接", "연결"],
   Disconnect: ["切断", "断开", "연결 해제"],

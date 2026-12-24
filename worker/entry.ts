@@ -3,6 +3,7 @@ export * from "vinext/server/fetch-handler"
 import { json } from "./index"
 import { staticAssetMiss, staticAssetPrefix } from "./static-assets"
 import { handleV3, Invalid, NotFound, indexRun } from "./v3/api"
+import { INDEX_RUN_FAILED, logIndexFailure } from "./v3/indexer"
 import type { IndexEnv } from "./v3/types"
 
 interface Context {
@@ -46,7 +47,7 @@ export default {
     } catch (error) {
       if (error instanceof Invalid) return json({ error: error.message, code: "bad_request" }, 400)
       if (error instanceof NotFound) return json({ error: error.message, code: "not_found" }, 404)
-      console.error(error)
+      logIndexFailure("request", error)
       return json(
         { error: "The index could not answer. Try again in a moment.", code: "internal" },
         500,
@@ -55,6 +56,11 @@ export default {
   },
   scheduled(_event: unknown, env: IndexEnv, ctx: Context) {
     if (import.meta.env.MODE === "design-review") return
-    ctx.waitUntil(indexRun(env))
+    ctx.waitUntil(
+      indexRun(env).catch((error) => {
+        logIndexFailure("scheduled update", error)
+        throw new Error(INDEX_RUN_FAILED)
+      }),
+    )
   },
 }

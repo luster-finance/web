@@ -209,9 +209,12 @@ test("a Retry-After hidden by CORS can recover from ten seconds of HTTP 429", as
 test("condition reads that exhaust their retry recover without another press", async ({ page }) => {
   const { signed, control } = await serve(page)
   await connect(page)
-  control.rateLimits.set("getMultipleAccounts", { remaining: 2, retryAfter: "1" })
+  await expect(button(page)).toHaveText("Draw now")
+  // Background account reads share this RPC method. Keep it limited until the press is resolved.
+  control.rateLimits.set("getMultipleAccounts", { remaining: Infinity, retryAfter: "1" })
   await button(page).click()
   await expect(button(page)).toHaveText("Check again")
+  control.rateLimits.delete("getMultipleAccounts")
   await expect(button(page)).toHaveText("Draw now")
   expect(control.asked.quote ?? 0).toBe(0)
   expect(signed).toHaveLength(0)

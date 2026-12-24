@@ -21,6 +21,7 @@ export async function serve(page: Page, chain = testChain(), { injectSigner = tr
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
     decline: false,
+    signing: undefined as (() => Promise<void>) | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
@@ -31,8 +32,9 @@ export async function serve(page: Page, chain = testChain(), { injectSigner = tr
   const count = (name: string) => (control.asked[name] = (control.asked[name] ?? 0) + 1)
   if (injectSigner)
     await injectWallet(page, chain.wallet, {
-      beforeSign(bytes) {
+      async beforeSign(bytes) {
         if (control.decline) throw new Error("User rejected the request.")
+        await control.signing?.()
         signed.push(bytes)
       },
     })

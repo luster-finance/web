@@ -8,6 +8,7 @@ import {
   type LinkedWallet,
   type WalletAccess,
   type WalletConnection,
+  type WalletSignature,
 } from "./wallet-access"
 import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type Identity = {
@@ -333,26 +334,36 @@ export const signOut = async () => {
   publish({ authenticated: false, wallet: noWallet, user: null })
 }
 
-// Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.
+// Asks the signed-in wallet to sign a serialized transaction.
 // `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
-export async function signTransaction(bytes: Uint8Array, address: string) {
+export async function signTransaction(
+  bytes: Uint8Array,
+  address: string,
+): Promise<WalletSignature> {
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error(
       "You signed out or switched wallets. Sign in with the same wallet to continue this draw.",
     )
   if (injected) {
     if (!direct) throw new Error("Connect the wallet first.")
-    const [out] = await direct.wallet.features["solana:signTransaction"].signTransaction({
-      account: direct.account,
-      chain: CHAIN,
-      transaction: bytes,
-    })
-    return out.signedTransaction
+    try {
+      const [out] = await direct.wallet.features["solana:signTransaction"].signTransaction({
+        account: direct.account,
+        chain: CHAIN,
+        transaction: bytes,
+      })
+      return out?.signedTransaction.length ? out.signedTransaction : "walletDidNotSign"
+    } catch {
+      return "walletDidNotSign"
+    }
   }
   const sdk = await provider()
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
-  return sdk.sign(bytes, address)
+  const external = snapshot?.linked.some(
+    (wallet) => wallet.address === address && wallet.client !== "privy",
+  )
+  return sdk.sign(bytes, address, external ?? false)
 }
 
 export async function canSignTransaction(address: string) {

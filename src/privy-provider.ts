@@ -20,7 +20,12 @@ import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
-import { confirmedLoginWallet, connectedWallet, type LinkedWallet } from "./wallet-access"
+import {
+  confirmedLoginWallet,
+  connectedWallet,
+  type LinkedWallet,
+  type WalletSignature,
+} from "./wallet-access"
 
 type Actions = {
   login: ReturnType<typeof useLogin>["login"]
@@ -288,13 +293,23 @@ function signer(address: string) {
 
 export const canSign = (address: string) => !!signer(address)
 
-export async function sign(bytes: Uint8Array, address: string) {
+export async function sign(
+  bytes: Uint8Array,
+  address: string,
+  external: boolean,
+): Promise<WalletSignature> {
   const wallet = signer(address)
   if (!actions || !wallet) throw new Error("The signed-in wallet is no longer available.")
-  const { signedTransaction } = await actions.signing.signTransaction({
-    wallet,
-    transaction: bytes,
-    chain: CHAIN,
-  })
-  return signedTransaction
+  try {
+    const { signedTransaction } = await actions.signing.signTransaction({
+      wallet,
+      transaction: bytes,
+      chain: CHAIN,
+    })
+    if (external && !signedTransaction?.length) return "walletDidNotSign"
+    return signedTransaction
+  } catch (error) {
+    if (external) return "walletDidNotSign"
+    throw error
+  }
 }

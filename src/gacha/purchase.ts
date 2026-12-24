@@ -32,6 +32,7 @@ export type PurchaseRead<Result> =
 export type BuyOutcome =
   | "sent"
   | "cancelled"
+  | "walletDidNotSign"
   | "walletUnavailable"
   /** The contract refused it, and that is certain. */
   | "refused"
@@ -201,7 +202,8 @@ export function purchaseFlow<Result>({
     if (outcome === "refused") await refused()
     buying = false
     if (signal.aborted || outcome === "refused") return
-    if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
+    if (outcome === "cancelled" || outcome === "walletDidNotSign")
+      return answer(read, { after: { kind: outcome } })
     if (outcome === "walletUnavailable") {
       answer(read)
       return onConnectionFailure?.("unavailable")

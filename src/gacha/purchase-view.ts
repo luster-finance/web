@@ -23,6 +23,7 @@ export type OwnPurchase = {
 export type Aftermath =
   | { kind: "refused" }
   | { kind: "cancelled" }
+  | { kind: "walletDidNotSign" }
   | { kind: "walletCancelled" }
   | { kind: "refunded"; paid: number; signature?: string }
 
@@ -72,7 +73,7 @@ export type PurchaseStep = keyof typeof buttons
 
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
-  about: "unread" | "unreadable" | "refused" | "refunded"
+  about: "unread" | "unreadable" | "refused" | "refunded" | "walletDidNotSign"
   kind: "error" | "info" | "success"
   title: string
   detail: string
@@ -148,6 +149,15 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
           signature: own.signature,
         }
       : null
+  if (after?.kind === "walletDidNotSign")
+    return {
+      about: "walletDidNotSign",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+      stays: true,
+    }
   if (after?.kind === "refunded")
     return {
       about: "refunded",

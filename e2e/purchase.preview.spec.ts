@@ -908,3 +908,81 @@ test("the review list links to every screen", async ({ page }) => {
     expect(response.status(), href).toBe(200)
   }
 })
+
+const devnetCopy = {
+  en: {
+    title: "You weren’t charged for the draw",
+    body: "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+  },
+  ja: {
+    title: "代金はかかっていません",
+    body: "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでサインインできます (別の口座になります)。",
+  },
+}
+
+for (const [lang, copy] of Object.entries(devnetCopy))
+  test(`the entire ${lang} Devnet toast leaves the draw button reachable`, async ({ browser }) => {
+    for (const viewport of [...viewports.slice(0, 2), { width: 320, height: 568 }]) {
+      const isMobile = viewport.width < 1024
+      const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile })
+      try {
+        const page = await context.newPage()
+        await open(page, { lang, purchase: "ready", wallet: "external" })
+        const { action, button, toast, wallet } = panel(page)
+        const draw = isMobile ? page.locator("#draw-bar").getByRole("button") : button
+        if (isMobile)
+          await page.evaluate(() =>
+            scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+          )
+        await draw.click()
+        await wallet.getByRole("button", { name: "Cancel", exact: true }).click()
+        await expect(wallet).toBeHidden()
+        await expect(toast).toHaveCount(1)
+        const notice = toast.getByRole("status")
+        await expect(notice.getByText(copy.title, { exact: true })).toBeVisible()
+        await expect(notice.getByText(copy.body, { exact: true })).toBeVisible()
+        await expect(action.getByRole("status")).toBeEmpty()
+        await expect(toast.getByRole("button")).toHaveCount(1)
+        await expect(toast.getByRole("link")).toHaveCount(0)
+        // Text fragments continue outside their element when a title or body is clipped.
+        for (const text of [copy.title, copy.body])
+          await expect
+            .poll(() =>
+              notice.getByText(text, { exact: true }).evaluate((element) => {
+                const box = element.getBoundingClientRect()
+                const range = document.createRange()
+                range.selectNodeContents(element)
+                return Array.from(range.getClientRects()).every(
+                  (rect) =>
+                    rect.left >= Math.max(0, box.left) - 1 &&
+                    rect.right <= Math.min(innerWidth, box.right) + 1 &&
+                    rect.top >= Math.max(0, box.top) - 1 &&
+                    rect.bottom <= Math.min(innerHeight, box.bottom) + 1,
+                )
+              }),
+            )
+            .toBe(true)
+
+        // The button must actually accept the pointer while the notice is present.
+        await draw.click({ trial: true })
+      } finally {
+        await context.close()
+      }
+    }
+  })
+
+test("the simulated embedded wallet keeps its previous cancellation and error feedback", async ({
+  page,
+}) => {
+  await open(page, { purchase: "ready", ending: "wallet-error" })
+  const { button, wallet, toast, announcement } = panel(page)
+  await button.click()
+  await wallet.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(button).toHaveText("Draw now")
+  await expect(announcement).toContainText("Signature cancelled. Nothing was sent.")
+  await expect(toast).toHaveCount(0)
+  await button.click()
+  await wallet.getByRole("button", { name: "Approve once" }).click()
+  await expect(toast.getByRole("alert")).toContainText("Can’t check now")
+  await expect(toast).not.toContainText(devnetCopy.en.body)
+})

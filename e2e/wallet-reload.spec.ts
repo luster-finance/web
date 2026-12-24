@@ -343,7 +343,10 @@ test("an embedded wallet with an external account waits for Privy to load the si
   await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-wallet-test-sdk", "pending")
   await expect(account(page)).toHaveCount(0)
-  await expect(balance(page)).toHaveCount(0)
+  await expect(balance(page).locator(".sk")).toHaveText("0.0000 SOL")
+  await expect(profile(page).getByRole("link", { name: short(other.toBase58()) })).toHaveCount(0)
+  await expect(profile(page).getByRole("button", { name: "Add SOL" })).toBeDisabled()
+  expect(requests.connects).toBe(0)
   await page.evaluate(() => {
     sessionStorage.removeItem("wallet-test-signer-ready")
     window.dispatchEvent(new Event("wallet-test-signers-changed"))

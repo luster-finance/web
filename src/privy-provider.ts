@@ -39,6 +39,13 @@ let connectModalOpen = false
 const EXTENSION_APPROVAL_MS = 60_000
 const MODAL_OPEN_MS = 10_000
 
+function updateConnectModal(open: boolean) {
+  if (open) clearTimeout(modalConnection?.opening)
+  else if (connectModalOpen)
+    modalConnection?.answer.reject(new Error("User cancelled the connection."))
+  connectModalOpen = open
+}
+
 function supportsSigning(wallet: Wallet) {
   const feature = wallet.features["solana:signTransaction"] as
     | { signTransaction?: unknown }
@@ -89,11 +96,7 @@ function Bridge() {
     },
   })
   useEffect(() => {
-    const wasOpen = connectModalOpen
-    connectModalOpen = isOpen
-    if (!modalConnection) return
-    if (isOpen) clearTimeout(modalConnection.opening)
-    else if (wasOpen) modalConnection.answer.reject(new Error("User cancelled the connection."))
+    updateConnectModal(isOpen)
   }, [isOpen])
   // Privy reports a cancelled or failed sign-in here (for example an origin not allowed for this app ID).
   const { login } = useLogin({

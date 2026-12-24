@@ -142,6 +142,55 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
 
+test("a silent wallet returns focus and a late approval cannot start a second purchase", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  const first = Promise.withResolvers<void>()
+  control.waitForSignature = first.promise
+  try {
+    await button(page).click()
+    await expect.poll(() => signed.length).toBe(1)
+    await page.clock.fastForward(91_000)
+    await expect(button(page)).toHaveText("Draw now")
+    await expect(button(page)).toBeFocused()
+    await expect(toast(page)).toContainText("Your wallet didn’t respond")
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    expect(chain.calls.sent).toBe(0)
+
+    control.waitForSignature = undefined
+    await button(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    first.resolve()
+    await chain.settle()
+    await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+    expect(signed).toHaveLength(2)
+    expect(chain.calls.sent).toBe(1)
+  } finally {
+    first.resolve()
+  }
+})
+
+test("reloading before opening the pack presents the same purchased coin", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  const id = await pack.getAttribute("data-opening-id")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(pack).toHaveAttribute("data-opening-id", id!)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
 test("a purchase that is not completed returns what it paid", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)

@@ -250,6 +250,7 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
     getSignatureStatuses: async ([signature]: string[]) => {
       const tx = transactions.find((tx) => tx.signature === signature)
       return {
+        context: { slot },
         value: [tx ? { slot: tx.slot, err: tx.err, confirmationStatus: "finalized" } : null],
       }
     },

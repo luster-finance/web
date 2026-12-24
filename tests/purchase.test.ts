@@ -394,7 +394,7 @@ describe("a refused purchase", () => {
       p.chain.pool = pool
       await p.answer("refused")
       expect(p.view().step).toBe(step)
-      expect(p.state().after).toEqual({ kind: "refused" })
+      expect(p.state().after).toEqual({ kind: "refused", reason: "send" })
       expect(p.calls.buy).toBe(1)
       page.abort()
     }

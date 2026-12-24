@@ -44,7 +44,6 @@ export type PurchaseRecord = {
   results: SavedPurchase[]
   refunds: RefundedPurchase[]
 }
-type Ending = { delivered: SavedPurchase } | { refunded: RefundedPurchase }
 
 const list = <T>(value: T[] | undefined) => (Array.isArray(value) ? value : [])
 /** Newest first, and once per ticket, however often its end is read. */
@@ -96,13 +95,20 @@ export function purchaseRecord(
     key,
     read,
     open: (open: OpenPurchase) => write({ ...read(), open }),
-    /** Ends the open purchase, and keeps what it delivered or got back. */
-    close(ticket: string, ending?: Ending) {
+    /** Keeps the open purchase until its verified result is shown. */
+    deliver(ticket: string, result: SavedPurchase) {
+      const record = read()
+      if (record.open?.ticket !== ticket || record.results.some((saved) => saved.ticket === ticket))
+        return
+      write({ ...record, results: adding(result, record.results) })
+    },
+    /** Ends the open purchase, and keeps a refund alongside past results. */
+    close(ticket: string, ending?: { refunded: RefundedPurchase }) {
       const { open, results, refunds } = read()
       write({
         ...(open && open.ticket !== ticket && { open }),
-        results: ending && "delivered" in ending ? adding(ending.delivered, results) : results,
-        refunds: ending && "refunded" in ending ? adding(ending.refunded, refunds) : refunds,
+        results,
+        refunds: ending ? adding(ending.refunded, refunds) : refunds,
       })
     },
     check(ticket: string, check: BlockAnswer) {

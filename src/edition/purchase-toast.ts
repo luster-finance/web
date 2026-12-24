@@ -10,7 +10,8 @@ type Told = { notice: PurchaseNotice; closed: boolean; remove: () => void }
 let told: Told | undefined
 
 /** How a purchase ended stays true. What cannot be read is only true until it can. */
-const isEnding = ({ about }: PurchaseNotice) => about === "refused" || about === "refunded"
+const isEnding = ({ about }: PurchaseNotice) =>
+  about === "refused" || about === "refunded" || about === "signatureTimeout"
 
 export function clearPurchaseToast() {
   const last = told

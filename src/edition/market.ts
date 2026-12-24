@@ -281,6 +281,8 @@ export default function market(signal: AbortSignal) {
   }
 
   function onState(next: PurchaseState) {
+    const timedOut =
+      next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
     if (state?.own && (!next.own || next.own.unread)) {
       const speaker = drawAudio
       // Delivery takes the speaker synchronously just after the purchase is cleared.
@@ -290,6 +292,11 @@ export default function market(signal: AbortSignal) {
     }
     state = next
     show(next)
+    if (timedOut) {
+      const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
+      const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
+      visible?.focus({ preventScroll: true })
+    }
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
     purchased = signature
@@ -360,7 +367,7 @@ export default function market(signal: AbortSignal) {
     if (wallet) await readBalance(wallet).catch(() => {})
     if (active()) continueDraw()
 
-    function deliver(result: SavedPurchase) {
+    function deliver(result: SavedPurchase, seen: () => void) {
       if (purchased) receipt("confirm", "draw", purchased)
       let check: BlockCheck = { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
@@ -375,6 +382,7 @@ export default function market(signal: AbortSignal) {
           tier: prizeOf(result.serial).tier,
           renderCard: () => (card = purchaseResultCard(result, check, again)),
         }),
+        seen,
       )
       void source.checkBlock(result).then((answer) => {
         if (!answer) return
@@ -394,7 +402,7 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function beginOpening(id: string, result: Promise<PackResult | null>) {
+  function beginOpening(id: string, result: Promise<PackResult | null>, seen: () => void) {
     const owner = walletScope()
     const page = location.href
     const isCurrent = () =>
@@ -424,6 +432,7 @@ export default function market(signal: AbortSignal) {
       {
         speaker,
         isCurrent,
+        onResultShown: seen,
         onOpeningDone: (withoutResult) => {
           if (withoutResult)
             requestAnimationFrame(() => {

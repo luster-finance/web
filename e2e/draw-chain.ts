@@ -1,7 +1,7 @@
 // The chain and the draw API of a test, answered inside the browser context. The built page reads them as if they
 // were the public RPC and the Worker.
 import type { Page } from "@playwright/test"
-import { PublicKey } from "@solana/web3.js"
+import { PublicKey, SendTransactionError } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
@@ -21,6 +21,7 @@ export async function serve(page: Page, chain = testChain()) {
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
     decline: false,
+    waitForSignature: undefined as Promise<void> | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
@@ -30,9 +31,10 @@ export async function serve(page: Page, chain = testChain()) {
   }
   const count = (name: string) => (control.asked[name] = (control.asked[name] ?? 0) + 1)
   await injectWallet(page, chain.wallet, {
-    beforeSign(bytes) {
+    async beforeSign(bytes) {
       if (control.decline) throw new Error("User rejected the request.")
       signed.push(bytes)
+      await control.waitForSignature
     },
   })
   const { rpc } = chain
@@ -100,7 +102,10 @@ export async function serve(page: Page, chain = testChain()) {
       await route.fulfill({ json: { jsonrpc: "2.0", id, result } })
     } catch (error) {
       if (error instanceof TypeError) return route.abort()
-      const { message, logs } = error as { message: string; logs?: string[] }
+      const { message, logs } =
+        error instanceof SendTransactionError
+          ? error.transactionError
+          : { message: String(error), logs: undefined }
       await route.fulfill({
         json: { jsonrpc: "2.0", id, error: { code: -32002, message, data: { err: {}, logs } } },
       })

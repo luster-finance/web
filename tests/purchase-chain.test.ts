@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, mock, spyOn, test } from "bun:test"
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
@@ -47,6 +47,7 @@ async function visit(
   chain = testChain(),
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
+  autoShow = true,
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -76,6 +77,7 @@ async function visit(
   })
   const states: PurchaseState[] = []
   const delivered: SavedPurchase[] = []
+  let showResult = (): void => {}
   let wait = Promise.withResolvers<void>()
   const open = record.read().open
   const flow = purchaseFlow({
@@ -90,7 +92,11 @@ async function visit(
       own: { stage: "sent", paid: open.paid, signature: open.signature },
     },
     onChange: (state) => states.push(state),
-    onDelivered: (result) => delivered.push(result),
+    onDelivered(result, seen) {
+      delivered.push(result)
+      showResult = seen
+      if (autoShow) showResult()
+    },
     onShort: () => {},
     signal: page.signal,
     sleep: () => wait.promise,
@@ -102,6 +108,7 @@ async function visit(
     record,
     wallet,
     delivered,
+    showResult: () => showResult(),
     view: () => purchaseView(states.at(-1)!),
     steps: () => [...new Set(states.map((state) => purchaseView(state).step))],
     leave() {
@@ -126,6 +133,28 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  test("repeated presses during signature request save and send exactly one purchase", async () => {
+    const tab = await visit()
+    const signed = Promise.withResolvers<Uint8Array>()
+    const saves = spyOn(tab.record, "open")
+    const sign = tab.wallet.answer
+    let bytes: Uint8Array | undefined
+    tab.wallet.answer = (unsigned) => {
+      bytes = unsigned
+      return signed.promise
+    }
+    await tab.press()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(saves).toHaveBeenCalledTimes(0)
+    signed.resolve(await sign(bytes!))
+    await settle()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(saves).toHaveBeenCalledTimes(1)
+    expect(tab.chain.calls.sent).toBe(1)
+  })
+
   test("asks the wallet once, for the price on the page, and delivers the verified coin", async () => {
     const tab = await visit()
     let signed: Transaction | undefined
@@ -346,6 +375,26 @@ describe("a purchase the program refuses", () => {
 })
 
 describe("when nobody can tell whether it arrived", () => {
+  test("an RPC error wrapped by web3.js does not prove whether it was sent", async () => {
+    const tab = await visit()
+    const send = tab.chain.rpc.sendRawTransaction
+    tab.chain.rpc.sendRawTransaction = async (raw) => {
+      await send(raw)
+      throw new SendTransactionError({
+        action: "simulate",
+        signature: "",
+        transactionMessage: "RPC service unavailable",
+      })
+    }
+    await tab.press()
+    expect(tab.record.read().open).toBeDefined()
+    expect(tab.view().notice?.about).not.toBe("refused")
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered).toHaveLength(1)
+    expect(tab.wallet.asked).toBe(1)
+  })
+
   test("the same purchase is read until it lands, without a second signature", async () => {
     const tab = await visit()
     tab.chain.network.send = "lostAnswer"
@@ -382,6 +431,31 @@ describe("when nobody can tell whether it arrived", () => {
     expect(tab.wallet.asked).toBe(1)
   })
 
+  test("a signature that appeared during the expiry check keeps the purchase open", async () => {
+    const tab = await visit()
+    tab.chain.network.send = "lost"
+    await tab.press()
+    tab.chain.pass({ blocks: 151 })
+    const { rpc } = tab.chain
+    const status = rpc.getSignatureStatuses
+    let first = true
+    rpc.getSignatureStatuses = async (signatures) => {
+      const { context, value } = await status(signatures)
+      if (first) {
+        first = false
+        return { context, value }
+      }
+      return {
+        context,
+        value: [{ confirmationStatus: "finalized", err: null, slot: context.slot }],
+      }
+    }
+    await tab.tick()
+    expect(tab.view().step).toBe("confirming")
+    expect(tab.view().notice).toBeNull()
+    expect(tab.record.read().open).toBeDefined()
+  })
+
   test("a failed read never looks like an ending", async () => {
     const tab = await visit()
     await tab.press()
@@ -399,6 +473,17 @@ describe("when nobody can tell whether it arrived", () => {
 })
 
 describe("a purchase that is not completed in time", () => {
+  test("a settlement just before its deadline is still the result when read after the deadline", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    await tab.chain.settle({ after: 95 })
+    tab.chain.pass({ slots: 2 })
+    await tab.tick()
+    expect(tab.steps()).not.toContain("refunding")
+    expect(tab.delivered).toHaveLength(1)
+  })
+
   test("is refunded with what it paid, and ends only when the money is back", async () => {
     const tab = await visit()
     await tab.press()
@@ -430,6 +515,35 @@ describe("a purchase that is not completed in time", () => {
 })
 
 describe("coming back", () => {
+  test("an unseen result follows the same wallet across reloads and tabs without paying again", async () => {
+    const chain = testChain()
+    const storage = memoryStorage()
+    const first = await visit(chain, storage, {}, false)
+    await first.press()
+    const purchase = first.record.read().open!
+    await chain.settle()
+    await first.tick()
+    expect(first.delivered).toHaveLength(1)
+    expect(first.record.read().open).toEqual(purchase)
+    first.leave()
+
+    const otherWallet = await visit(testChain({ buyer: Keypair.generate().publicKey }), storage)
+    expect(otherWallet.delivered).toEqual([])
+
+    const second = await visit(chain, storage, {}, false)
+    expect(second.delivered).toEqual(first.delivered)
+    await second.press()
+    expect(second.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(1)
+
+    const third = await visit(chain, storage, {}, false)
+    expect(third.delivered).toEqual(first.delivered)
+    third.showResult()
+    expect(first.record.read().open).toBeUndefined()
+    const after = await visit(chain, storage)
+    expect(after.delivered).toEqual([])
+  })
+
   test("after a reload follows the same purchase to its coin", async () => {
     const first = await visit()
     await first.press()
@@ -618,6 +732,88 @@ describe("a preparation that never finishes", () => {
     })
 })
 
+describe("an answer that never comes from the wallet", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  for (const [seconds, height, expected, reads] of [
+    [44, "expired", "sent", 0],
+    [46, "last", "sent", 1],
+    [46, "expired", "expired", 1],
+    [46, "unreadable", "sent", 1],
+    [89.999, "last", "sent", 1],
+    [90.001, "last", "timeout", 0],
+  ] as const)
+    test(`an approval at ${seconds}s with block height ${height} is ${expected}`, async () => {
+      const chain = testChain()
+      const { lastValidBlockHeight } = await chain.rpc.getLatestBlockhash()
+      const read = mock(async () => {
+        if (height === "unreadable") throw new TypeError("Failed to fetch")
+        return lastValidBlockHeight + Number(height === "expired")
+      })
+      chain.connection.getBlockHeight = read
+      const tab = await visit(chain)
+      const release = Promise.withResolvers<void>()
+      const sign = tab.wallet.answer
+      tab.wallet.answer = async (bytes) => {
+        await release.promise
+        return sign(bytes)
+      }
+      const saves = spyOn(tab.record, "open")
+      await tab.press()
+      jest.advanceTimersByTime(seconds * 1000)
+      release.resolve()
+      await settle()
+      expect(read).toHaveBeenCalledTimes(reads)
+      expect(saves).toHaveBeenCalledTimes(Number(expected === "sent"))
+      expect(chain.calls.sent).toBe(Number(expected === "sent"))
+      if (expected === "expired")
+        expect(tab.view()).toMatchObject({
+          step: "ready",
+          notice: {
+            kind: "info",
+            title: "You weren’t charged for the draw",
+            detail: "The purchase didn’t go through. You can draw again.",
+            stays: true,
+          },
+        })
+      if (expected === "timeout") expect(tab.view().notice?.about).toBe("signatureTimeout")
+    })
+
+  test("gives the wallet time, then a late approval cannot buy or interfere with a retry", async () => {
+    const tab = await visit()
+    const first = Promise.withResolvers<Uint8Array>()
+    const sign = tab.wallet.answer
+    let bytes: Uint8Array | undefined
+    tab.wallet.answer = (unsigned) => {
+      bytes = unsigned
+      return first.promise
+    }
+    await tab.press()
+    jest.advanceTimersByTime(80_000)
+    await settle()
+    expect(tab.view().step).toBe("wallet")
+    jest.advanceTimersByTime(10_000)
+    await settle()
+    expect(tab.view()).toMatchObject({
+      step: "ready",
+      notice: { about: "signatureTimeout", stays: true },
+    })
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.chain.calls.sent).toBe(0)
+
+    tab.wallet.answer = sign
+    await tab.press()
+    const retry = tab.record.read().open
+    expect(retry).toBeDefined()
+    first.resolve(await sign(bytes!))
+    await settle()
+    expect(tab.record.read().open).toEqual(retry)
+    expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent).toBe(1)
+  })
+})
+
 describe("an answer that never comes after the signature", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
@@ -738,6 +934,36 @@ test("the deployed index reads the program of the IDL into the database made for
 })
 
 describe("the saved record", () => {
+  test("resumes an older pending record and keeps its result readable after rollback", async () => {
+    const first = await visit()
+    await first.press()
+    const open = first.record.read().open!
+    const key = ["luster-draw", gachaProgram.toBase58(), first.chain.buyer.toBase58()].join(":")
+    const refund = {
+      ticket: Keypair.generate().publicKey.toBase58(),
+      paid: PRICE,
+      at: 1,
+      signature: "refund",
+    }
+    const earlier = { open, results: [], refunds: [refund] }
+    // The release before unseen results stored these fields together in one entry.
+    const storage = memoryStorage()
+    storage.setItem(key, JSON.stringify(earlier))
+    first.leave()
+
+    const next = await visit(first.chain, storage, {}, false)
+    expect(next.record.key).toBe(key)
+    expect(next.record.read()).toEqual(earlier)
+    await first.chain.settle()
+    await next.tick()
+    expect(next.delivered).toHaveLength(1)
+    const [coin] = next.delivered
+    expect(JSON.parse(storage.getItem(key)!)).toEqual({ open, results: [coin], refunds: [refund] })
+    next.showResult()
+    expect(JSON.parse(storage.getItem(key)!)).toEqual({ results: [coin], refunds: [refund] })
+    expect(first.chain.calls.sent).toBe(1)
+  })
+
   test("keeps one refund per ticket, for the wallet that paid", () => {
     const storage = memoryStorage()
     const of = (buyer: string) => purchaseRecord(storage, { program: "program", buyer })

@@ -174,6 +174,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .actions { display: flex; gap: 8px; flex-wrap: wrap }
 .notice { border-radius: var(--r-md); padding: 8px 12px; background: var(--neutral); border: 1px solid var(--outline); font-size: 13px }
 .notice.error { border-color: var(--error); color: var(--error); background: #fbf3f0 }
+.index-unreachable:lang(ko) { word-break: keep-all }
 .notice.warn { border-color: var(--tertiary) }
 .notice.ok { border-color: var(--positive); color: var(--positive); background: #f1f6f3 }
 .notice .link-button { margin-left: 8px }
@@ -716,16 +717,17 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prize.gone {opacity:.57;border-style:dashed}
 .prizes li[hidden],.draw-bar[hidden] {display:none}
 .market-catalog {display:grid;gap:16px}
-.market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start;transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
-.market-catalog .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
+.market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start}
+:is(.market-catalog,.pool) .prize {transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
+:is(.market-catalog,.pool) .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
 @media (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize[data-opening] {transform:scale(.98);transition-property:border-color}
+  :is(.market-catalog,.pool) .prize[data-opening] {transform:scale(.98);transition-property:border-color}
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize:active {transform:scale(.98)}
+  :is(.market-catalog,.pool) .prize:active {transform:scale(.98)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .market-catalog .prize[data-opening] {border-color:var(--primary);transition:none}
+  :is(.market-catalog,.pool) .prize[data-opening] {border-color:var(--primary);transition:none}
 }
 .market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
 .market-catalog .prize-row b {white-space:normal;font-size:12px}
@@ -749,7 +751,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 /* A balance with nine decimals shrinks to one line on a phone, and an unmeasured one wraps. A character is .6em
    wide, and some systems round each up to a whole pixel. */
 .deposit-balance b {font-weight:inherit;font-size:min(40px,calc((100cqi/var(--characters) - .5px)/.6));line-height:52px;vertical-align:top;overflow-wrap:anywhere}
-dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){
   .market-grid {gap:24px}
@@ -931,12 +932,6 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }
-html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
-html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
-html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }
-html[data-route-motion=back]::view-transition-new(route-content) { animation: route-back 200ms var(--ease-out) both }
-@keyframes route-open { from { opacity: .4; transform: translateX(24px) } }
-@keyframes route-back { from { opacity: .4; transform: translateX(-24px) } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(route-content), ::view-transition-new(route-content) { animation: none }
   ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }

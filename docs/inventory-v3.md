@@ -15,8 +15,8 @@ Each asset's on-chain `uri` points at a static JSON file served by this site:
 
 The on-chain asset `name` must equal the JSON `name`. These files are frozen and have no generator: issued coins
 keep pointing at these URLs, and the inventory hash sealed on chain covers every asset JSON. Do not edit, move,
-redirect or delete them. `tests/inventory.test.ts` fails when any byte changes. The files for the next coins are in
-[inventory.md](inventory.md).
+redirect or delete them. `tests/inventory.test.ts` fails when any byte changes. The coins issued by the current program
+are documented in [inventory.md](inventory.md).
 
 ## Asset JSON
 

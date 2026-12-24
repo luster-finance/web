@@ -118,6 +118,7 @@ export default function market(signal: AbortSignal) {
     coinSheet: Sheet | null = null
   // The chain says so before the index has counted the last draw.
   let soldOut = false
+  const indexLoad = loads()
   const recentLoad = loads()
   // The last answer fills the page until the new one arrives.
   let known = latestPool() ?? null
@@ -197,15 +198,16 @@ export default function market(signal: AbortSignal) {
 
   async function loadIndex() {
     if (signal.aborted || !fresh.isConnected) return
+    const current = indexLoad()
     void loadRecent()
     try {
       const data = await inventory({ limit: 1 })
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       snapshot = data
       schedule(snapshot.index)
       fresh.replaceChildren()
     } catch {
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       snapshot = null
       known = null
       fresh.replaceChildren(

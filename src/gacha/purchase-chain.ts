@@ -55,6 +55,7 @@ export type PurchaseChainOptions = {
   record: ReturnType<typeof purchaseRecord>
   /** Whether this wallet is still the one on the page. Nothing is signed or sent for another. */
   active: () => boolean
+  canSign: () => Promise<boolean>
   quote: (request: { buyer: string; requestId: string; price: number }) => Promise<IssuedQuote>
   readPublished: ReadPublished
   signTransaction: (bytes: Uint8Array, buyer: string) => Promise<Uint8Array>
@@ -134,6 +135,7 @@ export function purchaseChain({
   price,
   record,
   active,
+  canSign,
   quote,
   readPublished,
   signTransaction,
@@ -151,6 +153,7 @@ export function purchaseChain({
     if ((await connection.getGenesisHash()) !== genesisHash)
       throw new Error("The RPC is on another network")
     // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+    if (!(await canSign()) || !active()) return null
     signal.throwIfAborted()
     const random = crypto.getRandomValues(new Uint8Array(8))
     const [paid, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
@@ -199,6 +202,7 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
+      if (!prepared) return "walletUnavailable"
       if (!active()) return "unprepared"
       const { transaction, ...purchase } = prepared
       let bytes: Uint8Array
@@ -221,7 +225,7 @@ export function purchaseChain({
         reportError(new Error("The wallet returned another transaction than the one shown"))
         return "unprepared"
       }
-      if (!active()) return "unprepared"
+      if (!(await canSign().catch(() => false)) || !active()) return "walletUnavailable"
       const open: OpenPurchase = {
         ...purchase,
         paid: price,

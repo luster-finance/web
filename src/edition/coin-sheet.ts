@@ -108,7 +108,7 @@ export function openCoin(
           serial,
           detail,
           failed: failed !== null,
-          me: session().wallet?.address,
+          me: session().wallet.account?.address,
           retry: render,
           filters: activityFilters,
         })
@@ -187,7 +187,7 @@ export function openCoin(
       .then((data) => {
         if (!current()) return
         detail = data
-        const me = session().wallet?.address
+        const me = session().wallet.account?.address
         const known = hasOwnership(data)
         const state = known
           ? holder(data.asset, me)

@@ -25,7 +25,7 @@ import {
 
 const never = new Promise<never>(() => {})
 /** A sample saves nothing. */
-const close = () => {}
+const close = async () => {}
 const unavailable = () => Promise.reject(new Error("Sample read failure"))
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -185,7 +185,7 @@ function sampleServices(
         return {
           delivered: { ...sample, buyer },
           close,
-          seen() {
+          async seen() {
             action.dataset.reviewSeen = ""
             return true
           },

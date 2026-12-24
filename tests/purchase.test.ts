@@ -60,7 +60,7 @@ function setup(
     async readPurchase() {
       calls.purchase++
       const answer = await read(purchase)
-      return "stage" in answer ? answer : { ...answer, close: () => void calls.closed++ }
+      return "stage" in answer ? answer : { ...answer, close: async () => void calls.closed++ }
     },
   }
   const states: PurchaseState[] = []

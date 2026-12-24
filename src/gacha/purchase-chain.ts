@@ -254,10 +254,16 @@ export function purchaseChain({
       }
       if (elapsed(quotedAt) >= quoteMs) return "signatureExpired"
       try {
-        record.open(open)
+        await record.open(open)
       } catch {
         // Unsaved, a reload could not find it again and might charge the buyer twice.
         return "unprepared"
+      }
+      // Saving can wait for another tab. What was true before that wait must still hold for the send.
+      const late = elapsed(quotedAt) >= quoteMs
+      if (late || !active()) {
+        await end(open.ticket)
+        return late ? "signatureExpired" : "unprepared"
       }
       current = open
       signed(open.signature)
@@ -274,7 +280,7 @@ export function purchaseChain({
         await within(SEND_MS, sending)
       } catch (error) {
         if (!refusedBeforeSending(error)) throw error
-        end(open.ticket)
+        await end(open.ticket)
         return "refused"
       }
       return "sent"
@@ -285,9 +291,9 @@ export function purchaseChain({
     return saved ? follow(saved) : "unprepared"
   }
 
-  function end(ticket: string, ending?: Parameters<typeof record.close>[1]) {
+  async function end(ticket: string, ending?: Parameters<typeof record.close>[1]) {
     try {
-      record.close(ticket, ending)
+      await record.close(ticket, ending)
     } catch (error) {
       // The purchase is over either way. An old open record is read again on the next visit.
       reportError(error)
@@ -335,21 +341,21 @@ export function purchaseChain({
     const open = current
     const delivery = (delivered: SavedPurchase) => ({
       delivered,
-      close() {
+      async close() {
         try {
-          record.deliver(open.ticket, delivered)
+          await record.deliver(open.ticket, delivered)
         } catch (error) {
           reportError(error)
         }
       },
-      seen(discardOnFailure = false) {
+      async seen(discardOnFailure = false) {
         try {
-          record.deliver(open.ticket, delivered, true)
+          await record.deliver(open.ticket, delivered, true)
         } catch (error) {
           reportError(error)
           if (!discardOnFailure) return false
           try {
-            record.close(open.ticket)
+            await record.close(open.ticket)
           } catch (error) {
             reportError(error)
             return false

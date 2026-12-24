@@ -94,7 +94,7 @@ export async function checkSavedBlockValue(
   result.check = finished ?? answer
   if (finished) return finished
   try {
-    record.check(ticket, answer)
+    await record.check(ticket, answer)
   } catch (error) {
     reportError(error)
   }

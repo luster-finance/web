@@ -54,10 +54,7 @@ async function visit(
   const page = new AbortController()
   pages.push(page)
   const buyer = chain.buyer.toBase58()
-  const record = purchaseRecord(storage, {
-    program: gachaProgram.toBase58(),
-    buyer,
-  })
+  const record = purchaseRecord(storage, { program: gachaProgram.toBase58(), buyer }, storage.alone)
   const wallet = { asked: 0, answer: chain.sign as (bytes: Uint8Array) => Promise<Uint8Array> }
   let active = true
   const services = purchaseChain({
@@ -111,7 +108,10 @@ async function visit(
     record,
     wallet,
     delivered,
-    showResult: () => showResult(),
+    async showResult() {
+      showResult()
+      await settle()
+    },
     view: () => purchaseView(states.at(-1)!),
     steps: () => [...new Set(states.map((state) => purchaseView(state).step))],
     leave() {
@@ -603,7 +603,7 @@ describe("coming back", () => {
 
     const third = await visit(chain, storage, {}, false)
     expect(third.delivered).toEqual(first.delivered)
-    third.showResult()
+    await third.showResult()
     expect(first.record.read().open).toBeUndefined()
     const after = await visit(chain, storage)
     expect(after.delivered).toEqual([])
@@ -1126,7 +1126,7 @@ test("a ticket that differs from the signed purchase is not followed", async () 
   first.leave()
   const open = first.record.read().open!
   for (const change of [{ paid: PRICE + 1 }, { requestId: "0".repeat(32) }]) {
-    first.record.open({ ...open, ...change })
+    await first.record.open({ ...open, ...change })
     const second = await visit(first.chain, first.storage)
     await second.tick()
     expect(second.view().step).toBe("resultUnknown")
@@ -1156,7 +1156,129 @@ test("the deployed index reads the program of the IDL into the database made for
   expect(idl.address).toBe("GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6")
 })
 
+const earlierCoin: SavedPurchase = {
+  serial: 4,
+  poolBefore: 100,
+  buyer: "",
+  ticket: "earlier coin",
+  blockValue: "value",
+  slot: 5,
+  at: 1,
+  signature: "settled",
+}
+
 describe("the saved record", () => {
+  test("a tab that waits for its signature leaves another tab free to save a result and a refund", async () => {
+    const chain = testChain()
+    const storage = memoryStorage()
+    // One set of locks for both tabs, and a purchase that takes its lock from it as the page does.
+    const lock: PurchaseChainOptions["lock"] = (key, run) => storage.alone(key, run)
+    const tab = await visit(chain, storage, { lock })
+    const asked = Promise.withResolvers<void>()
+    const signature = Promise.withResolvers<Uint8Array>()
+    tab.wallet.answer = (bytes) => {
+      asked.resolve()
+      return signature.promise.then(() => chain.sign(bytes))
+    }
+    await tab.press()
+    await asked.promise
+    const other = purchaseRecord(
+      storage,
+      { program: gachaProgram.toBase58(), buyer: chain.buyer.toBase58() },
+      storage.alone,
+    )
+    const coin = { ...earlierCoin, buyer: chain.buyer.toBase58() }
+    const refund = { ticket: "earlier refund", paid: PRICE, at: 1, signature: "refund" }
+    await other.deliver(coin.ticket, coin)
+    await other.close(refund.ticket, { refunded: refund })
+    expect(tab.record.read()).toEqual({ results: [coin], refunds: [refund] })
+    expect(chain.calls.sent).toBe(0)
+
+    signature.resolve(new Uint8Array())
+    await settle()
+    expect(chain.calls.sent).toBe(1)
+    expect(tab.record.read()).toMatchObject({ open: {}, results: [coin], refunds: [refund] })
+  })
+
+  test("is not sent when the update lock cannot be had, and says nothing was charged", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), {
+      ...storage,
+      alone: () => Promise.reject(new DOMException("Too long", "TimeoutError")),
+    })
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.view()).toMatchObject({
+      step: "unreadable",
+      notice: { title: "Can’t check now", detail: "You weren’t charged for the draw." },
+    })
+  })
+
+  test("is not sent when the buyer changes while the purchase waits to be saved", async () => {
+    const storage = memoryStorage()
+    const waiting = Promise.withResolvers<void>()
+    const tab = await visit(testChain(), {
+      ...storage,
+      alone: (name, run) => waiting.promise.then(() => storage.alone(name, run)),
+    })
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.chain.calls.sent).toBe(0)
+    tab.leave()
+    waiting.resolve()
+    await settle()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
+  })
+
+  test("is not sent when its quote ends while the purchase waits to be saved", async () => {
+    const storage = memoryStorage()
+    const waiting = Promise.withResolvers<void>()
+    const tab = await visit(testChain(), {
+      ...storage,
+      alone: (name, run) => waiting.promise.then(() => storage.alone(name, run)),
+    })
+    await tab.press()
+    const clock = spyOn(Date, "now").mockReturnValue(Date.now() + 91_000)
+    try {
+      waiting.resolve()
+      await settle()
+    } finally {
+      clock.mockRestore()
+    }
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
+    expect(tab.view().notice?.about).toBe("signatureTimeout")
+  })
+
+  test("two presses while a shown result is being saved start one purchase", async () => {
+    const storage = memoryStorage()
+    let wait: Promise<void> | undefined
+    const tab = await visit(
+      testChain(),
+      { ...storage, alone: async (name, run) => (await wait, storage.alone(name, run)) },
+      {},
+      false,
+    )
+    await tab.press()
+    await tab.chain.settle()
+    await tab.tick()
+    const waiting = Promise.withResolvers<void>()
+    wait = waiting.promise
+    await tab.showResult()
+    await tab.press()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    waiting.resolve()
+    await settle()
+    expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent).toBe(2)
+    expect(tab.record.read().results).toEqual(tab.delivered)
+    expect(tab.record.read().open?.ticket).not.toBe(tab.delivered[0]!.ticket)
+  })
+
   test("keeps the mismatch warning in Pulls when only the shown result fits in storage", async () => {
     const storage = memoryStorage()
     const tab = await visit(testChain(), storage, {}, false)
@@ -1189,7 +1311,7 @@ describe("the saved record", () => {
     expect(check).toEqual({ kind: "mismatched", value: bs58.encode(slotHash) })
     expect(tab.record.read().results).toEqual([])
 
-    tab.showResult()
+    await tab.showResult()
     const pulls = purchaseRecord(storage, { program: gachaProgram.toBase58(), buyer: result.buyer })
     expect(pulls.read().open).toBeUndefined()
     expect(pulls.read().results).toMatchObject([
@@ -1203,13 +1325,13 @@ describe("the saved record", () => {
       await tab.press()
       const open = tab.record.read().open!
       const replacement = { ...open, ticket: Keypair.generate().publicKey.toBase58() }
-      if (newOpen) tab.record.open(replacement)
-      else tab.record.close(open.ticket)
+      if (newOpen) await tab.record.open(replacement)
+      else await tab.record.close(open.ticket)
       await tab.chain.settle()
       await tab.tick()
       expect(tab.delivered).toHaveLength(1)
       expect(tab.record.read().results).toEqual(tab.delivered)
-      tab.showResult()
+      await tab.showResult()
       expect(tab.record.read().open).toEqual(newOpen ? replacement : undefined)
       expect(tab.record.read().results).toEqual(tab.delivered)
     })
@@ -1234,7 +1356,7 @@ describe("the saved record", () => {
     expect(tab.delivered).toEqual([tab.delivered[0]!, tab.delivered[0]!])
     expect(tab.wallet.asked).toBe(1)
     expect(tab.record.read().open).toEqual(open)
-    tab.showResult()
+    await tab.showResult()
     expect(tab.record.read().open).toEqual(open)
     expect(tab.wallet.asked).toBe(1)
     reported.mockClear()
@@ -1262,7 +1384,7 @@ describe("the saved record", () => {
       await first.tick()
       expect(first.delivered).toHaveLength(1)
       expect(first.record.read()).toEqual({ open, results: [], refunds: [] })
-      first.showResult()
+      await first.showResult()
 
       if (unsuccessfulWrites === 1)
         expect(first.record.read()).toEqual({ results: first.delivered, refunds: [] })
@@ -1302,17 +1424,18 @@ describe("the saved record", () => {
     expect(next.delivered).toHaveLength(1)
     const [coin] = next.delivered
     expect(JSON.parse(storage.getItem(key)!)).toEqual({ open, results: [coin], refunds: [refund] })
-    next.showResult()
+    await next.showResult()
     expect(JSON.parse(storage.getItem(key)!)).toEqual({ results: [coin], refunds: [refund] })
     expect(first.chain.calls.sent).toBe(1)
   })
 
-  test("keeps one refund per ticket, for the wallet that paid", () => {
+  test("keeps one refund per ticket, for the wallet that paid", async () => {
     const storage = memoryStorage()
-    const of = (buyer: string) => purchaseRecord(storage, { program: "program", buyer })
+    const of = (buyer: string) =>
+      purchaseRecord(storage, { program: "program", buyer }, storage.alone)
     const refunded = { ticket: "ticket", paid: 5, at: 1, signature: "refund" }
-    of("buyer").close("ticket", { refunded })
-    of("buyer").close("ticket", { refunded: { ...refunded, at: 2 } })
+    await of("buyer").close("ticket", { refunded })
+    await of("buyer").close("ticket", { refunded: { ...refunded, at: 2 } })
     expect(of("buyer").read()).toEqual({ results: [], refunds: [{ ...refunded, at: 2 }] })
     expect(of("other").read().refunds).toEqual([])
   })
@@ -1407,7 +1530,8 @@ describe("the block value", () => {
   ] as const)
     test(`uses ${check?.kind ?? "no saved"} block proof when resuming the same ticket`, async () => {
       const { checkSavedBlockValue } = await import("../src/gacha/block-value")
-      const record = purchaseRecord(memoryStorage(), { program: "program", buyer: "buyer" })
+      const storage = memoryStorage()
+      const record = purchaseRecord(storage, { program: "program", buyer: "buyer" }, storage.alone)
       const result = {
         serial: 10,
         poolBefore: 100,
@@ -1418,7 +1542,7 @@ describe("the block value", () => {
         at: 0,
         signature: "signature",
       }
-      record.deliver(result.ticket, { ...result, check })
+      await record.deliver(result.ticket, { ...result, check })
       const read = mock(async () => says("expired"))
       const write = spyOn(record, "check")
       const answer = check ?? { kind: "unchecked" }

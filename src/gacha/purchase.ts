@@ -14,7 +14,7 @@ export type PurchaseEnd<Result> =
   | {
       delivered: Result
       /** The next draw may clear only the open record if a shown result still cannot be saved. */
-      seen?: (discardOnFailure?: boolean) => boolean
+      seen?: (discardOnFailure?: boolean) => Promise<boolean>
     }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
@@ -29,9 +29,9 @@ export type PurchaseRead<Result> =
   | (PurchaseEnd<Result> & {
       /**
        * Saves this end when the page is ready to tell the buyer. A delivered purchase stays open until
-       * the result is actually shown and seen is called.
+       * the result is actually shown and seen is called. It resolves even when the end could not be saved.
        */
-      close: () => void
+      close: () => Promise<void>
     })
 
 export type BuyOutcome =
@@ -144,7 +144,7 @@ export function purchaseFlow<Result>({
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let unseenDelivery:
-    | { result: Result; seen: () => void; shown: boolean; retry: () => boolean }
+    | { result: Result; seen: () => void; shown: boolean; retry: () => Promise<boolean> }
     | undefined
   let wake = () => {}
 
@@ -174,11 +174,11 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  async function refused(reason: "send" | "chain", close?: () => void) {
+  async function refused(reason: "send" | "chain", close?: () => Promise<void>) {
     refusals++
     const next = await readConditions()
     if (signal.aborted) return
-    close?.()
+    await close?.()
     answer(next, { after: { kind: "refused", reason }, held: canDraw(next) && refusals > 1 })
   }
 
@@ -206,7 +206,9 @@ export function purchaseFlow<Result>({
     }
     if (unseenDelivery) {
       if (!unseenDelivery.shown) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
-      if (!unseenDelivery.retry()) return
+      if (!(await unseenDelivery.retry())) return
+      // Another press may have started a purchase during that save.
+      if (state.own || state.checking || signal.aborted) return
       unseenDelivery = undefined
     }
     const previousAfter = state.after
@@ -349,7 +351,7 @@ export function purchaseFlow<Result>({
     if ("notReceived" in read) {
       const next = await readConditions()
       if (signal.aborted) return
-      read.close()
+      await read.close()
       return answer(next, { after: { kind: "refused", reason: "expired" } })
     }
     refusals = 0
@@ -361,17 +363,18 @@ export function purchaseFlow<Result>({
             signature: read.refunded.signature ?? own.signature,
           }
         : null
-    read.close()
+    await read.close()
+    if (signal.aborted) return
     if ("delivered" in read && read.seen) {
       const seen = read.seen
       const delivery = {
         result: read.delivered,
         shown: false,
         retry: () => seen(true),
-        seen() {
+        async seen() {
           if (signal.aborted || unseenDelivery !== delivery) return
           delivery.shown = true
-          if (seen()) unseenDelivery = undefined
+          if ((await seen()) && unseenDelivery === delivery) unseenDelivery = undefined
         },
       }
       unseenDelivery = delivery

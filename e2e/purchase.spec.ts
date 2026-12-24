@@ -1,8 +1,12 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page, type Request } from "@playwright/test"
+import { SYSVAR_SLOT_HASHES_PUBKEY } from "@solana/web3.js"
+import bs58 from "bs58"
 
+import { clusters } from "../src/clusters"
 import { balanceForDraw } from "../src/edition/draw-balance"
+import { purchaseRecord } from "../src/gacha/purchase-record"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
@@ -271,17 +275,21 @@ test("viewing the saved result in Pulls clears a pack that could not show it", a
   await page.getByText("Pulls", { exact: true }).click()
   await page.locator("#p-pulls .rows li").getByRole("button").click()
   await expect(page.locator(".result-card")).toBeVisible()
+  // The result is on the page before it is saved as seen.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.entries(localStorage)
+          .filter(([key]) => key.startsWith("luster-draw:"))
+          .some(([, value]) => JSON.parse(value).open),
+      ),
+    )
+    .toBe(false)
 
   await page.goto("/?lang=en&signer=injected")
   await page.locator(".account button").click()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
   await expect(pack).toHaveCount(0)
-  const open = await page.evaluate(() =>
-    Object.entries(localStorage)
-      .filter(([key]) => key.startsWith("luster-draw:"))
-      .some(([, value]) => JSON.parse(value).open),
-  )
-  expect(open).toBe(false)
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
 })
@@ -392,6 +400,85 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
   await other.locator(".account button").click()
   await other.locator("input[value=pulls]").check({ force: true })
   await expect(other.locator("#p-pulls")).toContainText("No pulls from this browser yet")
+})
+
+test("two tabs that save at the same time keep the new purchase and the proof of an earlier coin", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  const buyer = chain.buyer.toBase58()
+  const hash = Buffer.alloc(32, 6)
+  const coin = savedPurchase(buyer, { blockValue: bs58.encode(hash), check: undefined })
+  const recent = Buffer.alloc(8 + 512 * 40)
+  recent.writeBigUInt64LE(1n, 0)
+  recent.writeBigUInt64LE(BigInt(coin.slot), 8)
+  hash.copy(recent, 16)
+  const providersAnswer = Promise.withResolvers<void>()
+  const sign = Promise.withResolvers<void>()
+
+  // The first tab is waiting for its signature.
+  control.waitForSignature = sign.promise
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => signed.length).toBe(1)
+
+  // The second one is asking two providers about the block value of an earlier coin.
+  const checking = await page.context().newPage()
+  await serve(checking, chain)
+  await savePurchases(checking, buyer, [coin])
+  let asked = 0
+  await checking.route(/api\.devnet\.solana\.com|onfinality\.io/, async (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getAccountInfo" || params[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+      return route.fallback()
+    asked++
+    await providersAnswer.promise
+    const value = {
+      owner: "Sysvar1111111111111111111111111111111111111",
+      data: [recent.toString("base64"), "base64"],
+      executable: false,
+      lamports: 1,
+      rentEpoch: 0,
+      space: recent.length,
+    }
+    await route.fulfill({
+      json: { jsonrpc: "2.0", id, result: { context: { slot: coin.slot + 40 }, value } },
+    })
+  })
+  await connect(checking)
+  await expect.poll(() => asked).toBe(2)
+
+  // Both now have something to save, while a third update is still running.
+  const { key } = purchaseRecord(
+    { getItem: () => null, setItem() {} },
+    { program: clusters.devnet.programId, buyer },
+  )
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
+  await page.evaluate((name) => {
+    void navigator.locks.request(
+      name,
+      () => new Promise<void>((resolve) => addEventListener("test-release", () => resolve())),
+    )
+  }, key + ":update")
+  providersAnswer.resolve()
+  sign.resolve()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (name) =>
+          (await navigator.locks.query()).pending?.filter((lock) => lock.name === name).length,
+        key + ":update",
+      ),
+    )
+    .toBe(2)
+  expect(chain.calls.sent).toBe(0)
+  expect(await saved()).toEqual({ results: [coin] })
+  await page.evaluate(() => dispatchEvent(new Event("test-release")))
+
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect.poll(async () => (await saved()).results[0].check).toEqual({ kind: "matched" })
+  expect((await saved()).open).toMatchObject({ paid: price })
+  expect(chain.calls.sent).toBe(1)
 })
 
 test("nothing opens the wallet while the buyer cannot draw", async ({ page }) => {

@@ -489,10 +489,25 @@ export function memoryStorage(full = false) {
   const values = new Map<string, string>()
   return {
     values,
+    /** Tabs that share this storage share its locks. */
+    alone: tabLocks(),
     getItem: (key: string) => values.get(key) ?? null,
     setItem(key: string, value: string) {
       if (full) throw new DOMException("Full", "QuotaExceededError")
       values.set(key, value)
     },
+  }
+}
+
+/** The Web Locks of one browser, for exclusive requests: one holder per name, the others in order. */
+export function tabLocks() {
+  const last = new Map<string, Promise<unknown>>()
+  return <T>(name: string, run: () => T | Promise<T>): Promise<T> => {
+    const held = (last.get(name) ?? Promise.resolve()).then(run)
+    last.set(
+      name,
+      held.catch(() => {}),
+    )
+    return held
   }
 }

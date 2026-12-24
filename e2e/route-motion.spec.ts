@@ -1,10 +1,13 @@
 // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
 // Each test records every frame from the action until the motion is over and judges what those frames show.
+import { stripVTControlCharacters } from "node:util"
+
 import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { serve } from "./draw-chain"
-import { captureMenuPaints, verifyTerminalPaint } from "./menu-pixels"
+import type { Paint, Recording } from "./fade-paint"
+import { captureFadePaints, readFadeEnd } from "./fade-pixels"
 import {
   installRecorder,
   record,
@@ -66,18 +69,57 @@ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean
   )
 }
 
-async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean) {
-  if (page.context().browser()?.browserType().name() !== "webkit")
-    return recordMenuAnimation(page, path, isMobile)
-  const stop = await captureMenuPaints(page)
-  let pictures: Buffer[] = []
-  const result = await recordMenuAnimation(page, path, isMobile).finally(async () => {
+type Recorded = Awaited<ReturnType<typeof record>> & { paint?: Paint }
+
+const isWebKit = (page: Page) => page.context().browser()?.browserType().name() === "webkit"
+
+// Records a fade together with its pictures. When a computed opacity falls as the fade ends, `paint` says what the
+// pictures show of that frame. The line goes to the test's output too, so that a passing run also tells.
+async function recordPainted(
+  page: Page,
+  run: () => ReturnType<typeof record>,
+  heading: (recording: Recording) => string,
+  change?: (recording: Recording) => void,
+): Promise<Recorded> {
+  const stop = await captureFadePaints(page)
+  let pictures: Awaited<ReturnType<typeof stop>> | undefined
+  const result = await run().finally(async () => {
     pictures = await stop()
   })
-  return {
-    ...result,
-    unchangedPaint: await verifyTerminalPaint(page, result.frames, h1[path], pictures),
+  // Lets a test alter the numbers and leave the pictures as they are.
+  change?.(result)
+  const paint = await readFadeEnd(page, result, heading(result), pictures!)
+  if (paint) {
+    const { frame, verdict, detail } = paint
+    const at = result.frames.indexOf(frame)
+    const line =
+      `fade end: ${frame.animation.split(" ")[0]} on ${heading(result)}, frame ${at + 1} of ${result.frames.length}, ` +
+      `opacity ${result.frames[at - 1]!.opacity} to ${frame.opacity} at ${frame.fadeTime} ms: ${verdict} (${detail})`
+    test.info().annotations.push({ type: "fade end", description: line })
+    console.log(line)
   }
+  return { ...result, paint }
+}
+
+async function recordMenuPress(
+  page: Page,
+  path: MenuPath,
+  isMobile: boolean,
+  change?: (recording: Recording) => void,
+): Promise<Recorded> {
+  const run = () => recordMenuAnimation(page, path, isMobile)
+  return isWebKit(page) ? recordPainted(page, run, () => h1[path], change) : run()
+}
+
+// A phone opens a coin from Market with a 200 ms fade.
+async function recordCoinFade(
+  page: Page,
+  act: () => Promise<unknown>,
+  change?: (recording: Recording) => void,
+): Promise<Recorded> {
+  const run = () => record(page, act)
+  const heading = ({ frames }: Recording) => frames.at(-1)!.heads[0]!
+  return isWebKit(page) && narrow(page) ? recordPainted(page, run, heading, change) : run()
 }
 
 // Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
@@ -132,6 +174,39 @@ function onMotion(at: string, act: () => void, fail: (reason: string) => void) {
 }
 
 type Watcher = { onMotion: typeof onMotion }
+
+type Dim = { css: string; ended: boolean }
+// In the page, before the recorder's own callback in each frame: makes the body really faint for exactly one frame as
+// the next fade ends, on its last tick or, with `ended`, in the first frame without it. The fade is moved to its end by
+// hand, so the order of the frames does not depend on the runner's speed.
+function dimOneFrame() {
+  let armed: Dim | null = null
+  let steps: (() => void)[] = []
+  Object.assign(window, { dimNextFade: (dim: Dim) => (armed = dim) })
+  const frame = () => {
+    requestAnimationFrame(frame)
+    const next = steps.shift()
+    if (next) return next()
+    if (!armed) return
+    const content = document.getElementById("content")!
+    const [fade] = content.getAnimations()
+    if (!fade) return
+    const { css, ended } = armed
+    const duration = Number(fade.effect!.getTiming().duration)
+    const style = document.createElement("style")
+    style.textContent = `#content { ${css} }`
+    const dim = () => document.head.append(style)
+    const lastTick = () => (fade.currentTime = duration - 1)
+    armed = null
+    // It still runs, so the recorder reads its clock, but only the steps below move it.
+    fade.playbackRate = 0.001
+    fade.currentTime = duration * 0.8
+    steps = ended
+      ? [lastTick, () => (fade.finish(), dim()), () => style.remove()]
+      : [() => (lastTick(), dim()), () => (style.remove(), fade.finish())]
+  }
+  requestAnimationFrame(frame)
+}
 
 // Acts in the page while a motion runs: presses a tab, or goes back or forward. With `first`, the move whose motion
 // is cut starts inside the same call, so the watch is in place before it.
@@ -253,7 +328,7 @@ function finalFrames(frames: Frame[], head: string) {
 async function expectMotionAgain(page: Page) {
   await page.waitForTimeout(300)
   const card = page.locator(".market-catalog .prize").first()
-  const opened = await record(page, async () => {
+  const opened = await recordCoinFade(page, async () => {
     await card.click()
     await expect(page.locator("#coin-page")).toBeVisible()
   })
@@ -285,7 +360,7 @@ function expectCleanFrames(frames: Frame[], destination: string) {
 
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
 function expectFade(
-  { frames, fades, unchangedPaint }: { frames: Frame[]; fades: number[]; unchangedPaint?: Frame },
+  { frames, fades, paint }: { frames: Frame[]; fades: number[]; paint?: Paint },
   destination: string,
   menu = false,
   coin = false,
@@ -317,19 +392,21 @@ function expectFade(
     expect(frame.transform).toBe("none")
     expect(frame.snapshot).toBeNull()
     // Never below the strongest frame so far, within half an 8-bit step: WebKit's computed opacity wobbles by up
-    // to 0.00024 near the end, while a second fade drops back toward 0.4.
-    if (index && frame !== unchangedPaint)
+    // to 0.00024 near the end, while a second fade drops back toward 0.4. One value may fall as the fade ends, but only
+    // when the pictures show that the page did not.
+    if (index && !(frame === paint?.frame && paint.verdict === "not fainter"))
       expect(
         frame.opacity,
-        JSON.stringify(
-          arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
-            t,
-            opacity,
-            filter,
-            fadeTime,
-            opening,
-          })),
-        ),
+        `${paint ? `${paint.verdict} (${paint.detail}) ` : ""}` +
+          JSON.stringify(
+            arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
+              t,
+              opacity,
+              filter,
+              fadeTime,
+              opening,
+            })),
+          ),
       ).toBeGreaterThanOrEqual(
         Math.max(...arrived.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
       )
@@ -597,6 +674,77 @@ test.describe("menu presses", () => {
   })
 })
 
+// WebKit can compute an opacity from earlier in a fade for one frame as it ends (LUS-193). The recorded number alone does not say
+// whether the page dimmed, so these cases do it both ways on the real pages.
+test.describe("one faint frame as a fade ends", () => {
+  test.beforeEach(({ page, isMobile }) => {
+    test.skip(!isWebKit(page) || !isMobile, "The pictures are compared on a WebKit phone")
+  })
+
+  const fades = {
+    coin: {
+      from: "/market",
+      record: (page: Page, change?: (recording: Recording) => void) =>
+        recordCoinFade(page, () => page.locator(".market-catalog .prize").first().click(), change),
+      check: (result: Recorded) => expectFade(result, result.frames.at(-1)!.heads[0]!, false, true),
+    },
+    menu: {
+      from: "/",
+      record: (page: Page, change?: (recording: Recording) => void) =>
+        recordMenuPress(page, "/market", true, change),
+      check: (result: Recorded) => expectFade(result, h1["/market"], true),
+    },
+  } as const
+
+  for (const [name, fade] of Object.entries(fades)) {
+    for (const [when, ended, opacity] of [
+      ["on the last tick", false, 0.41],
+      ["on the last tick", false, 0.9],
+      ["right after the end", true, 0.41],
+      ["right after the end", true, 0.9],
+    ] as const)
+      test(`a ${name} page painted at ${opacity} ${when} fails`, async ({ page }) => {
+        await page.addInitScript(dimOneFrame)
+        await open(page, `${fade.from}?lang=en`)
+        const blur = name === "menu" ? "filter: blur(2px) !important;" : ""
+        const css = `opacity: ${opacity} !important; ${blur}`
+        await page.evaluate(
+          (dim) => (window as unknown as { dimNextFade: (dim: Dim) => void }).dimNextFade(dim),
+          { css, ended },
+        )
+        const result = await fade.record(page)
+        const faint = result.frames.filter((frame) => frame.opacity === opacity)
+        expect(faint, "the recorder saw one faint frame").toHaveLength(1)
+        expect(faint[0]!.fadeTime === null).toBe(ended)
+        expect(result.paint).toMatchObject({ frame: faint[0], verdict: "fainter" })
+        // The verdict line above says what the picture shows. This one says why the fade's own check fails.
+        let reason = "it passed"
+        try {
+          fade.check(result)
+        } catch (error) {
+          reason = stripVTControlCharacters((error as Error).message)
+        }
+        console.log(
+          `the check failed with: ${reason.split(" [")[0]} … ${reason.split("\n").slice(1).join(" ")}`,
+        )
+        expect(reason).toMatch(/^fainter \(painted at [\s\S]*toBeGreaterThanOrEqual/)
+        expect(reason).toContain(`Received:    ${opacity}`)
+      })
+
+    test(`a ${name} page whose number alone falls passes`, async ({ page }) => {
+      await open(page, `${fade.from}?lang=en`)
+      const result = await fade.record(page, ({ frames }) => {
+        const last = frames.map(({ fadeTime }) => fadeTime !== null).lastIndexOf(true)
+        expect(last).toBeGreaterThan(-1)
+        frames[last + 1]!.opacity = 0.41
+      })
+      expect(result.paint?.verdict, result.paint?.detail).toBe("not fainter")
+      fade.check(result)
+      expect(() => fade.check({ ...result, paint: undefined })).toThrow(/toBeGreaterThanOrEqual/)
+    })
+  }
+})
+
 for (const from of ["/", "/market"] as const)
   test.describe(`${from === "/" ? "Gacha" : "Market"} and a coin`, () => {
     test("open, Back, Forward and the back link move in the direction of travel", async ({
@@ -610,7 +758,8 @@ for (const from of ["/", "/market"] as const)
       const coin = new URL(href, page.url()).href
       const listHead = h1[from]
 
-      const opened = await record(page, () => card.click())
+      const recordOpen = from === "/market" ? recordCoinFade : record
+      const opened = await recordOpen(page, () => card.click())
       await expect(page).toHaveURL(coin)
       const coinHead = opened.frames.at(-1)!.heads[0]!
       expectCleanFrames(opened.frames, coinHead)

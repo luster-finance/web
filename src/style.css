@@ -712,15 +712,15 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prizes li[hidden],.draw-bar[hidden] {display:none}
 .market-catalog {display:grid;gap:16px}
 .market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start;transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
-.market-catalog .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
+.prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
 @media (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize[data-opening] {transform:scale(.98);transition-property:border-color}
+  .prize[data-opening] {transform:scale(.98);transition-property:border-color}
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .market-catalog .prize:active {transform:scale(.98)}
+  .prize:active {transform:scale(.98)}
 }
 @media (prefers-reduced-motion:reduce) {
-  .market-catalog .prize[data-opening] {border-color:var(--primary);transition:none}
+  .prize[data-opening] {border-color:var(--primary);transition:none}
 }
 .market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
 .market-catalog .prize-row b {white-space:normal;font-size:12px}
@@ -925,12 +925,6 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }
-html[data-route-motion]::view-transition-old(route-content), html[data-route-motion]::view-transition-old(bottom-tabs) { display: none }
-html[data-route-motion]::view-transition-new(bottom-tabs) { display: block }
-html[data-route-motion=open]::view-transition-new(route-content) { animation: route-open 200ms var(--ease-out) both }
-html[data-route-motion=back]::view-transition-new(route-content) { animation: route-back 200ms var(--ease-out) both }
-@keyframes route-open { from { opacity: .4; transform: translateX(24px) } }
-@keyframes route-back { from { opacity: .4; transform: translateX(-24px) } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(route-content), ::view-transition-new(route-content) { animation: none }
   ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }

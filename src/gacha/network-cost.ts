@@ -21,7 +21,7 @@ export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promis
   const { ticket, record } = purchaseAccounts
   // Rent is linear in the size, so one account of this size costs what the two cost together.
   const size = ticket + record + ACCOUNT_OVERHEAD
-  const response = await fetch(rpc, {
+  const response = await fetchRpc(rpc, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -42,3 +42,4 @@ export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promis
     reserve: Math.ceil((rent * ACCOUNT_OVERHEAD) / (size + ACCOUNT_OVERHEAD)),
   }
 }
+import { fetchRpc } from "./purchase-rpc"

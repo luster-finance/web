@@ -142,6 +142,37 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
 
+for (const limited of [0, 1, 2] as const) {
+  test(`one press with ${limited} HTTP 429 responses before the quote`, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await connect(page)
+    control.rateLimits.set("getLatestBlockhash", { remaining: limited, retryAfter: "1" })
+    await button(page).click()
+    await expect.poll(() => control.asked.getLatestBlockhash).toBeGreaterThanOrEqual(1)
+    if (limited) {
+      expect(control.asked.quote ?? 0).toBe(0)
+      await press(page)
+    }
+    if (limited === 2) await expect(button(page)).toHaveText("Check again")
+    else await expect(button(page)).toHaveText("Drawing your coin…")
+    expect({
+      genesis: control.asked.getGenesisHash,
+      config: control.asked.getAccountInfo,
+      blockhash: control.asked.getLatestBlockhash,
+      quotes: control.asked.quote ?? 0,
+      approvals: signed.length,
+      sends: control.asked.sendTransaction ?? 0,
+    }).toEqual({
+      genesis: 1,
+      config: 1,
+      blockhash: limited === 0 ? 1 : 2,
+      quotes: limited === 2 ? 0 : 1,
+      approvals: limited === 2 ? 0 : 1,
+      sends: limited === 2 ? 0 : 1,
+    })
+  })
+}
+
 test("a purchase that is not completed returns what it paid", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)
@@ -434,6 +465,27 @@ test("an unreadable result keeps its transaction and asks for no second signatur
   await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
   await expect(toast(page)).toHaveCount(0)
   expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
+})
+
+test("HTTP 429 on send keeps the same purchase for checking and does not send again", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("sendTransaction", { remaining: 10, retryAfter: "0" })
+  control.rateLimits.set("getSignatureStatuses", { remaining: 10, retryAfter: "0" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  const purchase = await transaction(page).getAttribute("href")
+  expect(purchase).toMatch(/\/tx\//)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
 })
 
 test("a result tells its value and chance in the buyer's language, whole on every screen", async ({

@@ -29,22 +29,22 @@ import {
 } from "../contracts/idl/sdk/payments.mts"
 import { savedBlockValue } from "./block-value"
 import { within } from "./deadline"
-import type { PurchaseRead, PurchaseServices } from "./purchase"
+import { PREPARE_MS, type PurchaseRead, type PurchaseServices } from "./purchase"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
+import { beforeSigning, RpcRateLimit, type PurchaseRpcRead } from "./purchase-rpc"
 
 // The instruction encoders of @solana/web3.js use the global of Node, which browsers do not have.
 globalThis.Buffer ??= Buffer
 
 /** The Worker signs for 90 seconds. A longer quote is not one it issued. */
 const LONGEST_QUOTE_SECONDS = 120
-/** The longest wait between the press and the wallet once the buyer can draw. The Worker takes up to 5 seconds to quote. */
-export const PREPARE_MS = 15_000
 /** The longest wait for the answer to one sending. Later, only the chain says whether it arrived. */
 export const SEND_MS = 10_000
 
 type IssuedQuote = SignedQuote & { serverTime: number }
 export type PurchaseChainOptions = {
   connection: Connection
+  readConnection: (scope: PurchaseRpcRead) => Connection
   genesisHash: string
   buyer: string
   /** Lamports the page shows. The buyer never signs for another amount. */
@@ -52,7 +52,13 @@ export type PurchaseChainOptions = {
   record: ReturnType<typeof purchaseRecord>
   /** Whether this wallet is still the one on the page. Nothing is signed or sent for another. */
   active: () => boolean
-  quote: (request: { buyer: string; requestId: string; price: number }) => Promise<IssuedQuote>
+  signal: AbortSignal
+  quote: (request: {
+    buyer: string
+    requestId: string
+    price: number
+    signal: AbortSignal
+  }) => Promise<IssuedQuote>
   signTransaction: (bytes: Uint8Array, buyer: string) => Promise<Uint8Array>
   isCancellation: (error: unknown) => boolean
   /** Runs one purchase at a time for this buyer across tabs. Null when another tab is running one. */
@@ -116,11 +122,13 @@ function resultOf(draw: FixedEcvrfDraw & { status: "settled" }, at: number): Sav
 /** The purchase of one buyer from the fixed pool, against the chain. */
 export function purchaseChain({
   connection,
+  readConnection,
   genesisHash,
   buyer: address,
   price,
   record,
   active,
+  signal,
   quote,
   signTransaction,
   isCancellation,
@@ -133,34 +141,39 @@ export function purchaseChain({
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
 
-  async function prepare(signal: AbortSignal) {
-    if ((await connection.getGenesisHash()) !== genesisHash)
-      throw new Error("The RPC is on another network")
-    // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-    signal.throwIfAborted()
-    const requestId = crypto.getRandomValues(new Uint8Array(16))
-    const ticket = machineTicket(poolAddress, buyer, requestId)
-    const hex = Buffer.from(requestId).toString("hex")
-    const [paid, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
-      quote({ buyer: address, requestId: hex, price }),
-      readPaidConfig(connection),
-      connection.getLatestBlockhash("confirmed"),
-    ])
-    checkQuote(paid, { buyer, ticket, price, signer: config?.quoteSigner })
-    const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
-      connection,
-      poolAddress,
-      buyer,
-      requestId,
-      paid,
-    )
-    const transaction = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
-      ...instructions,
-    )
-    return { requestId: hex, ticket: ticket.toBase58(), transaction, lastValidBlockHeight }
+  function prepare(deadline: number) {
+    const ms = Math.min(PREPARE_MS, deadline - performance.now())
+    return beforeSigning(ms, signal, async ({ signal, check, read }) => {
+      const rpc = readConnection({ signal, read })
+      if ((await rpc.getGenesisHash()) !== genesisHash)
+        throw new Error("The RPC is on another network")
+      const config = await readPaidConfig(rpc)
+      if (!config) throw new Error("There is no payment configuration")
+      const requestId = crypto.getRandomValues(new Uint8Array(16))
+      const ticket = machineTicket(poolAddress, buyer, requestId)
+      const hex = Buffer.from(requestId).toString("hex")
+      // 他の読み取りの再試行でblockhashが古くならないよう、見積もりの直前に取得する。
+      const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
+      check()
+      if (!active()) throw new Error("The buyer left the purchase")
+      const paid = await quote({ buyer: address, requestId: hex, price, signal })
+      check()
+      checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
+      const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
+        connection,
+        poolAddress,
+        buyer,
+        requestId,
+        paid,
+      )
+      const transaction = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
+        ...instructions,
+      )
+      return { requestId: hex, ticket: ticket.toBase58(), transaction, lastValidBlockHeight, check }
+    })
   }
 
-  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ walletOpens, signed }) => {
+  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ deadline, walletOpens, signed }) => {
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open
       if (saved) {
@@ -170,24 +183,28 @@ export function purchaseChain({
         return "sent"
       }
       let prepared: Awaited<ReturnType<typeof prepare>>
-      const preparation = new AbortController()
       try {
-        prepared = await within(PREPARE_MS, prepare(preparation.signal))
+        prepared = await prepare(deadline)
       } catch (error) {
-        preparation.abort()
+        if (error instanceof RpcRateLimit) return "limited"
+        if (signal.aborted) return "unprepared"
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
       if (!active()) return "unprepared"
-      const { transaction, ...purchase } = prepared
+      const { transaction, check, ...purchase } = prepared
       let bytes: Uint8Array
       let approved: Transaction
-      walletOpens()
       try {
-        bytes = await signTransaction(
-          transaction.serialize({ requireAllSignatures: false, verifySignatures: false }),
-          address,
-        )
+        const unsigned = transaction.serialize({
+          requireAllSignatures: false,
+          verifySignatures: false,
+        })
+        check()
+        walletOpens()
+        if (!active()) return "unprepared"
+        check()
+        bytes = await signTransaction(unsigned, address)
         approved = Transaction.from(bytes)
       } catch (error) {
         return isCancellation(error) ? "cancelled" : "unprepared"
@@ -316,7 +333,7 @@ export function purchaseChain({
   }
 
   return {
-    readPool: () => readPool(connection),
+    readPool: (scope) => readPool(scope ? readConnection(scope) : connection),
     buy,
     readPurchase,
   }

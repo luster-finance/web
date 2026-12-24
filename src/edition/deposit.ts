@@ -1,5 +1,6 @@
 import { clusters } from "../clusters"
 import { copyButton } from "../copy-button"
+import { fetchRpc } from "../gacha/purchase-rpc"
 import { setText } from "../i18n/browser"
 import { onSession } from "../privy"
 import { ReadCache, SHARED_READ_MS } from "../read-cache"
@@ -39,7 +40,7 @@ export async function readBalance(address: string, reuse = true) {
   const value = await entry.cache.read(
     rpc,
     async () => {
-      const response = await fetch(rpc, {
+      const response = await fetchRpc(rpc, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

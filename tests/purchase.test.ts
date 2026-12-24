@@ -9,6 +9,7 @@ import {
   type PurchaseRead,
   type PurchaseServices,
 } from "../src/gacha/purchase"
+import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -111,6 +112,23 @@ function setup(start: Partial<PurchaseState> = {}) {
   }
 }
 const failure = new Error("Read failed")
+
+test("a rate-limited balance must recover before a quote is requested", async () => {
+  jest.useFakeTimers()
+  try {
+    const p = setup()
+    await settle()
+    p.chain.funded = new RpcRateLimit("1")
+    await p.press()
+    expect(p.calls.buy).toBe(0)
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(p.view().label).toBe("Check again")
+    expect(p.calls).toMatchObject({ short: 0, buy: 0, wallet: 0 })
+  } finally {
+    jest.useRealTimers()
+  }
+})
 
 describe("a read that never answers", () => {
   beforeEach(() => void jest.useFakeTimers())

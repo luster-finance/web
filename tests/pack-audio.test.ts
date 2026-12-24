@@ -191,12 +191,23 @@ function fakePage({ failing = false, reduced = false, connected = true } = {}) {
     activate() {},
     rest() {},
   }
+  /** The press started a context that has no device yet. `reached` ends the wait: with one, or without. */
+  function reachDevice() {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    speaker.reaching = promise
+    return (device: boolean) => {
+      speaker.reaching = undefined
+      if (device) speaker.context = makeContext("reached")
+      resolve()
+    }
+  }
   const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
   const audio = packAudio(speaker, () => reduced)
   return {
     audio,
     request,
     speaker,
+    reachDevice,
     makeContext,
     from,
     holdDecoding(until: Promise<void>) {
@@ -394,6 +405,105 @@ test("a speaker that connects before the tear still loads the tear first, then t
     expect(requests).toEqual(["recorded"])
     await page.tearLoaded()
     expect(requests).toEqual(["recorded", "rare"])
+  } finally {
+    restore()
+  }
+})
+
+test("a device reached before the tear loads the tear first, then the reveal, in time with it", async () => {
+  const page = fakePage({ connected: false })
+  const { audio, requests, starts, settle, restore } = page
+  const reached = page.reachDevice()
+  try {
+    audio.activate()
+    audio.expect("grail")
+    audio.still(true)
+    await settle()
+    expect(requests).toEqual([])
+    reached(true)
+    await settle()
+    expect(requests).toEqual(["recorded"])
+    await page.tearLoaded()
+    expect(requests).toEqual(["recorded", "grail"])
+    audio.move(1, 300)
+    audio.reveal(performance.now())
+    expect(page.from).toEqual(["reached"])
+    expect(starts).toHaveLength(1)
+  } finally {
+    restore()
+  }
+})
+
+for (const moment of ["after the reveal began", "while the open pack waits for its coin"] as const)
+  test(`a device reached ${moment} loads the reveal, and not the tear that is over`, async () => {
+    const page = fakePage({ connected: false })
+    const { audio, requests, starts, settle, restore } = page
+    const reached = page.reachDevice()
+    const begun = moment === "after the reveal began"
+    try {
+      audio.activate()
+      audio.expect("grail")
+      audio.move(0.5, 100)
+      audio.move(1, 300)
+      if (begun) audio.reveal(performance.now() - 1000)
+      await settle()
+      expect(requests).toEqual([])
+      reached(true)
+      await settle()
+      expect(requests).toEqual(["grail"])
+      if (!begun) audio.reveal(performance.now())
+      await poll()
+      expect(page.from).toEqual(["reached"])
+      if (begun) expect(starts[0]!).toBeGreaterThan(1)
+      expect(requests).toEqual(["grail"])
+    } finally {
+      restore()
+    }
+  })
+
+test("a sound turned on for the first time during the reveal loads the reveal alone", async () => {
+  const page = fakePage()
+  const { audio, requests, starts, restore } = page
+  try {
+    audio.toggle(false)
+    audio.activate()
+    audio.expect("rare")
+    audio.move(1, 300)
+    audio.reveal(performance.now())
+    expect(requests).toEqual([])
+    audio.toggle(true)
+    await poll()
+    expect(requests).toEqual(["rare"])
+    expect(starts).toHaveLength(1)
+  } finally {
+    if (!audio.enabled) audio.toggle(false)
+    restore()
+  }
+})
+
+test("a device that is never reached leaves the reveal silent to its end, and a later touch joins it", async () => {
+  const page = fakePage({ connected: false })
+  const { audio, requests, starts, restore } = page
+  const reached = page.reachDevice()
+  try {
+    audio.activate()
+    audio.expect("grail")
+    audio.move(1, 300)
+    audio.reveal(performance.now() - 1000)
+    reached(false)
+    await poll()
+    expect(requests).toEqual([])
+    expect(starts).toEqual([])
+    // The next touch opens the device itself.
+    page.speaker.context = page.makeContext("touched")
+    await poll()
+    await poll()
+    expect(requests).toEqual(["grail"])
+    expect(page.from).toEqual(["touched"])
+    expect(() => {
+      audio.leave()
+      audio.end()
+    }).not.toThrow()
   } finally {
     restore()
   }

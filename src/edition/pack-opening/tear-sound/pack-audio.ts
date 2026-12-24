@@ -43,10 +43,12 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
   let lastTime: number | undefined
   let needsAnchor = true
   const allowed = () => enabled && !reduced()
+  /** The pack is open, so its tear makes no sound any more. */
+  const torn = () => revealStart !== undefined || furthest > 0.999
 
   function prepare() {
     const { context, reaching } = speaker
-    if (!(context || reaching) || !allowed() || playback || load) return
+    if (!(context || reaching) || !allowed() || playback || load || torn()) return
     const { signal } = (load = new AbortController())
     if (!context) {
       // The output is still on its way. Whoever holds the pack then need not touch it again.
@@ -54,6 +56,7 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
         if (signal.aborted) return
         load = undefined
         prepare()
+        continueReveal()
       })
       return
     }
@@ -90,7 +93,7 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       if (!allowed() || !tier || over) return
       if (!reveal) {
         // The tear's recording goes first, unless the tear is over and it never started to load.
-        if (!tearSettled && (load || revealStart === undefined)) return prepare()
+        if (!tearSettled && (load || !torn())) return prepare()
         if (handsOff && !revealLoad) void loadReveal(tier)
         return
       }
@@ -216,7 +219,9 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
       revealStart = origin
       follow()
     },
+    /** The page moves on to the result: what sounds fades, and nothing starts any more. */
     leave() {
+      over = true
       try {
         sounding?.leave()
       } catch {}

@@ -266,6 +266,46 @@ for (const [ending, title, body] of [
       }
     })
 
+test("the opening controls fade throughout the intact pack’s return", async ({ page }) => {
+  await begin(page, { refused: "ready", sendMs: "5000" })
+  await pack(page).evaluate((dialog) => {
+    const returning = dialog.querySelector<HTMLElement>(".drop")!
+    const animate = returning.animate.bind(returning)
+    returning.animate = (frames, options) => {
+      const motion = animate(frames, options)
+      motion.pause()
+      return motion
+    }
+  })
+  await expect(pack(page)).toHaveAttribute("data-phase", "error")
+  const controls = await pack(page).evaluate((dialog) => {
+    const returnMotion = dialog
+      .querySelector<HTMLElement>(".drop")!
+      .getAnimations()
+      .find((motion) => motion.playState === "paused")!
+    const duration = returnMotion.effect!.getComputedTiming().duration
+    if (typeof duration !== "number") throw new Error("Missing return duration")
+    const fade = (selector: string) => {
+      const control = dialog.querySelector<HTMLElement>(selector)!
+      return (
+        control.getAnimations().some((motion) => {
+          const effect = motion.effect as KeyframeEffect
+          return (
+            effect.getComputedTiming().duration === duration &&
+            effect.getKeyframes().at(-1)?.opacity === "0"
+          )
+        }) || getComputedStyle(control).opacity === "0"
+      )
+    }
+    const fading = { sound: fade(".sound"), skip: fade(".pack-skip") }
+    returnMotion.finish()
+    return fading
+  })
+  expect(controls).toEqual({ sound: true, skip: true })
+  await expect(pack(page)).toHaveCount(0)
+  await expect(toast(page)).toContainText("You weren’t charged for the draw")
+})
+
 test("skipping after a tear keeps the ten-second close deadline", async ({ page }) => {
   await page.clock.install()
   await begin(page, { wait: "40", sendMs: "20" })

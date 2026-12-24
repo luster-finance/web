@@ -12,6 +12,16 @@ const slowFrame = 34
 const sprite = (size: number, draw: Parameters<typeof paint>[2]) =>
   paint(document.createElement("canvas"), size, draw)
 
+type Cast = {
+  tier: TierId
+  named: number
+  stage: Stage
+  measure: () => Stage["name"]
+  particles: Particle[]
+  /** The last particle is gone by then. */
+  last: number
+}
+
 export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
   let context: CanvasRenderingContext2D | null = null
   let sprites:
@@ -19,16 +29,8 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
     | undefined
   let stage: Stage | undefined
   let frame = 0
-  let show:
-    | {
-        tier: TierId
-        origin: number
-        named: number
-        stage: Stage
-        measure: () => Stage["name"]
-        particles: Particle[]
-      }
-    | undefined
+  let cast: Cast | undefined
+  let show: (Cast & { origin: number }) | undefined
   let scale = 1
   /** Set once for the rest of the reveal: a device that was too slow stays on half of them. */
   let thinned = false
@@ -116,17 +118,26 @@ export function showerCanvas(canvas: HTMLCanvasElement, signal: AbortSignal) {
       const running = show
       clear()
       stage = next
+      cast = undefined
       context = null
       if (running) this.play(running.tier, running.origin, running.measure)
     },
-    play(tier: TierId, origin: number, measure: () => Stage["name"]) {
+    /** Works out every particle ahead, for the page as it is now. */
+    arrange(tier: TierId, measure: () => Stage["name"]) {
       this.prepare()
       if (!stage || signal.aborted) return
       const name = measure()
       const place: Stage = name ? { ...stage, name } : stage
       const particles = shower(tier, place, 201)
       const last = Math.max(...particles.map(({ born, life }) => born + life))
-      show = { tier, origin, named: fanfares[tier].name, stage: place, measure, particles }
+      cast = { tier, named: fanfares[tier].name, stage: place, measure, particles, last }
+    },
+    play(tier: TierId, origin: number, measure: () => Stage["name"]) {
+      this.prepare()
+      if (cast?.tier !== tier) this.arrange(tier, measure)
+      if (!cast || signal.aborted) return
+      const { last } = cast
+      show = { ...cast, origin }
       let previous = performance.now()
       let slow = 0
       const step = (now: number) => {

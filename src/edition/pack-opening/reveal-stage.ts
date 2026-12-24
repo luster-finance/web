@@ -1,7 +1,7 @@
 // The elements of a reveal and how they are played. choreography.ts and shower.ts decide what they do.
 import { tiers, type TierId } from "../../gacha/prizes"
 import { h } from "../../ui"
-import { choreography, type Part, type Stop } from "./choreography"
+import { choreography, type Part, type Stop, type Track } from "./choreography"
 import { fanfares } from "./fanfare"
 import { paint, prism, rays } from "./light"
 import { showerCanvas } from "./shower-canvas"
@@ -23,7 +23,13 @@ const beams = {
   ],
 } as const satisfies Record<TierId, readonly (readonly [number, number])[]>
 
-export function revealStage(signal: AbortSignal) {
+type Light = Parameters<typeof choreography>[1]
+type Player = { animation: Animation; first: number }
+/** This many animations are set up in one go. */
+const batch = 6
+
+/** `free` tells when the show may be set up: not while a finger or the tear moves the pack. */
+export function revealStage(signal: AbortSignal, free: () => boolean) {
   const [rayNear, rayFar, prismCanvas] = ["ray", "ray", "colours"].map((className) =>
     h("canvas", { className }),
   ) as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
@@ -81,7 +87,12 @@ export function revealStage(signal: AbortSignal) {
     nameLight,
   }
   let painted: TierId | undefined
+  // What is still to be set up: first the light, then the show itself.
   let undrawn: (() => void)[] = []
+  let unset: (() => void)[] = []
+  let working = false
+  let arranged: { key: string; players: Player[]; late: Track[] } | undefined
+  let rising: { tier: TierId; players: Player[] } | undefined
 
   const paintings = (tier: TierId): (() => void)[] => {
     const bright = tier === "rare" || tier === "grail"
@@ -97,11 +108,35 @@ export function revealStage(signal: AbortSignal) {
     ]
   }
 
-  /** Finishes at once what `prepare` has not drawn yet. */
-  function settle() {
-    for (const draw of undrawn) draw()
-    undrawn = []
+  function work() {
+    if (working) return
+    working = true
+    const next = () => {
+      if (signal.aborted || !(undrawn.length || unset.length)) {
+        working = false
+        return
+      }
+      const job = undrawn.shift() ?? (free() ? unset.shift() : undefined)
+      job?.()
+      setTimeout(next, 16)
+    }
+    setTimeout(next)
   }
+
+  /** Finishes at once what is not set up yet. */
+  function settle() {
+    for (const job of [...undrawn, ...unset]) job()
+    undrawn = []
+    unset = []
+  }
+
+  const showOf = (tier: TierId, light: Light) => JSON.stringify([tier, light])
+  /** The opening moves the light itself until it has risen. What is made later wins, so these wait for the tear. */
+  const early = ({ part }: Track) => part !== "orb"
+  const nameBox = () =>
+    name.hidden
+      ? undefined
+      : { top: name.offsetTop, width: nameText.offsetWidth, height: nameText.offsetHeight }
 
   return {
     /** What lies behind the pack, and what lies in front of it. */
@@ -119,14 +154,31 @@ export function revealStage(signal: AbortSignal) {
       if (painted) return
       painted = tier
       undrawn = paintings(tier)
-      const next = () => {
-        const [first, ...rest] = undrawn
-        if (!first || signal.aborted) return
-        first()
-        undrawn = rest
-        setTimeout(next, 16)
+      work()
+    },
+    /**
+     * Works out the whole show ahead, in the same way, so that the tear only has to start it. Nothing of it applies
+     * before that. `dress` puts the coin and the name in place. A change of the page's size asks for it again.
+     */
+    arrange(tier: TierId, light: Light, dress: () => void) {
+      const all = choreography(tier, light)
+      const tracks = all.filter(early)
+      const show = {
+        key: showOf(tier, light),
+        players: [] as Player[],
+        late: all.filter((track) => !early(track)),
       }
-      setTimeout(next)
+      arranged = undefined
+      unset = [
+        dress,
+        () => field.arrange(tier, nameBox),
+        ...Array.from({ length: Math.ceil(tracks.length / batch) }, (_, i) => () => {
+          for (const { part, stops } of tracks.slice(i * batch, (i + 1) * batch))
+            show.players.push(player(parts[part], stops))
+        }),
+        () => (arranged = show),
+      ]
+      work()
     },
     /** Puts the light back as it was before a reveal. */
     calm() {
@@ -141,47 +193,64 @@ export function revealStage(signal: AbortSignal) {
       coinFx.style.setProperty("--coin-img", `url("${image.src}")`)
       return copy
     },
+    /** Writes the name of the tier, still behind its window. */
+    label(tier: TierId | null) {
+      name.hidden = !tier
+      nameText.textContent = tiers.find(({ id }) => id === tier)?.name ?? ""
+    },
     /** Starts everything at once, on the clock of the page. An abort leaves each part where it is. */
-    play(
-      tier: TierId,
-      origin: number,
-      light: Parameters<typeof choreography>[1],
-      until: AbortSignal,
-    ) {
+    play(tier: TierId, origin: number, light: Light, until: AbortSignal) {
+      // With reduced motion nothing was drawn, and it can have been turned off since.
+      this.prepare(tier)
       settle()
-      nameText.textContent = tiers.find(({ id }) => id === tier)!.name
-      for (const { part, stops } of choreography(tier, light))
-        run(parts[part], stops, origin, until)
-      field.play(tier, origin, () =>
-        name.hidden
-          ? undefined
-          : {
-              top: name.offsetTop,
-              width: nameText.offsetWidth,
-              height: nameText.offsetHeight,
-            },
-      )
+      const show =
+        arranged?.key === showOf(tier, light)
+          ? arranged
+          : { players: [], late: choreography(tier, light) }
+      const late = show.late.map(({ part, stops }) => player(parts[part], stops))
+      start([...show.players, ...late], origin, until)
+      rising = { tier, players: late.filter((_, i) => !early(show.late[i]!)) }
+      field.play(tier, origin, nameBox)
+    },
+    /** The page changed its size during the show: the light goes to where the coin is now. */
+    aim(light: Light) {
+      if (!rising) return
+      const tracks = choreography(rising.tier, light).filter((track) => !early(track))
+      for (const [i, { animation }] of rising.players.entries())
+        (animation.effect as KeyframeEffect).setKeyframes(keyframes(tracks[i]!.stops))
     },
   }
 }
 
-function run(element: HTMLElement, stops: Stop[], origin: number, until: AbortSignal) {
-  if (until.aborted) return
+function keyframes(stops: Stop[]): Keyframe[] {
   const [first, last] = [stops[0]!.at, stops.at(-1)!.at]
-  const animation = element.animate(
-    stops.map(({ at, ...frame }) => ({ ...frame, offset: (at - first) / (last - first) })),
-    { duration: last - first, fill: "forwards" },
-  )
-  animation.startTime = origin + first
+  return stops.map(({ at, ...frame }) => ({ ...frame, offset: (at - first) / (last - first) }))
+}
+
+/** An animation that does nothing until it gets its time to start. */
+function player(element: HTMLElement, stops: Stop[]): Player {
+  const [first, last] = [stops[0]!.at, stops.at(-1)!.at]
+  const effect = new KeyframeEffect(element, keyframes(stops), {
+    duration: last - first,
+    fill: "forwards",
+  })
+  return { animation: new Animation(effect, document.timeline), first }
+}
+
+function start(players: Player[], origin: number, until: AbortSignal) {
+  if (until.aborted) return
+  for (const { animation, first } of players) animation.startTime = origin + first
   until.addEventListener(
     "abort",
     () => {
-      try {
-        animation.commitStyles()
-      } catch {
-        // The element is no longer drawn.
+      for (const { animation } of players) {
+        try {
+          animation.commitStyles()
+        } catch {
+          // The element is no longer drawn.
+        }
+        animation.cancel()
       }
-      animation.cancel()
     },
     { once: true },
   )

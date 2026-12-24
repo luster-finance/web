@@ -47,7 +47,7 @@ export interface PurchaseServices<Result> {
   /** Lamports besides the price, at the chain's current rates. */
   readCost(): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
-  canPay(cost: number): Promise<boolean>
+  canPay(cost: number): Promise<boolean | null>
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
   connectWallet?(walletOpens: () => void): Promise<WalletConnection> | undefined
   /**
@@ -73,6 +73,8 @@ const canDraw = ({ pool, intake, cost }: Conditions) =>
 const POOL_MS = 5_000
 const PURCHASE_MS = 2_500
 const SLOWEST_MS = 60_000
+const BALANCE_RETRY_MS = 700
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 /** The longest wait for one read before the wallet opens. Then it counts as failed. */
 export const READ_MS = 8_000
 /** The time for the quote and its chain reads after the buyer can draw. */
@@ -102,7 +104,7 @@ export function purchaseFlow<Result>({
   onConnectionFailure,
   signal,
   hidden = () => false,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep = wait,
 }: {
   services: PurchaseServices<Result>
   price: number
@@ -179,6 +181,30 @@ export function purchaseFlow<Result>({
     answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
   }
 
+  /** Null when the balance stays unknown after one more read, whatever the first one lacked. */
+  async function readFunding(cost: number) {
+    let reads = 0
+    const canPay = () => {
+      reads++
+      return services.canPay(cost)
+    }
+    try {
+      return await beforeSigning(READ_MS, signal, async ({ read, check }) => {
+        // After HTTP 429 `read` itself waits and reads again. That is the one more read.
+        const funded = await read(canPay).catch((error: unknown) => {
+          if (reads > 1 || error instanceof RpcRateLimit) throw error
+          return null
+        })
+        if (funded !== null || reads > 1) return funded
+        await wait(BALANCE_RETRY_MS)
+        check()
+        return canPay()
+      })
+    } catch {
+      return null
+    }
+  }
+
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
     let deadline = performance.now() + 2 * READ_MS + PREPARE_MS
@@ -193,10 +219,10 @@ export function purchaseFlow<Result>({
     const read = await readConditions(readRpc)
     if (signal.aborted) return
     if (!canDraw(read)) return limited ? rateLimited(read) : answer(read)
-    // Only once the buyer can draw: more SOL would not help with a pool that is taken or closed. A balance that
-    // cannot be read stops nothing, because the network refuses a purchase the wallet cannot pay.
-    const funded = await readOnce(() => services.canPay(read.cost!)).catch(() => true)
+    // A closed pool needs no balance read. An open pool still needs a known balance.
+    const funded = await readFunding(read.cost!)
     if (signal.aborted) return
+    if (funded === null) return answer(read, { after: { kind: "unprepared" } })
     if (!funded) {
       answer(read)
       return onShort()
@@ -262,8 +288,9 @@ export function purchaseFlow<Result>({
     }
     turn++
     set({ checking: true })
+    const kind = state.after?.kind
     const after =
-      state.after?.kind === "cancelled" || state.after?.kind === "walletCancelled"
+      kind === "cancelled" || kind === "walletCancelled" || kind === "unprepared"
         ? null
         : state.after
     answer(await readConditions(), { after })

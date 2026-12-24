@@ -2,24 +2,63 @@ name: check
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
+  workflow_call:
+    inputs:
+      force_full:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ inputs.force_full && 'ci-full' || 'ci' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  classify:
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    outputs:
+      tier: ${{ steps.scope.outputs.tier }}
+      specs: ${{ steps.scope.outputs.specs }}
+      review: ${{ steps.scope.outputs.review }}
+      unit_only: ${{ steps.scope.outputs.unit_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '2' || '0' }}
+          sparse-checkout: |
+            scripts
+            e2e
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_COUNT: ${{ github.event.pull_request.changed_files }}
+          FORCE_FULL: ${{ inputs.force_full || contains(github.event.pull_request.labels.*.name, 'full-e2e') }}
+        run: bun scripts/ci-scope.ts
+
   static:
+    needs: classify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: bun run check:static
+      - name: Check translations and localized controls
+        if: needs.classify.outputs.tier == '1'
+        run: bun test ./tests/preferences.test.ts ./tests/purchase-view.test.ts ./tests/profile-page.test.tsx ./tests/site-links.test.tsx
 
   unit:
+    needs: classify
+    if: needs.classify.outputs.tier != '1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +71,7 @@ jobs:
       - run: bun run test
 
   build:
+    needs: classify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,9 +83,27 @@ jobs:
       - name: Verify that the release procedure accepts every built file
         run: bun run deploy dist "$RUNNER_TEMP/rollout"
 
+  related:
+    needs: classify
+    if: needs.classify.outputs.tier == '2' && needs.classify.outputs.unit_only != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bunx playwright install --with-deps chromium
+      - name: Run related public Worker tests
+        env:
+          SPECS: ${{ needs.classify.outputs.specs }}
+        run: |
+          read -ra files <<< "$SPECS"
+          test "${#files[@]}" -gt 0
+          bunx playwright test --project=desktop-chromium "${files[@]}"
+
   # Each row builds and serves its own Worker, then runs its commands in order.
   # Rows that split one command by project use globs, so a project added to playwright.config.ts still runs.
   e2e:
+    needs: classify
+    if: needs.classify.outputs.tier == '3' || needs.classify.outputs.tier == '4'
     name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
@@ -56,6 +114,7 @@ jobs:
             server: public
             tests: |
               bun run test:e2e
+              bunx playwright test response-headers.spec.ts
               bunx playwright test purchase.spec.ts purchase-audio.spec.ts --project=desktop-chromium
               bunx playwright test page-module.spec.ts purchase-audio.spec.ts --project=mobile-webkit
               bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values"
@@ -136,15 +195,27 @@ jobs:
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
 
-  # The merge check. A failed, cancelled or skipped job fails it.
   check:
     if: always()
-    needs: [static, unit, build, e2e]
+    needs: [classify, static, unit, build, related, e2e]
     runs-on: ubuntu-latest
     steps:
-      - name: Require every job to succeed
+      - name: Require the checks selected for this change
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
+          if jq -e '.classify.outputs.review == "true"' <<< "$NEEDS" >/dev/null; then
+            echo '::notice::購入・署名・サインインに関わるため、独立レビューが必要です。'
+            echo '購入・署名・サインインに関わるため、独立レビューが必要です。' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          jq -e '
+            .classify.outputs.tier as $tier |
+            (["1", "2", "3", "4"] | index($tier) != null) and
+            map_values(.result) == {
+              classify: "success", static: "success", build: "success",
+              unit: (if $tier == "1" then "skipped" else "success" end),
+              related: (if $tier == "2" and .classify.outputs.unit_only != "true" then "success" else "skipped" end),
+              e2e: (if $tier == "3" or $tier == "4" then "success" else "skipped" end)
+            }
+          ' <<< "$NEEDS"

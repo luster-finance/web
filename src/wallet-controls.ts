@@ -55,7 +55,7 @@ const painted = () =>
  * loaded page is already on screen. */
 export function mountWalletControls(page: PageId | null, committed = false) {
   const lifetime = new AbortController()
-  if (page === "market") bindMarketDeparture(lifetime.signal)
+  if (page === "market" || page === "gacha") bindMarketDeparture(lifetime.signal)
   const load =
     page === "gacha"
       ? import("./edition/market")

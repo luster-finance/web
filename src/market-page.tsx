@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 
 import { CoinGrid } from "./coin-grid"
+import { marketDepartureScript } from "./edition/market-departure-entry"
 import { drawPrice } from "./gacha/draw-price"
 import { poolOdds } from "./gacha/prizes"
 import { solAmount } from "./gacha/purchase-view"
@@ -135,6 +136,9 @@ export function MarketPage({
           <p id="m-fresh" className="machine-foot" role="status" />
         </section>
         <section className="pool" aria-labelledby="pool-title">
+          {first === undefined && (
+            <script dangerouslySetInnerHTML={{ __html: marketDepartureScript }} />
+          )}
           <h2 className="sr-only" id="pool-title">
             {copy("Prize pool")}
           </h2>

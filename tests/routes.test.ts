@@ -3,6 +3,10 @@ import { describe, expect, test } from "bun:test"
 import { metadataFor, redirectTarget } from "../src/routes.ts"
 
 describe("routes", () => {
+  test("the last coin, the only three-digit number, keeps its own page", () => {
+    expect(redirectTarget("/coins/100")).toBeNull()
+  })
+
   test("retired pages redirect to the page that replaced them", () => {
     const moved = {
       "/draw": "/",

@@ -10,6 +10,8 @@ export function startReview() {
   const state = new URLSearchParams(location.search).get("review")
   if (state === "pack-measure")
     void import("./pack-measure").then(({ installPackMeasurement }) => installPackMeasurement())
+  if (state === "fanfare")
+    void import("./fanfare").then(({ installFanfareReview }) => installFanfareReview())
   if (state === "notices") {
     document.querySelector("main")?.prepend(
       h(

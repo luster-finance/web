@@ -804,6 +804,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .draw-cost-price > span {font-size:clamp(11px,calc((100cqi/var(--characters) - .5px)/.6),14px)}
 .draw-cost-label {color:var(--secondary);font-size:12px}
 .draw-cost-fee {width:11ch;color:var(--on-surface);font:500 12px/20px var(--mono);text-align:right}
+/* Ten mono characters and one full-width approximation character. */
+.draw-cost-fee:is(:lang(zh),:lang(ko)) {width:calc(10ch + 1em)}
 .draw-cost-stacked {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
 .draw-cost-stacked :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
 .draw-cost-stacked .draw-cost-price {width:100%}

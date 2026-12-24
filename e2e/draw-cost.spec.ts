@@ -56,7 +56,8 @@ function geometry(row: Locator) {
       textFits:
         price.left >= box.left &&
         fee.right <= box.right + 0.5 &&
-        (node.classList.contains("draw-cost-stacked") || price.right <= label.left),
+        (node.classList.contains("draw-cost-stacked") ||
+          (price.right <= label.left && label.right <= fee.left)),
     }
   })
 }
@@ -75,6 +76,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
   for (const width of [1440, 390, 360])
     test(`draw costs keep their place at ${width}px (${lang})`, async ({ browser }, info) => {
       const mobile = width < 1024
+      const localizedAmount = message(amount, lang)
       const context = await browser.newContext({
         viewport: { width, height: mobile ? 664 : 1000 },
         isMobile: mobile,
@@ -88,7 +90,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
           if (point.path === "/" && !mobile) {
             await open(page, "/", `lang=${lang}&purchase=ready`)
             await expect(page.locator("#draw-bar")).toBeHidden()
-            await expect(page.locator("#m-action .network-cost dd")).toHaveText(amount)
+            await expect(page.locator("#m-action .network-cost dd")).toHaveText(localizedAmount)
             await page.close()
             continue
           }
@@ -114,7 +116,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
             await expect(fee.locator(".sk")).toBeVisible()
             await expect(row.locator(".draw-cost-price")).toHaveText(price)
             const loading = await geometry(row)
-            expect(loading).toEqual({
+            expect(loading, point.path).toEqual({
               height: point.path === "/profile" ? 36 : 20,
               buttonGap: 4,
               textFits: true,
@@ -134,15 +136,18 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               })
 
             reply.resolve()
-            await expect(fee).toHaveText(amount)
+            await expect(fee).toHaveText(localizedAmount)
             expect(await geometry(row)).toEqual(loading)
             await expect(button).toHaveAccessibleDescription(
-              [message("Per draw", lang), price, message("+ Network costs", lang), amount].join(
-                " ",
-              ),
+              [
+                message("Per draw", lang),
+                price,
+                message("+ Network costs", lang),
+                localizedAmount,
+              ].join(" "),
             )
             if (point.path === "/") {
-              await expect(page.locator("#m-action .network-cost dd")).toHaveText(amount)
+              await expect(page.locator("#m-action .network-cost dd")).toHaveText(localizedAmount)
               const panelPrice = (await page.locator("#m-price b").textContent())! + " SOL"
               await expect(row.locator(".draw-cost-price")).toHaveText(panelPrice)
             }

@@ -30,7 +30,7 @@ export function DrawCost({
       <span className="draw-cost-label">{copy("+ Network costs")}</span>{" "}
       <span className="draw-cost-fee">
         <span className="sk" aria-hidden="true">
-          ≈0.003 SOL
+          {copy("≈0.003 SOL")}
         </span>
       </span>
     </div>

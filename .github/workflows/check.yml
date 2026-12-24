@@ -102,15 +102,6 @@ jobs:
           read -ra files <<< "$SPECS"
           test "${#files[@]}" -gt 0
           bunx playwright test --project=desktop-chromium "${files[@]}"
-      - name: Keep the traces and screenshots of failed tests
-        if: failure()
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: related test-results ${{ github.run_attempt }}
-          path: test-results
-          if-no-files-found: ignore
-          retention-days: 5
 
   # Each row builds and serves its own Worker, then runs its commands in order.
   # Rows that split one command by project use globs, so a project added to playwright.config.ts still runs.
@@ -230,8 +221,10 @@ jobs:
       - name: Show the server log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
+      # Artifacts of this repository are public. The public build signs in through the real
+      # Privy service, so its rows, and the related job above, keep only their logs.
       - name: Keep the traces and screenshots of failed tests
-        if: failure()
+        if: failure() && matrix.server != 'public'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:

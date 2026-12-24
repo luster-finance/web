@@ -78,3 +78,13 @@ test("Chrome comes from the runner image", async () => {
   expect(result.code).toBe(0)
   expect(result.calls).toEqual(["install-deps chrome webkit", "install webkit"])
 })
+
+test("every E2E job names the browsers it installs", async () => {
+  const workflow = Bun.YAML.parse(await Bun.file(".github/workflows/check.yml").text()) as {
+    jobs: { e2e: { strategy: { matrix: { include: { name: string; browsers?: string }[] } } } }
+  }
+  const missing = workflow.jobs.e2e.strategy.matrix.include.filter(
+    ({ browsers }) => !/^(chrome|chromium|webkit)( (chromium|webkit))*$/.test(browsers ?? ""),
+  )
+  expect(missing.map(({ name }) => name)).toEqual([])
+})

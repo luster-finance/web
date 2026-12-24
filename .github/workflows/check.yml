@@ -167,6 +167,7 @@ jobs:
             tests: bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
           - name: draw from another page
             server: draw-account
+            browsers: chromium webkit
             tests: bunx playwright test draw-account.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: external wallet reload
             server: wallet-reload

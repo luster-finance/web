@@ -3,7 +3,7 @@ import { Fragment } from "react"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 
-type PublicSiteLink = { label: string; href: string }
+type PublicSiteLink = { label: string; href: `https://${string}` }
 
 // Add a link here once its destination is published. Both surfaces use this list.
 export const publicSiteLinks: readonly PublicSiteLink[] = []

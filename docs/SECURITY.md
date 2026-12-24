@@ -45,7 +45,7 @@
 ### 3. ウォレットプロバイダー(Privy / Wallet Standard)
 
 - **セッション切替・ログアウト直後の誤署名**。`signTransaction`([src/privy.ts](../src/privy.ts))は要求アドレスが現在のセッションのウォレットと違えば署名を拒否する。`sign`([src/privy-provider.ts](../src/privy-provider.ts))はそのアドレスのウォレットが接続中でなければ拒否し、`solana:devnet`を指定して署名を求める。
-- **ウォレットによる取引改変と別ネットワーク接続**。`purchaseChain`([src/gacha/purchase-chain.ts](../src/gacha/purchase-chain.ts))は署名前に、使うRPCがDevnetであることを`getGenesisHash()`で確認し、署名後に返された取引の`serializeMessage()`一致と`verifySignatures()`を検証してから送信する。署名後にセッションが変わった場合(`!active()`)は送信しない。
+- **ウォレットによる取引改変と別ネットワーク接続**。`purchaseChain`([src/gacha/purchase-chain.ts](../src/gacha/purchase-chain.ts))は署名前に、使うRPCがDevnetであることを`getGenesisHash()`で確認し、署名後にウォレットから返された取引を検証してから送信する。署名後にセッションが変わった場合(`!active()`)は送信しない。
 - **意図しない外部ウォレット接続**。Privy設定で`shouldAutoConnect: false`を指定し、`linkedAccounts`に紐づくSolanaウォレットのみをセッション対象とする([src/privy-provider.ts](../src/privy-provider.ts))。
 
 ### 4. Solana RPC

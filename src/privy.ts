@@ -1,14 +1,22 @@
 import { emit, onceThisSession } from "./analytics/browser"
 import { showOperationFailure } from "./operation-notice"
+import {
+  connectedWallet,
+  noWallet,
+  walletAccess,
+  type ConnectedWallet,
+  type LinkedWallet,
+  type WalletAccess,
+  type WalletConnection,
+} from "./wallet-access"
 import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
-type SessionWallet = { address: string; label: string }
-export type Session = {
+type Identity = {
   ready: boolean
   authenticated: boolean
   user: { id: string | null; email: string | null; method: string | null } | null
-  wallet: SessionWallet | null
-  wallets: SessionWallet[]
 }
+export type Session = Identity & { wallet: WalletAccess }
+type ProviderSession = Identity & { wallets: ConnectedWallet[] }
 export const CHAIN = "solana:devnet"
 
 const listeners = new Set<(s: Session) => void>()
@@ -16,8 +24,7 @@ let state: Session = {
   ready: false,
   authenticated: false,
   user: null,
-  wallet: null,
-  wallets: [],
+  wallet: noWallet,
 }
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
@@ -61,7 +68,7 @@ function publish(next: Partial<Session>) {
   if (
     updated.authenticated !== state.authenticated ||
     updated.user?.id !== state.user?.id ||
-    updated.wallet?.address !== state.wallet?.address
+    updated.wallet.account?.address !== state.wallet.account?.address
   )
     authRevision++
   state = updated
@@ -70,18 +77,69 @@ function publish(next: Partial<Session>) {
 
 let logoutPending: Promise<void> | undefined
 let loggedOutUser: string | null | undefined
-let loginSnapshot: Session | undefined
-export function publishProviderSession(next: Session) {
+let loginSnapshot: { identity: ProviderSession; linked: LinkedWallet[] } | undefined
+let snapshot: typeof loginSnapshot
+let connecting: AbortController | undefined
+let selection: { user: string; address: string } | null = null
+const selectionKey = "luster-wallet-selection"
+
+function preferredWallet(user: string | null | undefined) {
+  if (!user) return null
+  if (selection?.user === user) return selection.address
+  try {
+    return localStorage.getItem(selectionKey + ":" + user)
+  } catch {
+    return null
+  }
+}
+
+export function rememberWallet(user: string, address: string) {
+  selection = { user, address }
+  try {
+    localStorage.setItem(selectionKey + ":" + user, address)
+  } catch {
+    // The current document can still use the selection.
+  }
+}
+
+function forgetWallet(user: string | null) {
+  selection = null
+  try {
+    if (user) localStorage.removeItem(selectionKey + ":" + user)
+  } catch {}
+}
+
+function publishWallet() {
+  if (!snapshot) return
+  const { identity, linked } = snapshot
+  const { wallets, ...session } = identity
+  publish({
+    ...session,
+    wallet: identity.authenticated
+      ? walletAccess(linked, wallets, preferredWallet(identity.user?.id), !!connecting)
+      : noWallet,
+  })
+}
+
+export function publishProviderSession(next: ProviderSession, linked: LinkedWallet[]) {
   if (next.authenticated && (next.user?.id ?? null) === loggedOutUser) {
-    if (next.ready && loginAttempt) loginSnapshot = next
+    if (next.ready && loginAttempt) loginSnapshot = { identity: next, linked }
     return
   }
   if (!next.ready) {
-    if (next.authenticated && next.user && next.user.id !== state.user?.id && state.ready)
-      publish({ ready: false, authenticated: false, user: null, wallet: null, wallets: [] })
+    if (next.authenticated && next.user && next.user.id !== state.user?.id && state.ready) {
+      connecting?.abort()
+      snapshot = undefined
+      publish({ ready: false, authenticated: false, user: null, wallet: noWallet })
+    }
     return
   }
-  publish(next)
+  if (next.user?.id !== state.user?.id) {
+    connecting?.abort()
+    if (!next.authenticated && state.user?.id) forgetWallet(state.user.id)
+  }
+  snapshot = { identity: next, linked }
+  publishWallet()
 }
 
 // ?signer=injected bypasses Privy and signs with the browser's Wallet Standard wallet. It exists for
@@ -91,11 +149,17 @@ const injected = new URLSearchParams(location.search).get("signer") === "injecte
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
 let loginPending: Promise<boolean> | undefined
 let loginAttempt: PromiseWithResolvers<LoginResult> | undefined
-export function finishLogin(result: LoginResult, userId?: string) {
+export function finishLogin(result: LoginResult, userId?: string, wallet?: string | null) {
+  if (userId && wallet !== undefined) {
+    if (wallet) rememberWallet(userId, wallet)
+    else forgetWallet(userId)
+  }
   if (userId && userId === loggedOutUser) {
     loggedOutUser = undefined
-    if (loginSnapshot?.user?.id === userId) publishProviderSession(loginSnapshot)
+    if (loginSnapshot?.identity.user?.id === userId)
+      publishProviderSession(loginSnapshot.identity, loginSnapshot.linked)
   }
+  if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
   loginAttempt?.resolve(result)
 }
@@ -153,24 +217,102 @@ export function isWalletCancellation(error: unknown) {
     )
   )
 }
+
+const SIGNER_READY_MS = 10_000
+
+function waitForSigner(address: string, signal: AbortSignal) {
+  return new Promise<boolean>((resolve) => {
+    if (signal.aborted) return resolve(false)
+    const signers = () => {
+      if (snapshot?.identity.wallets.some((wallet) => wallet.address === address)) finish(true)
+    }
+    const finish = (result: boolean) => {
+      clearTimeout(timer)
+      listeners.delete(signers)
+      signal.removeEventListener("abort", abort)
+      resolve(result)
+    }
+    const abort = () => finish(false)
+    const timer = setTimeout(abort, SIGNER_READY_MS)
+    listeners.add(signers)
+    signal.addEventListener("abort", abort, { once: true })
+    signers()
+  })
+}
+
+/** Called only in response to a buyer action. Accept the displayed account, or an explicit linked choice. */
+export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConnection> {
+  if (lifetime.aborted || logoutPending) return "cancelled"
+  const { user, wallet } = state
+  if (wallet.signer) return "connected"
+  if (!user?.id || !snapshot || connecting || wallet.kind === "creating") return "unavailable"
+  const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
+  if (account?.client === "privy") return "unavailable"
+  const attempt = (connecting = new AbortController())
+  const signal = AbortSignal.any([attempt.signal, lifetime])
+  const leaving = () => attempt.abort()
+  window.addEventListener("pagehide", leaving, { once: true })
+  publishWallet()
+  try {
+    const providerStore = await provider()
+    signal.throwIfAborted()
+    const address = await providerStore.connect(account, signal)
+    signal.throwIfAborted()
+    if (state.user?.id !== user.id || logoutPending) return "cancelled"
+    if (
+      !snapshot?.linked.some((linked) => linked.address === address) ||
+      (account && account.address !== address)
+    )
+      return "mismatch"
+    if (!(await waitForSigner(address, signal))) return signal.aborted ? "cancelled" : "unavailable"
+    signal.throwIfAborted()
+    if (state.user?.id !== user.id || logoutPending) return "cancelled"
+    if (
+      !snapshot?.linked.some((linked) => linked.address === address) ||
+      !providerStore.canSign(address)
+    )
+      return "unavailable"
+    if (!account) {
+      rememberWallet(user.id, address)
+      publishWallet()
+    }
+    return "connected"
+  } catch (error) {
+    return signal.aborted ||
+      logoutPending ||
+      state.user?.id !== user.id ||
+      isWalletCancellation(error)
+      ? "cancelled"
+      : "unavailable"
+  } finally {
+    window.removeEventListener("pagehide", leaving)
+    connecting = undefined
+    publishWallet()
+  }
+}
+
 export const signOut = async () => {
   if (!injected) {
     if (logoutPending) return logoutPending
     const revision = ++authRevision
+    connecting?.abort()
     logoutPending = provider()
       .then(async (sdk) => {
         if (revision !== authRevision) return
         loggedOutUser = state.user?.id ?? null
+        const user = loggedOutUser
         try {
           await sdk.logout()
-          if (loggedOutUser !== undefined && (state.user?.id ?? null) === loggedOutUser)
+          forgetWallet(user)
+          if (loggedOutUser !== undefined && (state.user?.id ?? null) === loggedOutUser) {
+            snapshot = undefined
             publish({
               ready: true,
               authenticated: false,
-              wallet: null,
-              wallets: [],
+              wallet: noWallet,
               user: null,
             })
+          }
         } catch (error) {
           loggedOutUser = undefined
           throw error
@@ -188,13 +330,13 @@ export const signOut = async () => {
     return logoutPending
   }
   direct = null // a draw still waiting to sign must not sign with the signed-out account
-  publish({ authenticated: false, wallet: null, wallets: [], user: null })
+  publish({ authenticated: false, wallet: noWallet, user: null })
 }
 
 // Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.
 // `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
 export async function signTransaction(bytes: Uint8Array, address: string) {
-  if (!state.authenticated || !state.wallet || (address && state.wallet.address !== address))
+  if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error(
       "You signed out or switched wallets. Sign in with the same wallet to continue this draw.",
     )
@@ -207,8 +349,19 @@ export async function signTransaction(bytes: Uint8Array, address: string) {
     })
     return out.signedTransaction
   }
-  return (await provider()).sign(bytes, address)
+  const sdk = await provider()
+  if (logoutPending || state.wallet.signer?.address !== address)
+    throw new Error("The signed-in wallet is no longer available.")
+  return sdk.sign(bytes, address)
 }
+
+export async function canSignTransaction(address: string) {
+  if (logoutPending || state.wallet.signer?.address !== address) return false
+  if (injected) return direct?.account.address === address
+  const sdk = await provider()
+  return !logoutPending && state.wallet.signer?.address === address && sdk.canSign(address)
+}
+
 let direct: { wallet: SigningWallet; account: WalletAccount } | null = null
 async function connectInjected() {
   const { getWallets } = await import("@wallet-standard/app")
@@ -220,12 +373,11 @@ async function connectInjected() {
   const account = accounts.find((a) => a.chains.includes(CHAIN))
   if (!account) throw new Error("No Devnet account was returned.")
   direct = { wallet, account }
-  const w = { address: account.address, label: wallet.name + " (direct, not Privy)" }
+  const signer = connectedWallet(account.address, wallet.name + " (direct, not Privy)")
   publish({
     ready: true,
     authenticated: true,
-    wallet: w,
-    wallets: [w],
+    wallet: { kind: "connected", account: signer, signer },
     user: { id: null, email: null, method: "injected" },
   })
 }

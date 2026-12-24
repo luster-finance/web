@@ -4,7 +4,14 @@ import type { PackExit, PackResult } from "../../src/edition/pack-reveal"
 import type { Sheet } from "../../src/edition/sheet"
 import type { BuyOutcome, PurchaseRead, PurchaseServices } from "../../src/gacha/purchase"
 import type { SavedPurchase } from "../../src/gacha/purchase-record"
-import type { Pool } from "../../src/gacha/purchase-view"
+import type { OwnPurchase, Pool } from "../../src/gacha/purchase-view"
+import type { Session } from "../../src/privy"
+import {
+  connectedWallet,
+  noWallet,
+  type WalletAccess,
+  type WalletConnection,
+} from "../../src/wallet-access"
 
 class Element extends EventTarget {
   readonly dataset: Record<string, string> = {}
@@ -69,7 +76,9 @@ let doc: Document
 let win: EventTarget
 let page: AbortController
 let location: URL
-const scope = { address: "buyer" }
+const scope = { address: "buyer", user: "user" }
+const signer = connectedWallet(scope.address, "Fixture wallet")
+const connected = { kind: "connected", account: signer, signer } as const
 const ticket = "ticket"
 const signature = "signature"
 const purchase: SavedPurchase = {
@@ -90,6 +99,7 @@ let read: () => PurchaseRead<SavedPurchase>
 let pool: Pool
 let poolAnswer: Promise<Exclude<Pool, "unreadable">> | undefined
 let sourceFailures: number
+let restoredPurchase: OwnPurchase | undefined
 let loads: number
 let reads: number
 let signatures: number
@@ -102,7 +112,10 @@ let balance: Promise<number> | undefined
 let sourceReady: Promise<void> | undefined
 let authenticated: boolean
 let signingIn: PromiseWithResolvers<void>
-let sessionListeners: Set<(state: { ready: boolean }) => void>
+let wallet: WalletAccess
+let reconnecting: PromiseWithResolvers<WalletConnection>
+let connections: number
+let sessionListeners: Set<(state: Session) => void>
 let mockOpening: ReturnType<typeof opening> | undefined
 let opens: number
 let resultSheet: Sheet | undefined
@@ -132,6 +145,15 @@ async function draw() {
   await settle()
 }
 const headlines = () => notices.map(({ title }) => title)
+const session = (): Session => ({
+  ready: true,
+  authenticated,
+  user: authenticated ? { id: scope.user, email: null, method: "wallet" } : null,
+  wallet: authenticated ? wallet : noWallet,
+})
+function publishSession() {
+  for (const listener of sessionListeners) listener(session())
+}
 const failed = "You weren’t charged for the draw"
 const unknown = "We can’t confirm the result yet"
 const returning = "Returning 0.00012 SOL"
@@ -179,21 +201,30 @@ function opening(
 
 await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
 await mock.module("../../src/privy", () => ({
-  session: () => ({ ready: true, authenticated }),
+  session,
   async signIn(afterLogin: () => void) {
     await signingIn.promise
     afterLogin()
     return true
   },
 
-  onSession(fn: (state: { ready: boolean }) => void) {
+  async reconnectWallet() {
+    connections++
+    wallet = { kind: "connecting", account: null, signer: null }
+    publishSession()
+    const result = await reconnecting.promise
+    wallet = result === "connected" ? connected : { ...noWallet, kind: "unselected" }
+    publishSession()
+    return result
+  },
+  onSession(fn: (state: Session) => void) {
     sessionListeners.add(fn)
-    fn({ ready: true })
+    fn(session())
     return () => sessionListeners.delete(fn)
   },
 }))
 await mock.module("../../src/wallet-scope", () => ({
-  walletScope: () => (authenticated ? scope : null),
+  walletScope: () => (session().wallet.account ? scope : null),
 }))
 await mock.module("../../src/edition/coin-grid", () => ({ bindCoinGrid: () => () => {} }))
 await mock.module("../../src/edition/coin-sheet", () => ({ openCoin() {} }))
@@ -266,7 +297,7 @@ await mock.module("../../src/toast", () => ({
   },
 }))
 await mock.module("../../src/edition/purchase-source", () => ({
-  async purchaseSource() {
+  async purchaseSource({ wallet }: { wallet: string | null }) {
     loads++
     if (sourceFailures-- > 0) throw new Error("Fixture source import failed")
     if (authenticated && sourceReady) await sourceReady
@@ -294,7 +325,12 @@ await mock.module("../../src/edition/purchase-source", () => ({
         return read()
       },
     } satisfies PurchaseServices<SavedPurchase>
-    return { start: {}, services, checkBlock: async () => null, indexDelivery: async () => {} }
+    return {
+      start: wallet && restoredPurchase ? { own: restoredPurchase } : {},
+      services,
+      checkBlock: async () => null,
+      indexDelivery: async () => {},
+    }
   },
 }))
 await mock.module("../../src/edition/pack-opening/opening", () => ({
@@ -342,6 +378,9 @@ beforeEach(() => {
   }
   sessionListeners = new Set()
   authenticated = true
+  wallet = connected
+  reconnecting = Promise.withResolvers()
+  connections = 0
   signingIn = Promise.withResolvers()
   balance = undefined
   sourceReady = undefined
@@ -352,6 +391,7 @@ beforeEach(() => {
   pool = "open"
   poolAnswer = undefined
   sourceFailures = loads = reads = signatures = seen = opens = 0
+  restoredPurchase = undefined
   accepted = Promise.withResolvers()
   sending = Promise.resolve("sent")
   unprepared = false
@@ -601,7 +641,7 @@ for (const origin of ["source retry", "sign-in", "linked draw"] as const) {
           const sourceRead = Promise.withResolvers<void>()
           sourceReady = sourceRead.promise
           authenticated = true
-          for (const listener of sessionListeners) listener({ ready: true })
+          publishSession()
           signingIn.resolve()
           await settle()
           sourceRead.resolve()
@@ -627,6 +667,40 @@ for (const origin of ["source retry", "sign-in", "linked draw"] as const) {
     })
   }
 }
+
+test("the unselected wallet keeps Draw now steady and continues one press after connecting", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  await boot()
+  await draw()
+  expect(connections).toBe(1)
+  expect(signatures).toBe(0)
+  expect(button().textContent).toBe("Draw now")
+  expect(button().attributes.has("aria-disabled")).toBe(false)
+  await draw()
+  await time(100_000)
+  expect(connections).toBe(1)
+  expect(signatures).toBe(0)
+  expect(headlines()).toEqual([])
+  reconnecting.resolve("connected")
+  await settle()
+  expect(signatures).toBe(1)
+  expect(button().textContent).toBe("Draw now")
+  await draw()
+  expect(signatures).toBe(1)
+})
+
+test("selecting a wallet with an unfinished draw resumes it without signing a new purchase", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  restoredPurchase = { stage: "sent", paid: 120_000, ticket, signature }
+  read = delivered
+  await boot()
+  await draw()
+  reconnecting.resolve("connected")
+  await settle()
+  expect(opens).toBe(1)
+  expect(seen).toBe(1)
+  expect(signatures).toBe(0)
+})
 
 test("repeated purchase source failures answer each press without signing", async () => {
   sourceFailures = 3

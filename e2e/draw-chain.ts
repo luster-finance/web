@@ -13,7 +13,7 @@ export const price = drawPrice()!
 export const RENT_PER_BYTE = 2_575
 
 /** Serves the chain as JSON-RPC, the draw API, and a wallet the page can connect with `?signer=injected`. */
-export async function serve(page: Page, chain = testChain()) {
+export async function serve(page: Page, chain = testChain(), { injectSigner = true } = {}) {
   await chain.ready()
   const signed: Uint8Array[] = []
   const control = {
@@ -32,16 +32,17 @@ export async function serve(page: Page, chain = testChain()) {
     quoted: [] as bigint[],
   }
   const count = (name: string) => (control.asked[name] = (control.asked[name] ?? 0) + 1)
-  await injectWallet(page, chain.wallet, {
-    async beforeSign(bytes) {
-      if (control.decline) {
-        control.declined++
-        throw new Error("User rejected the request.")
-      }
-      signed.push(bytes)
-      await control.waitForSignature
-    },
-  })
+  if (injectSigner)
+    await injectWallet(page, chain.wallet, {
+      async beforeSign(bytes) {
+        if (control.decline) {
+          control.declined++
+          throw new Error("User rejected the request.")
+        }
+        signed.push(bytes)
+        await control.waitForSignature
+      },
+    })
   const { rpc } = chain
   const account = (value: Awaited<ReturnType<typeof rpc.getAccountInfo>>) =>
     value && {
@@ -96,7 +97,10 @@ export async function serve(page: Page, chain = testChain()) {
         blockTime: 1,
       })),
     getTransaction: ([signature]) => chain.transaction(signature),
-    sendTransaction: ([raw]) => rpc.sendRawTransaction(Buffer.from(raw, "base64")),
+    sendTransaction: ([raw]) => {
+      if (!injectSigner) throw new Error("This fixture stops at the signature request.")
+      return rpc.sendRawTransaction(Buffer.from(raw, "base64"))
+    },
   }
   await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
@@ -127,6 +131,7 @@ export async function serve(page: Page, chain = testChain()) {
     })
   })
   await page.route("**/api/gacha/quote", async (route) => {
+    count("quote")
     if (control.intake !== "open")
       return route.fulfill({ status: 503, json: { state: control.intake } })
     const { requestId } = route.request().postDataJSON()

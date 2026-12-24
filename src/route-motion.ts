@@ -96,18 +96,16 @@ function installDocumentMotion(skip: typeof skipIfIneligible) {
 export const documentMotionScript = `(${installDocumentMotion.toString()})(${skipIfIneligible.toString()});`
 
 /** How a page arrives inside the document. Only the new body moves; the old one leaves at once. */
-export type RouteMotion = "none" | "fade" | "coin-fade" | "menu-fade" | "open" | "back"
-export type Travel =
-  | { kind: "push" | "menu" }
-  | { kind: "traverse"; back: boolean | null; native: boolean }
+export type RouteMotion = "none" | "fade" | "coin-fade" | "menu-fade"
+export type Travel = { kind: "push" | "menu" } | { kind: "traverse"; native: boolean }
 export type Screen = { narrow: boolean; reduced: boolean; viewTransitions: boolean }
 
 const isCoin = (url: URL) => url.pathname.startsWith("/coins/")
 const isList = (url: URL) => url.pathname === "/" || url.pathname === "/market"
 
 // A coin's return to Market, by history or its body link, shows the list at once. A new Market coin stays interactive
-// during its live fade. On phones Gacha opens and the other list/coin history slide in the direction of travel. Menu
-// and desktop soft navigations keep their own fades.
+// during its live fade. On phones a coin opened from Gacha and the other list/coin history show at once. Menu and
+// desktop soft navigations keep their own fades.
 export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Screen): RouteMotion {
   if (screen.reduced || !screen.viewTransitions || skipIfIneligible(from, to)) return "none"
   // iOS already animated its swipe back.
@@ -117,12 +115,9 @@ export function chooseRouteMotion(from: URL, to: URL, travel: Travel, screen: Sc
   const detail = isCoin(from) !== isCoin(to) && (isList(from) || isList(to))
   if (!detail || !screen.narrow) return "fade"
   if (travel.kind === "push" && from.pathname === "/market" && isCoin(to)) return "coin-fade"
-  const opens = travel.kind === "traverse" && travel.back !== null ? !travel.back : isCoin(to)
-  return opens ? "open" : "back"
+  return "none"
 }
 
-let active: ViewTransition | undefined
-let latest = 0
 let planned: { path: string; motion: RouteMotion } | null = null
 
 export const currentScreen = (): Screen => ({
@@ -194,11 +189,10 @@ export function stopRouteMotion() {
       .find((item) => (item as CSSAnimation).animationName === fading)
     if (typeof animation?.currentTime === "number") cutsFade = animation.currentTime < 120
   }
-  interrupted = !!active || cutsFade || now - stillAt < 200
+  interrupted = cutsFade || now - stillAt < 200
   if (interrupted) stillAt = now
   if (fading || nativeCoin) content?.removeAttribute("data-route-enter")
   fading = null
-  active?.skipTransition()
 }
 
 /** Whether the latest action cut a motion short. It holds until the next action, however often the router plans
@@ -215,37 +209,5 @@ export function routeArrived(path: string | null, content: HTMLElement | null) {
   const plan = planned
   planned = null
   if (plan?.path !== path) return
-  if (
-    content &&
-    (plan.motion === "fade" || plan.motion === "coin-fade" || plan.motion === "menu-fade")
-  )
-    fade(content, plan.motion)
-}
-
-// Call after the router has resolved data. The callback commits DOM, focus and scroll together.
-export async function runRouteTransition(
-  motion: "open" | "back",
-  commit: () => void | Promise<void>,
-): Promise<void> {
-  const attempt = ++latest
-  if (active || !document.startViewTransition) {
-    // A move during a slide shows its page at once.
-    active?.skipTransition()
-    await commit()
-    return
-  }
-  const root = document.documentElement
-  root.dataset.routeMotion = motion
-  const transition = document.startViewTransition(async () => {
-    if (attempt === latest) await commit()
-  })
-  active = transition
-  void transition.ready.catch(() => {})
-  const settle = () => {
-    if (active !== transition) return
-    active = undefined
-    delete root.dataset.routeMotion
-  }
-  void transition.finished.then(settle, settle)
-  await transition.updateCallbackDone
+  if (content && plan.motion !== "none") fade(content, plan.motion)
 }

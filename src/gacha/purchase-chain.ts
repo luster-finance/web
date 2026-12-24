@@ -35,7 +35,7 @@ import {
 } from "../contracts/idl/sdk/payments.mts"
 import { savedBlockValue } from "./block-value"
 import { within } from "./deadline"
-import { MAX_PRIORITY_FEE_LAMPORTS } from "./network-cost"
+import { DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS } from "./network-cost"
 import type { PurchaseRead, PurchaseServices } from "./purchase"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
 
@@ -49,16 +49,12 @@ export const PREPARE_MS = 15_000
 /** The longest wait for the answer to one sending. Later, only the chain says whether it arrived. */
 export const SEND_MS = 10_000
 const lighthouseProgram = new PublicKey("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95")
-const MAX_COMPUTE_UNITS = 1_400_000
-const MAX_DEFAULT_UNITS_PER_INSTRUCTION = 200_000
-const MICRO_LAMPORTS_PER_LAMPORT = 1_000_000n
 
 function readWalletTransaction(bytes: Uint8Array) {
   if (bytes.length > PACKET_DATA_SIZE) return null
   try {
     const approved = VersionedTransaction.deserialize(bytes)
     const { message, signatures } = approved
-    if (message.version !== "legacy") return null
     if (!Buffer.from(approved.serialize()).equals(Buffer.from(bytes))) return null
     return { message, signatures }
   } catch {
@@ -70,6 +66,7 @@ function validateWalletPurchase(original: Message, bytes: Uint8Array): Uint8Arra
   const signed = readWalletTransaction(bytes)
   if (!signed) return "wallet_malformed"
   const { message, signatures } = signed
+  if (message.version !== "legacy") return "wallet_version"
   const { accountKeys, header, instructions } = message
   if (!accountKeys[0]?.equals(original.accountKeys[0]!)) return "wallet_fee_payer"
   if (message.recentBlockhash !== original.recentBlockhash) return "wallet_blockhash"
@@ -88,7 +85,7 @@ function validateWalletPurchase(original: Message, bytes: Uint8Array): Uint8Arra
 
   const used = new Set([0])
   const originalPrograms = original.programIds()
-  const budget = new Map<number, Buffer>()
+  const budget = new Set<number>()
   let preserved = 0
   for (const [index, ix] of instructions.entries()) {
     const program = accountKeys[ix.programIdIndex]
@@ -105,8 +102,9 @@ function validateWalletPurchase(original: Message, bytes: Uint8Array): Uint8Arra
         !validBudgetInstruction(tag, data)
       )
         return "wallet_compute_budget"
-      budget.set(tag, data)
-      continue
+      budget.add(tag)
+      if (tag !== 3) continue
+      if (ix.data !== original.instructions[0]?.data) return "wallet_priority_fee"
     }
     if (program.equals(lighthouseProgram)) {
       if (!isLighthouseAssertion(bs58.decode(ix.data), ix.accounts.length))
@@ -146,14 +144,6 @@ function validateWalletPurchase(original: Message, bytes: Uint8Array): Uint8Arra
     })
   )
     return "wallet_account_role"
-
-  const limit = Math.min(
-    MAX_COMPUTE_UNITS,
-    budget.get(2)?.readUInt32LE(1) ?? MAX_DEFAULT_UNITS_PER_INSTRUCTION * instructions.length,
-  )
-  const price = budget.get(3)?.readBigUInt64LE(1) ?? 0n
-  if (BigInt(limit) * price > BigInt(MAX_PRIORITY_FEE_LAMPORTS) * MICRO_LAMPORTS_PER_LAMPORT)
-    return "wallet_priority_fee"
 
   const messageBytes = message.serialize()
   if (
@@ -299,6 +289,9 @@ export function purchaseChain({
       paid,
     )
     const transaction = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
+      ComputeBudgetProgram.setComputeUnitPrice({
+        microLamports: DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS,
+      }),
       ...instructions,
     )
     return { requestId: hex, ticket: ticket.toBase58(), transaction, lastValidBlockHeight }

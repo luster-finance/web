@@ -50,7 +50,7 @@ test("send only whitelisted exception fields, local frames and the last thirty o
 })
 test("reports only a known wallet refusal reason to the Worker log", async () => {
   const logs: unknown[] = []
-  for (const value of ["wallet_signature", "wallet_signature " + secret]) {
+  for (const value of ["wallet_version", "wallet_version " + secret]) {
     const raw = { ...event, exception: { values: [{ type: "Error", value }] } }
     const payload = safeEvent(raw, origin)
     const response = await ingest(post(envelope(payload)), { get: async () => null }, (entry) =>
@@ -58,7 +58,7 @@ test("reports only a known wallet refusal reason to the Worker log", async () =>
     )
     expect(response.status).toBe(204)
   }
-  expect(logs[0]).toMatchObject({ reason: "wallet_signature" })
+  expect(logs[0]).toMatchObject({ reason: "wallet_version" })
   expect(logs[1]).not.toHaveProperty("reason")
   expect(JSON.stringify(logs)).not.toContain(secret)
 })

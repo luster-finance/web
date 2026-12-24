@@ -3,13 +3,18 @@ import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
 import {
+  ComputeBudgetInstruction,
   ComputeBudgetProgram,
+  Ed25519Program,
   Connection,
   Keypair,
+  PACKET_DATA_SIZE,
   SendTransactionError,
   SystemProgram,
   Transaction,
   TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
@@ -156,8 +161,11 @@ describe("one purchase", () => {
       return tab.chain.sign(bytes)
     }
     await tab.press()
-    expect(signed!.instructions).toHaveLength(2)
-    expect(signed!.instructions[1]!.data.subarray(-168).readBigUInt64LE(104)).toBe(BigInt(PRICE))
+    const [priority, verifier, purchase] = signed!.instructions
+    expect(signed!.instructions).toHaveLength(3)
+    expect(ComputeBudgetInstruction.decodeSetComputeUnitPrice(priority!).microLamports).toBe(1n)
+    expect(verifier!.programId.equals(Ed25519Program.programId)).toBe(true)
+    expect(purchase!.data.subarray(-168).readBigUInt64LE(104)).toBe(BigInt(PRICE))
     await tab.tick()
     expect(tab.view().step).toBe("drawing")
     const { position, signature } = await tab.chain.settle()
@@ -209,10 +217,7 @@ describe("one purchase", () => {
 })
 
 describe("a wallet returns its own purchase instructions", () => {
-  const budget = () => [
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
-    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 }),
-  ]
+  const budget = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 })
 
   for (const extra of ["budget", "assertions", "both"] as const)
     test(`accepts ${extra}, saves the actual signature and resumes to the result`, async () => {
@@ -221,13 +226,14 @@ describe("a wallet returns its own purchase instructions", () => {
       let approved: Uint8Array
       first.wallet.answer = async (bytes) => {
         const tx = Transaction.from(bytes)
-        if (extra !== "assertions") tx.instructions.unshift(...budget())
+        if (extra !== "assertions") tx.instructions.splice(1, 0, budget())
         if (extra !== "budget") {
-          tx.instructions.unshift(assertWalletLamports(chain.buyer))
-          tx.add(assertWalletLamports(chain.buyer))
+          tx.instructions.splice(1, 0, assertWalletLamports(Keypair.generate().publicKey))
+          tx.add(assertWalletLamports(Keypair.generate().publicKey))
         }
         tx.sign(chain.wallet)
         approved = tx.serialize()
+        expect(approved.length).toBeLessThanOrEqual(PACKET_DATA_SIZE)
         return approved
       }
       const send = chain.rpc.sendRawTransaction
@@ -268,7 +274,7 @@ describe("a wallet returns its own purchase instructions", () => {
       "changed amount",
       "wallet_instructions",
       (tx) => {
-        const data = tx.instructions[1]!.data
+        const data = tx.instructions.at(-1)!.data
         data.writeBigUInt64LE(BigInt(PRICE + 1), data.length - 168 + 104)
       },
     ],
@@ -276,14 +282,14 @@ describe("a wallet returns its own purchase instructions", () => {
       "changed account",
       "wallet_instructions",
       (tx) => {
-        tx.instructions[1]!.keys[1]!.pubkey = other.publicKey
+        tx.instructions.at(-1)!.keys[1]!.pubkey = other.publicKey
       },
     ],
     [
       "changed role",
       "wallet_account_role",
       (tx) => {
-        tx.instructions[1]!.keys[1]!.isWritable = false
+        tx.instructions.at(-1)!.keys[1]!.isWritable = false
       },
     ],
     [
@@ -317,24 +323,32 @@ describe("a wallet returns its own purchase instructions", () => {
       },
     ],
     [
-      "duplicated instruction",
+      "duplicate purchase that exceeds the packet size",
+      "wallet_malformed",
+      (tx) => {
+        tx.add(tx.instructions.at(-1)!)
+      },
+    ],
+    [
+      "duplicate verifier in place of the purchase",
       "wallet_instructions",
       (tx) => {
-        tx.add(tx.instructions[1]!)
+        tx.instructions[2] = tx.instructions[1]!
       },
     ],
     [
       "reordered instructions",
       "wallet_instructions",
       (tx) => {
-        tx.instructions.reverse()
+        const [verifier, purchase] = tx.instructions.splice(-2)
+        tx.add(purchase!, verifier!)
       },
     ],
     [
       "broken quote adjacency",
       "wallet_quote_order",
       (tx) => {
-        tx.instructions.splice(1, 0, budget()[0]!)
+        tx.instructions.splice(-1, 0, budget())
       },
     ],
     [
@@ -380,7 +394,7 @@ describe("a wallet returns its own purchase instructions", () => {
       "duplicate budget price",
       "wallet_compute_budget",
       (tx) => {
-        tx.add(budget()[1]!, budget()[1]!)
+        tx.add(tx.instructions[0]!)
       },
     ],
     [
@@ -393,20 +407,24 @@ describe("a wallet returns its own purchase instructions", () => {
       },
     ],
     [
-      "fee above the cap",
-      "wallet_priority_fee",
+      "a second price above the fee cap",
+      "wallet_compute_budget",
       (tx) => {
-        tx.add(
-          ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
-          ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }),
-        )
+        tx.add(budget(), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }))
       },
     ],
     [
-      "fee above the cap without an explicit limit",
+      "a wallet replacing the price",
       "wallet_priority_fee",
       (tx) => {
-        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }))
+        tx.instructions[0] = ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 2 })
+      },
+    ],
+    [
+      "removed price",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.shift()
       },
     ],
   ]
@@ -420,8 +438,9 @@ describe("a wallet returns its own purchase instructions", () => {
         const needsOther = message.accountKeys
           .slice(0, message.header.numRequiredSignatures)
           .some((key) => key.equals(other.publicKey))
-        tx.sign(tab.chain.wallet, ...(needsOther ? [other] : []))
-        return tx.serialize()
+        const signed = new VersionedTransaction(message)
+        signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
+        return signed.serialize()
       }
       await tab.press()
       expect(tab.chain.calls.sent).toBe(0)
@@ -430,6 +449,25 @@ describe("a wallet returns its own purchase instructions", () => {
       expect(reported).toHaveBeenCalledTimes(1)
       expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
     })
+
+  test("refuses a wallet returning a valid v0 transaction with a version reason", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) => {
+      const { feePayer, recentBlockhash, instructions } = Transaction.from(bytes)
+      const message = new TransactionMessage({
+        payerKey: feePayer!,
+        recentBlockhash: recentBlockhash!,
+        instructions,
+      }).compileToV0Message()
+      const signed = new VersionedTransaction(message)
+      signed.sign([tab.chain.wallet])
+      return signed.serialize()
+    }
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_version" })
+  })
 
   test("refuses an invalid signature on otherwise valid instructions", async () => {
     const tab = await visit()
@@ -1027,7 +1065,7 @@ describe("the network cost", () => {
     expect(purchaseAccounts).toEqual({ ticket: sizeOf("ticket"), record: sizeOf("ecvrfRecord") })
   })
 
-  test("is the rent of both accounts and two signatures, and nothing when the rent is unknown", async () => {
+  test("includes rent, signature fees and the bounded priority fee, and stops if rent is unknown", async () => {
     const perByte = 2_575
     const rent = (size: number) => (size + 128) * perByte
     const fetching = spyOn(globalThis, "fetch").mockImplementation((async (
@@ -1036,7 +1074,7 @@ describe("the network cost", () => {
     ) => Response.json({ result: rent(JSON.parse(init.body).params[0]) })) as never)
     const { ticket, record } = purchaseAccounts
     expect(await readNetworkCost("https://rpc.test")).toEqual({
-      cost: rent(ticket) + rent(record) + 10_000,
+      cost: rent(ticket) + rent(record) + 10_002,
       reserve: rent(0),
     })
     for (const reply of [{ error: { code: 429 } }, { result: 0 }, { result: "1" }]) {
@@ -1048,9 +1086,9 @@ describe("the network cost", () => {
 })
 
 describe("the balance one draw needs", () => {
-  const costs = { cost: 2_950_650, reserve: 329_600 }
+  const costs = { cost: 2_950_652, reserve: 329_600 }
   test("covers the price, the cost and what the wallet must keep, rounded up to two digits", () => {
-    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_250)
+    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_252)
     expect(balanceForDraw(PRICE, costs)).toBe(3_500_000)
     for (const cost of [1, 990_000, 1_000_000, 9_990_001, 12_345_678]) {
       const needed = balanceForDraw(PRICE, { ...costs, cost })
@@ -1066,8 +1104,8 @@ describe("the balance one draw needs", () => {
     )
   })
 
-  test("covers a wallet's priority fee even when the base amount is already round", () => {
-    expect(balanceForDraw(PRICE, { cost: 3_050_400, reserve: 329_600 })).toBe(3_600_000)
+  test("rounds up when the fee takes a draw over an exact amount", () => {
+    expect(balanceForDraw(PRICE, { cost: 3_050_402, reserve: 329_600 })).toBe(3_600_000)
   })
 })
 

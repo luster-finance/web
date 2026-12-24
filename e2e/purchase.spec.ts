@@ -111,10 +111,7 @@ for (const failure of [
 test("one wallet approval with added instructions sends a purchase", async ({ page }) => {
   const { chain, signed, control } = await serve(page, undefined, {
     augment(tx) {
-      tx.instructions.unshift(
-        ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
-        ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 }),
-      )
+      tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }))
       tx.add(assertWalletLamports(tx.feePayer!))
     },
   })
@@ -131,7 +128,7 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await connect(page)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await expect(action(page).locator(".network-cost dd")).toHaveText(
-    aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000),
+    aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002),
   )
   await button(page).click()
   await expect(button(page)).toHaveText("Drawing your coin…")
@@ -433,7 +430,7 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
 
 test("one lamport decides between buying and adding SOL", async ({ page }) => {
   const { signed, control } = await serve(page)
-  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000
+  const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002
   const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
   control.balance = needed - 1
   await connect(page)

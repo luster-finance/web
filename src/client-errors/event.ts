@@ -89,6 +89,7 @@ const types = new Set([
 ])
 const walletRefusals = [
   "wallet_malformed",
+  "wallet_version",
   "wallet_fee_payer",
   "wallet_blockhash",
   "wallet_signers",

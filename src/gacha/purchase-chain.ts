@@ -279,7 +279,7 @@ export function purchaseChain({
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
 
-  function prepare(deadline: number) {
+  function prepare(deadline: number, canStart: () => boolean) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
     return beforeSigning(
       ms,
@@ -298,6 +298,8 @@ export function purchaseChain({
         check()
         if (!(await canSign()) || !active()) return null
         check()
+        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+        if (!canStart()) return null
         const paid = await quote({ buyer: address, requestId: hex, price, signal })
         check()
         checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
@@ -330,7 +332,12 @@ export function purchaseChain({
     )
   }
 
-  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ deadline, walletOpens, signed }) => {
+  const buy: PurchaseServices<SavedPurchase>["buy"] = async ({
+    deadline,
+    walletOpens,
+    signed,
+    canStart,
+  }) => {
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open
       if (saved) {
@@ -341,14 +348,15 @@ export function purchaseChain({
       }
       let prepared: Awaited<ReturnType<typeof prepare>>
       try {
-        prepared = await prepare(deadline)
+        prepared = await prepare(deadline, canStart)
       } catch (error) {
         if (error instanceof RpcRateLimit) return "limited"
         if (signal.aborted) return "unprepared"
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
-      if (!prepared) return "walletUnavailable"
+      if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
+      if (!canStart()) return "abandoned"
       if (!active()) return "unprepared"
       const { transaction, check, ...purchase } = prepared
       let bytes: Uint8Array

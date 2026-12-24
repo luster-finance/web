@@ -15,11 +15,13 @@ import {
   TransactionInstruction,
   TransactionMessage,
   VersionedTransaction,
+  type Message,
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
 import {
+  ecvrfConfigAddress,
   gachaProgram,
   machineTicket,
   poolAddress,
@@ -269,7 +271,8 @@ describe("a wallet returns its own purchase instructions", () => {
     })
 
   const other = Keypair.generate()
-  const cases: [string, string, (tx: Transaction) => void][] = [
+  type RefusalCase = [string, string, (tx: Transaction) => Message | void]
+  const cases: RefusalCase[] = [
     [
       "changed amount",
       "wallet_instructions",
@@ -292,6 +295,24 @@ describe("a wallet returns its own purchase instructions", () => {
         tx.instructions.at(-1)!.keys[1]!.isWritable = false
       },
     ],
+    [
+      "a role changed only in the message header",
+      "wallet_account_role",
+      (tx) => {
+        const message = tx.compileMessage()
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    ...[other.publicKey, ecvrfConfigAddress(poolAddress)].map((account, index): RefusalCase => [
+      index === 0 ? "a new writable key" : "a previously read-only key made writable",
+      "wallet_account_role",
+      (tx) => {
+        const assertion = assertWalletLamports(account)
+        assertion.keys[0]!.isWritable = true
+        tx.add(assertion)
+      },
+    ]),
     [
       "changed blockhash",
       "wallet_blockhash",
@@ -352,6 +373,13 @@ describe("a wallet returns its own purchase instructions", () => {
       },
     ],
     [
+      "an assertion between the quote check and the purchase",
+      "wallet_quote_order",
+      (tx) => {
+        tx.instructions.splice(-1, 0, assertWalletLamports(tx.feePayer!))
+      },
+    ],
+    [
       "added transfer",
       "wallet_program",
       (tx) => {
@@ -362,6 +390,42 @@ describe("a wallet returns its own purchase instructions", () => {
             lamports: 1,
           }),
         )
+      },
+    ],
+    [
+      "a short extra purchase instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: gachaProgram,
+            keys: [{ pubkey: tx.feePayer!, isSigner: false, isWritable: false }],
+            data: Buffer.from([1, 2, 3]),
+          }),
+        )
+      },
+    ],
+    [
+      "an unused key",
+      "wallet_malformed",
+      (tx) => {
+        const message = tx.compileMessage()
+        message.accountKeys.push(other.publicKey)
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    [
+      "a duplicate key used by an assertion",
+      "wallet_malformed",
+      (tx) => {
+        const config = ecvrfConfigAddress(poolAddress)
+        tx.add(assertWalletLamports(config))
+        const message = tx.compileMessage()
+        message.instructions.at(-1)!.accounts[0] = message.accountKeys.length
+        message.accountKeys.push(config)
+        message.header.numReadonlyUnsignedAccounts++
+        return message
       },
     ],
     [
@@ -391,6 +455,38 @@ describe("a wallet returns its own purchase instructions", () => {
       },
     ],
     [
+      "a deprecated budget instruction carrying an extra fee",
+      "wallet_compute_budget",
+      (tx) => {
+        const data = Buffer.alloc(9)
+        data.writeUInt32LE(300_000, 1)
+        data.writeUInt32LE(1, 5)
+        tx.add(
+          new TransactionInstruction({
+            programId: ComputeBudgetProgram.programId,
+            keys: [],
+            data,
+          }),
+        )
+      },
+    ],
+    [
+      "a zero compute unit limit",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 0 }))
+      },
+    ],
+    [
+      "an account on a budget instruction",
+      "wallet_compute_budget",
+      (tx) => {
+        const instruction = budget()
+        instruction.keys.push({ pubkey: tx.feePayer!, isSigner: false, isWritable: false })
+        tx.add(instruction)
+      },
+    ],
+    [
       "duplicate budget price",
       "wallet_compute_budget",
       (tx) => {
@@ -404,6 +500,29 @@ describe("a wallet returns its own purchase instructions", () => {
         const instruction = assertWalletLamports(tx.feePayer!)
         instruction.data[0] = 0
         tx.add(instruction)
+      },
+    ],
+    ...(
+      [
+        ["Lighthouse memory close", 1],
+        ["an unknown Lighthouse instruction", 18],
+      ] as const
+    ).map(([name, tag]): RefusalCase => [
+      name,
+      "wallet_lighthouse",
+      (tx) => {
+        const instruction = assertWalletLamports(tx.feePayer!)
+        instruction.data = Buffer.from([tag, 0, 0])
+        tx.add(instruction)
+      },
+    ]),
+    [
+      "a Lighthouse assertion with an extra account",
+      "wallet_lighthouse",
+      (tx) => {
+        const assertion = assertWalletLamports(tx.feePayer!)
+        assertion.keys.push({ pubkey: other.publicKey, isSigner: false, isWritable: false })
+        tx.add(assertion)
       },
     ],
     [
@@ -433,8 +552,7 @@ describe("a wallet returns its own purchase instructions", () => {
       const tab = await visit()
       tab.wallet.answer = async (bytes) => {
         const tx = Transaction.from(bytes)
-        change(tx)
-        const message = tx.compileMessage()
+        const message = change(tx) ?? tx.compileMessage()
         const needsOther = message.accountKeys
           .slice(0, message.header.numRequiredSignatures)
           .some((key) => key.equals(other.publicKey))
@@ -480,6 +598,16 @@ describe("a wallet returns its own purchase instructions", () => {
     expect(tab.chain.calls.sent).toBe(0)
     expect(tab.record.read().open).toBeUndefined()
     expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_signature" })
+  })
+
+  test("refuses a signature count that differs from the message header", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) =>
+      Buffer.concat([Buffer.of(0), Transaction.from(bytes).serializeMessage()])
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_malformed" })
   })
 
   test("checks the actual wallet bytes before sending", async () => {

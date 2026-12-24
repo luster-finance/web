@@ -69,6 +69,8 @@ const canDraw = ({ pool, intake, cost }: Conditions) =>
 const POOL_MS = 5_000
 const PURCHASE_MS = 2_500
 const SLOWEST_MS = 60_000
+const BALANCE_RETRY_MS = 700
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 /** The longest wait for one read before the wallet opens. Then it counts as failed. */
 export const READ_MS = 8_000
 /**
@@ -96,7 +98,7 @@ export function purchaseFlow<Result>({
   onConnectionFailure,
   signal,
   hidden = () => false,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep = wait,
 }: {
   services: PurchaseServices<Result>
   price: number
@@ -168,7 +170,11 @@ export function purchaseFlow<Result>({
     try {
       return await within(
         READ_MS,
-        read().then((funded) => funded ?? (finished || signal.aborted ? null : read())),
+        read().then(async (funded) => {
+          if (funded !== null || finished || signal.aborted) return funded
+          await wait(BALANCE_RETRY_MS)
+          return finished || signal.aborted ? null : read()
+        }),
       )
     } catch {
       return null
@@ -248,8 +254,9 @@ export function purchaseFlow<Result>({
     }
     turn++
     set({ checking: true })
+    const kind = state.after?.kind
     const after =
-      state.after?.kind === "cancelled" || state.after?.kind === "walletCancelled"
+      kind === "cancelled" || kind === "walletCancelled" || kind === "unprepared"
         ? null
         : state.after
     answer(await readConditions(), { after })

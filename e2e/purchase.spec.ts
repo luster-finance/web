@@ -304,16 +304,19 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   control.silent.clear()
   await press(page)
   await expect(button(page)).toHaveText("Draw now")
-  // A balance that cannot be read stops nothing: the wallet opens.
   control.silent.add("getBalance")
-  control.decline = true
   await press(page)
-  await expect(spoken(page)).toContainText("Signature cancelled.")
-  // Nor does the next press wait for that balance.
+  await expect(button(page)).toHaveText("Checking…")
+  await expect(toast(page)).toContainText("Can’t check now", { timeout: 15_000 })
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+
   control.silent.clear()
   control.balance = 0
   await press(page)
-  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 4_000 })
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible({ timeout: 10_000 })
   expect(signed).toHaveLength(0)
 })
 

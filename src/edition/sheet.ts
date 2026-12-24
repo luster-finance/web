@@ -47,7 +47,7 @@ function pressEnd({ pointerId, pointerType }: PointerEvent) {
         setTimeout(resolve)
         return
       }
-      // A finger's click comes in a later task, or never, as after a long press. Then this wait ends by itself.
+      // A touch click can arrive in a later task. Wait up to 300 ms for it after release.
       const limit = setTimeout(resolve, 300)
       const clicked = () => {
         clearTimeout(limit)
@@ -83,8 +83,8 @@ export function waitForSheetExit(
   }
   let canceled = false
   void (async () => {
-    // A kept backdrop (open() below) that was still fading in reaches full strength before the next sheet's replaces it.
-    // The next sheet may open during a press too, so each wait for one is followed by another look.
+    // The next sheet may open during a press and fade the leaving sheet's backdrop back in.
+    // Check the transitions again after the press so the next backdrop takes over at full opacity.
     for (let motions = transitions; motions.length; motions = running()) {
       await Promise.allSettled(motions.map((motion) => motion.finished))
       for (let press = pressed?.(); press; press = pressed?.()) await press

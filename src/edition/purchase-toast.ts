@@ -7,6 +7,7 @@ import { walletScope } from "../wallet-scope"
 
 type Told = {
   notice: PurchaseNotice
+  after: PurchaseState["after"]
   closed: boolean
   remove: () => void
   updateDetail?: (detail: string) => void
@@ -55,17 +56,20 @@ export function tellPurchase(state: PurchaseState, notice: PurchaseNotice | null
     if (told && !isEnding(told.notice)) clearPurchaseToast()
     return
   }
-  if (told && notice.about === told.notice.about) return setDetail(told, notice.detail)
+  // An unreadable balance and an expired press read the same, but each answers a press of its own.
+  const answersPress = notice.about === "unreadable" && !!state.after && state.after !== told?.after
+  if (told && notice.about === told.notice.about && !answersPress)
+    return setDetail(told, notice.detail)
   // Nobody asked: the button already offers to check again.
   if (notice.about === "unreadable" && !asked) return
   clearPurchaseToast()
-  show(notice)
+  show(notice, state.after)
 }
 
-function show(notice: PurchaseNotice) {
+function show(notice: PurchaseNotice, after: PurchaseState["after"]) {
   const { kind, title, detail, stays, signature } = notice
   const scope = walletScope()
-  const next: Told = { notice, closed: false, remove: () => {} }
+  const next: Told = { notice, after, closed: false, remove: () => {} }
   const close = showToast({
     kind,
     title,

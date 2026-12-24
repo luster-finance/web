@@ -153,7 +153,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .operation-toast[data-kind=success] svg { stroke: var(--positive) }
 .operation-toast[data-kind=info] svg { stroke: var(--tertiary) }
 .toast-content { flex: 1; min-width: 0 }
-.toast-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+.toast-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600 }
 .toast-detail { display: block; overflow-wrap: anywhere; font-size: 12px; color: var(--secondary) }
 .toast-content .ext { display: flex; align-items: center; width: max-content; min-height: 32px; font-size: 12px; color: var(--on-surface) }
 .toast-card button { flex: none; min-width: 32px; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
@@ -682,9 +682,10 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine h1 {font:var(--headline-sm);text-align:center}
 .machine .stage {--pack-width:clamp(170px, min(19vw, 29svh), 280px);position:relative;height:calc(var(--pack-width) * 1.61 + 8px);background:var(--neutral)}
 .stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
-.stage > img {width:calc(var(--pack-width) / .545);transform:translate(-50%,-49.3%)}
-.stage > video {width:calc(var(--pack-width) / .447);transform:translate(-50%,-50.4%)}
+.stage > img {width:calc(var(--pack-width) / .545);translate:-50% -49.3%}
+.stage > video {width:calc(var(--pack-width) / .447);translate:-50% -50.4%}
 @media(prefers-reduced-motion:no-preference) {
+  #m-stage {overflow:visible;clip-path:inset(-12px 0 0 round var(--r-md))}
   #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
   #m-stage > video {transform-origin:50% 79.2%}
   #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}

@@ -930,6 +930,16 @@ dialog.pack-opening .hint {
 dialog.pack-opening .rim {
   opacity: 0.8;
 }
+/* The paused idle cycles start at their neutral quarter, aligned with the source art. */
+dialog.pack-opening[data-pack-flight] .float {
+  animation-delay: -1s;
+}
+dialog.pack-opening[data-pack-flight] .sway {
+  animation-delay: -1.75s;
+}
+dialog.pack-opening[data-pack-flight] .shadow {
+  animation: pack-fade-in 280ms var(--ease-out) backwards;
+}
 dialog.pack-opening[data-pack-flight] :is(.hint, .guide, .rim),
 dialog.pack-opening[data-pack-flight] .pack-control::after {
   animation: pack-fade-in 160ms linear 360ms backwards;

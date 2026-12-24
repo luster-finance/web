@@ -232,6 +232,13 @@ for (const lang of languages)
             link: link && [link.getBoundingClientRect().height, getComputedStyle(link).fontSize],
           }
         })
+        if (name === "result-unknown") {
+          const lines = await toast.locator(".toast-title").evaluate((title) => {
+            const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight)
+            return title.getBoundingClientRect().height / lineHeight
+          })
+          expect.soft(lines, `title at ${width}px`).toBeLessThanOrEqual(2.05)
+        }
         const links = name === "result-unknown" || name === "refunded"
         expect.soft(seen, `${name} at ${width}px`).toEqual({
           inside: true,

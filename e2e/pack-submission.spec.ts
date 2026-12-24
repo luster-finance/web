@@ -59,6 +59,52 @@ test("the pack flight leaves the tear hints visible", async ({ page }) => {
   await expect.poll(isPainted, { timeout: 2500 }).toEqual([true, true, true])
 })
 
+test("the first flight frame matches the raised pack", async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = Reflect.get(Element.prototype, "animate") as Element["animate"]
+    Element.prototype.animate = function (frames, options) {
+      const motion = animate.call(this, frames, options)
+      if (this.matches(".pack-opening[data-pack-flight] .drop")) {
+        motion.pause()
+        motion.currentTime = 0
+      }
+      return motion
+    }
+  })
+  await sign(page, { purchase: "ready", wait: "10", sendMs: "20" })
+  await expect(pack(page)).toHaveAttribute("data-pack-flight")
+  const { edges, angles, shadows } = await pack(page).evaluate((dialog) => {
+    const image = document.querySelector("#m-stage img")!.getBoundingClientRect()
+    const raised = {
+      top: image.top + (175 / 1067) * image.height,
+      left: image.left + (182 / 800) * image.width,
+      width: (436 / 800) * image.width,
+      height: (701 / 1067) * image.height,
+    }
+    const first = dialog.querySelector(".tilt")!.getBoundingClientRect()
+    const shadow = dialog.querySelector(".shadow")!
+    const shadowMotion = shadow.getAnimations()[0]
+    const shadows = [0, 140, 280].map((time) => {
+      if (shadowMotion) shadowMotion.currentTime = time
+      return Number(getComputedStyle(shadow).opacity)
+    })
+    const sway = new DOMMatrix(getComputedStyle(dialog.querySelector(".sway")!).transform)
+    return {
+      edges: (["top", "left", "width", "height"] as const).map((key) =>
+        Math.abs(first[key] - raised[key]),
+      ),
+      angles: [Math.abs(sway.m13), Math.abs(sway.m23)],
+      shadows,
+    }
+  })
+  expect(Math.max(...edges)).toBeLessThanOrEqual(1)
+  expect(Math.max(...angles)).toBeLessThan(0.001)
+  expect(shadows[0]).toBe(0)
+  expect(shadows[1]).toBeGreaterThan(0)
+  expect(shadows[1]).toBeLessThan(1)
+  expect(shadows[2]).toBe(1)
+})
+
 const packFocusOpacity = (page: Page) =>
   packButton(page).evaluate((button) => Number(getComputedStyle(button, "::after").opacity))
 

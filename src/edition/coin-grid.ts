@@ -4,7 +4,7 @@ import { documentPrefetchMayStart, prefetchResumedEvent } from "../document-pref
 import { display, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { whenIdle } from "../idle"
-import { h } from "../ui"
+import { h, loads } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
 import { availableIn } from "../v3/pool"
 import type { Inventory } from "../v3/types"
@@ -38,6 +38,8 @@ function restoreResultsPosition(list: HTMLElement) {
 }
 
 export function bindCoinGrid(market = false, signal?: AbortSignal) {
+  const catalog = document.querySelector<HTMLElement>(market ? ".market-catalog" : ".pool")
+  if (catalog && signal) prefetchVisibleCoins(catalog, signal)
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
   const row = document.querySelector<HTMLElement>(".coin-filters")
@@ -237,8 +239,6 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
 }
 
 export default function marketGrid(signal: AbortSignal) {
-  const catalog = document.querySelector<HTMLElement>(".market-catalog")!
-  prefetchVisibleCoins(catalog, signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!
@@ -249,16 +249,18 @@ export default function marketGrid(signal: AbortSignal) {
   }
   const known = latestPool()
   if (known) show(known)
+  const load = loads()
   const read = async () => {
     if (signal.aborted || !status.isConnected) return
+    const current = load()
     try {
       const data = await inventory({ limit: 1 })
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       show(data)
       status.replaceChildren()
       schedule(data.index)
     } catch {
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       paint(null)
       setText(left, "—")
       status.replaceChildren(

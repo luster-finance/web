@@ -1,6 +1,6 @@
 # Luster Web
 
-Solana Devnet のコインガチャと円建てチケットを `testnet.luster.finance` で提供する。Market（`/`）と Profile（`/profile`）に加え、タブ内で売買を試せるデモ（`/trade-demo`）がある。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
+Solana Devnet のコインガチャを固定の SOL 代金で `testnet.luster.finance` に提供する。Gacha（`/`）、Market（`/market`）、コイン単品（`/coins/NN`）、Profile（`/profile`）に加え、タブ内で売買を試せるデモ（`/trade-demo`）がある。画面・API・契約クライアントの配置は [docs/STRUCTURE.md](docs/STRUCTURE.md)、実行環境は [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md) を参照する。
 
 ## 開発と確認
 
@@ -16,3 +16,5 @@ Solana Devnet のコインガチャと円建てチケットを `testnet.luster.f
 - パスやモジュールを移動したら配置表、実行環境や bindings を変えたら技術文書、利用コマンドを変えたら README を同じ変更で更新する。
 - Worker の署名鍵は Worker の bindings だけで読む。ブラウザと Worker が共有するコードは `src/` の該当する機能のディレクトリに置く（抽選の代金と見積もりは `src/gacha/`）。
 - contracts のプログラムと IDL を更新するときはクライアント、アドレス、照合テストを一緒に確認する。署名前のメッセージ照合と request ID の保存・再試行を維持する。
+- 画面の文言・表示項目・言語や通貨・機能範囲を決めるときは、[docs/PRODUCT.md](docs/PRODUCT.md)で製品の原則と未決定事項を確認する。
+- 認証・署名・API・鍵・外部通信・ログや計測を変えるときは、[docs/SECURITY.md](docs/SECURITY.md)で信頼の境界と実装済みの防御を確認する。

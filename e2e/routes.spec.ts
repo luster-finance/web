@@ -366,7 +366,12 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
   await page.route("**/api/v3/assets/1", async (route) => {
     await ownership.promise
     await route.fulfill({
-      json: { index: { indexedAt: Date.now() }, asset: { serial: 1, inEscrow: true }, history: [] },
+      json: {
+        pool: "pool",
+        index: { indexedAt: Date.now() },
+        asset: { serial: 1, id: "coin", minted: true, inEscrow: true },
+        history: [],
+      },
     })
   })
   // The pool uses the small thumbnail too. Let that request complete and fail only the large photo.

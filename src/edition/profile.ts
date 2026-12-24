@@ -310,9 +310,9 @@ export default function profile(signal: AbortSignal) {
             )
           : "",
       )
-    } catch (error) {
+    } catch {
       if (!signal.aborted && current() && requestScope === walletScope())
-        coinsBox!.replaceChildren(errorBox(error, load))
+        coinsBox!.replaceChildren(errorBox(load))
     }
   }
 

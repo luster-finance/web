@@ -32,6 +32,7 @@ export default defineConfig({
     {
       name: "desktop-webkit",
       testMatch: [
+        "index-read-deadline.spec.ts",
         "opening.spec.ts",
         "profile-wallet.spec.ts",
         "route-motion.spec.ts",

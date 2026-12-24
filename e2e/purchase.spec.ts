@@ -175,7 +175,7 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
     try {
       await connect(page)
       const oldRequest = await started.promise
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
       await expect(page.locator("#m-left")).toHaveText("—")
       await button(page).press("Enter")
       await expect(button(page)).toHaveText("Drawing your coin…")

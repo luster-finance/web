@@ -12,7 +12,7 @@ import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads } from "../ui.ts"
-import { assetBySerial } from "../v3/api.ts"
+import { assetBySerial, IndexError } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
 import { addressLink, errorBox, holder, tierLabel } from "../v3/view.ts"
 import { coinActivity, type ActivityFilters } from "./coin-activity"
@@ -64,8 +64,8 @@ export function openCoin(
     chart.replaceChildren(chartSkeleton())
     const panel =
       info.querySelector(".coin-panel") ?? h("div", { className: "coin-panel", role: "tabpanel" })
-    let detail: Detail | null = null,
-      failed: unknown = null
+    let detail: Detail | null = null
+    let failure: "unavailable" | "not-found" | null = null
     // On `/coins/NN` these are the server's own buttons, so focus and a press that began before this module survive.
     const row =
       info.querySelector(".tabs-row") ??
@@ -107,7 +107,7 @@ export function openCoin(
         const activity = coinActivity({
           serial,
           detail,
-          failed: failed !== null,
+          failed: failure !== null,
           me: session().wallet.account?.address,
           retry: render,
           filters: activityFilters,
@@ -115,7 +115,7 @@ export function openCoin(
         disposeActivity = activity.dispose
         return panel.replaceChildren(activity.node)
       }
-      if (failed) return panel.replaceChildren(errorBox(failed, render))
+      if (failure) return panel.replaceChildren(errorBox(render, failure === "not-found"))
       if (tab === "Proof") {
         const a = detail?.asset
         return panel.replaceChildren(
@@ -211,7 +211,7 @@ export function openCoin(
       })
       .catch((error: unknown) => {
         if (!current()) return
-        failed = error
+        failure = error instanceof IndexError && error.status === 404 ? "not-found" : "unavailable"
         status.className = "chip-status warn"
         setText(status, "Holder unavailable")
         actions.replaceChildren()

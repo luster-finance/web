@@ -76,6 +76,7 @@ async function visit(
     record,
     active: () => active,
     signal: page.signal,
+    canSign: async () => true,
     quote: (request) => chain.quote(request),
     signTransaction(bytes) {
       wallet.asked++
@@ -137,6 +138,19 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
+    let connected = true
+    const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
+    tab.wallet.answer = async (bytes) => {
+      connected = false
+      return tab.chain.sign(bytes)
+    }
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.chain.calls.sent).toBe(0)
+  })
+
   test("asks the wallet once, for the price on the page, and delivers the verified coin", async () => {
     const tab = await visit()
     let signed: Transaction | undefined
@@ -741,6 +755,21 @@ describe("HTTP 429 before the wallet opens", () => {
     jest.advanceTimersByTime(1_000)
     await settle()
     expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a wallet that disconnects during a read retry cannot reserve a quote", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    let connected = true
+    const tab = await visit(chain, memoryStorage(), { quote, canSign: async () => connected })
+    await tab.press()
+    connected = false
+    jest.advanceTimersByTime(1_000)
+    await settle()
     expect(quote).not.toHaveBeenCalled()
     expect(tab.wallet.asked).toBe(0)
     expect(chain.calls.sent).toBe(0)

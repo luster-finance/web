@@ -1,3 +1,4 @@
+import type { WalletConnection } from "../wallet-access"
 import { within } from "./deadline"
 import { beforeSigning, RpcRateLimit, type PurchaseRpcRead } from "./purchase-rpc"
 import {
@@ -32,6 +33,7 @@ export type PurchaseRead<Result> =
 export type BuyOutcome =
   | "sent"
   | "cancelled"
+  | "walletUnavailable"
   /** The contract refused it, and that is certain. */
   | "refused"
   /** A chain read was still rate-limited when preparation stopped. */
@@ -46,6 +48,8 @@ export interface PurchaseServices<Result> {
   readCost(): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean>
+  /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
+  connectWallet?(walletOpens: () => void): Promise<WalletConnection> | undefined
   /**
    * Gets a fresh quote and asks the wallet for one signature. `walletOpens` runs right before the wallet is asked,
    * `signed` before the purchase is sent. A rejection means nobody can tell whether it was sent.
@@ -95,6 +99,7 @@ export function purchaseFlow<Result>({
   onChange,
   onDelivered,
   onShort,
+  onConnectionFailure,
   signal,
   hidden = () => false,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -107,6 +112,7 @@ export function purchaseFlow<Result>({
   onDelivered: (result: Result) => void
   /** The buyer pressed without enough SOL. The wallet did not open. */
   onShort: () => void
+  onConnectionFailure?: (result: "unavailable" | "mismatch") => void
   signal: AbortSignal
   /** Whether nobody can see the page. It then stops asking whether the buyer can draw, until `resume`. */
   hidden?: () => boolean
@@ -197,13 +203,24 @@ export function purchaseFlow<Result>({
     }
     // The page shows the cost of this purchase before the wallet asks for it.
     set(read)
+    const walletOpens = () => set({ own: { stage: "wallet", paid: price } })
+    const connection = services.connectWallet?.(walletOpens)
+    if (connection) {
+      const result = await connection
+      if (signal.aborted) return
+      if (result === "cancelled") return answer(read, { after: { kind: "walletCancelled" } })
+      if (result !== "connected") {
+        answer(read)
+        return onConnectionFailure?.(result)
+      }
+    }
     let outcome: BuyOutcome | "unknown"
     let signature: string | undefined
     buying = true
     try {
       outcome = await services.buy({
         deadline,
-        walletOpens: () => set({ own: { stage: "wallet", paid: price } }),
+        walletOpens,
         signed(value) {
           signature = value
           set({ own: { stage: "sent", paid: price, signature } })
@@ -217,6 +234,10 @@ export function purchaseFlow<Result>({
     if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
     if (outcome === "limited") return rateLimited({ ...read, pool: "unreadable" })
+    if (outcome === "walletUnavailable") {
+      answer(read)
+      return onConnectionFailure?.("unavailable")
+    }
     if (outcome === "unprepared") {
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
       // keeps the message until the buyer checks: the next read would take it away at once.
@@ -238,7 +259,10 @@ export function purchaseFlow<Result>({
     }
     turn++
     set({ checking: true })
-    const after = state.after?.kind === "cancelled" ? null : state.after
+    const after =
+      state.after?.kind === "cancelled" || state.after?.kind === "walletCancelled"
+        ? null
+        : state.after
     answer(await readConditions(), { after })
   }
 

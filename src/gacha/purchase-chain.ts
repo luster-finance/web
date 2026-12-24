@@ -57,6 +57,7 @@ export type PurchaseChainOptions = {
   record: ReturnType<typeof purchaseRecord>
   /** Whether this wallet is still the one on the page. Nothing is signed or sent for another. */
   active: () => boolean
+  canSign: () => Promise<boolean>
   signal: AbortSignal
   quote: (request: {
     buyer: string
@@ -133,6 +134,7 @@ export function purchaseChain({
   price,
   record,
   active,
+  canSign,
   signal,
   quote,
   signTransaction,
@@ -163,7 +165,8 @@ export function purchaseChain({
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
         check()
-        if (!active()) throw new Error("The buyer left the purchase")
+        if (!(await canSign()) || !active()) return null
+        check()
         const paid = await quote({ buyer: address, requestId: hex, price, signal })
         check()
         checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
@@ -209,6 +212,7 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
+      if (!prepared) return "walletUnavailable"
       if (!active()) return "unprepared"
       const { transaction, check, ...purchase } = prepared
       let bytes: Uint8Array
@@ -235,7 +239,7 @@ export function purchaseChain({
         reportError(new Error("The wallet returned another transaction than the one shown"))
         return "unprepared"
       }
-      if (!active()) return "unprepared"
+      if (!(await canSign().catch(() => false)) || !active()) return "walletUnavailable"
       const open: OpenPurchase = {
         ...purchase,
         paid: price,

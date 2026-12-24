@@ -17,7 +17,12 @@ import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { BLOCK_READ_MS, checkBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { PREPARE_MS, PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
+import {
+  PREPARE_MS,
+  PURCHASE_READ_MS,
+  purchaseFlow,
+  type PurchaseServices,
+} from "../src/gacha/purchase"
 import {
   checkQuote,
   purchaseChain,
@@ -47,6 +52,7 @@ async function visit(
   chain = testChain(),
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
+  connectWallet?: PurchaseServices<SavedPurchase>["connectWallet"],
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -96,6 +102,7 @@ async function visit(
       readIntake: async () => "open",
       readCost: async () => COST,
       canPay: async () => true,
+      connectWallet,
     },
     price: PRICE,
     start: open && {
@@ -138,6 +145,33 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const leave of [false, true]) {
+    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
+      const clock = spyOn(performance, "now").mockReturnValue(0)
+      try {
+        const chain = testChain()
+        const quote = spyOn(chain, "quote")
+        const connection = Promise.withResolvers<"connected">()
+        const tab = await visit(chain, memoryStorage(), { quote }, (walletOpens) => {
+          walletOpens()
+          return connection.promise
+        })
+        await tab.press()
+        expect(tab.view().step).toBe("wallet")
+        expect(quote).not.toHaveBeenCalled()
+        clock.mockReturnValue(40_000)
+        if (leave) tab.leave()
+        connection.resolve("connected")
+        await settle()
+        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
+        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
+        expect(chain.calls.sent).toBe(leave ? 0 : 1)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  }
+
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
     const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })

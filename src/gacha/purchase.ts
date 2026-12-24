@@ -181,7 +181,7 @@ export function purchaseFlow<Result>({
 
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
-    const deadline = performance.now() + 2 * READ_MS + PREPARE_MS
+    let deadline = performance.now() + 2 * READ_MS + PREPARE_MS
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     let limited = false
@@ -204,6 +204,7 @@ export function purchaseFlow<Result>({
     // The page shows the cost of this purchase before the wallet asks for it.
     set(read)
     const walletOpens = () => set({ own: { stage: "wallet", paid: price } })
+    const connectingAt = performance.now()
     const connection = services.connectWallet?.(walletOpens)
     if (connection) {
       const result = await connection
@@ -213,6 +214,8 @@ export function purchaseFlow<Result>({
         answer(read)
         return onConnectionFailure?.(result)
       }
+      // Wallet approval is the buyer's time, outside the preparation budget.
+      deadline += performance.now() - connectingAt
     }
     let outcome: BuyOutcome | "unknown"
     let signature: string | undefined

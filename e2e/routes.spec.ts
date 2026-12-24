@@ -11,6 +11,7 @@ import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { installRecorder, record, type Recorder } from "./motion-recorder"
+import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
@@ -117,6 +118,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   page,
   request,
 }) => {
+  await answerRent(page)
   await page.goto("/?lang=en")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
   const draw = page.locator("#m-action").getByRole("button")
@@ -995,6 +997,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
 })
 
 test("changing Market to English keeps the draw in English", async ({ page }) => {
+  await answerRent(page)
   let allowScripts!: () => void
   const paused = new Promise<void>((resolve) => {
     allowScripts = resolve

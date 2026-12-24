@@ -13,6 +13,7 @@ import {
   type Recorder,
   type Start,
 } from "./motion-recorder"
+import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
 
@@ -1532,6 +1533,7 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
 test("a visible Gacha coin opens with its name, price and live action while fresh detail requests wait", async ({
   page,
 }) => {
+  await answerRent(page)
   const href = "/coins/51?lang=en"
   const isCoinPayload = (url: URL) => url.pathname === "/coins/51" && url.searchParams.has("_rsc")
   const warmed = page
@@ -1679,6 +1681,7 @@ for (const hydrated of [false, true]) {
     page,
     isMobile,
   }) => {
+    await answerRent(page)
     const release = Promise.withResolvers<void>()
     if (!hydrated) {
       await page.route(/\.js(?:\?|$)/, async (route) => {

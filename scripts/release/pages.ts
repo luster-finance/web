@@ -1,0 +1,233 @@
+import { mkdirSync } from "node:fs"
+import { join } from "node:path"
+
+import { chromium, devices, webkit, type BrowserType } from "@playwright/test"
+
+import { requireCheck } from "./process"
+
+const fullscreen =
+  "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'."
+type Engine = "chromium" | "webkit"
+type PageError = { type: "console.error" | "pageerror"; message: string; url: string }
+
+export function isKnownPageError(engine: Engine, error: PageError, emailEntered: boolean) {
+  if (
+    engine !== "webkit" ||
+    error.type !== "console.error" ||
+    error.message !== fullscreen ||
+    !emailEntered
+  )
+    return false
+  try {
+    const { origin, pathname } = new URL(error.url)
+    return (
+      origin === "https://auth.privy.io" &&
+      pathname.startsWith("/cdn-cgi/challenge-platform/") &&
+      pathname.endsWith("/main.js")
+    )
+  } catch {
+    return false
+  }
+}
+
+const desktop = { viewport: { width: 1440, height: 1000 }, locale: "en-US" }
+const mobileDevice = devices["iPhone 14"]
+const mobile = { ...mobileDevice, locale: "en-US" }
+
+export async function checkPages(
+  base: string,
+  output: string,
+  extra: string[],
+  bothEngines: boolean,
+) {
+  mkdirSync(output, { recursive: true })
+  const engines: [Engine, BrowserType][] = bothEngines
+    ? [
+        ["chromium", chromium],
+        ["webkit", webkit],
+      ]
+    : [["chromium", chromium]]
+  const rows = (
+    await Promise.all(
+      engines.map(async ([engine, type]) => {
+        const browser = await type.launch({ timeout: 25_000 })
+        try {
+          return await Promise.all(
+            (
+              [
+                ["pc", desktop],
+                ["sp", mobile],
+              ] as const
+            ).map(async ([screen, options]) => {
+              const context = await browser.newContext(options)
+              try {
+                const page = await context.newPage()
+                page.setDefaultTimeout(12_000)
+                const rows: {
+                  step: string
+                  path: string
+                  width: number
+                  scrollWidth: number
+                  bodyLength: number
+                }[] = []
+                const errors: PageError[] = []
+                const http: { status: number; host: string; path: string }[] = []
+                let emailEntered = false
+                let failedAt: string | undefined
+                let step = "gacha"
+                page.on("console", (event) => {
+                  if (event.type() === "error")
+                    errors.push({
+                      type: "console.error",
+                      message: event.text(),
+                      url: event.location().url,
+                    })
+                })
+                page.on("pageerror", () => errors.push({ type: "pageerror", message: "", url: "" }))
+                page.on("response", (response) => {
+                  if (response.status() < 400) return
+                  const url = new URL(response.url())
+                  http.push({ status: response.status(), host: url.host, path: url.pathname })
+                })
+                const visit = async (path: string) => {
+                  const response = await page.goto(`${base}${path}?lang=en`, { timeout: 20_000 })
+                  requireCheck(response?.ok(), "ページのHTTP応答に失敗しました。")
+                }
+                const check = async (name: string, path: string, heading?: string) => {
+                  step = name
+                  await page.waitForURL((url) => url.origin === base && url.pathname === path)
+                  if (heading)
+                    await page
+                      .getByRole("heading", { level: 1, name: heading, exact: true })
+                      .waitFor()
+                  await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {})
+                  const result = await page.evaluate(() => {
+                    const text =
+                      (
+                        document.querySelector("#content") as HTMLElement | null
+                      )?.innerText.trim() ?? ""
+                    const staticOrigins = [
+                      ...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
+                        "script[src],link[rel=stylesheet][href]",
+                      ),
+                    ]
+                      .map((node) => new URL("src" in node ? node.src : node.href, location.href))
+                      .filter((url) => url.pathname.startsWith("/_next/static/"))
+                      .map((url) => url.origin)
+                    return {
+                      textLength: text.length,
+                      errorBody: /Page not found|Creating your wallet/i.test(text),
+                      width: innerWidth,
+                      scrollWidth: document.documentElement.scrollWidth,
+                      sameOrigin:
+                        staticOrigins.length > 0 &&
+                        staticOrigins.every((origin) => origin === location.origin),
+                    }
+                  })
+                  rows.push({
+                    step,
+                    path,
+                    width: result.width,
+                    scrollWidth: result.scrollWidth,
+                    bodyLength: result.textLength,
+                  })
+                  await page.screenshot({
+                    path: join(output, `${engine}-${screen}-${name}.png`),
+                    timeout: 8_000,
+                  })
+                  requireCheck(
+                    result.sameOrigin &&
+                      result.textLength > (heading?.length ?? 20) &&
+                      !result.errorBody &&
+                      result.width === options.viewport.width &&
+                      result.scrollWidth <= result.width &&
+                      new URL(page.url()).origin === base,
+                    "本文・横幅・originを確認できません。",
+                  )
+                }
+                const nav = async (path: string) => {
+                  await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+                }
+                try {
+                  await visit("/")
+                  await check("gacha", "/", "Luster Coin Pack")
+                  step = "market"
+                  await nav("/market")
+                  await check("market", "/market", "Market")
+                  step = "coin"
+                  await page.locator(".market-catalog a.prize").first().click()
+                  await page.waitForURL(
+                    (url) => url.origin === base && /^\/coins\/\d+$/.test(url.pathname),
+                  )
+                  await page.getByRole("heading", { level: 1 }).waitFor()
+                  await check("coin", new URL(page.url()).pathname)
+                  step = "back"
+                  await page.goBack({ timeout: 15_000 })
+                  await check("back", "/market", "Market")
+                  step = "profile"
+                  await nav("/profile")
+                  await check("profile", "/profile", "Profile")
+                  step = "profile-reload"
+                  const reloaded = await page.reload({ timeout: 15_000 })
+                  requireCheck(reloaded?.ok(), "再読み込みのHTTP応答に失敗しました。")
+                  await check("profile-reload", "/profile", "Profile")
+                  for (const [index, path] of ["/trade-demo", ...extra].entries()) {
+                    step = index === 0 ? "trade-demo" : `extra-${index}`
+                    await visit(path)
+                    await check(step, path)
+                  }
+                  step = "login"
+                  await nav("/profile")
+                  await page.waitForURL((url) => url.origin === base && url.pathname === "/profile")
+                  await page
+                    .getByRole("button", { name: /^sign in$/i })
+                    .first()
+                    .click()
+                  const modal = page.locator("#privy-modal-content")
+                  await modal.waitFor()
+                  const email = modal
+                    .locator(
+                      'input[type="email"], input[autocomplete="email"], input[name="email"]',
+                    )
+                    .first()
+                  await email.fill("release-check@example.invalid")
+                  emailEntered = (await email.inputValue()) === "release-check@example.invalid"
+                  await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {})
+                  await page.screenshot({
+                    path: join(output, `${engine}-${screen}-login.png`),
+                    timeout: 8_000,
+                  })
+                  requireCheck(
+                    emailEntered && new URL(page.url()).origin === base,
+                    "ログインのメール入力を確認できません。",
+                  )
+                } catch {
+                  failedAt = step
+                }
+                const known = errors.filter((error) =>
+                  isKnownPageError(engine, error, emailEntered),
+                ).length
+                return {
+                  engine,
+                  screen,
+                  rows,
+                  failedAt,
+                  emailEntered,
+                  known,
+                  http,
+                  errors: errors.length - known,
+                  passed: !failedAt && errors.length === known && http.length === 0,
+                }
+              } finally {
+                await context.close()
+              }
+            }),
+          )
+        } finally {
+          await browser.close()
+        }
+      }),
+    )
+  ).flat()
+  return { passed: rows.every(({ passed }) => passed), rows }
+}

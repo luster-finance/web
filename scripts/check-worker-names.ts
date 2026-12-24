@@ -48,10 +48,13 @@ export function missingNames(config: WorkerConfig, secrets: string[]) {
 
 if (import.meta.main) {
   const path = process.argv[2] ?? "wrangler.jsonc"
-  const list = execFileSync("bunx", ["wrangler", "secret", "list", "--config", path], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  })
+  const list =
+    process.argv[3] === "--secret-names-stdin"
+      ? readFileSync(0, "utf8")
+      : execFileSync("bunx", ["wrangler", "secret", "list", "--config", path], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "inherit"],
+        })
   const secrets = (JSON.parse(list) as { name: string }[]).map(({ name }) => name)
   const { name } = readConfig(path)
   const missing = missingNames(readConfig(path), secrets)

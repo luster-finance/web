@@ -2,72 +2,69 @@
 
 Cloudflare は HTML と静的ファイルのリクエストごとに、その時点で有効な Worker とアセットを選ぶ。旧版と新版が混在する時間に備え、両版の `/_next/static/` を持つ旧コードの **bridge** を先に配信し、同じ静的ファイルを持つ新コードの **next** に切り替える。 [Cloudflare のバージョン混在](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
-## 成果物を準備する
+## 公開する
 
-1. `bunx wrangler deployments status --name luster-testnet` で現在 100% の version ID を確認する。配信担当者がその ID と一緒に保存した `dist/client` と `dist/server` を、アクセス制限された成果物置き場から取得する。既に bridge へ切り戻している場合は、その bridge の `dist` を使う。
-2. 取得元の配信記録と保存時のチェックサムを照合する。コミットから再ビルドするとビルド UUID とチャンク名が変わる。公開ページに現れる URL も配布済みファイルの一部に限られる。配信に使った `dist` を特定できない場合は、配信担当者が元の成果物を回収できるまで停止する。
-3. 新版の確認済みコミットから一度だけビルドし、同じチェックアウトで成果物を準備する。
+公開を担当するmacOSまたはLinuxの環境で、リポジトリと依存を準備する。GitHub CLIとWranglerには、対象のCIを読める認証とWorkerの配信・非公開sourcemap登録に必要な認証を設定する。Wranglerはログイン済みの認証と標準の環境変数を使える。PlaywrightのChromiumとWebKitも準備する。
 
-```sh
-set -e
-previous=/path/to/archived/dist
-rollout=.local/rollouts/lus-119
-bun run deploy:dry
-bun run deploy "$previous" "$rollout"
-for stage in bridge next; do
-  bunx wrangler deploy --config "$rollout/$stage/dist/server/wrangler.json" --dry-run
-done
-```
-
-準備コマンドは `dist` を複製し、双方の配布物にハッシュ付きチャンク・CSS・Worker スクリプト・音声（`media/*.m4a`）と、ビルド ID で名前空間を分けたマニフェストを入れる。同じ URL に異なるバイト列があれば停止する。知らない種類のファイルが `/_next/static/` にあっても停止する。新しい種類のファイルを足す変更は、必須 CI の `build` が同じコマンドで止める。`scripts/stage-deploy.ts` の `buildAsset` と、下の Playwright の `contentTypes` に種類を足す。Bridge は保存した旧 Worker を新しい入口から呼び出す。両 Worker とも配布物にない `/_next/static/` を空の `404 no-store` で返す。`assets.json` に両入力のパスと SHA-256 を記録し、next にそのビルドの非公開 sourcemap を同梱する。元の `dist` やリモートには書き込まない。
-
-両ステージをそれぞれ `bunx wrangler dev --local --config "$rollout/<stage>/dist/server/wrangler.json" --port <port>` で起動する。URL を渡すと Playwright が、両ステージの欠落 JS・map と和集合の全アセットの MIME・内容を照合する。
+| 環境変数                         | 設定                                                                                                                                                                                                                                                |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LUSTER_RELEASE_STORE`           | 閲覧を制限した、永続するフォルダーの絶対パス。公開・切り戻し・印の操作はすべて同じ保管場所を使う。排他ロックが機能するローカルファイルシステムに置く。                                                                                              |
+| `LUSTER_RELEASE_OBSERVERS`       | 観測地点のJSON配列。各要素に記録用の `name`、期待するCF-Rayの拠点コード `colo` を指定する。別拠点で読む場合は `ssh` にSSHの接続先を指定する。接続先にNode.js 24以上が必要。端末から読む地点では `ssh` を省く。1地点以上を指定し、全地点で照合する。 |
+| `LUSTER_RELEASE_HEAVY`           | 任意。受け取ったコマンドと引数を実行するラッパーの実行ファイル。依存のインストール、ビルド、ローカル確認にだけ使う。公開のコマンド全体は重い処理用のラッパーの外から呼ぶ。                                                                          |
+| `LUSTER_RELEASE_CI_WAIT_SECONDS` | 任意。実行中のCIを待つ上限。既定は900秒。                                                                                                                                                                                                           |
 
 ```sh
-ROLLOUT_DIR="$rollout" BRIDGE_URL=http://localhost:5221 NEXT_URL=http://localhost:5222 \
-  BASE_URL=http://localhost:5222 bunx playwright test deployment-stages.spec.ts --project=desktop-chromium
+bun run release --target
+bun run release
+bun run release <40桁SHA> --page /変更画面
+bun run release --dry-run <40桁SHA>
 ```
 
-## Home がアップロードして切り替える
+SHAを省くと対象ブランチの先頭を公開する。すでに先頭のcommitを配信していれば成功で終了する。明示したSHAが古ければ終了12を返す。自動実行は `--target` の出力を読み、そのブランチに向いたPRをマージした時に `bun run release` を呼ぶ。対象をmainに移す時は[公開元の定義](../scripts/release/process.ts)の `targetBranch` を変更する。外部の自動実行が固定のcheckout先を指定していればmainに更新し、mainへのpushで `.github/workflows/check.yml` の `check` ジョブが動くようにする。保管場所と印は引き続き同じものを使う。
 
-最初にインデックスの D1 を準備する。`bun run db:prepare --remote` はマイグレーションの適用、足りない列の追加、Worker が使う全テーブルと列の確認を行い、どれかが失敗すると終了コード 1 を返す。その場合は配信に進まない。準備は既存の行を変えないので、bridge の旧 Worker もそのまま動く。
+1. 対象SHAのpushに対する最新の `check.yml` と最後の `check` の成功を確認する。Cloudflareで現在100%の版を調べ、そのIDで保管した `dist` のSHA-256を照合する。公開中のcommitが対象SHAの祖先であることも確認する。
+2. domain、cron、workers.dev、Preview URLsを照合する。D1やWorkerのmigrations、vars・secret・bindingの名前に差分があれば、その名前を表示して止まる。準備を済ませた担当者が、表示された名前を1つずつ `--approve migration:<名前>`、`--approve vars:<名前>`、`--approve secrets:<名前>`、`--approve bindings:<名前>` で指定した場合に進む。必要なリモートD1の準備は担当者が別途行う。
+3. 独立したcheckoutで公開用のビルドを1回行う。旧コードに両版の静的ファイルを持たせたbridge、新コードに同じ静的ファイルを持たせたnext、nextから `QUOTE_BUYERS` を外したstopを作る。ローカルのWorkersでファイルの共存、在庫、主要な画面とログインのメール入力を確認する。これと並行して非公開sourcemapを登録し、bridge、next、stopを順にアップロードして読み直す。タグは `<rollout_id>-bridge`、`<rollout_id>-next`、`<rollout_id>-stop`。
+4. 両方の確認が通ったら対象ブランチの先頭・配分・最後の登録版を読み直す。bridgeを100%にし、配分を読み直して全観測地点でアセットを照合する。nextも同じ手順で確認し、ChromiumのPC 1440とスマホ390で主要画面と、繰り返し指定できる `--page` の画面を確認する。
+5. 版ID、配分、各段の時刻と結果、マージからの経過時間を保管場所内の `runs/<rollout_id>/release.json` に記録する。同じフォルダーに画面の画像を置き、実際に登録した `dist` と照合表を版IDごとに `versions/` に保管する。登録が途中で止まった場合、次の実行は新しいIDで3版を登録する。
 
-次に、配信する版が読む vars、secret、binding の名前がそろうことを確かめる。`bun scripts/check-worker-names.ts "$rollout/next/dist/server/wrangler.json"` は、設定ファイルの名前と、公開中の Worker の secret の名前だけを読み、足りない名前があれば終了コード 1 を返す。その場合は配信に進まない。
+`--dry-run` は事前確認・ビルド・ローカル確認まで行い、Cloudflareの配分、バージョン、sourcemap、D1へ書き込まない。固定PRプレビューは[別の手順](PR-PREVIEW.md)で確認する。
 
-同じ配信中は同一の成果物と version ID を使う。`rollout_id` は配信記録と共通の一意な名前にする。次のアップロードは Worker バージョンを作成し、トラフィックの配分は後のコマンドで変更する。
+### 最初の成果物を取り込む
 
 ```sh
-bun run maps:upload --remote "$rollout/next"
-bunx wrangler versions upload --config "$rollout/bridge/dist/server/wrangler.json" --tag "$rollout_id-bridge"
-bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
+bun run release --import <版ID> <40桁SHA> <distのフォルダー> <SHA-256照合表>
 ```
 
-続けて、[見積もりを急いで止める](#見積もりを急いで止める)ための **stop** を登録する。stop は next の複製から `QUOTE_BUYERS` だけを外した版で、画面と索引は next と同じに動き、見積もりだけを断る。前の配信の stop に切り替えると画面も前の版に戻るため、配信のたびに作り直す。
+配信中の100%の版IDと、渡した `dist` の全ファイルを保存時のSHA-256に照合する。照合表には `dist` からの相対パス、または旧配信の `rollout/next/dist/` などで始まるパスを使える。旧配信の照合表に `assets.json` が含まれる場合、そのファイルも照合する。成果物が見つからない場合は配信時のファイルを回収する。再ビルドするとビルドIDとチャンクが変わる。
+
+### 公開を保留する
 
 ```sh
-cp -R "$rollout/next" "$rollout/stop"
-jq 'del(.vars.QUOTE_BUYERS)' "$rollout/next/dist/server/wrangler.json" > "$rollout/stop/dist/server/wrangler.json"
-bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
+bun run release --hold --reason "<理由>" --by "<担当者>"
+bun run release --holds
+bun run release --unhold <印のID>
 ```
 
-- next のすぐ後に登録する。secret は最後に登録した版から引き継がれる。
-- `--keep-vars` は付けない。付けると、外した `QUOTE_BUYERS` が残る。
-- `bunx wrangler versions view "$stop_id" --name luster-testnet` の Vars に `QUOTE_BUYERS` がなく、ほかの設定と secret の名前が next と同じことを確かめる。
-- `bunx wrangler versions deploy --name luster-testnet --version-tag "$rollout_id-stop@100%" --yes --dry-run` で、stop をタグから選べることを確かめる。配分は変わらない。
-- 登録し直す時は、毎回新しい `rollout_id` で bridge、next、stop の3つをそろえる。同じタグの版が2つあると、`--version-tag` は失敗する。
-- `wrangler versions secret put` は、最後に登録した版、ふつうは stop をもとに新しい版を作る。その版は配信せず、続けて新しい `rollout_id` で3つを登録し直す。変えた secret は、登録し直した版に引き継がれる。
+各担当者が自分の印を外し、すべて外れるまで新しい公開は待つ。印を付ける時点で配分の切り替えが進行中なら、本番確認または切り戻し確認が終わるまで待つ。未完了の記録があれば、先に `--restore` で切り戻しを確認する。印は自動で消えず、3時間を過ぎると古い印として理由と経過時間を表示する。保管場所内の印と出力には担当者と理由が残る。
 
-1. 3つの version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
-2. Bridge の 100% 配信を確認し、切替がエッジに伝播する時間を置く。`assets.json` で選んだ旧版専用・新版専用の JS や CSS を公開ホストの複数の観測地点から取得し、200、正しい Content-Type、記録した SHA-256 を確認する。新版専用 URL がどこかで取れない間は次へ進まない。
-3. `bunx wrangler versions deploy --name luster-testnet "$next_id@100%"` を実行し、公開ホストで旧版・新版両方のアセットと画面を再確認する。現在の version ID、コミット、実際にアップロードした `dist` のチェックサムと成果物を保存する。
+## 中断と切り戻し
 
-この手順は既存 Worker のバージョン配分を操作する。ルート、DNS、Cron とストレージの構成変更は別途扱う。
+切り替え前に現在100%の版IDを記録する。切り替え後に失敗した時やSIGINT・SIGTERMを受けた時は、記録した元の版へ戻し、配分、全観測地点と主要画面を確認する。配信時点の元の版に戻すため、すでに開いていた新版ページは再読み込みが必要になる場合がある。
 
-## 再開と切り戻し
+SIGKILLや電源断のあと、未完了の記録があれば次のコマンドを実行する。印が付いていても実行できる。元の版と、この公開が切り替えたbridge・next以外の配分を見つけた場合は、配分を上書きせずに表示する。
 
-- 中断後は `wrangler deployments status` と `wrangler versions list` で配分・version ID・タグを照合する。すでに作ったバージョンはその ID で再利用する。マップ登録は保存した next で再実行できる。ローカル準備の中断で残った `.tmp-*` は配信に使わず、同じ入力で準備し直す。
-- Next に切り替えた後の切り戻し先は、この配信の `bridge_id`。`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。すでに開いている新版ページの遅延読み込みも bridge が返す。
-- 次回も実際に配信中の `dist` を入力にする。以前の配信から引き継いだアセットも残る。古いアセットの整理を行う場合は、対象ページの保持期間と切り戻し先を確認して別の配信にする。
+```sh
+bun run release --restore
+```
+
+| 終了 | 意味                                                               |
+| ---- | ------------------------------------------------------------------ |
+| 0    | 成功。公開済み、dry runまたは印の操作も含む。                      |
+| 9    | 配分変更を始めずに停止。途中まで登録した版が残ることがある。       |
+| 10   | 元の版への切り戻しと確認が完了した。                               |
+| 11   | 切り戻しを確認できなかった。最後に読み取れた配分を担当者に伝える。 |
+| 12   | 対象が新しい先頭に更新され、配分変更を見送った。                   |
 
 ## 見積もりを急いで止める
 

@@ -1,0 +1,289 @@
+import { spawn, type ChildProcess } from "node:child_process"
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
+import { createServer } from "node:net"
+import { join } from "node:path"
+
+import {
+  config,
+  configPath,
+  stageDist,
+  staticHashes,
+  type Hashes,
+  type StaticManifest,
+} from "./artifacts"
+import { checkEdge, checkInventory, checkLocalAssets, checkObservers } from "./assets-check"
+import { checkPages } from "./pages"
+import { command, origin, parseJSON, quietEnv, requireCheck, stages } from "./process"
+import type { Observer } from "./store"
+
+const [phase, ...args] = process.argv.slice(2)
+const output = process.env.LUSTER_RELEASE_CHECK_DIR!
+const probe = `release-probe-${process.pid}-${crypto.randomUUID()}`
+const observers = () =>
+  parseJSON<Observer[]>("観測地点", process.env.LUSTER_RELEASE_OBSERVERS ?? "")
+
+async function localPort() {
+  const listener = createServer()
+  const port = await new Promise<number>((resolve, reject) => {
+    listener.once("error", reject)
+    listener.listen(0, "127.0.0.1", () => {
+      const address = listener.address()
+      if (typeof address === "object" && address) resolve(address.port)
+      else reject(new Error("Missing port"))
+    })
+  })
+  await new Promise<void>((resolve, reject) =>
+    listener.close((error) => (error ? reject(error) : resolve())),
+  )
+  return port
+}
+
+type LocalWorker = {
+  process: ChildProcess
+  url: string
+  causes: Set<string>
+  port: number
+}
+
+function dev(wrangler: string, path: string, state: string, port: number): LocalWorker {
+  const child = spawn(
+    wrangler,
+    [
+      "dev",
+      "--local",
+      "--config",
+      path,
+      "--port",
+      String(port),
+      "--ip",
+      "127.0.0.1",
+      "--inspector-port",
+      "0",
+      "--persist-to",
+      state,
+    ],
+    {
+      detached: true,
+      env: {
+        ...process.env,
+        ...quietEnv,
+        CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false",
+        CLOUDFLARE_INCLUDE_PROCESS_ENV: "false",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  )
+  const causes = new Set<string>()
+  const collect = (data: Buffer) => {
+    for (const [, cause] of data.toString().matchAll(/cause: '([a-z-]+)'/g)) causes.add(cause)
+  }
+  child.stdout.on("data", collect)
+  child.stderr.on("data", collect)
+  child.once("error", () => {})
+  return { process: child, url: `http://127.0.0.1:${port}`, port, causes }
+}
+
+async function closeWorker(child: LocalWorker) {
+  const { pid } = child.process
+  if (!pid) return
+  const signal = (value: NodeJS.Signals | 0) => {
+    try {
+      process.kill(-pid, value)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const wait = async () => {
+    for (let attempt = 0; attempt < 30 && signal(0); attempt++) await Bun.sleep(100)
+  }
+  signal("SIGTERM")
+  await wait()
+  if (signal(0)) {
+    signal("SIGKILL")
+    await wait()
+  }
+  requireCheck(!signal(0), "ローカルWorkerを終了できません。")
+  const listener = createServer()
+  await new Promise<void>((resolve, reject) => {
+    listener.once("error", reject)
+    listener.listen(child.port, "127.0.0.1", resolve)
+  })
+  await new Promise<void>((resolve, reject) =>
+    listener.close((error) => (error ? reject(error) : resolve())),
+  )
+}
+
+async function ready(child: LocalWorker) {
+  const deadline = performance.now() + 45_000
+  do {
+    requireCheck(
+      child.process.pid && child.process.exitCode === null && !child.process.signalCode,
+      "ローカルWorkerが起動できません。",
+    )
+    const reply = await fetch(`${child.url}/_next/static/chunks/${probe}.js`, {
+      signal: AbortSignal.timeout(800),
+    }).catch(() => undefined)
+    if (reply) {
+      requireCheck(
+        reply.status === 404 &&
+          reply.headers.get("cache-control") === "no-store" &&
+          (await reply.arrayBuffer()).byteLength === 0,
+        "ローカルWorkerの静的ファイル404が不正です。",
+      )
+      return
+    }
+    await Bun.sleep(200)
+  } while (performance.now() < deadline)
+  throw new Error("Local Worker startup timed out")
+}
+
+async function quoteCheck(child: LocalWorker, buyers: unknown) {
+  const allow = typeof buyers === "string" && buyers.trim() ? buyers.trim() : undefined
+  const buyer =
+    !allow || allow === "*" ? "11111111111111111111111111111111" : allow.split(",")[0].trim()
+  const causeExpected = allow ? "rpc-setting" : "buyers-setting"
+  const status = await fetch(`${child.url}/api/gacha/status`, {
+    signal: AbortSignal.timeout(15_000),
+  })
+  // These local instances have neither signing credentials nor a remote settler.
+  const quote = await fetch(`${child.url}/api/gacha/quote`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ buyer, requestId: "0".repeat(32) }),
+  })
+  const statusBody = (await status.json()) as { state?: string }
+  const quoteBody = (await quote.json()) as { state?: string }
+  for (let attempt = 0; attempt < 10 && !child.causes.has(causeExpected); attempt++)
+    await Bun.sleep(100)
+  const causes = [...child.causes].filter((cause) => cause !== "settler")
+  return {
+    status: status.status,
+    quote: quote.status,
+    causes,
+    passed:
+      statusBody.state === "unavailable" &&
+      quote.status === 503 &&
+      quoteBody.state === "unavailable" &&
+      causes.length === 1 &&
+      causes[0] === causeExpected,
+  }
+}
+
+async function local(rollout: string, extra: string[]) {
+  const checks = join(output, "local")
+  mkdirSync(checks, { recursive: true })
+  const wrangler = join(process.cwd(), "node_modules/.bin/wrangler")
+  const children: LocalWorker[] = []
+  const cleanup = async () => Promise.all(children.map(closeWorker))
+  const interrupt = () => {
+    void cleanup().finally(() => process.exit(1))
+  }
+  process.once("SIGINT", interrupt)
+  process.once("SIGTERM", interrupt)
+  try {
+    for (const stage of stages) {
+      const path = configPath(stageDist(rollout, stage))
+      await command(
+        `${stage}のdeploy dry run`,
+        [wrangler, "deploy", "--config", path, "--dry-run"],
+        { timeout: 90_000 },
+      )
+      await command(
+        `${stage}のversions upload dry run`,
+        [wrangler, "versions", "upload", "--config", path, "--dry-run"],
+        { timeout: 90_000 },
+      )
+      const persist = join(checks, `state-${stage}`)
+      const d1 = join(checks, `d1-${stage}.json`)
+      const settings = config(path)
+      writeFileSync(
+        d1,
+        JSON.stringify({
+          name: settings.name,
+          compatibility_date: settings.compatibility_date,
+          d1_databases: settings.d1_databases?.map((binding) => ({
+            ...binding,
+            migrations_dir: join(process.cwd(), "migrations"),
+          })),
+        }),
+      )
+      await command(
+        `${stage}のローカルD1準備`,
+        ["bun", "run", "db:prepare", "--local", "--config", d1, "--persist-to", persist],
+        { timeout: 90_000 },
+      )
+      const child = dev(wrangler, path, persist, await localPort())
+      children.push(child)
+      await ready(child)
+    }
+    const manifest = parseJSON<StaticManifest>(
+      "assets.json",
+      readFileSync(join(rollout, "assets.json"), "utf8"),
+    )
+    const quote = await Promise.all(
+      children.map((child, index) =>
+        quoteCheck(child, config(configPath(stageDist(rollout, stages[index]))).vars?.QUOTE_BUYERS),
+      ),
+    )
+    const [bridge, next] = children
+    const [assets, inventory] = await Promise.all([
+      Promise.all([bridge, next].map((child) => checkLocalAssets(child.url, manifest, probe))),
+      checkInventory(next.url, join(process.cwd(), "tests/inventory.sha256")),
+    ])
+    const pages = []
+    for (const child of [bridge, next]) {
+      pages.push(
+        await checkPages(
+          child.url,
+          join(checks, child === bridge ? "bridge" : "next"),
+          child === bridge ? [] : extra,
+          true,
+        ),
+      )
+    }
+    return {
+      passed: [...quote, ...assets, inventory, ...pages].every(({ passed }) => passed),
+      quote,
+      assets,
+      inventory,
+      pages,
+    }
+  } finally {
+    await cleanup()
+    process.off("SIGINT", interrupt)
+    process.off("SIGTERM", interrupt)
+  }
+}
+
+async function run() {
+  if (phase === "local") return local(args[0], args.slice(1))
+  if (phase === "production" || phase === "restored-pages")
+    return checkPages(origin, join(output, phase), args, false)
+  const [dist, rollout] = args
+  if (phase === "observers") return checkObservers(origin, observers(), dist)
+  if (phase === "restored-edge") {
+    const previous = staticHashes(dist)
+    return checkEdge(origin, observers(), dist, { previous, next: {} }, previous, probe)
+  }
+  if (phase === "bridge" || phase === "next") {
+    const manifest = parseJSON<StaticManifest>(
+      "assets.json",
+      readFileSync(join(rollout, "assets.json"), "utf8"),
+    )
+    const active = parseJSON<Hashes>(
+      "旧版の静的ファイル",
+      readFileSync(join(rollout, "previous-active.json"), "utf8"),
+    )
+    return checkEdge(origin, observers(), dist, manifest, active, probe)
+  }
+  throw new Error("Unknown check")
+}
+
+try {
+  console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify(await run()))
+} catch {
+  // The orchestrator records the failed phase without persisting output from the tools.
+  console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed: false }))
+}

@@ -101,6 +101,8 @@ vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。�
 
 例外は型・捕捉経路・位置で識別する。任意のメッセージ、DOM の文字列、フォーム値、ウォレット、HTTP ヘッダー・本文は収集しない。操作履歴はクリック、ページ遷移、同一オリジンの fetch・XHR の直近 30 件。既知のパスだけを残し、収集リクエストは除く。Worker は同じ許可リストを再適用し、1 回の POST を 32 KiB・1 イベント・16 フレームに制限する。R2 の参照は最大 4 オブジェクト、各 2 MiB まで。
 
+受信するPOSTは同一オリジンのOriginと`application/x-sentry-envelope`のContent-Typeを持つものに限る。受付件数はCloudflareの拠点ごとの概算で、60秒あたり同一ネットワークから20件、全体で120件を上限とする。
+
 ### ビルドと保持期間
 
 Vite の client ビルドごとに UUID を生成する。SDK と `.wrangler/client-errors/build.json` が同じ UUID を持つ。ビルドプラグインは各 JS の hidden map からソース本文を省き、公開出力に書く前に map を `.wrangler/client-errors/<release>/` に取り出す。Cloudflare の assetsignore でも map を除外する。

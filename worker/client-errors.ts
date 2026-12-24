@@ -1,6 +1,8 @@
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping"
 
 import { chunkPath, record, safeEvent } from "../src/client-errors/event"
+import type { ClientErrorLimits } from "./env"
+import { networkOf } from "./network"
 
 export interface MapBucket {
   get(key: string): Promise<{ size: number; text(): Promise<string> } | null>
@@ -61,12 +63,30 @@ async function restore(report: Report, bucket: MapBucket) {
   }
   return restored.reverse()
 }
-export async function ingest(request: Request, bucket: MapBucket, log: (event: unknown) => void) {
+export async function ingest(
+  request: Request,
+  bucket: MapBucket,
+  log: (event: unknown) => void,
+  limits: ClientErrorLimits = {},
+) {
   const origin = new URL(request.url).origin
-  if (request.headers.has("origin") && request.headers.get("origin") !== origin)
-    return new Response(null, { status: 403 })
+  if (request.headers.get("origin") !== origin) return new Response(null, { status: 403 })
   if (request.headers.get("content-type")?.split(";")[0] !== "application/x-sentry-envelope")
     return new Response(null, { status: 415 })
+
+  const { CLIENT_ERROR_IP_LIMITER: network, CLIENT_ERROR_TOTAL_LIMITER: total } = limits
+  try {
+    if (network) {
+      const ip = request.headers.get("cf-connecting-ip") ?? "unknown"
+      if (!(await network.limit({ key: networkOf(ip) })).success)
+        return new Response(null, { status: 429 })
+    }
+    if (total && !(await total.limit({ key: "all" })).success)
+      return new Response(null, { status: 429 })
+  } catch {
+    return new Response(null, { status: 503 })
+  }
+
   let event
   try {
     const body = await readBody(request)

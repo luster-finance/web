@@ -32,7 +32,7 @@ Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の�
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと見積もりの API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
+V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が毎分のcronと`/api/v3/*`を受け、ページと見積もりのAPIはvinextに渡す。`V3_RPC_URLS`はWorker側に設定し、ローカルではWranglerのD1を使う。WorkerのRPCリクエストは`redirect: "error"`を指定する。互換日`2026-12-01`では、`worker/entry.ts`を使う各Wrangler設定で`fetch_redirect_error`を有効にする。
 
 テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
@@ -113,6 +113,8 @@ Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は�
 vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。
 
 例外は型・捕捉経路・位置で識別する。任意のメッセージ、DOM の文字列、フォーム値、ウォレット、HTTP ヘッダー・本文は収集しない。操作履歴はクリック、ページ遷移、同一オリジンの fetch・XHR の直近 30 件。既知のパスだけを残し、収集リクエストは除く。Worker は同じ許可リストを再適用し、1 回の POST を 32 KiB・1 イベント・16 フレームに制限する。R2 の参照は最大 4 オブジェクト、各 2 MiB まで。
+
+受信するPOSTは同一オリジンのOriginと`application/x-sentry-envelope`のContent-Typeを持つものに限る。受付件数はCloudflareの拠点ごとの概算で、60秒あたり同一ネットワークから20件、全体で120件を上限とする。
 
 ### ビルドと保持期間
 

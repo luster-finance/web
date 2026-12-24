@@ -1105,7 +1105,7 @@ describe("RPC client", () => {
       redirect: RequestRedirect | undefined
     }> = []
     const quickNode = "https://example.solana-devnet.quiknode.pro"
-    const fallback = "https://public.example/"
+    const fallback = "https://public.example"
     let quickNodeCalls = 0
     const fetch = async (url: string, init: RequestInit) => {
       const token = new Headers(init.headers).get("x-token")
@@ -1120,8 +1120,20 @@ describe("RPC client", () => {
     expect(seen).toEqual([
       { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
       { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
-      { url: fallback, token: null, redirect: undefined },
+      { url: fallback, token: null, redirect: "error" },
     ])
+  })
+  test("tries the next URL when the first RPC returns a redirect", async () => {
+    const first = "https://first.example"
+    const fallback = "https://second.example"
+    const seen: string[] = []
+    const fetch = async (url: string, init: RequestInit) => {
+      seen.push(url)
+      if (url === first && init.redirect === "error") throw new TypeError("Unexpected redirect")
+      return reply(200, { result: url === fallback ? 42 : 41 })
+    }
+    expect(await rpcClient([first, fallback], fetch).call("getSlot", [])).toBe(42)
+    expect(seen).toEqual([first, fallback])
   })
   test("fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply", async () => {
     const seen: string[] = []

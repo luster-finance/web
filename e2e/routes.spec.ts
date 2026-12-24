@@ -1603,7 +1603,8 @@ test("the mobile Profile tabs stay in place when the Japanese guest session reso
   try {
     await page.goto("/profile?lang=ja", { waitUntil: "commit" })
     const tabs = page.locator(".profile .tabs")
-    await expect(page.locator("#p-wallet .sk")).toHaveCount(2)
+    await expect(page.locator("#p-wallet .wallet-summary .sk")).toHaveCount(2)
+    await expect(page.locator("#p-wallet .draw-cost-fee .sk")).toHaveCount(1)
     await expect(tabs).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const before = await tabs.boundingBox()

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 
 import { CoinGrid } from "./coin-grid"
+import { DrawCost } from "./draw-cost"
 import { marketDepartureScript } from "./edition/market-departure-entry"
 import { drawPrice } from "./gacha/draw-price"
 import { poolOdds } from "./gacha/prizes"
@@ -143,10 +144,17 @@ export function DrawBar({ display }: { display: Display }) {
   const { copy } = labels(display)
   return (
     <div className="draw-bar" id="draw-bar" hidden>
-      <img src="/gacha/pack.webp" width="40" height="54" alt="" />
+      <DrawCost id="bar-draw-cost" display={display} />
+      <img src="/gacha/pack.webp" width="36" height="48" alt="" />
       {/* The button fills the bar, so its longest label keeps one line. */}
       <b className="sr-only">{PACK_NAME}</b>
-      <button type="button" className="btn btn-primary" data-look="draw" aria-disabled="true">
+      <button
+        type="button"
+        className="btn btn-primary"
+        data-look="draw"
+        aria-disabled="true"
+        aria-describedby="bar-draw-cost"
+      >
         {copy("Draw now")}
       </button>
     </div>

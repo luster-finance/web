@@ -1,3 +1,5 @@
+/*
+  X-Content-Type-Options: nosniff
 /fonts/*
   Cache-Control: public, max-age=86400
 /images/*

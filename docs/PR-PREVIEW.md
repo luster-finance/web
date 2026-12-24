@@ -1,8 +1,10 @@
 # Web PR previews
 
-Same-repository pull requests build the exact head in GitHub Actions. **Announce Web PR preview**
-runs from the default branch when a PR build is requested or completed. It checks the isolated
-Worker and updates one bot comment with the current SHA and the preview status.
+Review-ready pull requests from the same repository build the exact head in GitHub Actions.
+Marking a draft ready starts the build, and returning to draft cancels a build in progress.
+**Announce Web PR preview** runs from the default branch when a PR build is requested or completed.
+It checks the isolated Worker and updates one bot comment with the current SHA and either a
+verified fixed URL or an awaiting-upload status.
 
 GitHub skips the build's `pull_request` trigger while a PR has merge conflicts. The announcement
 also checks existing bot comments on open same-repository PRs on a five-minute schedule. When the
@@ -42,7 +44,7 @@ endpoints report the current PR SHA and the same Cloudflare version ID.
 
 ## Verify conflict recovery after rollout
 
-1. Use two separate same-repository verification PRs. Use a scratch base derived from `main`
+1. Use two separate review-ready verification PRs from this repository. Use a scratch base derived from `main`
    for one PR and a scratch base derived from the active release for the other. Keep the preview
    build workflow on the verification branches. Use a change to a documentation line for each PR.
 2. Record the bot comment ID and head SHA after each build. An existing approved fixed deployment
@@ -77,9 +79,10 @@ answers the sample wallet's balance.
 Install the announcement workflow and its script on the default branch. Port the read-only build
 workflow, preview config and build mode to active release branches. The announcement discovers
 open PRs for the build's head branch, including those targeting a release.
-Once the default-branch workflow and this build port are in place, open a new release PR or
-push a new commit to an existing one. Check the build run and the announcement, publish the
-reviewed head, and check that the announcement links the fixed URL after reconciliation.
+Once the default-branch workflow and this build port are in place, open a review-ready release PR,
+mark a draft ready, or push a new commit to a review-ready PR. Check the build run and the
+announcement, publish the reviewed head, and check that the announcement links the fixed URL
+after reconciliation.
 Temporarily disabling the two workflows stops automated checks
 and comments. Previously shared fixed URLs are part of the separate Worker's deployment history.
 

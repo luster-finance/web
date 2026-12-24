@@ -8,6 +8,7 @@ import { asset, coinDisplayName } from "../inventory/v3"
 import { h, number, short } from "../ui"
 import { addressLink } from "../v3/view"
 import { drawResultFrame, resultPrize } from "./machine"
+import { watchDrawProof, type ProofStatus } from "./proof-recheck"
 
 const support = "support@luster.finance"
 
@@ -59,9 +60,7 @@ export function purchaseResultCard(
   let block = check
   const checkProof =
     readDrawProof ?? (result.purchaseSignature ? () => within(20_000, readProof()) : undefined)
-  let proofStatus: Awaited<ReturnType<typeof verifySavedProof>> | "checking" = checkProof
-    ? "checking"
-    : "verified"
+  let proofStatus: ProofStatus = checkProof ? "checking" : "verified"
   const proofLines = () => {
     switch (proofStatus) {
       case "checking":
@@ -82,17 +81,11 @@ export function purchaseResultCard(
     ])
     return verifySavedProof(new Connection(rpc, { disableRetryOnRateLimit: true }), result)
   }
-  let started = false
-  proof.addEventListener("toggle", () => {
-    if (!proof.open || started || !checkProof) return
-    started = true
-    void checkProof()
-      .catch(() => "unavailable" as const)
-      .then((status) => {
-        proofStatus = status
-        showCheck(block)
-      })
-  })
+  if (checkProof)
+    watchDrawProof(proof, checkProof, (status) => {
+      proofStatus = status
+      showCheck(block)
+    })
   function lines({ kind }: BlockCheck) {
     const verified = proofLines()
     const received = line("ok", `Received by your wallet ${short(result.buyer)}`)

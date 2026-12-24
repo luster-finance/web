@@ -101,17 +101,7 @@ export async function readDraw(
   const address = new PublicKey(ticket)
   async function accountsAreAbsent(minContextSlot: number) {
     try {
-      const {
-        context,
-        value: [ticketAccount, recordAccount],
-      } = await connection.getMultipleAccountsInfoAndContext(
-        [address, ecvrfRecordAddress(address)],
-        {
-          commitment: "finalized",
-          minContextSlot,
-        },
-      )
-      return context.slot >= minContextSlot && ticketAccount === null && recordAccount === null
+      return await drawAccountsClosed(connection, address, minContextSlot)
     } catch (error) {
       if (
         error instanceof SolanaJSONRPCError &&
@@ -141,18 +131,32 @@ export async function readDraw(
     // Read the copy after checking the accounts. The settler publishes before closing.
     if (absentAfterExpiry && copy?.kind === "missing") return { kind: "notReceived" } as const
     const proof = copy?.kind === "found" ? matchingCopy(open, buyer, copy.proof) : undefined
+    const outcome = proof?.outcome
     if (
-      proof?.outcome?.status === "settled" &&
-      Array.isArray(proof.candidates) &&
+      proof &&
+      outcome &&
       (await verifyEcvrfProof(connection, proof, { ticket: address, purchaseSignature: signature }))
         .status === "verified"
-    )
-      return {
-        kind: "published",
-        admission: proof.admission,
-        candidates: proof.candidates,
-        settlement: proof.outcome.settlement,
-      } as const
+    ) {
+      if (outcome.status === "settled" && Array.isArray(proof.candidates))
+        return {
+          kind: "published",
+          admission: proof.admission,
+          candidates: proof.candidates,
+          settlement: outcome.settlement,
+        } as const
+      // The proof verifies the refund decision. Both accounts can close only
+      // after the price has been returned to the buyer in that proof.
+      if (
+        outcome.status === "refunded" &&
+        (await accountsAreAbsent(outcome.slot).catch(() => false))
+      )
+        return {
+          kind: "publishedRefund",
+          paid: Number(proof.admission.amount),
+          signature: outcome.signature,
+        } as const
+    }
     // A matching copy shows that the settler saw the purchase. Displaying a result still requires verification.
     return known || proof ? ({ kind: "unavailable" } as const) : ({ kind: "incomplete" } as const)
   }

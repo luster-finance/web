@@ -277,6 +277,16 @@ export function purchaseChain({
   async function readPurchase(): Promise<PurchaseRead<SavedPurchase>> {
     if (!current) throw new Error("There is no open purchase to read")
     const open = current
+    const refund = (paid: number, signature: string) => {
+      const refunded = { paid, signature }
+      const saved = {
+        ...refunded,
+        ticket: open.ticket,
+        at: Date.now(),
+        purchaseSignature: open.signature,
+      }
+      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
+    }
     const saved = record.read()
     if (
       (saved.open?.signature === open.signature && saved.open.confirmed === true) ||
@@ -293,6 +303,10 @@ export function purchaseChain({
       confirm(open)
       const delivered = savedResult(read.admission, read.settlement, read.candidates.length)
       return { delivered, close: () => end(open.ticket, { delivered }) }
+    }
+    if (read.kind === "publishedRefund") {
+      confirm(open)
+      return refund(read.paid, read.signature)
     }
     if (read.kind === "sent" || read.kind === "incomplete")
       return { stage: "sent", signature: open.signature, unread: read.kind === "incomplete" }
@@ -320,14 +334,7 @@ export function purchaseChain({
       if (!claim) return { stage: "refunding", paid, signature: open.signature }
       if (!claim.refunded || claim.recipient !== address)
         throw new Error("The refund went to another wallet")
-      const refunded = { paid: Number(claim.payment.amount), signature: claim.signature }
-      const saved = {
-        ...refunded,
-        ticket: open.ticket,
-        at: Date.now(),
-        purchaseSignature: open.signature,
-      }
-      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
+      return refund(Number(claim.payment.amount), claim.signature)
     }
     let delivered: SavedPurchase
     try {

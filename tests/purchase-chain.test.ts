@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
-import { Connection, Keypair, PublicKey, SendTransactionError, Transaction } from "@solana/web3.js"
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  SendTransactionError,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
@@ -13,6 +20,7 @@ import {
   poolAddress,
   readEcvrfProof,
   restoreEcvrfProof,
+  type EcvrfProof,
   type EcvrfSlotHashCheck,
   type EcvrfSlotHashRead,
 } from "../src/contracts/idl/sdk/gacha.mts"
@@ -323,6 +331,50 @@ describe("claimed and closed purchases", () => {
     }))
     expect(await evidence.verifySavedProof(connection, result, published)).toBe("verified")
     expect(published).not.toHaveBeenCalled()
+  })
+
+  test("SOL sent to both closed addresses does not hide a verified purchase result", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    const address = new PublicKey(open.ticket)
+    const result = await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    const { connection, rpc } = tab.chain
+    const proof = await restoreEcvrfProof(connection, {
+      ticket: address,
+      purchaseSignature: open.signature,
+    })
+    tab.leave()
+    rpc.getSignaturesForAddress = async () => []
+    const readAccounts = rpc.getMultipleAccountsInfoAndContext
+    const record = ecvrfRecordAddress(address)
+    rpc.getMultipleAccountsInfoAndContext = async (addresses) => {
+      const response = await readAccounts(addresses)
+      return {
+        ...response,
+        value: response.value.map((account, i) =>
+          !account && (addresses[i]!.equals(address) || addresses[i]!.equals(record))
+            ? {
+                data: Buffer.alloc(0),
+                owner: SystemProgram.programId,
+                lamports: 1_000_000,
+                executable: false,
+                rentEpoch: 0,
+              }
+            : account,
+        ),
+      }
+    }
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async () => ({ kind: "found", proof }),
+    })
+    expect(next.delivered[0]).toMatchObject({
+      serial: result.position,
+      purchaseSignature: open.signature,
+    })
+    expect(next.wallet.asked).toBe(0)
   })
 
   test("a closed draw never verifies a changed copy when the purchase event is missing", async () => {
@@ -801,16 +853,12 @@ describe("when nobody can tell whether it arrived", () => {
     await tab.chain.refund()
     const refundSignature = await tab.chain.claim()
     await tab.chain.close()
-    const { rpc, connection } = tab.chain
-    const published = await restoreEcvrfProof(connection, {
-      ticket: new PublicKey(open.ticket),
-      purchaseSignature: open.signature,
-    })
+    const { rpc } = tab.chain
     tab.leave()
     const history = rpc.getSignaturesForAddress
     rpc.getSignaturesForAddress = async () => []
     const next = await visit(tab.chain, tab.storage, {
-      readPublished: async () => ({ kind: "found", proof: published }),
+      readPublished: async () => ({ kind: "unavailable" }),
     })
     expect(next.record.read().open?.signature).toBe(open.signature)
     expect(next.view()).toMatchObject({ step: "confirming", notice: null })
@@ -819,6 +867,55 @@ describe("when nobody can tell whether it arrived", () => {
     expect(next.view().notice).toMatchObject({ about: "refunded", signature: refundSignature })
     expect(next.record.read().open).toBeUndefined()
   })
+
+  test.each(["unchanged", "wrong buyer", "wrong amount", "wrong refund transaction"] as const)(
+    "only a verified refund copy recovers a closed purchase without closure history (%s)",
+    async (change) => {
+      const tab = await visit()
+      await tab.press()
+      await tab.tick()
+      const open = tab.record.read().open!
+      const signature = await tab.chain.refund()
+      await tab.chain.claim()
+      await tab.chain.close()
+      const { rpc, connection } = tab.chain
+      const proof = await restoreEcvrfProof(connection, {
+        ticket: new PublicKey(open.ticket),
+        purchaseSignature: open.signature,
+      })
+      tab.leave()
+      rpc.getSignaturesForAddress = async () => []
+      let copy: EcvrfProof = proof
+      if (change === "wrong buyer")
+        copy = { ...proof, admission: { ...proof.admission, buyer: PublicKey.default.toBase58() } }
+      if (change === "wrong amount")
+        copy = { ...proof, admission: { ...proof.admission, amount: String(PRICE + 1) } }
+      if (change === "wrong refund transaction")
+        copy = { ...proof, outcome: { ...proof.outcome, signature: open.signature } }
+      const next = await visit(tab.chain, tab.storage, {
+        readPublished: async () => ({ kind: "found", proof: copy }),
+      })
+      if (change !== "unchanged") {
+        expect(next.record.read().open?.signature).toBe(open.signature)
+        expect(next.record.read().refunds).toEqual([])
+        expect(next.view().notice?.about).not.toBe("refunded")
+        copy = proof
+        await next.tick()
+      }
+      expect(next.view().notice).toMatchObject({ about: "refunded", signature })
+      expect(next.record.read().refunds).toEqual([
+        {
+          ticket: open.ticket,
+          paid: PRICE,
+          signature,
+          at: expect.any(Number),
+          purchaseSignature: open.signature,
+        },
+      ])
+      expect(next.record.read().open).toBeUndefined()
+      expect(next.wallet.asked).toBe(0)
+    },
+  )
 
   test("a missing published copy cannot clear a purchase while its proof account remains", async () => {
     const tab = await visit()

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { isScenario, scenarios } from "../scripts/pr-preview/purchase-scenarios"
+import { watchDrawProof } from "../src/edition/proof-recheck"
 import { drawPrice } from "../src/gacha/draw-price"
 import {
   aboutSol,
@@ -15,6 +16,51 @@ import { locales } from "../src/i18n/preferences"
 const view = (state: Partial<PurchaseState>) =>
   purchaseView({ ...initialPurchase, cost: 1, ...state })
 const own = (stage: string, more = {}) => ({ stage, paid: drawPrice()!, ...more })
+
+test.each(["verified", "mismatch"] as const)(
+  "reopening Proof after a temporary failure retries once and stops at %s",
+  async (final) => {
+    const proof = Object.assign(new EventTarget(), { open: false })
+    const first = Promise.withResolvers<"unavailable">()
+    const second = Promise.withResolvers<typeof final>()
+    const results: string[] = []
+    let requests = 0
+    watchDrawProof(
+      proof,
+      () => (++requests === 1 ? first.promise : second.promise),
+      (result) => results.push(result),
+    )
+    const toggle = (open: boolean) => {
+      proof.open = open
+      proof.dispatchEvent(new Event("toggle"))
+    }
+    const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+    toggle(true)
+    toggle(false)
+    toggle(true)
+    expect(requests).toBe(1)
+
+    first.reject(new Error("History unavailable"))
+    await flush()
+    expect(results).toEqual(["unavailable"])
+    expect(requests).toBe(1)
+
+    toggle(false)
+    toggle(true)
+    expect(requests).toBe(2)
+    expect(results).toEqual(["unavailable", "checking"])
+    toggle(false)
+    toggle(true)
+    expect(requests).toBe(2)
+    second.resolve(final)
+    await flush()
+    expect(results.at(-1)).toBe(final)
+    toggle(false)
+    toggle(true)
+    expect(requests).toBe(2)
+  },
+)
 
 describe("the purchase panel's priority", () => {
   // Each row wins over everything the rows below it can say.

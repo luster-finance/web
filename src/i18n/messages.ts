@@ -324,7 +324,7 @@ const messages = {
   "Proof not verified. History unavailable": [
     "取引履歴を読めず、証明を検証できません",
     "无法读取交易历史，无法验证证明",
-    "거래 기록을 읽을 수 없어 증명을 검증할 수 없습니다",
+    "거래 기록을 읽을 수 없어 증명 검증 불가",
   ],
   "Draw proof doesn’t match the purchase": [
     "抽選の証明が購入記録と一致しません",

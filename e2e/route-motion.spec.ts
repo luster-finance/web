@@ -6,7 +6,7 @@ import { expect, test, type Page, type Response } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { serve } from "./draw-chain"
-import type { Paint, Recording } from "./fade-paint"
+import { findDrop, type Paint, type Recording } from "./fade-paint"
 import { captureFadePaints, readFadeEnd } from "./fade-pixels"
 import {
   installRecorder,
@@ -94,7 +94,8 @@ async function recordPainted(
     const at = result.frames.indexOf(frame)
     const line =
       `fade end: ${frame.animation.split(" ")[0]} on ${heading(result)}, frame ${at + 1} of ${result.frames.length}, ` +
-      `opacity ${result.frames[at - 1]!.opacity} to ${frame.opacity} at ${frame.fadeTime} ms: ${verdict} (${detail})`
+      `opacity ${result.frames[at - 1]!.opacity} to ${frame.opacity} at ${frame.fadeTime} ms, ` +
+      `opening ${frame.opening} then ${result.frames[at + 1]?.opening}: ${verdict} (${detail})`
     test.info().annotations.push({ type: "fade end", description: line })
     console.log(line)
   }
@@ -703,13 +704,27 @@ test.describe("one faint frame as a fade ends", () => {
         expect(reason).toContain(`Received:    ${opacity}`)
       })
 
-    test(`a ${name} page whose number alone falls passes`, async ({ page }) => {
-      await open(page, `${fade.from}?lang=en`)
-      const result = await fade.record(page, ({ frames }) => {
-        const last = frames.map(({ fadeTime }) => fadeTime !== null).lastIndexOf(true)
-        expect(last).toBeGreaterThan(-1)
-        frames[last + 1]!.opacity = 0.41
-      })
+    test(`a ${name} page whose number alone falls passes`, async ({ page, context }) => {
+      // A slow runner can finish the fade without painting it, which leaves no number to lower. Only such a recording is
+      // taken again, on a new page.
+      const recordOnce = async (page: Page) => {
+        let fell = false
+        await open(page, `${fade.from}?lang=en`)
+        const result = await fade.record(page, (recording) => {
+          const { frames } = recording
+          const last = frames.map(({ fadeTime }) => fadeTime !== null).lastIndexOf(true)
+          // The browser may have lowered one itself. Two of them would be another failure.
+          fell = !!findDrop(recording, frames.at(-1)!.heads[0]!)
+          if (fell || last < 0) return
+          frames[last + 1]!.opacity = 0.41
+          fell = true
+        })
+        return fell ? result : null
+      }
+      let result = await recordOnce(page)
+      for (let again = 0; !result && again < 2; again++)
+        result = await recordOnce(await context.newPage())
+      if (!result) throw new Error("no frame of the fade was painted in three recordings")
       expect(result.paint?.verdict, result.paint?.detail).toBe("not fainter")
       fade.check(result)
       expect(() => fade.check({ ...result, paint: undefined })).toThrow(/toBeGreaterThanOrEqual/)

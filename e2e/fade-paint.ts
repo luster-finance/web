@@ -169,15 +169,20 @@ export function judgeDrop(
       const result = strengthOf(picture, reference, area, background)
       return result ? [{ ...result, reference: reference.number }] : []
     })
-  // The first picture after the fade can still be behind, which makes this frame look stronger, so the lowest counts.
   const lowest = (results: ReturnType<typeof measure>) =>
     results.reduce((a, b) => (a.strength <= b.strength ? a : b))
   const measured = shown.map(measure)
   if (measured.some((results) => !results.length))
     return answer("not comparable", "the pictures show different screens")
+  // A page at rest cannot be weaker than this frame. If a picture says so, the pictures are behind their numbers, and a
+  // faint frame may be in the next one.
+  const behind = measured.flat().find(({ strength }) => strength > 1 + tolerance)
+  if (behind)
+    return answer(
+      "not comparable",
+      `frame ${behind.reference} looks weaker than this one, painted at ${behind.strength.toFixed(3)} of it`,
+    )
   const { strength, tiles, reference } = lowest(measured.flat())
-  if (strength > 1 + tolerance)
-    return answer("not comparable", `frame ${reference} is weaker than this one (${strength})`)
   const before = pictures.filter(({ number }) => number === at).flatMap(measure)
   return answer(
     strength >= limit ? "not fainter" : "fainter",

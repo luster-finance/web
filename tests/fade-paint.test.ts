@@ -184,8 +184,12 @@ describe("the number falls as the fade ends", () => {
     expect(judge(recording(), 0.9, [picture(4, 0.56), picture(6, 1)])).toBe("fainter")
   })
 
-  test("a picture after the fade that is still behind does not hide a faint frame", () => {
-    expect(judge(recording(), 0.9, [picture(6, 0.56), picture(7, 1)])).toBe("fainter")
+  test("a picture after the fade that is still behind leaves no answer", () => {
+    // Every picture shows the frame before its own, so the faint frame 5 is in picture 6 and picture 5 looks whole.
+    expect(judge(recording(), 1, [picture(4, 0.95), picture(6, 0.41), picture(7, 1)])).toBe(
+      "not comparable",
+    )
+    expect(judge(recording(), 0.9, [picture(6, 0.56), picture(7, 1)])).toBe("not comparable")
     expect(judge(recording(), 0.9, [picture(6, 0.56)])).toBe("not comparable")
   })
 

@@ -84,7 +84,8 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
             } else {
               await expect(row.locator(".draw-cost-price")).toHaveText(price)
               if (fee === "loading") await expect(amount.locator(".sk")).toBeVisible()
-              else await expect(amount).toHaveText(fee === "unavailable" ? "—" : cost)
+              else
+                await expect(amount).toHaveText(fee === "unavailable" ? "—" : message(cost, lang))
               expect(await heights(row)).toEqual({
                 height: 97,
                 row: 20,
@@ -95,9 +96,12 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               })
               if (fee === "matched")
                 await expect(button).toHaveAccessibleDescription(
-                  [message("Per draw", lang), price, message("+ Fee (no refund)", lang), cost].join(
-                    " ",
-                  ),
+                  [
+                    message("Per draw", lang),
+                    price,
+                    message("+ Fee (no refund)", lang),
+                    message(cost, lang),
+                  ].join(" "),
                 )
             }
             if (process.env.A2_RESULT_SCREENSHOTS)

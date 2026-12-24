@@ -4,18 +4,23 @@ import { expect, test, type Browser, type Page } from "@playwright/test"
 import {
   checks,
   refusals,
-  sampleCost,
   scenarios,
   type ScenarioName,
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
-import { aboutSol, proofLimits, sol, solAmount } from "../src/gacha/purchase-view"
+import { proofLimits, sol, solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")
 
 const languages = ["en", "ja", "zh-CN", "ko"] as const
+const expectedFee = {
+  en: "≈0.003 SOL",
+  ja: "約0.003 SOL",
+  "zh-CN": "约 0.003 SOL",
+  ko: "약 0.003 SOL",
+}
 const viewports = [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
@@ -122,7 +127,7 @@ for (const lang of languages)
         const { action } = panel(page)
         const html = await (await open(page, { purchase: "ready", lang, rent })).text()
         await expect(page.locator(".network-cost")).toHaveCount(1)
-        await expect(action.locator(".network-cost dd")).toHaveText(aboutSol(sampleCost()))
+        await expect(action.locator(".network-cost dd"), at).toHaveText(expectedFee[lang])
         const loaded = await feeGeometry(page)
         const loading = await feeGeometry(page, html)
         expect(loading.loading, at).toBe(true)
@@ -171,7 +176,9 @@ for (const lang of languages)
             label.style.fontFamily = "monospace"
           })
           const wide = await feeGeometry(page)
-          expect.soft(wide.outside, "wider fee label: right overflow in px").toBeLessThanOrEqual(0)
+          expect
+            .soft(wide.outside, `${at}: wider fee label: right overflow in px`)
+            .toBeLessThanOrEqual(0)
           expect.soft(wide.labelLines).toBe(2)
         }
       }
@@ -611,7 +618,7 @@ test("the price and a refund show what they are given, never a fixed amount", as
   await expect(toast).toContainText("1.23456789 SOL returned")
   await send(page, { scenario: "refunding" })
   await expect(announcement).toContainText("Returning 1.23456789 SOL to you.")
-  await expect(action.locator(".network-cost dd")).toHaveText(aboutSol(sampleCost()))
+  await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
   await send(page, { scenario: "cost-unreadable" })
   await expect(action.locator(".network-cost dd")).toHaveText("—")
 })

@@ -39,7 +39,7 @@ export function onSession(fn: (s: Session) => void) {
     listeners.delete(fn)
   }
 }
-export async function signIn(done?: () => void) {
+export async function signIn(done?: (userId: string | null) => void) {
   if (failLogin) {
     failLogin = false
     showOperationFailure("login", () => void signIn(done))
@@ -48,11 +48,11 @@ export async function signIn(done?: () => void) {
   if (lateLogin) {
     lateLogin = false
     setTimeout(() => connected(true), 150)
-    done?.()
+    done?.(null)
     return true
   }
   connected(true)
-  done?.()
+  done?.(null)
   return true
 }
 export async function signOut() {

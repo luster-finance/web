@@ -1,3 +1,12 @@
+import {
+  accountAtDrawPress,
+  discardLinkedDraw,
+  drawAccountKey,
+  drawIntentKey,
+  type DrawAccount,
+  type drawTab,
+  type LinkedDraw,
+} from "./draw-intent"
 import { packSpeaker, type PackSpeaker } from "./pack-opening/audio-context"
 
 let primed: PackSpeaker | undefined
@@ -15,9 +24,7 @@ export function restLinkedDrawAudio() {
 }
 
 export function clearLinkedDrawIntent() {
-  try {
-    sessionStorage.removeItem("luster-open-free")
-  } catch {}
+  discardLinkedDraw()
   restLinkedDrawAudio()
 }
 
@@ -30,15 +37,34 @@ export function primeLinkedDrawAudio() {
 
 // A coin document can receive a click before the wallet shell mounts. Both entry
 // points own the same listener so one click creates exactly one Gacha intent.
-export function installFreeDrawIntent() {
-  const doc = document as Document & { stopFreeDraw?: () => void }
+export const drawIntentSettings = {
+  key: drawIntentKey,
+  accountKey: drawAccountKey,
+  accountAtDrawPress,
+}
+
+export function installFreeDrawIntent(
+  { key, accountKey, accountAtDrawPress }: typeof drawIntentSettings,
+  readAccount?: () => DrawAccount | null | undefined,
+) {
+  const doc = document as ReturnType<typeof drawTab>
+  if (readAccount) doc.linkedDrawAccount = readAccount
   if (doc.stopFreeDraw) return doc.stopFreeDraw
+  const life = new AbortController()
+  const discard = (id = doc.linkedDraw?.id) => {
+    if (!id || doc.linkedDraw?.id !== id) return
+    delete doc.linkedDraw
+    try {
+      sessionStorage.removeItem(key)
+    } catch {}
+  }
   const requestDraw = (event: MouseEvent) => {
     const link =
-      event.target instanceof Element &&
-      event.target.closest<HTMLAnchorElement>("a[data-free-draw]")
+      event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]")
     if (
       !link ||
+      link.target ||
+      link.hasAttribute("download") ||
       event.defaultPrevented ||
       event.button ||
       event.metaKey ||
@@ -47,24 +73,67 @@ export function installFreeDrawIntent() {
       event.altKey
     )
       return
+    discard()
+    if (!link.hasAttribute("data-free-draw")) return
     try {
-      sessionStorage.setItem(
-        "luster-open-free",
-        JSON.stringify({
-          at: Date.now(),
-          source: location.pathname,
-          target: link.href,
-        }),
+      const destination = new URL(link.href)
+      if (destination.origin !== location.origin || destination.pathname !== "/") return
+      const live = doc.linkedDrawAccount?.()
+      const hint = document.documentElement.dataset.sessionHint
+      const guestBeforeShell =
+        !doc.linkedDrawAccount &&
+        (hint === "out" ||
+          (hint !== "in" && !Object.keys(localStorage).some((key) => key.startsWith("privy:"))))
+      const account = accountAtDrawPress(
+        live,
+        live === undefined ? localStorage.getItem(accountKey) : null,
+        guestBeforeShell,
       )
+      if (account === undefined) return
+      const intent: LinkedDraw = {
+        id: crypto.randomUUID(),
+        at: Date.now(),
+        account,
+        source: location.href,
+        target: destination.href,
+        route: "document",
+      }
+      sessionStorage.setItem(key, JSON.stringify(intent))
+      doc.linkedDraw = intent
       document.dispatchEvent(new Event("luster-draw-intent"))
+      queueMicrotask(() => {
+        if (event.defaultPrevented && doc.routedDrawClick !== event) discard(intent.id)
+        if (doc.routedDrawClick === event) delete doc.routedDrawClick
+      })
     } catch {}
   }
-  document.addEventListener("click", requestDraw)
+  const { signal } = life
+  doc.addEventListener("click", requestDraw, { signal })
+  doc.addEventListener(
+    "luster-route",
+    () => {
+      const pending = doc.linkedDraw
+      if (pending && location.href !== pending.source && location.href !== pending.target) discard()
+    },
+    { signal },
+  )
+  window.addEventListener("popstate", () => discard(), { signal })
+  window.navigation?.addEventListener(
+    "navigate",
+    (event) => {
+      const pending = doc.linkedDraw
+      if (!pending) return
+      if (event.navigationType !== "push" || event.destination.url !== pending.target) discard()
+      else event.signal.addEventListener("abort", () => discard(pending.id), { once: true, signal })
+    },
+    { signal },
+  )
   doc.stopFreeDraw = () => {
-    document.removeEventListener("click", requestDraw)
+    life.abort()
+    delete doc.linkedDrawAccount
     delete doc.stopFreeDraw
   }
   return doc.stopFreeDraw
 }
 
-export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})();`
+export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()})});`

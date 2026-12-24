@@ -147,8 +147,10 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
-let loginPending: Promise<boolean> | undefined
-let loginAttempt: PromiseWithResolvers<LoginResult> | undefined
+type LoginOutcome = boolean | { userId: string | null }
+type LoginCompletion = { result: LoginResult; userId?: string }
+let loginPending: Promise<LoginOutcome> | undefined
+let loginAttempt: PromiseWithResolvers<LoginCompletion> | undefined
 export function finishLogin(result: LoginResult, userId?: string, wallet?: string | null) {
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
@@ -161,28 +163,31 @@ export function finishLogin(result: LoginResult, userId?: string, wallet?: strin
   }
   if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
-  loginAttempt?.resolve(result)
+  loginAttempt?.resolve({ result, userId })
 }
 function beginLogin() {
   emit("login_start", {})
   return onceThisSession(() => emit("login", {}))
 }
-async function attemptSignIn(retry: () => void) {
+async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
   const complete = beginLogin()
   try {
     if (injected) {
       await connectInjected()
       complete()
-      return true
+      return { userId: null }
     }
     const sdk = await provider()
     if (state.authenticated) return true
-    const attempt = (loginAttempt = Promise.withResolvers<LoginResult>())
+    const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
     sdk.login()
-    const result = await attempt.promise
-    if (result === "success") complete()
+    const { result, userId } = await attempt.promise
+    if (result === "success") {
+      complete()
+      return userId ? { userId } : true
+    }
     if (result === "error") showOperationFailure("login", retry)
-    return result === "success" || result === "existing"
+    return result === "existing"
   } catch (error) {
     if (!isWalletCancellation(error)) showOperationFailure("login", retry)
     return false
@@ -192,19 +197,21 @@ async function attemptSignIn(retry: () => void) {
   }
 }
 
-export async function signIn(afterLogin?: () => void) {
+export async function signIn(afterLogin?: (userId: string | null | undefined) => void) {
+  let outcome: LoginOutcome = true
   if (!state.authenticated) {
     if (!loginPending) {
       const revision = ++authRevision
       loginPending = attemptSignIn(() => {
-        if (revision === authRevision && !state.authenticated) void signIn(afterLogin)
+        if (revision === authRevision && !state.authenticated) void signIn()
       }).finally(() => {
         loginPending = undefined
       })
     }
-    if (!(await loginPending)) return false
+    outcome = await loginPending
+    if (!outcome) return false
   }
-  afterLogin?.()
+  afterLogin?.(outcome === true ? undefined : outcome.userId)
   return true
 }
 

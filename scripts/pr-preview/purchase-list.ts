@@ -1,4 +1,4 @@
-import { balances, checks, endings, refusals, scenarios } from "./purchase-scenarios"
+import { balances, checks, drawProofs, endings, refusals, scenarios } from "./purchase-scenarios"
 
 const languages = { ja: "日本語", en: "English", "zh-CN": "简体中文", ko: "한국어" }
 
@@ -57,9 +57,12 @@ export const purchaseList =
       item(label, "/", { purchase: "ready", refused }),
     ),
   )}
-<h2>抽選結果のProof</h2>${list(
-    Object.entries(checks).map(([check, label]) => item(label, "/", { check })),
-  )}
+<h2>抽選結果のProof</h2>${list([
+    ...Object.entries(checks).map(([check, label]) => item(label, "/", { check })),
+    ...Object.entries(drawProofs).map(([drawProof, label]) =>
+      item(label, "/", { "draw-proof": drawProof }),
+    ),
+  ])}
 <h2>マイページの抽選履歴のProof</h2>${list(
     Object.entries(checks)
       .filter(([check]) => check !== "checking")

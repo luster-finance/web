@@ -45,6 +45,9 @@ fee and refund notice, and `?check=matched&rent=returned` for the Proof note. Us
 `rent=before` or omit `rent` for the current policy. The preview chooses the policy
 before rendering the page. The production Worker uses its rollout settings.
 
+The list also opens the result's expanded Proof with `?draw-proof=checking`,
+`?draw-proof=unavailable`, or `?draw-proof=mismatch`. All three use sample answers.
+
 POST requests, including quote requests, return 405. The one exception is `/api/design-rpc`, a fixture that
 answers the sample wallet's balance.
 

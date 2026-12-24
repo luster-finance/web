@@ -14,10 +14,12 @@ import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-rec
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
 import {
+  isDrawProof,
   isScenario,
   sampleCost,
   scenarios,
   type Check,
+  type DrawProof,
   type Ending,
   type Refusal,
   type ScenarioName,
@@ -63,9 +65,12 @@ type Options = ReturnType<typeof params> & { price: number }
 function params() {
   const query = new URLSearchParams(location.search)
   const review = reviews[query.get("review") ?? ""] ?? {}
+  const proofParam = import.meta.env.MODE === "pr-preview" ? query.get("draw-proof") : null
+  const drawProof = isDrawProof(proofParam) ? proofParam : undefined
   return {
     scenario: query.get("purchase"),
-    check: (query.get("check") as Check | null) ?? review.check ?? null,
+    check: (query.get("check") as Check | null) ?? review.check ?? (drawProof ? "matched" : null),
+    drawProof,
     refused: query.get("refused") as Refusal | null,
     ending: (query.get("ending") ?? "delivered") as Ending,
     paid: Number(query.get("paid")) || undefined,
@@ -206,17 +211,21 @@ let replace = () => {}
 let answer: BlockCheck | undefined
 let card: ReturnType<typeof purchaseResultCard> | undefined
 let sheet: Sheet | undefined
+type DrawProofAnswer = Exclude<DrawProof, "checking">
+let answerDrawProof: ((status: DrawProofAnswer) => void) | undefined
 // The tests walk through every state and answer, and move the sample chain, without loading the page again.
 document.addEventListener("purchase-preview", (event) => {
   const { detail } = event as CustomEvent<{
     scenario?: ScenarioName
     check?: Check
+    drawProof?: DrawProofAnswer
     move?: Partial<Chain>
   }>
   // With a new state, the move belongs to the chain that state is about to start.
   if (detail.scenario) moves = detail.move ?? {}
   else if (detail.move) Object.assign(chain, detail.move)
   if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
+  if (detail.drawProof) answerDrawProof?.(detail.drawProof)
   if (!detail.scenario) return
   scenario = detail.scenario
   // Another sample is another visit.
@@ -224,14 +233,32 @@ document.addEventListener("purchase-preview", (event) => {
   replace()
 })
 
-function showResult(check: Check, buyer: string, signal: AbortSignal) {
+function showResult(check: Check, buyer: string, signal: AbortSignal, drawProof?: DrawProof) {
   answer = sampleCheck(check)
-  card = purchaseResultCard({ ...sample, buyer }, answer, () => {
-    sheet?.close()
-    document.querySelector<HTMLElement>("#m-action button")?.click()
-  })
+  const fixture = drawProof && Promise.withResolvers<DrawProofAnswer>()
+  if (fixture) {
+    if (drawProof === "checking") answerDrawProof = fixture.resolve
+    else if (drawProof) fixture.resolve(drawProof)
+  }
+  card = purchaseResultCard(
+    { ...sample, buyer },
+    answer,
+    () => {
+      sheet?.close()
+      document.querySelector<HTMLElement>("#m-action button")?.click()
+    },
+    fixture ? () => fixture.promise : undefined,
+  )
   sheet = openResultSheet(card, { fullHeight: true, opener: null })
-  signal.addEventListener("abort", () => sheet?.dispose(), { once: true })
+  if (fixture) sheet.dialog.querySelector<HTMLDetailsElement>("details.proof")!.open = true
+  signal.addEventListener(
+    "abort",
+    () => {
+      answerDrawProof = undefined
+      sheet?.dispose()
+    },
+    { once: true },
+  )
 }
 
 let opened = false
@@ -257,7 +284,8 @@ export async function purchaseSource({
   moves = {}
   if (wallet && !opened) {
     opened = true
-    if (options.check && !options.scenario) showResult(options.check, buyer, signal)
+    if (options.check && !options.scenario)
+      showResult(options.check, buyer, signal, options.drawProof)
     // After the page has started the purchase this source belongs to.
     if (options.press)
       setTimeout(() => document.querySelector<HTMLElement>("#m-action button")?.click())

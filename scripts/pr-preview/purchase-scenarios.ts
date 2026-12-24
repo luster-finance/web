@@ -140,3 +140,12 @@ export const checks = {
   checking: "照合の途中",
 } as const
 export type Check = keyof typeof checks
+
+export const drawProofs = {
+  checking: "抽選の証明を確認中",
+  unavailable: "抽選の証明を検証できない",
+  mismatch: "抽選の証明が購入記録と一致しない",
+} as const
+export type DrawProof = keyof typeof drawProofs
+export const isDrawProof = (name: string | null): name is DrawProof =>
+  name !== null && Object.hasOwn(drawProofs, name)

@@ -925,6 +925,23 @@ const resultSheet = (page: Page) =>
   page.locator("dialog[open]").filter({ has: page.locator(".result-card") })
 
 test.describe("the block check in the proof", () => {
+  test("the preview opens each draw proof state from its URL", async ({ page }) => {
+    for (const [state, tone] of [
+      ["checking", "pending"],
+      ["unavailable", "pending"],
+      ["mismatch", "bad"],
+    ]) {
+      await open(page, { "draw-proof": state })
+      const sheet = resultSheet(page)
+      const proof = sheet.locator("details.proof")
+      await expect(proof).toHaveJSProperty("open", true)
+      await expect(proof.locator(".draw-checks li").first()).toHaveClass(tone)
+      await expect(proof.locator(".draw-checks li").nth(1)).toContainText("Block value matches")
+      await expect(proof.getByText("Draw calculation verified")).toHaveCount(0)
+      await expect(sheet.getByRole("alert")).toHaveCount(state === "mismatch" ? 1 : 0)
+    }
+  })
+
   test("says which of the three answers it is in words alone", async ({ page }) => {
     const words = new Set<string>()
     for (const check of ["matched", "unchecked", "mismatched"] as const) {

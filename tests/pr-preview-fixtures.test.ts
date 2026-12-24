@@ -31,6 +31,20 @@ test("only the preview URL switches the rent policy passed to the renderer for t
   expect(await (await fetchPage("", "1")).text()).toBe("0")
 })
 
+test("the preview lists the three draw proof states in each language", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const response = await preview.fetch(
+    new Request("https://example.test/purchase-review"),
+    {},
+    context,
+  )
+  expect(response.status).toBe(200)
+  const html = await response.text()
+  for (const status of ["checking", "unavailable", "mismatch"])
+    for (const locale of ["en", "ja", "zh-CN", "ko"])
+      expect(html).toContain(`href="/?draw-proof=${status}&amp;lang=${locale}"`)
+})
+
 test("ordinary PR previews return fixture data for the unavailable and slow design-review coins", async () => {
   const { default: preview } = await import("../scripts/pr-preview/worker")
   const timing = spyOn(globalThis, "setTimeout")

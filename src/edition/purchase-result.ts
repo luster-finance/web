@@ -1,6 +1,7 @@
 import { clusters } from "../clusters"
 import type { BlockCheck } from "../gacha/block-check"
 import { within } from "../gacha/deadline"
+import type { verifySavedProof } from "../gacha/purchase-evidence"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { proofLimits } from "../gacha/purchase-view"
 import { asset, coinDisplayName } from "../inventory/v3"
@@ -15,6 +16,7 @@ export function purchaseResultCard(
   result: SavedPurchase,
   check: BlockCheck,
   again?: (event: MouseEvent) => void,
+  readDrawProof?: () => ReturnType<typeof verifySavedProof>,
 ) {
   const { serial } = result
   const line = (tone: "ok" | "pending" | "bad", text: string) =>
@@ -55,7 +57,9 @@ export function purchaseResultCard(
 
   const matched = "Block value matches 2 network providers"
   let block = check
-  let proofStatus: Awaited<ReturnType<typeof readProof>> | "checking" = result.purchaseSignature
+  const checkProof =
+    readDrawProof ?? (result.purchaseSignature ? () => within(20_000, readProof()) : undefined)
+  let proofStatus: Awaited<ReturnType<typeof verifySavedProof>> | "checking" = checkProof
     ? "checking"
     : "verified"
   const proofLines = () => {
@@ -80,9 +84,9 @@ export function purchaseResultCard(
   }
   let started = false
   proof.addEventListener("toggle", () => {
-    if (!proof.open || started || !result.purchaseSignature) return
+    if (!proof.open || started || !checkProof) return
     started = true
-    void within(20_000, readProof())
+    void checkProof()
       .catch(() => "unavailable" as const)
       .then((status) => {
         proofStatus = status

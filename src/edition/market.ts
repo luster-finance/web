@@ -314,10 +314,10 @@ export default function market(signal: AbortSignal) {
     receipt("remember", "draw", signature)
   }
 
-  function startFlow(restart = false) {
+  function startFlow() {
     const scope = walletScope()
-    if (signal.aborted || (!restart && scope === current)) return
-    if (restart || current) restDrawAudio()
+    if (signal.aborted || scope === current) return
+    if (current) restDrawAudio()
     current = scope
     resumedPurchase = false
     running?.abort()
@@ -506,26 +506,29 @@ export default function market(signal: AbortSignal) {
     const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
     const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
     if (buyerChanged) {
-      drawWhenReady = false
       buyerLifetime.abort()
       buyerLifetime = new AbortController()
     }
     buyerId = nextBuyerId
     const lostWallet = current != null && walletScope() !== current
-    if (lostWallet) {
+    if (buyerChanged || lostWallet) {
       drawWhenReady = false
+      pressed = {}
       running?.abort()
+      running = undefined
       flow = undefined
       current = undefined
       purchased = undefined
       connectionNotice?.()
+      connectionNotice = undefined
       reveal?.dispose()
       reveal = null
       restDrawAudio()
+      state = undefined
       onState(initialPurchase)
     }
     if (!ready) return
-    startFlow(buyerChanged && !lostWallet)
+    startFlow()
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })

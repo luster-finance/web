@@ -177,7 +177,7 @@ dialog.pack-opening .pack-control::after {
   opacity: 0;
   pointer-events: none;
 }
-dialog.pack-opening .pack-control:focus-visible::after {
+dialog.pack-opening .pack-control:focus-visible:not([data-pointer-focus])::after {
   opacity: 1;
   transition: opacity 120ms ease-out;
 }

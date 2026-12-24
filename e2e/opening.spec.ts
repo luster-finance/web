@@ -592,6 +592,50 @@ test.describe("submitted pack opening", () => {
     })
   }
 
+  for (const detail of [0, 1]) {
+    test(`a click with detail ${detail} and no pointer events opens the pack`, async ({ page }) => {
+      const id = await visit(page, "pack-common")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await packButton(page).dispatchEvent("click", { detail, bubbles: true, cancelable: true })
+      await proof(page, id, "common")
+    })
+  }
+
+  test("letting go of the seal restores pack focus without a pointer focus ring", async ({
+    page,
+    isMobile,
+    browserName,
+  }) => {
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await expect(packButton(page)).toBeFocused()
+    await opening(page).evaluate((dialog) => {
+      const pack = dialog.querySelector(".pack-control")!
+      dialog.addEventListener(
+        "pointerup",
+        () =>
+          queueMicrotask(() => {
+            pack.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }))
+          }),
+        { once: true },
+      )
+    })
+    await swipe(page, 0.3, isMobile && browserName === "chromium")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const pack = packButton(page)
+    await expect(pack).toBeFocused()
+    await expect
+      .poll(() => pack.evaluate((button) => getComputedStyle(button, "::after").opacity))
+      .toBe("0")
+    await expect(result(page)).toHaveCount(0)
+    await page.keyboard.press("Tab")
+    await expect(audioButton(page)).toBeFocused()
+    await page.keyboard.press("Shift+Tab")
+    await expect(pack).toBeFocused()
+    await page.keyboard.press("Enter")
+    await proof(page, id, "common")
+  })
+
   for (const input of ["keyboard", "pointer"] as const) {
     test(`purchase puts focus on the pack with the ${input} focus treatment`, async ({
       page,

@@ -210,6 +210,7 @@ export function playOpening(
   let orientation: { beta: number; gamma: number } | undefined
   let ready: PreparedPrize | undefined
   let outcome: "pending" | "confirmed" | "stopped" = "pending"
+  let restorePackFocus = false
 
   function setPhase(value: Phase) {
     phase = value
@@ -220,8 +221,18 @@ export function playOpening(
     audio.still(value !== "drag")
     dialog.dataset.rm = reduceMotion() ? "1" : "0"
     const opening = canOpen && (value === "enter" || value === "idle")
-    if (!opening && document.activeElement === pack) dialog.focus({ preventScroll: true })
+    if (!opening && document.activeElement === pack) {
+      restorePackFocus = value === "drag"
+      dialog.focus({ preventScroll: true })
+    }
     hint.hidden = pack.hidden = !opening
+    if (value === "idle" && restorePackFocus) {
+      restorePackFocus = false
+      if (document.activeElement === dialog) {
+        pack.dataset.pointerFocus = ""
+        pack.focus({ preventScroll: true })
+      }
+    }
     waiting.hidden = value !== "wait"
     if (advancing || ["handoff", "error"].includes(value)) {
       if (document.activeElement === skip) dialog.focus({ preventScroll: true })
@@ -884,6 +895,7 @@ export function playOpening(
   })
 
   let press: { id: number; x: number; y: number; moved: boolean } | undefined
+  pack.addEventListener("blur", () => delete pack.dataset.pointerFocus, { signal })
   pack.addEventListener(
     "pointerdown",
     (event) => {
@@ -907,9 +919,10 @@ export function playOpening(
   pack.addEventListener(
     "click",
     (event) => {
-      // The seal handles its own release. A pointer click elsewhere on the pack must be a tap.
-      if (event.detail > 0 && press?.moved !== false) return
+      // The seal handles its release during the drag. Native activation can come without any pointer events.
+      const dragged = event.detail > 0 && press?.moved === true
       press = undefined
+      if (dragged || pack.hidden) return
       activate()
       void commit(true)
     },

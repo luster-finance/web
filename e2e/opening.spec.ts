@@ -503,6 +503,38 @@ test.describe("submitted pack opening", () => {
     })
   }
 
+  for (const output of ["late", "missing"] as const) {
+    test(`a reveal whose audio output is ${output} keeps its picture and its result`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== "chromium", "Only Chrome starts without an output and moves to one")
+      const audio = await watchAudio(page)
+      await page.addInitScript(() => {
+        const output = Promise.withResolvers<void>()
+        Object.assign(window, { reachOutput: output.resolve })
+        Object.assign(AudioContext.prototype, { setSinkId: () => output.promise })
+      })
+      const id = await visit(page, "pack-grail")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await openButton(page).click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "core")
+      expect(await audio.read()).toMatchObject({ contexts: 1, sources: [] })
+      if (output === "late") {
+        await page.evaluate(() => (window as unknown as { reachOutput: () => void }).reachOutput())
+        await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
+        expect(reveals((await audio.read()).sources)[0]!.offset!).toBeGreaterThan(0)
+      }
+      await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+      await proof(page, id, "grail")
+      const { contexts, sources } = await audio.read()
+      // The tear is over by the time the output comes, so only the reveal sounds.
+      expect(sources).toHaveLength(output === "late" ? 1 : 0)
+      expect(contexts).toBe(output === "late" ? 1 : 0)
+      expect(audio.errors).toEqual([])
+    })
+  }
+
   test("the review of the four reveals starts with sound, switches tier and repeats", async ({
     page,
     isMobile,

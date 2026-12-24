@@ -7,6 +7,10 @@ import type { Page } from "@playwright/test"
 export type Card = { opacity: number; box: number[]; inView: number }
 export type Frame = {
   t: number
+  mainLeft: number
+  mainOffsetX: number
+  rootX: number
+  overflowX: number
   heads: string[]
   opening: boolean
   filter: string
@@ -224,8 +228,15 @@ export function installRecorder() {
     const opacity = Number(style.opacity)
     const filter = style.filter
     const photo = content.querySelector("#coin-page .coin-photo img")
+    const main = content.getBoundingClientRect()
+    const root = document.documentElement
     motion.frames.push({
       t: Math.round(performance.now() - at),
+      mainLeft: main.left,
+      // Body layout excludes the reserved scrollbar gutter even when the page is too short to scroll.
+      mainOffsetX: main.left - (document.body.clientWidth - main.width) / 2,
+      rootX: root.getBoundingClientRect().x,
+      overflowX: root.scrollWidth - root.clientWidth,
       heads: [...content.querySelectorAll("h1")]
         .filter((head) => head.checkVisibility())
         .map((head) => head.textContent ?? ""),

@@ -4,7 +4,7 @@ export const marketCardDepartureResumedEvent = "luster-market-card-departure-res
 
 type MarketCatalogElement = HTMLElement & { stopCardPress?: () => void }
 
-// The parser starts this before it inserts the first card. A client-side Market
+// The parser starts this before it inserts the first card. A client-side grid
 // commit takes ownership of the same listeners before loading the grid module.
 function watchCardPress(
   catalog: MarketCatalogElement,
@@ -114,7 +114,7 @@ function watchCardPress(
 export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()},${JSON.stringify(marketCardDepartureResumedEvent)});`
 
 export function bindMarketDeparture(signal: AbortSignal) {
-  const catalog = document.querySelector<MarketCatalogElement>(".market-catalog")
+  const catalog = document.querySelector<MarketCatalogElement>(".market-catalog, .pool")
   if (catalog)
     signal.addEventListener(
       "abort",

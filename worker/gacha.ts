@@ -12,6 +12,7 @@ import { drawPrice } from "../src/gacha/draw-price.ts"
 import type { DrawQuoteReply, IntakeReply } from "../src/gacha/draw-quote.ts"
 import { fromHex, toHex } from "../src/hex.ts"
 import type { GachaEnv } from "./env"
+import { networkOf } from "./network"
 import { BadRequest, isKey, signerFrom, toBase64 } from "./quote-signer.ts"
 import type { StopReason } from "./settler-api.ts"
 import { rpcClient } from "./v3/indexer.ts"
@@ -47,14 +48,6 @@ function allowedBuyers(setting = ""): Set<string> | "everyone" | null {
   if (setting.trim() === "*") return "everyone"
   const entries = setting.split(",").map((entry) => entry.trim())
   return entries.every(isKey) ? new Set(entries) : null
-}
-
-/** One IPv6 client usually holds a whole /64, so those addresses share one count. */
-function networkOf(ip: string) {
-  if (!ip.includes(":")) return ip
-  const [head, tail] = ip.split("::").map((part) => part.split(":").filter(Boolean))
-  const zeros = tail ? Array(8 - head.length - tail.length).fill("0") : []
-  return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":")
 }
 
 /** SDK reads go through the Worker's RPC client, which holds the URLs and fails over between them. */

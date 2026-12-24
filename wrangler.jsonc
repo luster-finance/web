@@ -50,7 +50,7 @@
       "entrypoint": "SettlerEntrypoint",
     },
   ],
-  // Draw quotes, counted separately in each Cloudflare location.
+  // Counts are separate in each Cloudflare location.
   "ratelimits": [
     {
       "name": "QUOTE_IP_LIMITER",
@@ -66,6 +66,16 @@
       "name": "QUOTE_TOTAL_LIMITER",
       "namespace_id": "12703",
       "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "CLIENT_ERROR_IP_LIMITER",
+      "namespace_id": "12704",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "CLIENT_ERROR_TOTAL_LIMITER",
+      "namespace_id": "12705",
+      "simple": { "limit": 120, "period": 60 },
     },
   ],
   "triggers": { "crons": ["* * * * *"] },

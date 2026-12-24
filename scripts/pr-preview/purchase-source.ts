@@ -306,7 +306,7 @@ export async function purchaseSource({
       const check = sampleCheck(options.check ?? "matched")
       return check.kind === "checking" ? null : check
     },
-    indexDelivery: async () => {},
+    indexDelivery: async (readLists) => readLists(),
     replaced: replaced.promise,
   }
 }

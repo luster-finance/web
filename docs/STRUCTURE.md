@@ -43,6 +43,8 @@
 
 `src/i18n/` は表示言語の選択、翻訳、金額書式とヘッダーの言語メニューを扱う。表示通貨は言語で決まり、`currencyFor`（`src/i18n/preferences.ts`）の1か所で決める。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 
+未登録URLの404画面は[src/app/(site)/[...path]/not-found.tsx](../src/app/%28site%29/%5B...path%5D/not-found.tsx)が共通レイアウト内に表示する。
+
 [src/analytics](../src/analytics) が GA4 の計測フレームと型付きイベントを管理する。[計測仕様](analytics.md)。最近の抽選のティッカーは `src/edition/ticker.ts`、出す抽選の条件は `src/edition/recent-draws.ts`。
 
 `analytics-frame/` は専用オリジンで計測フレームとその JS を返す。ビルドは `scripts/build-analytics-frame.ts`、タグの共通実装は `src/analytics/frame.ts`。

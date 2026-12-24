@@ -5,6 +5,11 @@ export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>
 }
 
+export interface ClientErrorLimits {
+  CLIENT_ERROR_IP_LIMITER?: RateLimiter
+  CLIENT_ERROR_TOTAL_LIMITER?: RateLimiter
+}
+
 export interface GachaEnv {
   /** Buyers who may get a quote: "*" for everyone, or public addresses separated by commas. */
   QUOTE_BUYERS?: string

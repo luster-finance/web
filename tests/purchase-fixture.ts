@@ -5,6 +5,7 @@ import { proveVRF, publicKeyFromSeed, vrfProofToHash } from "@collectorcrypt/ecv
 import { ed25519 } from "@noble/curves/ed25519"
 import {
   Connection,
+  Ed25519Program,
   SystemProgram,
   Keypair,
   PublicKey,
@@ -52,6 +53,15 @@ const le64 = (value: number | bigint) => {
 }
 const key = (address: PublicKey) => address.toBytes()
 const bytes = (value: Uint8Array | number[]) => Array.from(value)
+
+export function assertWalletLamports(wallet: PublicKey) {
+  // Lighthouse AssertAccountInfo, silent, lamports >= 0.
+  return new TransactionInstruction({
+    programId: new PublicKey("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95"),
+    keys: [{ pubkey: wallet, isSigner: false, isWritable: false }],
+    data: Buffer.concat([Buffer.from([5, 0, 0]), le64(0), Buffer.from([4])]),
+  })
+}
 
 export type RefusalCode = 6009 | 6012 | 7003 | 7005
 
@@ -205,7 +215,13 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
     slot += 1
     transactions.push({ slot, err, transaction, signature })
     if (err !== null) return
-    const request = transaction.instructions[1]!
+    const index = transaction.instructions.findIndex((ix) => ix.programId.equals(gachaProgram))
+    const request = transaction.instructions[index]
+    if (
+      !request ||
+      !transaction.instructions[index - 1]?.programId.equals(Ed25519Program.programId)
+    )
+      throw new Error("Purchase is missing the preceding verifier")
     const requestId = request.data.subarray(40, 56)
     const quote = request.data.subarray(-168)
     const address = request.keys[1]!.pubkey

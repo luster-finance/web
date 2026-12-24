@@ -98,6 +98,11 @@ let outage: boolean
 let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
 let unprepared = false
+let balance: Promise<number> | undefined
+let sourceReady: Promise<void> | undefined
+let authenticated: boolean
+let signingIn: PromiseWithResolvers<void>
+let sessionListeners: Set<(state: { ready: boolean }) => void>
 let mockOpening: ReturnType<typeof opening> | undefined
 let opens: number
 let resultSheet: Sheet | undefined
@@ -174,21 +179,28 @@ function opening(
 
 await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
 await mock.module("../../src/privy", () => ({
-  session: () => ({ ready: true, authenticated: true }),
-  signIn: async () => true,
+  session: () => ({ ready: true, authenticated }),
+  async signIn(afterLogin: () => void) {
+    await signingIn.promise
+    afterLogin()
+    return true
+  },
 
   onSession(fn: (state: { ready: boolean }) => void) {
+    sessionListeners.add(fn)
     fn({ ready: true })
-    return () => {}
+    return () => sessionListeners.delete(fn)
   },
 }))
-await mock.module("../../src/wallet-scope", () => ({ walletScope: () => scope }))
+await mock.module("../../src/wallet-scope", () => ({
+  walletScope: () => (authenticated ? scope : null),
+}))
 await mock.module("../../src/edition/coin-grid", () => ({ bindCoinGrid: () => () => {} }))
 await mock.module("../../src/edition/coin-sheet", () => ({ openCoin() {} }))
 await mock.module("../../src/edition/deposit", () => ({
   invalidateBalance() {},
   openDeposit() {},
-  readBalance: async () => 100_000_000,
+  readBalance: async () => balance ?? 100_000_000,
 }))
 await mock.module("../../src/edition/draw-audio", () => ({ prepareDrawAudio() {} }))
 await mock.module("../../src/edition/free-draw-intent", () => ({ takeLinkedDrawAudio() {} }))
@@ -257,6 +269,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
   async purchaseSource() {
     loads++
     if (sourceFailures-- > 0) throw new Error("Fixture source import failed")
+    if (authenticated && sourceReady) await sourceReady
     const services = {
       async readPool() {
         if (pool === "unreadable") throw new Error("Fixture pool unreadable")
@@ -308,6 +321,7 @@ beforeEach(() => {
     document: doc,
     window: win,
     location,
+    sessionStorage: { getItem: () => null, removeItem() {} },
     Node: Element,
     Element,
     HTMLElement: Element,
@@ -326,6 +340,11 @@ beforeEach(() => {
     el.elements.set(".network-cost dd", new Element())
     doc.elements.set(id, el)
   }
+  sessionListeners = new Set()
+  authenticated = true
+  signingIn = Promise.withResolvers()
+  balance = undefined
+  sourceReady = undefined
   clearPurchaseToast()
   notices = []
   toast = undefined
@@ -475,15 +494,58 @@ test("a same-page popstate releases the pack without losing the result", async (
   expect(signatures).toBe(1)
 })
 
-test("after leaving the purchase page the old opening only cleans up", async () => {
+test.each([
+  ["refusal", () => ({ refused: true, ...receipt }) as const, failed],
+  ["expiry", () => ({ notReceived: true, ...receipt }) as const, failed],
+  ["refund", () => ({ refunded: { paid: 120_000, signature }, ...receipt }), refunded],
+] as const)(
+  "the %s notice survives Back while the old purchase flow is active",
+  async (_, read, title) => {
+    await begin()
+    mockOpening!.startClose("closed")
+    mockOpening!.end()
+    await settle()
+    location.pathname = "/profile"
+    win.dispatchEvent(new Event("popstate"))
+    await afterRead(read)
+    expect(headlines()).toEqual([title])
+    expect(opens).toBe(1)
+    expect(signatures).toBe(1)
+  },
+)
+
+test("leaving with the pack open still announces a refusal from the active purchase", async () => {
   await begin()
   location.pathname = "/profile"
   win.dispatchEvent(new Event("popstate"))
   await afterRead(() => ({ refused: true, ...receipt }))
-  expect(headlines()).toEqual([])
+  expect(headlines()).toEqual([failed])
   expect(seen).toBe(0)
   expect(signatures).toBe(1)
 })
+
+test.each(["pack open", "acceptance pending"] as const)(
+  "a coin delivered between Back and Forward can be opened without signing again (%s)",
+  async (stage) => {
+    if (stage === "pack open") await begin()
+    else {
+      await boot()
+      await draw()
+    }
+    location.pathname = "/profile"
+    win.dispatchEvent(new Event("popstate"))
+    if (stage === "acceptance pending") await time(700)
+    await afterRead(delivered)
+    expect(headlines()).toEqual([ready])
+    expect(opens).toBe(stage === "pack open" ? 1 : 0)
+    expect(seen).toBe(0)
+    location.pathname = "/"
+    win.dispatchEvent(new Event("popstate"))
+    await draw()
+    expect(seen).toBe(1)
+    expect(signatures).toBe(1)
+  },
+)
 
 test("the fallback still presents the purchase after switching the page language", async () => {
   outage = true
@@ -520,6 +582,51 @@ test("after a failed purchase source a press retries and signs at most once", as
   expect(loads).toBe(2)
   expect(signatures).toBe(1)
 })
+
+for (const origin of ["source retry", "sign-in", "linked draw"] as const) {
+  for (const availability of ["busy", "open"] as const) {
+    test(`a direct press during the balance wait consumes the ${origin} intent when the pool is ${availability}`, async () => {
+      const balanceRead = Promise.withResolvers<number>()
+      balance = balanceRead.promise
+      switch (origin) {
+        case "source retry":
+          sourceFailures = 1
+          await boot()
+          await draw()
+          break
+        case "sign-in": {
+          authenticated = false
+          await boot()
+          await draw()
+          const sourceRead = Promise.withResolvers<void>()
+          sourceReady = sourceRead.promise
+          authenticated = true
+          for (const listener of sessionListeners) listener({ ready: true })
+          signingIn.resolve()
+          await settle()
+          sourceRead.resolve()
+          await settle()
+          break
+        }
+        case "linked draw":
+          sessionStorage.getItem = () =>
+            JSON.stringify({ source: "/profile", target: location.href, at: Date.now() })
+          await boot()
+          break
+      }
+      expect(signatures).toBe(0)
+      pool = availability
+      await draw()
+      const expectedSignatures = availability === "busy" ? 0 : 1
+      expect(signatures).toBe(expectedSignatures)
+      if (availability === "busy") expect(headlines()).toEqual(["Someone is drawing"])
+      pool = "open"
+      balanceRead.resolve(100_000_000)
+      await settle()
+      expect(signatures).toBe(expectedSignatures)
+    })
+  }
+}
 
 test("repeated purchase source failures answer each press without signing", async () => {
   sourceFailures = 3

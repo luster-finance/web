@@ -296,6 +296,23 @@ test("turning on reduced motion during the light wait immediately offers Close a
   await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
 })
 
+test("turning on reduced motion just after Skip offers Close as soon as the wait starts", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await begin(page, { wait: "40", sendMs: "20" })
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
+  await skip(page).dispatchEvent("click")
+  await page.clock.runFor(100)
+  await expect(pack(page)).toHaveAttribute("data-phase", "skip")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.runFor(250)
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await expect(close(page)).toBeVisible()
+  await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})
+
 test("a backdrop tap during the handoff cannot dismiss the unseen result card", async ({
   page,
 }) => {

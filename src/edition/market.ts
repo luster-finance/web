@@ -294,6 +294,7 @@ export default function market(signal: AbortSignal) {
       }
       return
     }
+    drawWhenReady = false
     if (event) pressed = { event, button: event.currentTarget }
     if (resumePurchase(false, event?.isTrusted) || state?.own || state?.checking) return
     if (event?.isTrusted) drawAudio.activate()
@@ -306,7 +307,7 @@ export default function market(signal: AbortSignal) {
     openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() })
   }
   function continueDraw() {
-    if (!drawWhenReady || signal.aborted || !session().ready) return
+    if (!drawWhenReady || signal.aborted || location.pathname !== path || !session().ready) return
     if (session().authenticated && (!flow || !current)) return
     drawWhenReady = false
     if (!state?.own) draw()
@@ -337,6 +338,7 @@ export default function market(signal: AbortSignal) {
   }
 
   function focusPurchase() {
+    if (!machine.isConnected || location.pathname !== path) return
     const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
     const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
     visible?.focus({ preventScroll: true })
@@ -379,7 +381,7 @@ export default function market(signal: AbortSignal) {
       indexedPool: () => indexedPool(index()),
       signal: flowSignal,
     })
-    if (!onPage()) return
+    if (!active()) return
     if (source.start.own) drawWhenReady = false
     purchased = source.start.own?.signature
     const restored = source.start.own?.ticket
@@ -414,7 +416,7 @@ export default function market(signal: AbortSignal) {
       signal: flowSignal,
       hidden: () => document.hidden,
       onChange(next) {
-        if (!onPage()) return
+        if (!active()) return
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
           reportError(new Error("Two purchases in a row were refused"))
@@ -450,7 +452,7 @@ export default function market(signal: AbortSignal) {
         }
       },
       onSubmitted(submission) {
-        if (!onPage()) return
+        if (!active()) return
         const entry = (pending = pendingPack(submission.ticket))
         let opened = false
         const open = () => {
@@ -509,7 +511,7 @@ export default function market(signal: AbortSignal) {
       },
     )
     void source.replaced?.then(() => {
-      if (!onPage()) return
+      if (!active()) return
       current = undefined
       startFlow()
     })
@@ -522,7 +524,13 @@ export default function market(signal: AbortSignal) {
       origin?: HTMLElement,
       fromLight = false,
     ) {
-      if (!onPage() || pending !== entry || entry.live || entry.fallback || entry.failed) return
+      if (!active() || pending !== entry || entry.live || entry.fallback || entry.failed) return
+      if (!onPage()) {
+        const wasClosed = entry.closed
+        entry.closed = true
+        if (!wasClosed && entry.ready && canReopen(entry)) notifyDelivery(entry)
+        return
+      }
       if (fromLight && !canReopen(entry)) return
       if (document.hidden) {
         onVisible = () => displayPending(entry, origin, fromLight)
@@ -559,7 +567,7 @@ export default function market(signal: AbortSignal) {
         (waiting) => {
           entry.live = false
           entry.fallback = false
-          if (!onPage() || pending !== entry) return
+          if (!active() || pending !== entry) return
           stopShowTimer()
           onVisible = undefined
           delete machinePack.dataset.purchaseLift
@@ -607,7 +615,7 @@ export default function market(signal: AbortSignal) {
     }
 
     function deliver(result: SavedPurchase, seen: () => void) {
-      if (!onPage()) return
+      if (!active()) return
       drawWhenReady = false
       if (result.ticket === openedElsewhere) return
       const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))

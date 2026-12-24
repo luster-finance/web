@@ -1015,8 +1015,13 @@ export function playOpening(
       orb.style.transform = orbTransform(coin.offsetTop, 1)
       light.calm()
       swell.style.transform = `scale(${orbRestScale})`
-      orb.style.opacity = reduceMotion() ? "0" : "1"
+      const reduced = reduceMotion()
+      orb.style.opacity = reduced ? "0" : "1"
       stopWaiting = startWaiting(stage, since, keepPack, true)
+      if (reduced && !keepPack) {
+        waitControls(true)
+        if (unread && !ready) void fail("unread")
+      }
     })
     await prepared
     const prize = ready

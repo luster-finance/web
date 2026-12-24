@@ -175,6 +175,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .actions { display: flex; gap: 8px; flex-wrap: wrap }
 .notice { border-radius: var(--r-md); padding: 8px 12px; background: var(--neutral); border: 1px solid var(--outline); font-size: 13px }
 .notice.error { border-color: var(--error); color: var(--error); background: #fbf3f0 }
+.index-unreachable:lang(ko) { word-break: keep-all }
 .notice.warn { border-color: var(--tertiary) }
 .notice.ok { border-color: var(--positive); color: var(--positive); background: #f1f6f3 }
 .notice .link-button { margin-left: 8px }

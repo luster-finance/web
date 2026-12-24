@@ -130,6 +130,11 @@ const messages = {
     "가격 추이({1}). 최근 {2}, 최저 {3}, 최고 {4}, 뽑기 참고가 {5}.",
   ],
   "Pool unavailable": ["残り枚数を確認できません", "奖池不可用", "풀 확인 불가"],
+  "Couldn't load this data. Check your connection and try again.": [
+    "データを読み込めません。通信を確認して、もう一度お試しください。",
+    "无法加载数据。请检查网络连接后重试。",
+    "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요.",
+  ],
   "market price": ["市場価格", "市场价格", "시장가"],
   "This page could not load. Reload it; the site may be updating.": [
     "ページを読み込めませんでした。再読み込みしてください。",

@@ -689,9 +689,33 @@ test("a draw waiting on an existing connection expires without another wallet pr
     window.dispatchEvent(new Event("wallet-test-reconnect"))
   })
   await expect.poll(() => requests.connects).toBe(2)
+  await page.evaluate(() => {
+    document.addEventListener(
+      "luster-draw-intent",
+      () => {
+        const press = JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null") as {
+          at: number
+        } | null
+        if (!press) return
+        const deadline = press.at + 30_000
+        const timers: Window = window
+        const schedule = timers.setTimeout.bind(timers)
+        timers.setTimeout = (handler, delay, ...args) => {
+          const timer = schedule(handler, delay, ...args)
+          // The route can paint the draw button before it takes the press and schedules expiry.
+          if (location.pathname === "/" && delay && Math.abs(Date.now() + delay - deadline) <= 5) {
+            timers.setTimeout = schedule
+            document.documentElement.dataset.drawDeadlineArmed = "true"
+          }
+          return timer
+        }
+      },
+      { once: true },
+    )
+  })
   await page.locator("a[data-free-draw]").click()
   await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
-  await expect(draw(page)).toHaveText("Draw now")
+  await expect(page.locator("html")).toHaveAttribute("data-draw-deadline-armed", "true")
   await page.clock.fastForward(30_001)
   await expect(toast(page).filter({ hasText: "Can’t check now" })).toHaveCount(1)
   await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))

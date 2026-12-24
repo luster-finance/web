@@ -160,8 +160,11 @@ test("a cancelled release push cannot hide a protected deletion or rename into a
 function readWorkflow(name: string) {
   return Bun.YAML.parse(readFileSync(`.github/workflows/${name}.yml`, "utf8")) as {
     on: { pull_request: { types: string[] }; push?: { branches: string[] } }
-    concurrency: { group: string; "cancel-in-progress": boolean }
-    jobs: Record<string, { if?: string; needs?: string | string[]; steps: { run: string }[] }>
+    concurrency: { group: string; "cancel-in-progress": boolean | string }
+    jobs: Record<
+      string,
+      { if?: string; needs?: string | string[]; uses?: string; steps: { run: string }[] }
+    >
   }
 }
 
@@ -227,9 +230,9 @@ test("draft transitions use the same cancellation group as the heavy PR workflow
       "ready_for_review",
       "converted_to_draft",
     ])
-    expect(run.concurrency["cancel-in-progress"]).toBe(true)
     expect(run.concurrency.group).not.toContain("github.event.action")
   }
+  expect(preview.concurrency["cancel-in-progress"]).toBe(true)
   expect(workflow.on.push?.branches).toEqual(["main", "release/**"])
   expect(workflow.jobs.check.if).toBe("always()")
   expect(workflow.jobs.classify.if).toContain("!github.event.pull_request.draft")
@@ -241,4 +244,18 @@ test("draft transitions use the same cancellation group as the heavy PR workflow
   expect(full.concurrency["cancel-in-progress"]).toBe(true)
   expect(full.concurrency.group).toContain("github.event.action == 'converted_to_draft'")
   expect(full.jobs["full-e2e"].if).toContain("!github.event.pull_request.draft")
+})
+
+test("a newer run cancels a started check for a pull request, but not for a push", () => {
+  const setting = String(workflow.concurrency["cancel-in-progress"])
+  const cancelledEvent = /^\$\{\{ github\.event_name == '(\w+)' \}\}$/.exec(setting)?.[1]
+  const cancels = (event: string) => event === cancelledEvent
+  expect(cancels("pull_request")).toBe(true)
+  expect(cancels("push")).toBe(false)
+  expect(workflow.concurrency.group).toContain("github.ref")
+
+  // A called workflow sees its caller's event, so the label run must only start from pull requests.
+  const full = readWorkflow("full-e2e")
+  expect(full.jobs["full-e2e"].uses).toBe("./.github/workflows/check.yml")
+  expect(Object.keys(full.on).every(cancels)).toBe(true)
 })

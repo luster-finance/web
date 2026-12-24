@@ -63,6 +63,7 @@ function fakeAudio() {
   }
   const speaker: PackSpeaker = {
     context: context as unknown as AudioContext,
+    reaching: undefined,
     activate() {},
     rest() {},
   }

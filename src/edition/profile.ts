@@ -6,7 +6,8 @@ import type { SavedPurchase } from "../gacha/purchase-record"
 import { sol } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
-import { onSession, signIn } from "../privy.ts"
+import { showWalletConnectionFailure } from "../operation-notice"
+import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, inventory } from "../v3/api.ts"
 import type { Asset } from "../v3/types"
@@ -21,8 +22,8 @@ import { savedPurchases } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
-const empty = (title: string, action: Node) =>
-  h("div", { className: "empty" }, h("p", {}, title), action)
+const empty = (title: string, action?: Node) =>
+  h("div", { className: "empty" }, h("p", {}, title), action ?? "")
 // Secondary: the wallet card above already holds the page's one primary action.
 const toMarket = () => h("a", { className: "btn btn-secondary", href: "/" }, "Draw a coin")
 const signInButton = () =>
@@ -86,6 +87,9 @@ export default function profile(signal: AbortSignal) {
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
   let needed: number | undefined
+  let reconnectButton: HTMLButtonElement | undefined
+  let reconnectStatus: HTMLParagraphElement | undefined
+  let connectionNotice: (() => void) | undefined
   let walletCard:
     | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
     | undefined
@@ -111,6 +115,49 @@ export default function profile(signal: AbortSignal) {
     page = to
     lock(coinsBox)
     void load()
+  }
+
+  async function reconnect() {
+    if (signal.aborted || reconnectButton?.disabled || session().wallet.kind !== "unselected")
+      return
+    connectionNotice?.()
+    const result = await reconnectWallet(signal)
+    if (signal.aborted) return
+    if (result === "connected") {
+      walletCard?.add.focus({ preventScroll: true })
+      return
+    }
+    if (session().wallet.kind !== "unselected") return
+    if (result === "cancelled" && reconnectStatus) setText(reconnectStatus, "Wallet not connected")
+    else connectionNotice = showWalletConnectionFailure(result, { retry: () => void reconnect() })
+  }
+
+  function showReconnect(connecting: boolean) {
+    const description = "Reconnect to see your balance and coins."
+    if (!reconnectButton) {
+      reconnectButton = h("button", {
+        type: "button",
+        className: "btn btn-primary",
+        onclick: () => void reconnect(),
+      })
+      reconnectStatus = h("p", { className: "sr-only", role: "status" })
+      walletBox!.replaceChildren(
+        h(
+          "div",
+          {},
+          h("p", { className: "wallet-address" }, "Wallet not connected"),
+          h("p", { className: "wallet-sub" }, description),
+          reconnectStatus,
+        ),
+        reconnectButton,
+      )
+      coinsBox!.replaceChildren(empty(description))
+      pullsBox!.replaceChildren(empty(description))
+    }
+    reconnectButton.disabled = connecting
+    setText(reconnectButton, connecting ? "Reconnecting…" : "Reconnect wallet")
+    if (connecting) reconnectButton.prepend(h("span", { className: "spinner", ariaHidden: "true" }))
+    reconnectStatus?.replaceChildren()
   }
 
   function showWallet(current: NonNullable<typeof scope>) {
@@ -277,13 +324,19 @@ export default function profile(signal: AbortSignal) {
       historySheet = null
       polling?.abort()
     }
-    if (!s.authenticated || !s.wallet) {
+    if (!next) {
       if (!s.ready) return
       scope = null
       address = null
       walletCard = undefined
       start()
-      const wait = s.authenticated
+      if (s.wallet.kind === "unselected" || s.wallet.kind === "connecting") {
+        showReconnect(s.wallet.kind === "connecting")
+        return
+      }
+      reconnectButton = undefined
+      connectionNotice?.()
+      const wait = s.wallet.kind === "creating"
       walletBox.replaceChildren(
         h(
           "div",
@@ -305,8 +358,9 @@ export default function profile(signal: AbortSignal) {
     }
     if (!next || next === scope) return
     scope = next
-    const wallet = s.wallet
-    address = wallet.address
+    reconnectButton = undefined
+    connectionNotice?.()
+    address = next.address
     page = 1
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
@@ -315,9 +369,9 @@ export default function profile(signal: AbortSignal) {
       h("p", { className: "sr-only", role: "status" }, "Loading…"),
       placeholders?.cloneNode(true) ?? "",
     )
-    showPulls(wallet.address)
+    showPulls(next.address)
     void load()
-    void readBalance(wallet.address).catch(() => {
+    void readBalance(next.address).catch(() => {
       if (!signal.aborted && walletScope() === next) paintBalance(true)
     })
   })
@@ -327,6 +381,7 @@ export default function profile(signal: AbortSignal) {
       off()
       polling?.abort()
       historySheet?.dispose()
+      connectionNotice?.()
     },
     { once: true },
   )

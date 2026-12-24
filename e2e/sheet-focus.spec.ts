@@ -1466,6 +1466,7 @@ test("design review a finger that outlasts Add SOL's exit on the avatar opens Wa
 
   await expect(deposit).toHaveCount(0)
   await expect(wallet).toBeVisible()
+  expect(await sheetFocus(wallet)).toEqual({ inside: true, ring: false })
   await settled(wallet)
   // A second click, or one that closes what the first opened, would have come by now.
   expect(await openings.evaluate((count) => count.value)).toBe(1)
@@ -1688,6 +1689,7 @@ for (const [surface, press] of [
 
     await expect(panel).not.toHaveAttribute("data-closing", "")
     expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)
+    expect(await sheetFocus(panel)).toMatchObject({ ring: false })
     await page.keyboard.press("Escape")
     await expect(panel).toHaveCount(0)
     await expect(trigger).toBeFocused()
@@ -1849,3 +1851,196 @@ test("design review Profile opens the saved result and returns to its row", asyn
     outlineStyle: "solid",
   })
 })
+
+/** What a visitor sees on the control that holds focus in the open sheet. */
+function sheetFocus(sheet: Locator) {
+  return sheet.evaluate((element) => {
+    const active = document.activeElement!
+    return {
+      inside: element.contains(active) && active !== element,
+      ring: active.matches(":focus-visible") && getComputedStyle(active).outlineStyle !== "none",
+    }
+  })
+}
+
+type OpenableSheet = {
+  sheet: string
+  review?: boolean
+  phoneOnly?: boolean
+  visit(page: Page): Promise<{ trigger: Locator; dialog: Locator }>
+}
+
+const reviewPage = (page: Page, path: string) => page.goto(new URL(path, reviewURL).href)
+
+const openableSheets: OpenableSheet[] = [
+  {
+    sheet: "trade",
+    async visit(page) {
+      await page.goto(trade)
+      return { trigger: tradeOpener(page), dialog: tradeSheet(page) }
+    },
+  },
+  {
+    sheet: "Sort & filter",
+    async visit(page) {
+      await page.goto("/market?lang=en")
+      return {
+        trigger: page.getByRole("button", { name: "Sort & filter" }),
+        dialog: page.getByRole("dialog", { name: "Sort & filter" }),
+      }
+    },
+  },
+  {
+    sheet: "coin",
+    async visit(page) {
+      // Reduced motion keeps the recent pulls still under the pointer.
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const blockTime = Math.floor(Date.now() / 1000)
+      await page.route("**/api/v3/events?**", (route) =>
+        route.fulfill({
+          json: {
+            items: [{ kind: "settle", ok: true, serials: [62], signature: "e2e-62", blockTime }],
+            pages: 1,
+          },
+        }),
+      )
+      await page.goto("/?lang=en")
+      return {
+        trigger: page.getByRole("button", { name: /Wrenford Dragon Rider/ }),
+        dialog: page.getByRole("dialog", { name: "Wrenford Dragon Rider" }),
+      }
+    },
+  },
+  {
+    sheet: "Account",
+    review: true,
+    phoneOnly: true,
+    async visit(page) {
+      await reviewPage(page, "/?review=signed-in&lang=en")
+      return {
+        trigger: page.getByRole("button", { name: "Account", exact: true }),
+        dialog: page.getByRole("dialog", { name: "Account", exact: true }),
+      }
+    },
+  },
+  {
+    sheet: "Add SOL",
+    review: true,
+    async visit(page) {
+      await reviewPage(page, "/profile?review=funded&lang=en")
+      return {
+        trigger: page
+          .locator("#p-wallet")
+          .getByRole("button", { name: "Add SOL", exact: true, includeHidden: true }),
+        dialog: page.getByRole("dialog", { name: "Add SOL", exact: true }),
+      }
+    },
+  },
+]
+
+for (const { sheet, review, phoneOnly, ...target } of openableSheets) {
+  for (const input of ["touch", "mouse", "mouse on the focused trigger", "Enter", "Space"]) {
+    const title = `${review ? "design review " : ""}${sheet} sheet opened by ${input} shows its first focus ring only for keys`
+    test(title, async ({ page, isMobile }) => {
+      test.skip(!!review && !reviewURL, "Requires the isolated design-review Worker")
+      test.skip(!!phoneOnly && !isMobile, "Account is a menu on desktop")
+      const { trigger, dialog } = await target.visit(page)
+      await expect(trigger).toBeEnabled()
+      await trigger.scrollIntoViewIfNeeded()
+      const keys = input === "Enter" || input === "Space"
+      if (keys || input === "mouse on the focused trigger") {
+        await tabTo(page, trigger)
+        expect(await focusState(trigger)).toMatchObject({ visible: true })
+      }
+      const scroll = await page.evaluate(() => scrollY)
+      if (keys) await page.keyboard.press(input)
+      else if (input === "touch") await trigger.tap()
+      else await trigger.click()
+
+      await expect(dialog).toBeVisible()
+      expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: keys })
+      expect(await page.evaluate(() => scrollY)).toBe(scroll)
+
+      if (await dialog.evaluate((element) => element.matches(":modal"))) {
+        await tabInside(page, dialog, "Shift+Tab")
+        expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
+      }
+      await tabInside(page, dialog, "Tab")
+      expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
+
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
+      expect(await focusState(trigger)).toMatchObject({ focused: true, visible: true })
+    })
+  }
+}
+
+for (const query of ["coin=62&lang=ja", "coin=62&lang=en"]) {
+  test(`a coin link /?${query} opens without a focus ring until a key moves focus`, async ({
+    page,
+  }) => {
+    await page.goto(`/?${query}`)
+    const dialog = page.locator("dialog.sheet:modal")
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
+    expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: false })
+    await tabInside(page, dialog, "Shift+Tab")
+    expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
+    await tabInside(page, dialog, "Tab")
+    expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+  })
+}
+
+for (const input of ["touch", "keyboard"] as const) {
+  test(`design review Add SOL opened from the Account sheet by ${input} shows its first focus ring only for keys`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL || !isMobile, "Requires the mobile Account fixture")
+    await reviewPage(page, "/?review=signed-in&lang=en")
+    const account = page.getByRole("dialog", { name: "Account", exact: true })
+    const add = account.getByRole("menuitem", { name: "Add SOL", exact: true })
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    await open(page, page.getByRole("button", { name: "Account", exact: true }), input)
+    await expect(account).toBeVisible()
+    if (input === "keyboard") {
+      await page.keyboard.press("ArrowDown")
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Enter")
+    } else await add.tap()
+    await expect(deposit).toBeVisible()
+    expect(await sheetFocus(deposit)).toEqual({ inside: true, ring: input === "keyboard" })
+    await expect(account).toHaveCount(0)
+    expect(await sheetFocus(deposit)).toEqual({ inside: true, ring: input === "keyboard" })
+  })
+}
+
+for (const [from, to] of [
+  [390, 700],
+  [700, 390],
+] as const) {
+  for (const input of ["touch", "mouse", "keyboard", "touch, then Tab"] as const) {
+    test(`Sort & filter opened by ${input} keeps its focus ring as it was from ${from}px to ${to}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: from, height: 844 })
+      await page.goto("/market?lang=en")
+      const trigger = page.getByRole("button", { name: "Sort & filter" })
+      const dialog = page.getByRole("dialog", { name: "Sort & filter" })
+      const modal = () => dialog.evaluate((element) => element.matches(":modal"))
+      await expect(trigger).toBeEnabled()
+      await open(page, trigger, input === "touch, then Tab" ? "touch" : input)
+      await expect(dialog).toBeVisible()
+      expect(await modal()).toBe(from === 390)
+      if (input === "touch, then Tab") await page.keyboard.press("Tab")
+      const ring = input === "keyboard" || input === "touch, then Tab"
+      expect(await sheetFocus(dialog)).toEqual({ inside: true, ring })
+
+      await page.setViewportSize({ width: to, height: 844 })
+      await expect.poll(modal).toBe(to === 390)
+      expect(await sheetFocus(dialog)).toEqual({ inside: true, ring })
+    })
+  }
+}

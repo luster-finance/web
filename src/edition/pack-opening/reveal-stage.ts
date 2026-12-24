@@ -92,6 +92,7 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
   let unset: (() => void)[] = []
   let working = false
   let arranged: { key: string; players: Player[]; late: Track[] } | undefined
+  let rising: { tier: TierId; players: Player[] } | undefined
 
   const paintings = (tier: TierId): (() => void)[] => {
     const bright = tier === "rare" || tier === "grail"
@@ -198,29 +199,40 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
     },
     /** Starts everything at once, on the clock of the page. An abort leaves each part where it is. */
     play(tier: TierId, origin: number, light: Light, until: AbortSignal) {
+      // With reduced motion nothing was drawn, and it can have been turned off since.
+      this.prepare(tier)
       settle()
       const show =
         arranged?.key === showOf(tier, light)
           ? arranged
           : { players: [], late: choreography(tier, light) }
-      const players = [
-        ...show.players,
-        ...show.late.map(({ part, stops }) => player(parts[part], stops)),
-      ]
-      start(players, origin, until)
+      const late = show.late.map(({ part, stops }) => player(parts[part], stops))
+      start([...show.players, ...late], origin, until)
+      rising = { tier, players: late.filter((_, i) => !early(show.late[i]!)) }
       field.play(tier, origin, nameBox)
     },
+    /** The page changed its size during the show: the light goes to where the coin is now. */
+    aim(light: Light) {
+      if (!rising) return
+      const tracks = choreography(rising.tier, light).filter((track) => !early(track))
+      for (const [i, { animation }] of rising.players.entries())
+        (animation.effect as KeyframeEffect).setKeyframes(keyframes(tracks[i]!.stops))
+    },
   }
+}
+
+function keyframes(stops: Stop[]): Keyframe[] {
+  const [first, last] = [stops[0]!.at, stops.at(-1)!.at]
+  return stops.map(({ at, ...frame }) => ({ ...frame, offset: (at - first) / (last - first) }))
 }
 
 /** An animation that does nothing until it gets its time to start. */
 function player(element: HTMLElement, stops: Stop[]): Player {
   const [first, last] = [stops[0]!.at, stops.at(-1)!.at]
-  const effect = new KeyframeEffect(
-    element,
-    stops.map(({ at, ...frame }) => ({ ...frame, offset: (at - first) / (last - first) })),
-    { duration: last - first, fill: "forwards" },
-  )
+  const effect = new KeyframeEffect(element, keyframes(stops), {
+    duration: last - first,
+    fill: "forwards",
+  })
   return { animation: new Animation(effect, document.timeline), first }
 }
 

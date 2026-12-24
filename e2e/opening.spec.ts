@@ -1198,6 +1198,88 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "grail")
   })
 
+  test("reduced motion turned off before the tear still draws the light of the reveal", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
+    const id = await visit(page, "pack-grail")
+    await art
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await page.waitForLoadState("networkidle")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await expect(opening(page)).toHaveAttribute("data-rm", "0")
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    const drawn = await opening(page)
+      .locator(".ray, .colours")
+      .evaluateAll((canvases) =>
+        (canvases as HTMLCanvasElement[]).map((canvas) =>
+          canvas
+            .getContext("2d")!
+            .getImageData(0, 0, canvas.width, canvas.height)
+            .data.some((value) => value > 0),
+        ),
+      )
+    expect(drawn).toEqual([true, true, true])
+    await proof(page, id, "grail")
+  })
+
+  test("a new page size keeps the light of the cut before the tear, and leaves it out after", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    const { width, height } = page.viewportSize()!
+    const resize = async (by: number) => {
+      await page.setViewportSize({ width, height: height - by })
+      await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height - by)
+    }
+    const light = opening(page).locator(".ambient")
+    const strength = () => light.evaluate((node) => Number(getComputedStyle(node).opacity))
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
+      await expect.poll(strength).toBeGreaterThan(0.3)
+      const before = await strength()
+      await resize(40)
+      expect(await strength()).toBeCloseTo(before, 2)
+    })
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await expect(light).toHaveCSS("opacity", "0")
+    await resize(80)
+    await expect(light).toHaveCSS("opacity", "0")
+    await proof(page, id, "grail")
+  })
+
+  test("the rising light goes to where the coin lands after the page changes its size", async ({
+    page,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "core")
+    const { width, height } = page.viewportSize()!
+    const landing = () =>
+      opening(page)
+        .locator(".coin-pos")
+        .evaluate((node) => (node as HTMLElement).offsetTop)
+    const before = await landing()
+    await page.setViewportSize({ width, height: height - 160 })
+    await expect.poll(landing).toBeLessThan(before - 20)
+    await expect
+      .poll(async () => {
+        const box = await opening(page)
+          .locator(".orb")
+          .evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+        return Math.abs(box.y + box.height / 2 - (await landing()))
+      })
+      .toBeLessThan(2)
+    await proof(page, id, "grail")
+  })
+
   test("a tear that comes while the reveal is being set up still shows all of it", async ({
     page,
   }) => {

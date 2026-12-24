@@ -299,6 +299,8 @@ export function playOpening(
     })
     paintTear()
     arrange?.()
+    if (phase === "wait") orb.style.transform = lightPath(1).from
+    light.aim(lightPath(1))
   }
 
   const orbCenter = () => sceneTop + tearY - clamp(pageHeight * 0.07, 40, 80)
@@ -326,7 +328,8 @@ export function playOpening(
       node.style.transform = mask
       node.style.opacity = String(clamp(light * 1.5))
     }
-    ambient.style.opacity = String(light * 0.8)
+    // Once the pack is open or skipped this light fades for good, and a new page size must not bring it back.
+    if (!torn && !advancing) ambient.style.opacity = String(light * 0.8)
     tip.style.transform = translate(x, tearY)
     tip.style.opacity = String(!reduced && peeled && flight === 0 && progress < 1 ? 0.75 : 0)
     fringe.style.opacity = String(light)

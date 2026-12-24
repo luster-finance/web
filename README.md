@@ -66,6 +66,17 @@ Agents verify UI changes with [verify-luster-web](.agents/skills/verify-luster-w
 
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The suite that sends real Devnet transactions (`purchase.devnet`) runs only when asked, with a test buyer whose key stays in another program; each run takes one coin of the shared stock.
 
+To test wallet reloads with simulated Privy and wallet connections, build and start the fixture Worker in one terminal. Run the Playwright command in a second terminal. The tests stop at the signature request and send no transaction.
+
+```sh
+bun run build --mode wallet-reload
+bun run start --mode wallet-reload --host 127.0.0.1 --port 5179 --strictPort
+```
+
+```sh
+WALLET_RELOAD_E2E=1 BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-reload.spec.ts --project='desktop-*'
+```
+
 See [Web PR previews](docs/PR-PREVIEW.md) for the approved upload and PR comment.
 See [Testnet deployment](docs/DEPLOYMENT.md) for the bridge, promotion and rollback steps.
 

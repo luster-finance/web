@@ -13,6 +13,7 @@ import {
 } from "@privy-io/react-auth/solana"
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit"
 import { getWallets } from "@wallet-standard/app"
+import type { Wallet } from "@wallet-standard/base"
 // Privy sign-in for the whole app. React runs only Privy's provider and modal; a bridge component copies
 // Privy's state into a small store that the vanilla pages read, and exposes sign-in, sign-out and signing.
 import { createElement as e, useEffect } from "react"
@@ -31,8 +32,28 @@ type Actions = {
 const PRIVY_APP_ID = import.meta.env.VITE_PRIVY_APP_ID || "cmxg0cqis00lw0gjtz1oy8b28"
 let actions: Actions | null = null
 let resolveReady: (() => void) | undefined
-let modalConnection: PromiseWithResolvers<string> | undefined
+let modalConnection:
+  | { answer: PromiseWithResolvers<string>; opening: ReturnType<typeof setTimeout> | undefined }
+  | undefined
 let connectModalOpen = false
+const EXTENSION_APPROVAL_MS = 60_000
+const MODAL_OPEN_MS = 10_000
+
+function supportsSigning(wallet: Wallet) {
+  const feature = wallet.features["solana:signTransaction"] as
+    | { signTransaction?: unknown }
+    | undefined
+  return typeof feature?.signTransaction === "function"
+}
+
+function signingAccount(wallet: Actions["wallets"][number]) {
+  return (
+    supportsSigning(wallet.standardWallet) &&
+    wallet.standardWallet.accounts.some((account) => account.address === wallet.address)
+  )
+}
+
+const walletClientName = (name: string) => name.toLowerCase().replaceAll(" ", "_")
 
 function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[] {
   return (
@@ -58,17 +79,21 @@ function Bridge() {
   const { wallets, ready: walletsReady } = useWallets()
   const { isOpen } = useModalStatus()
   const { connectWallet } = useConnectWallet({
-    onSuccess: ({ wallet }) => modalConnection?.resolve(wallet.address),
+    onSuccess({ wallet }) {
+      if (connectModalOpen) modalConnection?.answer.resolve(wallet.address)
+    },
     onError(error) {
-      // Privy also reports this code when its connect-only modal is closed.
-      if (error !== "generic_connect_wallet_error") modalConnection?.reject(error)
+      // An open modal shows its own error and Retry. Privy also emits a generic error on close.
+      if (!connectModalOpen && error !== "generic_connect_wallet_error")
+        modalConnection?.answer.reject(error)
     },
   })
   useEffect(() => {
+    const wasOpen = connectModalOpen
     connectModalOpen = isOpen
-    if (isOpen || !modalConnection) return
-    modalConnection.reject(new Error("User cancelled the connection."))
-    modalConnection = undefined
+    if (!modalConnection) return
+    if (isOpen) clearTimeout(modalConnection.opening)
+    else if (wasOpen) modalConnection.answer.reject(new Error("User cancelled the connection."))
   }, [isOpen])
   // Privy reports a cancelled or failed sign-in here (for example an origin not allowed for this app ID).
   const { login } = useLogin({
@@ -97,16 +122,14 @@ function Bridge() {
     actions = { login, logout, wallets, signing, connectWallet }
     if (ready) resolveReady?.()
     const linked = linkedWallets(user)
+    const externalOnly = linked.length > 0 && linked.every((wallet) => wallet.client !== "privy")
     publishProviderSession(
       {
-        ready:
-          ready &&
-          (!authenticated ||
-            (!!user && (walletsReady || linked.some((w) => w.client !== "privy")))),
+        ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
         authenticated,
-        wallets: wallets.map((wallet) =>
-          connectedWallet(wallet.address, wallet.standardWallet.name),
-        ),
+        wallets: wallets
+          .filter(signingAccount)
+          .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name)),
         user:
           authenticated && user
             ? {
@@ -190,45 +213,74 @@ export function logout() {
   return actions?.logout()
 }
 
-function untilAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+function untilAborted<T>(signal: AbortSignal, work: Promise<T>, timeout?: number): Promise<T> {
   return new Promise((resolve, reject) => {
-    const abort = () => reject(signal.reason)
+    const timer =
+      timeout === undefined
+        ? undefined
+        : setTimeout(() => fail(new Error("The wallet did not respond.")), timeout)
+    const clear = () => {
+      clearTimeout(timer)
+      signal.removeEventListener("abort", abort)
+    }
+    const fail = (error: unknown) => {
+      clear()
+      reject(error)
+    }
+    const abort = () => fail(signal.reason)
     signal.addEventListener("abort", abort, { once: true })
     if (signal.aborted) abort()
-    void work.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort))
+    void work.then((value) => {
+      clear()
+      resolve(value)
+    }, fail)
   })
 }
 
-export async function connect(client: string | undefined, signal: AbortSignal) {
+export async function connect(account: LinkedWallet | undefined, signal: AbortSignal) {
   if (!actions) throw new Error("Sign in first.")
   signal.throwIfAborted()
-  const direct = getWallets()
-    .get()
-    .find((wallet) => wallet.name.toLowerCase().split(" ").join("_") === client)
+  const client = account?.client && walletClientName(account.client)
+  const direct = client
+    ? getWallets()
+        .get()
+        .find(
+          (wallet) =>
+            walletClientName(wallet.name) === client &&
+            wallet.chains.some((chain) => chain.startsWith("solana:")),
+        )
+    : undefined
   const feature = direct?.features["standard:connect"] as
     | { connect?: () => Promise<{ accounts: readonly { address: string }[] }> }
     | undefined
-  if (feature && typeof feature.connect === "function") {
-    const { accounts } = await untilAborted(signal, feature.connect())
-    const account = accounts[0]
-    if (!account) throw new Error("The wallet returned no account.")
-    return account.address
+  if (direct && typeof feature?.connect === "function") {
+    if (!supportsSigning(direct)) throw new Error("The wallet cannot sign transactions.")
+    const { accounts } = await untilAborted(signal, feature.connect(), EXTENSION_APPROVAL_MS)
+    const selected = accounts.find((wallet) => wallet.address === account?.address) ?? accounts[0]
+    if (!selected) throw new Error("The wallet returned no account.")
+    return selected.address
   }
-  // Leave ownership with Privy until the modal closes, including when our wait expires.
-  if (modalConnection) throw new Error("A wallet connection window is already open.")
-  const attempt = (modalConnection = Promise.withResolvers<string>())
+  const answer = Promise.withResolvers<string>()
+  const attempt = (modalConnection = {
+    answer,
+    opening: connectModalOpen
+      ? undefined
+      : setTimeout(
+          () => answer.reject(new Error("The wallet window did not open.")),
+          MODAL_OPEN_MS,
+        ),
+  })
   try {
     actions.connectWallet({ walletChainType: "solana-only" })
-    return await untilAborted(signal, attempt.promise)
+    return await untilAborted(signal, answer.promise)
   } finally {
-    if (modalConnection === attempt && !connectModalOpen) modalConnection = undefined
+    clearTimeout(attempt.opening)
+    if (modalConnection === attempt) modalConnection = undefined
   }
 }
 
 function signer(address: string) {
-  return actions?.wallets.find(
-    (w) => w.address === address && w.standardWallet.accounts.some((a) => a.address === address),
-  )
+  return actions?.wallets.find((wallet) => wallet.address === address && signingAccount(wallet))
 }
 
 export const canSign = (address: string) => !!signer(address)

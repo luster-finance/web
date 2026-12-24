@@ -16,6 +16,11 @@ const balance = (page: Page) => profile(page).locator(".wallet-balance")
 const account = (page: Page) => page.getByRole("button", { name: "Account", exact: true })
 const draw = (page: Page) => page.locator("#m-action > button")
 const toast = (page: Page) => page.locator(".operation-toast")
+const connect = (page: Page) => page.getByRole("button", { name: "Connect test wallet" })
+const close = (page: Page) => page.getByRole("button", { name: "Close test wallet" })
+const reconnect = (page: Page) => profile(page).getByRole("button", { name: "Reconnect wallet" })
+const remembered = (page: Page) =>
+  page.evaluate(() => localStorage.getItem("luster-wallet-selection:wallet-reload-user"))
 
 const buyer = new PublicKey(new Uint8Array(32).fill(7))
 const other = new PublicKey(new Uint8Array(32).fill(8))
@@ -62,8 +67,46 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
         chains,
         features: ["solana:signTransaction"] as const,
       }))
-      let connected: typeof initial = []
+      const embedded = wallets.find((wallet) => wallet.walletClientType === "privy")
+      let connected = initial.filter((account) => account.address === embedded?.address)
       const listeners = new Set<(input: { accounts: typeof initial }) => void>()
+      const standard = {
+        "standard:connect": {
+          version: "1.0.0",
+          async connect() {
+            await browser.countWalletConnection()
+            const mode = sessionStorage.getItem("wallet-connect-mode")
+            if (mode === "late")
+              await new Promise<void>((resolve) =>
+                window.addEventListener("wallet-test-approve", () => resolve(), { once: true }),
+              )
+            if (mode === "locked") throw new Error("The wallet is locked")
+            if (mode === "cancel") throw new Error("User rejected the request.")
+            const accounts =
+              mode === "many" ? [initial[1]!, initial[0]!] : [initial[mode === "wrong" ? 1 : 0]!]
+            if (mode !== "no-signer") {
+              connected = accounts
+              document.documentElement.dataset.walletTestConnected = accounts[0]!.address
+              listeners.forEach((handler) => handler({ accounts }))
+            }
+            return { accounts }
+          },
+        },
+        "standard:events": {
+          version: "1.0.0",
+          on(_: string, handler: (input: { accounts: typeof initial }) => void) {
+            listeners.add(handler)
+            return () => listeners.delete(handler)
+          },
+        },
+      }
+      const signing = {
+        version: "1.0.0",
+        async signTransaction() {
+          await browser.countWalletSignature()
+          return new Promise(() => {})
+        },
+      }
       const wallet = {
         name: "Reload test wallet",
         version: "1.0.0",
@@ -72,44 +115,36 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
         get accounts() {
           return connected
         },
-        features: {
-          "standard:connect": {
-            version: "1.0.0",
-            async connect() {
-              await browser.countWalletConnection()
-              const mode = sessionStorage.getItem("wallet-connect-mode")
-              if (mode === "silent") return new Promise(() => {})
-              if (mode === "locked") throw new Error("The wallet is locked")
-              if (mode === "cancel") throw new Error("User rejected the request.")
-              connected = [initial[mode === "wrong" ? 1 : 0]!]
-              listeners.forEach((handler) => handler({ accounts: connected }))
-              return { accounts: connected }
-            },
-          },
-          "standard:events": {
-            version: "1.0.0",
-            on(_: string, handler: (input: { accounts: typeof initial }) => void) {
-              listeners.add(handler)
-              return () => listeners.delete(handler)
-            },
-          },
-          "solana:signTransaction": {
-            version: "1.0.0",
-            async signTransaction() {
-              await browser.countWalletSignature()
-              return new Promise(() => {})
-            },
-          },
+        get features() {
+          return sessionStorage.getItem("wallet-test-no-sign") === "true"
+            ? standard
+            : { ...standard, "solana:signTransaction": signing }
         },
       } satisfies Wallet
-      const register = (api: WindowAppReadyEventAPI) => api.register(wallet)
+      const register = (api: WindowAppReadyEventAPI) => {
+        if (sessionStorage.getItem("wallet-test-sui") === "true")
+          api.register({
+            ...wallet,
+            chains: ["sui:mainnet"],
+            accounts: [],
+            features: {
+              ...wallet.features,
+              "standard:connect": {
+                async connect() {
+                  return { accounts: [initial[1]!] }
+                },
+              },
+            },
+          })
+        api.register(wallet)
+      }
       browser.addEventListener("wallet-standard:app-ready", (event) => register(event.detail))
       window.dispatchEvent(new CustomEvent("wallet-standard:register-wallet", { detail: register }))
     },
     {
       wallets,
       email,
-      choices: [buyer, wrong].map((key) => ({
+      choices: [buyer, wrong, other].map((key) => ({
         address: key.toBase58(),
         bytes: [...key.toBytes()],
       })),
@@ -165,7 +200,7 @@ test("an unfunded address opens Add SOL before opening the wallet", async ({ pag
   expect(control.asked.quote).toBeUndefined()
 })
 
-for (const mode of ["locked", "silent", "wrong", "cancel"] as const) {
+for (const mode of ["locked", "late", "wrong", "cancel"] as const) {
   test(`a ${mode} wallet never requests a quote, and the next press can recover`, async ({
     page,
   }) => {
@@ -173,7 +208,14 @@ for (const mode of ["locked", "silent", "wrong", "cancel"] as const) {
     await signIn(page)
     await page.goto("/?lang=en")
     await page.evaluate((mode) => sessionStorage.setItem("wallet-connect-mode", mode), mode)
+    if (mode === "late") await page.clock.install()
     await draw(page).click()
+    if (mode === "late") {
+      await expect.poll(() => requests.connects).toBe(2)
+      await page.clock.fastForward(12_000)
+      await expect(draw(page)).toHaveText("Confirm in your wallet…", { timeout: 2_000 })
+      await page.clock.fastForward(49_000)
+    }
     await expect(draw(page)).toHaveText("Draw now", { timeout: 18_000 })
     if (mode === "cancel") {
       await expect(page.locator("#m-action [role=status]")).toContainText(
@@ -194,6 +236,13 @@ for (const mode of ["locked", "silent", "wrong", "cancel"] as const) {
     expect(control.asked.sendTransaction).toBeUndefined()
     expect(requests).toEqual({ connects: 2, signatures: 0 })
     await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))
+    if (mode === "late") {
+      await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+      await page.clock.fastForward(1000)
+      await expect(draw(page)).toHaveText("Draw now")
+      expect(requests.signatures).toBe(0)
+      expect(control.asked.quote).toBeUndefined()
+    }
     if (mode === "cancel") await draw(page).click()
     else await toast(page).getByRole("button", { name: "Retry" }).click()
     await expect.poll(() => requests.signatures).toBe(1)
@@ -201,6 +250,19 @@ for (const mode of ["locked", "silent", "wrong", "cancel"] as const) {
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 }
+
+test("reconnect accepts the displayed account when the wallet returns it second", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "many"))
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
 
 test("a remembered choice wins over a newer linked account after reload", async ({ page }) => {
   const { requests } = await setup(page, [linked(other, 10), linked(buyer)])
@@ -224,9 +286,8 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await signIn(page)
   await expect(profile(page)).toContainText("Wallet not connected")
   await expect(balance(page)).toHaveCount(0)
-  const reconnect = profile(page).getByRole("button", { name: "Reconnect wallet" })
   await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "wrong"))
-  await reconnect.click()
+  await reconnect(page).click()
   await expect(profile(page).getByRole("button", { name: "Reconnecting…" })).toBeDisabled()
   await page.getByRole("button", { name: "Connect test wallet" }).click()
   await expect(toast(page)).toContainText("A different wallet is connected.")
@@ -268,6 +329,29 @@ test("an email account shows creation until it has a wallet, then keeps its bala
   expect(requests.connects).toBe(0)
 })
 
+test("an embedded wallet with an external account waits for Privy to load the signer", async ({
+  page,
+}) => {
+  const { requests } = await setup(
+    page,
+    [linked(other, 20, "privy"), linked(buyer)],
+    "buyer@example.test",
+  )
+  await signIn(page)
+  await expect(profile(page).getByRole("link", { name: short(other.toBase58()) })).toBeVisible()
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-signer-ready", "false"))
+  await page.reload()
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-sdk", "pending")
+  await expect(account(page)).toHaveCount(0)
+  await expect(balance(page)).toHaveCount(0)
+  await page.evaluate(() => {
+    sessionStorage.removeItem("wallet-test-signer-ready")
+    window.dispatchEvent(new Event("wallet-test-signers-changed"))
+  })
+  await expect(profile(page).getByRole("link", { name: short(other.toBase58()) })).toBeVisible()
+  expect(requests.connects).toBe(0)
+})
+
 test("an open purchase resumes after reload without asking the wallet or taking another quote", async ({
   page,
 }) => {
@@ -303,3 +387,224 @@ test("an open purchase resumes after reload without asking the wallet or taking 
   expect(control.asked.quote).toBeUndefined()
   expect(control.asked.sendTransaction).toBeUndefined()
 })
+
+test("a Solana wallet reconnects even if a wallet for another chain has the same name", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-sui", "true"))
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+})
+
+test("a mixed-case wallet name returned by Privy reconnects directly", async ({ page }) => {
+  const { control, requests } = await setup(page, [linked(buyer, 20, "Reload Test Wallet")])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await expect(connect(page)).toHaveCount(0)
+  expect(requests.connects).toBe(2)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("signing out cancels a wallet connection without a failure toast or purchase", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "late"))
+  await draw(page).click()
+  await expect.poll(() => requests.connects).toBe(2)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(account(page)).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-connected", address)
+  await expect(toast(page)).toHaveCount(0)
+  expect(await remembered(page)).toBeNull()
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a wallet without transaction signing cannot take a quote", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-no-sign", "true"))
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await expect(toast(page)).toContainText("Couldn’t connect your wallet.")
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("an embedded wallet can still ask for a purchase signature", async ({ page }) => {
+  const { control, requests } = await setup(
+    page,
+    [linked(buyer, 20, "privy")],
+    "buyer@example.test",
+  )
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(requests.connects).toBe(0)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("Gacha continues after a slow approval in the open Privy modal", async ({ page }) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.clock.install()
+  await draw(page).click()
+  await expect(connect(page)).toBeVisible()
+  await page.clock.fastForward(75_000)
+  await expect(draw(page)).toHaveText("Confirm in your wallet…")
+  await expect(toast(page)).toHaveCount(0)
+  expect(control.asked.quote).toBeUndefined()
+  await connect(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(await remembered(page)).toBe(address)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a Privy modal that never opens can be retried and closed", async ({ page }) => {
+  await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-modal", "never"))
+  await page.clock.install()
+  await reconnect(page).click()
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-modal", "blocked")
+  await page.clock.fastForward(11_000)
+  await expect(toast(page)).toContainText("Couldn’t connect your wallet.")
+  await page.evaluate(() => sessionStorage.removeItem("wallet-test-modal"))
+  await toast(page).getByRole("button", { name: "Retry" }).click()
+  await close(page).click()
+  await expect(reconnect(page)).toBeEnabled()
+  await expect(toast(page)).toHaveCount(0)
+  await reconnect(page).click()
+  await connect(page).click()
+  await expect(balance(page)).toHaveText("1.0000 SOL")
+})
+
+test("approving after Retry inside the Privy modal continues Gacha on the same press", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "cancel"))
+  await draw(page).click()
+  await connect(page).click()
+  const retry = page.getByRole("button", { name: "Retry test wallet" })
+  await expect(retry).toBeVisible()
+  await expect(draw(page)).toHaveText("Confirm in your wallet…")
+  await expect(toast(page)).toHaveCount(0)
+  expect(control.asked.quote).toBeUndefined()
+  expect(requests.signatures).toBe(0)
+  await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))
+  await retry.click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("closing the Privy modal after a refusal allows another draw", async ({ page }) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "cancel"))
+  await draw(page).click()
+  await connect(page).click()
+  await expect(page.getByRole("button", { name: "Retry test wallet" })).toBeVisible()
+  await close(page).click()
+  await expect(page.locator("#m-action [role=status]")).toContainText(
+    "Wallet not connected. Nothing was sent.",
+  )
+  await expect(toast(page)).toHaveCount(0)
+  expect(control.asked.quote).toBeUndefined()
+  await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))
+  await draw(page).click()
+  await connect(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a late modal approval is used only with a new press and a registered account", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  let accountAtQuote: string | null = null
+  await page.route("**/api/gacha/quote", async (route) => {
+    accountAtQuote = await remembered(page)
+    await route.fallback()
+  })
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "late"))
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await draw(page).click()
+    await connect(page).click()
+    await expect.poll(() => requests.connects).toBe(2 + attempt)
+    await close(page).click()
+    await expect(draw(page)).toHaveText("Draw now")
+    if (attempt === 1) {
+      await draw(page).click()
+      await expect(connect(page)).toBeVisible()
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+    if (attempt === 0) {
+      await expect(page.locator("html")).toHaveAttribute("data-wallet-test-connected", address)
+      await expect(draw(page)).toHaveText("Draw now")
+      expect(await remembered(page)).toBeNull()
+      expect(control.asked.quote).toBeUndefined()
+      expect(requests.signatures).toBe(0)
+    }
+  }
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(await remembered(page)).toBe(address)
+  expect(accountAtQuote).toBe(address)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+  await close(page).click()
+  await account(page).click()
+  await expect(page.locator(".account-identity")).toContainText(short(address))
+})
+
+for (const path of ["/profile?lang=en", "/?lang=en"]) {
+  test(`an approved account without a signer is not remembered on ${path}`, async ({ page }) => {
+    const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+    await signIn(page)
+    await page.goto(path)
+    const inProfile = path.startsWith("/profile")
+    await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "no-signer"))
+    await page.clock.install()
+    await (inProfile ? reconnect(page) : draw(page)).click()
+    await connect(page).click()
+    await expect(connect(page)).toHaveCount(0)
+    await page.clock.fastForward(11_000)
+    await expect(toast(page)).toContainText("Couldn’t connect your wallet.")
+    expect(await remembered(page)).toBeNull()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.quote).toBeUndefined()
+    if (inProfile) await expect(balance(page)).toHaveCount(0)
+    else await expect(draw(page)).toHaveText("Draw now")
+    await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))
+    await toast(page).getByRole("button", { name: "Retry" }).click()
+    await connect(page).click()
+    if (inProfile) await expect(balance(page)).toHaveText("1.0000 SOL")
+    else await expect.poll(() => requests.signatures).toBe(1)
+    expect(await remembered(page)).toBe(address)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+}

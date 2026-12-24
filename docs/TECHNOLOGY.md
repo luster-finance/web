@@ -81,7 +81,7 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 [check.yml](../.github/workflows/check.yml) は `static`（整形、lint、型）、`unit`、`build`、`e2e` を並列に動かし、最後の `check` が全 job の成功を確かめる。1つでも失敗・取り消し・スキップになると `check` は失敗する。マージの条件に使うのは `check` だけ。
 
-`e2e` の各行は、自分の runner で Worker をビルドして起動し、`tests` のコマンドを上から順に実行する。`server` は、公開ビルドの `public`（5179）、確認用ビルドの `design-review`（5180）、PR プレビューの `pr-preview`（5181）から選ぶ。E2E のファイルを増やすときは、同じ `server` で所要時間の短い行に追記する。別のビルドが要るときは、起動 step の `case` に1つ、行を1つ足す。`check` の `needs` は変えなくてよい。
+`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
 ### 開封のレビュー用 Worker
 

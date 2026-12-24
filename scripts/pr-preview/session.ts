@@ -51,7 +51,7 @@ export function mountPrivy() {
   scenario = query.get("wallet-reload")
   if (scenario === "unselected") publish(unselected)
   else if (scenario === "creating") publish({ kind: "creating", account: null, signer: null })
-  else if (["ready", "unavailable", "different", "cancelled"].includes(scenario ?? ""))
+  else if (["ready", "slow", "unavailable", "different", "cancelled"].includes(scenario ?? ""))
     publish(disconnected)
 }
 export async function signIn() {
@@ -62,12 +62,12 @@ export async function reconnectWallet(signal: AbortSignal): Promise<WalletConnec
   const before = fixture
   if (!before || before.kind === "connecting") return "unavailable"
   publish({ kind: "connecting", account: before.account, signer: null })
-  await new Promise<void>((resolve) => setTimeout(resolve, 700))
+  await new Promise<void>((resolve) => setTimeout(resolve, scenario === "slow" ? 13_000 : 700))
   if (signal.aborted) {
     publish(before)
     return "cancelled"
   }
-  if (scenario === "ready" || scenario === "unselected") {
+  if (scenario === "ready" || scenario === "slow" || scenario === "unselected") {
     publish(connected)
     return "connected"
   }

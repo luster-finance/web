@@ -218,23 +218,25 @@ export function isWalletCancellation(error: unknown) {
   )
 }
 
-const CONNECT_MS = 10_000
+const SIGNER_READY_MS = 10_000
 
 function waitForSigner(address: string, signal: AbortSignal) {
-  return new Promise<WalletConnection>((resolve) => {
-    const signers = (current: Session) => {
-      if (current.wallet.signer?.address === address) finish("connected")
+  return new Promise<boolean>((resolve) => {
+    if (signal.aborted) return resolve(false)
+    const signers = () => {
+      if (snapshot?.identity.wallets.some((wallet) => wallet.address === address)) finish(true)
     }
-    const finish = (result: WalletConnection) => {
+    const finish = (result: boolean) => {
+      clearTimeout(timer)
       listeners.delete(signers)
       signal.removeEventListener("abort", abort)
       resolve(result)
     }
-    const abort = () => finish("unavailable")
-    if (signal.aborted) return abort()
+    const abort = () => finish(false)
+    const timer = setTimeout(abort, SIGNER_READY_MS)
     listeners.add(signers)
     signal.addEventListener("abort", abort, { once: true })
-    signers(state)
+    signers()
   })
 }
 
@@ -247,13 +249,14 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
   const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
   if (account?.client === "privy") return "unavailable"
   const attempt = (connecting = new AbortController())
-  const timeout = setTimeout(() => attempt.abort(), CONNECT_MS)
   const signal = AbortSignal.any([attempt.signal, lifetime])
+  const leaving = () => attempt.abort()
+  window.addEventListener("pagehide", leaving, { once: true })
   publishWallet()
   try {
     const providerStore = await provider()
     signal.throwIfAborted()
-    const address = await providerStore.connect(account?.client, signal)
+    const address = await providerStore.connect(account, signal)
     signal.throwIfAborted()
     if (state.user?.id !== user.id || logoutPending) return "cancelled"
     if (
@@ -261,15 +264,28 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
       (account && account.address !== address)
     )
       return "mismatch"
+    if (!(await waitForSigner(address, signal))) return signal.aborted ? "cancelled" : "unavailable"
+    signal.throwIfAborted()
+    if (state.user?.id !== user.id || logoutPending) return "cancelled"
+    if (
+      !snapshot?.linked.some((linked) => linked.address === address) ||
+      !providerStore.canSign(address)
+    )
+      return "unavailable"
     if (!account) {
       rememberWallet(user.id, address)
       publishWallet()
     }
-    return await waitForSigner(address, signal)
+    return "connected"
   } catch (error) {
-    return lifetime.aborted || isWalletCancellation(error) ? "cancelled" : "unavailable"
+    return signal.aborted ||
+      logoutPending ||
+      state.user?.id !== user.id ||
+      isWalletCancellation(error)
+      ? "cancelled"
+      : "unavailable"
   } finally {
-    clearTimeout(timeout)
+    window.removeEventListener("pagehide", leaving)
     connecting = undefined
     publishWallet()
   }
@@ -279,12 +295,12 @@ export const signOut = async () => {
   if (!injected) {
     if (logoutPending) return logoutPending
     const revision = ++authRevision
+    connecting?.abort()
     logoutPending = provider()
       .then(async (sdk) => {
         if (revision !== authRevision) return
         loggedOutUser = state.user?.id ?? null
         const user = loggedOutUser
-        connecting?.abort()
         try {
           await sdk.logout()
           forgetWallet(user)

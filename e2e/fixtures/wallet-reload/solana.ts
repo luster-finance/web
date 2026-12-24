@@ -1,6 +1,6 @@
 import { getWallets } from "@wallet-standard/app"
 import type { Wallet } from "@wallet-standard/base"
-import { useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 
 type StandardWallets = { address: string; standardWallet: Wallet }[]
 const registry = getWallets()
@@ -12,6 +12,7 @@ const subscribe = (listener: () => void) => {
 const scan = (): StandardWallets =>
   registry
     .get()
+    .filter((wallet) => wallet.chains.some((chain) => chain.startsWith("solana:")))
     .flatMap((wallet) =>
       wallet.accounts.map((account) => ({ address: account.address, standardWallet: wallet })),
     )
@@ -26,10 +27,17 @@ for (const wallet of registry.get()) {
   }
   events?.on("change", update)
 }
+window.addEventListener("wallet-test-signers-changed", update)
+const ready = () => sessionStorage.getItem("wallet-test-signer-ready") !== "false"
 
 export const toSolanaWalletConnectors = () => ({})
 export function useWallets() {
-  return { wallets: useSyncExternalStore(subscribe, () => wallets), ready: true }
+  const connected = useSyncExternalStore(subscribe, () => wallets)
+  const available = useSyncExternalStore(subscribe, ready)
+  useEffect(() => {
+    document.documentElement.dataset.walletTestSdk = available ? "ready" : "pending"
+  }, [available])
+  return { wallets: connected, ready: available }
 }
 export function useSignTransaction() {
   return {

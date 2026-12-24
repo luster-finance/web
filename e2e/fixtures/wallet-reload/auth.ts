@@ -35,10 +35,12 @@ const read = (): User | null => {
   }
 }
 let user = read()
-let modal: {
+type ConnectCallbacks = {
   onSuccess: (value: { wallet: { address: string } }) => void
   onError: (error: string) => void
-} | null = null
+}
+type ConnectModal = ConnectCallbacks & { failed?: boolean }
+let modal: ConnectModal | null = null
 const defaultWallet = () =>
   getWallets()
     .get()
@@ -50,17 +52,25 @@ const connect = async () => {
   return (await feature?.connect())?.accounts[0]
 }
 
-async function chooseWallet(current: NonNullable<typeof modal>) {
+async function chooseWallet(current: ConnectModal) {
   try {
     const account = await connect()
     if (!account) throw new Error("Wallet missing")
     current.onSuccess({ wallet: account })
+    closeWalletModal(current)
   } catch {
-    current.onError("unknown_connect_wallet_error")
-  } finally {
-    modal = null
-    update()
+    current.onError("user_rejected_request")
+    if (modal === current) {
+      modal = { ...current, failed: true }
+      update()
+    }
   }
+}
+
+function closeWalletModal(current: ConnectModal) {
+  if (modal !== current) return
+  modal = null
+  update()
 }
 
 export function PrivyProvider({ children }: { children: ReactNode }) {
@@ -71,12 +81,19 @@ export function PrivyProvider({ children }: { children: ReactNode }) {
     children,
     current &&
       createElement(
-        "button",
-        {
-          type: "button",
-          onClick: () => chooseWallet(current),
-        },
-        "Connect test wallet",
+        "div",
+        { role: "dialog", "aria-label": "Test wallet connection" },
+        current.failed && createElement("p", { role: "alert" }, "Test wallet connection refused"),
+        createElement(
+          "button",
+          { type: "button", onClick: () => chooseWallet(current) },
+          current.failed ? "Retry test wallet" : "Connect test wallet",
+        ),
+        createElement(
+          "button",
+          { type: "button", onClick: () => closeWalletModal(current) },
+          "Close test wallet",
+        ),
       ),
   )
 }
@@ -118,10 +135,14 @@ export function useLogin(callbacks: {
     },
   }
 }
-export function useConnectWallet(callbacks: NonNullable<typeof modal>) {
+export function useConnectWallet(callbacks: ConnectCallbacks) {
   return {
     connectWallet() {
-      modal = callbacks
+      if (sessionStorage.getItem("wallet-test-modal") === "never") {
+        document.documentElement.dataset.walletTestModal = "blocked"
+        return
+      }
+      modal = { ...callbacks }
       update()
     },
   }

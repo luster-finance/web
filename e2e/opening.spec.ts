@@ -1236,7 +1236,7 @@ test.describe("submitted pack opening", () => {
       await page.setViewportSize({ width, height: height - by })
       await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height - by)
     }
-    const light = opening(page).locator(".ambient")
+    const light = opening(page).locator(".amb")
     const strength = () => light.evaluate((node) => Number(getComputedStyle(node).opacity))
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {

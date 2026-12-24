@@ -33,6 +33,7 @@ export type PurchaseRead<Result> =
 export type BuyOutcome =
   | "sent"
   | "cancelled"
+  | "walletDidNotSign"
   /** A press expired or the buyer changed before it could ask for a quote. */
   | "abandoned"
   | "walletUnavailable"
@@ -287,7 +288,8 @@ export function purchaseFlow<Result>({
     buying = false
     if (signal.aborted || outcome === "refused") return
     if (outcome === "abandoned") return abandon(guard())
-    if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
+    if (outcome === "cancelled" || outcome === "walletDidNotSign")
+      return answer(read, { after: { kind: outcome } })
     if (outcome === "paused" || outcome === "reload") return answer(read, { quoteIssue: outcome })
     if (outcome === "limited") return rateLimited({ ...read, pool: "unreadable" })
     if (outcome === "walletUnavailable") {

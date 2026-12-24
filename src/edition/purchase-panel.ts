@@ -77,7 +77,10 @@ export function purchasePanel({
       view.notice,
       !!(shown?.own || shown?.checking || state.after?.kind === "expiredPress"),
     )
-    if (
+    if (view.notice?.about === "walletDidNotSign") {
+      announcement.textContent = ""
+      pressed = false
+    } else if (
       before &&
       (view.label !== before.label || view.spoken !== before.spoken) &&
       (pressed || state.own || shown?.own)

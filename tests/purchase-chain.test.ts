@@ -292,6 +292,31 @@ describe("one purchase", () => {
     expect(tab.record.read().open).toBeUndefined()
   })
 
+  test("an external wallet that did not sign leaves a Devnet notice and sends nothing", async () => {
+    const tab = await visit(testChain(), memoryStorage(), {
+      signTransaction: async () => "walletDidNotSign",
+    })
+    await tab.press()
+    expect(tab.view()).toMatchObject({
+      step: "ready",
+      spoken: "",
+      notice: { kind: "info", title: "You weren’t charged for the draw", stays: true },
+    })
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
+  })
+
+  test("an embedded wallet error keeps the could-not-prepare notice", async () => {
+    const tab = await visit()
+    tab.wallet.answer = () => Promise.reject(new Error("Could not sign"))
+    await tab.press()
+    expect(tab.view()).toMatchObject({
+      step: "unreadable",
+      notice: { kind: "error", title: "Can’t check now" },
+    })
+    expect(tab.chain.calls.sent).toBe(0)
+  })
+
   test("a cancelled signature sends and saves nothing, and the next press starts anew", async () => {
     const tab = await visit()
     tab.wallet.answer = () => Promise.reject(new Error("User rejected"))

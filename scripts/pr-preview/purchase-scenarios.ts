@@ -130,6 +130,7 @@ export const endings = {
   refunded: "返金される",
   unknown: "結果を読めない",
   unprepared: "見積もりを用意できない(ウォレットは開かない)",
+  "wallet-error": "署名時にウォレットでエラーが出る",
 } as const
 export type Ending = keyof typeof endings
 

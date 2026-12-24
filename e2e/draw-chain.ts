@@ -36,6 +36,7 @@ export async function serve(
     forbiddenAccount: undefined as string | undefined,
     forbiddenReads: 0,
     decline: false,
+    signing: undefined as (() => Promise<void>) | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
@@ -57,8 +58,9 @@ export async function serve(
   if (injectSigner)
     await injectWallet(page, chain.wallet, {
       augment,
-      beforeSign(bytes) {
+      async beforeSign(bytes) {
         if (control.decline) throw new Error("User rejected the request.")
+        await control.signing?.()
         signed.push(bytes)
       },
     })

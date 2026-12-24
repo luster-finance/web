@@ -24,6 +24,7 @@ export type Aftermath =
   | { kind: "refused" }
   | { kind: "cancelled" }
   | { kind: "expiredPress" }
+  | { kind: "walletDidNotSign" }
   | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }
@@ -78,7 +79,14 @@ export type PurchaseStep = keyof typeof buttons
 
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
-  about: "unread" | "resultUnavailable" | "unreadable" | "refused" | "refunded" | "quoteIssue"
+  about:
+    | "unread"
+    | "resultUnavailable"
+    | "unreadable"
+    | "refused"
+    | "refunded"
+    | "quoteIssue"
+    | "walletDidNotSign"
   kind: "error" | "info" | "success"
   title: string
   detail: string
@@ -181,6 +189,15 @@ function noticeOf(
           ? "This page is out of date"
           : "Draws are paused because the network clock is behind.",
       detail: "No payment was made.",
+      stays: true,
+    }
+  if (after?.kind === "walletDidNotSign")
+    return {
+      about: "walletDidNotSign",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
       stays: true,
     }
   if (after?.kind === "refunded")

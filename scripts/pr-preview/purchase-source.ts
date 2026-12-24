@@ -73,6 +73,7 @@ function params() {
     drawProof,
     refused: query.get("refused") as Refusal | null,
     ending: (query.get("ending") ?? "delivered") as Ending,
+    external: query.get("wallet") === "external",
     paid: Number(query.get("paid")) || undefined,
     /** Seconds from the approval to the end, to do something else on the page in between. */
     wait: Number(query.get("wait")) || 5,
@@ -126,7 +127,7 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, price, paid = price, delivers, wait }: Options,
+  { refused, ending, external, price, paid = price, delivers, wait }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
   let approvedAt: number | undefined
@@ -156,7 +157,8 @@ function sampleServices(
       walletOpens()
       signatures++
       count()
-      if (!(await approve(paid, signal))) return "cancelled"
+      if (!(await approve(paid, signal))) return external ? "walletDidNotSign" : "cancelled"
+      if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"
       action.dataset.purchase = `sample-${signatures}`
       signed(String(signatures + 1).repeat(88))
       await after(1_200)

@@ -260,3 +260,16 @@ test("amounts are exact for a price and rounded to two digits for the network co
   expect(aboutSol(12_345_678)).toBe("≈0.012 SOL")
   expect(message(aboutSol(2_950_650), "ja")).toBe("約0.003 SOL")
 })
+
+test("a wallet that did not sign is announced only in a persistent Devnet notice", () => {
+  expect(purchaseView({ ...initialPurchase, after: { kind: "walletDidNotSign" } })).toMatchObject({
+    spoken: "",
+    notice: {
+      kind: "info",
+      stays: true,
+      title: "You weren’t charged for the draw",
+      detail:
+        "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+    },
+  })
+})

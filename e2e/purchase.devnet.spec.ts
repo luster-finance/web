@@ -68,9 +68,10 @@ test("a declined signature sends nothing, and one approval then buys one coin", 
   await expect(cost).toHaveText(/^≈[\d.]+ SOL$/)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await button.click()
-  await expect(action.getByRole("status")).toHaveText(
-    "Draw now Signature cancelled. Nothing was sent.",
+  await expect(page.locator("#operation-notices").getByRole("status")).toContainText(
+    "Luster runs on Solana Devnet.",
   )
+  await expect(action.getByRole("status")).toBeEmpty()
   await expect(button).toHaveText("Draw now")
   expect(signatures).toEqual({ asked: 1, given: 0 })
   expect(sent).toHaveLength(0)

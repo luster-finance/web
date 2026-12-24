@@ -763,6 +763,8 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await press(page)
   await expect(button(page)).toHaveText("Checking…")
   await expect(toast(page)).toContainText("Can’t check now", { timeout: 15_000 })
+  await expect(toast(page)).toHaveCount(1)
+  await expect(toast(page)).toContainText("You weren’t charged for the draw.")
   await expect(button(page)).toHaveText("Draw now")
   await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
   expect(control.quoted).toHaveLength(0)
@@ -793,6 +795,66 @@ test("a hidden tab stops asking whether the buyer can draw until it is back", as
   await show(true)
   await expect(button(page)).toHaveText("Someone is drawing", { timeout: 2_000 })
   expect(control.asked.status).toBe(before + 1)
+})
+
+const devnetTitle = "You weren’t charged for the draw"
+const devnetDetail =
+  "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account)."
+
+test("an external signing failure stays until dismissed, retried, left, or signed out", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page)
+  await connect(page)
+  const notice = toast(page).getByRole("status")
+  async function expectNotice() {
+    await expect(toast(page)).toHaveCount(1)
+    await expect(notice.getByText(devnetTitle, { exact: true })).toBeVisible()
+    await expect(notice.getByText(devnetDetail, { exact: true })).toBeVisible()
+    await expect(spoken(page)).toBeEmpty()
+    await expect(button(page)).toHaveText("Draw now")
+    expect(chain.calls.sent).toBe(0)
+  }
+
+  control.decline = true
+  await button(page).click()
+  await expectNotice()
+  // A timed toast would disappear by now.
+  await page.waitForTimeout(15_000)
+  await expectNotice()
+  await toast(page).getByRole("button", { name: "Close" }).click()
+  await expect(toast(page)).toHaveCount(0)
+
+  control.decline = false
+  control.signing = async () => {
+    throw new Error("Wallet cannot complete the request.")
+  }
+  await button(page).click()
+  await expectNotice()
+
+  const asked = Promise.withResolvers<void>()
+  const refusal = Promise.withResolvers<void>()
+  control.signing = () => {
+    asked.resolve()
+    return refusal.promise
+  }
+  await button(page).click()
+  await asked.promise
+  await expect(toast(page)).toHaveCount(0)
+  refusal.reject(new Error("Wallet cannot complete the request."))
+  await expectNotice()
+
+  const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  await tab("/market").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await expect(toast(page)).toHaveCount(0)
+  await tab("/").click()
+  await expect(button(page)).toHaveText("Draw now")
+  await button(page).click()
+  await expectNotice()
+  await page.locator(".account-trigger").click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(toast(page)).toHaveCount(0)
 })
 
 test("a declined signature and a refusal both leave the draw to the buyer", async ({ page }) => {
@@ -829,9 +891,9 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await connect(page)
   control.decline = true
   await button(page).click()
-  await expect(spoken(page)).toHaveText("Draw now Signature cancelled. Nothing was sent.")
+  await expect(toast(page)).toContainText(devnetTitle)
+  await expect(spoken(page)).toBeEmpty()
   await expect(button(page)).toHaveText("Draw now")
-  await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 1 })
   control.decline = false

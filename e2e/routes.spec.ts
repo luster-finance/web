@@ -61,11 +61,6 @@ test("route frames distinguish the reserved scrollbar gutter from horizontal mov
   await page.addInitScript(installRecorder)
   await page.goto("/profile?lang=en")
   await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
-  const bounds = await page.locator("main").evaluate((main) => ({
-    viewport: document.documentElement.clientWidth,
-    layout: document.body.clientWidth,
-    mainWidth: main.getBoundingClientRect().width,
-  }))
   const sample = async (dx: number) => {
     await page.locator("#app").evaluate((app, x) => {
       app.style.translate = x + "px"
@@ -75,16 +70,6 @@ test("route frames distinguish the reserved scrollbar gutter from horizontal mov
       () => page.waitForFunction(() => (window as unknown as Recorder).motion.frames.length >= 3),
       0,
     )
-    const first = frames[0]!
-    console.log("Route frame geometry", {
-      ...bounds,
-      dx,
-      frames: frames.length,
-      firstLeft: first.mainLeft,
-      lastLeft: frames.at(-1)!.mainLeft,
-      viewportOffset: first.mainLeft - (bounds.viewport - bounds.mainWidth) / 2,
-      layoutOffset: first.mainOffsetX,
-    })
     for (const frame of frames) expect(Math.abs(frame.mainOffsetX - dx)).toBeLessThanOrEqual(1)
   }
   await sample(0)

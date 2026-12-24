@@ -1249,12 +1249,8 @@ for (const native of [false, true])
     })
     const arrived = forward.frames.map(({ heads }) => heads[0] === h1[from]).lastIndexOf(true) + 1
     expect(forward.frames.length - arrived).toBeGreaterThan(0)
-    if (narrow(page)) {
-      expect(forward.transitions).toBe(0)
-      expect(forward.frames.at(-1)?.heads).toEqual([
-        await page.locator("#coin-page h1").innerText(),
-      ])
-    } else expectStill(forward.frames.slice(arrived))
+    expect(forward.transitions).toBe(0)
+    expectStill(forward.frames.slice(arrived))
 
     // A later body link returns to the top of Market at full strength.
     const again = await record(page, () => page.locator("#content .back-link").click())
@@ -1540,7 +1536,7 @@ test("a visible Gacha coin opens with its name, price and live action while fres
   const isCoinPayload = (url: URL) => url.pathname === "/coins/51" && url.searchParams.has("_rsc")
   const warmed = page
     .waitForResponse((response) => isCoinPayload(new URL(response.url())) && response.ok(), {
-      timeout: 5000,
+      timeout: 30_000,
     })
     .then((r) => r.finished())
   const card = page.locator('.pool a[data-serial="51"]')

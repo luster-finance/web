@@ -86,6 +86,6 @@ Web 専用 GA4 の [イベントと検証手順](docs/analytics.md)。独立し�
 
 ### Design review
 
-`CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review` でウォレットを使わない確認用 Worker をビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。通常の `bun run build` はライブデータを使う。
+`CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review` でウォレットを使わない確認用 Worker をビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。`/?review=fanfare&tier=grail&lang=ja` では、「はじめる」を押すと、当選の演出を音付きで等級ごとに繰り返し見られる。通常の `bun run build` はライブデータを使う。
 
 開封のブラウザテストは、この Worker を起動してから `BASE_URL=http://localhost:4173 DESIGN_REVIEW_URL=http://localhost:4173 bunx playwright test opening.spec.ts` で実行する。

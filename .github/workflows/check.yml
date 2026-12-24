@@ -63,7 +63,7 @@ jobs:
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
           - name: navigation, desktop
             server: public
-            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="desktop-*"
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
           - name: navigation, mobile
             server: public
             tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"

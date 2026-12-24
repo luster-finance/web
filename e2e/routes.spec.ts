@@ -10,6 +10,7 @@ import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
+import { installRecorder, record, type Recorder } from "./motion-recorder"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
@@ -52,6 +53,27 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
   ])
   await page.goto("/missing")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
+})
+
+test("route frames distinguish the reserved scrollbar gutter from horizontal movement", async ({
+  page,
+}) => {
+  await page.addInitScript(installRecorder)
+  await page.goto("/profile?lang=en")
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+  const sample = async (dx: number) => {
+    await page.locator("#app").evaluate((app, x) => {
+      app.style.translate = x + "px"
+    }, dx)
+    const { frames } = await record(
+      page,
+      () => page.waitForFunction(() => (window as unknown as Recorder).motion.frames.length >= 3),
+      0,
+    )
+    for (const frame of frames) expect(Math.abs(frame.mainOffsetX - dx)).toBeLessThanOrEqual(1)
+  }
+  await sample(0)
+  await sample(8)
 })
 
 test("public metadata, images and uncached draw responses share one origin", async ({

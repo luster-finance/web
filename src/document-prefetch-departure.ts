@@ -35,6 +35,6 @@ if (typeof window !== "undefined" && navigator.vendor === "Apple Computer, Inc."
     if (event.persisted && departure) resume(departure)
   })
   window.addEventListener("beforeunload", () => {
-    if (location.pathname === "/market") beginDeparture()
+    if (location.pathname === "/market" || location.pathname === "/") beginDeparture()
   })
 }

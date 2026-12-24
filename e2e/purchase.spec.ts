@@ -24,7 +24,13 @@ async function connect(page: Page) {
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
 
-for (const failure of ["constructor", "reject", "pending"] as const) {
+for (const failure of [
+  "constructor",
+  "reject",
+  "pending",
+  "refused device",
+  "pending device",
+] as const) {
   test(`one purchase finishes when audio fails at ${failure}`, async ({ page }) => {
     const { chain, signed, control } = await serve(page)
     const errors: string[] = []
@@ -49,20 +55,26 @@ for (const failure of ["constructor", "reject", "pending"] as const) {
       })
       Object.defineProperty(navigator, "audioSession", { value: session })
       window.AudioContext = class extends Audio {
-        constructor() {
+        constructor(options?: AudioContextOptions) {
           const { dataset } = document.documentElement
           dataset.testAudio = navigator.userActivation.isActive ? "click" : "late"
           dataset.testSession = session.type
           if (mode === "constructor") throw new Error("Audio device unavailable")
-          super()
+          super(options)
         }
 
         override get state(): AudioContextState {
-          return "suspended"
+          return mode.endsWith("device") ? super.state : "suspended"
+        }
+
+        setSinkId() {
+          if (mode === "refused device") return Promise.reject(new Error("No device"))
+          return mode === "pending device" ? new Promise<void>(() => {}) : Promise.resolve()
         }
 
         override resume() {
           document.documentElement.dataset.testResumed = "yes"
+          if (mode.endsWith("device")) return super.resume()
           if (mode === "reject") return Promise.reject(new Error("Audio resume refused"))
           return new Promise<void>(() => {})
         }
@@ -74,7 +86,8 @@ for (const failure of ["constructor", "reject", "pending"] as const) {
     await expect(button(page)).toHaveText("Drawing your coin…")
     await expect(page.locator("html")).toHaveAttribute("data-test-audio", "click")
     await expect(page.locator("html")).toHaveAttribute("data-test-session", "ambient")
-    if (failure !== "constructor")
+    // Chrome may start a context that the click creates before anyone resumes it.
+    if (failure === "reject" || failure === "pending")
       await expect(page.locator("html")).toHaveAttribute("data-test-resumed", "yes")
     expect(control.quoted).toEqual([BigInt(price)])
     expect(signed).toHaveLength(1)
@@ -85,7 +98,8 @@ for (const failure of ["constructor", "reject", "pending"] as const) {
     await page.getByRole("button", { name: "Open", exact: true }).click()
     await expect(page.locator(".result-card")).toBeVisible()
     await expect(page.locator("html")).not.toHaveAttribute("data-test-early-recording", "yes")
-    if (failure !== "constructor") expect(requests).toHaveLength(1)
+    // While the device is still on its way, the pack opens without the recording.
+    if (failure !== "constructor" && failure !== "pending device") expect(requests).toHaveLength(1)
     expect(signed).toHaveLength(1)
     expect(chain.calls.sent).toBe(1)
     expect(errors).toEqual([])
@@ -250,10 +264,12 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
     const contexts: AudioContext[] = []
     let suspends = 0
     window.AudioContext = class extends BrowserAudio {
-      constructor() {
-        super()
+      constructor(options?: AudioContextOptions) {
+        super(options)
         contexts.push(this)
       }
+      // The CI runners have no audio device to move to.
+      async setSinkId() {}
       override suspend() {
         suspends++
         return super.suspend()

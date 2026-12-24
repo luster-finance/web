@@ -5,6 +5,7 @@ import { packSpeaker } from "../src/edition/pack-opening/audio-context"
 class ControlledAudio {
   static created = 0
   state: AudioContextState = "suspended"
+  onstatechange?: () => void
   resumes = 0
   resumeWhen?: Promise<void>
   suspension?: ReturnType<typeof Promise.withResolvers<void>>
@@ -131,4 +132,30 @@ test("stopping before a late resume finishes leaves the context suspended", asyn
   context.resumeWhen = undefined
   await context.finishSuspending()
   expect(context.state).toBe("suspended")
+})
+
+test("a context that starts again without a purchase is suspended", async () => {
+  const speaker = packSpeaker()
+  speaker.activate(true)
+  const context = speaker.context as unknown as ControlledAudio
+  speaker.rest()
+  await context.finishSuspending()
+  await context.resume()
+  context.onstatechange?.()
+  await context.finishSuspending()
+  expect(context.state).toBe("suspended")
+})
+
+test("a context that loses its device plays again from the next touch", async () => {
+  const speaker = packSpeaker()
+  speaker.activate(true)
+  const context = speaker.context as unknown as ControlledAudio
+  Object.assign(context, { state: "suspended" })
+  context.onstatechange?.()
+  speaker.activate(true)
+  await Promise.resolve()
+  expect(speaker.context as unknown).toBe(context)
+  expect(context.state).toBe("running")
+  speaker.rest()
+  await context.finishSuspending()
 })

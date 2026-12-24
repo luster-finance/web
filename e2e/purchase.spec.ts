@@ -4,13 +4,12 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
+import { testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
-/** What screen readers hear about the buyer's own purchase. */
-const spoken = (page: Page) => action(page).getByRole("status")
 const toast = (page: Page) => page.locator(".operation-toast")
 const transaction = (page: Page) => toast(page).getByRole("link", { name: "Transaction" })
 
@@ -83,7 +82,7 @@ for (const failure of [
     await connect(page)
     expect(requests).toHaveLength(0)
     await button(page).click()
-    await expect(button(page)).toHaveText("Drawing your coin…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
     await expect(page.locator("html")).toHaveAttribute("data-test-audio", "click")
     await expect(page.locator("html")).toHaveAttribute("data-test-session", "ambient")
     // Chrome may start a context that the click creates before anyone resumes it.
@@ -95,7 +94,9 @@ for (const failure of [
     expect(requests).toHaveLength(0)
 
     await chain.settle()
-    await page.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toHaveAttribute("data-phase", "idle")
+    await pack.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
     await expect(page.locator(".result-card")).toBeVisible()
     await expect(page.locator("html")).not.toHaveAttribute("data-test-early-recording", "yes")
     // While the device is still on its way, the pack opens without the recording.
@@ -114,7 +115,7 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
     aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_000),
   )
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(control.quoted).toEqual([BigInt(price)])
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
@@ -122,7 +123,7 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   // The buyer leaves while the draw runs. The next visit follows the same purchase.
   await page.reload()
   await page.locator(".account button").click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   await chain.settle()
   await page
     .getByRole("dialog", { name: "Open your pack" })
@@ -191,8 +192,9 @@ for (const change of ["sold out", "unreadable"] as const) {
       const detail = toast(page).locator(".toast-detail")
       await expect(detail).toHaveText("Your wallet didn’t respond, so we stopped the purchase.")
       await page.clock.runFor(10_000)
-      await expect(button(page)).toHaveText(
-        change === "sold out" ? "All coins drawn" : "Check again",
+      await expect(action(page)).toHaveAttribute(
+        "data-purchase-step",
+        change === "sold out" ? "soldOut" : "unreadable",
       )
       await expect(detail).not.toContainText("You can draw again.")
       expect(chain.calls.sent).toBe(0)
@@ -290,14 +292,14 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
   const { chain, signed } = await serve(page)
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   chain.pass({ slots: 96 })
-  await expect(button(page)).toHaveText("Refunding…")
-  await expect(spoken(page)).toContainText(`Returning ${sol(price)} to you.`)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "refunding")
+  await expect(toast(page)).toContainText(`Returning ${sol(price)}`)
   await chain.refund()
   await page.waitForTimeout(3_000)
-  await expect(button(page)).toHaveText("Refunding…")
-  await expect(toast(page)).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "refunding")
+  await expect(toast(page)).toContainText(`Returning ${sol(price)}`)
   const refund = await chain.claim()
   await expect(toast(page)).toContainText(`${sol(price)} returned`)
   // Now it is the transaction that paid the price back.
@@ -341,15 +343,15 @@ test("nothing opens the wallet while the buyer cannot draw", async ({ page }) =>
   await expect(button(page)).toHaveText("Draw now")
   await chain.set({ busy: true })
   await press(page)
-  await expect(button(page)).toHaveText("Someone is drawing")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "busy")
   await chain.set({ busy: false })
   await expect(button(page)).toHaveText("Draw now")
   control.unreadable = true
   await press(page)
-  await expect(button(page)).toHaveText("Check again")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   // While nothing can be read, this press only reads again. Later the page finds out on its own.
   await button(page).click()
-  await expect(button(page)).toHaveText("Check again")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   control.unreadable = false
   await expect(button(page)).toHaveText("Draw now")
   expect(signed).toHaveLength(0)
@@ -361,8 +363,8 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await connect(page)
   control.silent.add("getMinimumBalanceForRentExemption")
   await press(page)
-  await expect(button(page)).toHaveText("Checking…")
-  await expect(button(page)).toHaveText("Check again")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   expect(signed).toHaveLength(0)
   // The read that hangs is not waited for again.
   control.silent.clear()
@@ -372,7 +374,8 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   control.silent.add("getBalance")
   control.decline = true
   await press(page)
-  await expect(spoken(page)).toContainText("Signature cancelled.")
+  await expect.poll(() => control.declined).toBe(1)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   // Nor does the next press wait for that balance.
   control.silent.clear()
   control.balance = 0
@@ -397,7 +400,7 @@ test("a hidden tab stops asking whether the buyer can draw until it is back", as
   expect(control.asked.status).toBe(before)
   await chain.set({ busy: true })
   await show(true)
-  await expect(button(page)).toHaveText("Someone is drawing", { timeout: 2_000 })
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "busy", { timeout: 2_000 })
   expect(control.asked.status).toBe(before + 1)
 })
 
@@ -432,7 +435,8 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await connect(page)
   control.decline = true
   await button(page).click()
-  await expect(spoken(page)).toHaveText("Draw now Signature cancelled. Nothing was sent.")
+  await expect.poll(() => control.declined).toBe(1)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(button(page)).toHaveText("Draw now")
   await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
@@ -440,7 +444,7 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   control.decline = false
   chain.network.send = 7005
   await button(page).click()
-  await expect(toast(page)).toContainText("You can draw now")
+  await expect(toast(page)).toContainText("You weren’t charged for the draw")
   await expect(toast(page)).toHaveCount(1)
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 2 })
   await page.waitForTimeout(1_000)
@@ -448,15 +452,21 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
 })
 
 test("another wallet never sees or continues this wallet's purchase", async ({ page }) => {
-  const { signed } = await serve(page)
+  const chain = testChain()
+  const { signed } = await serve(page, chain)
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
-  await page.locator(".account-trigger").click()
-  await page.getByRole("menuitem", { name: "Sign out" }).click()
-  await expect(button(page)).toHaveText("Draw now")
-  await page.locator(".account button").click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+
+  const otherPage = await page.context().newPage()
+  const other = await serve(otherPage, testChain())
+  await connect(otherPage)
+  await expect(action(otherPage)).toHaveAttribute("data-purchase-step", "ready")
+  await expect(otherPage.getByRole("dialog", { name: "Open your pack" })).toHaveCount(0)
+  expect(other.signed).toHaveLength(0)
+  expect(other.chain.calls.sent).toBe(0)
   expect(signed).toHaveLength(1)
 })
 
@@ -468,7 +478,7 @@ for (const from of ["/market", "/coins/10", "/profile"]) {
     await expect(page.locator(".account-trigger")).toBeVisible()
     await page.locator("#content a[data-free-draw]").first().click()
     await expect(page).toHaveURL((url) => url.pathname === "/")
-    await expect(button(page)).toHaveText("Drawing your coin…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
     expect(control.quoted).toEqual([BigInt(price)])
     expect(signed).toHaveLength(1)
     // The press is used up: coming back later starts nothing.
@@ -503,7 +513,7 @@ for (const from of ["/market", "/coins/10", "/profile"]) {
         await page.locator("#content a[data-free-draw]").first().click()
         await expect(page).toHaveURL((url) => url.pathname === "/")
         if (result === "pending") {
-          await expect(button(page)).toHaveText("Drawing your coin…")
+          await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
           await chain.settle()
         }
         await expect(pack).toBeVisible()
@@ -530,9 +540,9 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
   await expect(button(page)).toHaveText("Draw now")
   await button(page).click()
   await expect(page.locator(".account-trigger")).toBeVisible()
-  await expect(button(page)).toHaveText("Someone is drawing")
-  await expect(spoken(page)).toContainText("You can draw here when it finishes.")
-  await expect(toast(page)).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "busy")
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(toast(page)).toContainText("Someone is drawing")
   expect(signed).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
 })
@@ -555,7 +565,7 @@ test("one lamport decides between buying and adding SOL", async ({ page }) => {
   await expect(button(page)).toHaveText("Draw now")
   expect(signed).toHaveLength(0)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(signed).toHaveLength(1)
 })
 
@@ -564,7 +574,7 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   await chain.settle()
   await page.getByRole("button", { name: "Skip", exact: true }).click()
 
@@ -585,7 +595,7 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await expect(deposit).toHaveAttribute("data-closing", "")
   await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
   await expect(deposit).toHaveCount(0)
-  await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 5_000 })
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 5_000 })
   expect(signed).toHaveLength(2)
   expect(chain.calls.sent).toBe(2)
 })
@@ -601,27 +611,18 @@ test("an unreadable result keeps its transaction and asks for no second signatur
     return sendRawTransaction(raw)
   }
   await button(page).click()
-  await expect(button(page)).toHaveText("Check again")
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await pack.getByRole("button", { name: "Skip", exact: true }).click()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "resultUnknown")
   await expect(toast(page)).toContainText("Checking again won’t charge you.")
   const purchase = await transaction(page).getAttribute("href")
-  // The sample chain can answer between two looks from outside the page.
-  const checking = button(page).evaluate(
-    (element) =>
-      new Promise((resolve) =>
-        new MutationObserver(() => {
-          if (element.textContent === "Checking…") resolve(true)
-        }).observe(element, { childList: true }),
-      ),
-  )
-  await button(page).click()
-  expect(await checking).toBe(true)
-  await expect(button(page)).toHaveText("Check again")
-  // Told once, however often it is checked, and taken back once the purchase can be read.
-  await expect(toast(page)).toHaveCount(1)
-  await expect(transaction(page)).toHaveAttribute("href", purchase!)
   control.unreadable = false
-  await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
+  await toast(page).getByRole("button", { name: "Check again" }).click()
+  await expect(pack).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 60_000 })
   await expect(toast(page)).toHaveCount(0)
+  expect(purchase).toMatch(/\/tx\//)
   expect(signed).toHaveLength(1)
 })
 

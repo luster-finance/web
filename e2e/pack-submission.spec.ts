@@ -1,18 +1,129 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 const review = process.env.DESIGN_REVIEW_URL
+test.skip(!review, "Requires the isolated design-review Worker")
+const action = (page: Page) => page.locator("#m-action")
+const draw = (page: Page) => action(page).locator("button")
+const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
+const packButton = (page: Page) => pack(page).getByRole("button", { name: "Open the pack" })
+const close = (page: Page) => pack(page).getByRole("button", { name: "Close", exact: true })
+const skip = (page: Page) => pack(page).getByRole("button", { name: "Skip", exact: true })
+const toast = (page: Page) => page.locator(".operation-toast")
+const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
+const waitMessage = "You can close this and come back later."
 
-test("the pack opens once the coin has arrived, and not while the purchase is on its way", async ({
+async function begin(page: Page, params: Record<string, string>, keyboard = false) {
+  const query = new URLSearchParams({ review: "funded", lang: "en", ...params })
+  await page.goto(new URL("/?" + query, review).href)
+  await expect(action(page)).toHaveAttribute("data-signatures", "0")
+  if (keyboard) await draw(page).press("Enter")
+  else await draw(page).click()
+  const approve = page.getByRole("button", { name: "Approve once", exact: true })
+  await expect(approve).toBeVisible()
+  await expect(draw(page)).toHaveText("Draw now")
+  await expect(draw(page)).not.toHaveAttribute("aria-disabled")
+  await expect(pack(page)).toHaveCount(0)
+  await draw(page).dispatchEvent("click")
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+  if (keyboard) await approve.press("Enter")
+  else await approve.click()
+  await expect(pack(page)).toBeVisible({ timeout: 3000 })
+  await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+  await expect(draw(page)).toHaveText("Draw now")
+  await expect(packButton(page)).toBeFocused()
+}
+
+async function tear(page: Page) {
+  await packButton(page).press("Enter")
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await expect(pack(page).locator(".coin-pos img")).toHaveCount(0)
+  await expect(pack(page)).not.toHaveAttribute("data-tier")
+  await expect(result(page)).toHaveCount(0)
+}
+
+test("the draw opens from the keyboard when the send is acknowledged and stays tearable when the coin is ready", async ({
   page,
 }) => {
-  test.skip(!review, "Requires the isolated design-review Worker")
-  await page.goto(new URL("/?review=funded&lang=en", review).href)
-  const draw = page.locator("#m-action button")
-  await draw.click()
-  await page.getByRole("button", { name: "Approve once", exact: true }).click()
-  await expect(draw).toHaveText("Drawing your coin…")
-  await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
-  const modal = page.getByRole("dialog", { name: "Open your pack" })
-  await expect(modal.getByRole("button", { name: "Open the pack", exact: true })).toBeVisible()
-  await expect(page.getByRole("region", { name: "Draw result" })).toHaveCount(0)
+  await begin(page, { wait: "0.1", sendMs: "20" }, true)
+  await expect(packButton(page)).toBeFocused()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  await expect(result(page)).toHaveCount(0)
+  await page.keyboard.press("Enter")
+  await expect(result(page)).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
 })
+
+test("falls back to the 600 ms gate and tears while the RPC answer is still pending", async ({
+  page,
+}) => {
+  await begin(page, { wait: "2", sendMs: "3000" })
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "confirming")
+  await tear(page)
+  await expect(pack(page).getByRole("status")).toBeEmpty()
+  await expect(result(page)).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  for (const seconds of [15, 40])
+    test(`waits ${seconds}s with ${reducedMotion}, can close and see the same coin later`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion })
+      await page.clock.install()
+      await begin(page, { wait: String(seconds), sendMs: "20" })
+      await tear(page)
+      await expect(pack(page).getByRole("status")).toBeEmpty()
+      if (reducedMotion === "reduce")
+        await expect(pack(page).locator(".orb")).toHaveCSS("opacity", "0")
+      await page.clock.fastForward(10_000)
+      await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
+      await expect(close(page)).toBeVisible()
+      await expect(skip(page)).toHaveCount(0)
+      if (reducedMotion === "reduce")
+        await expect(pack(page).locator(".scene")).toHaveCSS("opacity", "0.85")
+      await close(page).click()
+      await expect(pack(page)).toHaveCount(0)
+      await expect(draw(page)).toBeFocused()
+      await draw(page).click()
+      await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+      await expect(close(page)).toBeVisible()
+      await page.keyboard.press("Escape")
+      await expect(pack(page)).toHaveCount(0)
+      await page.clock.fastForward(seconds * 1000)
+      await expect(toast(page)).toContainText("Your coin is here")
+      await expect(pack(page)).toHaveCount(0)
+      await toast(page).getByRole("button", { name: "See it" }).click()
+      await expect(result(page)).toBeVisible()
+      await expect(action(page)).toHaveAttribute("data-signatures", "1")
+    })
+
+for (const [ending, title, body] of [
+  ["send", "You weren’t charged for the draw", "A network fee may have been charged."],
+  ["expired", "You weren’t charged for the draw", "The purchase didn’t go through."],
+  ["refunded", "Returning 0.00012 SOL", "The draw didn’t finish in time."],
+] as const)
+  for (const opened of [true, false])
+    test(`${ending} returns safely with the pack ${opened ? "torn" : "intact"}`, async ({
+      page,
+    }) => {
+      await page.clock.install()
+      const params: Record<string, string> =
+        ending === "send"
+          ? { refused: "ready", sendMs: "5000" }
+          : { ending, wait: "4", sendMs: "30" }
+      await begin(page, params)
+      if (opened) await tear(page)
+      await page.clock.fastForward(5_000)
+      await expect(pack(page)).toHaveCount(0)
+      await expect(draw(page)).toBeFocused()
+      await expect(toast(page)).toContainText(title)
+      await expect(toast(page)).toContainText(body)
+      await expect(result(page)).toHaveCount(0)
+      if (ending === "refunded") {
+        await draw(page).click()
+        await expect(action(page)).toHaveAttribute("data-signatures", "1")
+        await page.clock.fastForward(5_000)
+        await expect(toast(page)).toContainText("0.00012 SOL returned")
+      }
+    })

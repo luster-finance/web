@@ -683,6 +683,12 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
 .stage > img {width:calc(var(--pack-width) / .545);transform:translate(-50%,-49.3%)}
 .stage > video {width:calc(var(--pack-width) / .447);transform:translate(-50%,-50.4%)}
+@media(prefers-reduced-motion:no-preference) {
+  #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
+  #m-stage > video {transform-origin:50% 79.2%}
+  #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}
+}
+#m-stage[data-pack-in-opening] > :is(img, video) {visibility:hidden}
 .gacha-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--outline);margin:0}
 .gacha-stats div {min-width:0;padding:8px 5px}
 .gacha-stats div+div {border-left:1px solid var(--outline);padding-left:12px}
@@ -796,7 +802,7 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .network-cost dt {color:var(--secondary)}
 /* Room for every two-digit amount, so the answer takes the place of its placeholder. */
 .network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
-.btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
+.btn-primary[data-look=blocked] {background:var(--secondary);border-color:var(--secondary)}
 .draw-bar > .btn {flex:1;min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}

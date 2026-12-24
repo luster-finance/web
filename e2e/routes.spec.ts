@@ -1771,10 +1771,10 @@ if (designReview) {
       await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
       await draw.click()
-      // Pending states show only inside the button; the pack keeps its place and size.
-      await expect(page.locator("#m-action button")).toHaveText("Confirm in your wallet…")
+      await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "wallet")
+      await expect(draw).toHaveText("Draw now")
       await sheet.getByRole("button", { name: "Approve once", exact: true }).click()
-      await expect(page.locator("#m-action button")).toHaveText("Checking purchase…")
+      await expect(draw).toHaveText("Draw now")
       expect(await page.locator("#m-stage").boundingBox()).toEqual(pack)
       await expect(page.locator("#m-stage img")).toHaveAttribute("src", "/gacha/pack.webp")
       const opening = page.getByRole("dialog", { name: "Open your pack" })

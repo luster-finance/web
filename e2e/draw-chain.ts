@@ -21,6 +21,7 @@ export async function serve(page: Page, chain = testChain()) {
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
     decline: false,
+    declined: 0,
     waitForSignature: undefined as Promise<void> | undefined,
     waitForBalance: undefined as Promise<void> | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
@@ -33,7 +34,10 @@ export async function serve(page: Page, chain = testChain()) {
   const count = (name: string) => (control.asked[name] = (control.asked[name] ?? 0) + 1)
   await injectWallet(page, chain.wallet, {
     async beforeSign(bytes) {
-      if (control.decline) throw new Error("User rejected the request.")
+      if (control.decline) {
+        control.declined++
+        throw new Error("User rejected the request.")
+      }
       signed.push(bytes)
       await control.waitForSignature
     },

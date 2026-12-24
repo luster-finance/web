@@ -17,6 +17,15 @@ const view = (state: Partial<PurchaseState>) =>
 const own = (stage: string, more = {}) => ({ stage, paid: drawPrice()!, ...more })
 
 describe("the purchase panel's priority", () => {
+  test("preparing, wallet approval, submission and settlement keep the same draw button", () => {
+    const ready = view({})
+    for (const stage of ["preparing", "wallet", "sent", "drawing", "refunding"]) {
+      const purchase = view({ own: own(stage) })
+      expect(purchase.label).toBe(ready.label)
+      expect(purchase.look).toBe(ready.look)
+    }
+  })
+
   // Each row wins over everything the rows below it can say.
   const rows: [string, Partial<PurchaseState>, string][] = [
     ["own purchase", { own: own("drawing") }, "drawing"],
@@ -66,7 +75,6 @@ describe("what the buyer is told", () => {
       "wallet",
       "confirming",
       "drawing",
-      "refunding",
       "cancelled",
       "preparing",
     ])
@@ -83,12 +91,12 @@ describe("what the buyer is told", () => {
       stays: true,
       signature: "refund",
     })
-    expect(view({ own: own("refunding", { paid: 1_234_567_890 }) }).spoken).toContain(
+    expect(view({ own: own("refunding", { paid: 1_234_567_890 }) }).notice?.title).toBe(
       "Returning 1.23456789 SOL",
     )
   })
 
-  test("a refusal waits to be closed, unless the buyer can draw again", () => {
+  test("a refusal waits to be closed and offers another draw only if available", () => {
     for (const state of [
       { pool: "busy" },
       { pool: "soldOut" },
@@ -106,9 +114,9 @@ describe("what the buyer is told", () => {
     expect(told({ after: refused })).toEqual({
       about: "refused",
       kind: "info",
-      title: "You can draw now",
-      detail: "You weren’t charged for the earlier draw. A network fee may have been charged.",
-      stays: false,
+      title: "You weren’t charged for the draw",
+      detail: "A network fee may have been charged. You can draw again.",
+      stays: true,
     })
   })
 
@@ -121,11 +129,10 @@ describe("what the buyer is told", () => {
     })
   })
 
-  test("a cancelled signature is only read out", () => {
-    const { notice, spoken, label } = view({ after: { kind: "cancelled" } })
-    expect({ notice, spoken, label }).toEqual({
+  test("a cancelled signature leaves the draw ready and quiet", () => {
+    const { notice, label } = view({ after: { kind: "cancelled" } })
+    expect({ notice, label }).toEqual({
       notice: null,
-      spoken: "Signature cancelled. Nothing was sent.",
       label: "Draw now",
     })
   })
@@ -133,9 +140,9 @@ describe("what the buyer is told", () => {
 
 test("every state of the preview is translated into every language", () => {
   for (const [name, { state }] of Object.entries(scenarios)) {
-    const { label, spoken, notice } = view(state)
+    const { label, notice } = view(state)
     for (const locale of locales) {
-      const texts = [label, spoken, notice?.title ?? "", notice?.detail ?? ""]
+      const texts = [label, notice?.title ?? "", notice?.detail ?? ""]
         .filter(Boolean)
         .map((text) => message(text, locale))
       for (const text of texts) expect(text, `${name} ${locale}`).not.toMatch(/\{|^purchase\./)

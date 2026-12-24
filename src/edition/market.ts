@@ -12,6 +12,7 @@ import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { onSession, session, signIn } from "../privy.ts"
+import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
@@ -24,10 +25,18 @@ import { prepareDrawAudio } from "./draw-audio"
 import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
-import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
+import {
+  presentPackReveal,
+  type PackDraw,
+  type PackExit,
+  type PackResult,
+  type PackReveal,
+  type PackWait,
+} from "./pack-reveal"
 import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
 import { purchaseSource } from "./purchase-source"
+import { clearPurchaseToast } from "./purchase-toast"
 import { settlements } from "./recent-draws"
 import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
@@ -42,6 +51,19 @@ const fill = (node: Element | null | undefined, text: string) => {
   if (!node) return
   setText(node, text)
   node.classList.remove("sk")
+}
+
+function pendingPack(id: string) {
+  return {
+    id,
+    result: Promise.withResolvers<PackResult | null>(),
+    live: false,
+    closed: false,
+    failed: false,
+    ready: false,
+    seen: undefined as (() => void) | undefined,
+    waiting: undefined as PackWait | undefined,
+  }
 }
 
 /** Whether this visit comes from a Draw now button on another page, which the draw then continues. */
@@ -67,6 +89,7 @@ function cameToDraw() {
 
 export default function market(signal: AbortSignal) {
   const machine = slot("m-action"),
+    machinePack = slot("m-stage"),
     evBox = slot("m-ev"),
     leftBox = slot("m-left"),
     recentBox = slot("m-recent"),
@@ -221,6 +244,7 @@ export default function market(signal: AbortSignal) {
   let running: AbortController | undefined
   /** The signature of the purchase on the page, which identifies it to the analytics. */
   let purchased: string | undefined
+  let resumePurchase = (_check = false, _activate = false) => false
   /** The last press, and its button: an event forgets its button once it has been handled. */
   let pressed: { event?: MouseEvent; button?: EventTarget | null } = {}
 
@@ -229,6 +253,7 @@ export default function market(signal: AbortSignal) {
     bar: drawBar,
     onDraw: draw,
     onCheck() {
+      if (resumePurchase(true, true)) return
       if (flow) return void flow.check()
       if (state) onState({ ...state, checking: true })
       current = undefined
@@ -245,8 +270,8 @@ export default function market(signal: AbortSignal) {
   function draw(event?: MouseEvent) {
     const { ready, authenticated } = session()
     if (!ready) return
-    if (event?.isTrusted) drawAudio.activate()
     if (!authenticated) {
+      if (event?.isTrusted) drawAudio.activate()
       const speaker = drawAudio
       void signIn(() => {
         drawWhenReady = true
@@ -264,7 +289,11 @@ export default function market(signal: AbortSignal) {
       drawWhenReady = true
       return
     }
-    pressed = { event, button: event?.currentTarget }
+    if (event) pressed = { event, button: event.currentTarget }
+    if (resumePurchase(false, event?.isTrusted) || state?.own || state?.checking) return
+    if (event?.isTrusted) drawAudio.activate()
+    machinePack.dataset.purchaseLift = ""
+    void import("./pack-opening/opening").catch(reportError)
     void flow.draw()
   }
   /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
@@ -280,7 +309,7 @@ export default function market(signal: AbortSignal) {
     if (!state?.own) draw()
   }
 
-  function onState(next: PurchaseState) {
+  function onState(next: PurchaseState, tell = true) {
     const timedOut =
       next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
     if (state?.own && (!next.own || next.own.unread)) {
@@ -291,17 +320,20 @@ export default function market(signal: AbortSignal) {
       })
     }
     state = next
-    show(next)
-    if (timedOut) {
-      const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
-      const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
-      visible?.focus({ preventScroll: true })
-    }
+    if (!next.own) delete machinePack.dataset.purchaseLift
+    show(next, tell)
+    if (timedOut) focusPurchase()
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
     purchased = signature
     emit("operation_start", { operation: "draw", transaction_mode: "on_chain" })
     receipt("remember", "draw", signature)
+  }
+
+  function focusPurchase() {
+    const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
+    const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
+    visible?.focus({ preventScroll: true })
   }
 
   function startFlow() {
@@ -324,6 +356,8 @@ export default function market(signal: AbortSignal) {
     reveal?.dispose()
     reveal = null
     flow = undefined
+    resumePurchase = () => false
+    delete machinePack.dataset.purchaseLift
     const active = () => !flowSignal.aborted && walletScope() === scope
     const wallet = scope?.address ?? null
     const source = await purchaseSource({
@@ -336,6 +370,19 @@ export default function market(signal: AbortSignal) {
     if (!active()) return
     if (source.start.own) drawWhenReady = false
     purchased = source.start.own?.signature
+    const restored = source.start.own?.ticket
+    let pending = restored ? pendingPack(restored) : undefined
+    let onVisible: (() => void) | undefined
+    let clearReady: (() => void) | undefined
+    let showTimer: ReturnType<typeof setTimeout> | undefined
+    flowSignal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(showTimer)
+        clearReady?.()
+      },
+      { once: true },
+    )
     flow = purchaseFlow({
       services: {
         ...source.services,
@@ -350,15 +397,73 @@ export default function market(signal: AbortSignal) {
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
           reportError(new Error("Two purchases in a row were refused"))
-        onState(next)
+        const live = pending?.live ?? false
+        if (
+          pending &&
+          !pending.seen &&
+          (next.own?.stage === "refunding" ||
+            next.after?.kind === "refused" ||
+            next.after?.kind === "refunded")
+        ) {
+          pending.failed = true
+          pending.result.resolve(null)
+          if (!live) pending = undefined
+        }
+        if (live) reveal?.unread(!!next.own?.unread && !next.checking)
+        onState(next, !live && !(pending && next.own?.unread && !pending.closed))
+        const ticket = next.own?.ticket
+        if (ticket && !pending && next.own?.stage !== "refunding") {
+          // The fresh send sets its own 600ms limit below in this turn. An existing purchase can open at once.
+          queueMicrotask(() => {
+            if (!active() || pending || state?.own?.ticket !== ticket) return
+            pending = pendingPack(ticket)
+            displayPending(pending)
+          })
+        }
+      },
+      onSubmitted(submission) {
+        const entry = (pending = pendingPack(submission.ticket))
+        const open = () => {
+          if (pending !== entry) return
+          clearTimeout(showTimer)
+          showTimer = undefined
+          displayPending(entry, machinePack)
+        }
+        showTimer = setTimeout(open, Math.max(0, submission.signedAt + 600 - performance.now()))
+        void submission.accepted.then((accepted) => {
+          if (accepted) open()
+        })
       },
       onDelivered: deliver,
       onShort: addSol,
     })
     const { resume } = flow
-    document.addEventListener("visibilitychange", () => document.hidden || resume(), {
-      signal: flowSignal,
-    })
+    resumePurchase = (check, activate) => {
+      if (state?.own?.stage === "refunding" && !pending?.live) {
+        clearPurchaseToast()
+        show(state)
+        return true
+      }
+      if (!pending) return false
+      if (pending.closed && !pending.failed) {
+        if (activate) drawAudio.activate()
+        if (check) void flow?.check()
+        displayPending(pending, undefined, true)
+      }
+      return true
+    }
+    if (pending) displayPending(pending)
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) return
+        resume()
+        onVisible?.()
+      },
+      {
+        signal: flowSignal,
+      },
+    )
     void source.replaced?.then(() => {
       if (!active()) return
       current = undefined
@@ -367,6 +472,67 @@ export default function market(signal: AbortSignal) {
     if (source.unchecked) void source.checkBlock(source.unchecked)
     if (wallet) await readBalance(wallet).catch(() => {})
     if (active()) continueDraw()
+
+    function displayPending(
+      entry: NonNullable<typeof pending>,
+      origin?: HTMLElement,
+      fromLight = false,
+    ) {
+      if (!active() || pending !== entry || entry.live || entry.failed) return
+      if (document.hidden) {
+        onVisible = () => displayPending(entry, origin, fromLight)
+        return
+      }
+      onVisible = undefined
+      clearReady?.()
+      clearPurchaseToast()
+      entry.live = true
+      entry.closed = false
+      beginOpening(
+        scope,
+        {
+          id: entry.id,
+          result: entry.result.promise,
+          origin: machinePack,
+          flyFromOrigin: !!origin,
+          fromLight,
+          waiting: entry.ready ? undefined : entry.waiting,
+        },
+        () => {
+          entry.seen?.()
+          if (pending === entry) pending = undefined
+        },
+        (reason, waiting) => {
+          entry.live = false
+          if (!active() || pending !== entry) return
+          if (entry.failed) pending = undefined
+          else entry.closed = true
+          entry.waiting = reason === "closed" ? waiting : undefined
+          if (reason === "failed" || reason === "unread") {
+            if (state) show(state, true)
+            focusPurchase()
+          } else if (entry.ready) notifyDelivery(entry)
+          delete machinePack.dataset.purchaseLift
+        },
+      )
+      reveal?.unread(!!state?.own?.unread && !state?.checking)
+    }
+
+    function notifyDelivery(entry: NonNullable<typeof pending>) {
+      clearReady?.()
+      clearReady = showToast({
+        kind: "success",
+        title: "Your coin is here",
+        action: {
+          label: "See it",
+          run() {
+            drawAudio.activate()
+            displayPending(entry, undefined, true)
+          },
+        },
+        stays: true,
+      })
+    }
 
     function deliver(result: SavedPurchase, seen: () => void) {
       if (!active()) return
@@ -379,15 +545,15 @@ export default function market(signal: AbortSignal) {
         if (event.isTrusted) drawAudio.activate()
         draw()
       }
-      beginOpening(
-        scope,
-        result.ticket,
-        Promise.resolve({
-          tier: prizeOf(result.serial).tier,
-          renderCard: () => (card = purchaseResultCard(result, check, again)),
-        }),
-        seen,
-      )
+      const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))
+      entry.seen = seen
+      entry.ready = true
+      entry.result.resolve({
+        tier: prizeOf(result.serial).tier,
+        renderCard: () => (card = purchaseResultCard(result, check, again)),
+      })
+      if (entry.closed) notifyDelivery(entry)
+      else if (!entry.live && showTimer === undefined) displayPending(entry)
       void source.checkBlock(result).then((answer) => {
         if (!answer) return
         check = answer
@@ -411,9 +577,9 @@ export default function market(signal: AbortSignal) {
 
   function beginOpening(
     owner: ReturnType<typeof walletScope>,
-    id: string,
-    result: Promise<PackResult | null>,
+    draw: PackDraw,
     seen: () => void,
+    onExit: (reason?: PackExit, waiting?: PackWait) => void,
   ) {
     const page = location.href
     const isCurrent = () =>
@@ -432,27 +598,25 @@ export default function market(signal: AbortSignal) {
         if (back instanceof HTMLElement) back.focus({ preventScroll: true })
         return
       }
-      const button = machine.querySelector<HTMLButtonElement>("button:not(:disabled)")
-      if (button?.getClientRects().length) button.focus({ preventScroll: true })
+      focusPurchase()
     }
     reveal?.close()
     const speaker = drawAudio
     drawAudio = packSpeaker()
-    const opening = presentPackReveal(
-      { id, result },
-      {
-        speaker,
-        isCurrent,
-        onResultShown: seen,
-        onOpeningDone: (withoutResult) => {
-          if (withoutResult)
-            requestAnimationFrame(() => {
-              if (document.activeElement === document.body) focusDraw()
-            })
-        },
-        onResultClose: focusDraw,
+    const opening = presentPackReveal(draw, {
+      speaker,
+      isCurrent,
+      onResultShown: seen,
+      onOpeningDone: (withoutResult, reason, waiting) => {
+        if (withoutResult) {
+          onExit(reason, waiting)
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) focusDraw()
+          })
+        }
       },
-    )
+      onResultClose: focusDraw,
+    })
     reveal = opening
   }
 
@@ -461,6 +625,7 @@ export default function market(signal: AbortSignal) {
       if (current) drawWhenReady = false
       running?.abort()
       flow = undefined
+      resumePurchase = () => false
       current = undefined
       purchased = undefined
       reveal?.dispose()

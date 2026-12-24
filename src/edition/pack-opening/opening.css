@@ -570,12 +570,31 @@ dialog.pack-opening .orb-wisp {
   mask-image: radial-gradient(closest-side, transparent 30%, #000 48%, transparent 84%);
   animation: pack-spin 2.6s linear infinite;
 }
-dialog.pack-opening .orb .orb-wait {
-  inset: -9%;
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  border-top-color: rgba(255, 255, 255, 0.95);
-  opacity: 0;
-  animation: pack-spin 0.9s linear infinite;
+dialog.pack-opening .wait-motes {
+  display: none;
+}
+dialog.pack-opening[data-phase="wait"]:not([data-long-wait]):not([data-rm="1"]) .wait-motes {
+  display: block;
+}
+dialog.pack-opening .orb .wait-mote {
+  inset: 50% auto auto 50%;
+  width: 10px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #e9c877);
+  animation: pack-wait-mote 700ms var(--delay) linear infinite;
+}
+@keyframes pack-wait-mote {
+  from {
+    transform: rotate(var(--angle)) translateX(-115px);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.85;
+  }
+  to {
+    transform: rotate(var(--angle)) translateX(0);
+    opacity: 0;
+  }
 }
 dialog.pack-opening .glowset {
   width: 0;
@@ -826,8 +845,7 @@ dialog.pack-opening[data-rm="1"] .rim i,
 dialog.pack-opening[data-rm="1"] .sheen,
 dialog.pack-opening[data-rm="1"] .track,
 dialog.pack-opening[data-rm="1"] .runner,
-dialog.pack-opening[data-rm="1"] .orb-wisp,
-dialog.pack-opening[data-rm="1"] .orb-wait {
+dialog.pack-opening[data-rm="1"] .orb-wisp {
   animation: none;
 }
 dialog.pack-opening[data-rm="1"] .sheen,
@@ -921,7 +939,7 @@ dialog.pack-opening .pill:focus-visible {
   outline-offset: 3px;
 }
 dialog.pack-opening .hint[hidden],
-dialog.pack-opening .wait[hidden] {
+dialog.pack-opening .pack-skip[hidden] {
   display: none;
 }
 dialog.pack-opening .scene,
@@ -946,6 +964,13 @@ dialog.pack-opening .glowset {
 }
 dialog.pack-opening .wait {
   opacity: 1;
+}
+dialog.pack-opening[data-rm="1"] .wait {
+  top: calc(var(--top) + var(--ph) + 24px);
+}
+dialog.pack-opening .pack-skip:has(.close-icon) {
+  width: 40px;
+  padding: 0;
 }
 dialog.pack-opening .hint {
   z-index: 1;
@@ -995,13 +1020,6 @@ dialog.sheet[data-pack-handoff] .plate img {
   visibility: hidden;
 }
 
-dialog.pack-opening[data-phase="wait"] .orb .orb-wait {
-  opacity: 0.7;
-}
 dialog.pack-opening[data-phase="wait"] .orb-wisp {
   opacity: 0;
-}
-
-dialog.pack-opening:not([data-phase="wait"]) .orb-wait {
-  animation-play-state: paused;
 }

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { fanfares, soundTail } from "../src/edition/pack-opening/fanfare"
+
 const review = process.env.DESIGN_REVIEW_URL
 const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
 const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
@@ -966,12 +968,95 @@ test.describe("submitted pack opening", () => {
     try {
       await packButton(page).press("Enter")
       await expect(opening(page)).toHaveAttribute("data-phase", "wait")
-      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
+      await expect(opening(page).getByRole("status")).toBeEmpty()
       await expect(result(page)).toHaveCount(0)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
     } finally {
       held.resolve()
     }
+    await proof(page, id, "rare")
+  })
+
+  test("a result during the descent carries the light into the original Rare fanfare", async ({
+    page,
+  }) => {
+    const audio = await watchAudio(page)
+    const release = Promise.withResolvers<void>()
+    await page.route(rareArt, async (route) => {
+      await release.promise
+      await route.continue()
+    })
+    const id = await visit(page, "pack-rare")
+    await recordingReady(page, audio)
+    const light = opening(page).locator(".orb")
+    await packButton(page).press("Enter")
+    await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+    await expect
+      .poll(() =>
+        light.evaluate((orb) =>
+          orb.getAnimations().some((animation) => animation.effect?.getTiming().duration === 900),
+        ),
+      )
+      .toBe(true)
+    const start = await light.evaluate((orb) => {
+      const lowering = orb
+        .getAnimations()
+        .find((item) => item.effect?.getTiming().duration === 900)!
+      const swarm = orb.querySelector<HTMLElement>(".orb-swell")!
+      lowering.pause()
+      lowering.currentTime = 450
+      const pulse = swarm.getAnimations()[0]!
+      pulse.pause()
+      pulse.currentTime = 1200
+      const before = {
+        y: new DOMMatrix(getComputedStyle(orb).transform).f,
+        size: new DOMMatrix(getComputedStyle(swarm).transform).a,
+      }
+      const records: { y?: number; size?: number; at?: number; start?: number } = {}
+      Object.assign(window, { revealHandoff: records })
+      const orbAnimate = orb.animate.bind(orb)
+      orb.animate = (frames, options) => {
+        const replay = orbAnimate(frames, options)
+        if (Array.isArray(frames) && typeof frames[0]?.transform === "string") {
+          records.y = new DOMMatrix(frames[0].transform).f
+          records.start = performance.now()
+        }
+        return replay
+      }
+      const swellAnimate = swarm.animate.bind(swarm)
+      swarm.animate = (frames, options) => {
+        const replay = swellAnimate(frames, options)
+        if (Array.isArray(frames) && typeof frames[0]?.transform === "string")
+          records.size = new DOMMatrix(frames[0].transform).a
+        return replay
+      }
+      const dialog = orb.closest("dialog")!
+      const observer = new MutationObserver(() => {
+        if (dialog.dataset.phase === "reveal") {
+          records.at = performance.now()
+          observer.disconnect()
+        }
+      })
+      observer.observe(dialog, { attributeFilter: ["data-phase"] })
+      return before
+    })
+    expect(reveals((await audio.read()).sources)).toHaveLength(0)
+    release.resolve()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    const handoff = await page.evaluate(
+      () =>
+        Reflect.get(window, "revealHandoff") as {
+          y: number
+          size: number
+          start: number
+          at: number
+        },
+    )
+    expect(handoff.y).toBeCloseTo(start.y, 1)
+    expect(handoff.size).toBeCloseTo(start.size, 2)
+    expect(Math.abs(handoff.at - handoff.start - fanfares.rare.hits[0])).toBeLessThan(100)
+    const [sound] = reveals((await audio.read()).sources)
+    expect(sound!.duration).toBeCloseTo((fanfares.rare.end + soundTail) / 1_000, 1)
     await proof(page, id, "rare")
   })
 
@@ -1094,25 +1179,26 @@ test.describe("submitted pack opening", () => {
         const status = opening(page).getByRole("status")
         if (delay === 700) {
           await page.clock.runFor(200)
-          await expect(status).toHaveCount(0)
+          await expect(status).toBeEmpty()
           release.resolve()
           await proof(page, id, "rare")
         } else {
           await page.clock.runFor(349)
-          await expect(status).toHaveCount(0)
+          await expect(status).toBeEmpty()
           await page.clock.runFor(1)
-          await expect(status).toHaveText("Checking your result…")
+          await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+          await expect(status).toBeEmpty()
           await expect(opening(page)).not.toHaveAttribute("data-tier")
           await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "1")
           await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
-          await expect(opening(page).locator(".orb-wait")).toHaveCSS("opacity", "0.7")
+          await expect(opening(page).locator(".wait-motes")).toBeVisible()
           if (delay === 3000) {
             await page.clock.runFor(delay - 350)
             release.resolve()
             await proof(page, id, "rare")
           } else {
             await page.clock.runFor(3999 - 350)
-            await expect(status).toBeVisible()
+            await expect(status).toBeEmpty()
             await expect(result(page)).toHaveCount(0)
             await page.clock.runFor(1)
             await proof(page, id, "rare", false)
@@ -1277,7 +1363,9 @@ test.describe("submitted pack opening", () => {
         }
       })
 
-  test("with reduced motion a late result is announced in words alone", async ({ page }) => {
+  test("with reduced motion, waiting for art keeps the pack without lighting the orb", async ({
+    page,
+  }) => {
     const release = Promise.withResolvers<void>()
     await page.route(rareArt, async (route) => {
       await release.promise
@@ -1287,7 +1375,8 @@ test.describe("submitted pack opening", () => {
     try {
       const id = await visit(page, "pack-rare")
       await page.keyboard.press("Enter")
-      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page).getByRole("status")).toBeEmpty()
       await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "0")
       release.resolve()
       await proof(page, id, "rare")

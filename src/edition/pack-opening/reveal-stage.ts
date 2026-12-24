@@ -40,7 +40,7 @@ export function revealStage(signal: AbortSignal) {
     ornament("orb-wisp"),
   )
   const ripple = ornament("orb-ripple")
-  const orb = div("orb", ripple, swell, ornament("orb-wait"))
+  const orb = div("orb", ripple, swell)
   const glint = ornament("sweep")
   const coinFx = div("coin-fx", glint)
   const spin = div("coin-spin", coinFx)
@@ -109,6 +109,7 @@ export function revealStage(signal: AbortSignal) {
     front: [orb, coin, name],
     stage,
     orb,
+    swell,
     coin,
     spin,
     name,

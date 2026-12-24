@@ -1,5 +1,6 @@
+import { setText } from "../../i18n/browser"
 import { h } from "../../ui"
-import type { PackCard, PackResult } from "../pack-reveal"
+import type { PackCard, PackExit, PackResult, PackWait } from "../pack-reveal"
 import type { Sheet } from "../sheet"
 import type { PackSpeaker } from "./audio-context"
 import {
@@ -49,6 +50,10 @@ const sampled = (frame: (t: number) => Keyframe) =>
 const cubicOut = "cubic-bezier(.215,.61,.355,1)"
 const cubicInOut = "cubic-bezier(.645,.045,.355,1)"
 const artDeadlineMs = 4000
+const packFlightEase = "cubic-bezier(.32,.72,0,1)"
+const orbLowerEase = "cubic-bezier(.65,0,.35,1)"
+const longWaitMs = 10_000
+const orbRestScale = 0.5
 
 export function playOpening(
   id: string,
@@ -57,6 +62,19 @@ export function playOpening(
   ownerSignal: AbortSignal,
   isCurrent: () => boolean,
   audioSpeaker: PackSpeaker,
+  {
+    origin,
+    flyFromOrigin,
+    fromLight,
+    waiting: resume,
+    onExit,
+  }: {
+    origin?: HTMLElement
+    flyFromOrigin?: boolean
+    fromLight?: boolean
+    waiting?: PackWait
+    onExit: (reason: PackExit, waiting?: PackWait) => void
+  },
 ) {
   const canOpen =
     import.meta.env.MODE !== "design-review" ||
@@ -122,15 +140,19 @@ export function playOpening(
   })
   const scene = div("scene", drop)
   if (canOpen) scene.prepend(pack)
-  const { orb, coin } = light
+  const { orb, coin, swell } = light
+  const motes = div("wait-motes")
+  for (let i = 0; i < 12; i++) {
+    const mote = ornament("wait-mote")
+    mote.style.setProperty("--angle", `${i * 137.5}deg`)
+    mote.style.setProperty("--delay", `${(-i * 700) / 12}ms`)
+    motes.append(mote)
+  }
+  orb.append(motes)
   const flash = div("flash")
   light.stage.append(...light.back, ambient, pillar, scene, ...light.front)
   const hint = h("p", { className: "hint", ariaHidden: "true" }, "Swipe right to open")
-  const waiting = h(
-    "p",
-    { className: "wait", role: "status", hidden: true },
-    "Checking your result…",
-  )
+  const waiting = h("p", { className: "wait", role: "status", ariaAtomic: "true" })
   const audioIcon = (className: string, path: string) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
     svg.setAttribute("viewBox", "0 0 24 24")
@@ -154,6 +176,11 @@ export function playOpening(
     "Skip",
     audioIcon("chevron", "M6 6l6 6-6 6M13 6l6 6-6 6"),
   )
+  const closeWait = h(
+    "button",
+    { type: "button", className: "pill ghost pack-skip", ariaLabel: "Close", hidden: true },
+    audioIcon("close-icon", "M6 6l12 12M18 6L6 18"),
+  )
   const dialog = h(
     "dialog",
     {
@@ -174,6 +201,7 @@ export function playOpening(
     waiting,
     mute,
     canOpen && skip,
+    canOpen && closeWait,
   )
   for (const item of [bg, flash, drop, ambient, pillar, ...light.back, ...light.front])
     item.setAttribute("aria-hidden", "true")
@@ -211,6 +239,10 @@ export function playOpening(
   let ready: PreparedPrize | undefined
   let outcome: "pending" | "confirmed" | "stopped" = "pending"
   let restorePackFocus = false
+  let unread = false
+  let longWait = false
+  let waitingState: PackWait | undefined
+  let flight: string | undefined
 
   function setPhase(value: Phase) {
     phase = value
@@ -233,11 +265,21 @@ export function playOpening(
         pack.focus({ preventScroll: true })
       }
     }
-    waiting.hidden = value !== "wait"
     if (advancing || ["handoff", "error"].includes(value)) {
       if (document.activeElement === skip) dialog.focus({ preventScroll: true })
       skip.disabled = true
     }
+  }
+
+  function waitControls(show: boolean) {
+    const moveFocus = document.activeElement === (show ? skip : closeWait)
+    longWait = show
+    dialog.toggleAttribute("data-long-wait", show)
+    if (show) setText(waiting, "You can close this and come back later.")
+    else waiting.replaceChildren()
+    closeWait.hidden = !show
+    skip.hidden = show
+    if (moveFocus) (show ? closeWait : skip).focus({ preventScroll: true })
   }
 
   function setAudio() {
@@ -248,7 +290,8 @@ export function playOpening(
     const gutter = innerWidth - document.documentElement.getBoundingClientRect().width
     document.body.style.setProperty("--pack-scrollbar-gutter", `${gutter}px`)
     dialog.showModal()
-    const firstControl = canOpen ? pack : dialog
+    if (origin) origin.dataset.packInOpening = ""
+    const firstControl = fromLight ? skip : canOpen ? pack : dialog
     firstControl.focus({ preventScroll: true })
   }
 
@@ -258,6 +301,7 @@ export function playOpening(
     sequence.abort()
     cancelAnimationFrame(frame)
     audio.end()
+    if (origin) delete origin.dataset.packInOpening
     dialog.close()
     document.body.style.removeProperty("--pack-scrollbar-gutter")
     dialog.remove()
@@ -278,7 +322,7 @@ export function playOpening(
     dialog.style.setProperty("--ty", `${tearY.toFixed(0)}px`)
     dialog.style.setProperty(
       "--wait-top",
-      `${(orbCenter() + orb.offsetWidth / 2 + 22).toFixed(1)}px`,
+      `${(coin.offsetTop + orb.offsetHeight * ((orbRestScale * 1.06) / 2) + 22).toFixed(1)}px`,
     )
     const point = (x: number, y: number) => `${x.toFixed(1)}px ${y.toFixed(1)}px`
     let seed = 113
@@ -310,6 +354,22 @@ export function playOpening(
   const orbCenter = () => scene.offsetTop + tearY - clamp(dialog.clientHeight * 0.07, 40, 80)
   const orbTransform = (y: number, scale: number) =>
     `${translate(0, y - orb.offsetWidth / 2)} scale(${scale.toFixed(3)})`
+
+  function flightTransform() {
+    const image = origin?.querySelector("img")
+    if (!image) return
+    const imageBox = image.getBoundingClientRect()
+    const sourceWidth = (imageBox.width * 436) / 800
+    const sourceHeight = (imageBox.height * 701) / 1067
+    const x = imageBox.x + (imageBox.width - sourceWidth) / 2
+    const y = imageBox.y + (imageBox.height * 175) / 1067
+    const visibleWidth = Math.min(x + sourceWidth, innerWidth) - Math.max(x, 0)
+    const visibleHeight = Math.min(y + sourceHeight, innerHeight) - Math.max(y, 0)
+    if (Math.max(0, visibleWidth) * Math.max(0, visibleHeight) < (sourceWidth * sourceHeight) / 2)
+      return
+    const target = scene.getBoundingClientRect()
+    return `${translate(x + (sourceWidth - target.width) / 2 - target.x, y + (sourceHeight - target.height) / 2 - target.y)} scale(${sourceWidth / target.width})`
+  }
 
   function paintTear(flight = 0) {
     const reduced = reduceMotion()
@@ -472,6 +532,7 @@ export function playOpening(
     const flick =
       !cancelled && event.timeStamp - pointer.time <= 90 && pointer.speed > 1.2 && next >= 0.5
     releasePointer()
+    if (outcome === "stopped") return void fail("failed")
     if (!cancelled) {
       activate()
       tear(next)
@@ -529,9 +590,52 @@ export function playOpening(
   }
   async function enter() {
     const stage = sequence.signal
-    void animate(bg, opacity(0, 1), { duration: 200 }, stage)
-    if (reduceMotion()) await animate(drop, opacity(0, 1), { duration: 220 }, stage)
-    else {
+    const reduced = reduceMotion()
+    void animate(
+      bg,
+      opacity(0, 1),
+      {
+        duration: reduced ? 220 : origin ? 280 : 200,
+        easing: getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim(),
+      },
+      stage,
+    )
+    if (fromLight) {
+      torn = true
+      if (reduced || resume?.skipped) {
+        drop.style.opacity = reduced ? "1" : "0"
+        return advance()
+      }
+      drop.style.opacity = "0"
+      orb.style.opacity = "1"
+      orb.style.transform = orbTransform(coin.offsetTop, 1)
+      swell.style.transform = `scale(${orbRestScale})`
+      setPhase("core")
+      return reveal(stage, Promise.resolve(), resume?.since ?? performance.now())
+    }
+    if (reduced) await animate(drop, opacity(0, 1), { duration: 220 }, stage)
+    else if (flight) {
+      drop.style.opacity = "1"
+      for (const control of [mute, skip])
+        void animate(control, opacity(0, 1), { delay: 200, duration: 160, fill: "both" }, stage)
+      for (const detail of [hint, guide, rim])
+        void animate(
+          detail,
+          opacity(0, Number(getComputedStyle(detail).opacity)),
+          {
+            delay: 360,
+            duration: 160,
+            fill: "both",
+          },
+          stage,
+        )
+      await animate(
+        drop,
+        [{ transform: flight }, { transform: "none" }],
+        { duration: 480, easing: packFlightEase, fill: "both" },
+        stage,
+      )
+    } else {
       void animate(drop, opacity(0, 1), { delay: 80, duration: 160 }, stage)
       await animate(
         drop,
@@ -549,6 +653,7 @@ export function playOpening(
   }
   async function commit(auto: boolean) {
     if (!canOpen) return
+    if (phase === "enter" && flight) return
     if (!["enter", "idle", "drag", "returning"].includes(phase) || outcome === "stopped") return
     // Without motion and light, opening is what Skip shows: the pack fades where it is, then the coin appears.
     if (reduceMotion()) return advance()
@@ -570,8 +675,9 @@ export function playOpening(
 
     torn = true
     const tornAt = performance.now()
+    swell.style.transform = `scale(${orbRestScale})`
     setPhase("open")
-    if (outcome === "confirmed") vibration(14)
+    vibration(14)
     void animate(
       flash,
       [{ opacity: 0 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }],
@@ -627,16 +733,19 @@ export function playOpening(
     let image = await Promise.race([art, rise.then(() => undefined)])
     if (stage.aborted) return
     const waited = image === undefined
-    if (waited) {
-      setPhase("wait")
+    let from = orbTransform(orbCenter(), 1)
+    let size = orbRestScale
+    if (waited || fromLight) {
+      const stopWaiting = startWaiting(stage, tornAt, false)
       image = await art
+      if (stage.aborted) return
+      const position = stopWaiting()
+      from = position.from
+      size = position.size
+      setPhase("core")
     }
     const prize = ready
     if (!prize || stage.aborted) return
-    if (waited) {
-      void animate(waiting, opacity(1, 0), { duration: 180 }, stage)
-      setPhase("core")
-    }
     if (!image) return handoff(prize, null, stage)
 
     // Nothing after this waits for anything: the picture and the sound follow the same table from the same moment. With
@@ -653,9 +762,9 @@ export function playOpening(
       tier,
       origin,
       {
-        from: orbTransform(orbCenter(), 1),
+        from,
         to: orbTransform(coin.offsetTop, 1),
-        size: waited ? 1 : 0.5,
+        size,
       },
       stage,
     )
@@ -667,6 +776,76 @@ export function playOpening(
     }
     await wait(origin + end - performance.now(), stage)
     if (!stage.aborted) await handoff(prize, source, stage)
+  }
+
+  function startWaiting(stage: AbortSignal, since: number, keepPack: boolean, skipped = false) {
+    waitingState = { since, skipped }
+    setPhase("wait")
+    const scope = new AbortController()
+    const until = AbortSignal.any([scope.signal, stage])
+    const reduced = reduceMotion()
+    let pulse: Animation | undefined
+    if (keepPack) {
+      pulse = scene.animate([{ opacity: 1 }, { opacity: 0.72 }, { opacity: 1 }], {
+        duration: 2400,
+        iterations: Infinity,
+        easing: "ease-in-out",
+      })
+    } else if (!reduced) {
+      orb.style.opacity = "1"
+      if (!orb.style.transform) orb.style.transform = orbTransform(orbCenter(), 1)
+      pulse = swell.animate(
+        [1, 1.06, 1].map((scale) => ({ transform: `scale(${orbRestScale * scale})` })),
+        { duration: 2400, iterations: Infinity, easing: "ease-in-out" },
+      )
+      void wait(Math.max(0, since + 740 - performance.now()), until).then(() => {
+        if (until.aborted || fromLight) return
+        return animate(
+          orb,
+          [
+            { transform: getComputedStyle(orb).transform },
+            { transform: orbTransform(coin.offsetTop, 1) },
+          ],
+          { duration: 900, easing: orbLowerEase },
+          until,
+        )
+      })
+    }
+    until.addEventListener("abort", () => pulse?.cancel(), { once: true })
+    void wait(Math.max(0, since + longWaitMs - performance.now()), until).then(() => {
+      if (until.aborted) return
+      if (unread && !ready) return fail("unread")
+      if (keepPack) {
+        pulse?.cancel()
+        scene.style.opacity = "0.85"
+      } else if (pulse) {
+        const currentTime = pulse.currentTime
+        pulse.effect?.updateTiming({ duration: 4000 })
+        if (typeof currentTime === "number")
+          pulse.currentTime = (currentTime % 2400) * (4000 / 2400)
+      }
+      waitControls(true)
+    })
+    return () => {
+      const from = getComputedStyle(orb).transform
+      const scale = getComputedStyle(swell).transform
+      const size = scale === "none" ? 1 : new DOMMatrix(scale).a
+      if (!reduced) {
+        orb.style.transform = from
+        swell.style.transform = `scale(${size})`
+      }
+      if (keepPack) scene.style.opacity = getComputedStyle(scene).opacity
+      scope.abort()
+      if (longWait)
+        void Promise.all(
+          [waiting, closeWait].map((node) =>
+            animate(node, opacity(1, 0), { duration: 120 }, stage),
+          ),
+        ).then(() => {
+          if (!stage.aborted) waitControls(false)
+        })
+      return { from, size }
+    }
   }
 
   async function handoff(
@@ -785,6 +964,7 @@ export function playOpening(
     if (!canOpen) return cleanup()
     if (advancing || ["handoff", "error"].includes(phase)) return
     advancing = true
+    torn ||= !reduceMotion()
     const landed = phase === "reveal"
     const stage = restart()
     setPhase("skip")
@@ -809,20 +989,23 @@ export function playOpening(
       await Promise.all([...light.back, light.name].map(fade))
       return handoff(ready, source, stage)
     }
+    const keepPack = reduceMotion() && !ready
     const exit = Promise.all(
-      [scene, flash, ambient, pillar, ...light.back, ...light.front].map(fade),
+      [...(keepPack ? [] : [scene]), flash, ambient, pillar, ...light.back, ...light.front].map(
+        fade,
+      ),
     )
     const indicator = new AbortController()
     const pending = AbortSignal.any([stage, indicator.signal])
-    void wait(350, pending).then(() => {
+    const since = resume?.since ?? performance.now()
+    let stopWaiting: ReturnType<typeof startWaiting> | undefined
+    void wait(keepPack || fromLight ? 0 : 350, pending).then(() => {
       if (pending.aborted) return
-      // The outgoing fade may still be running when the waiting light takes over.
-      for (const animation of orb.getAnimations()) animation.cancel()
-      orb.style.transform = orbTransform(orbCenter(), 1)
+      orb.style.transform = orbTransform(coin.offsetTop, 1)
       light.calm()
-      // With reduced motion the words wait alone.
+      swell.style.transform = `scale(${orbRestScale})`
       orb.style.opacity = reduceMotion() ? "0" : "1"
-      setPhase("wait")
+      stopWaiting = startWaiting(stage, since, keepPack, true)
     })
     await prepared
     const prize = ready
@@ -831,7 +1014,11 @@ export function playOpening(
     await exit
     light.field.clear()
     if (!prize || stage.aborted) return
-    if (!waiting.hidden) await Promise.all([fade(orb), fade(waiting)])
+    if (stopWaiting) {
+      stopWaiting()
+      if (keepPack) await fade(scene)
+      else await fade(orb)
+    }
     if (stage.aborted) return
     setPhase("skip")
     let placed: HTMLImageElement | null = null
@@ -843,22 +1030,48 @@ export function playOpening(
     await handoff(prize, placed, stage)
   }
 
-  async function fail() {
-    if (signal.aborted) return
+  async function fail(reason: PackExit) {
+    if (signal.aborted || phase === "error") return
+    if (reason === "failed" && (pointer || press?.down)) return
+    const lightTransform = getComputedStyle(orb).transform
+    const lightOpacity = Number(getComputedStyle(orb).opacity)
+    const lightScale = getComputedStyle(swell).transform
+    const packTransform = getComputedStyle(drop).transform
     const stage = restart()
-    const wasWaiting = !waiting.hidden
     setPhase("error")
-    if (wasWaiting) waiting.hidden = false
     releasePointer()
     audio.end()
     sparks.clear()
-    const fade = (node: HTMLElement) =>
-      animate(node, opacity(Number(getComputedStyle(node).opacity), 0), { duration: 180 }, stage)
-    if (!torn) await fade(dialog)
-    else
-      await Promise.all(
-        [scene, ambient, pillar, ...light.back, ...light.front, waiting, flash].map(fade),
+    const target = reason === "failed" && !torn && !reduceMotion() && flightTransform()
+    if (target) {
+      void animate(bg, opacity(1, 0), { duration: 360, easing: packFlightEase }, stage)
+      await animate(
+        drop,
+        [{ transform: packTransform }, { transform: target }],
+        {
+          duration: 360,
+          easing: packFlightEase,
+        },
+        stage,
       )
+    } else if (reason === "failed" && torn && !reduceMotion()) {
+      swell.style.transform = lightScale
+      const transform = lightTransform === "none" ? orbTransform(orbCenter(), 1) : lightTransform
+      await animate(
+        orb,
+        [
+          { opacity: lightOpacity, transform },
+          { opacity: 0, transform: transform + " scale(.6)" },
+        ],
+        { duration: 240, fill: "both" },
+        stage,
+      )
+      await animate(dialog, opacity(1, 0), { duration: 240 }, stage)
+    } else {
+      await animate(dialog, opacity(1, 0), { duration: reduceMotion() ? 220 : 240 }, stage)
+    }
+    if (stage.aborted) return
+    onExit(reason, waitingState)
     cleanup()
   }
 
@@ -866,7 +1079,7 @@ export function playOpening(
     if (signal.aborted) return
     if (!value) {
       outcome = "stopped"
-      void fail()
+      void fail("failed")
       return
     }
     outcome = "confirmed"
@@ -894,14 +1107,14 @@ export function playOpening(
     audio.expect(value.tier ?? "common")
   })
 
-  let press: { id: number; x: number; y: number; moved: boolean } | undefined
   pack.addEventListener("blur", () => delete pack.dataset.pointerFocus, { signal })
+  let press: { id: number; x: number; y: number; moved: boolean; down: boolean } | undefined
   pack.addEventListener(
     "pointerdown",
     (event) => {
       if (event.button !== 0 || !event.isPrimary) return
       const { pointerId, clientX, clientY } = event
-      press = { id: pointerId, x: clientX, y: clientY, moved: false }
+      press = { id: pointerId, x: clientX, y: clientY, moved: false, down: true }
       pack.setPointerCapture(pointerId)
     },
     { signal },
@@ -912,6 +1125,9 @@ export function playOpening(
       (event) => {
         if (press?.id !== event.pointerId) return
         press.moved ||= type === "pointercancel" || moved(press.x, press.y, event)
+        if (type === "pointermove") return
+        press.down = false
+        if (outcome === "stopped") void fail("failed")
       },
       { signal },
     )
@@ -929,6 +1145,8 @@ export function playOpening(
     { signal },
   )
   skip.addEventListener("click", () => void advance(), { signal })
+  closeWait.addEventListener("click", () => void fail("closed"), { signal })
+  const escape = () => (longWait ? fail("closed") : advance())
   mute.addEventListener(
     "click",
     () => {
@@ -941,7 +1159,7 @@ export function playOpening(
     "cancel",
     (event) => {
       event.preventDefault()
-      void advance()
+      void escape()
     },
     { signal },
   )
@@ -965,7 +1183,7 @@ export function playOpening(
       }
       if (event.key === "Escape") {
         event.preventDefault()
-        if (!event.repeat) void advance()
+        if (!event.repeat) void escape()
         return
       }
       if (
@@ -1008,7 +1226,14 @@ export function playOpening(
   showPack()
   audio.prepare()
   layout()
+  if (flyFromOrigin && !fromLight) flight = flightTransform()
   void enter()
 
-  return complete.promise
+  return {
+    done: complete.promise,
+    unread(this: void, value: boolean) {
+      unread = value
+      if (unread && longWait && !ready && phase === "wait") void fail("unread")
+    },
+  }
 }

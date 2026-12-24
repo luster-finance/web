@@ -348,7 +348,8 @@ describe("a press", () => {
       Object.assign(p.chain, change)
       await p.press()
       expect(p.view().step).toBe(step)
-      if (step !== "unreadable") expect(p.view().notice).toBeNull()
+      if (step === "busy") expect(p.view().notice?.about).toBe("busy")
+      else if (step !== "unreadable") expect(p.view().notice).toBeNull()
       expect(p.calls.buy).toBe(0)
       page.abort()
     }
@@ -414,7 +415,6 @@ describe("a press", () => {
     expect(p.view()).toMatchObject({
       step: "ready",
       notice: null,
-      spoken: "Signature cancelled. Nothing was sent.",
     })
   })
 })
@@ -447,7 +447,7 @@ describe("a refused purchase", () => {
     await p.answer("refused")
     p.chain.pool = "open"
     await p.tick()
-    expect(p.view().notice?.title).toBe("You can draw now")
+    expect(p.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(p.calls.buy).toBe(1)
   })
 
@@ -472,7 +472,7 @@ describe("a refused purchase", () => {
     await p.answer(new Error("Connection lost"))
     p.reads({ refused: true })
     await p.tick()
-    expect(p.view().notice?.title).toBe("You can draw now")
+    expect(p.view().notice?.title).toBe("You weren’t charged for the draw")
     await p.press()
     await p.answer("refused")
     expect(p.view().step).toBe("unreadable")
@@ -486,7 +486,7 @@ describe("a refused purchase", () => {
     await p.press()
     p.reads({ notReceived: true })
     await p.answer("sent")
-    expect(p.view().notice?.title).toBe("You can draw now")
+    expect(p.view().notice?.title).toBe("You weren’t charged for the draw")
     await p.press()
     await p.answer("refused")
     expect(p.view().step).toBe("unreadable")
@@ -598,7 +598,7 @@ describe("after the purchase", () => {
     await p.tick()
     expect(p.view()).toMatchObject({
       step: "refunding",
-      spoken: "The draw didn’t finish in time. Returning 1.23456789 SOL to you.",
+      notice: { title: "Returning 1.23456789 SOL" },
     })
     p.reads({ refunded: { paid: 1_234_567_890, signature: "refund" } })
     p.chain.cost = 9_000_000
@@ -670,7 +670,7 @@ describe("after the purchase", () => {
     // A later read without the amount keeps the one already known.
     p.reads({ stage: "refunding" })
     await p.tick()
-    expect(p.view().spoken).toContain("Returning 1.23456789 SOL")
+    expect(p.view().notice?.title).toBe("Returning 1.23456789 SOL")
     p.reads(failure)
     await p.tick()
     await p.tick()

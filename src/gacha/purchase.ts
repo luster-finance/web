@@ -46,6 +46,7 @@ export type BuyOutcome =
 export type PurchaseSubmission = {
   ticket: string
   signature: string
+  signedAt: number
   accepted: Promise<boolean>
 }
 
@@ -63,7 +64,7 @@ export interface PurchaseServices<Result> {
    */
   buy(progress: {
     walletOpens: () => void
-    signed: (signature: string) => void
+    signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
   }): Promise<BuyOutcome>
   /**
@@ -179,11 +180,19 @@ export function purchaseFlow<Result>({
       if (!unseenDelivery.retry()) return
       unseenDelivery = undefined
     }
+    if (
+      state.held ||
+      state.pool === "unreadable" ||
+      state.intake === "unreadable" ||
+      state.cost === null
+    )
+      return check()
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     const read = await readConditions()
     if (signal.aborted) return
-    if (!canDraw(read)) return answer(read)
+    if (!canDraw(read))
+      return answer(read, { after: read.pool === "busy" ? { kind: "busy" } : null })
     // Only once the buyer can draw: more SOL would not help with a pool that is taken or closed. A balance that
     // cannot be read stops nothing, because the network refuses a purchase the wallet cannot pay.
     const funded = await within(READ_MS, services.canPay(read.cost!)).catch(() => true)
@@ -196,13 +205,15 @@ export function purchaseFlow<Result>({
     set(read)
     let outcome: BuyOutcome | "unknown"
     let signature: string | undefined
+    let ticket: string | undefined
     buying = true
     try {
       outcome = await services.buy({
         walletOpens: () => set({ own: { stage: "wallet", paid: price } }),
-        signed(value) {
+        signed(value, id) {
           signature = value
-          set({ own: { stage: "sent", paid: price, signature } })
+          ticket = id
+          set({ own: { stage: "sent", paid: price, signature, ticket } })
         },
         submitted(submission) {
           if (!signal.aborted) onSubmitted?.(submission)
@@ -226,7 +237,7 @@ export function purchaseFlow<Result>({
       return answer(next, { held: canDraw(next) })
     }
     purchaseFailures = 0
-    set({ own: { stage: "sent", paid: price, signature, unread: outcome === "unknown" } })
+    set({ own: { stage: "sent", paid: price, signature, ticket, unread: outcome === "unknown" } })
     wake()
   }
 
@@ -282,7 +293,7 @@ export function purchaseFlow<Result>({
     if (signal.aborted) return
     if ("stage" in read) {
       const { stage, paid = own.paid, signature = own.signature } = read
-      return set({ own: { stage, paid, signature }, checking: false })
+      return set({ own: { stage, paid, signature, ticket: own.ticket }, checking: false })
     }
     turn++
     if ("refused" in read) return refused("chain", read.close)

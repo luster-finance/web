@@ -118,6 +118,7 @@ export type Refusal = keyof typeof refusals
 export const endings = {
   delivered: "コインが届く",
   refunded: "返金される",
+  expired: "送信の期限が切れる",
   unknown: "結果を読めない",
   unprepared: "見積もりを用意できない(ウォレットは開かない)",
 } as const

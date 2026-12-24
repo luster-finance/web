@@ -16,7 +16,7 @@ let told: Told | undefined
 
 /** How a purchase ended stays true. What cannot be read is only true until it can. */
 const isEnding = ({ about }: PurchaseNotice) =>
-  about === "refused" || about === "refunded" || about === "signatureTimeout"
+  about === "refused" || about === "expired" || about === "refunded" || about === "signatureTimeout"
 
 export function clearPurchaseToast() {
   const last = told
@@ -42,7 +42,12 @@ function removeRetry(entry: Told) {
 }
 
 /** `asked` when this state answers a press. */
-export function tellPurchase(state: PurchaseState, notice: PurchaseNotice | null, asked: boolean) {
+export function tellPurchase(
+  state: PurchaseState,
+  notice: PurchaseNotice | null,
+  asked: boolean,
+  check?: () => void,
+) {
   // Another purchase has begun.
   if (told && state.own && isEnding(told.notice)) clearPurchaseToast()
   if (state.checking) {
@@ -59,10 +64,10 @@ export function tellPurchase(state: PurchaseState, notice: PurchaseNotice | null
   // Nobody asked: the button already offers to check again.
   if (notice.about === "unreadable" && !asked) return
   clearPurchaseToast()
-  show(notice)
+  show(notice, check)
 }
 
-function show(notice: PurchaseNotice) {
+function show(notice: PurchaseNotice, check?: () => void) {
   const { kind, title, detail, stays, signature } = notice
   const scope = walletScope()
   const next: Told = { notice, closed: false, remove: () => {} }
@@ -71,6 +76,7 @@ function show(notice: PurchaseNotice) {
     title,
     detail,
     stays,
+    action: notice.about === "unread" && check ? { label: "Check again", run: check } : undefined,
     ...(notice.detailWithoutRetry && { onDetail: (update) => (next.updateDetail = update) }),
     link: signature ? txLink(signature, "Transaction") : undefined,
     onVisibility(visibility) {

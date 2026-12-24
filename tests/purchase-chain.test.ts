@@ -330,7 +330,7 @@ describe("a purchase the program refuses", () => {
       await tab.press()
       expect(tab.view()).toMatchObject({
         step: "ready",
-        notice: { title: "You can draw now" },
+        notice: { title: "You weren’t charged for the draw" },
       })
       expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     }
@@ -364,7 +364,7 @@ describe("a purchase the program refuses", () => {
       return ""
     }
     await tab.press()
-    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     // It counts as a refusal, so the next one asks the buyer to check.
     tab.chain.rpc.sendRawTransaction = send
@@ -426,7 +426,7 @@ describe("when nobody can tell whether it arrived", () => {
     expect(tab.record.read().open).toBeDefined()
     tab.chain.pass({ blocks: 1 })
     await tab.tick()
-    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     expect(tab.wallet.asked).toBe(1)
   })
@@ -491,7 +491,7 @@ describe("a purchase that is not completed in time", () => {
     await tab.tick()
     expect(tab.view()).toMatchObject({
       step: "refunding",
-      spoken: "The draw didn’t finish in time. Returning 0.00012 SOL to you.",
+      notice: { title: "Returning 0.00012 SOL" },
     })
     await tab.chain.refund()
     await tab.tick()
@@ -598,7 +598,14 @@ describe("coming back", () => {
       const second = await visit(chain, first.storage)
       await second.tick()
       if (name === "coin") expect(second.delivered).toHaveLength(1)
-      else expect(second.view().notice?.about).toBe(name === "refund" ? "refunded" : "refused")
+      else
+        expect(second.view().notice?.about).toBe(
+          name === "refund"
+            ? "refunded"
+            : name === "purchase that never arrived"
+              ? "expired"
+              : "refused",
+        )
       expect(second.record.read().open).toBeUndefined()
       expect(second.wallet.asked).toBe(0)
     })

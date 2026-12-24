@@ -145,16 +145,25 @@ function sampleServices(
       if (balance === null) throw new Error("The sample wallet changed")
       return balance >= balanceForDraw(price, await networkCost())
     },
-    async buy({ walletOpens, signed }) {
+    async buy({ walletOpens, signed, submitted }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"
       walletOpens()
       signatures++
       count()
       if (!(await approve(paid, signal))) return "cancelled"
+      const signedAt = performance.now()
       action.dataset.purchase = `sample-${signatures}`
-      signed(String(signatures + 1).repeat(88))
-      await after(1_200)
+      const signature = String(signatures + 1).repeat(88)
+      signed(signature, sample.ticket)
+      const sending = after(Number(new URLSearchParams(location.search).get("sendMs") ?? 1_200))
+      submitted({
+        ticket: sample.ticket,
+        signature,
+        signedAt,
+        accepted: sending.then(() => !refused),
+      })
+      await sending
       if (refused && refusals < (refused === "twice" ? 2 : 1)) {
         refusals++
         if (refused === "sold-out") chain.pool = "soldOut"
@@ -191,6 +200,7 @@ function sampleServices(
           },
         }
       }
+      if (ending === "expired") return { notReceived: true, close }
       if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },

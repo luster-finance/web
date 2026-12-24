@@ -5,11 +5,21 @@ import { openSheet, type Sheet } from "./sheet"
 
 export type PackCard = ResultCard | { content: HTMLElement; title: HTMLHeadingElement | null }
 export type PackResult = { tier: TierId | null; renderCard: () => PackCard }
-export type PackDraw = Readonly<{ id: string; result: Promise<PackResult | null> }>
+export type PackDraw = Readonly<{
+  id: string
+  result: Promise<PackResult | null>
+  origin?: HTMLElement
+  flyFromOrigin?: boolean
+  fromLight?: boolean
+  waiting?: PackWait
+}>
+export type PackExit = "closed" | "failed" | "unread"
+export type PackWait = { since: number; skipped: boolean }
 
 export type PackReveal = {
   close(): void
   dispose(): void
+  unread(value: boolean): void
 }
 
 export function presentPackReveal(
@@ -23,7 +33,7 @@ export function presentPackReveal(
   }: {
     isCurrent: () => boolean
     /** `withoutResult` when the buyer closed the pack, or no result came. */
-    onOpeningDone: (withoutResult: boolean) => void
+    onOpeningDone: (withoutResult: boolean, reason?: PackExit, waiting?: PackWait) => void
     onResultShown?: () => void
     onResultClose: () => void
     speaker: PackSpeaker
@@ -34,11 +44,15 @@ export function presentPackReveal(
   let playing = true
   let sheet: Sheet | undefined
   let result: PackResult | undefined
+  let reason: PackExit | undefined
+  let waiting: PackWait | undefined
+  let unread = false
+  let updateUnread: ((value: boolean) => void) | undefined
 
   function done(withoutResult = false) {
     if (!playing) return
     playing = false
-    onOpeningDone(withoutResult)
+    onOpeningDone(withoutResult, reason, waiting)
   }
   function finish(dispose: boolean) {
     scope.abort()
@@ -80,7 +94,19 @@ export function presentPackReveal(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
         openingStarted = true
-        await playOpening(draw.id, confirmed, show, signal, isCurrent, speaker)
+        const opening = playOpening(draw.id, confirmed, show, signal, isCurrent, speaker, {
+          origin: draw.origin,
+          flyFromOrigin: draw.flyFromOrigin,
+          fromLight: draw.fromLight,
+          waiting: draw.waiting,
+          onExit(exit, wait) {
+            reason = exit
+            waiting = wait
+          },
+        })
+        updateUnread = opening.unread
+        updateUnread(unread)
+        await opening.done
       },
       async () => {
         const value = await confirmed
@@ -97,5 +123,12 @@ export function presentPackReveal(
       done(!signal.aborted && !sheet)
     })
 
-  return { close: () => finish(false), dispose }
+  return {
+    close: () => finish(false),
+    dispose,
+    unread(value) {
+      unread = value
+      updateUnread?.(value)
+    },
+  }
 }

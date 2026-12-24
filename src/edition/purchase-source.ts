@@ -105,7 +105,7 @@ export async function purchaseSource({
   const { open, results } = record.read()
   return {
     start: open
-      ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
+      ? { own: { stage: "sent", paid: open.paid, signature: open.signature, ticket: open.ticket } }
       : { pool: indexedPool() },
     services: {
       ...shared,

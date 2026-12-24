@@ -960,6 +960,9 @@ test.describe("the block check in the proof", () => {
       await expect(proof.getByText("Draw calculation verified")).toHaveCount(0)
       await expect(sheet.getByRole("alert")).toHaveCount(state === "mismatch" ? 1 : 0)
     }
+    await open(page, { "draw-proof": "unknown" })
+    await expect(resultSheet(page)).toHaveCount(0)
+    await expect(page.locator(".account button")).toHaveText("Sign in", { ignoreCase: true })
   })
 
   for (const lang of languages)

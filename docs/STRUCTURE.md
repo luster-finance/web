@@ -13,6 +13,7 @@
 | [src/app/trade-demo](../src/app/trade-demo)                                                        | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                          |
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                   |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                  |
+| [src/wallet-access.ts](../src/wallet-access.ts)                                                    | 認証済みセッションに表示するアドレスの選択と、署名可能なウォレットの区別                             |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                     |
 | [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                                   |
 | [src/contracts](../src/contracts)                                                                  | 接続先とプログラム ID、抽選 SDK の写し                                                               |
@@ -23,7 +24,8 @@
 | [public](../public)                                                                                | 元の URL で配信する画像とコインの公開 JSON                                                           |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果）、インデックス API クライアント              |
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
-| [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動する、ページ共通のAudioContext                                                     |
+| [src/edition/draw-audio.ts](../src/edition/draw-audio.ts)                                          | 出力先を切り替えられないブラウザーだけで、操作も動きもない時に、パックの音のAudioContextを作る       |
+| [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動し、後から音の出力先につなぐ、ページ共通のAudioContext                             |
 | [src/edition/pack-opening/tear-sound](../src/edition/pack-opening/tear-sound)                      | 開封画面から読み込む録音、剥がした距離から再生を予約する処理、素材の出所                             |
 | [src/edition/pack-opening/reveal-sound](../src/edition/pack-opening/reveal-sound)                  | 当選の音4本と、画面の時刻に合わせた再生、素材の出所。時刻の表は同じ階層の `fanfare.ts`               |
 | [scripts/reveal-sound](../scripts/reveal-sound)                                                    | 当選の音4本の書き出しと計測                                                                          |

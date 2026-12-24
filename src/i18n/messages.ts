@@ -130,6 +130,11 @@ const messages = {
     "가격 추이({1}). 최근 {2}, 최저 {3}, 최고 {4}, 뽑기 참고가 {5}.",
   ],
   "Pool unavailable": ["残り枚数を確認できません", "奖池不可用", "풀 확인 불가"],
+  "Couldn't load this data. Check your connection and try again.": [
+    "データを読み込めません。通信を確認して、もう一度お試しください。",
+    "无法加载数据。请检查网络连接后重试。",
+    "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요.",
+  ],
   "market price": ["市場価格", "市场价格", "시장가"],
   "This page could not load. Reload it; the site may be updating.": [
     "ページを読み込めませんでした。再読み込みしてください。",
@@ -547,6 +552,42 @@ const messages = {
   Retry: ["再試行", "重试", "다시 시도"],
   "Up to date": ["最新", "已更新", "최신"],
   "Reconnecting…": ["再接続中…", "重新连接中…", "재연결 중…"],
+  "Couldn’t connect your wallet.": [
+    "ウォレットに接続できませんでした",
+    "无法连接钱包。",
+    "지갑을 연결할 수 없습니다.",
+  ],
+  "A different wallet is connected.": [
+    "別のウォレットが接続されています",
+    "当前连接的是其他钱包。",
+    "다른 지갑이 연결되어 있습니다.",
+  ],
+  "Switch to {1} in your wallet, then try again.": [
+    "ウォレットで {1} に切り替えて、もう一度お試しください。",
+    "请在钱包中切换到 {1}，然后重试。",
+    "지갑에서 {1} 계정으로 전환한 후 다시 시도하세요.",
+  ],
+  "Wallet not connected. Nothing was sent.": [
+    "ウォレットに接続していません。送信はありません。",
+    "钱包未连接，未发送交易。",
+    "지갑이 연결되지 않아 전송하지 않았습니다.",
+  ],
+  "Wallet not connected": [
+    "ウォレットが接続されていません",
+    "钱包未连接",
+    "지갑이 연결되지 않았습니다",
+  ],
+  "Reconnect to see your balance and coins.": [
+    "再接続すると、残高とコインが表示されます。",
+    "重新连接后即可查看余额和硬币。",
+    "다시 연결하면 잔액과 코인을 볼 수 있습니다.",
+  ],
+  "Reconnect wallet": ["ウォレットを再接続", "重新连接钱包", "지갑 다시 연결"],
+  "Switch to the wallet you signed in with, then try again.": [
+    "ログインした時のウォレットに切り替えて、もう一度お試しください。",
+    "请切换到登录时使用的钱包，然后重试。",
+    "로그인할 때 사용한 지갑으로 전환한 후 다시 시도하세요.",
+  ],
   "Creating your wallet…": ["ウォレットを作成中…", "正在创建钱包…", "지갑 생성 중…"],
   Pool: ["プール", "奖池", "풀"],
   "All drawn": ["抽選終了", "已抽完", "추첨 종료"],

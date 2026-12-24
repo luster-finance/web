@@ -63,6 +63,7 @@ function fakeAudio() {
   }
   const speaker: PackSpeaker = {
     context: context as unknown as AudioContext,
+    reaching: undefined,
     activate() {},
     rest() {},
   }
@@ -186,6 +187,7 @@ function fakePage({ failing = false, reduced = false, connected = true } = {}) {
   let decoding: Promise<void> | undefined
   const speaker = {
     context: connected ? makeContext("first") : undefined,
+    reaching: undefined as Promise<void> | undefined,
     activate() {},
     rest() {},
   }

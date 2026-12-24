@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test"
 
 import {
   purchaseFlow,
@@ -9,6 +9,7 @@ import {
   type PurchaseRead,
   type PurchaseServices,
 } from "../src/gacha/purchase"
+import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -35,7 +36,7 @@ function setup(
   }
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0, balance: 0 }
   const tab = { hidden: false }
-  let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
+  let quote: Promise<"ready" | "unprepared" | "limited"> = Promise.resolve("ready")
   let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
   type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
   let purchase: Answer<Read> = { stage: "sent" }
@@ -58,7 +59,8 @@ function setup(
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
-      if ((await quote) === "unprepared") return "unprepared"
+      const reply = await quote
+      if (reply !== "ready") return reply
       walletOpens()
       calls.wallet++
       const outcome = await buying.promise
@@ -115,7 +117,7 @@ function setup(
       else buying.resolve(outcome)
       await settle()
     },
-    quotes(next: Promise<"ready" | "unprepared">) {
+    quotes(next: Promise<"ready" | "unprepared" | "limited">) {
       quote = next
     },
     reads(next: Answer<Read>) {
@@ -124,6 +126,37 @@ function setup(
   }
 }
 const failure = new Error("Read failed")
+
+for (const phase of ["conditions", "preparation"]) {
+  test(`HTTP 429 during ${phase} recovers without another press`, async () => {
+    jest.useFakeTimers()
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const p = setup()
+      await settle()
+      if (phase === "conditions") p.chain.cost = new RpcRateLimit("1")
+      else p.quotes(Promise.resolve("limited"))
+      await p.press()
+      if (phase === "conditions") {
+        jest.advanceTimersByTime(1_000)
+        await settle()
+      }
+      expect(p.view().label).toBe("Check again")
+      p.chain.cost = 3_000_000
+      const reads = p.calls.conditions
+      await p.tick()
+      expect(p.view().label).toBe("Check again")
+      expect(p.calls.conditions).toBe(reads)
+      clock.mockReturnValue(5_000)
+      await p.tick()
+      expect(p.view().label).toBe("Draw now")
+      expect(p.calls.wallet).toBe(0)
+    } finally {
+      clock.mockRestore()
+      jest.useRealTimers()
+    }
+  })
+}
 
 describe("a read that never answers", () => {
   beforeEach(() => void jest.useFakeTimers())
@@ -405,6 +438,44 @@ describe("a press", () => {
         expect(p.calls).toMatchObject({ balance: 3, short: 0, buy: 1, wallet: 1 })
       })
     }
+
+    for (const [first, second] of [
+      [new RpcRateLimit("1"), failure],
+      [new RpcRateLimit("1"), null],
+      [failure, new RpcRateLimit("1")],
+      [null, new RpcRateLimit("1")],
+    ] as const)
+      test(`reads it twice at most: ${first?.message ?? "discarded"}, then ${second?.message ?? "discarded"}`, async () => {
+        const p = setup()
+        p.chain.funded = async () => {
+          const answer = p.calls.balance === 1 ? first : second
+          if (answer) throw answer
+          return answer
+        }
+        await p.press()
+        await pass(1_000)
+        expect(p.view().notice?.about).toBe("unreadable")
+        await pass(READ_MS)
+        expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
+      })
+
+    test("stops at once if Retry-After does not fit", async () => {
+      const p = setup()
+      p.chain.funded = new RpcRateLimit("20")
+      await p.press()
+      expect(p.view().notice?.about).toBe("unreadable")
+      await pass(20_000)
+      expect(p.calls).toMatchObject({ balance: 1, short: 0, buy: 0, wallet: 0 })
+    })
+
+    test("leaving while HTTP 429 waits starts no other read", async () => {
+      const p = setup()
+      p.chain.funded = new RpcRateLimit("1")
+      await p.press()
+      page.abort()
+      await pass(READ_MS)
+      expect(p.calls).toMatchObject({ balance: 1, short: 0, buy: 0, wallet: 0 })
+    })
 
     test("stays in preparation while the balance retry waits and opens Add SOL if short", async () => {
       const p = setup()

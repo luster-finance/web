@@ -54,6 +54,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
-購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)、`src/edition/purchase-toast.ts`(断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果の Proof)にある。索引だけで分かる在庫の状態は `src/v3/pool.ts` が判定する。読み取りと送信の期限は `src/gacha/deadline.ts`、チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
+購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)、`src/edition/purchase-toast.ts`(断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果の Proof)にある。索引だけで分かる在庫の状態は `src/v3/pool.ts` が判定する。読み取りと送信の期限は `src/gacha/deadline.ts`、署名前の読み取りが HTTP 429 になった時の読み直しは `src/gacha/purchase-rpc.ts`、チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
 
 [`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名と結果の確認は `src/gacha/purchase-chain.ts` が行う。

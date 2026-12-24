@@ -1,3 +1,5 @@
+import { fetchRpc } from "./purchase-rpc"
+
 /**
  * Sizes in bytes of the accounts a purchase opens and the buyer pays rent for: the ticket and its proof record.
  * tests/purchase-chain.test.ts compares them with the program's IDL.
@@ -26,7 +28,7 @@ export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promis
   const { ticket, record } = purchaseAccounts
   // Rent is linear in the size, so one account of this size costs what the two cost together.
   const size = ticket + record + ACCOUNT_OVERHEAD
-  const response = await fetch(rpc, {
+  const response = await fetchRpc(rpc, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({

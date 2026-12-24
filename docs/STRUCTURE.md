@@ -7,7 +7,7 @@
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)     | ガチャと Profile の本文。後から届く値の枠（`.sk`）と未ログインの案内を最終寸法で出す                 |
 | [src/market-catalog.tsx](../src/market-catalog.tsx)                                                | Market（`/market`）の本文                                                                            |
 | [src/page-frame.tsx](../src/page-frame.tsx)・[src/menu-press.ts](../src/menu-press.ts)             | メニューで押した画面の選択表示と、本文が確定するまでの最初の画面                                     |
-| [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェードと SP のコイン詳細の往復）と、Vinext の確定更新との接続      |
+| [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェード）と、Vinext の確定更新との接続                              |
 | [src/app/(site)](../src/app/%28site%29)・[src/coin-grid.tsx](../src/coin-grid.tsx)                 | Gacha、Market、コイン単品、Profile と共有レイアウト。100枚のコインは個別の URL を持つ                |
 | [public/gacha](../public/gacha)                                                                    | Luster Coin Pack のパック画像と待機ループ                                                            |
 | [src/app/trade-demo](../src/app/trade-demo)                                                        | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                          |
@@ -27,6 +27,8 @@
 | [src/edition/draw-audio.ts](../src/edition/draw-audio.ts)                                          | 出力先を切り替えられないブラウザーだけで、操作も動きもない時に、パックの音のAudioContextを作る       |
 | [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動し、後から音の出力先につなぐ、ページ共通のAudioContext                             |
 | [src/edition/pack-opening/tear-sound](../src/edition/pack-opening/tear-sound)                      | 開封画面から読み込む録音、剥がした距離から再生を予約する処理、素材の出所                             |
+| [src/edition/pack-opening/reveal-sound](../src/edition/pack-opening/reveal-sound)                  | 当選の音4本と、画面の時刻に合わせた再生、素材の出所。時刻の表は同じ階層の `fanfare.ts`               |
+| [scripts/reveal-sound](../scripts/reveal-sound)                                                    | 当選の音4本の書き出しと計測                                                                          |
 | [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                                 |
 | [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表、排出率と期待値の計算、抽選の代金と見積もりの取得                            |
 | [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                |

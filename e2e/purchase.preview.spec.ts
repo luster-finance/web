@@ -21,6 +21,12 @@ const expectedFee = {
   "zh-CN": "约 0.003 SOL",
   ko: "약 0.003 SOL",
 }
+const returnedFeeLabel = {
+  en: "+ Network costs (account rent is returned later)",
+  ja: "+ ネットワーク費用(保管料は後で戻ります)",
+  "zh-CN": "+ 网络费用（账户租金稍后退还）",
+  ko: "+ 네트워크 비용(계정 보관료는 나중에 반환)",
+}
 const viewports = [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
@@ -83,8 +89,13 @@ const feeGeometry = (page: Page, serverHtml?: string) =>
     const right = bounds(card).right - parseFloat(paddingRight) - parseFloat(borderRightWidth)
     const textBoxes = (element: Element) => {
       const range = document.createRange()
-      range.selectNodeContents(element)
-      return [...range.getClientRects()]
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      const boxes: DOMRect[] = []
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        range.selectNodeContents(node)
+        for (const box of range.getClientRects()) if (box.width) boxes.push(box)
+      }
+      return boxes
     }
     const lines = (boxes: DOMRect[]) => new Set(boxes.map(({ top }) => top)).size
     const baseline = (element: Element) => {
@@ -97,6 +108,7 @@ const feeGeometry = (page: Page, serverHtml?: string) =>
     }
     const labelBoxes = textBoxes(label)
     const amountBoxes = textBoxes(amount)
+    const detail = label.querySelector(".rent-return-detail")
     const labelRight = Math.max(...labelBoxes.map((box) => box.right))
     const amountRight = Math.max(...amountBoxes.map((box) => box.right))
     const rowBounds = bounds(row)
@@ -110,6 +122,7 @@ const feeGeometry = (page: Page, serverHtml?: string) =>
       amountInset: right - amountRight,
       labelRoom: amountBounds.left - labelRight,
       labelLines: lines(labelBoxes),
+      feeParts: detail && [lines(textBoxes(label.firstElementChild!)), lines(textBoxes(detail))],
       amountLines: lines(amountBoxes),
       baselineGap: baseline(label) - baseline(amount),
       button: [buttonBounds.left, buttonBounds.top - bounds(card).top, buttonBounds.width],
@@ -144,6 +157,9 @@ for (const lang of languages)
           expect.soft(geometry.insets, where).toEqual([0, 0, 0])
           expect.soft(geometry.labelLines, where).toBeGreaterThanOrEqual(1)
           expect.soft(geometry.labelLines, where).toBeLessThanOrEqual(rent === "before" ? 1 : 2)
+          expect.soft(geometry.feeParts, where).toEqual(rent === "returned" ? [1, 1] : null)
+          if (rent === "returned" && lang === "zh-CN")
+            expect.soft(geometry.labelLines, where).toBe(1)
           expect.soft(geometry.amountLines, where).toBe(1)
           expect.soft(geometry.amountInset, where).toBeCloseTo(0)
           expect.soft(geometry.labelRoom, where).toBeGreaterThanOrEqual(8)
@@ -176,15 +192,17 @@ for (const lang of languages)
         }
 
         if (lang === "en" && width === 360 && rent === "returned") {
-          // A wider fallback is reproducible when the host's default fonts happen to fit.
+          // Fixed-width text overflows on the old version while the parenthetical fits on its own.
           await action.locator(".network-cost dt").evaluate((label) => {
             label.style.fontFamily = "monospace"
+            label.style.fontSize = "10px"
           })
           const wide = await feeGeometry(page)
           expect
             .soft(wide.outside, `${at}: wider fee label: right overflow in px`)
             .toBeLessThanOrEqual(0)
           expect.soft(wide.labelLines).toBe(2)
+          expect.soft(wide.feeParts).toEqual([1, 1])
         }
       }
     })
@@ -334,15 +352,16 @@ for (const lang of languages)
       expect(response.ok()).toBe(true)
       const html = await response.text()
       expect(html.includes('data-rent-returns="1"')).toBe(returned)
-      const fee = message(
-        returned
-          ? "+ Network costs (account rent is returned later)"
-          : "+ Network costs (non-refundable)",
-        lang,
-      )
-      expect(html).toContain(fee)
+      const fee = returned
+        ? returnedFeeLabel[lang]
+        : message("+ Network costs (non-refundable)", lang)
       await open(page, params)
       const { toast, action } = panel(page)
+      const renderedFee = await page.evaluate((markup) => {
+        const rendered = new DOMParser().parseFromString(markup, "text/html")
+        return rendered.querySelector(".network-cost dt")?.textContent
+      }, html)
+      expect(renderedFee).toBe(fee)
       await expect(action.locator(".network-cost dt")).toHaveText(fee)
       await expect(toast.locator(".toast-title")).toHaveText(message(told.refunded!.title, lang))
       await expect(toast.locator(".toast-detail")).toHaveText(

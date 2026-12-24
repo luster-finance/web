@@ -799,7 +799,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
 [data-rent-returns="1"] #m-action {grid-template-columns:minmax(0,1fr)}
 [data-rent-returns="1"] .network-cost {height:auto;min-height:20px;align-items:baseline}
-[data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal;overflow-wrap:anywhere}
+[data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal}
+[data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
+.rent-return-detail {display:inline-block}
 [data-rent-returns="1"] .network-cost dd {flex:none}
 .btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
 .draw-bar > .btn {flex:1;min-width:0}

@@ -70,10 +70,14 @@ export function MarketPage({
           <div id="m-action" className="action">
             <dl className="network-cost">
               <dt>
-                {copy(
-                  rentReturns
-                    ? "+ Network costs (account rent is returned later)"
-                    : "+ Network costs (non-refundable)",
+                {rentReturns ? (
+                  <>
+                    {copy("purchase.networkCosts")}
+                    <wbr />
+                    <span className="rent-return-detail">{copy("purchase.rentReturnedLater")}</span>
+                  </>
+                ) : (
+                  copy("+ Network costs (non-refundable)")
                 )}
               </dt>
               <dd>

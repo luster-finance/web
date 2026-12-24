@@ -331,11 +331,6 @@ const messages = {
     "抽取证明与购买记录不符。",
     "뽑기 증명이 구매 기록과 일치하지 않습니다.",
   ],
-  "+ Network costs (account rent is returned later)": [
-    "+ ネットワーク費用(保管料は後で戻ります)",
-    "+ 网络费用（账户租金稍后退还）",
-    "+ 네트워크 비용(계정 보관료는 나중에 반환)",
-  ],
   "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.":
     [
       "時間内に抽選が終わりませんでした。保管料は、この抽選用のアカウントが閉じられた後に戻ります。あなたの操作は要りません。ネットワーク手数料は戻りません。",
@@ -684,6 +679,18 @@ const keyedMessages = {
   ],
   // Chinese puts no space after its colon, so the space belongs to each language.
   "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
+  "purchase.networkCosts": [
+    "+ Network costs ",
+    "+ ネットワーク費用",
+    "+ 网络费用",
+    "+ 네트워크 비용",
+  ],
+  "purchase.rentReturnedLater": [
+    "(account rent is returned later)",
+    "(保管料は後で戻ります)",
+    "（账户租金稍后退还）",
+    "(계정 보관료는 나중에 반환)",
+  ],
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],

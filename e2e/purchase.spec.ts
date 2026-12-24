@@ -170,8 +170,72 @@ for (const limited of [0, 1, 2] as const) {
       approvals: limited === 2 ? 0 : 1,
       sends: limited === 2 ? 0 : 1,
     })
+    if (limited === 2) {
+      await expect(button(page)).toHaveText("Draw now")
+      expect(control.asked.quote ?? 0).toBe(0)
+    }
   })
 }
+
+test("a Retry-After hidden by CORS can recover from ten seconds of HTTP 429", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("getLatestBlockhash", {
+    remaining: 10,
+    retryAfter: "10",
+    exposeRetryAfter: false,
+    forMs: 10_000,
+  })
+  const statuses: number[] = []
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      response.request().postData()?.includes('"getLatestBlockhash"')
+    )
+      statuses.push(response.status())
+  })
+  await button(page).click()
+  await expect.poll(() => statuses.slice(), { timeout: 5_000 }).toEqual([429, 429])
+  await expect(button(page)).toHaveText("Checking…")
+  expect(control.asked.quote ?? 0).toBe(0)
+  await press(page)
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(statuses).toEqual([429, 429, 200])
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+})
+
+test("condition reads that exhaust their retry recover without another press", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("getMultipleAccounts", { remaining: 2, retryAfter: "1" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(control.asked.sendTransaction ?? 0).toBe(0)
+})
+
+test("HTTP 429 on the balance alone allows one purchase", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.addInitScript(() => {
+    document.addEventListener("luster-balance", () => {
+      document.documentElement.dataset.initialBalance = "ready"
+    })
+  })
+  await connect(page)
+  await expect(page.locator("html")).toHaveAttribute("data-initial-balance", "ready")
+  const balanceReads = control.asked.getBalance!
+  control.rateLimits.set("getBalance", { remaining: 10, retryAfter: "0" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.asked.getBalance).toBe(balanceReads + 1)
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+})
 
 test("a purchase that is not completed returns what it paid", async ({ page }) => {
   const { chain, signed } = await serve(page)

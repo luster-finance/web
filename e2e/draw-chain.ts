@@ -26,7 +26,16 @@ export async function serve(page: Page, chain = testChain()) {
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
     asked: {} as Record<string, number>,
-    rateLimits: new Map<string, { remaining: number; retryAfter?: string }>(),
+    rateLimits: new Map<
+      string,
+      {
+        remaining: number
+        retryAfter?: string
+        exposeRetryAfter?: boolean
+        forMs?: number
+        firstAt?: number
+      }
+    >(),
     balance: 1_000_000_000,
     quoted: [] as bigint[],
   }
@@ -104,14 +113,24 @@ export async function serve(page: Page, chain = testChain()) {
     count(method)
     if (control.silent.has(method)) return
     const limit = control.rateLimits.get(method)
-    if (limit && limit.remaining > 0) {
+    const now = performance.now()
+    if (
+      limit &&
+      limit.remaining > 0 &&
+      (limit.forMs === undefined || now - (limit.firstAt ??= now) < limit.forMs)
+    ) {
       limit.remaining--
       return route.fulfill({
         status: 429,
         headers:
           limit.retryAfter === undefined
             ? {}
-            : { "retry-after": limit.retryAfter, "access-control-expose-headers": "retry-after" },
+            : {
+                "retry-after": limit.retryAfter,
+                ...(limit.exposeRetryAfter !== false && {
+                  "access-control-expose-headers": "retry-after",
+                }),
+              },
         body: "Too many requests",
       })
     }

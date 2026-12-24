@@ -34,7 +34,7 @@ export type BuyOutcome =
   | "cancelled"
   /** The contract refused it, and that is certain. */
   | "refused"
-  /** 読み取りが制限中のため、買い手の再確認を待つ。 */
+  /** A chain read was still rate-limited when preparation stopped. */
   | "limited"
   /** There was no valid quote or no usable signature, so nothing was sent. */
   | "unprepared"
@@ -71,7 +71,7 @@ const PURCHASE_MS = 2_500
 const SLOWEST_MS = 60_000
 /** The longest wait for one read before the wallet opens. Then it counts as failed. */
 export const READ_MS = 8_000
-/** 購入条件がそろってから、チェーンを読み、見積もりを受け取るまでの上限。 */
+/** The time for the quote and its chain reads after the buyer can draw. */
 export const PREPARE_MS = 15_000
 /**
  * The longest wait for one read of a sent purchase. A refund that was paid out takes the most requests: five, one
@@ -121,6 +121,7 @@ export function purchaseFlow<Result>({
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let wake = () => {}
+  let watchAfter = 0
 
   function set(change: Partial<PurchaseState>) {
     if (signal.aborted) return
@@ -158,6 +159,12 @@ export function purchaseFlow<Result>({
     wake()
   }
 
+  function rateLimited(read: Conditions) {
+    // Leave time for the rate limit to clear before resuming the ordinary watch.
+    watchAfter = performance.now() + POOL_MS
+    return answer(read)
+  }
+
   async function refused(close?: () => void) {
     refusals++
     const next = await readConditions()
@@ -179,14 +186,11 @@ export function purchaseFlow<Result>({
       })
     const read = await readConditions(readRpc)
     if (signal.aborted) return
-    if (!canDraw(read)) return answer(read, { held: limited })
+    if (!canDraw(read)) return limited ? rateLimited(read) : answer(read)
     // Only once the buyer can draw: more SOL would not help with a pool that is taken or closed. A balance that
     // cannot be read stops nothing, because the network refuses a purchase the wallet cannot pay.
-    const funded = await readRpc(({ read: retry }) =>
-      retry(() => services.canPay(read.cost!)),
-    ).catch(() => true)
+    const funded = await readOnce(() => services.canPay(read.cost!)).catch(() => true)
     if (signal.aborted) return
-    if (limited) return answer(read, { held: true })
     if (!funded) {
       answer(read)
       return onShort()
@@ -212,7 +216,7 @@ export function purchaseFlow<Result>({
     buying = false
     if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
-    if (outcome === "limited") return answer(read, { held: true })
+    if (outcome === "limited") return rateLimited({ ...read, pool: "unreadable" })
     if (outcome === "unprepared") {
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
       // keeps the message until the buyer checks: the next read would take it away at once.
@@ -305,7 +309,14 @@ export function purchaseFlow<Result>({
       const woken = new Promise<void>((resolve) => (wake = resolve))
       if (own) {
         if (!buying && own.stage !== "preparing" && own.stage !== "wallet") await watchPurchase(own)
-      } else if (!checking && !held && !hidden()) await watchConditions()
+      } else if (!checking && !held && !hidden()) {
+        const delay = watchAfter - performance.now()
+        if (delay > 0) {
+          await Promise.race([sleep(delay), woken])
+          continue
+        }
+        await watchConditions()
+      }
       const failed = own ? purchaseFailures : Math.max(...Object.values(failures))
       const pace = (own ? PURCHASE_MS : POOL_MS) * 2 ** Math.max(0, failed - 1)
       await Promise.race([sleep(Math.min(pace, SLOWEST_MS)), woken])

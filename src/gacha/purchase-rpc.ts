@@ -1,8 +1,9 @@
 import { NoAnswer } from "./deadline"
 
-const DEFAULT_RETRY_MS = 2_000
+const CONDITION_RETRY_MS = [2_000]
+export const PREPARATION_RETRY_MS = [2_000, 10_500]
 
-/** SDKや応答のデコーダーが捨てる前に、HTTP 429とRetry-Afterを取り出す。 */
+/** Preserve the HTTP status and Retry-After before the SDK discards them. */
 export class RpcRateLimit extends Error {
   constructor(readonly retryAfter: string | null) {
     super("The RPC returned HTTP 429")
@@ -22,7 +23,7 @@ function retryDelay(header: string | null) {
   const value = header?.trim() ?? ""
   if (/^\d+$/.test(value)) return Number(value) * 1_000
   const date = /^[a-z]{3}/i.test(value) ? Date.parse(value) : NaN
-  return Number.isNaN(date) ? DEFAULT_RETRY_MS : Math.max(0, date - Date.now())
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
 }
 
 export type PurchaseRpcRead = {
@@ -30,62 +31,76 @@ export type PurchaseRpcRead = {
   read: <T>(run: () => Promise<T>) => Promise<T>
 }
 
-/** 元の期限の範囲内で、各RPC読み取りを1回だけ再試行できる。 */
+/** Retry only the scoped reads, within the phase's original deadline. */
 export async function beforeSigning<T>(
   ms: number,
   page: AbortSignal,
   run: (preparation: PurchaseRpcRead & { check: () => void }) => Promise<T>,
+  fallback = CONDITION_RETRY_MS,
 ): Promise<T> {
   const deadline = performance.now() + ms
-  const timeout = new AbortController()
-  const signal = AbortSignal.any([page, timeout.signal])
+  page.throwIfAborted()
+  const controller = new AbortController()
+  const { signal } = controller
   const noAnswer = new NoAnswer(`No answer in ${ms} ms`)
   let limited: RpcRateLimit | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
 
   function check() {
+    page.throwIfAborted()
     signal.throwIfAborted()
     if (performance.now() >= deadline) throw limited ?? noAnswer
   }
 
   async function read<Value>(readOnce: () => Promise<Value>) {
-    check()
-    try {
-      return await readOnce()
-    } catch (error) {
-      if (!(error instanceof RpcRateLimit)) throw error
-      limited = error
+    let firstLimit: number | undefined
+    for (let attempt = 0; ; attempt++) {
       check()
-      const delay = retryDelay(error.retryAfter)
-      if (delay >= deadline - performance.now()) throw error
-      await new Promise<void>((resolve) => (retry = setTimeout(resolve, delay)))
-      check()
-      const value = await readOnce().catch((error: unknown) => {
-        if (!(error instanceof RpcRateLimit)) limited = undefined
-        throw error
-      })
+      let value: Value
+      try {
+        value = await readOnce()
+      } catch (error) {
+        if (!(error instanceof RpcRateLimit)) {
+          if (!signal.aborted) limited = undefined
+          throw error
+        }
+        limited = error
+        check()
+        const now = performance.now()
+        firstLimit ??= now
+        const backoff = fallback[attempt]
+        const header = retryDelay(error.retryAfter)
+        if (backoff === undefined || (attempt > 0 && header !== undefined)) throw error
+        // The fallback times are measured from the first 429, not from each retry.
+        const delay = header ?? Math.max(0, firstLimit + backoff - now)
+        if (delay >= deadline - now) throw error
+        await new Promise<void>((resolve) => (retry = setTimeout(resolve, delay)))
+        continue
+      }
       check()
       limited = undefined
       return value
     }
   }
 
-  const timer = setTimeout(() => timeout.abort(limited ?? noAnswer), ms)
-  const stop = Promise.withResolvers<never>()
-  const stopped = () => stop.reject(signal.reason)
-  signal.addEventListener("abort", stopped, { once: true })
+  const left = () => controller.abort(page.reason)
+  page.addEventListener("abort", left, { once: true })
+  const timer = setTimeout(() => controller.abort(limited ?? noAnswer), ms)
+  const stopped = new Promise<never>((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+  })
   try {
     check()
-    const result = await Promise.race([stop.promise, run({ signal, check, read })])
+    const result = await Promise.race([stopped, run({ signal, check, read })])
     check()
     return result
   } catch (error) {
     page.throwIfAborted()
-    // web3.jsの一部のメソッドは元のエラーを文字列に変える。
+    // Some web3.js methods turn the transport error into a string.
     throw limited ?? error
   } finally {
     clearTimeout(timer)
     clearTimeout(retry)
-    signal.removeEventListener("abort", stopped)
+    page.removeEventListener("abort", left)
   }
 }

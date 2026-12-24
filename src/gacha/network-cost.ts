@@ -1,3 +1,5 @@
+import { fetchRpc } from "./purchase-rpc"
+
 /**
  * Sizes in bytes of the accounts a purchase opens and the buyer pays rent for: the ticket and its proof record.
  * tests/purchase-chain.test.ts compares them with the program's IDL.
@@ -42,4 +44,3 @@ export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promis
     reserve: Math.ceil((rent * ACCOUNT_OVERHEAD) / (size + ACCOUNT_OVERHEAD)),
   }
 }
-import { fetchRpc } from "./purchase-rpc"

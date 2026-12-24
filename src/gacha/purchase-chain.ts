@@ -31,7 +31,12 @@ import { savedBlockValue } from "./block-value"
 import { within } from "./deadline"
 import { PREPARE_MS, type PurchaseRead, type PurchaseServices } from "./purchase"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
-import { beforeSigning, RpcRateLimit, type PurchaseRpcRead } from "./purchase-rpc"
+import {
+  beforeSigning,
+  PREPARATION_RETRY_MS,
+  RpcRateLimit,
+  type PurchaseRpcRead,
+} from "./purchase-rpc"
 
 // The instruction encoders of @solana/web3.js use the global of Node, which browsers do not have.
 globalThis.Buffer ??= Buffer
@@ -143,34 +148,47 @@ export function purchaseChain({
 
   function prepare(deadline: number) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
-    return beforeSigning(ms, signal, async ({ signal, check, read }) => {
-      const rpc = readConnection({ signal, read })
-      if ((await rpc.getGenesisHash()) !== genesisHash)
-        throw new Error("The RPC is on another network")
-      const config = await readPaidConfig(rpc)
-      if (!config) throw new Error("There is no payment configuration")
-      const requestId = crypto.getRandomValues(new Uint8Array(16))
-      const ticket = machineTicket(poolAddress, buyer, requestId)
-      const hex = Buffer.from(requestId).toString("hex")
-      // 他の読み取りの再試行でblockhashが古くならないよう、見積もりの直前に取得する。
-      const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
-      check()
-      if (!active()) throw new Error("The buyer left the purchase")
-      const paid = await quote({ buyer: address, requestId: hex, price, signal })
-      check()
-      checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
-      const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
-        connection,
-        poolAddress,
-        buyer,
-        requestId,
-        paid,
-      )
-      const transaction = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
-        ...instructions,
-      )
-      return { requestId: hex, ticket: ticket.toBase58(), transaction, lastValidBlockHeight, check }
-    })
+    return beforeSigning(
+      ms,
+      signal,
+      async ({ signal, check, read }) => {
+        const rpc = readConnection({ signal, read })
+        if ((await rpc.getGenesisHash()) !== genesisHash)
+          throw new Error("The RPC is on another network")
+        const config = await readPaidConfig(rpc)
+        if (!config) throw new Error("There is no payment configuration")
+        const requestId = crypto.getRandomValues(new Uint8Array(16))
+        const ticket = machineTicket(poolAddress, buyer, requestId)
+        const hex = Buffer.from(requestId).toString("hex")
+        // Get the freshest blockhash after any waits for the other reads, just before the quote.
+        const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
+        check()
+        if (!active()) throw new Error("The buyer left the purchase")
+        const paid = await quote({ buyer: address, requestId: hex, price, signal })
+        check()
+        checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
+        const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
+          connection,
+          poolAddress,
+          buyer,
+          requestId,
+          paid,
+        )
+        const transaction = new Transaction({
+          feePayer: buyer,
+          blockhash,
+          lastValidBlockHeight,
+        }).add(...instructions)
+        return {
+          requestId: hex,
+          ticket: ticket.toBase58(),
+          transaction,
+          lastValidBlockHeight,
+          check,
+        }
+      },
+      PREPARATION_RETRY_MS,
+    )
   }
 
   const buy: PurchaseServices<SavedPurchase>["buy"] = async ({ deadline, walletOpens, signed }) => {

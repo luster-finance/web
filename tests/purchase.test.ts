@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test"
 
 import {
   purchaseFlow,
@@ -29,7 +29,7 @@ function setup(start: Partial<PurchaseState> = {}) {
   }
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0 }
   const tab = { hidden: false }
-  let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
+  let quote: Promise<"ready" | "unprepared" | "limited"> = Promise.resolve("ready")
   let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
   type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
   let purchase: Answer<Read> = { stage: "sent" }
@@ -46,7 +46,8 @@ function setup(start: Partial<PurchaseState> = {}) {
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
-      if ((await quote) === "unprepared") return "unprepared"
+      const reply = await quote
+      if (reply !== "ready") return reply
       walletOpens()
       calls.wallet++
       const outcome = await buying.promise
@@ -103,7 +104,7 @@ function setup(start: Partial<PurchaseState> = {}) {
       else buying.resolve(outcome)
       await settle()
     },
-    quotes(next: Promise<"ready" | "unprepared">) {
+    quotes(next: Promise<"ready" | "unprepared" | "limited">) {
       quote = next
     },
     reads(next: Answer<Read>) {
@@ -113,22 +114,45 @@ function setup(start: Partial<PurchaseState> = {}) {
 }
 const failure = new Error("Read failed")
 
-test("a rate-limited balance must recover before a quote is requested", async () => {
-  jest.useFakeTimers()
-  try {
-    const p = setup()
-    await settle()
-    p.chain.funded = new RpcRateLimit("1")
-    await p.press()
-    expect(p.calls.buy).toBe(0)
-    jest.advanceTimersByTime(1_000)
-    await settle()
-    expect(p.view().label).toBe("Check again")
-    expect(p.calls).toMatchObject({ short: 0, buy: 0, wallet: 0 })
-  } finally {
-    jest.useRealTimers()
-  }
+test("an unreadable balance still allows a purchase after HTTP 429", async () => {
+  const p = setup()
+  await settle()
+  p.chain.funded = new RpcRateLimit("1")
+  await p.press()
+  expect(p.view().step).toBe("wallet")
+  expect(p.calls).toMatchObject({ short: 0, buy: 1, wallet: 1 })
 })
+
+for (const phase of ["conditions", "preparation"]) {
+  test(`HTTP 429 during ${phase} recovers without another press`, async () => {
+    jest.useFakeTimers()
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const p = setup()
+      await settle()
+      if (phase === "conditions") p.chain.cost = new RpcRateLimit("1")
+      else p.quotes(Promise.resolve("limited"))
+      await p.press()
+      if (phase === "conditions") {
+        jest.advanceTimersByTime(1_000)
+        await settle()
+      }
+      expect(p.view().label).toBe("Check again")
+      p.chain.cost = 3_000_000
+      const reads = p.calls.conditions
+      await p.tick()
+      expect(p.view().label).toBe("Check again")
+      expect(p.calls.conditions).toBe(reads)
+      clock.mockReturnValue(5_000)
+      await p.tick()
+      expect(p.view().label).toBe("Draw now")
+      expect(p.calls.wallet).toBe(0)
+    } finally {
+      clock.mockRestore()
+      jest.useRealTimers()
+    }
+  })
+}
 
 describe("a read that never answers", () => {
   beforeEach(() => void jest.useFakeTimers())

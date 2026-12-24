@@ -1,9 +1,11 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page, type Request } from "@playwright/test"
+import { ComputeBudgetProgram } from "@solana/web3.js"
 
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
+import { assertWalletLamports } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
@@ -105,6 +107,24 @@ for (const failure of [
     expect(errors).toEqual([])
   })
 }
+
+test("one wallet approval with added instructions sends a purchase", async ({ page }) => {
+  const { chain, signed, control } = await serve(page, undefined, {
+    augment(tx) {
+      tx.instructions.unshift(
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+        ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 }),
+      )
+      tx.add(assertWalletLamports(tx.feePayer!))
+    },
+  })
+  await connect(page)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
 
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)

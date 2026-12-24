@@ -8,6 +8,7 @@ const ACCOUNT_OVERHEAD = 128
 /** The buyer's signature, and the quote signature the network verifies in the same transaction. */
 const SIGNATURES = 2
 const LAMPORTS_PER_SIGNATURE = 5_000
+export const MAX_PRIORITY_FEE_LAMPORTS = 1_000
 
 export type NetworkCost = {
   /** Lamports a purchase costs besides its price. */

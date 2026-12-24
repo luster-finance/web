@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
-import { Connection, Keypair, SendTransactionError, Transaction } from "@solana/web3.js"
+import {
+  ComputeBudgetProgram,
+  Connection,
+  Keypair,
+  SendTransactionError,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+} from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
@@ -28,7 +36,7 @@ import {
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
-import { GENESIS, memoryStorage, testChain } from "./purchase-fixture"
+import { assertWalletLamports, GENESIS, memoryStorage, testChain } from "./purchase-fixture"
 
 const PRICE = 120_000
 const COST = 3_000_000
@@ -198,20 +206,251 @@ describe("one purchase", () => {
     expect(full.chain.calls.sent).toBe(0)
     expect(full.view().step).toBe("unreadable")
   })
+})
 
-  test("a transaction the wallet changed is not sent, and the error record hears about it", async () => {
+describe("a wallet returns its own purchase instructions", () => {
+  const budget = () => [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 }),
+  ]
+
+  for (const extra of ["budget", "assertions", "both"] as const)
+    test(`accepts ${extra}, saves the actual signature and resumes to the result`, async () => {
+      const first = await visit()
+      const { chain } = first
+      let approved: Uint8Array
+      first.wallet.answer = async (bytes) => {
+        const tx = Transaction.from(bytes)
+        if (extra !== "assertions") tx.instructions.unshift(...budget())
+        if (extra !== "budget") {
+          tx.instructions.unshift(assertWalletLamports(chain.buyer))
+          tx.add(assertWalletLamports(chain.buyer))
+        }
+        tx.sign(chain.wallet)
+        approved = tx.serialize()
+        return approved
+      }
+      const send = chain.rpc.sendRawTransaction
+      chain.rpc.sendRawTransaction = (raw) => {
+        expect(Buffer.from(raw)).toEqual(Buffer.from(approved))
+        expect(first.record.read().open?.signature).toBe(
+          bs58.encode(Transaction.from(approved).signature!),
+        )
+        return send(raw)
+      }
+      await first.press()
+      expect(first.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+      expect(reported).not.toHaveBeenCalled()
+      first.leave()
+      const second = await visit(chain, first.storage)
+      await second.tick()
+      expect(second.view().step).toBe("drawing")
+      if (extra === "assertions") {
+        await chain.refund()
+        await second.tick()
+        expect(second.view().step).toBe("refunding")
+        await chain.claim()
+        await second.tick()
+        expect(second.record.read().refunds[0]?.paid).toBe(PRICE)
+      } else {
+        await chain.settle()
+        await second.tick()
+        expect(second.delivered).toHaveLength(1)
+      }
+      expect(second.record.read().open).toBeUndefined()
+      expect(second.wallet.asked).toBe(0)
+    })
+
+  const other = Keypair.generate()
+  const cases: [string, string, (tx: Transaction) => void][] = [
+    [
+      "changed amount",
+      "wallet_instructions",
+      (tx) => {
+        const data = tx.instructions[1]!.data
+        data.writeBigUInt64LE(BigInt(PRICE + 1), data.length - 168 + 104)
+      },
+    ],
+    [
+      "changed account",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions[1]!.keys[1]!.pubkey = other.publicKey
+      },
+    ],
+    [
+      "changed role",
+      "wallet_account_role",
+      (tx) => {
+        tx.instructions[1]!.keys[1]!.isWritable = false
+      },
+    ],
+    [
+      "changed blockhash",
+      "wallet_blockhash",
+      (tx) => {
+        tx.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
+      },
+    ],
+    [
+      "changed fee payer",
+      "wallet_fee_payer",
+      (tx) => {
+        tx.feePayer = other.publicKey
+      },
+    ],
+    [
+      "extra signer",
+      "wallet_signers",
+      (tx) => {
+        const assertion = assertWalletLamports(other.publicKey)
+        assertion.keys[0]!.isSigner = true
+        tx.add(assertion)
+      },
+    ],
+    [
+      "removed instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.pop()
+      },
+    ],
+    [
+      "duplicated instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.add(tx.instructions[1]!)
+      },
+    ],
+    [
+      "reordered instructions",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.reverse()
+      },
+    ],
+    [
+      "broken quote adjacency",
+      "wallet_quote_order",
+      (tx) => {
+        tx.instructions.splice(1, 0, budget()[0]!)
+      },
+    ],
+    [
+      "added transfer",
+      "wallet_program",
+      (tx) => {
+        tx.add(
+          SystemProgram.transfer({
+            fromPubkey: tx.feePayer!,
+            toPubkey: other.publicKey,
+            lamports: 1,
+          }),
+        )
+      },
+    ],
+    [
+      "unknown program",
+      "wallet_program",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: other.publicKey,
+            keys: [],
+            data: Buffer.from([1]),
+          }),
+        )
+      },
+    ],
+    [
+      "unknown budget instruction",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: ComputeBudgetProgram.programId,
+            keys: [],
+            data: Buffer.from([255]),
+          }),
+        )
+      },
+    ],
+    [
+      "duplicate budget price",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(budget()[1]!, budget()[1]!)
+      },
+    ],
+    [
+      "Lighthouse memory operation",
+      "wallet_lighthouse",
+      (tx) => {
+        const instruction = assertWalletLamports(tx.feePayer!)
+        instruction.data[0] = 0
+        tx.add(instruction)
+      },
+    ],
+    [
+      "fee above the cap",
+      "wallet_priority_fee",
+      (tx) => {
+        tx.add(
+          ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+          ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }),
+        )
+      },
+    ],
+    [
+      "fee above the cap without an explicit limit",
+      "wallet_priority_fee",
+      (tx) => {
+        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }))
+      },
+    ],
+  ]
+  for (const [name, reason, change] of cases)
+    test(`refuses ${name} before saving or sending`, async () => {
+      const tab = await visit()
+      tab.wallet.answer = async (bytes) => {
+        const tx = Transaction.from(bytes)
+        change(tx)
+        const message = tx.compileMessage()
+        const needsOther = message.accountKeys
+          .slice(0, message.header.numRequiredSignatures)
+          .some((key) => key.equals(other.publicKey))
+        tx.sign(tab.chain.wallet, ...(needsOther ? [other] : []))
+        return tx.serialize()
+      }
+      await tab.press()
+      expect(tab.chain.calls.sent).toBe(0)
+      expect(tab.record.read().open).toBeUndefined()
+      expect(tab.view().step).toBe("unreadable")
+      expect(reported).toHaveBeenCalledTimes(1)
+      expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
+    })
+
+  test("refuses an invalid signature on otherwise valid instructions", async () => {
     const tab = await visit()
     tab.wallet.answer = async (bytes) => {
-      const transaction = Transaction.from(bytes)
-      transaction.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
-      transaction.sign(tab.chain.wallet)
-      return Uint8Array.from(transaction.serialize())
+      const signed = await tab.chain.sign(bytes)
+      signed[1] = signed[1]! ^ 1
+      return signed
     }
     await tab.press()
     expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.view().step).toBe("unreadable")
-    expect(reported).toHaveBeenCalledTimes(1)
-    expect(String(reported.mock.calls[0])).not.toContain(tab.chain.buyer.toBase58())
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_signature" })
+  })
+
+  test("checks the actual wallet bytes before sending", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) => Buffer.concat([await tab.chain.sign(bytes), Buffer.of(0)])
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_malformed" })
   })
 })
 
@@ -825,6 +1064,10 @@ describe("the balance one draw needs", () => {
     expect(balanceForDraw(PRICE, { ...costs, cost: costs.cost * 2 })).toBeGreaterThan(
       balanceForDraw(PRICE, costs),
     )
+  })
+
+  test("covers a wallet's priority fee even when the base amount is already round", () => {
+    expect(balanceForDraw(PRICE, { cost: 3_050_400, reserve: 329_600 })).toBe(3_600_000)
   })
 })
 

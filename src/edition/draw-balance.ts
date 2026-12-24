@@ -1,6 +1,6 @@
 import { clusters } from "../clusters"
 import { drawPrice } from "../gacha/draw-price"
-import { readNetworkCost, type NetworkCost } from "../gacha/network-cost"
+import { MAX_PRIORITY_FEE_LAMPORTS, readNetworkCost, type NetworkCost } from "../gacha/network-cost"
 import { ReadCache, SHARED_READ_MS } from "../read-cache"
 
 const reads = new ReadCache<NetworkCost>(60_000)
@@ -11,11 +11,10 @@ export const networkCost = (reuse = true) => {
 }
 
 /**
- * Lamports a wallet needs for one draw: the price, the network cost, and what it must keep. Rounded up to two
- * digits, so the amount on screen is the one that decides.
+ * Lamports a wallet needs for one draw, including room for an optional priority fee. Rounded up to two digits.
  */
 export function balanceForDraw(price: number, { cost, reserve }: NetworkCost) {
-  const exact = price + cost + reserve
+  const exact = price + cost + reserve + MAX_PRIORITY_FEE_LAMPORTS
   const unit = 10 ** Math.max(0, String(exact).length - 2)
   return Math.ceil(exact / unit) * unit
 }

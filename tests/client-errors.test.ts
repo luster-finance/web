@@ -48,6 +48,20 @@ test("send only whitelisted exception fields, local frames and the last thirty o
   expect(clean?.exception?.values?.[0].stacktrace?.frames?.[0].filename).toBe(chunk)
   expect(JSON.stringify(clean)).not.toContain(secret)
 })
+test("reports only a known wallet refusal reason to the Worker log", async () => {
+  const logs: unknown[] = []
+  for (const value of ["wallet_signature", "wallet_signature " + secret]) {
+    const raw = { ...event, exception: { values: [{ type: "Error", value }] } }
+    const payload = safeEvent(raw, origin)
+    const response = await ingest(post(envelope(payload)), { get: async () => null }, (entry) =>
+      logs.push(entry),
+    )
+    expect(response.status).toBe(204)
+  }
+  expect(logs[0]).toMatchObject({ reason: "wallet_signature" })
+  expect(logs[1]).not.toHaveProperty("reason")
+  expect(JSON.stringify(logs)).not.toContain(secret)
+})
 test("correlate the envelope with a private map, preserving safe generated positions on a miss", async () => {
   const keys: string[] = []
   const logs: unknown[] = []

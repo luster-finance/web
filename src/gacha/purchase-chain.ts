@@ -2,14 +2,20 @@ import { Buffer } from "buffer"
 
 import { ed25519 } from "@noble/curves/ed25519"
 import {
+  ComputeBudgetProgram,
+  Ed25519Program,
+  PACKET_DATA_SIZE,
   PublicKey,
   SendTransactionError,
   Transaction,
+  VersionedTransaction,
   type Connection,
+  type Message,
   type TransactionInstruction,
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
+import type { WalletRefusal } from "../client-errors/event"
 import {
   EcvrfReadError,
   gachaProgram,
@@ -29,6 +35,7 @@ import {
 } from "../contracts/idl/sdk/payments.mts"
 import { savedBlockValue } from "./block-value"
 import { within } from "./deadline"
+import { MAX_PRIORITY_FEE_LAMPORTS } from "./network-cost"
 import type { PurchaseRead, PurchaseServices } from "./purchase"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
 
@@ -41,6 +48,140 @@ const LONGEST_QUOTE_SECONDS = 120
 export const PREPARE_MS = 15_000
 /** The longest wait for the answer to one sending. Later, only the chain says whether it arrived. */
 export const SEND_MS = 10_000
+const lighthouseProgram = new PublicKey("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95")
+const MAX_COMPUTE_UNITS = 1_400_000
+const MAX_DEFAULT_UNITS_PER_INSTRUCTION = 200_000
+const MICRO_LAMPORTS_PER_LAMPORT = 1_000_000n
+
+function readWalletTransaction(bytes: Uint8Array) {
+  if (bytes.length > PACKET_DATA_SIZE) return null
+  try {
+    const approved = VersionedTransaction.deserialize(bytes)
+    const { message, signatures } = approved
+    if (message.version !== "legacy") return null
+    if (!Buffer.from(approved.serialize()).equals(Buffer.from(bytes))) return null
+    return { message, signatures }
+  } catch {
+    return null
+  }
+}
+
+function validateWalletPurchase(original: Message, bytes: Uint8Array): Uint8Array | WalletRefusal {
+  const signed = readWalletTransaction(bytes)
+  if (!signed) return "wallet_malformed"
+  const { message, signatures } = signed
+  const { accountKeys, header, instructions } = message
+  if (!accountKeys[0]?.equals(original.accountKeys[0]!)) return "wallet_fee_payer"
+  if (message.recentBlockhash !== original.recentBlockhash) return "wallet_blockhash"
+  const originalIndex = new Map(original.accountKeys.map((key, index) => [key.toBase58(), index]))
+  const signers = accountKeys.slice(0, header.numRequiredSignatures)
+  if (
+    header.numRequiredSignatures !== original.header.numRequiredSignatures ||
+    signers.some((key) => {
+      const index = originalIndex.get(key.toBase58())
+      return index === undefined || !original.isAccountSigner(index)
+    })
+  )
+    return "wallet_signers"
+  if (new Set(accountKeys.map((key) => key.toBase58())).size !== accountKeys.length)
+    return "wallet_malformed"
+
+  const used = new Set([0])
+  const originalPrograms = original.programIds()
+  const budget = new Map<number, Buffer>()
+  let preserved = 0
+  for (const [index, ix] of instructions.entries()) {
+    const program = accountKeys[ix.programIdIndex]
+    if (!program || ix.accounts.some((key) => !accountKeys[key])) return "wallet_malformed"
+    used.add(ix.programIdIndex)
+    ix.accounts.forEach((key) => used.add(key))
+    if (program.equals(ComputeBudgetProgram.programId)) {
+      const data = Buffer.from(bs58.decode(ix.data))
+      const tag = data[0]
+      if (
+        tag === undefined ||
+        ix.accounts.length !== 0 ||
+        budget.has(tag) ||
+        !validBudgetInstruction(tag, data)
+      )
+        return "wallet_compute_budget"
+      budget.set(tag, data)
+      continue
+    }
+    if (program.equals(lighthouseProgram)) {
+      if (!isLighthouseAssertion(bs58.decode(ix.data), ix.accounts.length))
+        return "wallet_lighthouse"
+      continue
+    }
+    if (!originalPrograms.some((expected) => expected.equals(program))) return "wallet_program"
+    const expected = original.instructions[preserved++]
+    if (
+      !expected ||
+      !program.equals(original.accountKeys[expected.programIdIndex]!) ||
+      ix.data !== expected.data ||
+      ix.accounts.length !== expected.accounts.length ||
+      ix.accounts.some(
+        (key, i) => !accountKeys[key]!.equals(original.accountKeys[expected.accounts[i]!]!),
+      )
+    )
+      return "wallet_instructions"
+    const previous = instructions[index - 1]
+    if (
+      program.equals(gachaProgram) &&
+      (!previous || !accountKeys[previous.programIdIndex]?.equals(Ed25519Program.programId))
+    )
+      return "wallet_quote_order"
+  }
+  if (preserved !== original.instructions.length) return "wallet_instructions"
+  if (used.size !== accountKeys.length) return "wallet_malformed"
+
+  // Solana's signer and writable flags apply to a key across the whole message.
+  if (
+    accountKeys.some((key, index) => {
+      const before = originalIndex.get(key.toBase58())
+      return (
+        message.isAccountWritable(index) !==
+        (before !== undefined && original.isAccountWritable(before))
+      )
+    })
+  )
+    return "wallet_account_role"
+
+  const limit = Math.min(
+    MAX_COMPUTE_UNITS,
+    budget.get(2)?.readUInt32LE(1) ?? MAX_DEFAULT_UNITS_PER_INSTRUCTION * instructions.length,
+  )
+  const price = budget.get(3)?.readBigUInt64LE(1) ?? 0n
+  if (BigInt(limit) * price > BigInt(MAX_PRIORITY_FEE_LAMPORTS) * MICRO_LAMPORTS_PER_LAMPORT)
+    return "wallet_priority_fee"
+
+  const messageBytes = message.serialize()
+  if (
+    !signatures.every((signature, i) =>
+      ed25519.verify(signature, messageBytes, signers[i]!.toBytes(), { zip215: false }),
+    )
+  )
+    return "wallet_signature"
+  return signatures[0]!
+}
+
+function isLighthouseAssertion(data: Uint8Array, accounts: number) {
+  const tag = data[0]
+  // LighthouseInstruction assigns 0 and 1 to memory operations.
+  if (data.length < 3 || tag === undefined || tag < 2 || tag > 17) return false
+  if (tag === 4) return accounts === 2 // Account delta
+  if (tag === 15) return accounts === 0 // Clock
+  if (tag === 16) return accounts >= 3 // Merkle tree, including proof accounts
+  return accounts === 1
+}
+
+function validBudgetInstruction(tag: number, data: Buffer) {
+  if (tag === 3) return data.length === 9 // SetComputeUnitPrice
+  if (data.length !== 5) return false
+  const value = data.readUInt32LE(1)
+  if (tag === 1) return value >= 32 * 1024 && value <= 256 * 1024 && value % 1024 === 0
+  return (tag === 2 || tag === 4) && value > 0 // SetComputeUnitLimit or SetLoadedAccountsDataSizeLimit
+}
 
 type IssuedQuote = SignedQuote & { serverTime: number }
 export type PurchaseChainOptions = {
@@ -185,30 +326,27 @@ export function purchaseChain({
       if (!active()) return "unprepared"
       const { transaction, ...purchase } = prepared
       let bytes: Uint8Array
-      let approved: Transaction
       walletOpens()
       try {
-        bytes = await signTransaction(
-          transaction.serialize({ requireAllSignatures: false, verifySignatures: false }),
-          address,
+        bytes = new Uint8Array(
+          await signTransaction(
+            transaction.serialize({ requireAllSignatures: false, verifySignatures: false }),
+            address,
+          ),
         )
-        approved = Transaction.from(bytes)
       } catch (error) {
         return isCancellation(error) ? "cancelled" : "unprepared"
       }
-      if (
-        !approved.signature ||
-        !approved.serializeMessage().equals(transaction.serializeMessage()) ||
-        !approved.verifySignatures()
-      ) {
-        reportError(new Error("The wallet returned another transaction than the one shown"))
+      const signature = validateWalletPurchase(transaction.compileMessage(), bytes)
+      if (typeof signature === "string") {
+        reportError(new Error(signature))
         return "unprepared"
       }
       if (!(await canSign().catch(() => false)) || !active()) return "walletUnavailable"
       const open: OpenPurchase = {
         ...purchase,
         paid: price,
-        signature: bs58.encode(approved.signature),
+        signature: bs58.encode(signature),
       }
       try {
         record.open(open)

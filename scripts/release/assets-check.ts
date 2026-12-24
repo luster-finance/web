@@ -69,8 +69,13 @@ function samplesFor(manifest: StaticManifest, active: Hashes) {
   return samples
 }
 
-async function fetchAt(point: Point, paths: string[]) {
-  const job: ProbeRequest = { origin: point.origin, paths, concurrency: point.colo ? 4 : 12 }
+async function fetchAt(point: Point, paths: string[], timeout?: number) {
+  const job: ProbeRequest = {
+    origin: point.origin,
+    paths,
+    concurrency: point.colo ? 4 : 12,
+    timeout,
+  }
   if (!point.ssh) return fetchAssets(job)
   const source = readFileSync(new URL("observer.ts", import.meta.url), "utf8")
   const transpiler = new Bun.Transpiler({ loader: "ts", target: "node" })
@@ -94,20 +99,28 @@ async function fetchAt(point: Point, paths: string[]) {
         point.ssh,
         `node --input-type=module -e ${singleQuote(remote)}`,
       ],
-      { input: JSON.stringify(job), timeout: 240_000 },
+      { input: JSON.stringify(job), timeout: timeout ?? 240_000 },
     ),
   )
 }
 
-async function checkAt(point: Point, probes: Probe[], retries: number) {
+async function checkAt(
+  point: Point,
+  probes: Probe[],
+  { retries = 0, wait }: { retries?: number; wait?: number } = {},
+) {
   const start = performance.now()
+  const deadline = wait === undefined ? Infinity : start + wait
   let misses = probes
   const colos = new Set<string>()
   let firstFailures = 0
-  for (let attempt = 0; attempt <= retries && misses.length; attempt++) {
+  for (let attempt = 0; misses.length; attempt++) {
+    const remaining = deadline - performance.now()
+    if (remaining <= 0 || (wait === undefined && attempt > retries)) break
     const replies = await fetchAt(
       point,
       misses.map(({ path }) => path),
+      wait === undefined ? undefined : Math.ceil(remaining),
     ).catch(() => [])
     const byPath = new Map(replies.map((reply) => [reply.path, reply]))
     misses = misses.filter(({ path, hash, mime, noStore }) => {
@@ -120,7 +133,10 @@ async function checkAt(point: Point, probes: Probe[], retries: number) {
       return reply.status !== 404 || reply.bytes !== 0 || (noStore && !reply.noStore)
     })
     if (attempt === 0) firstFailures = misses.length
-    if (misses.length && attempt < retries) await Bun.sleep(3_000)
+    if (misses.length && (wait !== undefined || attempt < retries)) {
+      const pause = Math.min(3_000, deadline - performance.now())
+      if (pause > 0) await Bun.sleep(pause)
+    }
   }
   return {
     name: point.name,
@@ -140,7 +156,7 @@ export async function checkObservers(base: string, observers: Observer[], dist: 
   requireCheck(path && hash, "観測地点の確認に使う静的ファイルがありません。")
   const rows = await Promise.all(
     observers.map((point) =>
-      checkAt({ ...point, origin: base }, [{ path: prefix + path, hash, mime: mime[".js"] }], 0),
+      checkAt({ ...point, origin: base }, [{ path: prefix + path, hash, mime: mime[".js"] }]),
     ),
   )
   return { rows, passed: rows.every(({ passed }) => passed) }
@@ -156,7 +172,7 @@ export async function checkLocalAssets(base: string, manifest: StaticManifest, p
     union,
     probeID,
   )
-  return checkAt({ name: "local", origin: base }, [...probes, ...missing], 0)
+  return checkAt({ name: "local", origin: base }, [...probes, ...missing])
 }
 
 export async function checkEdge(
@@ -176,8 +192,10 @@ export async function checkEdge(
   const missing = absentProbes(samples, { ...manifest.previous, ...manifest.next }, probeID)
   const rows = await Promise.all(
     points.map(async (point) => {
-      const propagation = await checkAt(point, [...samples, ...missing], 2)
-      const all = propagation.passed ? await checkAt(point, probeTable(files), 1) : undefined
+      const propagation = await checkAt(point, [...samples, ...missing], { wait: 120_000 })
+      const all = propagation.passed
+        ? await checkAt(point, probeTable(files), { retries: 1 })
+        : undefined
       return { propagation, all, passed: propagation.passed && all?.passed === true }
     }),
   )
@@ -190,7 +208,7 @@ export async function checkInventory(base: string, table: string) {
     ".webp": /^image\/webp\b/i,
   }
   const found = new Set<string>()
-  const counts = { ".json": 0, ".webp": 0 }
+  const counts = { original: 0, v3: 0 }
   const probes = readFileSync(table, "utf8")
     .trimEnd()
     .split("\n")
@@ -202,12 +220,12 @@ export async function checkInventory(base: string, table: string) {
       requireCheck(kind === ".json" || kind === ".webp", "在庫のファイル形式が不正です。")
       requireCheck(!found.has(file), "在庫の照合表にファイルが重複しています。")
       found.add(file)
-      counts[kind]++
+      counts[file.startsWith("v3/") ? "v3" : "original"]++
       return { hash: entry[1], path: "/inventory/" + file, mime: inventoryMime[kind] }
     })
   requireCheck(
-    counts[".json"] === 112 && counts[".webp"] === 112,
-    "在庫の照合表にはJSONとWebPが各112件必要です。",
+    counts.original === 112 && counts.v3 === 112,
+    "在庫の照合表には元の在庫とV3が各112件必要です。",
   )
-  return checkAt({ name: "inventory", origin: base }, probes, 0)
+  return checkAt({ name: "inventory", origin: base }, probes)
 }

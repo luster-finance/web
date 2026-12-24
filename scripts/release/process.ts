@@ -51,6 +51,7 @@ export function command(
     let bytes = 0
     let stopped = false
     let killTimer: ReturnType<typeof setTimeout> | undefined
+    let drainTimer: ReturnType<typeof setTimeout> | undefined
     const signal = (value: NodeJS.Signals) => {
       try {
         if (child.pid) process.kill(-child.pid, value)
@@ -62,7 +63,16 @@ export function command(
       if (stopped) return
       stopped = true
       signal("SIGTERM")
-      killTimer = setTimeout(() => signal("SIGKILL"), 10_000)
+      killTimer = setTimeout(() => {
+        signal("SIGKILL")
+        drainTimer = setTimeout(() => {
+          child.stdin?.destroy()
+          child.stdout?.destroy()
+          child.stderr?.destroy()
+          child.unref()
+          finish(null)
+        }, 250)
+      }, 10_000)
     }
     abort?.addEventListener("abort", stop, { once: true })
     let started = !queue
@@ -87,12 +97,9 @@ export function command(
       abort?.removeEventListener("abort", stop)
       clearTimeout(timer)
       clearTimeout(killTimer)
+      clearTimeout(drainTimer)
     }
-    child.once("error", () => {
-      cleanup()
-      reject(new ReleaseError(`${label}を起動できません。`))
-    })
-    child.once("close", (code) => {
+    const finish = (code: number | null) => {
       cleanup()
       if (abort?.aborted) reject(new ReleaseError("シグナルを受けて中断しました。"))
       else if (stopped || code !== 0)
@@ -102,7 +109,12 @@ export function command(
           ),
         )
       else resolve(Buffer.concat(output).toString())
+    }
+    child.once("error", () => {
+      cleanup()
+      reject(new ReleaseError(`${label}を起動できません。`))
     })
+    child.once("close", finish)
   })
 }
 

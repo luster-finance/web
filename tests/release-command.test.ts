@@ -81,6 +81,7 @@ function fixture() {
         LUSTER_RELEASE_OBSERVERS: JSON.stringify([{ name: "test", colo: "TST" }]),
         LUSTER_RELEASE_HEAVY: "",
         LUSTER_RELEASE_CI_WAIT_SECONDS: "1",
+        VITE_RELEASE_FIXTURE: "must not reach the release build",
       },
       stdout: "pipe",
       stderr: "pipe",
@@ -126,6 +127,22 @@ async function prepared() {
   })
   return f
 }
+
+test("import requires the live version's message to identify the supplied commit", async () => {
+  const f = fixture()
+  expect(
+    await f.run("import-no-sha", "--import", id(1), "c".repeat(40), f.source, f.table),
+  ).toMatchObject({
+    code: 9,
+    err: expect.stringContaining("messageにcommitのSHAがありません"),
+  })
+  expect(await f.run("", "--import", id(1), "d".repeat(40), f.source, f.table)).toMatchObject({
+    code: 9,
+    err: expect.stringContaining("指定commitと一致しません"),
+  })
+  expect(readdirSync(join(f.store, "versions"))).toEqual([])
+  expect(f.events()).toEqual([])
+})
 
 const cases = [
   ["success", 0, 3, [2, 3]],
@@ -181,6 +198,12 @@ for (const [scenario, code, end, moves] of cases) {
       moves.map((n) => `deploy ${id(n)}`),
     )
     if (code === 11) expect(result.err).toContain(`${id(end)}@100%`)
+    if (scenario === "foreign") {
+      expect((await f.run("", "--restore")).code).toBe(11)
+      expect((await f.run("", "--hold", "--reason", "検証", "--by", "試験")).code).toBe(9)
+      expect(written(f)).toEqual(writes)
+      expect(f.live()).toBe(id(9))
+    }
     if (scenario === "journal-fails") {
       const runs = join(f.store, "runs")
       const record = JSON.parse(
@@ -236,7 +259,9 @@ test("a stopped version blocks any writes", async () => {
   expect((await f.run("", sha)).code).toBe(0)
   f.liveVersion(id(4))
   const before = written(f)
-  expect((await f.run("")).code).toBe(9)
+  expect(await f.run("")).toMatchObject({ code: 9, err: expect.stringContaining("急停止") })
+  const archive = join(f.store, "versions", id(4), "archive.json")
+  expect(JSON.parse(readFileSync(archive, "utf8")).stage).toBe("stop")
   f.head("b".repeat(40))
   expect((await f.run("")).code).toBe(9)
   expect(written(f)).toEqual(before)

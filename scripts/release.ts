@@ -128,6 +128,11 @@ function observers() {
   return values
 }
 
+const versionStage = (version: Version) =>
+  stages.find((stage) => version.annotations?.["workers/tag"]?.endsWith(`-${stage}`))
+const notStopped = (stage: (typeof stages)[number] | undefined) =>
+  requireCheck(stage !== "stop", "急停止用の版が公開中です。急停止を解除してから実行してください。")
+
 const publicObservers = (values: Observer[]) => values.map(({ name, colo }) => ({ name, colo }))
 const holdText = (hold: Hold) => {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(hold.createdAt)) / 60_000))
@@ -179,13 +184,6 @@ class Release {
 
   private async requireLive(id: string, record?: ReleaseRecord) {
     requireCheck(onlyVersion(await this.readAllocation(record)) === id, "公開中の版が想定外です。")
-  }
-
-  private requireNotStopped(version: Version) {
-    requireCheck(
-      !version.annotations?.["workers/tag"]?.endsWith("-stop"),
-      "急停止用の版が公開中です。急停止を解除してから実行してください。",
-    )
   }
 
   private async requireHead(sha: string, retry = false) {
@@ -491,6 +489,7 @@ class Release {
       this.store.archives.save(
         {
           version: id,
+          stage,
           commit: stage === "bridge" ? previous.commit : record.sha,
           files: snapshots[stage],
           activeStatic: stage === "bridge" ? previous.activeStatic : manifest.next,
@@ -566,7 +565,7 @@ class Release {
           this.cloud.latest(),
         ])
         await this.requireLive(previous.version, record)
-        this.requireNotStopped(live)
+        notStopped(versionStage(live))
         const inherits = latest === live.id ? live : await this.cloud.version(latest)
         const secrets = inherits.resources.bindings
           .filter(({ type }) => type.startsWith("secret"))
@@ -623,6 +622,11 @@ class Release {
           cwd: checkout,
           timeout: 600_000,
           signal: preparation.signal,
+          env: Object.fromEntries(
+            Object.keys(process.env)
+              .filter((name) => name.startsWith("VITE_"))
+              .map((name) => [name, undefined]),
+          ),
         })
         await command(
           "公開ファイルの照合",
@@ -829,8 +833,9 @@ class Release {
         const live = onlyVersion(await this.readAllocation())
         requireCheck(live, "公開中の版が単一の100%ではありません。")
         const previous = this.store.archives.read(live)
+        notStopped(previous.stage)
         if (previous.commit === sha && !options.dryRun) {
-          this.requireNotStopped(await this.cloud.version(live))
+          if (!previous.stage) notStopped(versionStage(await this.cloud.version(live)))
           this.store.clearDeferredRelease()
           console.log(`公開済み ${sha} ${live}@100% ${origin}`)
           return exits.success
@@ -892,7 +897,14 @@ class Release {
     try {
       requireCheck(!this.store.pending(), "未完了の記録を先に切り戻してください。")
       await this.requireLive(version)
-      const data = importedArchive(version, sha, dist, table)
+      const details = await this.cloud.version(version)
+      const commits = new Set(details.annotations?.["workers/message"]?.match(/\b[a-f0-9]{40}\b/g))
+      requireCheck(commits.size > 0, "公開中の版のmessageにcommitのSHAがありません。")
+      requireCheck(
+        commits.size === 1 && commits.has(sha),
+        "公開中の版のmessageのSHAが指定commitと一致しません。",
+      )
+      const data = importedArchive(version, sha, dist, table, versionStage(details))
       this.store.archives.save(data, dist)
       await this.requireLive(version)
       console.log(`取り込み確認済み ${version} ${sha}`)
@@ -958,6 +970,15 @@ async function main() {
           !pending || (pending.result === "preparing" && !releaseIdle),
           "未完了の公開があります。先に bun run release --restore を実行してください。",
         )
+        if (pending) {
+          const wrangler = Bun.which("wrangler")
+          requireCheck(wrangler, "配分確認にWranglerが必要です。")
+          const current = onlyVersion(await new Cloud(wrangler, settingsPath).allocation())
+          requireCheck(
+            current === pending.previous,
+            "公開中の版が想定外です。docs/DEPLOYMENT.mdの切り戻し手順を確認してください。",
+          )
+        }
         const hold = { id: randomUUID(), reason, by, createdAt: now() }
         store.saveHolds([...held, hold])
         console.log(holdText(hold))

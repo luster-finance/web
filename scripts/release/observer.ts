@@ -9,15 +9,23 @@ export type ProbeReply = {
   mime: string
   noStore: boolean
 }
-export type ProbeRequest = { origin: string; paths: string[]; concurrency: number }
+export type ProbeRequest = {
+  origin: string
+  paths: string[]
+  concurrency: number
+  timeout?: number
+}
 
 /** This file also runs under Node at each SSH vantage point. */
 export async function fetchAssets(job: ProbeRequest) {
+  const deadline = job.timeout === undefined ? Infinity : performance.now() + job.timeout
   let index = 0
   const replies: ProbeReply[] = []
   await Promise.all(
     Array.from({ length: job.concurrency }, async () => {
       for (let next = index++; next < job.paths.length; next = index++) {
+        const remaining = deadline - performance.now()
+        if (remaining <= 0) return
         const path = job.paths[next]
         const url = new URL(path.split("/").map(encodeURIComponent).join("/"), job.origin)
         try {
@@ -28,7 +36,7 @@ export async function fetchAssets(job: ProbeRequest) {
               "User-Agent": "Luster release verification",
             },
             redirect: "manual",
-            signal: AbortSignal.timeout(15_000),
+            signal: AbortSignal.timeout(Math.min(15_000, Math.ceil(remaining))),
           })
           const body = new Uint8Array(await response.arrayBuffer())
           replies.push({

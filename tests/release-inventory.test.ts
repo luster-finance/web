@@ -10,9 +10,10 @@ test("inventory requires unique paths, the expected counts, and matching MIME ty
   const table = join(root, "inventory.sha256")
   const bytes = "fixture"
   const hash = Bun.SHA256.hash(bytes, "hex")
-  const entries = ["json", "webp"].flatMap((type) =>
-    Array.from({ length: 112 }, (_, i) => `${hash}  ${i}.${type}`),
-  )
+  const entries = ["", "v3/"].flatMap((dir) => [
+    ...Array.from({ length: 101 }, (_, i) => `${hash}  ${dir}${i}.json`),
+    ...Array.from({ length: 11 }, (_, i) => `${hash}  ${dir}${i}.webp`),
+  ])
   let wrongMime = false
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -21,7 +22,9 @@ test("inventory requires unique paths, the expected counts, and matching MIME ty
       const path = new URL(request.url).pathname
       const mime = path.endsWith(".webp") ? "image/webp" : "application/json"
       return new Response(bytes, {
-        headers: { "Content-Type": wrongMime && path.endsWith("/3.webp") ? "text/plain" : mime },
+        headers: {
+          "Content-Type": wrongMime && path === "/inventory/3.webp" ? "text/plain" : mime,
+        },
       })
     },
   })

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { heavyCommand } from "../scripts/release/process"
+import { command, heavyCommand } from "../scripts/release/process"
 
 test("the heavy wrapper's execution timeout starts after its queue", async () => {
   const root = mkdtempSync(join(tmpdir(), "luster-release-wrapper-"))
@@ -24,3 +24,31 @@ test("the heavy wrapper's execution timeout starts after its queue", async () =>
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test("a timed out process returns failure even if a descendant has not closed stdout", async () => {
+  const root = mkdtempSync(join(tmpdir(), "luster-release-process-"))
+  const pidFile = join(root, "descendant.pid")
+  const script = `
+    const { spawn } = require("node:child_process");
+    const { writeFileSync } = require("node:fs");
+    const tail = spawn("/bin/sleep", ["30"], { detached: true, stdio: ["ignore", 1, 2] });
+    writeFileSync(process.env.FIXTURE_PID, String(tail.pid));
+    tail.unref();
+    setTimeout(() => {}, 30_000);
+  `
+  try {
+    const result = await command("fixture", [process.execPath, "-e", script], {
+      env: { FIXTURE_PID: pidFile },
+      timeout: 1_000,
+    }).catch((error: unknown) => error)
+    expect(result).toMatchObject({ message: expect.stringContaining("実行時間の上限") })
+    expect(existsSync(pidFile)).toBe(true)
+  } finally {
+    try {
+      if (existsSync(pidFile)) process.kill(Number(readFileSync(pidFile, "utf8")), "SIGTERM")
+    } catch {
+      // The fixture process may already have exited.
+    }
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 17_000)

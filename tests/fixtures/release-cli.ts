@@ -119,7 +119,13 @@ if (cli === "git") {
   } else if (key === "versions list") json([{ id: id(state.latest), number: state.latest }])
   else if (key === "versions view") {
     const n = Number(args[2].at(-1))
-    const annotations = n > 1 ? JSON.parse(readFileSync(join(root, `version-${n}`), "utf8")) : {}
+    const annotations =
+      n > 1
+        ? JSON.parse(readFileSync(join(root, `version-${n}`), "utf8"))
+        : {
+            "workers/tag": "fixture-next",
+            "workers/message": scenario === "import-no-sha" ? "fixture" : "c".repeat(40),
+          }
     const settings = n > 1 ? JSON.parse(readFileSync(join(root, `settings-${n}`), "utf8")) : config
     json({
       id: args[2],
@@ -202,6 +208,7 @@ if (cli === "git") {
 } else if (cli === "bun") {
   if (args[0] === "install") process.exit(0)
   if (args[1] === "deploy:dry") {
+    if (process.env.VITE_RELEASE_FIXTURE) fail()
     cpSync(fixture, "dist", { recursive: true })
     writeFileSync(join("dist", "server/wrangler.json"), JSON.stringify(candidate()))
     const chunks = join("dist", "client/_next/static/chunks")

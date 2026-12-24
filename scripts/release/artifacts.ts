@@ -16,7 +16,7 @@ import {
 import { dirname, join, relative } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
-import { fullSHA, parseJSON, requireCheck, stages, versionID, worker } from "./process"
+import { fullSHA, parseJSON, requireCheck, stages, versionID, type Stage, worker } from "./process"
 
 export type Hashes = Record<string, string>
 export type StaticManifest = { previous: Hashes; next: Hashes }
@@ -95,7 +95,13 @@ export function atomicJSON(path: string, data: unknown) {
   syncFile(dirname(path))
 }
 
-type Archive = { version: string; commit: string; files: Hashes; activeStatic: Hashes }
+type Archive = {
+  version: string
+  commit: string
+  files: Hashes
+  activeStatic: Hashes
+  stage?: Stage
+}
 export type ArchivedDist = Archive & { dist: string }
 const archivePath = (store: string, id: string) => join(store, "versions", id)
 
@@ -122,8 +128,10 @@ export function readArchive(store: string, version: string): ArchivedDist {
   requireCheck(existsSync(join(path, "archive.json")), "配信中の版のdistが保管されていません。")
   const data = parseJSON<Archive>("保管記録", readFileSync(join(path, "archive.json"), "utf8"))
   requireCheck(
-    data.version === version && fullSHA.test(data.commit),
-    "保管記録の版IDまたはcommitが不正です。",
+    data.version === version &&
+      fullSHA.test(data.commit) &&
+      (data.stage === undefined || stages.includes(data.stage)),
+    "保管記録の版ID・commit・段が不正です。",
   )
   const dist = join(path, "dist")
   checkArchive(data, dist)
@@ -133,8 +141,14 @@ export function readArchive(store: string, version: string): ArchivedDist {
 export function saveArchive(store: string, data: Archive, source: string) {
   const dest = archivePath(store, data.version)
   if (existsSync(dest)) {
-    const { dist: _dist, ...existing } = readArchive(store, data.version)
-    requireCheck(isDeepStrictEqual(data, existing), "同じ版IDに別の成果物が保管されています。")
+    const { dist: _dist, stage: existingStage, ...existing } = readArchive(store, data.version)
+    const { stage, ...incoming } = data
+    requireCheck(
+      isDeepStrictEqual(incoming, existing) &&
+        (existingStage === undefined || stage === existingStage),
+      "同じ版IDに別の成果物が保管されています。",
+    )
+    if (!existingStage && stage) atomicJSON(join(dest, "archive.json"), data)
     return
   }
   const parent = dirname(dest)
@@ -163,6 +177,7 @@ export function importedArchive(
   commit: string,
   dist: string,
   table: string,
+  stage?: Stage,
 ): Archive {
   const files = hashes(dist)
   const names = Object.keys(files)
@@ -196,7 +211,14 @@ export function importedArchive(
     const manifest = parseJSON<StaticManifest>("assets.json", contents.toString())
     activeStatic = matches[0].endsWith("bridge/dist/") ? manifest.previous : manifest.next
   }
-  return { version, commit, files, activeStatic }
+  const settings = config(configPath(dist))
+  const inferred =
+    settings.main === "static-bridge.js"
+      ? "bridge"
+      : Object.hasOwn(settings.vars ?? {}, "QUOTE_BUYERS")
+        ? "next"
+        : "stop"
+  return { version, commit, files, activeStatic, stage: stage ?? inferred }
 }
 
 export function verifyStaging(rollout: string, previous: ArchivedDist): StaticManifest {

@@ -1,7 +1,6 @@
 # コインの公開 JSON と画像
 
-次に発行するコイン100枚の情報と画像を `/inventory/` で配信する。gacha プログラムがこの URL をコインに記録する。
-今の画面が読むのは、発行済みの [V3](inventory-v3.md) の情報だけである。
+現行の gacha プログラム（`src/contracts/clusters.json`）で発行済みのコイン100枚の情報と画像を `/inventory/` で配信する。以前のプログラムで発行した [V3](inventory-v3.md) の公開 JSON も引き続き配信する。
 
 | ファイル       | URL                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------- |
@@ -30,5 +29,5 @@
 `tests/inventory.sha256` に V3 を含む全ファイルのハッシュを固定し、追加、削除、変更があれば `tests/inventory.test.ts` が失敗する。
 同じ試験で、発行前に contracts の `scripts/gacha-devnet.ts` が調べる条件も確かめる。整形と lint の対象からは外している。
 
-JSON は `bun scripts/inventory.ts` が作る。既にあるファイルと内容が違うと、書き換えずに止まる。
-発行前に直す場合だけ、対象のファイルを消して作り直し、ハッシュの一覧も更新する。発行後はどちらも変えない。
+JSON は `bun scripts/inventory.ts` で生成した。既にあるファイルと内容が違うと書き換えずに止まる。
+発行済みのため、公開 JSON と `tests/inventory.sha256` はどちらも変更・移動・削除しない（公開記録は [contracts の `client/inventory-devnet.json`](https://github.com/luster-finance/contracts/blob/main/client/inventory-devnet.json)）。

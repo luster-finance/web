@@ -31,9 +31,18 @@ export function packAudio(speaker: PackSpeaker, reduced: () => boolean) {
   const allowed = () => enabled && !reduced()
 
   function prepare() {
-    const context = speaker.context
-    if (!context || !allowed() || playback || load) return
+    const { context, reaching } = speaker
+    if (!(context || reaching) || !allowed() || playback || load) return
     const { signal } = (load = new AbortController())
+    if (!context) {
+      // The output is still on its way. Whoever holds the pack then need not touch it again.
+      void reaching?.then(() => {
+        if (signal.aborted) return
+        load = undefined
+        prepare()
+      })
+      return
+    }
     // Start after a frame and its paint, including when the purchase already woke the context.
     requestAnimationFrame(() => {
       setTimeout(() => {

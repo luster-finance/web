@@ -1,6 +1,7 @@
 // Views shared by Market and Profile. Everything shown comes from the index: on-chain state plus the
 // metadata JSON the asset URI points at. Missing data is said to be missing, never filled in.
 import { explorer, ext, h, short } from "../ui.ts"
+import { IndexError } from "./api.ts"
 import type { Asset, Metadata } from "./types"
 
 export const tierLabel = (id: string, name: string) =>
@@ -27,7 +28,14 @@ export function errorBox(error: unknown, retry?: () => void) {
   return h(
     "div",
     { className: "notice error", role: "alert" },
-    h("p", {}, error instanceof Error ? error.message : String(error)),
+    h(
+      "p",
+      {
+        className:
+          error instanceof IndexError && error.status === 0 ? "index-unreachable" : undefined,
+      },
+      error instanceof Error ? error.message : String(error),
+    ),
     retry
       ? h(
           "button",

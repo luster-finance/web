@@ -233,7 +233,7 @@ export async function checkPages(
                     await check(step, path)
                   }
                   step = "login"
-                  await nav("/profile")
+                  await visit("/profile")
                   await page.waitForURL((url) => url.origin === base && url.pathname === "/profile")
                   await page
                     .getByRole("button", { name: /^sign in$/i })

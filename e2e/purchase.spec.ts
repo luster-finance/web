@@ -745,6 +745,9 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await expect.poll(() => control.declined).toBe(1)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(button(page)).toHaveText("Draw now")
+  await expect(action(page).getByRole("status")).toHaveText(
+    "Signature cancelled. Nothing was sent.",
+  )
   await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 1 })

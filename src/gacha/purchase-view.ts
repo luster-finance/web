@@ -26,6 +26,7 @@ export type Aftermath =
   | { kind: "busy" }
   | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
   | { kind: "expiredPress" }
+  | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }
 
@@ -94,6 +95,8 @@ export type PurchaseView = {
   step: PurchaseStep
   look: "draw" | "blocked"
   label: string
+  /** What the screen leaves out, for screen readers only. */
+  spoken: string
   notice: PurchaseNotice | null
 }
 
@@ -119,6 +122,13 @@ function stepOf({ own, checking, pool, intake, cost, held }: PurchaseState): Pur
 /** The end of every proof. Nothing says it before a purchase. */
 export const proofLimits =
   "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
+
+function speak({ own, after }: PurchaseState) {
+  if (own) return ""
+  if (after?.kind === "cancelled") return "Signature cancelled. Nothing was sent."
+  if (after?.kind === "walletCancelled") return "Wallet not connected. Nothing was sent."
+  return ""
+}
 
 function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNotice | null {
   const again = (detail: string, canRetry = true) => ({
@@ -205,6 +215,7 @@ export function purchaseView(state: PurchaseState): PurchaseView {
     step,
     look: label === "Draw now" ? "draw" : "blocked",
     label,
+    spoken: speak(state),
     notice: noticeOf(state, step),
   }
 }

@@ -303,6 +303,16 @@ const messages = {
     "可能已产生网络手续费。",
     "네트워크 수수료가 들었을 수 있습니다.",
   ],
+  "Signature cancelled. Nothing was sent.": [
+    "署名をキャンセルしました。送信はありません。",
+    "签名已取消，未发送交易。",
+    "서명이 취소되어 전송하지 않았습니다.",
+  ],
+  "Wallet not connected. Nothing was sent.": [
+    "ウォレットに接続していません。送信はありません。",
+    "钱包未连接，未发送交易。",
+    "지갑이 연결되지 않아 전송하지 않았습니다.",
+  ],
   "Can’t check now": ["今は確認できません", "暂时无法确认", "지금은 확인할 수 없습니다"],
   "You weren’t charged for the draw.": [
     "代金はかかっていません。",

@@ -6,6 +6,7 @@ import { leavePurchaseToast, tellPurchase } from "./purchase-toast"
 /**
  * Draws the purchase state into the button the server rendered (src/market-page.tsx) and into the fixed bar of a
  * phone. The elements stay the same, so nothing moves and focus is never lost. Failures and refunds go to a toast.
+ * A cancelled press is only read out.
  */
 export function purchasePanel({
   action,
@@ -24,6 +25,7 @@ export function purchasePanel({
 }) {
   const button = action.querySelector("button")!
   const cost = action.querySelector<HTMLElement>(".network-cost dd")!
+  const announcement = action.querySelector<HTMLElement>("[role=status]")!
   const controls = [button, bar.querySelector("button")!]
   let shown: PurchaseState | undefined
   let look: "draw" | "blocked" = "blocked"
@@ -68,6 +70,7 @@ export function purchasePanel({
     }
     if (!before || (before.step === "soldOut") !== (view.step === "soldOut"))
       onStock(view.step === "soldOut")
+    if (view.spoken !== (before?.spoken ?? "")) setText(announcement, view.spoken)
     if (tell) tellPurchase(state, view.notice, asked, onCheck)
     shown = state
   }

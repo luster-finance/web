@@ -113,7 +113,7 @@ let seen: number
 let outage: boolean
 let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
-let signatureFailure: "signatureTimeout" | "signatureExpired" | undefined
+let signatureFailure: "signatureTimeout" | "signatureExpired" | "cancelled" | undefined
 let unprepared = false
 let balance: Promise<number> | undefined
 let funded: boolean | Promise<boolean>
@@ -170,6 +170,7 @@ function linkDraw(account: DrawAccount | null) {
   sessionStorage.getItem = () => JSON.stringify(intent)
 }
 const button = () => doc.getElementById("m-action")!.querySelector("button")!
+const spoken = () => doc.getElementById("m-action")!.querySelector("[role=status]")!.textContent
 const lifted = () => Object.hasOwn(doc.getElementById("m-stage")!.dataset, "purchaseLift")
 async function draw() {
   button().click()
@@ -419,6 +420,7 @@ beforeEach(() => {
     const el = new Element()
     el.elements.set("button", new Element())
     el.elements.set(".network-cost dd", new Element())
+    el.elements.set("[role=status]", new Element())
     doc.elements.set(id, el)
   }
   sessionListeners = new Set()
@@ -917,6 +919,37 @@ for (const outcome of ["cancelled", "unavailable", "mismatch"] as const) {
     await settle()
     expect(lifted()).toBe(false)
     expect(signatures).toBe(0)
+  })
+}
+
+for (const [cancelled, text] of [
+  ["wallet selection", "Wallet not connected. Nothing was sent."],
+  ["the signature", "Signature cancelled. Nothing was sent."],
+] as const) {
+  test(`cancelling ${cancelled} is only read out, once for each press`, async () => {
+    if (cancelled === "the signature") signatureFailure = "cancelled"
+    else wallet = { ...noWallet, kind: "unselected" }
+    await boot()
+    expect(spoken()).toBe("")
+    for (const press of [1, 2]) {
+      reconnecting = Promise.withResolvers()
+      button().click()
+      await Promise.resolve()
+      expect(spoken()).toBe("")
+      reconnecting.resolve("cancelled")
+      await settle()
+      expect(spoken()).toBe(text)
+      expect(cancelled === "the signature" ? signatures : connections).toBe(press)
+    }
+    await time()
+    expect(spoken()).toBe(text)
+    expect(headlines()).toEqual([])
+    expect(button().textContent).toBe("Draw now")
+    expect(button().attributes.has("aria-disabled")).toBe(false)
+    signatureFailure = undefined
+    reconnecting = Promise.withResolvers()
+    await draw()
+    expect(spoken()).toBe("")
   })
 }
 

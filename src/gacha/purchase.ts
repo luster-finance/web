@@ -281,7 +281,7 @@ export function purchaseFlow<Result>({
       if (signal.aborted) return
       const afterConnection = guard()
       if (afterConnection) return abandon(afterConnection)
-      if (result === "cancelled") return answer(read)
+      if (result === "cancelled") return answer(read, { after: { kind: "walletCancelled" } })
       if (result !== "connected") {
         answer(read)
         return onConnectionFailure?.(result)
@@ -346,7 +346,12 @@ export function purchaseFlow<Result>({
     set({ checking: true })
     const kind = state.after?.kind
     const after =
-      kind === "cancelled" || kind === "expiredPress" || kind === "unprepared" ? null : state.after
+      kind === "cancelled" ||
+      kind === "walletCancelled" ||
+      kind === "expiredPress" ||
+      kind === "unprepared"
+        ? null
+        : state.after
     const read = await readConditions()
     answer(read, { after: afterReading(after, read) })
   }

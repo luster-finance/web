@@ -78,6 +78,7 @@ export function MarketPage({ display, first }: { display: Display; first?: numbe
             >
               {copy("Draw now")}
             </button>
+            <p className="sr-only" role="status" />
           </div>
           <details className="odds">
             <summary {...attrs({ "aria-label": "Drop rates" })}>

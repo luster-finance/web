@@ -143,9 +143,9 @@ describe("what the buyer is told", () => {
 
 test("every state of the preview is translated into every language", () => {
   for (const [name, { state }] of Object.entries(scenarios)) {
-    const { label, notice } = view(state)
+    const { label, spoken, notice } = view(state)
     for (const locale of locales) {
-      const texts = [label, notice?.title ?? "", notice?.detail ?? ""]
+      const texts = [label, spoken, notice?.title ?? "", notice?.detail ?? ""]
         .filter(Boolean)
         .map((text) => message(text, locale))
       for (const text of texts) expect(text, `${name} ${locale}`).not.toMatch(/\{|^purchase\./)

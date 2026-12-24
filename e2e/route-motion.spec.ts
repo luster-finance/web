@@ -112,7 +112,8 @@ async function recordMenuPress(
   return isWebKit(page) ? recordPainted(page, run, () => h1[path], change) : run()
 }
 
-// A phone opens a coin from Market with a 200 ms fade.
+// A phone opens a coin from Market with a 200 ms fade. Every false drop seen on a coin was on a phone, so a wide window's
+// 120 ms fade keeps the plain check.
 async function recordCoinFade(
   page: Page,
   act: () => Promise<unknown>,
@@ -125,8 +126,12 @@ async function recordCoinFade(
 
 // Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
 // memory. The warm-up runs in idle time, which a slow runner reaches late.
-async function open(page: Page, path: string) {
-  await page.addInitScript(installRecorder)
+// `before` runs ahead of the recorder. Both are one script, because the order of two is not guaranteed.
+async function open(page: Page, path: string, before?: () => void) {
+  const scripts = before ? [before, installRecorder] : [installRecorder]
+  await page.addInitScript({
+    content: scripts.map((script) => `(${script.toString()})()`).join(";"),
+  })
   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
   let warmed = 0
   const count = (response: Response) => {
@@ -647,8 +652,8 @@ test.describe("menu presses", () => {
   })
 })
 
-// WebKit can compute an opacity from earlier in a fade for one frame as it ends (LUS-193). The recorded number alone does not say
-// whether the page dimmed, so these cases do it both ways on the real pages.
+// WebKit can compute an opacity from earlier in a fade for one frame as it ends (LUS-193). The recorded number alone does
+// not say whether the page dimmed, so these cases do it both ways on the real pages.
 test.describe("one faint frame as a fade ends", () => {
   test.beforeEach(({ page, isMobile }) => {
     test.skip(!isWebKit(page) || !isMobile, "The pictures are compared on a WebKit phone")
@@ -669,6 +674,35 @@ test.describe("one faint frame as a fade ends", () => {
     },
   } as const
 
+  const reasonOf = (check: () => void) => {
+    try {
+      check()
+    } catch (error) {
+      return stripVTControlCharacters((error as Error).message)
+    }
+    return "it passed"
+  }
+
+  // A busy machine can skip the one frame these cases look at. Then there is no answer, which must fail the fade's
+  // check, and the recording is taken again on a new page, three times at most. A wrong answer is never taken again.
+  const answered = async (
+    page: Page,
+    once: (page: Page) => Promise<Recorded | null>,
+    check: (result: Recorded) => void,
+  ) => {
+    const without: string[] = []
+    for (let next = page; ; next = await page.context().newPage()) {
+      const result = await once(next)
+      const verdict = result?.paint?.verdict ?? "no frame to lower"
+      if (result && verdict !== "no picture" && verdict !== "not comparable") return result
+      if (result) expect(() => check(result), `${verdict} fails`).toThrow(/toBeGreaterThanOrEqual/)
+      without.push(verdict)
+      if (without.length === 3)
+        throw new Error(`three recordings gave no answer: ${without.join(", ")}`)
+      console.log(`no answer, recording again: ${verdict}`)
+    }
+  }
+
   for (const [name, fade] of Object.entries(fades)) {
     for (const [when, ended, opacity] of [
       ["on the last tick", false, 0.41],
@@ -677,55 +711,56 @@ test.describe("one faint frame as a fade ends", () => {
       ["right after the end", true, 0.9],
     ] as const)
       test(`a ${name} page painted at ${opacity} ${when} fails`, async ({ page }) => {
-        await page.addInitScript(dimOneFrame)
-        await open(page, `${fade.from}?lang=en`)
         const blur = name === "menu" ? "filter: blur(2px) !important;" : ""
         const css = `opacity: ${opacity} !important; ${blur}`
-        await page.evaluate(
-          (dim) => (window as unknown as { dimNextFade: (dim: Dim) => void }).dimNextFade(dim),
-          { css, ended },
-        )
-        const result = await fade.record(page)
-        const faint = result.frames.filter((frame) => frame.opacity === opacity)
-        expect(faint, "the recorder saw one faint frame").toHaveLength(1)
-        expect(faint[0]!.fadeTime === null).toBe(ended)
-        expect(result.paint).toMatchObject({ frame: faint[0], verdict: "fainter" })
-        // The verdict line above says what the picture shows. This one says why the fade's own check fails.
-        let reason = "it passed"
-        try {
-          fade.check(result)
-        } catch (error) {
-          reason = stripVTControlCharacters((error as Error).message)
+        const isFaint = (frame: Frame) => Math.abs(frame.opacity - opacity) < 0.0001
+        const once = async (page: Page) => {
+          await open(page, `${fade.from}?lang=en`, dimOneFrame)
+          await page.evaluate(
+            (dim) => (window as unknown as { dimNextFade: (dim: Dim) => void }).dimNextFade(dim),
+            { css, ended },
+          )
+          const result = await fade.record(page)
+          const faint = result.frames.filter(isFaint)
+          expect(faint, "the recorder saw one faint frame").toHaveLength(1)
+          expect(faint[0]!.fadeTime === null).toBe(ended)
+          expect(result.paint?.frame).toBe(faint[0])
+          return result
         }
+        const result = await answered(page, once, fade.check)
+        expect(result.paint!.verdict, result.paint!.detail).toBe("fainter")
+        // The verdict line above says what the picture shows. This one says why the fade's own check fails.
+        const reason = reasonOf(() => fade.check(result))
         console.log(
           `the check failed with: ${reason.split(" [")[0]} … ${reason.split("\n").slice(1).join(" ")}`,
         )
         expect(reason).toMatch(/^fainter \(painted at [\s\S]*toBeGreaterThanOrEqual/)
-        expect(reason).toContain(`Received:    ${opacity}`)
+        expect(reason).toContain(`Received:    ${result.paint!.frame.opacity}`)
       })
 
-    test(`a ${name} page whose number alone falls passes`, async ({ page, context }) => {
-      // A slow runner can finish the fade without painting it, which leaves no number to lower. Only such a recording is
-      // taken again, on a new page.
-      const recordOnce = async (page: Page) => {
+    test(`a ${name} page whose number alone falls passes`, async ({ page }) => {
+      const once = async (page: Page) => {
         let fell = false
         await open(page, `${fade.from}?lang=en`)
         const result = await fade.record(page, (recording) => {
           const { frames } = recording
+          const hasDrop = () => !!findDrop(recording, frames.at(-1)!.heads[0]!)
           const last = frames.map(({ fadeTime }) => fadeTime !== null).lastIndexOf(true)
           // The browser may have lowered one itself. Two of them would be another failure.
-          fell = !!findDrop(recording, frames.at(-1)!.heads[0]!)
-          if (fell || last < 0) return
-          frames[last + 1]!.opacity = 0.41
-          fell = true
+          if (!hasDrop() && last >= 0) frames[last + 1]!.opacity = 0.41
+          // Nothing falls when the fade's first frame, at 0.4, is the only one painted.
+          fell = hasDrop()
+          if (!fell)
+            console.log(
+              `nothing to lower: ${JSON.stringify(
+                frames.slice(0, last + 3).map(({ t, opacity, fadeTime }) => [t, opacity, fadeTime]),
+              )}`,
+            )
         })
         return fell ? result : null
       }
-      let result = await recordOnce(page)
-      for (let again = 0; !result && again < 2; again++)
-        result = await recordOnce(await context.newPage())
-      if (!result) throw new Error("no frame of the fade was painted in three recordings")
-      expect(result.paint?.verdict, result.paint?.detail).toBe("not fainter")
+      const result = await answered(page, once, fade.check)
+      expect(result.paint!.verdict, result.paint!.detail).toBe("not fainter")
       fade.check(result)
       expect(() => fade.check({ ...result, paint: undefined })).toThrow(/toBeGreaterThanOrEqual/)
     })

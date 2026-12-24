@@ -222,6 +222,22 @@ test("the fresh login choice stays on the same linked address when the signer di
   }
 })
 
+test("a wallet sign-in still asks for a choice between external accounts it cannot tell apart", async () => {
+  const { finishLogin, publishProviderSession, session } = await import("../src/privy")
+  const a = linkedWallet("a", 10)
+  const b = linkedWallet("b", 10)
+  const user = { id: "tied", email: null, method: "wallet" }
+  const signer = connectedWallet(b.address, b.label)
+  const login = confirmedLoginWallet([a, b], [signer], b.address)
+  try {
+    publishProviderSession({ ...guest, authenticated: true, user, wallets: [signer] }, [a, b])
+    finishLogin("success", user.id, login, b.address, true)
+    expect(session().wallet.kind).toBe("unselected")
+  } finally {
+    publishProviderSession(guest, [])
+  }
+})
+
 test("a wallet sign-in uses the external account even when the buyer has an embedded wallet", async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "location")
   Object.defineProperty(globalThis, "location", {

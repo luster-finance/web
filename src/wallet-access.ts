@@ -29,12 +29,14 @@ export function walletAccess(
   const embedded = linked
     .filter((wallet) => wallet.client === "privy")
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))[0]
-  const account = loginAddress
-    ? (linked.find((wallet) => wallet.client !== "privy" && wallet.address === loginAddress) ??
-      null)
-    : (embedded ??
-      (linked.length === 1 ? linked[0] : linked.find((wallet) => wallet.address === preferred)) ??
-      null)
+  // Without an embedded wallet, the linked accounts alone decide, and the buyer chooses between unclear ones.
+  const account =
+    embedded && loginAddress
+      ? (linked.find((wallet) => wallet.client !== "privy" && wallet.address === loginAddress) ??
+        null)
+      : (embedded ??
+        (linked.length === 1 ? linked[0] : linked.find((wallet) => wallet.address === preferred)) ??
+        null)
   const signer = account && connected.find((wallet) => wallet.address === account.address)
   if (account && signer) return { kind: "connected", account, signer }
   if (connecting) return { kind: "connecting", account, signer: null }

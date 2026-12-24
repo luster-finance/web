@@ -931,3 +931,4 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }
   ::view-transition-new(bottom-tabs) { display: block }
 }
+/* LUS-229: CI classification probe. */

@@ -151,6 +151,11 @@ function mount(rpcUrl: string) {
   const host = document.getElementById("privy-root")
   if (!host) throw new Error("The shared layout is missing its Privy host.")
   const wss = rpcUrl.replace(/^http/, "ws")
+  // Privy uses app links on phones and tablets, including iPads using a desktop user agent.
+  const mobileWalletBrowser =
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    navigator.platform.includes("iPad") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   const root = createRoot(host)
   root.render(
     e(PrivyProvider, {
@@ -165,7 +170,7 @@ function mount(rpcUrl: string) {
             "okx_wallet",
             "bitget_wallet",
             "binance",
-            "wallet_connect_qr_solana",
+            ...(mobileWalletBrowser ? [] : (["wallet_connect_qr_solana"] as const)),
           ],
         },
         appearance: {

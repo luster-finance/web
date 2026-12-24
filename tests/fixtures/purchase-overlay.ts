@@ -107,10 +107,14 @@ let seen: number
 let outage: boolean
 let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
+let signatureFailure: "signatureTimeout" | "signatureExpired" | undefined
 let unprepared = false
 let balance: Promise<number> | undefined
+let funded: boolean | Promise<boolean>
+let deposits: number
 let sourceReady: Promise<void> | undefined
 let authenticated: boolean
+let buyerId: string
 let signingIn: PromiseWithResolvers<void>
 let wallet: WalletAccess
 let reconnecting: PromiseWithResolvers<WalletConnection>
@@ -140,6 +144,7 @@ function visibility(hidden: boolean) {
   doc.dispatchEvent(new Event("visibilitychange"))
 }
 const button = () => doc.getElementById("m-action")!.querySelector("button")!
+const lifted = () => Object.hasOwn(doc.getElementById("m-stage")!.dataset, "purchaseLift")
 async function draw() {
   button().click()
   await settle()
@@ -148,7 +153,7 @@ const headlines = () => notices.map(({ title }) => title)
 const session = (): Session => ({
   ready: true,
   authenticated,
-  user: authenticated ? { id: scope.user, email: null, method: "wallet" } : null,
+  user: authenticated ? { id: buyerId, email: null, method: "wallet" } : null,
   wallet: authenticated ? wallet : noWallet,
 })
 function publishSession() {
@@ -230,7 +235,7 @@ await mock.module("../../src/edition/coin-grid", () => ({ bindCoinGrid: () => ()
 await mock.module("../../src/edition/coin-sheet", () => ({ openCoin() {} }))
 await mock.module("../../src/edition/deposit", () => ({
   invalidateBalance() {},
-  openDeposit() {},
+  openDeposit: () => deposits++,
   readBalance: async () => balance ?? 100_000_000,
 }))
 await mock.module("../../src/edition/draw-audio", () => ({ prepareDrawAudio() {} }))
@@ -308,7 +313,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
       },
       readIntake: async () => "open",
       readCost: async () => 3_000_000,
-      canPay: async () => true,
+      canPay: async () => funded,
       async buy({ walletOpens, signed, submitted }) {
         if (unprepared) {
           pool = "busy"
@@ -316,6 +321,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         }
         walletOpens()
         signatures++
+        if (signatureFailure) return signatureFailure
         signed(signature, ticket)
         submitted({ ticket, signature, signedAt: performance.now(), accepted: accepted.promise })
         return sending
@@ -378,11 +384,13 @@ beforeEach(() => {
   }
   sessionListeners = new Set()
   authenticated = true
+  buyerId = scope.user
   wallet = connected
   reconnecting = Promise.withResolvers()
   connections = 0
   signingIn = Promise.withResolvers()
   balance = undefined
+  funded = true
   sourceReady = undefined
   clearPurchaseToast()
   notices = []
@@ -390,10 +398,11 @@ beforeEach(() => {
   read = () => ({ stage: "drawing" })
   pool = "open"
   poolAnswer = undefined
-  sourceFailures = loads = reads = signatures = seen = opens = 0
+  sourceFailures = loads = reads = signatures = seen = opens = deposits = 0
   restoredPurchase = undefined
   accepted = Promise.withResolvers()
   sending = Promise.resolve("sent")
+  signatureFailure = undefined
   unprepared = false
   outage = false
   mockOpening = undefined
@@ -700,7 +709,92 @@ test("selecting a wallet with an unfinished draw resumes it without signing a ne
   expect(opens).toBe(1)
   expect(seen).toBe(1)
   expect(signatures).toBe(0)
+  expect(lifted()).toBe(false)
 })
+
+test("the pack stays lifted from wallet selection through the new purchase source and balance reads", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  const source = Promise.withResolvers<void>()
+  const funds = Promise.withResolvers<boolean>()
+  await boot()
+  await draw()
+  expect(lifted()).toBe(true)
+  sourceReady = source.promise
+  balance = funds.promise.then(() => 100_000_000)
+  funded = funds.promise
+  reconnecting.resolve("connected")
+  await settle()
+  expect(loads).toBe(2)
+  expect(signatures).toBe(0)
+  expect(lifted()).toBe(true)
+  source.resolve()
+  await settle()
+  expect(signatures).toBe(0)
+  expect(lifted()).toBe(true)
+  funds.resolve(true)
+  await settle()
+  expect(signatures).toBe(1)
+  expect(lifted()).toBe(true)
+  accepted.resolve(true)
+  await settle()
+  expect(opens).toBe(1)
+})
+
+test("the pack comes down when another buyer replaces the selected wallet during loading", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  await boot()
+  await draw()
+  const source = Promise.withResolvers<void>()
+  sourceReady = source.promise
+  reconnecting.resolve("connected")
+  await settle()
+  expect(lifted()).toBe(true)
+  buyerId = "another buyer"
+  wallet = { ...noWallet, kind: "unselected" }
+  sourceReady = undefined
+  publishSession()
+  expect(lifted()).toBe(false)
+  source.resolve()
+  await settle()
+  expect(lifted()).toBe(false)
+  expect(signatures).toBe(0)
+})
+
+for (const outcome of ["cancelled", "unavailable", "mismatch"] as const) {
+  test(`the pack comes down when wallet selection ends as ${outcome}`, async () => {
+    wallet = { ...noWallet, kind: "unselected" }
+    await boot()
+    await draw()
+    expect(lifted()).toBe(true)
+    reconnecting.resolve(outcome)
+    await settle()
+    expect(lifted()).toBe(false)
+    expect(signatures).toBe(0)
+  })
+}
+
+for (const outcome of [
+  "source failure",
+  "signatureTimeout",
+  "signatureExpired",
+  "low balance",
+] as const) {
+  test(`the pack comes down after wallet selection on ${outcome}`, async () => {
+    wallet = { ...noWallet, kind: "unselected" }
+    await boot()
+    await draw()
+    expect(lifted()).toBe(true)
+    if (outcome === "source failure") sourceFailures = 1
+    else if (outcome === "low balance") funded = false
+    else signatureFailure = outcome
+    reconnecting.resolve("connected")
+    await settle()
+    expect(lifted()).toBe(false)
+    expect(deposits).toBe(Number(outcome === "low balance"))
+    expect(signatures).toBe(Number(!!signatureFailure))
+    expect(opens).toBe(0)
+  })
+}
 
 test("repeated purchase source failures answer each press without signing", async () => {
   sourceFailures = 3

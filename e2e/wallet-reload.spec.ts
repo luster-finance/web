@@ -175,6 +175,7 @@ test("Profile, Market and Gacha restore without a wallet prompt, then one press 
   await page.goto("/?lang=en")
   await page.reload()
   await expect(account(page)).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(draw(page)).toHaveText("Draw now")
   await page.goto("/market?lang=en")
   await page.reload()
@@ -219,9 +220,9 @@ for (const mode of ["locked", "late", "wrong", "cancel"] as const) {
       await expect(draw(page)).toHaveText("Draw now")
       await page.clock.fastForward(49_000)
     }
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 18_000 })
     await expect(draw(page)).toHaveText("Draw now", { timeout: 18_000 })
     if (mode === "cancel") {
-      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
       await expect(action(page).getByRole("status")).toHaveCount(0)
       await expect(toast(page)).toHaveCount(0)
     } else {
@@ -241,6 +242,7 @@ for (const mode of ["locked", "late", "wrong", "cancel"] as const) {
     if (mode === "late") {
       await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
       await page.clock.fastForward(1000)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
       await expect(draw(page)).toHaveText("Draw now")
       expect(requests.signatures).toBe(0)
       expect(control.asked.quote).toBeUndefined()
@@ -482,6 +484,7 @@ test("signing out after choosing a wallet discards the draw before another buyer
     await expect(account(page)).toBeVisible()
     await account(page).click()
     await expect(page.locator(".account-identity")).toContainText(short(wrong.toBase58()))
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     await expect(draw(page)).toHaveText("Draw now")
     expect(await countLogins()).toBe("1")
     expect(control.asked.quote).toBeUndefined()
@@ -498,6 +501,7 @@ test("changing buyers before intake returns discards the unselected buyer's draw
   const { control, requests } = await setup(page, [linked(other), linked(buyer)])
   await signIn(page)
   await page.goto("/?lang=en")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(draw(page)).toHaveText("Draw now")
   await expect(draw(page)).toBeEnabled()
   const intakeWaiting = Promise.withResolvers<void>()
@@ -528,6 +532,7 @@ test("changing buyers before intake returns discards the unselected buyer's draw
     await expect(account(page)).toBeVisible()
     releaseIntake.resolve()
 
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 4000 })
     await expect(draw(page)).toHaveText("Draw now", { timeout: 4000 })
     await expect(connect(page)).toHaveCount(0)
     await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-reconnect")))
@@ -538,6 +543,7 @@ test("changing buyers before intake returns discards the unselected buyer's draw
         localStorage.getItem("luster-wallet-selection:wallet-reload-next-user"),
       ),
     ).toBe(wrong.toBase58())
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     await expect(draw(page)).toHaveText("Draw now")
     await expect(draw(page)).toBeEnabled()
     expect(control.asked.quote).toBeUndefined()
@@ -600,6 +606,7 @@ test("changing buyers while Gacha loads discards a draw from Market", async ({ p
     releaseGacha.resolve()
 
     await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     await expect(draw(page)).toBeEnabled({ timeout: 4000 })
     await expect(draw(page)).toHaveText("Draw now")
     await expect(connect(page)).toHaveCount(0)
@@ -741,6 +748,7 @@ test("a late modal approval is used only with a new press and a registered accou
     await connect(page).click()
     await expect.poll(() => requests.connects).toBe(2 + attempt)
     await close(page).click()
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     await expect(draw(page)).toHaveText("Draw now")
     if (attempt === 1) {
       await draw(page).click()
@@ -749,6 +757,7 @@ test("a late modal approval is used only with a new press and a registered accou
     await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
     if (attempt === 0) {
       await expect(page.locator("html")).toHaveAttribute("data-wallet-test-connected", address)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
       await expect(draw(page)).toHaveText("Draw now")
       expect(await remembered(page)).toBeNull()
       expect(control.asked.quote).toBeUndefined()
@@ -782,7 +791,10 @@ for (const path of ["/profile?lang=en", "/?lang=en"]) {
     expect(requests.signatures).toBe(0)
     expect(control.asked.quote).toBeUndefined()
     if (inProfile) await expect(balance(page)).toHaveCount(0)
-    else await expect(draw(page)).toHaveText("Draw now")
+    else {
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      await expect(draw(page)).toHaveText("Draw now")
+    }
     await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))
     await toast(page).getByRole("button", { name: "Retry" }).click()
     await connect(page).click()

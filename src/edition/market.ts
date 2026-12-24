@@ -248,7 +248,8 @@ export default function market(signal: AbortSignal) {
   let state: PurchaseState | undefined
   let current: ReturnType<typeof walletScope> | undefined
   let running: AbortController | undefined
-  let resumedPurchase = false
+  // The same press keeps its lift while wallet selection replaces the purchase flow.
+  let walletHandoff: AbortSignal | undefined
   let connectionNotice: (() => void) | undefined
   signal.addEventListener("abort", () => connectionNotice?.(), { once: true })
   /** The signature of the purchase on the page, which identifies it to the analytics. */
@@ -305,6 +306,7 @@ export default function market(signal: AbortSignal) {
     drawWhenReady = false
     if (event) pressed = { event, button: event.currentTarget }
     if (resumePurchase(false, event?.isTrusted) || state?.own || state?.checking) return
+    if (current) walletHandoff = undefined
     if (event?.isTrusted) drawAudio.activate()
     connectionNotice?.()
     void flow.draw()
@@ -326,7 +328,7 @@ export default function market(signal: AbortSignal) {
   function onState(next: PurchaseState, panel?: Parameters<typeof show>[1]) {
     const timedOut =
       next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
-    if (state?.own && (!next.own || next.own.unread)) {
+    if (state?.own && (!next.own || next.own.unread) && !walletHandoff) {
       const speaker = drawAudio
       // Delivery takes the speaker synchronously just after the purchase is cleared.
       queueMicrotask(() => {
@@ -336,7 +338,7 @@ export default function market(signal: AbortSignal) {
     if (next.own?.stage === "preparing" && state?.own?.stage !== "preparing") {
       machinePack.dataset.purchaseLift = ""
       void import("./pack-opening/opening").catch(reportError)
-    } else if (!next.own) delete machinePack.dataset.purchaseLift
+    } else if (!next.own && !walletHandoff) delete machinePack.dataset.purchaseLift
     state = next
     show(next, panel)
     if (timedOut) focusPurchase()
@@ -359,7 +361,6 @@ export default function market(signal: AbortSignal) {
     if (signal.aborted || (!restart && scope === current)) return
     if (restart || current) restDrawAudio()
     current = scope
-    resumedPurchase = false
     sourceFailed = false
     running?.abort()
     connectionNotice?.()
@@ -367,8 +368,9 @@ export default function market(signal: AbortSignal) {
     const flowSignal = AbortSignal.any([signal, running.signal])
     void runFlow(scope, flowSignal).catch((error: unknown) => {
       if (flowSignal.aborted || !machine.isConnected || location.pathname !== path) return
-      const asked = drawWhenReady
+      const asked = drawWhenReady || !!walletHandoff
       drawWhenReady = false
+      walletHandoff = undefined
       sourceFailed = true
       restDrawAudio()
       console.error(error)
@@ -383,7 +385,7 @@ export default function market(signal: AbortSignal) {
     reveal = null
     flow = undefined
     resumePurchase = () => false
-    delete machinePack.dataset.purchaseLift
+    if (!walletHandoff) delete machinePack.dataset.purchaseLift
     const active = () => !flowSignal.aborted && walletScope() === scope
     const onPage = () => active() && machine.isConnected && location.pathname === path
     const wallet = scope?.address ?? null
@@ -395,8 +397,11 @@ export default function market(signal: AbortSignal) {
       signal: flowSignal,
     })
     if (!active()) return
-    resumedPurchase = !!source.start.own
-    if (resumedPurchase) drawWhenReady = false
+    if (source.start.own) {
+      drawWhenReady = false
+      walletHandoff = undefined
+      delete machinePack.dataset.purchaseLift
+    }
     purchased = source.start.own?.signature
     const restored = source.start.own?.ticket
     let pending = restored ? pendingPack(restored) : undefined
@@ -432,15 +437,15 @@ export default function market(signal: AbortSignal) {
         connectWallet(walletOpens) {
           if (wallet && session().wallet.signer?.address === wallet) return
           walletOpens()
+          if (!wallet) walletHandoff = connectionSignal
           return reconnectWallet(connectionSignal).then((result) => {
-            if (
-              result === "connected" &&
-              !wallet &&
-              !connectionSignal.aborted &&
-              !resumedPurchase
-            ) {
+            if (walletHandoff !== connectionSignal) return result
+            if (result === "connected" && !connectionSignal.aborted) {
               drawWhenReady = true
               continueDraw()
+            } else {
+              walletHandoff = undefined
+              delete machinePack.dataset.purchaseLift
             }
             return result
           })
@@ -759,6 +764,7 @@ export default function market(signal: AbortSignal) {
     const lostWallet = current != null && walletScope() !== current
     if (buyerChanged || lostWallet) {
       drawWhenReady = false
+      walletHandoff = undefined
       pressed = {}
       running?.abort()
       running = undefined

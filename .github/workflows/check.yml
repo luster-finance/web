@@ -114,6 +114,7 @@ jobs:
             server: public
             tests: |
               bun run test:e2e
+              bunx playwright test response-headers.spec.ts
               bunx playwright test purchase.spec.ts purchase-audio.spec.ts --project=desktop-chromium
               bunx playwright test page-module.spec.ts purchase-audio.spec.ts --project=mobile-webkit
               bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values"

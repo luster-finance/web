@@ -75,17 +75,23 @@ export async function checkBlockValue(
 
 /** Continues proof for this purchase without re-reading or replacing a saved answer. */
 export async function checkSavedBlockValue(
-  { ticket, buyer, blockValue, slot, check }: SavedPurchase,
+  result: SavedPurchase,
   record: ReturnType<typeof purchaseRecord>,
   options: Parameters<typeof checkBlockValue>[1],
 ): Promise<BlockAnswer | null> {
+  const { ticket, buyer, blockValue, slot } = result
   const saved = () =>
     record.read().results.find((entry) => entry.ticket === ticket && entry.buyer === buyer)?.check
-  const previous = saved() ?? check
-  if (previous) return previous
+  const previous = saved() ?? result.check
+  if (previous) {
+    result.check = previous
+    return previous
+  }
   const answer = await checkBlockValue({ saved: blockValue, slot }, options)
   if (!answer) return null
-  const finished = saved()
+  const finished = saved() ?? result.check
+  // The result may only fit when the buyer sees it and the open record is removed.
+  result.check = finished ?? answer
   if (finished) return finished
   try {
     record.check(ticket, answer)

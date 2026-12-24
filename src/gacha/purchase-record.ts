@@ -99,11 +99,17 @@ export function purchaseRecord(
     deliver(ticket: string, result: SavedPurchase, shown = false) {
       const { open, results, refunds } = read()
       const clearOpen = shown && open?.ticket === ticket
-      const saved = results.some((entry) => entry.ticket === ticket)
-      if (saved && !clearOpen) return
+      const saved = results.find((entry) => entry.ticket === ticket && entry.buyer === result.buyer)
+      let delivered = results
+      if (!saved) delivered = adding(result, results)
+      else if (!saved.check && result.check)
+        delivered = results.map((entry) =>
+          entry === saved ? { ...entry, check: result.check } : entry,
+        )
+      if (delivered === results && !clearOpen) return
       write({
         ...(open && !clearOpen && { open }),
-        results: saved ? results : adding(result, results),
+        results: delivered,
         refunds,
       })
     },

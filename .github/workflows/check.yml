@@ -69,7 +69,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends cmark-gfm
-      - run: bun test ./.github/tests/linked-issue.test.ts
+      - run: bun test ./.github/tests/
       - run: bun run test
 
   build:
@@ -92,7 +92,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium
       - name: Run related public Worker tests
         env:
           SPECS: ${{ needs.classify.outputs.specs }}
@@ -100,9 +102,19 @@ jobs:
           read -ra files <<< "$SPECS"
           test "${#files[@]}" -gt 0
           bunx playwright test --project=desktop-chromium "${files[@]}"
+      - name: Keep the traces and screenshots of failed tests
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: related test-results ${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 5
 
   # Each row builds and serves its own Worker, then runs its commands in order.
   # Rows that split one command by project use globs, so a project added to playwright.config.ts still runs.
+  # browsers lists what those projects use. The design-review server runs desktop-chromium in branded Chrome.
   e2e:
     needs: classify
     if: needs.classify.outputs.tier == '3' || needs.classify.outputs.tier == '4'
@@ -114,6 +126,7 @@ jobs:
         include:
           - name: routes
             server: public
+            browsers: chromium webkit
             tests: |
               bun run test:e2e
               bunx playwright test response-headers.spec.ts
@@ -124,34 +137,44 @@ jobs:
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
           - name: navigation, desktop
             server: public
+            browsers: chromium webkit
             tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
           - name: navigation, mobile
             server: public
+            browsers: chromium webkit
             tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
           - name: opening, chromium
             server: design-review
+            browsers: chrome chromium
             tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-chromium"
           - name: opening, webkit
             server: design-review
+            browsers: webkit
             tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-webkit"
           - name: auth header
             server: design-review
+            browsers: chrome webkit
             tests: bunx playwright test auth-header.spec.ts
           - name: sheets and profile
             server: design-review
+            browsers: chrome chromium webkit
             tests: |
               bunx playwright test profile-wallet.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep "design review"
           - name: purchase preview
             server: pr-preview
+            browsers: chromium
             tests: bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
           - name: external wallet reload
             server: wallet-reload
+            browsers: chromium webkit
             tests: bunx playwright test wallet-reload.spec.ts --project="desktop-*"
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: bunx playwright install --with-deps chromium chrome webkit
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: ${{ matrix.browsers }}
       - name: Build and start the Worker
         env:
           SERVER: ${{ matrix.server }}
@@ -196,6 +219,15 @@ jobs:
       - name: Show the server log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
+      - name: Keep the traces and screenshots of failed tests
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }} test-results ${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 5
 
   check:
     if: always()

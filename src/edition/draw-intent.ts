@@ -106,11 +106,13 @@ export function rememberLinkedDrawWallet(account: DrawAccount) {
   }
 }
 
-export function routeLinkedDraw(event: MouseEvent, target: string) {
+/** `source` names the page of the press while the address is still that of the page before it. */
+export function routeLinkedDraw(event: MouseEvent, target: string, source?: string) {
   const tab = drawTab()
   const pending = tab.linkedDraw
   if (!pending || pending.target !== target) return
   pending.route = "client"
+  if (source) pending.source = source
   try {
     sessionStorage.setItem(drawIntentKey, JSON.stringify(pending))
     tab.routedDrawClick = event
@@ -118,6 +120,8 @@ export function routeLinkedDraw(event: MouseEvent, target: string) {
     discardLinkedDraw()
   }
 }
+
+const withoutHash = (href: string) => href.split("#")[0]
 
 /** A document load needs the source that actually sent it. A router commit has the press in this document. */
 export function takeLinkedDraw(): LinkedDraw | undefined {
@@ -135,7 +139,7 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
       !intent.id ||
       !Number.isSafeInteger(intent.at) ||
       intent.at > Date.now() ||
-      intent.target !== location.href ||
+      withoutHash(intent.target) !== withoutHash(location.href) ||
       (intent.route !== "client" && intent.route !== "document") ||
       (intent.account !== null &&
         (!intent.account ||

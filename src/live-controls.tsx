@@ -113,6 +113,7 @@ export function ShellControls() {
       const here = to.pathname === location.pathname && to.search === location.search
       if (here && pressedMenu()) {
         // The visitor takes back a press whose page has not arrived.
+        const opening = pressedMenu()
         event.preventDefault()
         stopRouteMotion()
         pressMenu(null)
@@ -121,6 +122,11 @@ export function ShellControls() {
         if (started) router.replace(to.pathname + to.search, { scroll: false })
         if (from !== null) scrollTo(0, from)
         committed()
+        if (opening === "/profile" && link.hasAttribute("data-free-draw")) {
+          // Gacha never left. It takes the press now, or as it starts.
+          routeLinkedDraw(event, to.href, new URL(opening, to).href)
+          document.dispatchEvent(new Event("luster-linked-draw"))
+        }
         return
       }
       if (here) {

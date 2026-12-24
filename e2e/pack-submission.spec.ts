@@ -13,6 +13,6 @@ test("the pack opens once the coin has arrived, and not while the purchase is on
   await expect(draw).toHaveText("Drawing your coin…")
   await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
   const modal = page.getByRole("dialog", { name: "Open your pack" })
-  await expect(modal.getByRole("button", { name: "Open", exact: true })).toBeVisible()
+  await expect(modal.getByRole("button", { name: "Open the pack", exact: true })).toBeVisible()
   await expect(page.getByRole("region", { name: "Draw result" })).toHaveCount(0)
 })

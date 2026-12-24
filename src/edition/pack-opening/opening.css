@@ -158,6 +158,29 @@ dialog.pack-opening .scene i,
 dialog.pack-opening .scene canvas {
   position: absolute;
 }
+dialog.pack-opening .pack-control {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  touch-action: none;
+  cursor: pointer;
+}
+dialog.pack-opening .pack-control::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border: 2px solid #e9c877;
+  border-radius: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+dialog.pack-opening .pack-control:focus-visible::after {
+  opacity: 1;
+  transition: opacity 120ms ease-out;
+}
 dialog.pack-opening .drop,
 dialog.pack-opening .float,
 dialog.pack-opening .sway,
@@ -171,6 +194,7 @@ dialog.pack-opening .rim i {
 }
 dialog.pack-opening .drop {
   opacity: 0;
+  pointer-events: none;
   will-change: transform, opacity;
 }
 dialog.pack-opening .tilt {
@@ -403,6 +427,7 @@ dialog.pack-opening .hit {
   right: -16px;
   top: -24px;
   bottom: 50%;
+  pointer-events: auto;
   touch-action: none;
   cursor: grab;
 }
@@ -732,18 +757,20 @@ dialog.pack-opening .wait {
   margin: 0;
   padding: 0 16px;
   text-align: center;
-  font-size: 13px;
   line-height: 1.5;
   letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.74);
   opacity: 0;
   pointer-events: none;
 }
 dialog.pack-opening .hint {
-  top: calc(var(--top) + var(--ph) + 18px);
+  top: calc(var(--top) + var(--ph) + 24px);
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.86);
 }
 dialog.pack-opening .wait {
   top: var(--wait-top, 50%);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.74);
 }
 dialog.pack-opening .pill {
   display: inline-flex;
@@ -765,15 +792,6 @@ dialog.pack-opening .ghost {
 }
 dialog.pack-opening .ghost:hover {
   background: rgba(255, 255, 255, 0.13);
-}
-dialog.pack-opening .open {
-  left: 50%;
-  top: calc(var(--top) + var(--ph) + 50px);
-  height: 48px;
-  padding: 0 22px;
-  font-size: 15px;
-  transform: translateX(-50%);
-  opacity: 0;
 }
 dialog.pack-opening .sound,
 dialog.pack-opening .pack-skip {
@@ -887,8 +905,7 @@ dialog.pack-opening .bg {
   opacity: 1;
 }
 dialog.pack-opening .drop,
-dialog.pack-opening .hint,
-dialog.pack-opening .open {
+dialog.pack-opening .hint {
   opacity: 1;
 }
 dialog.pack-opening .rim {
@@ -903,7 +920,6 @@ dialog.pack-opening .pill:focus-visible {
   outline: 2px solid #e9c877;
   outline-offset: 3px;
 }
-dialog.pack-opening .open[hidden],
 dialog.pack-opening .hint[hidden],
 dialog.pack-opening .wait[hidden] {
   display: none;
@@ -942,12 +958,6 @@ dialog.pack-opening .pack-skip {
 /* Coins and light pass behind the buttons. */
 dialog.pack-opening:is([data-phase="core"], [data-phase="reveal"]) :is(.sound, .pack-skip) {
   background: rgba(22, 20, 15, 0.78);
-}
-dialog.pack-opening .open {
-  top: min(calc(var(--top) + var(--ph) + 48px), calc(100% - 54px - env(safe-area-inset-bottom)));
-}
-dialog.pack-opening[data-phase="returning"] .hit {
-  display: block;
 }
 dialog.pack-opening[data-rm="1"]
   :is(

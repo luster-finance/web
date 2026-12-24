@@ -1,7 +1,7 @@
 import type { Locale } from "./preferences"
 const messages = {
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
-  Open: ["開封する", "拆包", "열기"],
+  "Open the pack": ["パックを開封する", "打开卡包", "팩 개봉하기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
   "Pack opening sound": ["開封時の音", "拆包音效", "팩 열기 소리"],
   "Checking your result…": ["結果を確認しています…", "正在确认抽取结果…", "결과를 확인하는 중…"],

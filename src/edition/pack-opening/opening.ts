@@ -115,17 +115,22 @@ export function playOpening(
     hit,
   )
   const drop = div("drop", div("shadow"), div("float", div("sway", tilt)))
+  const pack = h("button", {
+    type: "button",
+    className: "pack-control",
+    ariaLabel: "Open the pack",
+  })
   const scene = div("scene", drop)
+  if (canOpen) scene.prepend(pack)
   const { orb, coin } = light
   const flash = div("flash")
   light.stage.append(...light.back, ambient, pillar, scene, ...light.front)
-  const hint = h("p", { className: "hint", id: "pack-opening-hint" }, "Swipe right to open")
+  const hint = h("p", { className: "hint", ariaHidden: "true" }, "Swipe right to open")
   const waiting = h(
     "p",
     { className: "wait", role: "status", hidden: true },
     "Checking your result…",
   )
-  const open = h("button", { type: "button", className: "pill ghost open" }, "Open")
   const audioIcon = (className: string, path: string) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
     svg.setAttribute("viewBox", "0 0 24 24")
@@ -154,7 +159,6 @@ export function playOpening(
     {
       className: "pack-opening",
       ariaLabel: "Open your pack",
-      "aria-describedby": canOpen ? hint.id : undefined,
       tabIndex: -1,
       dataset: {
         openingId: id,
@@ -170,9 +174,9 @@ export function playOpening(
     waiting,
     mute,
     canOpen && skip,
-    canOpen && open,
   )
-  for (const item of [bg, light.stage, flash]) item.setAttribute("aria-hidden", "true")
+  for (const item of [bg, flash, drop, ambient, pillar, ...light.back, ...light.front])
+    item.setAttribute("aria-hidden", "true")
   const sparks = particles(sparkCanvas, signal)
 
   let width = 0
@@ -186,12 +190,14 @@ export function playOpening(
     | {
         id: number
         x: number
+        startX: number
         y: number
         current: number
         last: number
         time: number
         speed: number
         target: number
+        moved: boolean
       }
     | undefined
   let frame = 0
@@ -214,10 +220,8 @@ export function playOpening(
     audio.still(value !== "drag")
     dialog.dataset.rm = reduceMotion() ? "1" : "0"
     const opening = canOpen && (value === "enter" || value === "idle")
-    if (!opening && document.activeElement === open) dialog.focus({ preventScroll: true })
-    hint.hidden = open.hidden = !opening
-    if (opening) dialog.setAttribute("aria-describedby", hint.id)
-    else dialog.removeAttribute("aria-describedby")
+    if (!opening && document.activeElement === pack) dialog.focus({ preventScroll: true })
+    hint.hidden = pack.hidden = !opening
     waiting.hidden = value !== "wait"
     if (advancing || ["handoff", "error"].includes(value)) {
       if (document.activeElement === skip) dialog.focus({ preventScroll: true })
@@ -233,7 +237,8 @@ export function playOpening(
     const gutter = innerWidth - document.documentElement.getBoundingClientRect().width
     document.body.style.setProperty("--pack-scrollbar-gutter", `${gutter}px`)
     dialog.showModal()
-    dialog.focus({ preventScroll: true })
+    const firstControl = canOpen ? pack : dialog
+    firstControl.focus({ preventScroll: true })
   }
 
   function cleanup() {
@@ -392,6 +397,9 @@ export function playOpening(
     if (!reduceMotion()) audio.activate()
   }
 
+  const moved = (x: number, y: number, event: PointerEvent) =>
+    Math.abs(event.clientX - x) >= 8 || Math.abs(event.clientY - y) >= 8
+
   hit.addEventListener(
     "pointerdown",
     (event) => {
@@ -411,12 +419,14 @@ export function playOpening(
       pointer = {
         id: pointerId,
         x: x - progress * width,
+        startX: x,
         y,
         current: y,
         last: x,
         time: event.timeStamp,
         speed: 0,
         target: progress,
+        moved: false,
       }
       tooth = Math.max(
         0,
@@ -439,6 +449,7 @@ export function playOpening(
       pointer.current = event.clientY
       pointer.time = event.timeStamp
       pointer.target = clamp((event.clientX - pointer.x) / width)
+      pointer.moved ||= moved(pointer.startX, pointer.y, event)
     },
     { signal },
   )
@@ -446,10 +457,7 @@ export function playOpening(
     if (!pointer || event.pointerId !== pointer.id) return
     const cancelled = event.type !== "pointerup"
     const next = cancelled ? progress : clamp((event.clientX - pointer.x) / width)
-    const tap =
-      !cancelled &&
-      Math.abs(event.clientX - pointer.x) < 8 &&
-      Math.abs(event.clientY - pointer.y) < 8
+    const tap = !cancelled && !pointer.moved && !moved(pointer.startX, pointer.y, event)
     const flick =
       !cancelled && event.timeStamp - pointer.time <= 90 && pointer.speed > 1.2 && next >= 0.5
     releasePointer()
@@ -875,9 +883,33 @@ export function playOpening(
     audio.expect(value.tier ?? "common")
   })
 
-  open.addEventListener(
+  let press: { id: number; x: number; y: number; moved: boolean } | undefined
+  pack.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.button !== 0 || !event.isPrimary) return
+      const { pointerId, clientX, clientY } = event
+      press = { id: pointerId, x: clientX, y: clientY, moved: false }
+      pack.setPointerCapture(pointerId)
+    },
+    { signal },
+  )
+  for (const type of ["pointermove", "pointerup", "pointercancel"] as const) {
+    pack.addEventListener(
+      type,
+      (event) => {
+        if (press?.id !== event.pointerId) return
+        press.moved ||= type === "pointercancel" || moved(press.x, press.y, event)
+      },
+      { signal },
+    )
+  }
+  pack.addEventListener(
     "click",
-    () => {
+    (event) => {
+      // The seal handles its own release. A pointer click elsewhere on the pack must be a tap.
+      if (event.detail > 0 && press?.moved !== false) return
+      press = undefined
       activate()
       void commit(true)
     },
@@ -923,16 +955,12 @@ export function playOpening(
         if (!event.repeat) void advance()
         return
       }
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
-        return
-      if (event.key !== "Enter" && event.key !== " ") return
-      if (event.repeat || !(event.target instanceof HTMLButtonElement)) {
+      if (
+        event.repeat &&
+        event.target instanceof HTMLButtonElement &&
+        (event.key === "Enter" || event.key === " ")
+      )
         event.preventDefault()
-        if (!event.repeat) {
-          activate()
-          void commit(true)
-        }
-      }
     },
     { signal },
   )

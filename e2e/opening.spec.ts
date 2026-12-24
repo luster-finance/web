@@ -6,7 +6,8 @@ const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const resultDialog = (page: Page) => page.getByRole("dialog").filter({ has: result(page) })
 const audioButton = (page: Page) => modal(page).getByRole("button", { name: "Pack opening sound" })
-const openButton = (page: Page) => modal(page).getByRole("button", { name: "Open", exact: true })
+const packButton = (page: Page) =>
+  modal(page).getByRole("button", { name: "Open the pack", exact: true })
 const recording = /\/recorded(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
 const revealSound = /\/(common|scarce|rare|grail)(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
 type Source = { duration: number; start: number; offset?: number; end?: number; cut?: number }
@@ -168,6 +169,14 @@ async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
   )
 }
 
+async function tapPack(page: Page, isMobile: boolean) {
+  const pack = packButton(page)
+  const rect = (await pack.boundingBox())!
+  const position = { x: rect.width / 2, y: rect.height * 0.75 }
+  if (isMobile) await pack.tap({ position })
+  else await pack.click({ position })
+}
+
 async function swipe(
   page: Page,
   ratio: number,
@@ -217,16 +226,14 @@ test.describe("submitted pack opening", () => {
     )
   })
 
-  for (const via of ["Open", "keyboard", "swipe", "flick", "full drag"] as const) {
+  for (const via of ["tap", "keyboard", "swipe", "flick", "full drag"] as const) {
     test(`recorded tear finishes once via ${via}`, async ({ page, browserName, isMobile }) => {
       const audio = await watchAudio(page)
       const id = await visit(page, "pack-common")
       await recordingReady(page, audio)
-      if (via === "Open") await openButton(page).click()
-      else if (via === "keyboard") {
-        await modal(page).focus()
-        await page.keyboard.press("Enter")
-      } else {
+      if (via === "tap") await tapPack(page, isMobile)
+      else if (via === "keyboard") await packButton(page).press("Enter")
+      else {
         const touch = isMobile && browserName === "chromium"
         const fraction = via === "flick" ? 0.72 : via === "full drag" ? 1 : 0.92
         await swipe(page, fraction, touch, undefined, 0.1, "touchEnd", via === "flick")
@@ -324,7 +331,7 @@ test.describe("submitted pack opening", () => {
       const audio = await watchAudio(page, setting === "off")
       if (setting === "reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
       const id = await visit(page, "pack-common")
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       await proof(page, id, "common")
       expect([...audio.assets, ...audio.shows]).toEqual([])
       expect(await audio.read()).toEqual({ contexts: 0, buffers: 0, sources: [] })
@@ -348,7 +355,7 @@ test.describe("submitted pack opening", () => {
       expect(audio.assets).toHaveLength(0)
       await audioButton(page).click()
       await expect.poll(() => audio.assets.length).toBe(1)
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       await proof(page, id, "common")
       late.resolve()
       const { sources } = await audio.read()
@@ -378,7 +385,7 @@ test.describe("submitted pack opening", () => {
             look()
           }),
       )
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       // The coin stands still at its largest for 90 ms, so the first frame after the hit shows it there.
       expect(await landed).toBeGreaterThan(1)
       await expect(opening(page).locator(".tier-name")).toHaveText(
@@ -397,7 +404,7 @@ test.describe("submitted pack opening", () => {
       const id = await visit(page, "pack-grail")
       await recordingReady(page, audio)
       await expect.poll(() => audio.shows).toEqual(["grail"])
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       if (moment === "climb")
         await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
       else await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
@@ -421,7 +428,7 @@ test.describe("submitted pack opening", () => {
     const id = await visit(page, "pack-grail")
     await recordingReady(page, audio)
     await expect.poll(() => audio.shows).toEqual(["grail"])
-    await openButton(page).click()
+    await packButton(page).press("Enter")
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await audioButton(page).click()
     await expect.poll(async () => reveals((await audio.read()).sources)[0]!.cut).toBeGreaterThan(0)
@@ -451,7 +458,7 @@ test.describe("submitted pack opening", () => {
       const id = await visit(page, "pack-grail")
       await recordingReady(page, audio)
       await expect.poll(() => audio.shows).toEqual(["grail"])
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
       expect(reveals((await audio.read()).sources)).toHaveLength(0)
       late.resolve()
@@ -493,8 +500,7 @@ test.describe("submitted pack opening", () => {
     await expect(page).toHaveURL(/tier=common/)
     await expect(opening(page)).toHaveCount(1)
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    if (isMobile) await openButton(page).tap()
-    else await openButton(page).click()
+    await tapPack(page, isMobile)
     await expect(result(page)).toHaveAttribute("data-tier", "common")
     await expect(resultDialog(page).getByRole("heading")).toBeFocused()
     await choice("もう一度").click()
@@ -510,9 +516,7 @@ test.describe("submitted pack opening", () => {
       isMobile,
     }) => {
       const id = await visit(page, `pack-${tier}`)
-      const open = modal(page).getByRole("button", { name: "Open", exact: true })
-      if (isMobile) await open.tap()
-      else await open.click()
+      await tapPack(page, isMobile)
       await proof(page, id, tier)
       await page.getByRole("button", { name: "Close", exact: true }).click()
       await expect(page.locator("#m-action button")).toBeFocused()
@@ -530,7 +534,7 @@ test.describe("submitted pack opening", () => {
     )
     const id = await visit(page, "pack-rare")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    const open = modal(page).getByRole("button", { name: "Open", exact: true })
+    const open = packButton(page)
     const hint = opening(page).getByText("Swipe right to open")
     const expectTearAt = async (x: number) => {
       await expect
@@ -580,7 +584,7 @@ test.describe("submitted pack opening", () => {
   for (const key of ["Enter", "Space"] as const) {
     test(`${key} opens the same draw and held keys do not dismiss it`, async ({ page }) => {
       const id = await visit(page, "pack-scarce")
-      await expect(opening(page)).toBeFocused()
+      await expect(packButton(page)).toBeFocused()
       await page.keyboard.down(key)
       await page.keyboard.down(key)
       await page.keyboard.up(key)
@@ -588,7 +592,54 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("tap on the pack opens it", async ({ page, isMobile }) => {
+  for (const input of ["keyboard", "pointer"] as const) {
+    test(`purchase puts focus on the pack with the ${input} focus treatment`, async ({
+      page,
+      isMobile,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await page.goto(new URL("/?review=funded&wait=1&lang=en", review).href)
+      const draw = page.locator("#m-action button")
+      const approve = page.getByRole("button", { name: "Approve once", exact: true })
+      if (input === "keyboard") {
+        await draw.press("Enter")
+        await approve.focus()
+        await page.keyboard.down("Enter")
+      } else if (isMobile) {
+        await draw.tap()
+        await approve.tap()
+      } else {
+        await draw.click()
+        await approve.click()
+      }
+
+      const pack = packButton(page)
+      await expect(pack).toBeFocused()
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toHaveCount(0)
+      await expect(modal(page)).not.toHaveAttribute("aria-describedby")
+      await expect(modal(page).getByText("Swipe right to open")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      )
+      const outline = () => pack.evaluate((button) => getComputedStyle(button, "::after").opacity)
+      await expect.poll(outline).toBe(input === "keyboard" ? "1" : "0")
+
+      if (input === "keyboard") {
+        await page.keyboard.down("Enter")
+        await page.keyboard.up("Enter")
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await page.keyboard.press("Tab")
+        await expect(audioButton(page)).toBeFocused()
+        await page.keyboard.press("Shift+Tab")
+        await expect(pack).toBeFocused()
+        await page.keyboard.press("Space")
+        await expect(result(page)).toBeVisible()
+      }
+    })
+  }
+
+  test("tap on the upper half of the pack opens it", async ({ page, isMobile }) => {
     const id = await visit(page, "pack-common")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     const hit = opening(page).locator(".hit")
@@ -597,26 +648,27 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "common")
   })
 
-  test("a 94% swipe starting on the lower half leaves the pack intact", async ({
+  test("swipes starting on the lower half leave the pack intact even when they end on it", async ({
     page,
     browserName,
     isMobile,
   }) => {
-    test.skip(isMobile && browserName !== "chromium", "Touch drag uses Chromium's input protocol")
     const id = await visit(page, "pack-common")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await swipe(
-      page,
-      0.94,
-      isMobile,
-      async () => {
-        await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
-        await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toBeVisible()
-      },
-      0.75,
-    )
-    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+    for (const fraction of [0.4, 0.94]) {
+      await swipe(
+        page,
+        fraction,
+        isMobile && browserName === "chromium",
+        async () => {
+          await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+          await expect(packButton(page)).toBeVisible()
+        },
+        0.75,
+      )
+      await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+    }
     await expect(opening(page).locator(".rest")).toHaveCSS(
       "transform",
       "matrix(1, 0, 0, 1, 0, 0)",
@@ -667,7 +719,7 @@ test.describe("submitted pack opening", () => {
         attributeFilter: ["data-pack-handoff"],
       })
     })
-    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    await packButton(page).press("Enter")
     await proof(page, id, "common")
     const sent = await page.locator("body").getAttribute("data-handoff-escape")
     expect(sent, "the handoff got Escape").not.toBeNull()
@@ -712,15 +764,17 @@ test.describe("submitted pack opening", () => {
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
     await visit(page)
-    await expect(modal(page)).toBeFocused()
+    await expect(packButton(page)).toBeFocused()
     await expect(opening(page)).toHaveJSProperty("open", true)
     await expect(page.locator("html")).toHaveCSS("overflow", "hidden")
     await page.keyboard.press("Tab")
     await expect(modal(page).getByRole("button", { name: "Pack opening sound" })).toBeFocused()
     await page.keyboard.press("Shift+Tab")
-    await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toBeFocused()
+    await expect(packButton(page)).toBeFocused()
+    await page.keyboard.press("Shift+Tab")
+    await expect(modal(page).getByRole("button", { name: "Skip" })).toBeFocused()
     await page.keyboard.press("Tab")
-    await expect(modal(page).getByRole("button", { name: "Pack opening sound" })).toBeFocused()
+    await expect(packButton(page)).toBeFocused()
     const viewport = await opening(page).evaluate((dialog) => {
       const { x, y, width, height } = dialog.getBoundingClientRect()
       return {
@@ -799,7 +853,7 @@ test.describe("submitted pack opening", () => {
           observer.observe(document.body, { childList: true, subtree: true })
         }),
     )
-    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    await packButton(page).press("Enter")
     const flight = await endpoint
     await expect(resultDialog(page).getByRole("heading")).toBeFocused()
     const target = await result(page)
@@ -828,7 +882,7 @@ test.describe("submitted pack opening", () => {
     })
     const id = await visit(page, "pack-rare")
     try {
-      await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+      await packButton(page).press("Enter")
       await expect(opening(page)).toHaveAttribute("data-phase", "wait")
       await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
       await expect(result(page)).toHaveCount(0)
@@ -875,7 +929,7 @@ test.describe("submitted pack opening", () => {
       const response = page.waitForResponse((response) => response.url().endsWith("/laureate.webp"))
       release.resolve()
       await (await response).finished()
-      await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+      await packButton(page).press("Enter")
     } finally {
       release.resolve()
     }
@@ -900,6 +954,7 @@ test.describe("submitted pack opening", () => {
         const held = page.waitForTimeout(12_100)
         if (action !== "Open") await held
         if (action === "Escape") await page.keyboard.press(action)
+        else if (action === "Open") await packButton(page).press("Enter")
         else await modal(page).getByRole("button", { name: action, exact: true }).click()
         await expect(resultDialog(page).getByRole("heading")).toBeFocused({ timeout: 7000 })
         await proof(page, id, "rare", false)
@@ -1086,17 +1141,19 @@ test.describe("submitted pack opening", () => {
           look()
         })
         // What the press starts on the pack, read at once: a slow runner may paint no frame of a short fade.
-        const fades = await modal(page)
-          .getByRole("button", { name: action, exact: true })
-          .evaluate((button: HTMLElement) => {
-            const scene = document.querySelector("dialog.pack-opening .scene")!
-            button.click()
-            return scene.getAnimations().map(({ effect }) => {
-              const { duration } = effect!.getTiming()
-              const frames = (effect as KeyframeEffect).getKeyframes()
-              return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
-            })
+        const control =
+          action === "Open"
+            ? packButton(page)
+            : modal(page).getByRole("button", { name: action, exact: true })
+        const fades = await control.evaluate((button: HTMLElement) => {
+          const scene = document.querySelector("dialog.pack-opening .scene")!
+          button.click()
+          return scene.getAnimations().map(({ effect }) => {
+            const { duration } = effect!.getTiming()
+            const frames = (effect as KeyframeEffect).getKeyframes()
+            return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
           })
+        })
         await expect(result(page)).toBeVisible()
         const { lefts, lights, flashes, coins } = await page.evaluate(
           () =>
@@ -1262,7 +1319,7 @@ test.describe("submitted pack opening", () => {
   }) => {
     await visit(page, "pack-measure", "ja")
     const dialog = opening(page)
-    await expect(dialog.locator(".open, .pack-skip")).toHaveCount(0)
+    await expect(dialog.getByRole("button")).toHaveCount(1)
     await expect(dialog.getByText("最後まで引いても大丈夫です。", { exact: false })).toBeVisible()
     const model = dialog.getByRole("textbox", { name: "機種名" })
     await expect(dialog).toBeFocused()

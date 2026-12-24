@@ -82,7 +82,7 @@ for (const failure of ["constructor", "reject", "pending"] as const) {
     expect(requests).toHaveLength(0)
 
     await chain.settle()
-    await page.getByRole("button", { name: "Open", exact: true }).click()
+    await page.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
     await expect(page.locator(".result-card")).toBeVisible()
     await expect(page.locator("html")).not.toHaveAttribute("data-test-early-recording", "yes")
     if (failure !== "constructor") expect(requests).toHaveLength(1)

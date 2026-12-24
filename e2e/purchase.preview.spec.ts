@@ -614,8 +614,8 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   await wallet.getByRole("button", { name: "Approve once" }).click()
   await page
     .getByRole("dialog", { name: "Open your pack" })
-    .getByRole("button", { name: "Open", exact: true })
-    .click()
+    .getByRole("button", { name: "Open the pack", exact: true })
+    .press("Enter")
   const result = page.getByRole("dialog", { name: "Theron Owl" })
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks")).toContainText("Block value matches")
@@ -641,7 +641,7 @@ test("a coin that arrives while another sheet is open covers it and gives it bac
   const proof = coin.getByRole("tab", { name: "Proof" })
   await proof.click()
   const pack = page.getByRole("dialog", { name: "Open your pack" })
-  await expect(pack.getByRole("button", { name: "Open", exact: true })).toBeVisible()
+  await expect(pack.getByRole("button", { name: "Open the pack", exact: true })).toBeVisible()
   // In front, with the buyer's sheet still open behind it.
   await expect(pack).toBeFocused()
   expect(

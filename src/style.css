@@ -744,7 +744,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 /* A balance with nine decimals shrinks to one line on a phone, and an unmeasured one wraps. A character is .6em
    wide, and some systems round each up to a whole pixel. */
 .deposit-balance b {font-weight:inherit;font-size:min(40px,calc((100cqi/var(--characters) - .5px)/.6));line-height:52px;vertical-align:top;overflow-wrap:anywhere}
-dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){
   .market-grid {gap:24px}

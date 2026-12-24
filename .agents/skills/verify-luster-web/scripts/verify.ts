@@ -324,6 +324,21 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
   process.exit(result.status ?? 1)
 }
 
+type ConsoleEntry = { type: string; text: string; sourceUrl: string }
+// Privy's own frames log these in WebKit. The sign-in form still works, so `look` counts them apart.
+const privyFrameErrors = [
+  {
+    text: "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'.",
+    source: /^https:\/\/auth\.privy\.io\/cdn-cgi\/challenge-platform\/.*\/main\.js(?:\?|$)/,
+  },
+  {
+    text: "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+    source: /^(?:about:blank$|https:\/\/auth\.privy\.io\/apps\/[^/]+\/embedded-wallets(?:\?|$))/,
+  },
+]
+const fromPrivyFrame = ({ text, sourceUrl }: ConsoleEntry) =>
+  privyFrameErrors.some((known) => known.text === text && known.source.test(sourceUrl))
+
 async function look() {
   const { chromium, devices, webkit } = await import("@playwright/test")
   const run = readRun()
@@ -345,7 +360,7 @@ async function look() {
       : { viewport: { width, height: 900 } },
   )
   const page = await context.newPage()
-  const consoleMessages: { type: string; text: string; sourceUrl: string }[] = []
+  const consoleMessages: ConsoleEntry[] = []
   const pageErrors: string[] = []
   const badResponses: string[] = []
   page.on("console", (m) => {
@@ -374,6 +389,14 @@ async function look() {
       return (await email.inputValue()) === sample
     })().catch(() => false)
   }
+  const dialog = flag("--dialog")
+  const dialogOpened = dialog
+    ? await page
+        .getByRole("dialog", { name: dialog, exact: true })
+        .waitFor({ state: "visible", timeout: 10_000 })
+        .then(() => true)
+        .catch(() => false)
+    : null
   const slug = [
     target.pathname.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "top",
     target.search.replace(/[^\w]+/g, "-").replace(/^-|-$/g, ""),
@@ -383,7 +406,14 @@ async function look() {
     .filter(Boolean)
     .join("-")
   mkdirSync(join(evidence, "look"), { recursive: true })
-  await page.screenshot({ path: join(evidence, "look", slug + ".png"), fullPage: false })
+  await page.screenshot({
+    path: join(evidence, "look", slug + ".png"),
+    fullPage: false,
+    // Show an opening dialog at its final position.
+    animations: dialog ? "disabled" : "allow",
+  })
+  const errors = consoleMessages.filter((entry) => entry.type === "error")
+  const known = phone && emailAcceptsTyping ? errors.filter(fromPrivyFrame) : []
   const report = {
     requested: target.href,
     finalUrl: page.url(),
@@ -394,15 +424,18 @@ async function look() {
     h1: await page
       .locator("h1")
       .first()
-      .innerText()
+      .innerText({ timeout: 1_000 })
       .catch(() => null),
     body: (
       await page
         .locator("main")
-        .innerText()
+        .innerText({ timeout: 1_000 })
         .catch(() => "")
     ).slice(0, 400),
     emailAcceptsTyping,
+    dialogOpened,
+    knownPrivyErrors: known.length,
+    unexpectedConsoleErrors: errors.filter((entry) => !known.includes(entry)),
     consoleMessages,
     pageErrors,
     badResponses,
@@ -412,7 +445,7 @@ async function look() {
   console.log(
     JSON.stringify({ evidence: join(evidence, "look", slug + ".png"), ...report }, null, 2),
   )
-  if (emailAcceptsTyping === false) process.exitCode = 1
+  if (emailAcceptsTyping === false || dialogOpened === false) process.exitCode = 1
 }
 
 async function down() {
@@ -443,7 +476,7 @@ async function down() {
 const commands: Record<string, () => unknown> = { up, doctor, drive, look, down }
 if (!commands[command]) {
   console.log(
-    "usage: verify.ts up [--mode production|pr-preview] [--port 5180] [--no-build] | doctor | drive <spec> -g title [--project p] [--label l] | look <path> [--width 1440|390] [--base url | --sign-in] | down",
+    "usage: verify.ts up [--mode production|pr-preview] [--port 5180] [--no-build] | doctor | drive <spec> -g title [--project p] [--label l] | look <path> [--width 1440|390] [--dialog name] [--base url | --sign-in] | down",
   )
   process.exit(command === "help" ? 0 : 1)
 }

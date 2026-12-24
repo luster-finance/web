@@ -20,7 +20,7 @@ verify look '/?lang=en' --width 1440 --sign-in
 verify look '/?lang=en' --width 390 --sign-in
 ```
 
-The test checks that `#privy-modal-content` opens from `#m-action` and, on mobile, from `#draw-bar`. The two `look` commands type a sample address into the modal without submitting. Check `emailAcceptsTyping: true` and review the console sources against the [known WebKit error](../SKILL.md#gotchas).
+The test checks that `#privy-modal-content` opens from `#m-action` and, on mobile, from `#draw-bar`. The two `look` commands type a sample address into the modal without submitting. Check `emailAcceptsTyping: true` and an empty `unexpectedConsoleErrors`. See the [known Privy errors](../SKILL.md#gotchas).
 
 ## Gotchas
 

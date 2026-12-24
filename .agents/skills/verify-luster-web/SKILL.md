@@ -5,7 +5,7 @@ description: Verify Luster Web whenever you change a page, component, styling, n
 
 # Verify Luster Web
 
-Run from the repository root. If the checkout has local `.env*` or `.dev.vars*` files, switch to a clean worktree. The tracked `.env.example` is fine. Leave the local files in place and do not open, move or delete them. Do not open keys. Use a fresh browser context. Stop at the login form or at simulated wallet approval. Never submit a login, sign, fund a wallet, buy real assets, send a transaction, deploy or switch a public version.
+Run from the repository root. `up` and `drive` refuse to start if the checkout has local `.env*` or `.dev.vars*` files. Commit your change and use a clean worktree (`git worktree add --detach <path>`) instead. The tracked `.env.example` is fine. Leave the local files in place and do not open, move or delete them. Do not open keys. Use a fresh browser context. Stop at the login form or at simulated wallet approval. Never submit a login, sign, fund a wallet, buy real assets, send a transaction, deploy or switch a public version.
 
 ## Launch
 
@@ -16,6 +16,8 @@ verify() { bun --no-env-file .agents/skills/verify-luster-web/scripts/verify.ts 
 verify up
 verify doctor
 ```
+
+Define `verify` again in each new shell. Some agents start one per command.
 
 `up` builds the Worker and starts it on `http://127.0.0.1:5180`. It prints `ready: true` after the page returns 200 and the inventory endpoint reports `edition: "V3"`. Use `up --port 5181` if the default port is taken. Run one preview at a time per worktree. For the isolated purchase screens, run `down` then `up --mode pr-preview`. This mode checks the fixture inventory and `/purchase-review`. See [Web PR previews](../../../docs/PR-PREVIEW.md).
 
@@ -39,7 +41,7 @@ verify look '/?lang=en' --width 390
 verify drive routes.spec.ts -g 'Profile asks a signed-out visitor to sign in' --label profile-signed-out
 ```
 
-`look` uses Chromium at 1440 and iPhone WebKit at 390. Capture both widths for each affected route. `drive` runs matching projects from [playwright.config.ts](../../../playwright.config.ts). Use `--project desktop-chromium` or `--project mobile-webkit` to narrow the run and unique labels to keep the results. Use the named journeys so the test stops at the intended boundary. Drive additional paths through visible links, buttons and keys. Stub only production boundaries such as inventory or wallet reads, and state which fixtures you used.
+`look` uses Chromium at 1440 and iPhone WebKit at 390. Capture both widths for each affected route. Add `--dialog <name>` when the screen opens a dialog. The command waits for it and fails if it does not open. `drive` runs matching projects from [playwright.config.ts](../../../playwright.config.ts). Use `--project desktop-chromium` or `--project mobile-webkit` to narrow the run and unique labels to keep the results. Use the named journeys so the test stops at the intended boundary. Drive additional paths through visible links, buttons and keys. Stub only production boundaries such as inventory or wallet reads, and state which fixtures you used.
 
 For an existing fixed PR preview, check its SHA using [Web PR previews](../../../docs/PR-PREVIEW.md), then pass its URL to `look --base`. Report the preview SHA with that evidence. Use the local run for `drive`.
 
@@ -64,9 +66,5 @@ Use it after the last check and after failed launches. Confirm `portFree: true` 
 ## Gotchas
 
 - The repo suite starts its own Worker on 5179 when `BASE_URL` is unset. `drive` sets it. [Trade demo](features/trade-demo.md) uses its own fixture Worker.
-- A console error fails the check except for this known external error. All conditions must hold in the same run:
-  - The engine is WebKit and the entry is a console error.
-  - The text is exactly `Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'.`
-  - The source has origin `https://auth.privy.io`. Its path starts with `/cdn-cgi/challenge-platform/` and ends with `/main.js`.
-  - The login screen appears and its email field accepts typing.
-- Keep the matching entries in the evidence and report their count each time, including zero. A missing source, different console error, or failed email-field check fails the check. Typing alone does not verify sign-in completion.
+- Any entry in `unexpectedConsoleErrors` or `pageErrors` fails the check, unless the feature file calls it expected. `knownPrivyErrors` counts errors that Privy's own frames log in WebKit while the email field accepts typing. Report that count each time, including zero.
+- Typing in the email field does not verify sign-in completion.

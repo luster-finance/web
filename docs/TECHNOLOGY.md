@@ -104,7 +104,7 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 - SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
 - spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/i18n/switcher.tsx`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
-- `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`のビルド、localnet、Devnetの実取引には対応しない。
+- `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`と`wallet-reload`のビルド、localnet、Devnetの実取引には対応しない。
 - `public`は公開アセット`/brand/favicon.svg`の応答で起動を確認する。`design-review`は`/design-review`を使う。
 - 試験の失敗は結果として表に出し、jobは成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合はjobを失敗にする。
 - 撮影したページの応答が200番台以外のときは、側、パス、HTTPステータスをsummaryに出し、jobは失敗にしない。既定の「Page not found」ページが200で返る場合は、この一覧に出ないので画像で確かめる。

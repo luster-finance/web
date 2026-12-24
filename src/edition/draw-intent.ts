@@ -1,0 +1,152 @@
+export const drawIntentKey = "luster-open-free"
+export const drawAccountKey = "luster-draw-account"
+const usedIntentsKey = "luster-used-draw-intents"
+export const drawInteractiveWaitMs = 5 * 60_000
+
+export type DrawAccount = { user: string | null; address: string | null }
+export type DrawPress = { at: number; account: DrawAccount | null }
+export type LinkedDraw = DrawPress & {
+  id: string
+  source: string
+  target: string
+  route: "client" | "document"
+}
+type Tab = Document & {
+  linkedDrawAccount?: () => DrawAccount | null | undefined
+  linkedDraw?: LinkedDraw
+  routedDrawClick?: MouseEvent
+  stopFreeDraw?: () => void
+}
+export const drawTab = () => document as Tab
+
+export function drawDeadline(press: DrawPress, connectionMs = 0) {
+  return press.at + (press.account === null ? drawInteractiveWaitMs : 30_000 + connectionMs)
+}
+
+export function pressIsCurrent(press: DrawPress, now = Date.now(), connectionMs = 0) {
+  return press.at <= now && now < drawDeadline(press, connectionMs)
+}
+
+export function sameDrawAccount(expected: DrawAccount, actual: DrawAccount | null) {
+  return actual !== null && expected.user === actual.user && expected.address === actual.address
+}
+
+/** A complete live session wins. During startup, the last complete account supplies the press's identity. */
+export function accountAtDrawPress(
+  live: DrawAccount | null | undefined,
+  saved: string | null,
+  guestBeforeShell: boolean,
+): DrawAccount | null | undefined {
+  if (live !== undefined) return live
+  try {
+    if (saved) {
+      const account: DrawAccount | null = JSON.parse(saved)
+      if (
+        account &&
+        typeof account.address === "string" &&
+        account.address &&
+        (typeof account.user === "string" || account.user === null)
+      )
+        return account
+    }
+  } catch {}
+  if (guestBeforeShell) return null
+}
+
+export function rememberDrawAccount(
+  account: DrawAccount | null,
+  storage?: Pick<Storage, "setItem" | "removeItem">,
+) {
+  try {
+    const target = storage ?? localStorage
+    if (account) target.setItem(drawAccountKey, JSON.stringify(account))
+    else target.removeItem(drawAccountKey)
+  } catch {}
+}
+
+export function discardLinkedDraw(which: "all" | "signedIn" = "all") {
+  const tab = drawTab()
+  try {
+    const pending = tab.linkedDraw ?? JSON.parse(sessionStorage.getItem(drawIntentKey) ?? "null")
+    if (!pending || (which === "signedIn" && !pending.account)) return false
+    delete tab.linkedDraw
+    sessionStorage.removeItem(drawIntentKey)
+    return true
+  } catch {}
+  return false
+}
+
+export function routeLinkedDraw(event: MouseEvent, target: string) {
+  const tab = drawTab()
+  const pending = tab.linkedDraw
+  if (!pending || pending.target !== target) return
+  pending.route = "client"
+  try {
+    sessionStorage.setItem(drawIntentKey, JSON.stringify(pending))
+    tab.routedDrawClick = event
+  } catch {
+    discardLinkedDraw()
+  }
+}
+
+/** A document load needs the source that actually sent it. A router commit has the press in this document. */
+export function takeLinkedDraw(): LinkedDraw | undefined {
+  const tab = drawTab()
+  const current = tab.linkedDraw
+  delete tab.linkedDraw
+  try {
+    const raw = sessionStorage.getItem(drawIntentKey)
+    sessionStorage.removeItem(drawIntentKey)
+    if (!raw) return
+    const intent: LinkedDraw | null = JSON.parse(raw)
+    if (
+      !intent ||
+      typeof intent.id !== "string" ||
+      !intent.id ||
+      !Number.isSafeInteger(intent.at) ||
+      intent.target !== location.href ||
+      (intent.route !== "client" && intent.route !== "document") ||
+      (intent.account !== null &&
+        (!intent.account ||
+          (intent.account.address !== null &&
+            (!intent.account.address || typeof intent.account.address !== "string")) ||
+          (intent.account.address === null && !intent.account.user) ||
+          (typeof intent.account.user !== "string" && intent.account.user !== null))) ||
+      !pressIsCurrent(intent)
+    )
+      return
+    const source = new URL(intent.source)
+    if (
+      source.origin !== location.origin ||
+      !/^\/(?:profile|market|coins\/\d{1,3})\/?$/.test(source.pathname)
+    )
+      return
+    if (current?.id === intent.id) return intent
+    if (intent.route !== "document") return
+    source.hash = ""
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined
+    if (navigation?.type === "navigate" && source.href === document.referrer) return intent
+  } catch {
+    // Storage and referrer can be unavailable. The draw button is still usable.
+  }
+}
+
+/** Duplicate tabs have separate pending storage but must agree which press was used. */
+export async function claimLinkedDraw(intent: LinkedDraw) {
+  try {
+    return await navigator.locks.request(usedIntentsKey, () => {
+      const now = Date.now()
+      if (!pressIsCurrent(intent, now)) return false
+      const used = JSON.parse(localStorage.getItem(usedIntentsKey) ?? "[]") as [string, number][]
+      const live = used.filter(([, until]) => until > now)
+      if (live.some(([id]) => id === intent.id)) return false
+      live.push([intent.id, drawDeadline(intent)])
+      localStorage.setItem(usedIntentsKey, JSON.stringify(live))
+      return true
+    })
+  } catch {
+    return false
+  }
+}

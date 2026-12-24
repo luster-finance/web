@@ -325,7 +325,10 @@ export function purchaseFlow<Result>({
     set({ checking: true })
     const kind = state.after?.kind
     const after =
-      kind === "cancelled" || kind === "walletCancelled" || kind === "unprepared"
+      kind === "cancelled" ||
+      kind === "walletCancelled" ||
+      kind === "expiredPress" ||
+      kind === "unprepared"
         ? null
         : state.after
     const read = await readConditions()

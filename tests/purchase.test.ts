@@ -514,6 +514,21 @@ describe("a press", () => {
       }
     })
 
+    test("Check again clears the notice of an expired press once the pool can be read", async () => {
+      const p = setup()
+      await settle()
+      p.flow.noteExpiredPress()
+      expect(p.view().notice?.title).toBe("Can’t check now")
+      p.chain.pool = failure
+      await p.tick()
+      await p.tick()
+      expect(p.view().step).toBe("unreadable")
+      p.chain.pool = "open"
+      await p.flow.check()
+      expect(p.view()).toMatchObject({ step: "ready", notice: null })
+      expect(p.calls).toMatchObject({ balance: 0, buy: 0, wallet: 0 })
+    })
+
     test("Check again clears the earlier preparation error once the pool can be read", async () => {
       const p = setup()
       p.chain.funded = null

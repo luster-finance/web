@@ -98,6 +98,8 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 `browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗したら、パッケージの取得元をUbuntuの本家に切り替える。やり直すのは導入だけで、テストはやり直さない。
 
+E2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
+
 ### 開封のレビュー用 Worker
 
 `scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、購入は PR プレビューと同じ模擬データ（`scripts/pr-preview/purchase-source.ts`）で動く。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。

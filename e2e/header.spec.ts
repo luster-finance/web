@@ -284,7 +284,7 @@ for (const width of [360, 390])
       await expectHeader(page, width, locale)
     })
 
-// Check the narrow mark and the first width with the full logo.
+// The narrowest phone, and the first width past the max-width: 479px rules.
 for (const width of [320, 480])
   test(`mobile header parts do not overlap at ${width}px in ja`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })

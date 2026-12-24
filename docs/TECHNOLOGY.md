@@ -87,6 +87,18 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 `scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、購入は PR プレビューと同じ模擬データ（`scripts/pr-preview/purchase-source.ts`）で動く。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
 
+### 2つのコミットの比較
+
+[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
+
+- SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
+- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/i18n/switcher.tsx`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
+- `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`のビルド、localnet、Devnetの実取引には対応しない。
+- `public`は公開アセット`/brand/favicon.svg`の応答で起動を確認する。`design-review`は`/design-review`を使う。
+- 試験の失敗は結果として表に出し、jobは成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合はjobを失敗にする。
+- 撮影したページの応答が200番台以外のときは、側、パス、HTTPステータスをsummaryに出し、jobは失敗にしない。既定の「Page not found」ページが200で返る場合は、この一覧に出ないので画像で確かめる。
+- 画像は1日で消える。保存に失敗してもsummaryの件数は残る。LinuxのWebKitはフォントと描画がmacOSと違うため、見た目の合否には使わない。
+
 ### 表示言語と参考為替レート
 
 Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨の選択肢はなく、表示言語で決める（英語 USD、日本語 JPY、簡体字中国語 CNY、韓国語 KRW）。以前の版が保存した通貨の cookie は読まない。

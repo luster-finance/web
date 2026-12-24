@@ -17,12 +17,14 @@ export function presentPackReveal(
   {
     isCurrent,
     onOpeningDone,
+    onResultShown,
     onResultClose,
     speaker,
   }: {
     isCurrent: () => boolean
     /** `withoutResult` when the buyer closed the pack, or no result came. */
     onOpeningDone: (withoutResult: boolean) => void
+    onResultShown?: () => void
     onResultClose: () => void
     speaker: PackSpeaker
   },
@@ -91,6 +93,7 @@ export function presentPackReveal(
     )
     .finally(() => {
       if (!openingStarted) speaker.rest()
+      if (!signal.aborted && isCurrent() && sheet?.isOpen) onResultShown?.()
       done(!signal.aborted && !sheet)
     })
 

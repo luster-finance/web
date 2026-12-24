@@ -1,6 +1,7 @@
 import { within } from "./deadline"
 import {
   initialPurchase,
+  type Aftermath,
   type Intake,
   type OwnPurchase,
   type Pool,
@@ -9,7 +10,11 @@ import {
 
 /** How a purchase ended. */
 export type PurchaseEnd<Result> =
-  | { delivered: Result }
+  | {
+      delivered: Result
+      /** The next draw may clear only the open record if a shown result still cannot be saved. */
+      seen?: (discardOnFailure?: boolean) => boolean
+    }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
   | { refused: true }
@@ -22,8 +27,8 @@ export type PurchaseRead<Result> =
   | { stage: string; paid?: number; signature?: string }
   | (PurchaseEnd<Result> & {
       /**
-       * Saves this end, so the next visit does not follow the purchase again. Called right before the buyer is told:
-       * when the page is left earlier, the next visit reads the end again and tells it.
+       * Saves this end when the page is ready to tell the buyer. A delivered purchase stays open until
+       * the result is actually shown and seen is called.
        */
       close: () => void
     })
@@ -31,10 +36,18 @@ export type PurchaseRead<Result> =
 export type BuyOutcome =
   | "sent"
   | "cancelled"
+  | "signatureTimeout"
+  | "signatureExpired"
   /** The contract refused it, and that is certain. */
   | "refused"
   /** There was no valid quote or no usable signature, so nothing was sent. */
   | "unprepared"
+
+export type PurchaseSubmission = {
+  ticket: string
+  signature: string
+  accepted: Promise<boolean>
+}
 
 export interface PurchaseServices<Result> {
   readPool(): Promise<Exclude<Pool, "unreadable">>
@@ -45,11 +58,13 @@ export interface PurchaseServices<Result> {
   canPay(cost: number): Promise<boolean>
   /**
    * Gets a fresh quote and asks the wallet for one signature. `walletOpens` runs right before the wallet is asked,
-   * `signed` before the purchase is sent. A rejection means nobody can tell whether it was sent.
+   * `signed` before the purchase is sent or followed, `submitted` once a new send has started.
+   * A rejection means nobody can tell whether it was sent.
    */
   buy(progress: {
     walletOpens: () => void
     signed: (signature: string) => void
+    submitted: (submission: PurchaseSubmission) => void
   }): Promise<BuyOutcome>
   /**
    * Reads the purchase that `buy` started. It never signs, never starts another and changes nothing, so an answer
@@ -61,6 +76,8 @@ export interface PurchaseServices<Result> {
 type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
 const canDraw = ({ pool, intake, cost }: Conditions) =>
   pool === "open" && intake === "open" && cost !== null
+const afterReading = (after: Aftermath | null, read: Conditions) =>
+  after?.kind === "signatureTimeout" ? { ...after, canRetry: canDraw(read) } : after
 
 const POOL_MS = 5_000
 const PURCHASE_MS = 2_500
@@ -88,6 +105,7 @@ export function purchaseFlow<Result>({
   start = {},
   onChange,
   onDelivered,
+  onSubmitted,
   onShort,
   signal,
   hidden = () => false,
@@ -98,7 +116,8 @@ export function purchaseFlow<Result>({
   /** What the page already knows: a purchase it saved, or a pool it knows is sold out. */
   start?: Partial<PurchaseState>
   onChange: (state: PurchaseState) => void
-  onDelivered: (result: Result) => void
+  onDelivered: (result: Result, seen: () => void) => void
+  onSubmitted?: (submission: PurchaseSubmission) => void
   /** The buyer pressed without enough SOL. The wallet did not open. */
   onShort: () => void
   signal: AbortSignal
@@ -114,6 +133,9 @@ export function purchaseFlow<Result>({
   let purchaseFailures = 0
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
+  let unseenDelivery:
+    | { result: Result; seen: () => void; shown: boolean; retry: () => boolean }
+    | undefined
   let wake = () => {}
 
   function set(change: Partial<PurchaseState>) {
@@ -142,16 +164,21 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  async function refused(close?: () => void) {
+  async function refused(reason: "send" | "chain", close?: () => void) {
     refusals++
     const next = await readConditions()
     if (signal.aborted) return
     close?.()
-    answer(next, { after: { kind: "refused" }, held: canDraw(next) && refusals > 1 })
+    answer(next, { after: { kind: "refused", reason }, held: canDraw(next) && refusals > 1 })
   }
 
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
+    if (unseenDelivery) {
+      if (!unseenDelivery.shown) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
+      if (!unseenDelivery.retry()) return
+      unseenDelivery = undefined
+    }
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     const read = await readConditions()
@@ -177,14 +204,21 @@ export function purchaseFlow<Result>({
           signature = value
           set({ own: { stage: "sent", paid: price, signature } })
         },
+        submitted(submission) {
+          if (!signal.aborted) onSubmitted?.(submission)
+        },
       })
     } catch {
       outcome = "unknown"
     }
-    if (outcome === "refused") await refused()
+    if (outcome === "refused") await refused("send")
     buying = false
     if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
+    if (outcome === "signatureTimeout" || outcome === "signatureExpired")
+      return answer(read, {
+        after: { kind: "signatureTimeout", expired: outcome === "signatureExpired" },
+      })
     if (outcome === "unprepared") {
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
       // keeps the message until the buyer checks: the next read would take it away at once.
@@ -207,7 +241,8 @@ export function purchaseFlow<Result>({
     turn++
     set({ checking: true })
     const after = state.after?.kind === "cancelled" ? null : state.after
-    answer(await readConditions(), { after })
+    const read = await readConditions()
+    answer(read, { after: afterReading(after, read) })
   }
 
   async function watchConditions() {
@@ -219,6 +254,7 @@ export function purchaseFlow<Result>({
     failures.cost = read.cost === null ? failures.cost + 1 : 0
     // One failed read keeps what the page says. A refund keeps the cost of the purchase it belongs to.
     set({
+      after: afterReading(state.after, read),
       pool: failures.pool === 1 ? state.pool : read.pool,
       intake: failures.intake === 1 ? state.intake : read.intake,
       cost:
@@ -249,13 +285,13 @@ export function purchaseFlow<Result>({
       return set({ own: { stage, paid, signature }, checking: false })
     }
     turn++
-    if ("refused" in read) return refused(read.close)
+    if ("refused" in read) return refused("chain", read.close)
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
     if ("notReceived" in read) {
       const next = await readConditions()
       if (signal.aborted) return
       read.close()
-      return answer(next, { after: { kind: "refused" } })
+      return answer(next, { after: { kind: "refused", reason: "expired" } })
     }
     refusals = 0
     const after =
@@ -267,8 +303,22 @@ export function purchaseFlow<Result>({
           }
         : null
     read.close()
+    if ("delivered" in read && read.seen) {
+      const seen = read.seen
+      const delivery = {
+        result: read.delivered,
+        shown: false,
+        retry: () => seen(true),
+        seen() {
+          if (signal.aborted || unseenDelivery !== delivery) return
+          delivery.shown = true
+          if (seen()) unseenDelivery = undefined
+        },
+      }
+      unseenDelivery = delivery
+    }
     set({ own: null, checking: false, after })
-    if ("delivered" in read) onDelivered(read.delivered)
+    if ("delivered" in read) onDelivered(read.delivered, unseenDelivery?.seen ?? (() => {}))
   }
 
   async function watch() {

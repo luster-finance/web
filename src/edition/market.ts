@@ -20,6 +20,7 @@ import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { invalidateBalance, openDeposit, readBalance } from "./deposit"
+import { prepareDrawAudio } from "./draw-audio"
 import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
@@ -73,6 +74,7 @@ export default function market(signal: AbortSignal) {
   // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
   let drawWhenReady = cameToDraw()
   let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
+  prepareDrawAudio(signal)
   const restDrawAudio = () => drawAudio.rest()
   signal.addEventListener("abort", restDrawAudio, { once: true })
   window.addEventListener("pagehide", restDrawAudio, { signal })
@@ -279,6 +281,8 @@ export default function market(signal: AbortSignal) {
   }
 
   function onState(next: PurchaseState) {
+    const timedOut =
+      next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
     if (state?.own && (!next.own || next.own.unread)) {
       const speaker = drawAudio
       // Delivery takes the speaker synchronously just after the purchase is cleared.
@@ -288,6 +292,11 @@ export default function market(signal: AbortSignal) {
     }
     state = next
     show(next)
+    if (timedOut) {
+      const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
+      const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
+      visible?.focus({ preventScroll: true })
+    }
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
     purchased = signature
@@ -325,6 +334,7 @@ export default function market(signal: AbortSignal) {
       signal: flowSignal,
     })
     if (!active()) return
+    if (source.start.own) drawWhenReady = false
     purchased = source.start.own?.signature
     flow = purchaseFlow({
       services: {
@@ -358,9 +368,11 @@ export default function market(signal: AbortSignal) {
     if (wallet) await readBalance(wallet).catch(() => {})
     if (active()) continueDraw()
 
-    function deliver(result: SavedPurchase) {
+    function deliver(result: SavedPurchase, seen: () => void) {
+      if (!active()) return
+      drawWhenReady = false
       if (purchased) receipt("confirm", "draw", purchased)
-      let check: BlockCheck = { kind: "checking" }
+      let check: BlockCheck = result.check ?? { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
         reveal?.close()
@@ -368,11 +380,13 @@ export default function market(signal: AbortSignal) {
         draw()
       }
       beginOpening(
+        scope,
         result.ticket,
         Promise.resolve({
           tier: prizeOf(result.serial).tier,
           renderCard: () => (card = purchaseResultCard(result, check, again)),
         }),
+        seen,
       )
       void source.checkBlock(result).then((answer) => {
         if (!answer) return
@@ -392,8 +406,12 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function beginOpening(id: string, result: Promise<PackResult | null>) {
-    const owner = walletScope()
+  function beginOpening(
+    owner: ReturnType<typeof walletScope>,
+    id: string,
+    result: Promise<PackResult | null>,
+    seen: () => void,
+  ) {
     const page = location.href
     const isCurrent = () =>
       !signal.aborted &&
@@ -422,6 +440,7 @@ export default function market(signal: AbortSignal) {
       {
         speaker,
         isCurrent,
+        onResultShown: seen,
         onOpeningDone: (withoutResult) => {
           if (withoutResult)
             requestAnimationFrame(() => {
@@ -435,6 +454,17 @@ export default function market(signal: AbortSignal) {
   }
 
   const off = onSession(({ ready }) => {
+    if (current !== undefined && walletScope() !== current) {
+      if (current) drawWhenReady = false
+      running?.abort()
+      flow = undefined
+      current = undefined
+      purchased = undefined
+      reveal?.dispose()
+      reveal = null
+      restDrawAudio()
+      onState(initialPurchase)
+    }
     if (!ready) return
     startFlow()
     continueDraw()

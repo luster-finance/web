@@ -362,7 +362,7 @@ dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { 
 .tab[aria-selected=true] { color: var(--primary); border-color: var(--primary) }
 .coin-panel { min-height: 204px; padding-top: 12px }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-.tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); background: var(--neutral); min-width: 0 }
+.tile { display: grid; align-content: start; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); background: var(--neutral); min-width: 0 }
 .tile dt { font-size: 12px; line-height: 16px }
 .tile dd { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .prize-value { font-size: 13px; color: var(--secondary) }
@@ -576,25 +576,40 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .bar nav a { white-space: nowrap; width: 96px }
 @media (min-width: 640px) { .bar nav { min-height: 35px } }
 @media (min-width: 821px) { .bar nav { min-width: 296px } }
-.site-menu { position: relative; flex: none }
-.site-menu:has(.site-menu-panel[data-open]) { z-index: 2 }
-.menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
-.site-menu-panel { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; width: 240px; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--outline); box-shadow: var(--shadow); transform-origin: top right; --menu-offset: scale(.96) }
-.site-menu-panel { opacity: 1; transform: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), display 150ms allow-discrete }
-.site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none; transition-duration: 120ms }
+/* The menu button and its panel copy lp's .menu-toggle and .mobile-menu. */
+.menu-trigger { position: relative; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
+/* Half a pixel above centre: lp's button sits on a half pixel, so this makes browsers draw the lines as thick as lp's. */
+.menu-trigger span { position: absolute; left: 10px; top: calc(50% - 1.375px); width: 20px; height: 1.75px; border-radius: 1px; background: currentColor; transition: transform 200ms var(--quick), opacity 200ms var(--quick) }
+.menu-trigger span:first-child { transform: translateY(-6px) }
+.menu-trigger span:last-child { transform: translateY(6px) }
+.menu-trigger[aria-expanded=true] span:first-child { transform: rotate(45deg) }
+.menu-trigger[aria-expanded=true] span:nth-child(2) { opacity: 0 }
+.menu-trigger[aria-expanded=true] span:last-child { transform: rotate(-45deg) }
+/* Hangs from .site-header: 100% is the header's height without its bottom line, so the panel covers that line. */
+.site-menu-panel { --row-inset: 16px; position: absolute; z-index: 2; top: 100%; inset-inline-end: max(var(--margin), calc((100% - var(--max)) / 2)); width: 240px; max-height: calc(100dvh - 100% - var(--tab-bar, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--neutral); border: solid var(--outline); border-width: 0 1px 1px; --menu-offset: translateY(-4px) }
+.site-menu-panel { opacity: 1; transform: none; transition: opacity 200ms var(--quick), transform 200ms var(--quick), display 200ms allow-discrete }
+.site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none }
 @starting-style {
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }
-.site-menu-panel [role=menuitem] { display: flex; align-items: center; gap: 4px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--primary); font: 400 15px/1 var(--sans); text-align: start; cursor: pointer }
-.site-menu-panel [role=menuitem]:hover { background: var(--neutral) }
-.site-menu-panel [role=menuitem]:focus-visible { outline-offset: -2px }
+.site-menu-panel [role=menuitem] { display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 var(--row-inset); border: 0; border-top: 1px solid var(--outline); background: transparent; color: var(--primary); font: 400 16px/1 var(--sans); text-align: start; cursor: pointer }
+.site-menu-panel [role=menuitem]:focus-visible { outline-offset: -3px }
+.site-menu-panel [role=menuitem] svg { flex: none }
+.site-menu-panel .link-arrow { margin-inline-start: auto; color: var(--secondary) }
 .menu-languages { position: relative }
-.menu-languages [role=menuitem] { padding-inline-start: 44px }
-.menu-globe { position: absolute; inset-block-start: 12px; inset-inline-start: 12px; color: var(--secondary) }
-.site-menu-panel hr { margin: 0; border: 0; border-top: 1px solid var(--outline) }
+.menu-languages [role=menuitem]:first-of-type { padding-inline-start: calc(var(--row-inset) + 32px); border-top: 0 }
+.menu-globe { position: absolute; inset-block-start: 18px; inset-inline-start: var(--row-inset); color: var(--primary); pointer-events: none }
+/* Every row after the first draws its own line. This one only separates the links for a screen reader. */
+.site-menu-panel hr { height: 0; margin: 0; border: 0 }
+@media (hover: hover) {
+  .site-menu-panel [role=menuitem]:hover { background: var(--surface) }
+}
+@media (max-width: 767px) {
+  .site-menu-panel { --row-inset: var(--margin); inset-inline: 0; width: auto; border-inline-width: 0 }
+}
 @media (max-width: 639px) {
   .header-controls { gap: 8px }
-  .site-menu-panel { width: min(280px, calc(100vw - 32px)) }
+  .site-menu-panel { --row-inset: 16px }
 }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }
 @media(max-width:767px) {
@@ -857,17 +872,17 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 
 @media (prefers-reduced-motion: reduce) {
-  dialog.sheet[open], dialog.sheet.sort-filter[open], .site-menu-panel, .account > .account-menu {
+  dialog.sheet[open], dialog.sheet.sort-filter[open], .account > .account-menu {
     transform: none !important;
     --sheet-hidden-opacity: 0;
-    --menu-offset: none;
     transition: opacity 150ms var(--ease-out), display 150ms allow-discrete !important;
   }
   dialog.sheet[open]::backdrop { transition: opacity 150ms var(--ease-out) !important }
   dialog.sheet[open][data-closing], dialog.sheet[open][data-closing]:not([data-shade=kept])::backdrop,
-  dialog.sheet.sort-filter[open][data-closing], .site-menu-panel:not([data-open]), .account > .account-menu[data-closing] {
+  dialog.sheet.sort-filter[open][data-closing], .account > .account-menu[data-closing] {
     transition-duration: 100ms !important;
   }
+  .site-menu-panel { --menu-offset: none; transition: opacity 200ms var(--quick), display 200ms allow-discrete !important }
   .spinner { animation: spin .8s linear infinite !important }
 }
 

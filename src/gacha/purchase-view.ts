@@ -21,8 +21,9 @@ export type OwnPurchase = {
 
 /** What the last purchase left behind, until the next press. */
 export type Aftermath =
-  | { kind: "refused" }
+  | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
+  | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
   | { kind: "refunded"; paid: number; signature?: string }
 
 export type PurchaseState = {
@@ -71,10 +72,12 @@ export type PurchaseStep = keyof typeof buttons
 
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
-  about: "unread" | "unreadable" | "refused" | "refunded"
+  about: "unread" | "unreadable" | "refused" | "refunded" | "signatureTimeout"
   kind: "error" | "info" | "success"
   title: string
   detail: string
+  /** The detail to keep when a draw can no longer be offered. */
+  detailWithoutRetry?: string
   /** Waits to be closed. The others leave by themselves. */
   stays: boolean
   /** The transaction the notice links to. */
@@ -155,6 +158,24 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
       stays: true,
       signature: after.signature,
     }
+  if (after?.kind === "signatureTimeout") {
+    const detailWithoutRetry = after.expired
+      ? "The purchase didn’t go through."
+      : "Your wallet didn’t respond, so we stopped the purchase."
+    return {
+      about: "signatureTimeout",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        after.canRetry && step === "ready"
+          ? after.expired
+            ? "The purchase didn’t go through. You can draw again."
+            : "Your wallet didn’t respond, so we stopped the purchase. You can draw again."
+          : detailWithoutRetry,
+      detailWithoutRetry,
+      stays: true,
+    }
+  }
   if (after?.kind === "refused")
     // That the draw is free again is only true for now, so this one leaves by itself.
     return step === "ready"

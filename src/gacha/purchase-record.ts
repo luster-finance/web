@@ -44,7 +44,6 @@ export type PurchaseRecord = {
   results: SavedPurchase[]
   refunds: RefundedPurchase[]
 }
-type Ending = { delivered: SavedPurchase } | { refunded: RefundedPurchase }
 
 const list = <T>(value: T[] | undefined) => (Array.isArray(value) ? value : [])
 /** Newest first, and once per ticket, however often its end is read. */
@@ -96,21 +95,34 @@ export function purchaseRecord(
     key,
     read,
     open: (open: OpenPurchase) => write({ ...read(), open }),
-    /** Ends the open purchase, and keeps what it delivered or got back. */
-    close(ticket: string, ending?: Ending) {
+    /** If shown, save the verified result and clear its open record in the same write. */
+    deliver(ticket: string, result: SavedPurchase, shown = false) {
+      const { open, results, refunds } = read()
+      const clearOpen = shown && open?.ticket === ticket
+      const saved = results.some((entry) => entry.ticket === ticket)
+      if (saved && !clearOpen) return
+      write({
+        ...(open && !clearOpen && { open }),
+        results: saved ? results : adding(result, results),
+        refunds,
+      })
+    },
+    /** Ends the open purchase, and keeps a refund alongside past results. */
+    close(ticket: string, ending?: { refunded: RefundedPurchase }) {
       const { open, results, refunds } = read()
       write({
         ...(open && open.ticket !== ticket && { open }),
-        results: ending && "delivered" in ending ? adding(ending.delivered, results) : results,
-        refunds: ending && "refunded" in ending ? adding(ending.refunded, refunds) : refunds,
+        results,
+        refunds: ending ? adding(ending.refunded, refunds) : refunds,
       })
     },
     check(ticket: string, check: BlockAnswer) {
       const record = read()
+      if (!record.results.some((saved) => saved.ticket === ticket && !saved.check)) return
       write({
         ...record,
         results: record.results.map((saved) =>
-          saved.ticket === ticket ? { ...saved, check } : saved,
+          saved.ticket === ticket && !saved.check ? { ...saved, check } : saved,
         ),
       })
     },

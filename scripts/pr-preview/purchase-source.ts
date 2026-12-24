@@ -180,7 +180,17 @@ function sampleServices(
       if (elapsed < 2_000) return { stage: "sent" }
       if (ending === "unknown") return unavailable()
       if (elapsed < wait * 1_000) return { stage: "drawing", paid }
-      if (ending === "delivered") return { delivered: { ...sample, buyer }, close }
+      if (ending === "delivered") {
+        action.dataset.reviewDelivered = ""
+        return {
+          delivered: { ...sample, buyer },
+          close,
+          seen() {
+            action.dataset.reviewSeen = ""
+            return true
+          },
+        }
+      }
       if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
@@ -300,4 +310,9 @@ export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" |
     ...(answer.kind !== "checking" && { check: answer }),
   }
   return { results: [result], refunds }
+}
+
+/** A marker for the fixture's history path. The preview has no persisted purchases. */
+export function seeSavedPurchase() {
+  document.documentElement.dataset.reviewSeen = ""
 }

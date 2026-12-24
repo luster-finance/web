@@ -430,6 +430,75 @@ for (const lang of ["en", "ja", "zh-CN", "ko"])
     ).toEqual({ pressable: true, centreAboveBar: true })
   })
 
+const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+const pooledCoin = {
+  pool,
+  asset: {
+    serial: 71,
+    id: "h5XhTFoJ62YLAJXJfB8JguAnwB1Lx7cD1chkwFPCAu7",
+    minted: true,
+    inEscrow: true,
+    owner: pool,
+    collection: pool,
+    uri: "/inventory/v3/71.json",
+  },
+  index: { indexedAt: 1797011437046, backlog: 0, historyError: null },
+  history: [],
+}
+
+// Also runs in mobile WebKit (check.yml).
+for (const lang of ["en", "ja", "zh-CN", "ko"])
+  test(`coin values in one row start level when one of them wraps (${lang})`, async ({ page }) => {
+    await page.route("**/api/v3/assets/71", (route) => route.fulfill({ json: pooledCoin }))
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(`/coins/71?lang=${lang}`)
+      await page.evaluate(() => document.fonts.ready)
+      const panel = page.getByRole("tabpanel")
+      for (const [index, tab] of ["Details", "Proof"].entries()) {
+        await page.getByRole("tab").nth(index).click()
+        if (tab === "Proof") await expect(panel.getByText("h5Xh…CAu7")).toBeVisible()
+        const values = await panel.locator(".tile").evaluateAll((tiles) => {
+          // Which real values wrap depends on the installed fonts, so lengthen the left value of the first row and the
+          // right value of the second until they wrap in any font.
+          for (const i of [0, 3]) {
+            const value = tiles[i]!.querySelector("dd")!
+            value.textContent = `${value.textContent} `.repeat(20)
+          }
+          return tiles.map((tile) => {
+            const value = tile.querySelector("dd")!
+            const { top } = value.getBoundingClientRect()
+            // The text itself, because the value's box can be stretched.
+            const text = document.createRange()
+            text.selectNodeContents(value)
+            return {
+              row: tile.getBoundingClientRect().top,
+              top,
+              gap: top - tile.querySelector("dt")!.getBoundingClientRect().bottom,
+              textHeight: text.getBoundingClientRect().height,
+            }
+          })
+        })
+        const at = `${tab} at ${width}px`
+        for (let i = 0; i + 1 < values.length; i += 2) {
+          const [left, right] = [values[i]!, values[i + 1]!]
+          expect(right.row, `${at}: tiles ${i} and ${i + 1} share a row`).toBe(left.row)
+          if (i < 4)
+            expect(
+              Math.abs(left.textHeight - right.textHeight),
+              `${at}: value ${i} or ${i + 1} takes more lines than the other`,
+            ).toBeGreaterThanOrEqual(20)
+          expect
+            .soft(right.top, `${at}: values ${i} and ${i + 1} start level`)
+            .toBeCloseTo(left.top, 1)
+        }
+        // 2px between the boxes, which shows as 3px between the letters.
+        for (const [i, value] of values.entries())
+          expect.soft(value.gap, `${at}: value ${i} follows its label`).toBeCloseTo(2, 1)
+      }
+    }
+  })
+
 // Also runs in mobile WebKit (check.yml), which has no word-break: auto-phrase.
 test("Japanese headings wrap between phrases", async ({ page }) => {
   const headings = () =>

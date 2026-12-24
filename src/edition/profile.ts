@@ -17,7 +17,7 @@ import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "
 import { readBalanceForDraw } from "./draw-balance"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
-import { savedPurchases } from "./purchase-source"
+import { savedPurchases, seeSavedPurchase } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
@@ -160,9 +160,13 @@ export default function profile(signal: AbortSignal) {
   }
 
   function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
+    const wallet = walletScope()
+    if (!wallet || pull.buyer !== wallet.address) return
     // Only the visit that bought the coin could still ask the providers about its block value.
     const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
+    if (historySheet.isOpen && walletScope() === wallet)
+      seeSavedPurchase(wallet.address, pull.ticket)
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {

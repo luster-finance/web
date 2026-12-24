@@ -23,7 +23,8 @@
 | [public](../public)                                                                                | 元の URL で配信する画像とコインの公開 JSON                                                           |
 | [src/edition](../src/edition)・[src/v3](../src/v3)                                                 | Market の抽選と賞品表、Profile、各シート（コイン・結果）、インデックス API クライアント              |
 | [src/edition/pack-opening](../src/edition/pack-opening)                                            | 抽選送信後のパック開封、操作と結果への切り替え                                                       |
-| [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動する、ページ共通のAudioContext                                                     |
+| [src/edition/draw-audio.ts](../src/edition/draw-audio.ts)                                          | 出力先を切り替えられないブラウザーだけで、操作も動きもない時に、パックの音のAudioContextを作る       |
+| [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動し、後から音の出力先につなぐ、ページ共通のAudioContext                             |
 | [src/edition/pack-opening/tear-sound](../src/edition/pack-opening/tear-sound)                      | 開封画面から読み込む録音、剥がした距離から再生を予約する処理、素材の出所                             |
 | [src/edition/pack-opening/reveal-sound](../src/edition/pack-opening/reveal-sound)                  | 当選の音4本と、画面の時刻に合わせた再生、素材の出所。時刻の表は同じ階層の `fanfare.ts`               |
 | [scripts/reveal-sound](../scripts/reveal-sound)                                                    | 当選の音4本の書き出しと計測                                                                          |
@@ -49,6 +50,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
-購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)、`src/edition/purchase-toast.ts`(断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果の Proof)にある。索引だけで分かる在庫の状態は `src/v3/pool.ts` が判定する。読み取りと送信の期限は `src/gacha/deadline.ts`、チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
+購入の新しい画面は、状態の判定が`src/gacha/purchase-view.ts`、読み直しと署名の順序が`src/gacha/purchase.ts`、表示が`src/edition/purchase-panel.ts`(パネルとSPの固定バー)、`src/edition/purchase-toast.ts`(署名の返事がない時、断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果のProof)にある。索引だけで分かる在庫の状態は`src/v3/pool.ts`が判定する。読み取りと送信の期限は`src/gacha/deadline.ts`、チェーンと見積もりへの接続は`src/gacha/purchase-chain.ts`、購入の保存は`src/gacha/purchase-record.ts`、ページへの差し込み口は`src/edition/purchase-source.ts`にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
 
 [`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名と結果の確認は `src/gacha/purchase-chain.ts` が行う。

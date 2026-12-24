@@ -5,12 +5,18 @@ import { showToast } from "../toast"
 import { txLink } from "../v3/view"
 import { walletScope } from "../wallet-scope"
 
-type Told = { notice: PurchaseNotice; closed: boolean; remove: () => void }
+type Told = {
+  notice: PurchaseNotice
+  closed: boolean
+  remove: () => void
+  updateDetail?: (detail: string) => void
+}
 /** Kept after the buyer closes it, so the same thing is not told twice. */
 let told: Told | undefined
 
 /** How a purchase ended stays true. What cannot be read is only true until it can. */
-const isEnding = ({ about }: PurchaseNotice) => about === "refused" || about === "refunded"
+const isEnding = ({ about }: PurchaseNotice) =>
+  about === "refused" || about === "refunded" || about === "signatureTimeout"
 
 export function clearPurchaseToast() {
   const last = told
@@ -20,7 +26,19 @@ export function clearPurchaseToast() {
 
 /** Leaving Gacha takes away what only its button can answer. */
 export function leavePurchaseToast() {
-  if (told && !(isEnding(told.notice) && told.notice.stays)) clearPurchaseToast()
+  if (!told) return
+  if (isEnding(told.notice) && told.notice.stays) removeRetry(told)
+  else clearPurchaseToast()
+}
+
+function setDetail(entry: Told, detail: string) {
+  if (entry.closed || !entry.updateDetail || entry.notice.detail === detail) return
+  entry.updateDetail(detail)
+  entry.notice = { ...entry.notice, detail }
+}
+
+function removeRetry(entry: Told) {
+  if (entry.notice.detailWithoutRetry) setDetail(entry, entry.notice.detailWithoutRetry)
 }
 
 /** `asked` when this state answers a press. */
@@ -30,13 +48,14 @@ export function tellPurchase(state: PurchaseState, notice: PurchaseNotice | null
   if (state.checking) {
     // What the buyer was told stands while the check runs. Once closed, the same answer may be told again.
     if (told?.closed && !isEnding(told.notice)) clearPurchaseToast()
+    if (told) removeRetry(told)
     return
   }
   if (!notice) {
     if (told && !isEnding(told.notice)) clearPurchaseToast()
     return
   }
-  if (notice.about === told?.notice.about) return
+  if (told && notice.about === told.notice.about) return setDetail(told, notice.detail)
   // Nobody asked: the button already offers to check again.
   if (notice.about === "unreadable" && !asked) return
   clearPurchaseToast()
@@ -52,6 +71,7 @@ function show(notice: PurchaseNotice) {
     title,
     detail,
     stays,
+    ...(notice.detailWithoutRetry && { onDetail: (update) => (next.updateDetail = update) }),
     link: signature ? txLink(signature, "Transaction") : undefined,
     onVisibility(visibility) {
       if (visibility === "dismissed") next.closed = true

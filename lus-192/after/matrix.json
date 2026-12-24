@@ -1,0 +1,590 @@
+[
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "en",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "en",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "ja",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お試しください。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ja"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "ja",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お試しください。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ja"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "zh-CN",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=zh-CN"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "zh-CN",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=zh-CN"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "ko",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ko"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "locale": "ko",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ko"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "en",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try",
+        "again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "en",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try",
+        "again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "ja",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お",
+        "試しください。"
+      ],
+      "lastWordLineCount": 2,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ja"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "ja",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お",
+        "試しください。"
+      ],
+      "lastWordLineCount": 2,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ja"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "zh-CN",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=zh-CN"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "zh-CN",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=zh-CN"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "ko",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해",
+        "주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ko"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "locale": "ko",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해",
+        "주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ko"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "en",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "en",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "ja",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お試しください。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ja"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "ja",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お試しください。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ja"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "zh-CN",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=zh-CN"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "zh-CN",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=zh-CN"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "ko",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ko"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "locale": "ko",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 1440,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ko"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "en",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try",
+        "again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "en",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "Couldn't load this data. Check your connection and try",
+        "again."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "ja",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お",
+        "試しください。"
+      ],
+      "lastWordLineCount": 2,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ja"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "ja",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "データを読み込めません。通信を確認して、もう一度お",
+        "試しください。"
+      ],
+      "lastWordLineCount": 2,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ja"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "zh-CN",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=zh-CN"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "zh-CN",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "无法加载数据。请检查网络连接后重试。"
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "normal"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=zh-CN"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "ko",
+    "screen": "coin",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해",
+        "주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/coins/12?lang=ko"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "locale": "ko",
+    "screen": "profile",
+    "wrap": {
+      "lines": [
+        "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해",
+        "주세요."
+      ],
+      "lastWordLineCount": 1,
+      "width": 390,
+      "overflow": false,
+      "wordBreak": "keep-all"
+    },
+    "errors": [],
+    "requests": 2,
+    "url": "https://a2321ae0-luster-web-pr-preview.yamadaasuma.workers.dev/profile?purchase=approval&lang=ko"
+  }
+]

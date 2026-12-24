@@ -104,8 +104,6 @@ export default function market(signal: AbortSignal) {
   let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
   prepareDrawAudio(signal)
   const restDrawAudio = () => drawAudio.rest()
-  signal.addEventListener("abort", restDrawAudio, { once: true })
-  window.addEventListener("pagehide", restDrawAudio, { signal })
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
     "change",
     (event) => {
@@ -251,6 +249,19 @@ export default function market(signal: AbortSignal) {
   // The same press keeps its lift while wallet selection replaces the purchase flow.
   let walletHandoff: AbortSignal | undefined
   let connectionNotice: (() => void) | undefined
+  function leave() {
+    if (walletHandoff) cancelWalletHandoff()
+    else restDrawAudio()
+  }
+  signal.addEventListener("abort", leave, { once: true })
+  window.addEventListener("pagehide", leave, { signal })
+  window.addEventListener(
+    "popstate",
+    () => {
+      if (location.pathname !== path) cancelWalletHandoff()
+    },
+    { signal },
+  )
   signal.addEventListener("abort", () => connectionNotice?.(), { once: true })
   /** The signature of the purchase on the page, which identifies it to the analytics. */
   let purchased: string | undefined
@@ -318,11 +329,22 @@ export default function market(signal: AbortSignal) {
     openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() })
   }
   function continueDraw() {
-    if (!drawWhenReady || signal.aborted || location.pathname !== path || !session().ready) return
+    if (location.pathname !== path) return cancelWalletHandoff()
+    if (!drawWhenReady || signal.aborted || !session().ready) return
     const { authenticated, wallet } = session()
     if (authenticated && (!flow || (!current && wallet.kind !== "unselected"))) return
     drawWhenReady = false
     if (!state?.own) draw()
+  }
+
+  function cancelWalletHandoff() {
+    if (!walletHandoff) return
+    walletHandoff = undefined
+    drawWhenReady = false
+    // The old wallet was waiting to connect. Its next state must not stop the same speaker again.
+    if (state?.own?.stage === "wallet") state = { ...state, own: null }
+    delete machinePack.dataset.purchaseLift
+    restDrawAudio()
   }
 
   function onState(next: PurchaseState, panel?: Parameters<typeof show>[1]) {
@@ -367,7 +389,8 @@ export default function market(signal: AbortSignal) {
     running = new AbortController()
     const flowSignal = AbortSignal.any([signal, running.signal])
     void runFlow(scope, flowSignal).catch((error: unknown) => {
-      if (flowSignal.aborted || !machine.isConnected || location.pathname !== path) return
+      if (flowSignal.aborted || !machine.isConnected) return
+      if (location.pathname !== path) return cancelWalletHandoff()
       const asked = drawWhenReady || !!walletHandoff
       drawWhenReady = false
       walletHandoff = undefined
@@ -439,7 +462,8 @@ export default function market(signal: AbortSignal) {
           walletOpens()
           if (!wallet) walletHandoff = connectionSignal
           return reconnectWallet(connectionSignal).then((result) => {
-            if (walletHandoff !== connectionSignal) return result
+            if (wallet) return result
+            if (walletHandoff !== connectionSignal) return "cancelled"
             if (result === "connected" && !connectionSignal.aborted) {
               drawWhenReady = true
               continueDraw()
@@ -567,7 +591,7 @@ export default function market(signal: AbortSignal) {
     })
     if (source.unchecked) void source.checkBlock(source.unchecked)
     if (wallet) await readBalance(wallet).catch(() => {})
-    if (onPage()) continueDraw()
+    if (active() && machine.isConnected) continueDraw()
 
     function displayPending(
       entry: NonNullable<typeof pending>,

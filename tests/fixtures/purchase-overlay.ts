@@ -119,6 +119,8 @@ let signingIn: PromiseWithResolvers<void>
 let wallet: WalletAccess
 let reconnecting: PromiseWithResolvers<WalletConnection>
 let connections: number
+let balanceReads: number
+let rests: number
 let sessionListeners: Set<(state: Session) => void>
 let mockOpening: ReturnType<typeof opening> | undefined
 let opens: number
@@ -142,6 +144,10 @@ async function time(ms = 2_500) {
 function visibility(hidden: boolean) {
   doc.hidden = hidden
   doc.dispatchEvent(new Event("visibilitychange"))
+}
+function traverse(destination: string) {
+  location.href = new URL(destination, location.href).href
+  win.dispatchEvent(new Event("popstate"))
 }
 const button = () => doc.getElementById("m-action")!.querySelector("button")!
 const lifted = () => Object.hasOwn(doc.getElementById("m-stage")!.dataset, "purchaseLift")
@@ -236,12 +242,15 @@ await mock.module("../../src/edition/coin-sheet", () => ({ openCoin() {} }))
 await mock.module("../../src/edition/deposit", () => ({
   invalidateBalance() {},
   openDeposit: () => deposits++,
-  readBalance: async () => balance ?? 100_000_000,
+  async readBalance() {
+    balanceReads++
+    return balance ?? 100_000_000
+  },
 }))
 await mock.module("../../src/edition/draw-audio", () => ({ prepareDrawAudio() {} }))
 await mock.module("../../src/edition/free-draw-intent", () => ({ takeLinkedDrawAudio() {} }))
 await mock.module("../../src/edition/pack-opening/audio-context", () => ({
-  packSpeaker: () => ({ rest() {}, activate() {} }),
+  packSpeaker: () => ({ rest: () => rests++, activate() {} }),
 }))
 await mock.module("../../src/v3/api", () => ({
   events: async () => ({ events: [], pages: 1 }),
@@ -387,7 +396,7 @@ beforeEach(() => {
   buyerId = scope.user
   wallet = connected
   reconnecting = Promise.withResolvers()
-  connections = 0
+  connections = balanceReads = rests = 0
   signingIn = Promise.withResolvers()
   balance = undefined
   funded = true
@@ -738,6 +747,114 @@ test("the pack stays lifted from wallet selection through the new purchase sourc
   accepted.resolve(true)
   await settle()
   expect(opens).toBe(1)
+})
+
+for (const waitingFor of ["purchase source", "balance"] as const) {
+  test(`Back while the selected wallet waits for the ${waitingFor} cancels the draw before Forward`, async () => {
+    wallet = { ...noWallet, kind: "unselected" }
+    const source = Promise.withResolvers<void>()
+    const funds = Promise.withResolvers<number>()
+    await boot()
+    await draw()
+    sourceReady = source.promise
+    balance = funds.promise
+    reconnecting.resolve("connected")
+    await settle()
+    if (waitingFor === "balance") {
+      source.resolve()
+      await settle()
+    }
+    expect(balanceReads).toBe(Number(waitingFor === "balance"))
+    expect(lifted()).toBe(true)
+    const before = rests
+
+    traverse("/profile")
+    source.resolve()
+    funds.resolve(100_000_000)
+    await settle()
+    traverse("/")
+    expect(lifted()).toBe(false)
+    expect(rests - before).toBe(1)
+    expect(signatures).toBe(0)
+    publishSession()
+    await settle()
+    expect(signatures).toBe(0)
+    expect(lifted()).toBe(false)
+    expect(rests - before).toBe(1)
+
+    await draw()
+    await draw()
+    expect(signatures).toBe(1)
+  })
+}
+
+test("a wallet connection completed on another path cannot continue the old press", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  await boot()
+  await draw()
+  const before = rests
+  traverse("/profile")
+  reconnecting.resolve("connected")
+  await settle()
+  expect(lifted()).toBe(false)
+  expect(rests - before).toBe(1)
+  expect(signatures).toBe(0)
+  traverse("/")
+  publishSession()
+  await settle()
+  expect(signatures).toBe(0)
+  await draw()
+  expect(signatures).toBe(1)
+})
+
+test("destroying the market during a wallet handoff lowers the pack and stops its sound", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  const source = Promise.withResolvers<void>()
+  await boot()
+  await draw()
+  sourceReady = source.promise
+  reconnecting.resolve("connected")
+  await settle()
+  expect(lifted()).toBe(true)
+  const before = rests
+  page.abort()
+  source.resolve()
+  await settle()
+  expect(lifted()).toBe(false)
+  expect(rests - before).toBe(1)
+  expect(signatures).toBe(0)
+})
+
+test("history changes to the query or hash keep the wallet handoff on the same path", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  await boot()
+  await draw()
+  const before = rests
+  traverse("/?lang=ja")
+  traverse("/?lang=ja#m-action")
+  expect(lifted()).toBe(true)
+  expect(rests - before).toBe(0)
+  reconnecting.resolve("connected")
+  await settle()
+  expect(signatures).toBe(1)
+})
+
+test("a linked draw continues through sign-in and wallet selection on the same page", async () => {
+  authenticated = false
+  wallet = { ...noWallet, kind: "unselected" }
+  sessionStorage.getItem = () =>
+    JSON.stringify({ source: "/profile", target: location.href, at: Date.now() })
+  await boot()
+  expect(connections).toBe(0)
+  authenticated = true
+  publishSession()
+  signingIn.resolve()
+  await settle()
+  expect(connections).toBe(1)
+  expect(signatures).toBe(0)
+  reconnecting.resolve("connected")
+  await settle()
+  expect(signatures).toBe(1)
 })
 
 test("the pack comes down when another buyer replaces the selected wallet during loading", async () => {

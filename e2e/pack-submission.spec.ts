@@ -64,7 +64,7 @@ test("the first flight frame matches the raised pack", async ({ page }) => {
     const animate = Reflect.get(Element.prototype, "animate") as Element["animate"]
     Element.prototype.animate = function (frames, options) {
       const motion = animate.call(this, frames, options)
-      if (this.matches(".pack-opening[data-pack-flight] .drop")) {
+      if (this.matches(".pack-opening .drop")) {
         motion.pause()
         motion.currentTime = 0
       }
@@ -72,7 +72,11 @@ test("the first flight frame matches the raised pack", async ({ page }) => {
     }
   })
   await sign(page, { purchase: "ready", wait: "10", sendMs: "20" })
-  await expect(pack(page)).toHaveAttribute("data-pack-flight")
+  await expect
+    .poll(() =>
+      pack(page).evaluate((dialog) => dialog.querySelector(".drop")!.getAnimations().length),
+    )
+    .toBe(1)
   const { edges, angles, shadows } = await pack(page).evaluate((dialog) => {
     const image = document.querySelector("#m-stage img")!.getBoundingClientRect()
     const raised = {
@@ -84,6 +88,8 @@ test("the first flight frame matches the raised pack", async ({ page }) => {
     const first = dialog.querySelector(".tilt")!.getBoundingClientRect()
     const shadow = dialog.querySelector(".shadow")!
     const shadowMotion = shadow.getAnimations()[0]
+    // WebKit lets a running animation move on before its style is read.
+    shadowMotion?.pause()
     const shadows = [0, 140, 280].map((time) => {
       if (shadowMotion) shadowMotion.currentTime = time
       return Number(getComputedStyle(shadow).opacity)
@@ -104,6 +110,83 @@ test("the first flight frame matches the raised pack", async ({ page }) => {
   expect(shadows[1]).toBeLessThan(1)
   expect(shadows[2]).toBe(1)
 })
+
+test("the raised pack shows its whole top edge without moving the page", async ({ page }) => {
+  const query = new URLSearchParams({ review: "funded", lang: "en", purchase: "ready", wait: "10" })
+  await page.goto(new URL("/?" + query, review).href)
+  await expect(action(page)).toHaveAttribute("data-signatures", "0")
+  const stage = page.locator("#m-stage")
+  const boxes = () =>
+    Promise.all(
+      [stage, action(page)].map((node) => node.evaluate((e) => (e as HTMLElement).offsetTop)),
+    )
+  const before = [await boxes(), (await stage.boundingBox())!.height]
+  await draw(page).click()
+  await expect(stage).toHaveAttribute("data-purchase-lift")
+  const image = stage.locator("img")
+  await expect(image).toHaveCSS("scale", "1.03")
+  const cut = await image.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    // Where the teeth begin in pack.webp.
+    const top = box.top + (175 / 1067) * box.height
+    const limits: number[] = []
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      const { overflowY, clipPath } = getComputedStyle(parent)
+      const { top } = parent.getBoundingClientRect()
+      if (
+        parent !== document.documentElement &&
+        parent !== document.body &&
+        overflowY !== "visible"
+      )
+        limits.push(top)
+      const inset = /^inset\((-?[\d.]+)px/.exec(clipPath)
+      if (inset) limits.push(top + Number(inset[1]))
+    }
+    return Math.max(...limits) - top
+  })
+  expect(cut).toBeLessThanOrEqual(0)
+  expect([await boxes(), (await stage.boundingBox())!.height]).toEqual(before)
+})
+
+for (const keyboard of [false, true])
+  test(`focus the page moves by itself shows a frame only for the keyboard (${keyboard ? "keyboard" : "pointer"})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const frames: Record<string, string> = {}
+      Object.assign(window, { frames_: frames })
+      document.addEventListener("focusin", ({ target }) => {
+        if (!(target instanceof HTMLElement)) return
+        const name = target.closest("#m-action") ? "Draw now" : target.textContent!.trim()
+        const label = target.getAttribute("aria-label") ?? name
+        frames[label] = getComputedStyle(target).outlineStyle
+      })
+    })
+    const frame = (label: string) =>
+      page.evaluate(
+        (label) => (window as unknown as { frames_: Record<string, string> }).frames_[label],
+        label,
+      )
+    const press = (button: ReturnType<typeof skip>) =>
+      keyboard ? button.press("Enter") : button.click()
+    const expected = keyboard ? "solid" : "none"
+    await page.clock.install()
+    await begin(page, { wait: "15", sendMs: "20" }, keyboard)
+    await press(packButton(page))
+    await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+    await skip(page).evaluate((button) => button.focus())
+    await page.clock.fastForward(10_000)
+    await expect(close(page)).toBeFocused()
+    expect(await frame("Close")).toBe(expected)
+    await press(close(page))
+    await expect(pack(page)).toHaveCount(0)
+    await expect(draw(page)).toBeFocused()
+    expect(await frame("Draw now")).toBe(expected)
+    await page.clock.fastForward(15_000)
+    await press(toast(page).getByRole("button", { name: "See it" }))
+    await expect(result(page)).toBeVisible()
+    expect(await frame("Skip")).toBe(expected)
+  })
 
 const packFocusOpacity = (page: Page) =>
   packButton(page).evaluate((button) => Number(getComputedStyle(button, "::after").opacity))

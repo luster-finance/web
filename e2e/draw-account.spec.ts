@@ -130,7 +130,7 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
       const calls = await installSession(page, null, alice)
       await page.goto("/profile?lang=en")
       await expect(drawLink(page)).toBeHidden()
-      await page.locator("#p-wallet .session-out button").click()
+      await page.locator("#p-wallet").getByRole("button", { name: "Sign in" }).click()
       await expect(drawLink(page)).toBeVisible()
       expect(control.quoted).toHaveLength(0)
       expect(calls.signatures).toHaveLength(0)

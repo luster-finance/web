@@ -35,9 +35,12 @@ async function onEveryScreen(
 }
 
 async function open(page: Page, params: Record<string, string>, path = "/") {
-  await page.goto(`${origin}${path}?${new URLSearchParams({ lang: "en", ...params })}`)
+  const response = await page.goto(
+    `${origin}${path}?${new URLSearchParams({ lang: "en", ...params })}`,
+  )
   if (path === "/") await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "0")
   await page.evaluate(() => document.fonts.ready)
+  return response!
 }
 const send = (page: Page, detail: object) =>
   page.evaluate(
@@ -55,6 +58,125 @@ const panel = (page: Page) => {
     signatures: () => action.getAttribute("data-signatures"),
   }
 }
+
+const feeGeometry = (page: Page, serverHtml?: string) =>
+  page.locator("#m-action").evaluate((action, serverHtml) => {
+    const card = action.closest(".machine")!
+    const row = action.querySelector(".network-cost")!
+    const label = row.querySelector("dt")!
+    const amount = row.querySelector("dd")!
+    const button = action.querySelector("button")!
+    const currentCost = [...amount.childNodes]
+    if (serverHtml) {
+      const server = new DOMParser().parseFromString(serverHtml, "text/html")
+      amount.replaceChildren(...server.querySelector(".network-cost dd")!.childNodes)
+    }
+
+    const bounds = (element: Element) => element.getBoundingClientRect()
+    const { paddingLeft, paddingRight, borderLeftWidth, borderRightWidth } = getComputedStyle(card)
+    const left = bounds(card).left + parseFloat(paddingLeft) + parseFloat(borderLeftWidth)
+    const right = bounds(card).right - parseFloat(paddingRight) - parseFloat(borderRightWidth)
+    const textBoxes = (element: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return [...range.getClientRects()]
+    }
+    const lines = (boxes: DOMRect[]) => new Set(boxes.map(({ top }) => top)).size
+    const baseline = (element: Element) => {
+      const marker = document.createElement("i")
+      marker.style.cssText = "display:inline-block;width:0;height:0;overflow:hidden"
+      element.prepend(marker)
+      const y = bounds(marker).top
+      marker.remove()
+      return y
+    }
+    const labelBoxes = textBoxes(label)
+    const amountBoxes = textBoxes(amount)
+    const labelRight = Math.max(...labelBoxes.map((box) => box.right))
+    const amountRight = Math.max(...amountBoxes.map((box) => box.right))
+    const rowBounds = bounds(row)
+    const amountBounds = bounds(amount)
+    const buttonBounds = bounds(button)
+    const geometry = {
+      outside: Math.max(bounds(row).right, buttonBounds.right, labelRight, amountRight) - right,
+      insets: [rowBounds.left - left, buttonBounds.left - left, right - buttonBounds.right],
+      rowHeight: rowBounds.height,
+      amountBox: [amountBounds.left, amountBounds.right],
+      amountInset: right - amountRight,
+      labelRoom: amountBounds.left - labelRight,
+      labelLines: lines(labelBoxes),
+      amountLines: lines(amountBoxes),
+      baselineGap: baseline(label) - baseline(amount),
+      button: [buttonBounds.left, buttonBounds.top - bounds(card).top, buttonBounds.width],
+      loading: !!amount.querySelector(".sk"),
+    }
+    if (serverHtml) amount.replaceChildren(...currentCost)
+    return geometry
+  }, serverHtml)
+
+for (const lang of languages)
+  test(`the fee stays inside the card while the amount loads (${lang})`, async ({ browser }) => {
+    await onEveryScreen(browser, async (page, { width }) => {
+      for (const rent of ["before", "returned"]) {
+        const at = `${lang} ${width}px rent=${rent}`
+        const { action } = panel(page)
+        const html = await (await open(page, { purchase: "ready", lang, rent })).text()
+        await expect(page.locator(".network-cost")).toHaveCount(1)
+        await expect(action.locator(".network-cost dd")).toHaveText(aboutSol(sampleCost()))
+        const loaded = await feeGeometry(page)
+        const loading = await feeGeometry(page, html)
+        expect(loading.loading, at).toBe(true)
+        await send(page, { scenario: "refunded" })
+        await expect(page.locator(".operation-toast")).toBeVisible()
+        const refunded = await feeGeometry(page)
+        await send(page, { scenario: "cost-unreadable" })
+        await expect(action.locator(".network-cost dd")).toHaveText("—")
+        const unreadable = await feeGeometry(page)
+        for (const geometry of [loading, loaded, refunded, unreadable]) {
+          expect.soft(geometry.outside, `${at}: right overflow in px`).toBeLessThanOrEqual(0)
+          expect.soft(geometry.insets, at).toEqual([0, 0, 0])
+          expect.soft(geometry.labelLines, at).toBeGreaterThanOrEqual(1)
+          expect.soft(geometry.labelLines, at).toBeLessThanOrEqual(rent === "before" ? 1 : 2)
+          expect.soft(geometry.amountLines, at).toBe(1)
+          expect.soft(geometry.amountInset, at).toBeCloseTo(0)
+          expect.soft(geometry.labelRoom, at).toBeGreaterThanOrEqual(8)
+          if (rent === "returned") expect.soft(geometry.baselineGap, at).toBeCloseTo(0)
+          expect.soft(geometry.rowHeight, at).toBe(geometry.labelLines * 20)
+          expect.soft(geometry.rowHeight, at).toBe(loaded.rowHeight)
+          expect.soft(geometry.amountBox, at).toEqual(loaded.amountBox)
+          expect.soft(geometry.button, at).toEqual(loaded.button)
+        }
+        if (rent === "before") expect.soft(loaded.rowHeight, at).toBe(20)
+
+        if (width < 1024) {
+          await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+          const bar = page.locator("#draw-bar")
+          await expect(bar).toBeVisible()
+          await expect(bar.locator(".network-cost")).toHaveCount(0)
+          const room = () =>
+            bar.evaluate((bar) => {
+              const button = bar.querySelector("button")!.getBoundingClientRect()
+              return [bar.clientHeight, button.height, button.left, button.right]
+            })
+          const before = await room()
+          await send(page, { scenario: "ready" })
+          await expect(action.locator("button")).toHaveText(message("Draw now", lang))
+          expect.soft(await room(), at).toEqual(before)
+          expect.soft(before[3], at).toBeLessThanOrEqual(width - 16)
+        }
+
+        if (lang === "en" && width === 360 && rent === "returned") {
+          // A wider fallback is reproducible when the host's default fonts happen to fit.
+          await action.locator(".network-cost dt").evaluate((label) => {
+            label.style.fontFamily = "monospace"
+          })
+          const wide = await feeGeometry(page)
+          expect.soft(wide.outside, "wider fee label: right overflow in px").toBeLessThanOrEqual(0)
+          expect.soft(wide.labelLines).toBe(2)
+        }
+      }
+    })
+  })
 
 /** Shows each state in turn and measures the panel, its text and the fixed bar in the same page. */
 const measure = (page: Page, names: ScenarioName[]) =>

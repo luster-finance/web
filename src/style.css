@@ -786,7 +786,7 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
 .machine .action {position:relative}
-/* The purchase: one line of cost and one button, the same size in every state. */
+/* The cost and button keep their sizes while the purchase state changes. */
 /* A long price shrinks to its column on one line. Geist Mono is 0.6em wide per character. */
 .gacha-stats div:has(.sol-price) {container-type:inline-size}
 /* The number sits on the line of the two beside it, and the unit stays where it was. */
@@ -797,6 +797,10 @@ dialog[data-deposit-pointer] .sheet-close:focus {outline:none}
 .network-cost dt {color:var(--secondary)}
 /* Room for every two-digit amount, so the answer takes the place of its placeholder. */
 .network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
+[data-rent-returns="1"] #m-action {grid-template-columns:minmax(0,1fr)}
+[data-rent-returns="1"] .network-cost {height:auto;min-height:20px;align-items:baseline}
+[data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal;overflow-wrap:anywhere}
+[data-rent-returns="1"] .network-cost dd {flex:none}
 .btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
 .draw-bar > .btn {flex:1;min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}

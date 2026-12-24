@@ -1,7 +1,7 @@
 // The chain and the draw API of a test, answered inside the browser context. The built page reads them as if they
 // were the public RPC and the Worker.
 import type { Page } from "@playwright/test"
-import { PublicKey } from "@solana/web3.js"
+import { PublicKey, SYSVAR_SLOT_HASHES_PUBKEY } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
 import type { EcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
@@ -118,6 +118,19 @@ export async function serve(page: Page, chain = testChain()) {
       })
     }
   })
+  // A delivered coin also asks a second provider for the SlotHashes sysvar.
+  await page.route(
+    (url) => url.hostname === "solana-devnet.api.onfinality.io" && url.pathname === "/public",
+    async (route) => {
+      const { id, method, params } = route.request().postDataJSON()
+      if (method !== "getAccountInfo" || params[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+        throw new Error(`Unexpected request to the second block-value provider: ${method}`)
+      count("secondBlockProvider")
+      return route.fulfill({
+        json: { jsonrpc: "2.0", id, result: { context: context(), value: null } },
+      })
+    },
+  )
   await page.route("**/api/gacha/status", (route) => {
     count("status")
     return route.fulfill({

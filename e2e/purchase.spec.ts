@@ -128,6 +128,22 @@ for (const failure of [
 
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
+  const rateLimits: string[] = []
+  page.on("response", (response) => {
+    if (response.status() !== 429) return
+    const url = new URL(response.url())
+    const destination =
+      url.hostname === new URL(clusters.devnet.rpc).hostname
+        ? "primary public RPC"
+        : url.hostname === "solana-devnet.api.onfinality.io"
+          ? "second block-value provider"
+          : url.origin === new URL(page.url()).origin
+            ? url.pathname.startsWith("/ecvrf-proofs/")
+              ? "published proof"
+              : url.pathname
+            : "other origin"
+    rateLimits.push(`${response.request().method()} ${destination}`)
+  })
   await connect(page)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await expect(action(page).locator(".network-cost dd")).toHaveText(
@@ -154,12 +170,17 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
     if (message.type() === "error") errors.push(message.text())
   })
   page.on("pageerror", (error) => errors.push(error.message))
+  const beforeProof = { ...control.asked }
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks .ok").first()).toHaveText(
     /Draw calculation verified with Luster’s proof/,
   )
   await expect(result).toContainText("1/100")
+  await expect.poll(() => control.asked.secondBlockProvider ?? 0).toBeGreaterThan(0)
+  expect((control.asked.getSlot ?? 0) - (beforeProof.getSlot ?? 0)).toBe(2)
+  expect((control.asked.getTransaction ?? 0) - (beforeProof.getTransaction ?? 0)).toBe(4)
   expect(control.asked.proof ?? 0).toBe(0)
+  expect(rateLimits, "requests that returned HTTP 429").toEqual([])
   expect(errors).toEqual([])
   expect(signed).toHaveLength(1)
   await page.keyboard.press("Escape")

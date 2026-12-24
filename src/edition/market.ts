@@ -654,7 +654,7 @@ export default function market(signal: AbortSignal) {
   }
 
   const off = onSession(({ ready, authenticated, user }) => {
-    if (!authenticated && awaitingClaim?.account) awaitingClaim = undefined
+    if (ready && !authenticated && awaitingClaim?.account) awaitingClaim = undefined
     const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
     const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
     if (buyerChanged) {

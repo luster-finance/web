@@ -26,7 +26,9 @@ export async function start() {
   window.addEventListener("draw-account-test-changed", update)
   window.addEventListener("draw-account-test-finish-login", completeLogin)
   window.addEventListener("draw-account-test-cancel-login", () => finishLogin("cancelled"))
-  update()
+  window.addEventListener("draw-account-test-fail-login", () => finishLogin("error"))
+  document.documentElement.dataset.drawAccountStarted = "true"
+  if (!sessionStorage.getItem("draw-account-delay-session")) update()
 }
 
 export function login() {

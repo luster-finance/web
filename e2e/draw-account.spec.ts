@@ -185,7 +185,7 @@ test("a press from Market stays with the first wallet while Gacha is loading", a
     await changeWallet(page, alice)
     await changeWallet(page, changedWallet)
     resume()
-    await expect(page).toHaveURL("/?lang=en")
+    await expect(page).toHaveURL("/?lang=en#m-action")
     await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
     await expect(panel(page)).toHaveText("Draw now")
     expect(control.quoted).toHaveLength(0)
@@ -196,6 +196,44 @@ test("a press from Market stays with the first wallet while Gacha is loading", a
   } finally {
     resume()
   }
+})
+
+test("an expired Market press shows a notice after arriving at Gacha", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const resume = await holdGacha(page)
+  try {
+    await page.clock.install()
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await drawLink(page).click({ noWaitAfter: true })
+    await page.clock.fastForward(30_001)
+    resume()
+    await expect(page).toHaveURL("/?lang=en#m-action")
+    await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    await panel(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+  } finally {
+    resume()
+  }
+})
+
+test("a Market press before the buyer is ready only shows a notice at Gacha", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+  await page.goto("/market?lang=en")
+  await drawLink(page).click()
+  await expect(page).toHaveURL("/?lang=en#m-action")
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+  await changeWallet(page, alice)
+  await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
 })
 
 test("a guest press does not use another wallet of the same newly signed-in buyer", async ({
@@ -319,6 +357,23 @@ test("an expired guest press tells the buyer after the first wallet is ready", a
   expect(calls.signatures).toHaveLength(0)
   await panel(page).click()
   await expect.poll(() => calls.signatures).toHaveLength(1)
+})
+
+test("retrying a failed sign-in continues the original draw once", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, null, alice)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-login", "1"))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect.poll(() => calls.logins).toBe(1)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-fail-login")))
+  const notice = page.getByRole("alert").filter({ hasText: "Couldn’t sign in." })
+  await notice.getByRole("button", { name: "Retry" }).click()
+  await expect.poll(() => calls.logins).toBe(2)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+  expect(control.quoted).toEqual([BigInt(price)])
 })
 
 test("a page left while its quote is coming back asks for no signature", async ({ page }) => {

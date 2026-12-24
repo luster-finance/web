@@ -172,3 +172,50 @@ test("the fresh login choice stays on the same linked address when the signer di
     publishProviderSession(guest, [])
   }
 })
+
+test("a wallet sign-in uses the external account even when the buyer has an embedded wallet", async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("http://localhost/"),
+  })
+  const { finishLogin, publishProviderSession, session, signIn } = await import("../src/privy")
+  const provider = await import("../src/privy-provider")
+  const start = spyOn(provider, "start").mockResolvedValue(undefined)
+  const user = { id: "both-wallets", email: null, method: "wallet" }
+  const embedded = linkedWallet("embedded", undefined, "privy")
+  const external = linkedWallet("external")
+  const embeddedSigner = connectedWallet(embedded.address, embedded.label)
+  const externalSigner = connectedWallet(external.address, external.label)
+  const identity = { ...guest, authenticated: true, user }
+  const login = spyOn(provider, "login").mockImplementation(() => {
+    publishProviderSession({ ...identity, wallets: [embeddedSigner] }, [embedded, external])
+    finishLogin("success", user.id, null, external.address, true)
+  })
+  const buyer: Array<string | null | undefined> = []
+  try {
+    await signIn((account) => buyer.push(account?.address))
+    expect(buyer).toEqual([external.address])
+    expect(session().wallet.account?.address).toBe(external.address)
+    expect(session().wallet.signer).toBeNull()
+
+    publishProviderSession({ ...identity, wallets: [embeddedSigner, externalSigner] }, [
+      embedded,
+      external,
+    ])
+    expect(session().wallet.signer).toBe(externalSigner)
+
+    publishProviderSession(guest, [])
+    publishProviderSession({ ...identity, wallets: [embeddedSigner, externalSigner] }, [
+      embedded,
+      external,
+    ])
+    expect(session().wallet.signer).toBe(embeddedSigner)
+  } finally {
+    publishProviderSession(guest, [])
+    login.mockRestore()
+    start.mockRestore()
+    if (previous) Object.defineProperty(globalThis, "location", previous)
+    else Reflect.deleteProperty(globalThis, "location")
+  }
+})

@@ -92,11 +92,11 @@ export function installFreeDrawIntent(
         live === undefined ? localStorage.getItem(accountKey) : null,
         guestBeforeShell,
       )
-      if (account === undefined) return
       const intent: LinkedDraw = {
         id: crypto.randomUUID(),
         at: Date.now(),
-        account,
+        account: account ?? null,
+        ...(account === undefined && { noticeOnly: true }),
         shown: doc.linkedDrawAmounts?.(link),
         source: location.href,
         target: destination.href,

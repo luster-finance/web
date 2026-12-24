@@ -60,6 +60,7 @@ const fill = (node: Element | null | undefined, text: string) => {
 type DrawRequest = {
   press: DrawPress
   owner: DrawAccount | null
+  noticeOnly?: boolean
   loginStarted?: boolean
   loginExpired?: boolean
   loginCancelled?: boolean
@@ -309,13 +310,22 @@ export default function market(signal: AbortSignal) {
       restDrawAudio()
     }
     const { ready, authenticated, user, wallet } = session()
-    if (!pending.press.account && !pressIsCurrent(pending.press)) {
+    if (!pending.noticeOnly && !pending.press.account && !pressIsCurrent(pending.press)) {
       if (!pending.loginStarted) return discard()
       pending.loginExpired = true
       clearTimeout(walletWaitTimer)
     }
     if (!ready) return
     const scope = walletScope()
+    if (pending.noticeOnly) {
+      const owner = pending.owner
+      if (owner && (!authenticated || owner.user !== (user?.id ?? null))) return discard()
+      if (owner?.address && scope && !sameDrawAccount(owner, scope)) return discard()
+      if (!flow || current !== scope || (authenticated && wallet.kind === "creating")) return
+      discard()
+      flow.noteExpiredPress()
+      return
+    }
     if (pending.loginExpired) {
       if (pending.loginCancelled) {
         if (authenticated) return discard()
@@ -340,14 +350,17 @@ export default function market(signal: AbortSignal) {
         continueDraw()
       }
       walletWaitTimer = setTimeout(continueDraw, drawDeadline(pending.press) - Date.now())
-      void signIn((account) => {
-        if (drawWhenReady !== pending || signal.aborted) return
-        if (!account) return loginAbandoned()
-        pending.login = account
-        continueDraw()
-      }).then((accepted) => {
-        if (!accepted) loginAbandoned()
-      }, loginAbandoned)
+      void signIn(
+        (account) => {
+          if (drawWhenReady !== pending || signal.aborted) return
+          if (!account) return loginAbandoned()
+          pending.login = account
+          continueDraw()
+        },
+        (retryable) => {
+          if (!retryable) loginAbandoned()
+        },
+      ).catch(loginAbandoned)
       return
     }
     if (!pending.owner) {
@@ -658,13 +671,18 @@ export default function market(signal: AbortSignal) {
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })
-  if (linkedIntent)
-    void claimLinkedDraw(linkedIntent).then((claimed) => {
+  if (linkedIntent) {
+    const noticeOnly = linkedIntent.noticeOnly === true || !pressIsCurrent(linkedIntent)
+    const claim = noticeOnly ? Promise.resolve(false) : claimLinkedDraw(linkedIntent)
+    void claim.then((claimed) => {
       if (signal.aborted || manuallyPressed) return
       const pending = awaitingClaim
       awaitingClaim = undefined
-      if (!claimed || !pending) return restDrawAudio()
-      drawWhenReady = { press: pending, owner: pending.account }
+      if (!pending) return restDrawAudio()
+      const expired = Date.now() >= drawDeadline(pending)
+      if (!claimed && !noticeOnly && !expired) return restDrawAudio()
+      drawWhenReady = { press: pending, owner: pending.account, noticeOnly: noticeOnly || expired }
       continueDraw()
     })
+  }
 }

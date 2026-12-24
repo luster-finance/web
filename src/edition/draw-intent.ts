@@ -12,6 +12,7 @@ export type LinkedDraw = DrawPress & {
   source: string
   target: string
   route: "client" | "document"
+  noticeOnly?: true
 }
 type UsedPresses = { checkedAt: number; intents: [id: string, deadline: number][] }
 type Tab = Document & {
@@ -127,6 +128,7 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
       typeof intent.id !== "string" ||
       !intent.id ||
       !Number.isSafeInteger(intent.at) ||
+      intent.at > Date.now() ||
       intent.target !== location.href ||
       (intent.route !== "client" && intent.route !== "document") ||
       (intent.account !== null &&
@@ -134,8 +136,7 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
           (intent.account.address !== null &&
             (!intent.account.address || typeof intent.account.address !== "string")) ||
           (intent.account.address === null && !intent.account.user) ||
-          (typeof intent.account.user !== "string" && intent.account.user !== null))) ||
-      !pressIsCurrent(intent)
+          (typeof intent.account.user !== "string" && intent.account.user !== null)))
     )
       return
     const source = new URL(intent.source)

@@ -137,6 +137,7 @@ function Bridge() {
         loginMethod === "siws"
           ? (loginAddress ?? null)
           : walletAccess(linked, [], null, false).account?.address,
+        loginMethod === "siws",
       )
     },
     onError: (error) => {

@@ -29,6 +29,7 @@ let state: Session = {
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
+let loginWallet: { user: string; address: string } | null = null
 function provider() {
   if (!loading) {
     publish({ ready: false })
@@ -65,6 +66,12 @@ export function onSession(listener: (s: Session) => void) {
 }
 function publish(next: Partial<Session>) {
   const updated = { ...state, ...next }
+  if (
+    loginWallet &&
+    updated.user?.id !== loginWallet.user &&
+    (updated.authenticated || state.user?.id === loginWallet.user)
+  )
+    loginWallet = null
   if (
     updated.authenticated !== state.authenticated ||
     updated.user?.id !== state.user?.id ||
@@ -113,10 +120,17 @@ function publishWallet() {
   if (!snapshot) return
   const { identity, linked } = snapshot
   const { wallets, ...session } = identity
+  const user = identity.user?.id
   publish({
     ...session,
     wallet: identity.authenticated
-      ? walletAccess(linked, wallets, preferredWallet(identity.user?.id), !!connecting)
+      ? walletAccess(
+          linked,
+          wallets,
+          preferredWallet(user),
+          !!connecting,
+          loginWallet && loginWallet.user === user ? loginWallet.address : null,
+        )
       : noWallet,
   })
 }
@@ -148,7 +162,7 @@ const injected = new URLSearchParams(location.search).get("signer") === "injecte
 
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
 export type LoginAccount = { user: string | null; address: string | null | undefined }
-type LoginOutcome = boolean | LoginAccount
+type LoginOutcome = boolean | LoginAccount | "retryable"
 type LoginCompletion = { result: LoginResult; userId?: string; address: LoginAccount["address"] }
 let loginPending: Promise<LoginOutcome> | undefined
 let loginAttempt: PromiseWithResolvers<LoginCompletion> | undefined
@@ -157,7 +171,11 @@ export function finishLogin(
   userId?: string,
   wallet?: string | null,
   reportedAddress?: string | null,
+  externalSignIn = false,
 ) {
+  if (result === "success" && userId)
+    loginWallet =
+      externalSignIn && reportedAddress ? { user: userId, address: reportedAddress } : null
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
     else forgetWallet(userId)
@@ -199,30 +217,40 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
       complete()
       return userId ? { user: userId, address } : true
     }
-    if (result === "error") showOperationFailure("login", retry)
+    if (result === "error") {
+      showOperationFailure("login", retry)
+      return "retryable"
+    }
     return result === "existing"
   } catch (error) {
-    if (!isWalletCancellation(error)) showOperationFailure("login", retry)
-    return false
+    if (isWalletCancellation(error)) return false
+    showOperationFailure("login", retry)
+    return "retryable"
   } finally {
     loginAttempt = undefined
     loginSnapshot = undefined
   }
 }
 
-export async function signIn(afterLogin?: (account: LoginAccount | undefined) => void) {
+export async function signIn(
+  afterLogin?: (account: LoginAccount | undefined) => void,
+  onFailure?: (retryable: boolean) => void,
+) {
   let outcome: LoginOutcome = true
   if (!state.authenticated) {
     if (!loginPending) {
       const revision = ++authRevision
       loginPending = attemptSignIn(() => {
-        if (revision === authRevision && !state.authenticated) void signIn()
+        if (revision === authRevision && !state.authenticated) void signIn(afterLogin, onFailure)
       }).finally(() => {
         loginPending = undefined
       })
     }
     outcome = await loginPending
-    if (!outcome) return false
+    if (outcome === false || outcome === "retryable") {
+      onFailure?.(outcome === "retryable")
+      return false
+    }
   }
   afterLogin?.(outcome === true ? undefined : outcome)
   return true
@@ -293,6 +321,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
     )
       return "unavailable"
     if (!account) {
+      loginWallet = null
       rememberWallet(user.id, address)
       publishWallet()
     }

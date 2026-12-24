@@ -1452,6 +1452,94 @@ test.describe("submitted pack opening", () => {
           })
       })
 
+  /** Counts the pieces of the reveal that are set up, and the timers that end within a frame, as the setup's do. */
+  async function watchSetup(page: Page) {
+    await page.addInitScript(() => {
+      const setup = { moves: 0, timers: 0 }
+      Object.assign(window, { setup })
+      window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
+        construct(target, args, self) {
+          setup.moves++
+          return Reflect.construct(target, args, self) as object
+        },
+      })
+      const set = window.setTimeout
+      window.setTimeout = ((handler: TimerHandler, delay = 0, ...args: unknown[]) => {
+        if (delay <= 16) setup.timers++
+        return set(handler, delay, ...args)
+      }) as typeof window.setTimeout
+    })
+    const read = () =>
+      page.evaluate(
+        () => (window as unknown as { setup: Record<"moves" | "timers", number> }).setup,
+      )
+    const timersIn = async (ms: number) => {
+      const { timers } = await read()
+      await page.waitForTimeout(ms)
+      return (await read()).timers - timers
+    }
+    /** All that can be set up now is: the number of moves made so far. */
+    const settled = async () => {
+      await expect.poll(async () => (await read()).moves).toBeGreaterThan(20)
+      await expect.poll(() => timersIn(300)).toBe(0)
+      return (await read()).moves
+    }
+    return { read, timersIn, settled }
+  }
+
+  for (const reason of ["a finger", "reduced motion"] as const)
+    test(`a setup held up by ${reason} waits without timers, then goes on to its end`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      const setup = await watchSetup(page)
+      const id = await visit(page, "pack-grail")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      const moves = await setup.settled()
+      // A new page size asks for the whole setup again.
+      const resizeWhileHeld = async () => {
+        const { width, height } = page.viewportSize()!
+        await page.setViewportSize({ width, height: height - 40 })
+        await page.waitForTimeout(200)
+        expect(await setup.timersIn(500)).toBeLessThan(5)
+        expect((await setup.read()).moves).toBe(moves)
+      }
+      if (reason === "a finger")
+        await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
+          await expect(opening(page)).toHaveAttribute("data-phase", "drag")
+          await resizeWhileHeld()
+        })
+      else {
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await expect(opening(page)).toHaveAttribute("data-rm", "1")
+        await resizeWhileHeld()
+        await page.emulateMedia({ reducedMotion: "no-preference" })
+      }
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await expect.poll(async () => (await setup.read()).moves).toBe(moves * 2)
+      await openButton(page).click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+      await proof(page, id, "grail")
+    })
+
+  test("Skip gives up what is not set up yet", async ({ page }) => {
+    const setup = await watchSetup(page)
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const moves = await setup.settled()
+    const { timers } = await setup.read()
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("resize"))
+      document.querySelector<HTMLButtonElement>("dialog.pack-opening .pack-skip")!.click()
+    })
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    const after = await setup.read()
+    expect(after.timers - timers).toBeLessThan(5)
+    expect(after.moves).toBe(moves)
+    await proof(page, id, "grail")
+  })
+
   test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({
     page,
   }) => {

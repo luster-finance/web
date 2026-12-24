@@ -108,19 +108,17 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
     ]
   }
 
-  function work() {
-    if (working) return
+  /** Does the next piece, if one may be done now. While none may, no timer runs, and `resume` starts it again. */
+  function work(delay = 0) {
+    if (working || signal.aborted || !(undrawn.length || (unset.length && free()))) return
     working = true
-    const next = () => {
-      if (signal.aborted || !(undrawn.length || unset.length)) {
-        working = false
-        return
-      }
+    setTimeout(() => {
+      working = false
+      if (signal.aborted) return
       const job = undrawn.shift() ?? (free() ? unset.shift() : undefined)
       job?.()
-      setTimeout(next, 16)
-    }
-    setTimeout(next)
+      work(16)
+    }, delay)
   }
 
   /** Finishes at once what is not set up yet. */
@@ -178,6 +176,13 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
         () => (arranged = show),
       ]
       work()
+    },
+    /** Goes on with the setup, once `free` may have changed. */
+    resume: () => work(),
+    /** Gives up what is not set up yet: this opening has no reveal. */
+    discard() {
+      undrawn = []
+      unset = []
     },
     /** Puts the light back as it was before a reveal. */
     calm() {

@@ -231,6 +231,7 @@ export function playOpening(
       if (document.activeElement === skip) dialog.focus({ preventScroll: true })
       skip.disabled = true
     }
+    light.resume()
   }
 
   function setAudio() {
@@ -789,6 +790,7 @@ export function playOpening(
     setPhase("skip")
     if (!landed) delete dialog.dataset.tier
     arrange = undefined
+    light.discard()
     releasePointer()
     sparks.clear()
     audio.end()
@@ -847,6 +849,7 @@ export function playOpening(
     if (signal.aborted) return
     const stage = restart()
     const wasWaiting = !waiting.hidden
+    light.discard()
     setPhase("error")
     if (wasWaiting) waiting.hidden = false
     releasePointer()
@@ -890,7 +893,7 @@ export function playOpening(
       decoded,
       tier: value.tier,
     }
-    if (!reduceMotion()) {
+    if (!reduceMotion() && !advancing) {
       const prize = ready
       const tier = prize.tier ?? "common"
       light.prepare(tier)
@@ -986,6 +989,7 @@ export function playOpening(
         else if (["tear", "open", "core", "wait", "reveal"].includes(phase)) void advance()
       }
       if (["idle", "drag", "returning"].includes(phase)) paintTear()
+      light.resume()
     },
     { signal },
   )

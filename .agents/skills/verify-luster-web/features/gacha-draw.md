@@ -1,35 +1,28 @@
-# Gacha draw entry
+# Gacha entry
 
-On `/` the machine panel has one `Draw now` button (and a fixed copy of it in `#draw-bar` on a phone once the panel scrolls away). Signed out, the first press opens Privy sign-in. Signed in with a funded wallet, it requests a draw and the reveal follows.
+Gacha (`/`) shows the Luster Coin Pack, its price and network cost, drop rates, recent pulls and the prize pool. For a signed-out visitor, **Draw now** opens Privy.
 
 ## Sub-features
 
-- `draw-signed-out` opens Privy from the panel and from the phone's fixed bar.
-- `draw-first-press` keeps the first press working when a stock response lands between pointer-down and pointer-up (LUS-82).
-- `draw-panel` shows one action, the struck price and no guide or draw-rule entry.
-- `draw-real` sends one Devnet draw. Owner request only.
+- The main **Draw now** button opens sign-in.
+- On a phone, a fixed bar shows the same action after the panel scrolls out of view.
+- The sign-in form accepts input before any account is created.
 
 ## How to get to it (user POV)
 
-- Open `/` and choose `Draw now` in the machine panel.
-- On a phone, scroll past the panel and choose `Draw now` in the bar fixed to the bottom.
-- From a coin, choose `Draw now` in its sheet or on `/coins/NN`; it returns to `/` and opens Privy.
+Open **Gacha** in the navigation. Choose **Draw now** in the panel or, on a phone, scroll down and use the fixed bar. The coin detail's **Draw now** also leads back to the Gacha action.
 
 ## Driving it with verify.ts
 
-Preconditions:
+```sh
+verify drive routes.spec.ts -g "signed out, Draw now opens Privy on the panel and on the phone's fixed bar" --label gacha-sign-in
+verify look '/?lang=en' --width 1440 --sign-in
+verify look '/?lang=en' --width 390 --sign-in
+```
 
-- Baseline preview is healthy and signed out.
-- Network reaches `auth.privy.io`.
-
-- **Signed-out entry.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "signed out, Draw now opens Privy on the panel and on the phone's fixed bar" --label draw-signed-out`. Both engines pass; `#privy-modal-content` becomes visible after one click, from the panel and (WebKit) from `#draw-bar`.
-- **First press during a stock response.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "signed out, an inventory response during a press keeps Draw now opening Privy" --label draw-first-press`. The test holds the first `/api/v3/inventory` answer, presses the button, releases the answer so `#m-left` reads `3/100`, then lifts the pointer. Privy opens in both engines.
-- **Panel content.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "the gacha panel has no guide and no draw-rule entry, only Draw now" --label draw-panel`.
-- **Look.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts look '/?lang=en' --width 1440` and `bun .agents/skills/verify-luster-web/scripts/verify.ts look '/?lang=en' --width 390`. The JSON shows `sameOrigin: true`, h1 `Luster Coin Pack`, and empty `pageErrors`.
-- **Real draw (owner request only).** `V3_KEYPAIR=<test-only key> BASE_URL=<url> bunx playwright test v3-draw.devnet --project=desktop-chromium`. It spends one coin of shared stock and writes to `shots/v3-draw/`.
+The test checks that `#privy-modal-content` opens from `#m-action` and, on mobile, from `#draw-bar`. The two `look` commands type a sample address into the modal without submitting. Check `emailAcceptsTyping: true` and review the console sources against the [known WebKit error](../SKILL.md#gotchas).
 
 ## Gotchas
 
-- Signed out the button never rerenders on stock reads (`started` stays false until a wallet exists), so a failure of `draw-first-press` means a new render path was added, not flakiness.
-- The design-review build (`bunx vite build --mode design-review`, opened at `/design-review` or on a pinned preview with `DESIGN_REVIEW_URL`) covers the funded, deposit and approval states without a wallet. The normal build does not serve those states.
-- Privy shows a console warning banner in the page; it is not an app error.
+- The login modal needs network access to Privy. If it is unreachable, record the URL and the failed action.
+- Use [Purchase states](purchase.md) for the signed-in flow.

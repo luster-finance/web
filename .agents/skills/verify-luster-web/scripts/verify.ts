@@ -1,17 +1,25 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-env-file
 // verify-luster-web helper: start one local preview of the built Worker, check it, drive it, stop it.
-// Usage: bun .agents/skills/verify-luster-web/scripts/verify.ts <up|doctor|drive|look|down> [options]
+// Usage: bun --no-env-file .agents/skills/verify-luster-web/scripts/verify.ts <command> [options]
 import { spawn, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
-
-import { chromium, devices, webkit } from "@playwright/test"
 
 const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout.trim()
 const scratch = join(root, ".local/verify-luster-web")
 const statePath = join(scratch, "run.json")
-// Everything `bun run build` reads from the checkout: sources, served assets, the scripts vite.config.ts
-// imports, root build configuration and the env files Vite and the Cloudflare plugin load.
+// Build and preview inputs. Handle local environment files outside git's content checks.
 const buildInputs = [
   "src",
   "worker",
@@ -24,14 +32,15 @@ const buildInputs = [
   "next-env.d.ts",
   "tsconfig.json",
   "wrangler.jsonc",
-  ":(glob).env*",
-  ":(glob).dev.vars*",
+  "wrangler.pr-preview.jsonc",
+  "migrations",
+  ":(exclude,glob).env*",
+  ":(exclude,glob).dev.vars*",
 ]
-// A build input that differs from HEAD, as git reports it: modified, staged, untracked (??) or ignored (!!).
+type Mode = "production" | "pr-preview"
 type InputChange = { status: string; path: string }
-// What `up` records about each build it makes. `fingerprint` covers HEAD and the contents of every changed input.
-type Stamp = { sha: string; changed: InputChange[]; fingerprint: string }
-type Run = { runId: string; pid: number; port: number; url: string; evidence: string }
+type Stamp = ReturnType<typeof inputState> & { mode: Mode }
+type Run = { runId: string; pid: number; port: number; url: string; evidence: string; mode: Mode }
 // clean-head: built from HEAD with no changed input. modified-inputs: built from HEAD plus the listed changes.
 // stale: HEAD or an input changed after the build. unstamped: dist/ was not built by `up`.
 type Provenance = "clean-head" | "modified-inputs" | "stale" | "unstamped"
@@ -51,6 +60,7 @@ const changedInputs = (): InputChange[] =>
       "status",
       "--porcelain=v1",
       "-z",
+      "--no-renames",
       "--untracked-files=all",
       "--ignored=matching",
       "--",
@@ -61,7 +71,11 @@ const changedInputs = (): InputChange[] =>
     .stdout.split("\0")
     .filter((entry) => entry.length > 3)
     .map((entry) => ({ status: entry.slice(0, 2), path: entry.slice(3) }))
-    .filter((change) => !change.path.startsWith("dist/"))
+const envInputs = () =>
+  readdirSync(root)
+    .filter((path) => path.startsWith(".env") || path.startsWith(".dev.vars"))
+    .sort()
+const hasLocalEnv = (path: string) => path !== ".env.example"
 const inputState = () => {
   const sha = head()
   const changed = changedInputs()
@@ -69,15 +83,24 @@ const inputState = () => {
   for (const { status, path } of changed) {
     const file = join(root, path)
     hash.update(`\0${status}\0${path}\0`)
-    if (existsSync(file) && !path.endsWith("/")) hash.update(readFileSync(file))
+    const info = lstatSync(file, { throwIfNoEntry: false })
+    if (info?.isSymbolicLink()) hash.update(readlinkSync(file))
+    if (info?.isFile()) hash.update(readFileSync(file))
+  }
+  for (const path of envInputs()) {
+    const info = lstatSync(join(root, path), { bigint: true, throwIfNoEntry: false })
+    hash.update(
+      `\0${path}\0${info?.ino}:${info?.mode}:${info?.size}:${info?.mtimeNs}:${info?.ctimeNs}`,
+    )
+    if (hasLocalEnv(path)) changed.push({ status: "local", path })
   }
   return { sha, changed, fingerprint: hash.digest("hex") }
 }
 const stampPath = join(root, "dist/.verify-luster-web-build.json")
 const readStamp = (): Stamp | null =>
   existsSync(stampPath) ? JSON.parse(readFileSync(stampPath, "utf8")) : null
-const provenance = (stamp: Stamp | null, now: Stamp): Provenance =>
-  !stamp
+const provenance = (stamp: Stamp | null, now: ReturnType<typeof inputState>): Provenance =>
+  !stamp?.mode
     ? "unstamped"
     : stamp.fingerprint !== now.fingerprint
       ? "stale"
@@ -101,80 +124,122 @@ const listener = (port: number) =>
     .map(Number)
 const group = (pid: number) =>
   Number(spawnSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim())
-const fail = (message: string): never => {
+function fail(message: string): never {
   console.error("verify-luster-web: " + message)
   process.exit(1)
+}
+const requireNoLocalEnv = () => {
+  if (envInputs().some(hasLocalEnv))
+    fail(
+      "use a clean worktree without local .env* or .dev.vars* files (the .env.example template is OK). Leave the existing files in place. Do not open, move or delete them.",
+    )
 }
 
 // A pinned preview keeps one evidence folder per host, so repeated drive and look calls land together.
 const remoteEvidence = (base: string) =>
   join(root, "shots/verify-luster-web", "preview-" + new URL(base).hostname.split(".")[0])
 
-async function probe(url: string) {
-  const page = await fetch(url + "/?lang=en").catch(() => null)
+async function probe(url: string, mode: Mode) {
+  const get = (path: string) =>
+    fetch(url + path, { signal: AbortSignal.timeout(3_000) }).catch(() => null)
+  const [page, api, catalog] = await Promise.all([
+    get("/?lang=en"),
+    get("/api/v3/inventory?limit=1"),
+    mode === "pr-preview" ? get("/purchase-review") : null,
+  ])
   const html = page?.ok ? await page.text() : ""
-  const api = await fetch(url + "/api/v3/inventory?limit=1").catch(() => null)
-  const body = api?.ok ? ((await api.json()) as { edition?: string }) : null
+  const body = api?.ok
+    ? ((await api.json().catch(() => null)) as { edition?: string; items?: unknown[] } | null)
+    : null
   return {
     page: page?.status ?? 0,
     title: /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? null,
     inventory: api?.status ?? 0,
     edition: body?.edition ?? null,
+    purchaseReview: catalog?.status ?? null,
+    inventoryReady:
+      mode === "pr-preview"
+        ? catalog?.ok === true && Array.isArray(body?.items)
+        : body?.edition === "V3",
   }
 }
 
 async function up() {
+  requireNoLocalEnv()
   const existing = readRun()
   if (existing && alive(existing.pid))
     fail(`a run is already up at ${existing.url} (pid ${existing.pid}); run down first`)
   const port = Number(flag("--port") ?? 5180)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) fail("pass a port from 1024 to 65535")
   if (listener(port).length)
     fail(`port ${port} is taken by a process this helper did not start; pass --port`)
-  if (!rest.includes("--no-build")) {
+  const mode = flag("--mode") ?? "production"
+  if (mode !== "production" && mode !== "pr-preview") fail("use --mode production or pr-preview")
+  if (rest.includes("--no-build")) {
+    const stamp = readStamp()
+    const build = provenance(stamp, inputState())
+    if (stamp?.mode !== mode || build === "stale" || build === "unstamped")
+      fail("the build stamp does not match; run up without --no-build")
+  } else {
     // Read the inputs before building, so an edit made while Vite runs shows up as stale.
     const before = inputState()
-    const build = spawnSync("bun", ["run", "build"], { cwd: root, stdio: "inherit" })
+    const build = spawnSync("bun", ["--no-env-file", "run", "build", "--mode", mode], {
+      cwd: root,
+      stdio: "inherit",
+    })
     if (build.status !== 0) fail("bun run build failed")
-    writeFileSync(stampPath, JSON.stringify(before))
+    writeFileSync(stampPath, JSON.stringify({ ...before, mode }))
   }
   const stamp = readStamp()
   const runId = new Date().toISOString().replace(/[:.]/g, "-")
   const evidence = join(root, "shots/verify-luster-web", runId)
   mkdirSync(evidence, { recursive: true })
   mkdirSync(scratch, { recursive: true })
-  const log = Bun.file(join(scratch, "preview.log")).writer()
+  const log = openSync(join(evidence, "preview.log"), "w")
   const child = spawn(
     "bun",
-    ["run", "start", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+    [
+      "--no-env-file",
+      "run",
+      "start",
+      "--mode",
+      mode,
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--strictPort",
+    ],
     {
       cwd: root,
       detached: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", log, log],
     },
   )
-  child.stdout.on("data", (d) => log.write(d))
-  child.stderr.on("data", (d) => log.write(d))
+  closeSync(log)
   const url = `http://127.0.0.1:${port}`
-  const run: Run = { runId, pid: child.pid!, port, url, evidence }
+  const run: Run = { runId, pid: child.pid!, port, url, evidence, mode }
   writeFileSync(statePath, JSON.stringify(run, null, 2))
-  for (let i = 0; i < 60; i++) {
-    const p = await probe(url)
-    if (p.page === 200 && p.edition === "V3") {
-      child.unref()
-      child.stdout.destroy()
-      child.stderr.destroy()
-      const build = {
-        provenance: provenance(stamp, inputState()),
-        sha: stamp?.sha ?? null,
-        changed: stamp?.changed ?? [],
+  const expires = Date.now() + 60_000
+  while (Date.now() < expires && alive(run.pid)) {
+    const owners = listener(port)
+    if (owners.length > 0 && owners.every((pid) => group(pid) === run.pid)) {
+      const p = await probe(url, mode)
+      if (p.page === 200 && p.inventoryReady) {
+        const build = {
+          provenance: provenance(stamp, inputState()),
+          sha: stamp?.sha ?? null,
+          changed: stamp?.changed ?? [],
+        }
+        console.log(JSON.stringify({ ready: true, ...run, build, ...p }, null, 2))
+        child.unref()
+        return
       }
-      console.log(JSON.stringify({ ready: true, ...run, build, ...p }, null, 2))
-      process.exit(0)
     }
     await Bun.sleep(1000)
   }
   await down()
-  fail("preview did not become ready in 60 s; see the log printed above")
+  fail("preview did not become ready; see preview.log in the evidence directory")
 }
 
 async function doctor() {
@@ -183,35 +248,40 @@ async function doctor() {
   const stamp = readStamp()
   const now = inputState()
   const build = provenance(stamp, now)
+  const portOwnedByRun = owners.length > 0 && owners.every((pid) => group(pid) === run.pid)
   const checks = {
     processAlive: alive(run.pid),
-    portOwnedByRun: owners.length > 0 && owners.every((pid) => group(pid) === run.pid),
-    // Only a build of HEAD with no changed input, and no change since, is this commit.
+    portOwnedByRun,
     builtFromHead: build === "clean-head",
     build,
+    mode: run.mode,
     builtSha: stamp?.sha ?? null,
     head: now.sha,
     builtWithChanges: stamp?.changed ?? [],
     changedSinceBuild: build === "stale" ? now.changed : [],
-    ...(await probe(run.url)),
+    ...(portOwnedByRun ? await probe(run.url, run.mode) : null),
   }
   const ok =
     checks.processAlive &&
     checks.portOwnedByRun &&
-    checks.builtFromHead &&
+    (build === "clean-head" || build === "modified-inputs") &&
     checks.page === 200 &&
-    checks.edition === "V3"
+    checks.inventoryReady
   console.log(JSON.stringify({ ok, url: run.url, evidence: run.evidence, checks }, null, 2))
   if (!ok) process.exit(1)
 }
 
 function drive() {
-  const run = readRun()
-  const base = flag("--base") ?? run?.url ?? fail("no run is up and no --base given")
-  const evidence = flag("--base") ? remoteEvidence(base) : run!.evidence
+  requireNoLocalEnv()
+  const run = readRun() ?? fail("no run is up; run up first")
+  if (flag("--base")) fail("drive uses the local run; use look for an existing preview URL")
   const spec = rest[0] ?? fail("drive needs a spec, e.g. routes.spec.ts")
+  if (!/^[\w.-]+\.spec\.ts$/.test(spec) || spec.endsWith(".devnet.spec.ts"))
+    fail("drive requires a local spec filename and does not run Devnet purchase tests")
+  if (!flag("-g")) fail("pass -g with the reviewed test title")
   const label = (flag("--label") ?? spec).replace(/[^\w.-]+/g, "-")
-  const out = join(evidence, "drive", label)
+  if (!label || label === "." || label === "..") fail("pass a filename for --label")
+  const out = join(run.evidence, "drive", label)
   mkdirSync(out, { recursive: true })
   // The repo config keeps screenshots for failures only; this run-local overlay keeps the final frame of every test.
   mkdirSync(scratch, { recursive: true })
@@ -223,6 +293,9 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
 `,
   )
   const args = [
+    "--no-env-file",
+    "x",
+    "--no-install",
     "playwright",
     "test",
     spec,
@@ -236,21 +309,34 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
     "list,json",
   ]
   for (const name of ["-g", "--project"]) if (flag(name)) args.push(name, flag(name)!)
-  const result = spawnSync("bunx", args, {
+  const result = spawnSync("bun", args, {
     cwd: root,
     stdio: "inherit",
-    env: { ...process.env, BASE_URL: base, PLAYWRIGHT_JSON_OUTPUT_NAME: join(out, "report.json") },
+    env: {
+      ...process.env,
+      BASE_URL: run.url,
+      DEMO_PREVIEW_URL: "",
+      PR_PREVIEW_URL: run.mode === "pr-preview" ? run.url : "",
+      PLAYWRIGHT_JSON_OUTPUT_NAME: join(out, "report.json"),
+    },
   })
   console.log(`evidence: ${out}`)
   process.exit(result.status ?? 1)
 }
 
 async function look() {
+  const { chromium, devices, webkit } = await import("@playwright/test")
   const run = readRun()
   const base = flag("--base") ?? run?.url ?? fail("no run is up and no --base given")
   const evidence = flag("--base") ? remoteEvidence(base) : run!.evidence
   const path = rest[0] ?? "/"
+  const target = new URL(path, base)
+  const origin = new URL(base).origin
+  if (target.origin !== origin) fail("look takes a path on the selected server")
   const width = Number(flag("--width") ?? 1440)
+  const signIn = rest.includes("--sign-in")
+  if (signIn && (flag("--base") || run?.mode !== "production" || target.pathname !== "/"))
+    fail("--sign-in requires the local Gacha page in production mode")
   const phone = width < 600
   const browser = await (phone ? webkit : chromium).launch()
   const context = await browser.newContext(
@@ -259,37 +345,47 @@ async function look() {
       : { viewport: { width, height: 900 } },
   )
   const page = await context.newPage()
-  const origin = new URL(base).origin
-  const consoleLines: string[] = []
+  const consoleMessages: { type: string; text: string; sourceUrl: string }[] = []
   const pageErrors: string[] = []
   const badResponses: string[] = []
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning")
-      consoleLines.push(`${m.type()}: ${m.text()}`)
+      consoleMessages.push({ type: m.type(), text: m.text(), sourceUrl: m.location().url })
   })
   page.on("pageerror", (e) => pageErrors.push(e.message))
   page.on("response", (r) => {
     if (r.status() >= 400 && new URL(r.url()).origin === origin)
       badResponses.push(`${r.status()} ${r.url()}`)
   })
-  await page.goto(new URL(path, base).href, { waitUntil: "networkidle" })
+  await page.goto(target.href, { waitUntil: "networkidle" })
   await page
     .locator("main .sk")
     .first()
     .waitFor({ state: "detached", timeout: 15_000 })
     .catch(() => {})
-  const target = new URL(path, base)
+  let emailAcceptsTyping: boolean | null = null
+  if (signIn) {
+    emailAcceptsTyping = await (async () => {
+      await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
+      const email = page.locator("#privy-modal-content input[type=email]")
+      const sample = "visitor@example.invalid"
+      await email.waitFor({ state: "visible", timeout: 10_000 })
+      await email.pressSequentially(sample, { timeout: 10_000 })
+      return (await email.inputValue()) === sample
+    })().catch(() => false)
+  }
   const slug = [
     target.pathname.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "top",
     target.search.replace(/[^\w]+/g, "-").replace(/^-|-$/g, ""),
     width,
+    signIn && "sign-in",
   ]
     .filter(Boolean)
     .join("-")
   mkdirSync(join(evidence, "look"), { recursive: true })
   await page.screenshot({ path: join(evidence, "look", slug + ".png"), fullPage: false })
   const report = {
-    requested: new URL(path, base).href,
+    requested: target.href,
     finalUrl: page.url(),
     sameOrigin: new URL(page.url()).origin === origin,
     engine: phone ? "webkit" : "chromium",
@@ -306,7 +402,8 @@ async function look() {
         .innerText()
         .catch(() => "")
     ).slice(0, 400),
-    consoleLines,
+    emailAcceptsTyping,
+    consoleMessages,
     pageErrors,
     badResponses,
   }
@@ -315,6 +412,7 @@ async function look() {
   console.log(
     JSON.stringify({ evidence: join(evidence, "look", slug + ".png"), ...report }, null, 2),
   )
+  if (emailAcceptsTyping === false) process.exitCode = 1
 }
 
 async function down() {
@@ -345,7 +443,7 @@ async function down() {
 const commands: Record<string, () => unknown> = { up, doctor, drive, look, down }
 if (!commands[command]) {
   console.log(
-    "usage: verify.ts up [--port 5180] [--no-build] | doctor | drive <spec> [-g title] [--project p] [--label l] [--base url] | look <path> [--width 1440|390] [--base url] | down",
+    "usage: verify.ts up [--mode production|pr-preview] [--port 5180] [--no-build] | doctor | drive <spec> -g title [--project p] [--label l] | look <path> [--width 1440|390] [--base url | --sign-in] | down",
   )
   process.exit(command === "help" ? 0 : 1)
 }

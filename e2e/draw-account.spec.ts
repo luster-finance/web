@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { clusters } from "../src/clusters"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
@@ -412,6 +413,77 @@ test("a page left while its quote is coming back asks for no signature", async (
     release.resolve()
   }
 })
+
+const fee = (page: Page, from: string) =>
+  from === "/" ? page.locator("#m-action .network-cost dd") : page.locator(".draw-cost-fee").first()
+const press = (page: Page, from: string) => (from === "/" ? panel(page) : drawLink(page))
+
+/** Answers the rent read, which the fee is made of, only as the test says. */
+async function holdFee(page: Page) {
+  const release = Promise.withResolvers<void>()
+  const rent = { unreadable: false, release: release.resolve }
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    if (route.request().postDataJSON().method !== "getMinimumBalanceForRentExemption")
+      return route.fallback()
+    if (rent.unreadable) return route.fulfill({ status: 503 })
+    await release.promise
+    await route.fallback()
+  })
+  return rent
+}
+
+for (const from of ["/", "/market", "/profile", "/coins/10"])
+  for (const seen of [true, false])
+    test(`a press from ${from} ${seen ? "beside its fee skips" : "before its fee keeps"} the confirmation`, async ({
+      page,
+    }) => {
+      const { control } = await serve(page, testChain({ buyer: a }))
+      const calls = await installSession(page, alice, null)
+      const rent = await holdFee(page)
+      if (seen) rent.release()
+      try {
+        await page.goto(from + "?lang=en")
+        await expect(account(page)).toBeVisible()
+        if (seen) await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+        else await expect(fee(page, from).locator(".sk")).toHaveCount(1)
+        await press(page, from).click()
+        rent.release()
+        await expect.poll(() => calls.signatures).toHaveLength(1)
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-draw-confirmation",
+          seen ? "hidden" : "shown",
+        )
+        expect(control.quoted).toEqual([BigInt(price)])
+      } finally {
+        rent.release()
+      }
+    })
+
+for (const from of ["/market", "/profile", "/coins/10"])
+  test(`a press from ${from} starts nothing until its fee can be read`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const rent = await holdFee(page)
+    rent.release()
+    rent.unreadable = true
+    await page.goto(from + "?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(fee(page, from)).toHaveText("—")
+    // A pointer does not wait for the control to be enabled, and neither does this press.
+    await drawLink(page).click({ force: true })
+    await page.waitForTimeout(500)
+    expect(new URL(page.url()).pathname).toBe(from)
+    await expect(drawLink(page)).toHaveAttribute("aria-disabled", "true")
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+
+    rent.unreadable = false
+    await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+    await expect(drawLink(page)).not.toHaveAttribute("aria-disabled")
+    await drawLink(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+    expect(control.quoted).toEqual([BigInt(price)])
+  })
 
 for (const from of ["/market", "/profile", "/coins/10"]) {
   for (const navigation of ["router", "document"] as const)

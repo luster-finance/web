@@ -1,4 +1,9 @@
-import { finishLogin, publishProviderSession, session } from "../../../src/privy"
+import {
+  finishLogin,
+  publishProviderSession,
+  session,
+  type SignTransactionUIOptions,
+} from "../../../src/privy"
 import { connectedWallet } from "../../../src/wallet-access"
 
 export type FixtureAccount = { id: string; address: string | null }
@@ -58,7 +63,12 @@ export async function logout() {
   localStorage.removeItem(accountKey)
 }
 
-export async function sign(_bytes: Uint8Array, address: string) {
+export async function sign(
+  _bytes: Uint8Array,
+  address: string,
+  uiOptions?: SignTransactionUIOptions,
+) {
+  document.documentElement.dataset.drawConfirmation = uiOptions ? "hidden" : "shown"
   window.dispatchEvent(new CustomEvent("draw-account-test-sign", { detail: { address } }))
   throw new Error("User rejected the request.")
 }

@@ -1,8 +1,11 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { DrawCost } from "../src/draw-cost"
+import { readUntilKnown } from "../src/edition/draw-cost"
 import { drawPrice } from "../src/gacha/draw-price"
+import { NetworkCostRateLimit } from "../src/gacha/network-cost"
 import { sol } from "../src/gacha/purchase-view"
 import type { Display } from "../src/i18n/server"
 import { MarketCatalog } from "../src/market-catalog"
@@ -27,6 +30,59 @@ test("draw controls describe their price and network cost in the first HTML", ()
     expect(html).toContain(`aria-describedby="${id}"`)
     expect(html).toContain(`id="${id}"`)
     expect(html).toContain(sol(drawPrice()!))
-    expect(html).toContain("+ ネットワーク費用")
+    expect(html).toContain("+ 費用(返金なし)")
   }
+})
+
+test("the short fee name says in every language that it is not refunded", () => {
+  for (const [locale, name] of [
+    ["en", "+ Fee (no refund)"],
+    ["ja", "+ 費用(返金なし)"],
+    ["zh-CN", "+ 费用(不退还)"],
+    ["ko", "+ 비용(환불 안 됨)"],
+  ] as const)
+    expect(renderToStaticMarkup(<DrawCost id="fee" display={{ ...display, locale }} />)).toContain(
+      name,
+    )
+})
+
+test("a fee that cannot be read is asked for again, less and less often, until it arrives", async () => {
+  const clock = spyOn(Date, "now").mockReturnValue(0)
+  const waits: number[] = []
+  let reads = 0
+  let unreadable = 0
+  try {
+    const value = await readUntilKnown({
+      async read() {
+        reads++
+        if (reads === 2) throw new NetworkCostRateLimit("45")
+        if (reads < 7) throw new Error("No fee answer")
+        return 3_000_000
+      },
+      onUnreadable: () => unreadable++,
+      async wait(until) {
+        waits.push(until)
+        return true
+      },
+    })
+    expect(value).toBe(3_000_000)
+    expect(unreadable).toBe(6)
+    expect(waits).toEqual([5_000, 45_000, 20_000, 40_000, 60_000, 60_000])
+  } finally {
+    clock.mockRestore()
+  }
+})
+
+test("a page that was left asks for no more fees", async () => {
+  let reads = 0
+  const value = await readUntilKnown({
+    read() {
+      reads++
+      return Promise.reject(new Error("No fee answer"))
+    },
+    onUnreadable() {},
+    wait: async () => false,
+  })
+  expect(value).toBeUndefined()
+  expect(reads).toBe(1)
 })

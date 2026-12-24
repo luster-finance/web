@@ -64,6 +64,8 @@ export function installFreeDrawIntent(
   const requestDraw = (event: MouseEvent) => {
     const link =
       event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]")
+    // The fee beside it cannot be read yet (draw-cost.ts), so the press neither draws nor leaves the page.
+    if (link && link.matches("[data-free-draw][aria-disabled=true]")) return event.preventDefault()
     if (
       !link ||
       link.target ||

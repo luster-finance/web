@@ -313,6 +313,12 @@ function signer(address: string) {
 
 export const canSign = (address: string) => !!signer(address)
 
+/** Only the buyer's embedded wallet follows the page's choice. Another wallet always shows its own confirmation. */
+export function signingOptions(standardWallet: object, uiOptions?: SignTransactionUIOptions) {
+  const embedded = "isPrivyWallet" in standardWallet && standardWallet.isPrivyWallet === true
+  return embedded && uiOptions ? { options: { uiOptions } } : undefined
+}
+
 export async function sign(
   bytes: Uint8Array,
   address: string,
@@ -320,13 +326,11 @@ export async function sign(
 ) {
   const wallet = signer(address)
   if (!actions || !wallet) throw new Error("The signed-in wallet is no longer available.")
-  const { standardWallet } = wallet
-  const embedded = "isPrivyWallet" in standardWallet && standardWallet.isPrivyWallet === true
   const { signedTransaction } = await actions.signing.signTransaction({
     wallet,
     transaction: bytes,
     chain: CHAIN,
-    ...(embedded && uiOptions && { options: { uiOptions } }),
+    ...signingOptions(wallet.standardWallet, uiOptions),
   })
   return signedTransaction
 }

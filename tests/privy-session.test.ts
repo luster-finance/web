@@ -54,6 +54,55 @@ test("only an opt-in signature for an email session asks Privy to hide its confi
   }
 })
 
+test("only the embedded wallet takes the option that hides Privy's confirmation", async () => {
+  const { signingOptions } = await import("../src/privy-provider")
+  const hidden = { showWalletUIs: false } as const
+  expect(signingOptions({ isPrivyWallet: true }, hidden)).toEqual({
+    options: { uiOptions: hidden },
+  })
+  expect(signingOptions({ isPrivyWallet: true })).toBeUndefined()
+  for (const external of [{}, { isPrivyWallet: false }, { name: "Phantom" }])
+    expect(signingOptions(external, hidden)).toBeUndefined()
+})
+
+test("a login without a reported wallet is told apart from a buyer whose first wallet is being made", async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("http://localhost/"),
+  })
+  const { finishLogin, publishProviderSession, signIn } = await import("../src/privy")
+  const provider = await import("../src/privy-provider")
+  const start = spyOn(provider, "start").mockResolvedValue(undefined)
+  const login = spyOn(provider, "login")
+  const reported = async (method: string, answer: () => void) => {
+    login.mockImplementation(() => {
+      const user = { id: method, email: null, method }
+      publishProviderSession({ ...guest, authenticated: true, user }, [])
+      answer()
+    })
+    const accounts: unknown[] = []
+    await signIn((account) => accounts.push(account))
+    publishProviderSession(guest, [])
+    return accounts
+  }
+  try {
+    // Solana sign-in, but Privy named no account: the draw does not go on by itself.
+    expect(
+      await reported("wallet", () => finishLogin("success", "wallet", null, null, true)),
+    ).toEqual([{ user: "wallet", address: undefined }])
+    expect(await reported("email", () => finishLogin("success", "email"))).toEqual([
+      { user: "email", address: null },
+    ])
+  } finally {
+    publishProviderSession(guest, [])
+    login.mockRestore()
+    start.mockRestore()
+    if (previous) Object.defineProperty(globalThis, "location", previous)
+    else Reflect.deleteProperty(globalThis, "location")
+  }
+})
+
 test("Privy publishes a complete account and holds it through a readiness gap", async () => {
   const priorLocation = Object.getOwnPropertyDescriptor(globalThis, "location")
   Object.defineProperty(globalThis, "location", {

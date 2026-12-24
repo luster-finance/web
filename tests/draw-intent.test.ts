@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test"
 
 import {
   accountAtDrawPress,
+  bindFirstDrawWallet,
   claimLinkedDraw,
   discardLinkedDraw,
   drawAccountKey,
@@ -9,6 +10,7 @@ import {
   pressIsCurrent,
   rememberDrawAccount,
   sameDrawAccount,
+  type DrawPress,
   type LinkedDraw,
 } from "../src/edition/draw-intent"
 import { memoryStorage } from "./purchase-fixture"
@@ -27,6 +29,16 @@ test("an early press uses the last complete account only until logout", () => {
   rememberDrawAccount(null, writes)
   expect(beforeReady()).toBeUndefined()
   expect(accountAtDrawPress(undefined, storage.getItem(drawAccountKey), true)).toBeNull()
+})
+
+test("a press made while the first wallet is created keeps that wallet when it is replaced", () => {
+  const press: DrawPress = { at: 1_000, account: { user: "buyer", address: null } }
+  expect(bindFirstDrawWallet(press, null)).toBe(false)
+  expect(bindFirstDrawWallet(press, { user: "another buyer", address: "wallet" })).toBe(false)
+  expect(bindFirstDrawWallet(press, account)).toBe(true)
+  expect(bindFirstDrawWallet(press, { ...account, address: "replacement" })).toBe(false)
+  expect(press.account).toEqual(account)
+  expect(sameDrawAccount(press.account!, { ...account, address: "replacement" })).toBe(false)
 })
 
 test("a signed-in press is bounded by its wallet, user and 30 seconds", () => {

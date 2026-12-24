@@ -35,24 +35,56 @@ function whenVisibleAfter(retryAt: number, signal: AbortSignal) {
   })
 }
 
+const RETRY_MS = 5_000
+const SLOWEST_RETRY_MS = 60_000
+
+/** Reads until there is an answer, with longer and longer waits. `wait` says whether anyone still needs it. */
+export async function readUntilKnown<T>({
+  read,
+  onUnreadable,
+  wait,
+}: {
+  read: () => Promise<T>
+  onUnreadable: () => void
+  wait: (until: number) => Promise<boolean>
+}): Promise<T | undefined> {
+  for (let delay = RETRY_MS; ; delay = Math.min(delay * 2, SLOWEST_RETRY_MS)) {
+    try {
+      return await read()
+    } catch (error) {
+      onUnreadable()
+      const limited = error instanceof NetworkCostRateLimit ? error.retryAt : 0
+      if (!(await wait(Math.max(limited, Date.now() + delay)))) return
+    }
+  }
+}
+
+/** A draw next to a fee nobody can read takes no press, like the panel's own button. */
+function allowDraw(row: Element | null, allowed: boolean) {
+  if (!row?.id) return
+  for (const control of document.querySelectorAll<HTMLElement>(`[aria-describedby="${row.id}"]`))
+    if (allowed) {
+      control.removeAttribute("aria-disabled")
+      delete control.dataset.look
+    } else {
+      control.setAttribute("aria-disabled", "true")
+      control.dataset.look = "blocked"
+    }
+}
+
 export async function mountDrawCost(root: HTMLElement, signal: AbortSignal) {
   const node = root.querySelector<HTMLElement>(".draw-cost-fee")!
-  showDrawFee(node, cachedNetworkCost()?.cost)
   const active = () => !signal.aborted && node.isConnected
-  const paint = (cost: number | null) => {
-    if (active()) showDrawFee(node, cost)
+  const show = (cost: number | null | undefined) => {
+    showDrawFee(node, cost)
+    allowDraw(node.closest(".draw-cost"), cost !== null)
   }
-  const read = async () => {
-    const value = await networkCost()
-    paint(value.cost)
-    return value
-  }
-  try {
-    return await read()
-  } catch (error) {
-    paint(null)
-    if (!active()) return
-    const retryAt = error instanceof NetworkCostRateLimit ? error.retryAt : Date.now() + 5_000
-    if ((await whenVisibleAfter(retryAt, signal)) && active()) return read().catch(() => undefined)
-  }
+  show(cachedNetworkCost()?.cost)
+  const value = await readUntilKnown({
+    read: () => networkCost(),
+    onUnreadable: () => active() && show(null),
+    wait: async (until) => active() && (await whenVisibleAfter(until, signal)) && active(),
+  })
+  if (value && active()) show(value.cost)
+  return value
 }

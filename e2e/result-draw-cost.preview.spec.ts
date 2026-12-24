@@ -95,7 +95,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               })
               if (fee === "matched")
                 await expect(button).toHaveAccessibleDescription(
-                  [message("Per draw", lang), price, message("+ Network costs", lang), cost].join(
+                  [message("Per draw", lang), price, message("+ Fee (no refund)", lang), cost].join(
                     " ",
                   ),
                 )

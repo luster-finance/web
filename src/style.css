@@ -819,6 +819,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   #result-draw-cost .draw-cost-label {margin-left:10px}
 }
 .btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
+.btn-secondary[data-look=blocked] {opacity:.55}
 .draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}

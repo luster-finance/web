@@ -189,50 +189,69 @@ describe("one purchase", () => {
     expect(tab.wallet.hidden).toEqual([false])
   })
 
-  for (const reason of ["expired", "differentAccount"] as const)
-    test(`an intent blocked by ${reason} before the quote leaves the next draw available`, async () => {
-      const chain = testChain()
-      const check = chain.rpc.getGenesisHash
-      let valid = true
-      let quotes = 0
-      chain.rpc.getGenesisHash = async () => {
-        valid = false
-        return check()
-      }
-      const tab = await visit(chain, memoryStorage(), {
-        quote: (request) => {
-          quotes++
-          return chain.quote(request)
-        },
+  // With both amounts on screen, no wallet confirmation stands between the press and the signature.
+  for (const [confirmation, amounts] of [
+    ["with", undefined],
+    ["without", { price: PRICE, cost: COST }],
+  ] as const)
+    for (const reason of ["expired", "differentAccount"] as const) {
+      test(`a press ${confirmation} confirmation blocked by ${reason} before the quote leaves the next draw available`, async () => {
+        const chain = testChain()
+        const check = chain.rpc.getGenesisHash
+        let valid = true
+        let quotes = 0
+        chain.rpc.getGenesisHash = async () => {
+          valid = false
+          return check()
+        }
+        const tab = await visit(chain, memoryStorage(), {
+          quote: (request) => {
+            quotes++
+            return chain.quote(request)
+          },
+        })
+        await tab.press(() => (valid ? null : reason), amounts)
+        expect(quotes).toBe(0)
+        expect(tab.wallet.asked).toBe(0)
+        expect(tab.view().step).toBe("ready")
+        if (reason === "expired")
+          expect(tab.view().notice).toMatchObject({ about: "unreadable", title: "Can’t check now" })
+        else expect(tab.view().notice).toBeNull()
+        await tab.press(undefined, amounts)
+        expect(quotes).toBe(1)
+        expect(tab.wallet.hidden).toEqual([!!amounts])
+        expect(tab.chain.calls.sent).toBe(1)
       })
-      await tab.press(() => (valid ? null : reason))
-      expect(quotes).toBe(0)
-      expect(tab.wallet.asked).toBe(0)
-      expect(tab.view().step).toBe("ready")
-      if (reason === "expired")
-        expect(tab.view().notice).toMatchObject({ about: "unreadable", title: "Can’t check now" })
-      else expect(tab.view().notice).toBeNull()
-      await tab.press()
-      expect(quotes).toBe(1)
-      expect(tab.chain.calls.sent).toBe(1)
-    })
 
-  test("an abandoned press asks for no signature once its quote arrives", async () => {
-    const chain = testChain()
-    let valid = true
-    const tab = await visit(chain, memoryStorage(), {
-      async quote(request) {
-        const answer = await chain.quote(request)
-        valid = false
-        return answer
-      },
-    })
-    await tab.press(() => (valid ? null : "differentAccount"))
-    expect(tab.wallet.asked).toBe(0)
-    expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read().open).toBeUndefined()
-    await tab.press()
-    expect(tab.wallet.asked).toBe(1)
+      test(`a press ${confirmation} confirmation asks for no signature when ${reason} as its quote arrives`, async () => {
+        const chain = testChain()
+        let valid = true
+        const tab = await visit(chain, memoryStorage(), {
+          async quote(request) {
+            const answer = await chain.quote(request)
+            valid = false
+            return answer
+          },
+        })
+        await tab.press(() => (valid ? null : reason), amounts)
+        expect(tab.wallet.asked).toBe(0)
+        expect(tab.chain.calls.sent).toBe(0)
+        expect(tab.record.read().open).toBeUndefined()
+        await tab.press(undefined, amounts)
+        expect(tab.wallet.asked).toBe(1)
+      })
+    }
+
+  test("a quote above the price on screen is never signed, with or without confirmation", async () => {
+    for (const amounts of [undefined, { price: PRICE, cost: COST }]) {
+      const chain = testChain()
+      const tab = await visit(chain, memoryStorage(), {
+        quote: (request) => chain.quote({ ...request, price: PRICE + 1 }),
+      })
+      await tab.press(undefined, amounts)
+      expect(tab.wallet.asked).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+    }
   })
 
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {

@@ -142,7 +142,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               [
                 message("Per draw", lang),
                 price,
-                message("+ Network costs", lang),
+                message("+ Fee (no refund)", lang),
                 localizedAmount,
               ].join(" "),
             )
@@ -203,7 +203,7 @@ test("the price row shares one rent request across page loads until it expires",
 })
 
 for (const { path, row } of locations.slice(1))
-  test(`the ${path} price row retries one failed RPC read only when visible`, async ({ page }) => {
+  test(`the ${path} price row retries a failed RPC read only when visible`, async ({ page }) => {
     await page.clock.install()
     await page.addInitScript(() => {
       Object.defineProperty(document, "hidden", { configurable: true, value: true })
@@ -216,7 +216,8 @@ for (const { path, row } of locations.slice(1))
       rentReads++
       if (limit && rentReads === 1)
         return route.fulfill({ status: 429, headers: { "Retry-After": "45" } })
-      if (path === "/coins/51" || rentReads === 1) return route.fulfill({ status: 503 })
+      if (rentReads === 1 || (path === "/coins/51" && rentReads === 2))
+        return route.fulfill({ status: 503 })
       return route.fulfill({
         json: { jsonrpc: "2.0", id, result: (Number(params[0]) + 128) * rentPerByte },
       })
@@ -238,8 +239,19 @@ for (const { path, row } of locations.slice(1))
     expect(rentReads).toBe(1)
     await show(false)
     await expect.poll(() => rentReads).toBe(2)
-    await expect(fee).toHaveText(path === "/coins/51" ? "—" : amount)
+    const button = page.locator(`[aria-describedby="${row.slice(1)}"]`)
+    if (path === "/coins/51") {
+      await expect(fee).toHaveText("—")
+      await expect(button).toHaveAttribute("aria-disabled", "true")
+      // The second wait is twice the first.
+      await page.clock.fastForward(8_000)
+      expect(rentReads).toBe(2)
+      await page.clock.fastForward(3_000)
+      await expect.poll(() => rentReads).toBe(3)
+    }
+    await expect(fee).toHaveText(amount)
+    await expect(button).not.toHaveAttribute("aria-disabled")
     await page.clock.fastForward(60_000)
-    expect(rentReads).toBe(2)
+    expect(rentReads).toBe(path === "/coins/51" ? 3 : 2)
     expect((await page.locator(row).boundingBox())!.height).toBe(height)
   })

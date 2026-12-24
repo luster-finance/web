@@ -93,8 +93,8 @@ export async function ingest(
     if (body === null) return new Response(null, { status: 413 })
     const parts = body.trimEnd().split("\n", 4)
     if (parts.length === 3 && record(JSON.parse(parts[1])).type === "event") {
-      event = safeEvent(JSON.parse(parts[2]), origin)
-      if (record(JSON.parse(parts[0])).event_id !== event?.event_id) event = null
+      const candidate = safeEvent(JSON.parse(parts[2]), origin)
+      if (record(JSON.parse(parts[0])).event_id === candidate?.event_id) event = candidate
     }
   } catch {
     /* Treat malformed bytes and JSON alike. */

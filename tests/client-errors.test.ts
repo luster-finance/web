@@ -213,6 +213,25 @@ test("reject malformed, excessive and ambiguous envelopes before reading storage
   }
 })
 
+test("validates the complete diagnostic envelope", async () => {
+  const [header, item, payload] = envelope(event).split("\n")
+  const keys: string[] = []
+  const logs: unknown[] = []
+  const response = await ingest(
+    post([header.slice(0, -1), item, payload].join("\n")),
+    {
+      get: async (key) => {
+        keys.push(key)
+        return null
+      },
+    },
+    (entry) => logs.push(entry),
+  )
+  expect(response.status).toBe(400)
+  expect(keys).toEqual([])
+  expect(logs).toEqual([])
+})
+
 test("foreign and unrecognized frames stay anonymous and only four unique chunks reach R2", async () => {
   const filenames = [
     "https://external.invalid" + chunk,

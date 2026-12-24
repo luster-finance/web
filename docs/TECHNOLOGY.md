@@ -32,7 +32,7 @@ Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の�
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと見積もりの API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
+V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が毎分のcronと`/api/v3/*`を受け、ページと見積もりのAPIはvinextに渡す。`V3_RPC_URLS`はWorker側に設定し、ローカルではWranglerのD1を使う。WorkerのRPCリクエストは`redirect: "error"`を指定する。互換日`2026-12-01`では、`worker/entry.ts`を使う各Wrangler設定で`fetch_redirect_error`を有効にする。
 
 テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 

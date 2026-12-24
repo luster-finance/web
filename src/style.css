@@ -520,7 +520,7 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 
 @media (max-width: 639px) {
   .wallet-card:not(:has(.wallet-actions)), html[data-session=out] .wallet-card { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
-  .wallet-card { padding: 16px 20px; min-height: 198px }
+  .wallet-card { padding: 16px 20px; min-height: 238px }
   .wallet-purchase { width: 100% }
   .wallet-actions .btn { flex: 1; padding-inline: 12px }
 }
@@ -850,6 +850,11 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 #coin-page .pack-link {margin-block:12px}
 @media (max-width: 767px) { #coin-page .pack-link {margin-top:8px} }
+@media (max-width: 374px) {
+  .back-link:has(+ #coin-page) {margin-bottom:4px}
+  #coin-page .coin-view {gap:8px}
+  #coin-page .pack-link {margin-top:4px}
+}
 .btn-draw[data-look=draw]::before,.draw-bar > [data-look=draw]::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}

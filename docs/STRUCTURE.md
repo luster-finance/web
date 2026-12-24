@@ -35,6 +35,7 @@
 | [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                           |
 | [migrations](../migrations)                                                                        | インデックス用 D1 のテーブル定義。配信前とローカル起動時に適用する                                   |
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
+| [e2e/fade-paint.ts](../e2e/fade-paint.ts)・[e2e/fade-pixels.ts](../e2e/fade-pixels.ts)             | フェードの終わりに濃さの値だけが下がったコマの判定と、番号付きの画像の撮影                           |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、コインの公開 JSON の項目と公開条件は [inventory](inventory.md)、発行済みの V3 は [inventory-v3](inventory-v3.md) に記録する。

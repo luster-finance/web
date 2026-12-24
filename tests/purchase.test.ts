@@ -441,6 +441,39 @@ describe("a press", () => {
       expect(p.view().step).toBe("ready")
     })
 
+    test("a press that expires during the balance read asks for neither SOL nor a quote", async () => {
+      for (const answer of [null, false, true]) {
+        const p = setup()
+        p.chain.funded = async () => (p.calls.balance === 1 ? null : answer)
+        let expired = false
+        void p.flow.draw(() => (expired ? "expired" : null))
+        await settle()
+        expect(p.view().step).toBe("preparing")
+        expired = true
+        await pass(700)
+        expect(p.state()).toMatchObject({ own: null, after: { kind: "expiredPress" } })
+        expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
+        page.abort()
+      }
+    })
+
+    test("a buyer who changes during the balance read gets no notice, SOL sheet or quote", async () => {
+      for (const answer of [null, false, true]) {
+        const p = setup()
+        p.chain.funded = async () => (p.calls.balance === 1 ? null : answer)
+        let changed = false
+        void p.flow.draw(() => (changed ? "differentAccount" : null))
+        await settle()
+        expect(p.view().step).toBe("preparing")
+        changed = true
+        await pass(700)
+        expect(p.state()).toMatchObject({ own: null, after: null })
+        expect(p.view()).toMatchObject({ step: "ready", notice: null })
+        expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
+        page.abort()
+      }
+    })
+
     test("Check again clears the earlier preparation error once the pool can be read", async () => {
       const p = setup()
       p.chain.funded = null

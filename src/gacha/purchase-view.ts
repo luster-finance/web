@@ -186,7 +186,7 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
           detail: "A network fee may have been charged.",
           stays: true,
         }
-  if (step === "unreadable" || after?.kind === "unprepared" || after?.kind === "expiredPress")
+  if (step === "unreadable" || after?.kind === "expiredPress" || after?.kind === "unprepared")
     return {
       about: "unreadable",
       kind: "error",

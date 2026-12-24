@@ -1,6 +1,7 @@
 # Web PR previews
 
-Same-repository pull requests build the exact head in GitHub Actions. The announcement runs from
+Review-ready pull requests from the same repository build the exact head in GitHub Actions.
+Marking a draft ready starts the build, and returning to draft cancels a build in progress. The announcement runs from
 the default branch when a PR build is requested or completed. It checks the isolated Worker for this PR and updates
 one comment with the current SHA and either a verified fixed URL or an awaiting-upload status.
 
@@ -46,8 +47,8 @@ answers the sample wallet's balance.
 Install the announcement workflow and its script on the default branch. Port the read-only build
 workflow, preview config and build mode to active release branches. The announcement discovers
 open PRs for the build's head branch, including those targeting a release.
-Once the default-branch workflow and this build port are in place, open a new release PR or
-push a new commit to an existing one. Check the build run and the announcement, publish the
+Once the default-branch workflow and this build port are in place, open a review-ready release PR,
+mark a draft ready, or push a new commit to a review-ready PR. Check the build run and the announcement, publish the
 reviewed head, and rerun the announcement to confirm its fixed link.
 Temporarily disabling the two workflows stops automated checks
 and comments. Previously shared fixed URLs are part of the separate Worker's deployment history.

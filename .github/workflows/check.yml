@@ -1,6 +1,7 @@
 name: check
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main, "release/**"]
   workflow_call:
@@ -14,10 +15,11 @@ permissions:
 
 concurrency:
   group: ${{ inputs.force_full && 'ci-full' || 'ci' }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   classify:
+    if: ${{ !github.event.pull_request.draft }}
     permissions:
       contents: read
       actions: read
@@ -213,7 +215,12 @@ jobs:
       - name: Require the checks selected for this change
         env:
           NEEDS: ${{ toJSON(needs) }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          if [[ "$PR_DRAFT" == true ]]; then
+            echo '::error::ドラフトPRのため検査していません。'
+            exit 1
+          fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           if jq -e '.classify.outputs.review == "true"' <<< "$NEEDS" >/dev/null; then
             echo '::notice::購入・署名・サインインに関わるため、独立レビューが必要です。'

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
+import type { EcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
 import { drawPrice } from "../src/gacha/draw-price"
 import { testChain } from "../tests/purchase-fixture"
@@ -20,6 +21,9 @@ export async function serve(page: Page, chain = testChain()) {
     intake: "open" as "open" | "stopped" | "unavailable",
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
+    proof: undefined as EcvrfProof | undefined,
+    forbiddenAccount: undefined as string | undefined,
+    forbiddenReads: 0,
     decline: false,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
@@ -49,6 +53,7 @@ export async function serve(page: Page, chain = testChain()) {
   const context = () => ({ slot: chain.slot() })
   const methods: Record<string, (params: never[]) => unknown> = {
     getGenesisHash: () => rpc.getGenesisHash(),
+    getSlot: () => rpc.getSlot(),
     getBalance: () => ({ context: context(), value: control.balance }),
     getMinimumBalanceForRentExemption: ([size]) => (Number(size) + 128) * RENT_PER_BYTE,
     getLatestBlockhash: async () => ({
@@ -91,6 +96,14 @@ export async function serve(page: Page, chain = testChain()) {
   await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
     count(method)
+    if (
+      control.forbiddenAccount &&
+      ((method === "getMultipleAccounts" && params[0].includes(control.forbiddenAccount)) ||
+        (method === "getAccountInfo" && params[0] === control.forbiddenAccount))
+    ) {
+      control.forbiddenReads++
+      return route.fulfill({ status: 503, body: "Account reads are disabled" })
+    }
     if (control.silent.has(method)) return
     if (control.unreadable && method !== "getBalance")
       return route.fulfill({ status: 429, body: "Too many requests" })
@@ -131,6 +144,13 @@ export async function serve(page: Page, chain = testChain()) {
         signer: quote.quoteSigner.toBase58(),
       },
     })
+  })
+  await page.route("**/ecvrf-proofs/**", (route) => {
+    count("proof")
+    const headers = { "cache-control": "no-store", "access-control-allow-origin": "*" }
+    return control.proof
+      ? route.fulfill({ headers, json: control.proof })
+      : route.fulfill({ status: 404, headers })
   })
   return { chain, signed, control }
 }

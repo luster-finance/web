@@ -19,7 +19,7 @@ export type PurchaseEnd<Result> =
 /** One answer about the buyer's purchase. */
 export type PurchaseRead<Result> =
   /** `paid` is what the purchase itself records. It replaces the page's price, which can differ by then. */
-  | { stage: string; paid?: number; signature?: string }
+  | { stage: string; paid?: number; signature?: string; unread?: boolean }
   | (PurchaseEnd<Result> & {
       /**
        * Saves this end, so the next visit does not follow the purchase again. Called right before the buyer is told:
@@ -35,6 +35,8 @@ export type BuyOutcome =
   | "refused"
   /** There was no valid quote or no usable signature, so nothing was sent. */
   | "unprepared"
+  | "paused"
+  | "reload"
 
 export interface PurchaseServices<Result> {
   readPool(): Promise<Exclude<Pool, "unreadable">>
@@ -52,8 +54,7 @@ export interface PurchaseServices<Result> {
     signed: (signature: string) => void
   }): Promise<BuyOutcome>
   /**
-   * Reads the purchase that `buy` started. It never signs, never starts another and changes nothing, so an answer
-   * that comes too late can be dropped.
+   * Reads the purchase that `buy` started. It may remember finality even if a result arrives too late to show.
    */
   readPurchase(): Promise<PurchaseRead<Result>>
 }
@@ -112,6 +113,7 @@ export function purchaseFlow<Result>({
   let turn = 0
   let failures = { pool: 0, intake: 0, cost: 0 }
   let purchaseFailures = 0
+  let lastResultUnavailable = false
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let wake = () => {}
@@ -151,7 +153,7 @@ export function purchaseFlow<Result>({
   }
 
   async function draw() {
-    if (state.own || state.checking || signal.aborted) return
+    if (state.own || state.checking || state.quoteIssue || signal.aborted) return
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     const read = await readConditions()
@@ -185,6 +187,7 @@ export function purchaseFlow<Result>({
     buying = false
     if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
+    if (outcome === "paused" || outcome === "reload") return answer(read, { quoteIssue: outcome })
     if (outcome === "unprepared") {
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
       // keeps the message until the buyer checks: the next read would take it away at once.
@@ -192,13 +195,14 @@ export function purchaseFlow<Result>({
       return answer(next, { held: canDraw(next) })
     }
     purchaseFailures = 0
+    lastResultUnavailable = false
     set({ own: { stage: "sent", paid: price, signature, unread: outcome === "unknown" } })
     wake()
   }
 
   /** Reads again. It never opens the wallet, whatever the answer. */
   async function check() {
-    if (state.checking || signal.aborted) return
+    if (state.checking || state.quoteIssue || signal.aborted) return
     if (state.own) {
       if (!state.own.unread) return
       set({ checking: true })
@@ -238,16 +242,30 @@ export function purchaseFlow<Result>({
         services.readPurchase(),
       )
     } catch {
+      if (lastResultUnavailable) purchaseFailures = 0
+      lastResultUnavailable = false
       purchaseFailures++
       const unread = own.unread || purchaseFailures > 1
       return set({ own: { ...own, unread }, checking: false })
     }
-    purchaseFailures = 0
     if (signal.aborted) return
     if ("stage" in read) {
-      const { stage, paid = own.paid, signature = own.signature } = read
-      return set({ own: { stage, paid, signature }, checking: false })
+      const { stage, paid = own.paid, signature = own.signature, unread } = read
+      const resultUnavailable = stage === "resultUnavailable"
+      if (resultUnavailable !== lastResultUnavailable) purchaseFailures = 0
+      lastResultUnavailable = resultUnavailable
+      purchaseFailures = unread ? purchaseFailures + 1 : 0
+      if (resultUnavailable && purchaseFailures === 1) return set({ checking: false })
+      if (
+        stage === "sent" &&
+        !unread &&
+        ["drawing", "refunding", "resultUnavailable"].includes(own.stage)
+      )
+        return set({ own: { ...own, unread: own.stage === "resultUnavailable" }, checking: false })
+      return set({ own: { stage, paid, signature, unread }, checking: false })
     }
+    purchaseFailures = 0
+    lastResultUnavailable = false
     turn++
     if ("refused" in read) return refused(read.close)
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.

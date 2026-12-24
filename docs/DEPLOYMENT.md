@@ -30,6 +30,8 @@ ROLLOUT_DIR="$rollout" BRIDGE_URL=http://localhost:5221 NEXT_URL=http://localhos
 
 ## Home がアップロードして切り替える
 
+公開Proofを追加する配信は、専用R2バケット`luster-ecvrf-proofs`、Web、精算Workerの順に行う。バケット作成の指示を受けて専用バケットを用意し、Webの配信準備を始める前に`bunx wrangler r2 bucket info luster-ecvrf-proofs`が成功することを確かめる。存在しない時は終了コード1 (R2 APIのエラー10006) になり、配信を止める。Wranglerの自動作成を無効にするため、版のアップロードには`--no-experimental-provision`を指定する。[Cloudflareのリソース自動作成](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/)
+
 最初にインデックスの D1 を準備する。`bun run db:prepare --remote` はマイグレーションの適用、足りない列の追加、Worker が使う全テーブルと列の確認を行い、どれかが失敗すると終了コード 1 を返す。その場合は配信に進まない。準備は既存の行を変えないので、bridge の旧 Worker もそのまま動く。
 
 次に、配信する版が読む vars、secret、binding の名前がそろうことを確かめる。`bun scripts/check-worker-names.ts "$rollout/next/dist/server/wrangler.json"` は、設定ファイルの名前と、公開中の Worker の secret の名前だけを読み、足りない名前があれば終了コード 1 を返す。その場合は配信に進まない。
@@ -38,8 +40,8 @@ ROLLOUT_DIR="$rollout" BRIDGE_URL=http://localhost:5221 NEXT_URL=http://localhos
 
 ```sh
 bun run maps:upload --remote "$rollout/next"
-bunx wrangler versions upload --config "$rollout/bridge/dist/server/wrangler.json" --tag "$rollout_id-bridge"
-bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
+bunx wrangler versions upload --no-experimental-provision --config "$rollout/bridge/dist/server/wrangler.json" --tag "$rollout_id-bridge"
+bunx wrangler versions upload --no-experimental-provision --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
 ```
 
 続けて、[見積もりを急いで止める](#見積もりを急いで止める)ための **stop** を登録する。stop は next の複製から `QUOTE_BUYERS` だけを外した版で、画面と索引は next と同じに動き、見積もりだけを断る。前の配信の stop に切り替えると画面も前の版に戻るため、配信のたびに作り直す。
@@ -47,7 +49,7 @@ bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json"
 ```sh
 cp -R "$rollout/next" "$rollout/stop"
 jq 'del(.vars.QUOTE_BUYERS)' "$rollout/next/dist/server/wrangler.json" > "$rollout/stop/dist/server/wrangler.json"
-bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
+bunx wrangler versions upload --no-experimental-provision --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
 ```
 
 - next のすぐ後に登録する。secret は最後に登録した版から引き継がれる。
@@ -60,6 +62,8 @@ bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json"
 1. 3つの version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
 2. Bridge の 100% 配信を確認し、切替がエッジに伝播する時間を置く。`assets.json` で選んだ旧版専用・新版専用の JS や CSS を公開ホストの複数の観測地点から取得し、200、正しい Content-Type、記録した SHA-256 を確認する。新版専用 URL がどこかで取れない間は次へ進まない。
 3. `bunx wrangler versions deploy --name luster-testnet "$next_id@100%"` を実行し、公開ホストで旧版・新版両方のアセットと画面を再確認する。現在の version ID、コミット、実際にアップロードした `dist` のチェックサムと成果物を保存する。
+
+公開Proofの対象になっている既存11件すべてをWebの`/ecvrf-proofs/`経路から取得できることを公開ホストで確かめてから、精算Workerの`CLOSE_TICKETS`を有効にする。
 
 この手順は既存 Worker のバージョン配分を操作する。ルート、DNS、Cron とストレージの構成変更は別途扱う。
 

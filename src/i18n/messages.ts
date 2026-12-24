@@ -302,6 +302,50 @@ const messages = {
     "未扣除抽取费用。",
     "대금은 결제되지 않았습니다.",
   ],
+  "Purchase confirmed. Result unavailable.": [
+    "購入済み・結果を確認できません",
+    "购买已确认，结果暂不可查。",
+    "구매가 확인되었습니다. 결과를 확인할 수 없습니다.",
+  ],
+  "Reload this page": ["ページを再読み込み", "重新加载此页面", "페이지 새로고침"],
+  "Reload this page before drawing again.": [
+    "抽選する前に、このページを再読み込みしてください。",
+    "请重新加载此页面后再抽取。",
+    "다시 뽑기 전에 이 페이지를 새로고침해 주세요.",
+  ],
+  "Draws are paused because the network clock is behind. Reload this page to check again.": [
+    "ネットワークの時計に遅れがあるため、抽選を一時停止しています。再確認するにはページを再読み込みしてください。",
+    "网络时钟暂时落后，抽取已暂停。请重新加载此页面以再次确认。",
+    "네트워크 시간이 늦어 뽑기를 일시 중지했습니다. 다시 확인하려면 페이지를 새로고침해 주세요.",
+  ],
+  "Checking draw proof…": ["抽選の証明を確認中…", "正在核对抽取证明…", "뽑기 증명 확인 중…"],
+  "Draw proof unavailable. Transaction history could not be checked.": [
+    "取引履歴を確認できないため、抽選の証明を検証できません。",
+    "无法核对交易历史，因此无法验证抽取证明。",
+    "거래 기록을 확인할 수 없어 뽑기 증명을 검증할 수 없습니다.",
+  ],
+  "Draw proof doesn’t match the purchase.": [
+    "抽選の証明が購入記録と一致しません。",
+    "抽取证明与购买记录不符。",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다.",
+  ],
+  "+ Network costs (account rent is returned later)": [
+    "+ ネットワーク費用(保管料は後で戻ります)",
+    "+ 网络费用（账户租金稍后退还）",
+    "+ 네트워크 비용(계정 보관료는 나중에 반환)",
+  ],
+  "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.":
+    [
+      "時間内に抽選が終わりませんでした。保管料は、この抽選用のアカウントが閉じられた後に戻ります。あなたの操作は要りません。ネットワーク手数料は戻りません。",
+      "抽取未能按时完成。本次抽取所用的账户关闭后，将退还账户租金。您无需进行任何操作。网络手续费不退还。",
+      "제시간에 추첨이 끝나지 않았습니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 별도의 조작은 필요하지 않습니다. 네트워크 수수료는 반환되지 않습니다.",
+    ],
+  "If a draw isn’t completed in time, the price is refunded. Account rent is returned after this draw’s accounts are closed. Network fees still apply. Luster could stop a draw after seeing its result, and the proof can’t rule this out.":
+    [
+      "期限内に抽選が終わらない場合は、代金を返金します。保管料は、この抽選用のアカウントが閉じられた後に戻ります。ネットワーク手数料は戻りません。Lusterが結果を知った後に処理を止めた可能性は、この証明では否定できません。",
+      "如果抽取未能按时完成，将退还价款。本次抽取所用的账户关闭后，将退还账户租金。网络手续费不退还。Luster 有可能在得知结果后停止处理，证明无法排除这种情况。",
+      "추첨이 제시간에 완료되지 않으면 대금이 환불됩니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 네트워크 수수료는 반환되지 않습니다. Luster가 결과를 안 뒤 처리를 중단했을 가능성을 이 증명으로 배제할 수 없습니다.",
+    ],
   "We can’t confirm the result yet": [
     "結果をまだ確認できません",
     "暂时无法确认结果",

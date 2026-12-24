@@ -335,7 +335,7 @@ export default function market(signal: AbortSignal) {
         ...(price === null && { readIntake: () => Promise.reject(new Error("No price is set")) }),
       },
       price: price ?? 0,
-      start: source.start,
+      start: { ...source.start, rentReturns: !!document.documentElement.dataset.rentReturns },
       signal: flowSignal,
       hidden: () => document.hidden,
       onChange(next) {

@@ -1,7 +1,11 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page } from "@playwright/test"
+import { Keypair, PublicKey } from "@solana/web3.js"
+import bs58 from "bs58"
 
+import { clusters } from "../src/clusters"
+import { restoreEcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
@@ -23,6 +27,22 @@ async function connect(page: Page) {
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
+
+test("the public proof route keeps missing and malformed keys out of the HTML renderer", async ({
+  request,
+}) => {
+  const { genesisHash, programId } = clusters.devnet
+  const ticket = Keypair.generate().publicKey.toBase58()
+  const signature = bs58.encode(new Uint8Array(64).fill(7))
+  const path = `/ecvrf-proofs/${genesisHash}/${programId}/${ticket}/${signature}.json`
+  for (const url of [path, path.replace(".json", ".html"), "/ecvrf-proofs"]) {
+    const response = await request.get(url, { headers: { accept: "text/html" } })
+    expect(response.status()).toBe(404)
+    expect(response.headers()["cache-control"]).toBe("no-store")
+    expect(response.headers()["access-control-allow-origin"]).toBe("*")
+    expect(await response.text()).toBe("")
+  }
+})
 
 for (const failure of [
   "constructor",
@@ -140,6 +160,132 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await page.locator(".account button").click()
   await page.getByText("Pulls", { exact: true }).click()
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
+})
+
+for (const state of ["verified", "mismatch", "unavailable"] as const) {
+  test(`an older saved purchase opens its closed result with proof ${state}`, async ({ page }) => {
+    const { chain, control, signed } = await serve(page)
+    const saved = await chain.startLegacy(price)
+    await chain.settle()
+    await chain.claim(new PublicKey(chain.facts.treasury))
+    await chain.close()
+    const published = await restoreEcvrfProof(chain.connection, {
+      ticket: new PublicKey(saved.ticket),
+      purchaseSignature: saved.signature,
+    })
+    if (state === "mismatch") {
+      published.admission.root = "00".repeat(32)
+      control.proof = published
+    } else if (state === "unavailable") {
+      control.proof = published
+    }
+    await page.addInitScript(
+      ({ key, record }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, record)
+      },
+      {
+        key: ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":"),
+        record: JSON.stringify({ open: saved, results: [], refunds: [] }),
+      },
+    )
+    await connect(page)
+    const opening = page.getByRole("dialog", { name: "Open your pack" })
+    await opening.getByRole("button", { name: "Skip" }).click()
+    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    await expect(result).toContainText("1/100")
+    if (state === "unavailable") chain.pruneHistory()
+    control.forbiddenAccount = saved.ticket
+    await result.getByText("Proof", { exact: true }).click()
+    const line = {
+      verified: "Draw calculation verified with Luster’s proof",
+      mismatch: "Draw proof doesn’t match the purchase.",
+      unavailable: "Draw proof unavailable. Transaction history could not be checked.",
+    }[state]
+    await expect(result.locator(".draw-checks")).toContainText(line)
+    expect(control.forbiddenReads).toBe(0)
+    expect(signed).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+}
+
+test("an unread confirmed result keeps its receipt and recovers without a new signature", async ({
+  page,
+}) => {
+  const { chain, control, signed } = await serve(page)
+  const saved = await chain.startLegacy(price)
+  await chain.settle()
+  await chain.claim(new PublicKey(chain.facts.treasury))
+  await chain.close()
+  control.proof = await restoreEcvrfProof(chain.connection, {
+    ticket: new PublicKey(saved.ticket),
+    purchaseSignature: saved.signature,
+  })
+  const readTransaction = chain.transaction.bind(chain)
+  chain.transaction = () => null
+  chain.pass({ blocks: 200 })
+  await page.addInitScript(
+    ({ key, record }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, record)
+    },
+    {
+      key: ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":"),
+      record: JSON.stringify({ open: saved, results: [], refunds: [] }),
+    },
+  )
+  await connect(page)
+  await expect(toast(page)).toContainText("Purchase confirmed. Result unavailable.")
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+  expect(signed).toHaveLength(0)
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(toast(page).locator(".toast-title")).toHaveText(
+    "Purchase confirmed. Result unavailable.",
+  )
+  await expect(toast(page).locator(".toast-detail")).toHaveText("Checking again won’t charge you.")
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+  await expect(button(page)).toHaveText("Check again")
+  await expect(page.locator("#draw-bar button")).toHaveText("Check again")
+  await expect(page.getByRole("button", { name: "Draw now", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Draw again", exact: true })).toHaveCount(0)
+  chain.transaction = readTransaction
+  await button(page).click()
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Skip" })
+    .click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+})
+
+test("clock lag and legacy request IDs stop the draw before wallet approval", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await page.route("**/api/gacha/quote", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { state: "reload", reason: "LegacyRequestId" },
+    }),
+  )
+  await button(page).click()
+  await expect(button(page)).toHaveText("Reload this page")
+  await expect(toast(page)).toContainText("Reload this page before drawing again.")
+  await page.unroute("**/api/gacha/quote")
+  await page.reload()
+  await page.locator(".account button").click()
+  await page.route("**/api/gacha/quote", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { state: "stopped", reason: "QuoteTtlTooLong" },
+    }),
+  )
+  await button(page).click()
+  await expect(button(page)).toHaveText("Not open now")
+  await expect(toast(page)).toContainText(
+    "Draws are paused because the network clock is behind. Reload this page to check again.",
+  )
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
 })
 
 test("a purchase that is not completed returns what it paid", async ({ page }) => {

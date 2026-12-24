@@ -20,11 +20,11 @@ describe("the purchase panel's priority", () => {
   // Each row wins over everything the rows below it can say.
   const rows: [string, Partial<PurchaseState>, string][] = [
     ["own purchase", { own: own("drawing") }, "drawing"],
+    ["sold out", { pool: "soldOut" }, "soldOut"],
+    ["intake paused", { intake: "paused" }, "notOpen"],
     ["pool unreadable", { pool: "unreadable" }, "unreadable"],
     ["not set up", { pool: "notOpen" }, "notOpen"],
-    ["sold out", { pool: "soldOut" }, "soldOut"],
     ["intake unreadable", { intake: "unreadable" }, "unreadable"],
-    ["intake paused", { intake: "paused" }, "notOpen"],
     ["someone drawing", { pool: "busy" }, "busy"],
     ["cost unreadable", { cost: null }, "unreadable"],
     ["can draw", {}, "ready"],
@@ -86,6 +86,51 @@ describe("what the buyer is told", () => {
     expect(view({ own: own("refunding", { paid: 1_234_567_890 }) }).spoken).toContain(
       "Returning 1.23456789 SOL",
     )
+  })
+
+  test("the refund amount and rent return explanation are shown together in every language", () => {
+    const after = { kind: "refunded", paid: 1_234_567_890, signature: "refund" } as const
+    const expected = {
+      en: [
+        "1.23456789 SOL returned",
+        "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.",
+      ],
+      ja: [
+        "1.23456789 SOLを返金しました",
+        "時間内に抽選が終わりませんでした。保管料は、この抽選用のアカウントが閉じられた後に戻ります。あなたの操作は要りません。ネットワーク手数料は戻りません。",
+      ],
+      "zh-CN": [
+        "已退还 1.23456789 SOL",
+        "抽取未能按时完成。本次抽取所用的账户关闭后，将退还账户租金。您无需进行任何操作。网络手续费不退还。",
+      ],
+      ko: [
+        "1.23456789 SOL을 환불했습니다",
+        "제시간에 추첨이 끝나지 않았습니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 별도의 조작은 필요하지 않습니다. 네트워크 수수료는 반환되지 않습니다.",
+      ],
+    }
+    const notice = told({ after, rentReturns: true })!
+    for (const locale of locales) {
+      expect([message(notice.title, locale), message(notice.detail, locale)], locale).toEqual(
+        expected[locale],
+      )
+    }
+  })
+
+  test("a confirmed purchase with no result offers only a recheck of the same purchase", () => {
+    expect(view({ own: own("resultUnavailable", { unread: true, signature: "buy" }) })).toEqual({
+      step: "resultUnknown",
+      look: "check",
+      label: "Check again",
+      spoken: "",
+      notice: {
+        about: "resultUnavailable",
+        kind: "info",
+        title: "Purchase confirmed. Result unavailable.",
+        detail: "Checking again won’t charge you.",
+        stays: true,
+        signature: "buy",
+      },
+    })
   })
 
   test("a refusal waits to be closed, unless the buyer can draw again", () => {

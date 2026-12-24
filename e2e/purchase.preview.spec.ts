@@ -10,6 +10,7 @@ import {
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
+import { message } from "../src/i18n/messages"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")
@@ -182,8 +183,31 @@ const told: Partial<Record<ScenarioName, { title: string; asked?: true }>> = {
   unreadable: { title: "Can’t check now", asked: true },
   "cost-unreadable": { title: "Can’t check now", asked: true },
   "result-unknown": { title: "We can’t confirm the result yet" },
+  "closed-history-unavailable": { title: "Purchase confirmed. Result unavailable." },
+  "legacy-reload": { title: "Reload this page" },
+  "clock-paused": { title: "Not open now" },
   refunded: { title: "1.23456789 SOL returned" },
 }
+
+for (const lang of languages)
+  test(`the refund toast shows the amount and rent explanation together (${lang})`, async ({
+    page,
+  }) => {
+    await open(page, { purchase: "ready", lang, paid: "1234567890" })
+    await page.evaluate(() => {
+      document.documentElement.dataset.rentReturns = "1"
+    })
+    await send(page, { scenario: "refunded" })
+    const { toast } = panel(page)
+    await expect(toast).toHaveCount(1)
+    await expect(toast.locator(".toast-title")).toHaveText(message(told.refunded!.title, lang))
+    await expect(toast.locator(".toast-detail")).toHaveText(
+      message(
+        "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.",
+        lang,
+      ),
+    )
+  })
 
 for (const lang of languages)
   test(`failures and refunds are told whole, clear of the button, the bar and the tabs (${lang})`, async ({
@@ -229,7 +253,8 @@ for (const lang of languages)
             link: link && [link.getBoundingClientRect().height, getComputedStyle(link).fontSize],
           }
         })
-        const links = name === "result-unknown" || name === "refunded"
+        const links =
+          name === "result-unknown" || name === "closed-history-unavailable" || name === "refunded"
         expect.soft(seen, `${name} at ${width}px`).toEqual({
           inside: true,
           cut: false,

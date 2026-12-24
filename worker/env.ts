@@ -8,6 +8,10 @@ export interface RateLimiter {
 export interface GachaEnv {
   /** Buyers who may get a quote: "*" for everyone, or public addresses separated by commas. */
   QUOTE_BUYERS?: string
+  /** "compatible" during the advance release, then "timed-only" from tester reopening. */
+  QUOTE_REQUEST_ID?: string
+  /** "1" at public reopening after the settlement Worker has CLOSE_TICKETS=all. */
+  DRAW_RENT_RETURN?: string
   QUOTE_SIGNING_KEY?: string
   /** Solana RPC URLs separated by commas, tried in order. The index reads the same setting. */
   V3_RPC_URLS?: string
@@ -17,4 +21,11 @@ export interface GachaEnv {
   QUOTE_TOTAL_LIMITER?: RateLimiter
   /** Service Binding to the settlement Worker. */
   SETTLER?: SettlerApi
+}
+
+export const showRentReturn = ({ DRAW_RENT_RETURN, QUOTE_BUYERS }: GachaEnv) =>
+  DRAW_RENT_RETURN === "1" && QUOTE_BUYERS?.trim() === "*"
+
+export interface ProofEnv {
+  ECVRF_PROOFS?: import("./ecvrf-proofs").ProofBucket
 }

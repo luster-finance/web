@@ -1,8 +1,9 @@
-import { Connection, PublicKey } from "@solana/web3.js"
+import { Connection, PublicKey, SYSVAR_CLOCK_PUBKEY } from "@solana/web3.js"
 
 import {
   digest,
   encodeEcvrfQuote,
+  encodeTimedRequestId,
   machineTicket,
   poolAddress,
 } from "../src/contracts/idl/sdk/gacha.mts"
@@ -16,6 +17,7 @@ import type { StopReason } from "./settler-api.ts"
 import { rpcClient } from "./v3/indexer.ts"
 
 const QUOTE_SECONDS = 90
+const MAX_QUOTE_TTL = 3_600n
 const SETTLER_TIMEOUT_MS = 2_000
 const CHAIN_TIMEOUT_MS = 5_000
 /** Short enough that a silent RPC leaves time to read the chain from the next one. */
@@ -35,8 +37,8 @@ function parse(input: unknown) {
     unknown
   >
   if (!isKey(buyer)) throw new BadRequest("The wallet address is not valid.")
-  if (typeof requestId !== "string" || !/^[0-9a-f]{32}$/.test(requestId))
-    throw new BadRequest("The request ID must be 16 bytes of hex.")
+  if (typeof requestId !== "string" || !/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/.test(requestId))
+    throw new BadRequest("The request ID must be 8 or 16 bytes of hex.")
   return { buyer, requestId }
 }
 
@@ -113,7 +115,12 @@ async function askSettler(
 }
 
 /** GET /api/gacha/status: whether new draws are accepted. Creates no reservation. */
-export async function drawIntake({ SETTLER: settler }: GachaEnv): Promise<IntakeReply> {
+export async function drawIntake(
+  { SETTLER: settler, QUOTE_BUYERS }: GachaEnv,
+  buyer: string | null,
+): Promise<IntakeReply | { state: "paused" }> {
+  const buyers = allowedBuyers(QUOTE_BUYERS)
+  if (buyers !== "everyone" && (buyer === null || !buyers?.has(buyer))) return { state: "paused" }
   if (!settler) return unavailable("settler-binding")
   const { state } = await askSettler(
     () => settler.status(pool),
@@ -132,6 +139,10 @@ export async function drawQuote(
   const buyers = allowedBuyers(env.QUOTE_BUYERS)
   if (!buyers) return unavailable("buyers-setting")
   if (buyers !== "everyone" && !buyers.has(buyer)) return unavailable("buyer-not-allowed")
+  if (env.QUOTE_REQUEST_ID === "timed-only" && requestId.length === 32)
+    return { state: "reload", reason: "LegacyRequestId" }
+  if (env.QUOTE_REQUEST_ID && !["compatible", "timed-only"].includes(env.QUOTE_REQUEST_ID))
+    return unavailable("request-id-setting")
   const amount = drawPrice()
   if (amount === null) return unavailable("price-setting")
   const settler = env.SETTLER
@@ -164,10 +175,13 @@ export async function drawQuote(
   const expiresAt = unixNow() + QUOTE_SECONDS
   const connection = chainConnection(env.V3_RPC_URLS)
   const buyerKey = new PublicKey(buyer)
-  const nonce = fromHex(requestId)
-  let config, bytes
+  const nonce =
+    requestId.length === 16
+      ? encodeTimedRequestId(expiresAt, Buffer.from(requestId, "hex"))
+      : fromHex(requestId)
+  let config, bytes, clock
   try {
-    ;[config, bytes] = await within(CHAIN_TIMEOUT_MS, () =>
+    ;[config, bytes, clock] = await within(CHAIN_TIMEOUT_MS, () =>
       Promise.all([
         readPaidConfig(connection),
         encodeEcvrfQuote(connection, poolAddress, {
@@ -177,11 +191,16 @@ export async function drawQuote(
           expiresAt,
           requestId: nonce,
         }),
+        connection.getAccountInfo(SYSVAR_CLOCK_PUBKEY, "finalized"),
       ]),
     )
   } catch {
     return unavailable("chain")
   }
+  // Clock's signed unix_timestamp is the fifth 8-byte field, after slot and epoch information.
+  if (clock?.data.length !== 40) return unavailable("chain-clock")
+  if (BigInt(expiresAt) > clock.data.readBigInt64LE(32) + MAX_QUOTE_TTL)
+    return { state: "stopped", reason: "QuoteTtlTooLong" }
   if (config?.quoteSigner.toBase58() !== signer.publicKey) return unavailable("signer-mismatch")
 
   // Two buyers can send the same request ID for two tickets, so the reservation is named after the ticket.

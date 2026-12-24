@@ -26,13 +26,16 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/ecvrf-proofs", "/ecvrf-proofs/*"],
   },
   "vars": {
     "V3_PROGRAM_ID": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6",
     "QUOTE_BUYERS": "*",
   },
-  "r2_buckets": [{ "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" }],
+  "r2_buckets": [
+    { "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" },
+    { "binding": "ECVRF_PROOFS", "bucket_name": "luster-ecvrf-proofs" },
+  ],
   "d1_databases": [
     {
       "binding": "INDEX_DB",

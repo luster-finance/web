@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers"
 import { headers } from "next/headers"
 import type { ReactNode } from "react"
 
+import { showRentReturn } from "../../worker/env"
 import { productionFrame, validId } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
 import { labels } from "../i18n/labels"
@@ -35,6 +36,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
     <html
       lang={d.locale}
       suppressHydrationWarning
+      data-rent-returns={showRentReturn(env) ? "1" : undefined}
       data-currency={d.currency}
       data-rate-date={d.rateDate ?? undefined}
       data-rates={JSON.stringify(d.rates)}

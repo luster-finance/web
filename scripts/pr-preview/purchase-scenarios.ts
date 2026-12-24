@@ -88,6 +88,21 @@ export const scenarios = {
     label: "押した後の確認中",
     state: { own: { stage: "preparing", paid: price } },
   },
+  "closed-history-unavailable": {
+    number: "18",
+    label: "購入確定済み・取引履歴を読めない",
+    state: { own: own("resultUnavailable", true) },
+  },
+  "legacy-reload": {
+    number: "19",
+    label: "見積もりのために再読み込みが必要",
+    state: { quoteIssue: "reload" },
+  },
+  "clock-paused": {
+    number: "20",
+    label: "ネットワークの時計の遅れで受付停止",
+    state: { quoteIssue: "paused" },
+  },
   "checking-result": {
     number: "17",
     label: "購入後の結果を再確認中",

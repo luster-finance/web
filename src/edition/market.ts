@@ -20,6 +20,7 @@ import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
 import { invalidateBalance, openDeposit, readBalance } from "./deposit"
+import { prepareDrawAudio } from "./draw-audio"
 import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
@@ -73,6 +74,7 @@ export default function market(signal: AbortSignal) {
   // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
   let drawWhenReady = cameToDraw()
   let drawAudio = (drawWhenReady && takeLinkedDrawAudio()) || packSpeaker()
+  prepareDrawAudio(signal)
   const restDrawAudio = () => drawAudio.rest()
   signal.addEventListener("abort", restDrawAudio, { once: true })
   window.addEventListener("pagehide", restDrawAudio, { signal })

@@ -5,11 +5,23 @@ description: Verify Luster Web whenever you change a page, component, styling, n
 
 # Verify Luster Web
 
-Run from the repository root. `up` and `drive` refuse to start if the checkout has local `.env*` or `.dev.vars*` files. Commit your change and use a clean worktree (`git worktree add --detach <path>`) instead. The tracked `.env.example` is fine. Leave the local files in place and do not open, move or delete them. Do not open keys. Use a fresh browser context. Stop at the login form or at simulated wallet approval. Never submit a login, sign, fund a wallet, buy real assets, send a transaction, deploy or switch a public version.
+Run from the repository root. Use a fresh browser context.
+
+- Uncommitted changes are fine. `doctor` lists them in the build identity.
+- `up` and `drive` refuse to start if the checkout has local `.env*` or `.dev.vars*` files. Leave those files in place and do not open, move or delete them. Use a clean worktree (`git worktree add --detach <path>`). It holds only committed work, so commit first if you are allowed to, or report the check as blocked.
+- Do not open keys.
+- Stop at the login form or at simulated wallet approval. Never submit a login, sign, fund a wallet, buy real assets, send a transaction, deploy or switch a public version.
 
 ## Launch
 
-Use the Node and Bun versions and frozen dependencies in [README → Commands](../../../README.md#commands). The headless checks need Chromium and WebKit from the installed Playwright version.
+Use the Node and Bun versions in [README → Commands](../../../README.md#commands). A new worktree needs these once:
+
+```sh
+bun install --frozen-lockfile
+bunx playwright install chromium webkit
+```
+
+Then start the Worker:
 
 ```sh
 verify() { bun --no-env-file .agents/skills/verify-luster-web/scripts/verify.ts "$@"; }
@@ -23,7 +35,7 @@ Define `verify` again in each new shell. Some agents start one per command.
 
 ## Doctor
 
-Run `verify doctor` before driving and after every unexpected result. Check `ok`, `portOwnedByRun`, `mode`, `builtSha`, and `build`.
+`drive` and `look` run this check first and stop if it fails. Run `verify doctor` yourself after every unexpected result. Check `ok`, `portOwnedByRun`, `mode`, `builtSha`, and `build`.
 
 - `clean-head` means the build matches HEAD. Use it for proof of a commit.
 - `modified-inputs` means the build includes the local edits in `builtWithChanges`. Report those edits when verifying an uncommitted change.
@@ -43,14 +55,14 @@ verify drive routes.spec.ts -g 'Profile asks a signed-out visitor to sign in' --
 
 `look` uses Chromium at 1440 and iPhone WebKit at 390. Capture both widths for each affected route. Add `--dialog <name>` when the screen opens a dialog. The command waits for it and fails if it does not open. `drive` runs matching projects from [playwright.config.ts](../../../playwright.config.ts). Use `--project desktop-chromium` or `--project mobile-webkit` to narrow the run and unique labels to keep the results. Use the named journeys so the test stops at the intended boundary. Drive additional paths through visible links, buttons and keys. Stub only production boundaries such as inventory or wallet reads, and state which fixtures you used.
 
-For an existing fixed PR preview, check its SHA using [Web PR previews](../../../docs/PR-PREVIEW.md), then pass its URL to `look --base`. Report the preview SHA with that evidence. Use the local run for `drive`.
+For an existing fixed PR preview, check its SHA using [Web PR previews](../../../docs/PR-PREVIEW.md), then pass its URL to `look --base`. That report says `not checked: --base`, so add the preview SHA yourself. Use the local run for `drive`.
 
 ## Evidence
 
 Keep the artifacts in `shots/verify-luster-web/<run-id>/`. An existing fixed preview uses `shots/verify-luster-web/preview-<host-label>/`.
 
-- `look/` has PNGs and JSON with requested and final URLs, viewport, title, console warning and error text and sources, page errors and same-origin HTTP errors.
-- `drive/<label>/report.json` lists outcomes per project. `drive/<label>/results/` has final screenshots and traces with actions, console, network and intermediate pages. Open a trace with `bun --no-env-file x --no-install playwright show-trace <trace.zip>`.
+- `look/` has PNGs and JSON with the result, build, requested and final URLs, viewport, title, console warning and error text and sources, page errors and same-origin HTTP errors.
+- `drive/<label>/report.json` lists the build and outcomes per project. `drive/<label>/results/` has final screenshots and traces with actions, console, network and intermediate pages. Open a trace with `bun --no-env-file x --no-install playwright show-trace <trace.zip>`.
 - `preview.log` has the local server output.
 
 Report the change and build identity, the actions driven and their visible results, PC 1440 and SP 390 images, final URLs, and console, page and HTTP results. Compare the same screen and width before and after when a before image exists. Otherwise say why there is only an after image. List what failed or could not be checked and the concrete reason. Include fixture-only coverage and any expected errors triggered by a failure-path fixture. Share only reviewed images with fixture data and keep raw traces local.
@@ -61,10 +73,11 @@ Report the change and build identity, the actions driven and their visible resul
 verify down
 ```
 
-Use it after the last check and after failed launches. Confirm `portFree: true` and `evidenceKept: true` for the run, then check the evidence files still exist. It stops the process group it started and removes its scratch state under `.local/verify-luster-web/`.
+Use it after the last check and after failed launches. It fails while the port is still in use. Confirm `portFree: true` and `evidenceKept: true` for the run, then check the evidence files still exist. It stops only the processes `up` started and removes its scratch state under `.local/verify-luster-web/`.
 
 ## Gotchas
 
 - The repo suite starts its own Worker on 5179 when `BASE_URL` is unset. `drive` sets it. [Trade demo](features/trade-demo.md) uses its own fixture Worker.
-- Any entry in `unexpectedConsoleErrors` or `pageErrors` fails the check, unless the feature file calls it expected. `knownPrivyErrors` counts errors that Privy's own frames log in WebKit while the email field accepts typing. Report that count each time, including zero.
+- Exit code 0 is a pass. `look` fails on a wrong status, another site, an unexpected console error, a page error or a same-origin HTTP error, and lists the reasons in `failures`. `drive` fails if a test is skipped or none ran.
+- `knownPrivyErrors` counts errors that Privy's own frames log in WebKit after sign-in opens. Report that count each time, including zero.
 - Typing in the email field does not verify sign-in completion.

@@ -31,5 +31,5 @@ The empty-balance test reaches **Add SOL**, checks the price and confirms no app
 ## Gotchas
 
 - `press=1` opens the next screen with fixture data. Do not select an approval action or use those URLs on a normal build.
-- `drive` sets `PR_PREVIEW_URL` only for a local `pr-preview` run. A skipped purchase test is missing coverage.
+- `drive` sets `PR_PREVIEW_URL` only for a local `pr-preview` run. On a normal run these tests are skipped, so `drive` fails.
 - Use the [preview isolation notes](../../../../docs/PR-PREVIEW.md#isolation-and-rollout) for what the fixture Worker serves.

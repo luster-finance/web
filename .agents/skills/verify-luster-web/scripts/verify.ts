@@ -14,17 +14,16 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout.trim()
 const scratch = join(root, ".local/verify-luster-web")
 const statePath = join(scratch, "run.json")
-// Build and preview inputs. Handle local environment files outside git's content checks.
+const inputFolders = ["src", "worker", "public", "scripts", "migrations"]
+// Build and preview inputs. Local environment files are handled apart, without reading them.
+const isEnvFile = (path: string) => /^\.(?:env|dev\.vars)/.test(basename(path))
 const buildInputs = [
-  "src",
-  "worker",
-  "public",
-  "scripts",
+  ...inputFolders,
   "package.json",
   "bun.lock",
   "vite.config.ts",
@@ -33,14 +32,21 @@ const buildInputs = [
   "tsconfig.json",
   "wrangler.jsonc",
   "wrangler.pr-preview.jsonc",
-  "migrations",
-  ":(exclude,glob).env*",
-  ":(exclude,glob).dev.vars*",
 ]
 type Mode = "production" | "pr-preview"
 type InputChange = { status: string; path: string }
 type Stamp = ReturnType<typeof inputState> & { mode: Mode }
-type Run = { runId: string; pid: number; port: number; url: string; evidence: string; mode: Mode }
+type Member = { pid: number; started: string }
+type Run = {
+  runId: string
+  // Leader of the process group, and the members seen by `up` with their start times.
+  pid: number
+  members: Member[]
+  port: number
+  url: string
+  evidence: string
+  mode: Mode
+}
 // clean-head: built from HEAD with no changed input. modified-inputs: built from HEAD plus the listed changes.
 // stale: HEAD or an input changed after the build. unstamped: dist/ was not built by `up`.
 type Provenance = "clean-head" | "modified-inputs" | "stale" | "unstamped"
@@ -48,7 +54,9 @@ type Provenance = "clean-head" | "modified-inputs" | "stale" | "unstamped"
 const [command = "help", ...rest] = process.argv.slice(2)
 const flag = (name: string) => {
   const i = rest.indexOf(name)
-  return i >= 0 ? rest[i + 1] : undefined
+  if (i < 0) return undefined
+  const value = rest[i + 1]
+  return !value || value.startsWith("--") ? fail(`${name} needs a value`) : value
 }
 const git = (...args: string[]) =>
   spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim()
@@ -71,9 +79,17 @@ const changedInputs = (): InputChange[] =>
     .stdout.split("\0")
     .filter((entry) => entry.length > 3)
     .map((entry) => ({ status: entry.slice(0, 2), path: entry.slice(3) }))
+    .filter(({ path }) => !isEnvFile(path))
 const envInputs = () =>
-  readdirSync(root)
-    .filter((path) => path.startsWith(".env") || path.startsWith(".dev.vars"))
+  [
+    ...readdirSync(root),
+    ...inputFolders.flatMap((folder) =>
+      readdirSync(join(root, folder), { recursive: true }).map((path) =>
+        join(folder, String(path)),
+      ),
+    ),
+  ]
+    .filter(isEnvFile)
     .sort()
 const hasLocalEnv = (path: string) => path !== ".env.example"
 const inputState = () => {
@@ -108,22 +124,33 @@ const provenance = (stamp: Stamp | null, now: ReturnType<typeof inputState>): Pr
         ? "modified-inputs"
         : "clean-head"
 const readRun = (): Run | null =>
-  existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
+  existsSync(statePath) ? { members: [], ...JSON.parse(readFileSync(statePath, "utf8")) } : null
+const groupMembers = (pgid: number): Member[] =>
+  spawnSync("ps", ["-axo", "pid=,pgid=,stat=,lstart="], {
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
+  })
+    .stdout.split("\n")
+    .map((line) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line))
+    .filter((m) => m && Number(m[2]) === pgid && !m[3]!.startsWith("Z"))
+    .map((m) => ({ pid: Number(m![1]), started: m![4]! }))
+// A pid can be reused. The group is this run's only while a process seen by `up` is still in it.
+const ownMembers = (run: Run) => {
+  const now = groupMembers(run.pid)
+  return now.some((m) => run.members.some((r) => r.pid === m.pid && r.started === m.started))
+    ? now
+    : []
 }
 const listener = (port: number) =>
   spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" })
     .stdout.split("\n")
     .filter(Boolean)
     .map(Number)
-const group = (pid: number) =>
-  Number(spawnSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim())
+const portOwned = (run: Run) => {
+  const owners = listener(run.port)
+  const members = ownMembers(run)
+  return owners.length > 0 && owners.every((pid) => members.some((m) => m.pid === pid))
+}
 function fail(message: string): never {
   console.error("verify-luster-web: " + message)
   process.exit(1)
@@ -131,7 +158,7 @@ function fail(message: string): never {
 const requireNoLocalEnv = () => {
   if (envInputs().some(hasLocalEnv))
     fail(
-      "use a clean worktree without local .env* or .dev.vars* files (the .env.example template is OK). Leave the existing files in place. Do not open, move or delete them.",
+      "use a clean worktree without local .env* or .dev.vars* files (the root .env.example is OK). Leave the existing files in place. Do not open, move or delete them.",
     )
 }
 
@@ -141,7 +168,7 @@ const remoteEvidence = (base: string) =>
 
 async function probe(url: string, mode: Mode) {
   const get = (path: string) =>
-    fetch(url + path, { signal: AbortSignal.timeout(3_000) }).catch(() => null)
+    fetch(url + path, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
   const [page, api, catalog] = await Promise.all([
     get("/?lang=en"),
     get("/api/v3/inventory?limit=1"),
@@ -167,7 +194,7 @@ async function probe(url: string, mode: Mode) {
 async function up() {
   requireNoLocalEnv()
   const existing = readRun()
-  if (existing && alive(existing.pid))
+  if (existing && ownMembers(existing).length)
     fail(`a run is already up at ${existing.url} (pid ${existing.pid}); run down first`)
   const port = Number(flag("--port") ?? 5180)
   if (!Number.isInteger(port) || port < 1024 || port > 65535) fail("pass a port from 1024 to 65535")
@@ -218,12 +245,12 @@ async function up() {
   )
   closeSync(log)
   const url = `http://127.0.0.1:${port}`
-  const run: Run = { runId, pid: child.pid!, port, url, evidence, mode }
-  writeFileSync(statePath, JSON.stringify(run, null, 2))
+  const run: Run = { runId, pid: child.pid!, members: [], port, url, evidence, mode }
   const expires = Date.now() + 60_000
-  while (Date.now() < expires && alive(run.pid)) {
-    const owners = listener(port)
-    if (owners.length > 0 && owners.every((pid) => group(pid) === run.pid)) {
+  while (Date.now() < expires && child.exitCode === null && child.signalCode === null) {
+    run.members = groupMembers(run.pid)
+    writeFileSync(statePath, JSON.stringify(run, null, 2))
+    if (portOwned(run)) {
       const p = await probe(url, mode)
       if (p.page === 200 && p.inventoryReady) {
         const build = {
@@ -242,15 +269,13 @@ async function up() {
   fail("preview did not become ready; see preview.log in the evidence directory")
 }
 
-async function doctor() {
-  const run = readRun() ?? fail("no run is up; run up first")
-  const owners = listener(run.port)
+async function inspect(run: Run) {
   const stamp = readStamp()
   const now = inputState()
   const build = provenance(stamp, now)
-  const portOwnedByRun = owners.length > 0 && owners.every((pid) => group(pid) === run.pid)
+  const portOwnedByRun = portOwned(run)
   const checks = {
-    processAlive: alive(run.pid),
+    processAlive: ownMembers(run).length > 0,
     portOwnedByRun,
     builtFromHead: build === "clean-head",
     build,
@@ -264,24 +289,42 @@ async function doctor() {
   const ok =
     checks.processAlive &&
     checks.portOwnedByRun &&
+    stamp?.mode === run.mode &&
     (build === "clean-head" || build === "modified-inputs") &&
     checks.page === 200 &&
-    checks.inventoryReady
-  console.log(JSON.stringify({ ok, url: run.url, evidence: run.evidence, checks }, null, 2))
-  if (!ok) process.exit(1)
+    checks.inventoryReady === true
+  return { ok, url: run.url, evidence: run.evidence, checks }
 }
 
-function drive() {
+async function doctor() {
+  const result = await inspect(readRun() ?? fail("no run is up; run up first"))
+  console.log(JSON.stringify(result, null, 2))
+  if (!result.ok) process.exit(1)
+}
+
+// Evidence must come from this run's server and the current build.
+async function requireHealthy(run: Run) {
+  const { ok, checks } = await inspect(run)
+  if (!ok) fail("doctor failed; run down, then up. " + JSON.stringify(checks))
+  const { build, builtSha, builtWithChanges } = checks
+  return { build, builtSha, builtWithChanges }
+}
+
+async function drive() {
   requireNoLocalEnv()
   const run = readRun() ?? fail("no run is up; run up first")
   if (flag("--base")) fail("drive uses the local run; use look for an existing preview URL")
   const spec = rest[0] ?? fail("drive needs a spec, e.g. routes.spec.ts")
-  if (!/^[\w.-]+\.spec\.ts$/.test(spec) || spec.endsWith(".devnet.spec.ts"))
-    fail("drive requires a local spec filename and does not run Devnet purchase tests")
+  if (/devnet/i.test(spec)) fail("drive does not run Devnet purchase tests")
+  if (!spec.endsWith(".spec.ts") || !readdirSync(join(root, "e2e")).includes(spec))
+    fail("drive needs the exact name of a spec file in e2e/")
   if (!flag("-g")) fail("pass -g with the reviewed test title")
   const label = (flag("--label") ?? spec).replace(/[^\w.-]+/g, "-")
   if (!label || label === "." || label === "..") fail("pass a filename for --label")
+  const build = await requireHealthy(run)
   const out = join(run.evidence, "drive", label)
+  const reportPath = join(out, "report.json")
+  rmSync(reportPath, { force: true })
   mkdirSync(out, { recursive: true })
   // The repo config keeps screenshots for failures only; this run-local overlay keeps the final frame of every test.
   mkdirSync(scratch, { recursive: true })
@@ -298,7 +341,8 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
     "--no-install",
     "playwright",
     "test",
-    spec,
+    // Playwright reads this as a regular expression and would also run partial matches.
+    `^${join(root, "e2e", spec).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
     "--config",
     config,
     "--trace",
@@ -309,6 +353,9 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
     "list,json",
   ]
   for (const name of ["-g", "--project"]) if (flag(name)) args.push(name, flag(name)!)
+  // These two turn on the real Devnet purchase.
+  delete process.env.DRAW_BUYER
+  delete process.env.DRAW_SIGNER
   const result = spawnSync("bun", args, {
     cwd: root,
     stdio: "inherit",
@@ -317,27 +364,44 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
       BASE_URL: run.url,
       DEMO_PREVIEW_URL: "",
       PR_PREVIEW_URL: run.mode === "pr-preview" ? run.url : "",
-      PLAYWRIGHT_JSON_OUTPUT_NAME: join(out, "report.json"),
+      PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath,
     },
   })
   console.log(`evidence: ${out}`)
-  process.exit(result.status ?? 1)
+  if (!existsSync(reportPath)) fail("Playwright wrote no report")
+  const report = JSON.parse(readFileSync(reportPath, "utf8"))
+  writeFileSync(
+    reportPath,
+    JSON.stringify({ verify: { url: run.url, ...build }, ...report }, null, 2),
+  )
+  if (result.status !== 0) process.exit(result.status ?? 1)
+  const { expected, skipped } = report.stats
+  if (!expected || skipped) fail(`${expected} passed and ${skipped} skipped; every test must run`)
 }
 
 type ConsoleEntry = { type: string; text: string; sourceUrl: string }
-// Privy's own frames log these in WebKit. The sign-in form still works, so `look` counts them apart.
-const privyFrameErrors = [
-  {
-    text: "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'.",
-    source: /^https:\/\/auth\.privy\.io\/cdn-cgi\/challenge-platform\/.*\/main\.js(?:\?|$)/,
-  },
-  {
-    text: "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
-    source: /^(?:about:blank$|https:\/\/auth\.privy\.io\/apps\/[^/]+\/embedded-wallets(?:\?|$))/,
-  },
-]
-const fromPrivyFrame = ({ text, sourceUrl }: ConsoleEntry) =>
-  privyFrameErrors.some((known) => known.text === text && known.source.test(sourceUrl))
+// Privy's own frames log these in WebKit once sign-in opens. The form still works, so `look` counts them apart.
+const privyFullscreen =
+  "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'."
+const privyStyle =
+  "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+const fromPrivy = (errors: ConsoleEntry[]) => {
+  const style = errors.filter(
+    ({ text, sourceUrl }) =>
+      text === privyStyle &&
+      /^https:\/\/auth\.privy\.io\/apps\/[^/]+\/embedded-wallets(?:\?|$)/.test(sourceUrl),
+  )
+  return errors.filter(
+    (entry) =>
+      style.includes(entry) ||
+      // The wallet frame's blank child repeats the same error without naming Privy.
+      (style.length > 0 && entry.text === privyStyle && entry.sourceUrl === "about:blank") ||
+      (entry.text === privyFullscreen &&
+        /^https:\/\/auth\.privy\.io\/cdn-cgi\/challenge-platform\/.*\/main\.js(?:\?|$)/.test(
+          entry.sourceUrl,
+        )),
+  )
+}
 
 async function look() {
   const { chromium, devices, webkit } = await import("@playwright/test")
@@ -349,9 +413,15 @@ async function look() {
   const origin = new URL(base).origin
   if (target.origin !== origin) fail("look takes a path on the selected server")
   const width = Number(flag("--width") ?? 1440)
+  if (!Number.isInteger(width) || width < 1) fail("pass a whole number of pixels for --width")
+  const expectStatus = Number(flag("--expect-status") ?? 200)
+  if (!Number.isInteger(expectStatus)) fail("pass an HTTP status for --expect-status")
   const signIn = rest.includes("--sign-in")
   if (signIn && (flag("--base") || run?.mode !== "production" || target.pathname !== "/"))
     fail("--sign-in requires the local Gacha page in production mode")
+  const build = flag("--base")
+    ? { build: "not checked: --base", builtSha: null }
+    : await requireHealthy(run!)
   const phone = width < 600
   const browser = await (phone ? webkit : chromium).launch()
   const context = await browser.newContext(
@@ -372,13 +442,14 @@ async function look() {
     if (r.status() >= 400 && new URL(r.url()).origin === origin)
       badResponses.push(`${r.status()} ${r.url()}`)
   })
-  await page.goto(target.href, { waitUntil: "networkidle" })
+  const response = await page.goto(target.href, { waitUntil: "networkidle" })
   await page
     .locator("main .sk")
     .first()
     .waitFor({ state: "detached", timeout: 15_000 })
     .catch(() => {})
   let emailAcceptsTyping: boolean | null = null
+  const beforeSignIn = consoleMessages.length
   if (signIn) {
     emailAcceptsTyping = await (async () => {
       await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
@@ -397,45 +468,83 @@ async function look() {
         .then(() => true)
         .catch(() => false)
     : null
-  const slug = [
+  const name = [
     target.pathname.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "top",
     target.search.replace(/[^\w]+/g, "-").replace(/^-|-$/g, ""),
     width,
     signIn && "sign-in",
+    dialog?.replace(/[^\w]+/g, "-"),
   ]
     .filter(Boolean)
     .join("-")
   mkdirSync(join(evidence, "look"), { recursive: true })
+  let slug = name
+  for (let n = 2; existsSync(join(evidence, "look", slug + ".json")); n++) slug = `${name}-${n}`
   await page.screenshot({
     path: join(evidence, "look", slug + ".png"),
     fullPage: false,
     // Show an opening dialog at its final position.
     animations: dialog ? "disabled" : "allow",
   })
-  const errors = consoleMessages.filter((entry) => entry.type === "error")
-  const known = phone && emailAcceptsTyping ? errors.filter(fromPrivyFrame) : []
-  const report = {
-    requested: target.href,
-    finalUrl: page.url(),
-    sameOrigin: new URL(page.url()).origin === origin,
-    engine: phone ? "webkit" : "chromium",
-    viewport: page.viewportSize(),
-    title: await page.title(),
-    h1: await page
-      .locator("h1")
+  const title = await page.title()
+  const text = (selector: string) =>
+    page
+      .locator(selector)
       .first()
       .innerText({ timeout: 1_000 })
-      .catch(() => null),
-    body: (
-      await page
-        .locator("main")
-        .innerText({ timeout: 1_000 })
-        .catch(() => "")
-    ).slice(0, 400),
+      .catch(() => null)
+  const h1 = await text("h1")
+  const body = (await text("main"))?.slice(0, 400) ?? ""
+  const status = response?.status() ?? 0
+  const sameOrigin = new URL(page.url()).origin === origin
+  const known =
+    phone && emailAcceptsTyping
+      ? fromPrivy(consoleMessages.slice(beforeSignIn).filter((entry) => entry.type === "error"))
+      : []
+  const unexpected = consoleMessages.filter(
+    (entry) => entry.type === "error" && !known.includes(entry),
+  )
+  const unexpectedResponses = [...badResponses]
+  if (expectStatus >= 400 && status === expectStatus) {
+    // Allow the document's own error once, in the network and in the console.
+    const drop = <T>(list: T[], own: (item: T) => boolean) => {
+      const i = list.findIndex(own)
+      if (i >= 0) list.splice(i, 1)
+    }
+    const url = response!.url()
+    drop(unexpectedResponses, (entry) => entry === `${status} ${url}`)
+    drop(
+      unexpected,
+      (entry) =>
+        entry.sourceUrl === url && entry.text.includes(`responded with a status of ${status} `),
+    )
+  }
+  const failures = [
+    status !== expectStatus && `status ${status}, expected ${expectStatus}`,
+    !sameOrigin && "left the selected server",
+    emailAcceptsTyping === false && "the email field did not accept typing",
+    dialogOpened === false && `the dialog ${dialog} did not open`,
+    unexpected.length > 0 && `${unexpected.length} unexpected console errors`,
+    pageErrors.length > 0 && `${pageErrors.length} page errors`,
+    unexpectedResponses.length > 0 && `${unexpectedResponses.length} unexpected HTTP errors`,
+  ].filter(Boolean)
+  const report = {
+    ok: failures.length === 0,
+    failures,
+    ...build,
+    requested: target.href,
+    finalUrl: page.url(),
+    status,
+    sameOrigin,
+    engine: phone ? "webkit" : "chromium",
+    viewport: page.viewportSize(),
+    title,
+    h1,
+    body,
     emailAcceptsTyping,
     dialogOpened,
     knownPrivyErrors: known.length,
-    unexpectedConsoleErrors: errors.filter((entry) => !known.includes(entry)),
+    unexpectedConsoleErrors: unexpected,
     consoleMessages,
     pageErrors,
     badResponses,
@@ -445,24 +554,30 @@ async function look() {
   console.log(
     JSON.stringify({ evidence: join(evidence, "look", slug + ".png"), ...report }, null, 2),
   )
-  if (emailAcceptsTyping === false || dialogOpened === false) process.exitCode = 1
+  if (failures.length) fail("look failed: " + failures.join("; "))
 }
 
 async function down() {
   const run = readRun()
-  if (run && alive(run.pid)) {
-    process.kill(-run.pid, "SIGTERM")
-    for (let i = 0; i < 20 && (alive(run.pid) || listener(run.port).length); i++)
-      await Bun.sleep(250)
-    if (alive(run.pid)) process.kill(-run.pid, "SIGKILL")
+  const signal = (name: "SIGTERM" | "SIGKILL") => {
+    if (!run || !ownMembers(run).length) return false
+    process.kill(-run.pid, name)
+    return true
   }
-  rmSync(scratch, { recursive: true, force: true })
-  const left = run ? listener(run.port) : []
+  // Follow every process now in the group, including ones that started after `up`.
+  if (run) run.members = ownMembers(run)
+  const signalled = signal("SIGTERM")
+  for (let i = 0; run && signalled && i < 20 && ownMembers(run).length; i++) await Bun.sleep(250)
+  if (signal("SIGKILL")) await Bun.sleep(500)
+  const running = run ? ownMembers(run).length > 0 : false
+  const portFree = !run || listener(run.port).length === 0
+  // Keep run.json until the port is free, so down can run again.
+  if (portFree && !running) rmSync(scratch, { recursive: true, force: true })
   console.log(
     JSON.stringify(
       {
-        stopped: !!run,
-        portFree: left.length === 0,
+        stopped: signalled && !running,
+        portFree,
         evidence: run?.evidence ?? null,
         evidenceKept: run ? existsSync(run.evidence) : null,
       },
@@ -470,13 +585,13 @@ async function down() {
       2,
     ),
   )
-  if (left.length) process.exit(1)
+  if (!portFree || running) fail("the port or this run's processes remain; see run.json in .local")
 }
 
 const commands: Record<string, () => unknown> = { up, doctor, drive, look, down }
 if (!commands[command]) {
   console.log(
-    "usage: verify.ts up [--mode production|pr-preview] [--port 5180] [--no-build] | doctor | drive <spec> -g title [--project p] [--label l] | look <path> [--width 1440|390] [--dialog name] [--base url | --sign-in] | down",
+    "usage: verify.ts up [--mode production|pr-preview] [--port 5180] [--no-build] | doctor | drive <spec> -g title [--project p] [--label l] | look <path> [--width 1440|390] [--dialog name] [--expect-status 404] [--base url | --sign-in] | down",
   )
   process.exit(command === "help" ? 0 : 1)
 }

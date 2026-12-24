@@ -19,14 +19,14 @@ Open the site menu and choose a language. Choose **Market**, open a coin, then c
 verify drive preferences.spec.ts -g 'all four language choices survive navigation, reload and a visit without lang' --label navigation-language
 verify drive response-headers.spec.ts -g 'an unknown address answers 404 with its own title, description and share card' --label unknown-address
 verify drive response-headers.spec.ts -g 'pages, images, JSON and the analytics frame send their response headers' --label response-headers
-verify look '/not-a-page?lang=en' --width 1440
-verify look '/not-a-page?lang=en' --width 390
+verify look '/not-a-page?lang=en' --width 1440 --expect-status 404
+verify look '/not-a-page?lang=en' --width 390 --expect-status 404
 ```
 
 Check the translated tabs, the current-page marker and each final URL. Reload Market and Profile and revisit Gacha without `lang` to check that the language stays selected.
 
 ## Gotchas
 
-- The 404 look records its own 404 in `badResponses` and one matching entry in `unexpectedConsoleErrors`. Report both as expected.
+- `--expect-status 404` allows only the page's own 404 and its one console error.
 - The redirect from HTTP to HTTPS covers only the public host. A local run stays on HTTP.
 - A URL with an explicit `lang` can show that language for one page. Use the language menu to test the saved preference.

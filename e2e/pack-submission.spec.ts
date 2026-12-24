@@ -45,11 +45,34 @@ async function tear(page: Page) {
   await expect(result(page)).toHaveCount(0)
 }
 
+test("the pack flight leaves the tear hints visible", async ({ page }) => {
+  await begin(page, { purchase: "ready", wait: "10", sendMs: "20" })
+  const details = pack(page).locator(".hint, .guide, .rim")
+  await expect(details).toHaveCount(3)
+  const isPainted = () =>
+    details.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const style = getComputedStyle(node)
+        return style.display !== "none" && Number(style.opacity) > 0
+      }),
+    )
+  await expect.poll(isPainted, { timeout: 2500 }).toEqual([true, true, true])
+})
+
+const packFocusOpacity = (page: Page) =>
+  packButton(page).evaluate((button) => Number(getComputedStyle(button, "::after").opacity))
+
+test("a pointer purchase focuses the pack without a keyboard frame", async ({ page }) => {
+  await begin(page, { purchase: "ready", wait: "10", sendMs: "20" })
+  await expect.poll(() => packFocusOpacity(page), { timeout: 2500 }).toBe(0)
+})
+
 test("the draw opens from the keyboard when the send is acknowledged and stays tearable when the coin is ready", async ({
   page,
 }) => {
   await begin(page, { wait: "0.1", sendMs: "20" }, true)
   await expect(packButton(page)).toBeFocused()
+  await expect.poll(() => packFocusOpacity(page)).toBe(1)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(result(page)).toHaveCount(0)
   await page.keyboard.press("Enter")

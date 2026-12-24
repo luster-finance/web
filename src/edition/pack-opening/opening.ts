@@ -64,12 +64,14 @@ export function playOpening(
   audioSpeaker: PackSpeaker,
   {
     origin,
+    focusControl = (control) => control.focus({ preventScroll: true }),
     flyFromOrigin,
     fromLight,
     waiting: resume,
     onExit,
   }: {
     origin?: HTMLElement
+    focusControl?: (control: HTMLElement) => void
     flyFromOrigin?: boolean
     fromLight?: boolean
     waiting?: PackWait
@@ -289,7 +291,7 @@ export function playOpening(
     else waiting.replaceChildren()
     closeWait.hidden = !show
     skip.hidden = show
-    if (moveFocus) (show ? closeWait : skip).focus({ preventScroll: true })
+    if (moveFocus) focusControl(show ? closeWait : skip)
   }
 
   function setAudio() {
@@ -302,7 +304,7 @@ export function playOpening(
     dialog.showModal()
     if (origin) origin.dataset.packInOpening = ""
     const firstControl = fromLight ? skip : canOpen ? pack : dialog
-    firstControl.focus({ preventScroll: true })
+    focusControl(firstControl)
   }
 
   function cleanup() {
@@ -364,7 +366,7 @@ export function playOpening(
     })
     paintTear()
     arrange?.()
-    light.aim(lightPath(orbRestScale))
+    light.aim(orbTransform(coinTop, 1))
   }
 
   const orbCenter = () => sceneTop + tearY - clamp(pageHeight * 0.07, 40, 80)
@@ -632,20 +634,10 @@ export function playOpening(
     }
     if (reduced) await animate(drop, opacity(0, 1), { duration: 220 }, stage)
     else if (flight) {
+      dialog.dataset.packFlight = ""
       drop.style.opacity = "1"
       for (const control of [mute, skip])
         void animate(control, opacity(0, 1), { delay: 200, duration: 160, fill: "both" }, stage)
-      for (const detail of [hint, guide, rim])
-        void animate(
-          detail,
-          opacity(0, Number(getComputedStyle(detail).opacity)),
-          {
-            delay: 360,
-            duration: 160,
-            fill: "both",
-          },
-          stage,
-        )
       await animate(
         drop,
         [{ transform: flight }, { transform: "none" }],
@@ -1241,6 +1233,7 @@ export function playOpening(
       if (preference.matches && !["enter", "idle"].includes(phase)) reduceForOpening = true
       dialog.dataset.rm = reduceMotion() ? "1" : "0"
       if (preference.matches) {
+        delete dialog.dataset.packFlight
         audio.silence()
         try {
           navigator.vibrate?.(0)

@@ -1565,7 +1565,7 @@ test.describe("submitted pack opening", () => {
         if (!document.querySelector("dialog.pack-opening .coin-spin img")) return
         observer.disconnect()
         made.atPress = made.now
-        document.querySelector<HTMLButtonElement>("dialog.pack-opening .open")!.click()
+        document.querySelector<HTMLButtonElement>("dialog.pack-opening .pack-control")!.click()
       }).observe(document, { childList: true, subtree: true })
     })
     const id = await visit(page, "pack-grail")

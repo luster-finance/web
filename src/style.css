@@ -57,7 +57,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .skip { position: absolute; left: 16px; top: -80px; background: var(--surface); padding: 16px; border-radius: var(--r-sm); z-index: 60 }
 .skip:focus { top: 16px }
 :focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
-[data-pack-result-heading]:focus-visible { outline: none }
+[data-pack-result-heading]:focus-visible, [data-pack-pointer-focus]:focus-visible { outline: none }
 .fine { font-size: 13px; color: var(--secondary) }
 .muted { color: var(--secondary); font-size: 14px }
 .warn { color: var(--negative) }

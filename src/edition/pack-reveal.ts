@@ -26,6 +26,7 @@ export function presentPackReveal(
   draw: PackDraw,
   {
     isCurrent,
+    focusControl,
     onFallback,
     onExit,
     onResultShown,
@@ -33,6 +34,7 @@ export function presentPackReveal(
     speaker,
   }: {
     isCurrent: () => boolean
+    focusControl?: (control: HTMLElement) => void
     onFallback?: () => void
     /** Ends the presentation if the buyer never saw the result. */
     onExit: (waiting?: PackWait) => void
@@ -110,6 +112,7 @@ export function presentPackReveal(
         openingStarted = true
         const opening = playOpening(draw.id, confirmed, show, signal, isCurrent, speaker, {
           origin: draw.origin,
+          focusControl,
           flyFromOrigin: draw.flyFromOrigin,
           fromLight: draw.fromLight,
           waiting: draw.waiting,

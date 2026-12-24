@@ -112,6 +112,25 @@ export default function market(signal: AbortSignal) {
     { signal },
   )
   document.addEventListener("luster-display", paint, { signal })
+  // WebKit can show a keyboard outline when focus moves from a pointer-activated dialog.
+  let keyboardFocus = false
+  const inputEvents = { capture: true, signal }
+  document.addEventListener("pointerdown", () => (keyboardFocus = false), inputEvents)
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.metaKey || event.altKey || event.ctrlKey) return
+      if (!["Tab", "Enter", " ", "Escape"].includes(event.key)) return
+      keyboardFocus = true
+      for (const control of document.querySelectorAll("[data-pack-pointer-focus]"))
+        control.removeAttribute("data-pack-pointer-focus")
+    },
+    inputEvents,
+  )
+  function focusControl(control: HTMLElement) {
+    control.toggleAttribute("data-pack-pointer-focus", !keyboardFocus)
+    control.focus({ preventScroll: true })
+  }
 
   let snapshot: Inventory | null = null,
     reveal: PackReveal | null = null,
@@ -377,7 +396,7 @@ export default function market(signal: AbortSignal) {
     if (!machine.isConnected || location.pathname !== path) return
     const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
     const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
-    visible?.focus({ preventScroll: true })
+    if (visible) focusControl(visible)
   }
 
   function startFlow(restart = false) {
@@ -766,6 +785,7 @@ export default function market(signal: AbortSignal) {
     const opening = presentPackReveal(draw, {
       speaker,
       isCurrent,
+      focusControl,
       onFallback,
       onResultShown: seen,
       onExit: (waiting) => {

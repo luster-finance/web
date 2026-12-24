@@ -26,7 +26,7 @@ export function MarketCatalog({ display, first }: { display: Display; first?: nu
             className="btn btn-primary"
             data-free-draw=""
             data-locale-path="/"
-            href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
+            href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
           >
             {copy("Draw now")}
           </a>

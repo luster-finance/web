@@ -177,7 +177,8 @@ dialog.pack-opening .pack-control::after {
   opacity: 0;
   pointer-events: none;
 }
-dialog.pack-opening .pack-control:focus-visible:not([data-pointer-focus])::after {
+dialog.pack-opening
+  .pack-control:focus-visible:not([data-pointer-focus], [data-pack-pointer-focus])::after {
   opacity: 1;
   transition: opacity 120ms ease-out;
 }
@@ -929,12 +930,21 @@ dialog.pack-opening .hint {
 dialog.pack-opening .rim {
   opacity: 0.8;
 }
+dialog.pack-opening[data-pack-flight] :is(.hint, .guide, .rim),
+dialog.pack-opening[data-pack-flight] .pack-control::after {
+  animation: pack-fade-in 160ms linear 360ms backwards;
+}
+@keyframes pack-fade-in {
+  from {
+    opacity: 0;
+  }
+}
 dialog.pack-opening .pill {
   cursor: pointer;
   color: inherit;
   font-family: inherit;
 }
-dialog.pack-opening .pill:focus-visible {
+dialog.pack-opening .pill:focus-visible:not([data-pack-pointer-focus]) {
   outline: 2px solid #e9c877;
   outline-offset: 3px;
 }

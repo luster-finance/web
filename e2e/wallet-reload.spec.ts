@@ -183,7 +183,7 @@ test("Profile, Market and Gacha restore without a wallet prompt, then one press 
   expect(requests).toEqual({ connects: 1, signatures: 0 })
   expect(control.asked.quote).toBeUndefined()
   await page.getByRole("link", { name: "Draw now", exact: true }).first().click()
-  await expect(page).toHaveURL(/\/?\?lang=en(?:#m-action)?$/)
+  await expect(page).toHaveURL(/\/\?lang=en$/)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
   await expect(draw(page)).toHaveText("Draw now")
   await expect.poll(() => requests.signatures).toBe(1)
@@ -574,7 +574,7 @@ test("changing buyers while Gacha loads discards a draw from Market", async ({ p
     page.evaluate(() => window.dispatchEvent(new Event("wallet-test-complete-logout")))
   try {
     await page.locator("a[data-free-draw]").click()
-    await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+    await expect(page).toHaveURL(/\/\?lang=en$/)
     await gachaWaiting.promise
     expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).not.toBeNull()
     await expect(draw(page)).toBeDisabled()

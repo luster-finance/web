@@ -392,6 +392,49 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
       await expect(action(page)).toHaveAttribute("data-signatures", "1")
     })
 
+test("resizing the page as the closed light resumes keeps its start and lands it on the coin", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await begin(page, { wait: "15", sendMs: "20" })
+  await tear(page)
+  await page.clock.fastForward(10_000)
+  await close(page).click()
+  await expect(pack(page)).toHaveCount(0)
+  await page.clock.fastForward(15_000)
+  await toast(page).getByRole("button", { name: "See it" }).click()
+  // Where the light starts, where it lands, and where the coin is, from the top of the opening.
+  const path = () =>
+    pack(page).evaluate((dialog) => {
+      const orb = dialog.querySelector<HTMLElement>(".orb")!
+      const coin = dialog.querySelector<HTMLElement>(".coin-pos")!
+      const rise = dialog.dataset.tier
+        ? orb.getAnimations().find(({ effect }) => {
+            const frames = effect instanceof KeyframeEffect ? effect.getKeyframes() : []
+            return frames.some(({ transform }) => transform && transform !== "none")
+          })
+        : undefined
+      if (!rise) return null
+      rise.pause()
+      const topAt = (time: number) => {
+        rise.currentTime = time
+        return new DOMMatrix(getComputedStyle(orb).transform).m42
+      }
+      const end = Number(rise.effect!.getComputedTiming().endTime)
+      const landing = topAt(end) + orb.offsetHeight / 2
+      return { start: topAt(0), landing, coin: coin.offsetTop, miss: landing - coin.offsetTop }
+    })
+  await expect.poll(path, { intervals: [50] }).not.toBeNull()
+  const before = (await path())!
+  expect(Math.abs(before.miss)).toBeLessThanOrEqual(1)
+  const { width, height } = page.viewportSize()!
+  await page.setViewportSize({ width, height: height - 160 })
+  await expect.poll(async () => (await path())?.coin).toBeLessThan(before.coin - 20)
+  // WebKit can lay the page out before it reports the new size to the page.
+  await expect.poll(async () => Math.abs((await path())!.miss)).toBeLessThanOrEqual(1)
+  expect(Math.abs((await path())!.start - before.start)).toBeLessThanOrEqual(1)
+})
+
 for (const [ending, title, body] of [
   ["send", "You weren’t charged for the draw", "A network fee may have been charged."],
   ["expired", "You weren’t charged for the draw", "The purchase didn’t go through."],

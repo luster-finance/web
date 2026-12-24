@@ -759,9 +759,12 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   #app:has(#draw-bar) {padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .market-catalog .prizes {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+/* Beside the pack, the Japanese title and its button have no room for one line below 834px. */
+@media(max-width:833px){
+  .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
+}
 @media(max-width:767px){
   .market .prizes,.market-catalog .prizes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
   .pack-link {column-gap:8px}
   .pack-link > .btn {padding-inline:12px;text-align:center}
   dialog.sheet.framed-sheet[data-sheet-full] {width:100%;height:100dvh;max-height:100dvh;border-radius:0}

@@ -160,12 +160,13 @@ export default function profile(signal: AbortSignal) {
   }
 
   function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
-    const wallet = address
-    if (!wallet || pull.buyer !== wallet) return
+    const wallet = walletScope()
+    if (!wallet || pull.buyer !== wallet.address) return
     // Only the visit that bought the coin could still ask the providers about its block value.
     const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
-    if (historySheet.isOpen && address === wallet) seeSavedPurchase(wallet, pull.ticket)
+    if (historySheet.isOpen && walletScope() === wallet)
+      seeSavedPurchase(wallet.address, pull.ticket)
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {

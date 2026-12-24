@@ -368,6 +368,7 @@ export default function market(signal: AbortSignal) {
     if (active()) continueDraw()
 
     function deliver(result: SavedPurchase, seen: () => void) {
+      if (!active()) return
       if (purchased) receipt("confirm", "draw", purchased)
       let check: BlockCheck = { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
@@ -377,6 +378,7 @@ export default function market(signal: AbortSignal) {
         draw()
       }
       beginOpening(
+        scope,
         result.ticket,
         Promise.resolve({
           tier: prizeOf(result.serial).tier,
@@ -402,8 +404,12 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function beginOpening(id: string, result: Promise<PackResult | null>, seen: () => void) {
-    const owner = walletScope()
+  function beginOpening(
+    owner: ReturnType<typeof walletScope>,
+    id: string,
+    result: Promise<PackResult | null>,
+    seen: () => void,
+  ) {
     const page = location.href
     const isCurrent = () =>
       !signal.aborted &&

@@ -5,6 +5,7 @@ import {
   PURCHASE_READ_MS,
   READ_MS,
   SLOW_PURCHASE_READ_MS,
+  type BuyOutcome,
   type PurchaseEnd,
   type PurchaseRead,
   type PurchaseServices,
@@ -29,7 +30,7 @@ function setup(start: Partial<PurchaseState> = {}) {
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0 }
   const tab = { hidden: false }
   let quote: Promise<"ready" | "unprepared"> = Promise.resolve("ready")
-  let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
+  let buying = Promise.withResolvers<BuyOutcome>()
   type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
   let purchase: Answer<Read> = { stage: "sent" }
   const read = <T>(value: Answer<T>): Promise<T> =>
@@ -49,7 +50,7 @@ function setup(start: Partial<PurchaseState> = {}) {
       walletOpens()
       calls.wallet++
       const outcome = await buying.promise
-      if (outcome !== "cancelled") signed("signature " + calls.buy)
+      if (outcome === "sent" || outcome === "refused") signed("signature " + calls.buy)
       return outcome
     },
     async readPurchase() {
@@ -97,7 +98,7 @@ function setup(start: Partial<PurchaseState> = {}) {
       void flow.draw()
       await settle()
     },
-    async answer(outcome: "sent" | "cancelled" | "refused" | Error) {
+    async answer(outcome: BuyOutcome | Error) {
       if (outcome instanceof Error) buying.reject(outcome)
       else buying.resolve(outcome)
       await settle()
@@ -119,6 +120,15 @@ describe("a read that never answers", () => {
     jest.advanceTimersByTime(ms)
     await settle()
   }
+
+  test("wallet timeout is told before a fresh condition read answers", async () => {
+    const p = setup()
+    await p.press()
+    expect(p.view().step).toBe("wallet")
+    p.chain.pool = new Promise(() => {})
+    await p.answer("signatureTimeout")
+    expect(p.view()).toMatchObject({ step: "ready", notice: { about: "signatureTimeout" } })
+  })
 
   test("of the pool, the intake or the cost ends as unreadable, and its late answer changes nothing", async () => {
     for (const [name, answer] of [

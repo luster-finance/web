@@ -95,12 +95,17 @@ export function purchaseRecord(
     key,
     read,
     open: (open: OpenPurchase) => write({ ...read(), open }),
-    /** Keeps the open purchase until its verified result is shown. */
-    deliver(ticket: string, result: SavedPurchase) {
-      const record = read()
-      if (record.open?.ticket !== ticket || record.results.some((saved) => saved.ticket === ticket))
-        return
-      write({ ...record, results: adding(result, record.results) })
+    /** If shown, save the verified result and clear its open record in the same write. */
+    deliver(ticket: string, result: SavedPurchase, shown = false) {
+      const { open, results, refunds } = read()
+      if (open?.ticket !== ticket) return
+      const saved = results.some((entry) => entry.ticket === ticket)
+      if (saved && !shown) return
+      write({
+        ...(!shown && { open }),
+        results: saved ? results : adding(result, results),
+        refunds,
+      })
     },
     /** Ends the open purchase, and keeps a refund alongside past results. */
     close(ticket: string, ending?: { refunded: RefundedPurchase }) {

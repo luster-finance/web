@@ -9,7 +9,7 @@ import {
 
 /** How a purchase ended. */
 export type PurchaseEnd<Result> =
-  | { delivered: Result; seen?: () => void }
+  | { delivered: Result; seen?: () => boolean }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
   | { refused: true }
@@ -203,7 +203,7 @@ export function purchaseFlow<Result>({
     if (signal.aborted || outcome === "refused") return
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
     if (outcome === "signatureTimeout" || outcome === "signatureExpired")
-      return answer(await readConditions(), {
+      return answer(read, {
         after: { kind: "signatureTimeout", expired: outcome === "signatureExpired" },
       })
     if (outcome === "unprepared") {
@@ -294,8 +294,7 @@ export function purchaseFlow<Result>({
         result: read.delivered,
         seen() {
           if (signal.aborted || unseenDelivery !== delivery) return
-          unseenDelivery = undefined
-          seen()
+          if (seen()) unseenDelivery = undefined
         },
       }
       unseenDelivery = delivery

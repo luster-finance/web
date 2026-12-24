@@ -50,9 +50,12 @@ export const savedPurchases = (wallet: string) => recordOf(wallet).read()
 /** Opening a saved result in Pulls also catches up a purchase whose pack never reached its result. */
 export function seeSavedPurchase(wallet: string, ticket: string) {
   const record = recordOf(wallet)
-  if (record.read().open?.ticket !== ticket) return
+  const result = record
+    .read()
+    .results.find((entry) => entry.ticket === ticket && entry.buyer === wallet)
+  if (!result) return
   try {
-    record.close(ticket)
+    record.deliver(ticket, result, true)
   } catch (error) {
     reportError(error)
   }

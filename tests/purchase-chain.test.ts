@@ -681,11 +681,25 @@ describe("coming back", () => {
     expect(tab.wallet.asked).toBe(0)
     expect(tab.view().step).toBe("unreadable")
   })
+
+  test("a denied lock follows the purchase already saved by another tab", async () => {
+    const first = await visit()
+    const second = await visit(first.chain, first.storage, { lock: async () => null })
+    await first.press()
+    await first.chain.set({ busy: false })
+    await second.press()
+    await second.tick()
+    expect(second.view().step).toBe("drawing")
+    expect(second.view().notice).toBeNull()
+    expect(second.wallet.asked).toBe(0)
+    expect(first.chain.calls.sent).toBe(1)
+  })
 })
 
 describe("a preparation that never finishes", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
+
   const steps = ["getGenesisHash", "quote", "getAccountInfo", "getLatestBlockhash"] as const
 
   for (const step of steps)
@@ -736,6 +750,30 @@ describe("an answer that never comes from the wallet", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
 
+  test("a still valid blockhash cannot revive a quote that expired during the height check", async () => {
+    const chain = testChain()
+    const height = Promise.withResolvers<number>()
+    const release = Promise.withResolvers<void>()
+    const read = mock(() => height.promise)
+    chain.connection.getBlockHeight = read
+    const tab = await visit(chain)
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await release.promise
+      return sign(bytes)
+    }
+    await tab.press()
+    jest.advanceTimersByTime(89_000)
+    release.resolve()
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(1_001)
+    height.resolve((await chain.rpc.getLatestBlockhash()).lastValidBlockHeight)
+    await settle()
+    expect(tab.record.read().open).toBeUndefined()
+    expect(chain.calls.sent).toBe(0)
+    expect(tab.view().notice?.detail).toBe("The purchase didn’t go through. You can draw again.")
+  })
   for (const [wall, expired] of [
     [46_000, true],
     [91_000, true],
@@ -961,6 +999,38 @@ test("the deployed index reads the program of the IDL into the database made for
 })
 
 describe("the saved record", () => {
+  for (const unsuccessfulWrites of [1, 2])
+    test(`keeps the delivered coin when ${unsuccessfulWrites} storage writes fail`, async () => {
+      const chain = testChain()
+      const storage = memoryStorage()
+      const first = await visit(chain, storage, {}, false)
+      await first.press()
+      const open = first.record.read().open!
+      const write = storage.setItem.bind(storage)
+      let failed = 0
+      storage.setItem = (key, value) => {
+        if (failed++ < unsuccessfulWrites) throw new DOMException("Full", "QuotaExceededError")
+        write(key, value)
+      }
+      await chain.settle()
+      await first.tick()
+      expect(first.delivered).toHaveLength(1)
+      expect(first.record.read()).toEqual({ open, results: [], refunds: [] })
+      first.showResult()
+
+      if (unsuccessfulWrites === 1)
+        expect(first.record.read()).toEqual({ results: first.delivered, refunds: [] })
+      else {
+        expect(first.record.read()).toEqual({ open, results: [], refunds: [] })
+        first.leave()
+        const next = await visit(chain, storage)
+        const { serial, signature, ticket } = first.delivered[0]!
+        expect(next.delivered).toMatchObject([{ serial, signature, ticket }])
+        expect(next.record.read()).toEqual({ results: next.delivered, refunds: [] })
+      }
+      expect(chain.calls.sent).toBe(1)
+    })
+
   test("resumes an older pending record and keeps its result readable after rollback", async () => {
     const first = await visit()
     await first.press()

@@ -282,7 +282,7 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
         throw new SendTransactionError({
           action: "simulate",
           signature: "",
-          transactionMessage: "Transaction simulation failed",
+          transactionMessage: `Transaction simulation failed: Error processing Instruction 2: custom program error: 0x${failure.toString(16)}`,
           logs: [
             `Program ${gachaProgram.toBase58()} invoke [1]`,
             `Program ${gachaProgram.toBase58()} failed: custom program error: 0x${failure.toString(16)}`,
@@ -294,7 +294,8 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
         throw new SendTransactionError({
           action: "simulate",
           signature: "",
-          transactionMessage: "This transaction has already been processed",
+          transactionMessage:
+            "Transaction simulation failed: This transaction has already been processed",
         })
       if (failure === "lostAnswer") throw new TypeError("Failed to fetch")
       return signature

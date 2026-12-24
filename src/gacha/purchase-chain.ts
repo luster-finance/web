@@ -184,14 +184,14 @@ export function purchaseChain({
     signed,
     submitted,
   }) => {
+    const follow = (saved: OpenPurchase) => {
+      current = saved
+      signed(saved.signature)
+      return "sent" as const
+    }
     const outcome = await lock(record.key, async () => {
       const saved = record.read().open
-      if (saved) {
-        // Another tab started this purchase. Follow it instead of asking for a second signature.
-        current = saved
-        signed(saved.signature)
-        return "sent"
-      }
+      if (saved) return follow(saved)
       let prepared: Awaited<ReturnType<typeof prepare>>
       const preparation = new AbortController()
       try {
@@ -247,6 +247,7 @@ export function purchaseChain({
         paid: price,
         signature: bs58.encode(approved.signature),
       }
+      if (elapsed(quotedAt) >= quoteMs) return "signatureExpired"
       try {
         record.open(open)
       } catch {
@@ -273,7 +274,10 @@ export function purchaseChain({
       }
       return "sent"
     })
-    return outcome ?? "unprepared"
+    if (outcome !== null) return outcome
+    // A tab may still hold its lock while it waits for the send to come back.
+    const saved = active() ? record.read().open : undefined
+    return saved ? follow(saved) : "unprepared"
   }
 
   function end(ticket: string, ending?: Parameters<typeof record.close>[1]) {
@@ -333,7 +337,16 @@ export function purchaseChain({
           reportError(error)
         }
       },
-      seen: () => end(open.ticket),
+      seen() {
+        try {
+          record.deliver(open.ticket, delivered, true)
+          if (current?.ticket === open.ticket) current = undefined
+          return true
+        } catch (error) {
+          reportError(error)
+          return false
+        }
+      },
     })
     const saved = record
       .read()

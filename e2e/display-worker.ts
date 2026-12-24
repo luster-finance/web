@@ -45,21 +45,27 @@ export const displayTest = base.extend<{
       await writeFile(configPath, JSON.stringify(config))
       await writeFile(
         join(dir, "test-entry.js"),
-        `import "./test-rates.js"
+        `import { offlineRead } from "./test-rates.js"
 import app from "./index.js"
 export * from "./index.js"
-export default { ...app, fetch(req,env,ctx) {
-  return app.fetch(new Request(req,{ cf:{...req.cf,country:"JP"} }),env,ctx)
+export default { ...app, async fetch(req,env,ctx) {
+  const original = await app.fetch(new Request(req,{ cf:{...req.cf,country:"JP"} }),env,ctx)
+  if (offlineRead.authenticated === null) return original
+  const response = new Response(original.body, original)
+  response.headers.set("x-test-rpc-authenticated", String(offlineRead.authenticated))
+  return response
 }}`,
       )
       await writeFile(
         join(dir, "test-rates.js"),
-        `const live=globalThis.fetch
+        `export const offlineRead={authenticated:null}
+const live=globalThis.fetch
 globalThis.fetch=async(target,init)=>{
  const url=new URL(typeof target==="string" || target instanceof URL ? target : target.url)
  if(url.hostname==="offline.quiknode.pro"){
    const req=new Request(target,init)
-   return new Response(null,{status:req.headers.get("x-token")==="test-token"?503:401})
+   offlineRead.authenticated=req.headers.get("x-token")==="test-token"
+   return new Response(null,{status:offlineRead.authenticated?503:401})
  }
  if(url.hostname!=="api.frankfurter.dev") return live.call(globalThis,target,init)
  const date=new Date().toISOString().slice(0,10)

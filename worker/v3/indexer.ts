@@ -11,6 +11,7 @@ type Reply = { result?: unknown; error?: { code: number; message: string } }
 type RpcRequest = { jsonrpc: string; id: number; method: string; params: unknown[] }
 type Signatures = { signature: string; slot: number }[]
 type ContextValue<T> = { context: { slot: number }; value: T }
+type UpdateMode = "background" | "regular" | "delivery"
 type IndexOptions = {
   db: IndexDb
   rpc: Rpc
@@ -19,8 +20,19 @@ type IndexOptions = {
   clock?: () => number
   owner?: string
   pause?: (ms: number) => Promise<void>
+  mode?: UpdateMode
 }
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
+class RpcFailure extends Error {}
+
+export const INDEX_RUN_FAILED = "The index could not update. Try again in a moment."
+export const INDEX_HISTORY_FAILED = "The index history could not update."
+export const INDEX_METADATA_FAILED = "The asset metadata could not update."
+
+export function logIndexFailure(stage: string, error: unknown) {
+  const detail = error instanceof RpcFailure ? error.message : "Unexpected error"
+  console.error("Index update failed", stage, detail)
+}
 // Edition V3 index: an event-backed, persistent index of the 100 pre-minted Core assets, kept in D1.
 //
 // Each run (cron every minute, or POST /api/v3/refresh):
@@ -47,6 +59,7 @@ import {
 
 export const SIZE = 100
 const LEASE_MS = 120_000
+const UPDATE_GAP_MS = { background: 0, regular: 45_000, delivery: 10_000 }
 const SIGNATURE_PAGE = 200
 const SCAN_PAGES_PER_RUN = 3
 const TX_PER_RUN = 4
@@ -112,9 +125,9 @@ export function rpcClient(
     current = 0
   const sendTo = async (url: string, body: RpcRequest): Promise<Reply | null> => {
     const endpoint = URL.parse(url)
-    if (!endpoint) throw new Error("Invalid RPC URL")
+    if (!endpoint) throw new RpcFailure("Invalid RPC URL")
     const headers = new Headers({ "content-type": "application/json" })
-    let redirect: RequestRedirect | undefined
+    let target = url
     if (endpoint.hostname.replace(/\.$/, "").endsWith(".quiknode.pro")) {
       const token = /^\/([^/]+)\/?$/.exec(endpoint.pathname)?.[1]
       if (
@@ -125,31 +138,29 @@ export function rpcClient(
         endpoint.hash ||
         (endpoint.pathname !== "/" && !token)
       )
-        throw new Error("Unsupported QuickNode RPC URL format")
+        throw new RpcFailure("Unsupported QuickNode RPC URL format")
       if (token) {
         try {
           headers.set("x-token", decodeURIComponent(token))
         } catch {
-          throw new Error("Invalid QuickNode RPC token")
+          throw new RpcFailure("Invalid QuickNode RPC token")
         }
         endpoint.pathname = "/"
-        redirect = "error"
+        target = endpoint.href
       }
     }
     // A hung request would hold the run (and its lease) until the platform kills it; give up after `timeoutMs`.
-    const response = await doFetch(redirect === "error" ? endpoint.href : url, {
+    const response = await doFetch(target, {
       method: "POST",
       headers,
-      redirect,
+      redirect: "error",
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     }).catch((error) => {
-      throw new Error(
-        `RPC ${error.name === "TimeoutError" ? "timeout" : "network error"} from ${endpoint.host}`,
-      )
+      throw new RpcFailure(`RPC ${error?.name === "TimeoutError" ? "timeout" : "network error"}`)
     })
     if (response.status === 429) return null
-    if (!response.ok) throw new Error(`RPC HTTP ${response.status} from ${endpoint.host}`)
+    if (!response.ok) throw new RpcFailure(`RPC HTTP ${response.status}`)
     const reply: Reply | null = await response.json().catch(() => null)
     if (
       !reply ||
@@ -158,11 +169,10 @@ export function rpcClient(
       ("error" in reply &&
         (!Number.isInteger(reply.error?.code) || typeof reply.error?.message !== "string"))
     )
-      throw new Error(`Invalid RPC response from ${endpoint.host}`)
+      throw new RpcFailure("Invalid RPC response")
     if (reply.error) {
       if (RATE_LIMIT_CODES.has(reply.error.code)) return null
-      if (RETRYABLE.has(reply.error.code))
-        throw new Error(`RPC ${reply.error.code} from ${endpoint.host}: ${reply.error.message}`)
+      if (RETRYABLE.has(reply.error.code)) throw new RpcFailure(`RPC ${reply.error.code}`)
     }
     return reply
   }
@@ -180,17 +190,17 @@ export function rpcClient(
             return reply
           }
           limitedEndpoints.push(i)
-          errors.set(i, `RPC rate limit (429) from ${new URL(list[i]).host}`)
+          errors.set(i, "RPC rate limit (429)")
         } catch (error) {
-          errors.set(i, errorMessage(error))
+          errors.set(i, error instanceof RpcFailure ? error.message : "RPC request failed")
         }
       }
       candidates = limitedEndpoints
     }
-    throw new Error([...errors.values()].join("; "))
+    throw new RpcFailure([...errors].map(([i, error]) => `Endpoint ${i + 1}: ${error}`).join("; "))
   }
   const unwrap = (reply: Reply) => {
-    if (reply.error) throw new Error(`RPC ${reply.error.code}: ${reply.error.message}`)
+    if (reply.error) throw new RpcFailure(`RPC ${reply.error.code}`)
     return reply.result
   }
   return {
@@ -248,15 +258,51 @@ const fence = (db: IndexDb, lease: string) =>
 const fenced = (db: IndexDb, lease: string, statements: Statement[]) =>
   db.batch([fence(db, lease), ...statements])
 
+type Admission = { lease: string } | { skipped: true | "fresh"; retryAfterMs: number }
+
 // One run at a time across isolates: a lease row in D1, taken with a conditional upsert.
-async function takeLease(db: IndexDb, owner: string, at: number) {
+async function takeLease(
+  db: IndexDb,
+  owner: string,
+  at: number,
+  mode: UpdateMode,
+): Promise<Admission> {
   const lease = `${at + LEASE_MS}:${owner}`
-  await db
-    .prepare(`INSERT INTO v3_meta (key, value) VALUES ('lease', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    WHERE CAST(substr(v3_meta.value, 1, instr(v3_meta.value, ':') - 1) AS INTEGER) < ?`)
-    .bind(lease, at)
-    .run()
-  return (await meta(db, "lease")) === lease ? lease : null
+  const delivery = mode === "delivery"
+  const minGapMs = UPDATE_GAP_MS[mode]
+  const attemptKeys = delivery
+    ? ["delivery_attempted_at"]
+    : ["attempted_at", "indexed_at", "last_error_at"]
+  const keys = attemptKeys.map(() => "?").join(", ")
+  const [, , { results }] = await db.batch([
+    db
+      .prepare(`INSERT INTO v3_meta (key, value) SELECT 'lease', ?
+        WHERE ? = 0 OR NOT EXISTS (
+          SELECT 1 FROM v3_meta WHERE key IN (${keys}) AND CAST(value AS INTEGER) > ?
+        )
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        WHERE CAST(substr(v3_meta.value, 1, instr(v3_meta.value, ':') - 1) AS INTEGER) <= ?`)
+      .bind(lease, minGapMs, ...attemptKeys, at - minGapMs, at),
+    db
+      .prepare(`INSERT INTO v3_meta (key, value) SELECT key, ?
+        FROM (SELECT 'attempted_at' AS key UNION ALL SELECT 'delivery_attempted_at' WHERE ?)
+        WHERE EXISTS (SELECT 1 FROM v3_meta WHERE key = 'lease' AND value = ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .bind(String(at), Number(delivery), lease),
+    db
+      .prepare(`SELECT key, value FROM v3_meta WHERE key = 'lease' OR key IN (${keys})`)
+      .bind(...attemptKeys),
+  ])
+  const state = Object.fromEntries((results ?? []).map(({ key, value }) => [key, value]))
+  if (state.lease === lease) return { lease }
+
+  const lastAttempt = Math.max(...attemptKeys.map((key) => Number(state[key] ?? 0)))
+  const wait = lastAttempt + minGapMs - at
+  const running = Number(state.lease?.split(":")[0]) > at
+  return {
+    skipped: !running && wait > 0 ? "fresh" : true,
+    retryAfterMs: running ? 1000 : Math.max(wait, 1),
+  }
 }
 
 // Discovers signatures newer than the address's cursor into v3_queue, newest page first. A scan that hits the page
@@ -310,10 +356,13 @@ export async function runIndex({
   clock = now,
   owner = crypto.randomUUID(),
   pause = (ms) => new Promise<void>((r) => setTimeout(r, ms)),
+  mode = "background",
 }: IndexOptions) {
   const at = clock()
-  const lease = await takeLease(db, owner, at)
-  if (!lease) return { skipped: true }
+  const admission = await takeLease(db, owner, at, mode)
+  if ("skipped" in admission)
+    return { skipped: admission.skipped, retryAfterMs: admission.retryAfterMs }
+  const { lease } = admission
   const release = () =>
     db
       .prepare(`UPDATE v3_meta SET value = '0:' WHERE key = 'lease' AND value = ?`)
@@ -494,6 +543,7 @@ export async function runIndex({
           }
         }
       } catch (error) {
+        logIndexFailure("history", error)
         historyError = errorMessage(error)
       }
       if (skipped.length && !historyError)
@@ -507,11 +557,12 @@ export async function runIndex({
         setMeta(db, "history_at", at),
       ])
     } catch (error) {
+      logIndexFailure("history", error)
       historyError = errorMessage(error)
     }
     const backlog = (await db.prepare("SELECT COUNT(*) AS n FROM v3_queue").first())?.n ?? 0
     await fenced(db, lease, [
-      setMeta(db, "history_error", historyError),
+      setMeta(db, "history_error", historyError ? INDEX_HISTORY_FAILED : null),
       setMeta(db, "backlog", backlog),
       setMeta(db, "scanning", scanning ? 1 : null),
     ])
@@ -530,7 +581,8 @@ export async function runIndex({
         try {
           return [row, JSON.stringify(await fetchMetadata(row.uri)), null]
         } catch (error) {
-          return [row, null, errorMessage(error)]
+          logIndexFailure("metadata", error)
+          return [row, null, INDEX_METADATA_FAILED]
         }
       }),
     )
@@ -564,7 +616,7 @@ export async function runIndex({
   } catch (error) {
     // Only the lease holder records the failure; a run that lost its lease leaves the newer run's status alone.
     await fenced(db, lease, [
-      setMeta(db, "last_error", errorMessage(error)),
+      setMeta(db, "last_error", INDEX_RUN_FAILED),
       setMeta(db, "last_error_at", at),
     ]).catch(() => {})
     await release()

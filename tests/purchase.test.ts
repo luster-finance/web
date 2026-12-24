@@ -128,6 +128,36 @@ describe("a read that never answers", () => {
     p.chain.pool = new Promise(() => {})
     await p.answer("signatureTimeout")
     expect(p.view()).toMatchObject({ step: "ready", notice: { about: "signatureTimeout" } })
+    expect(p.view().notice?.detail).not.toContain("You can draw again.")
+  })
+
+  test.each([
+    ["sold out", "soldOut"],
+    ["unreadable", failure],
+  ] as const)("wallet timeout omits retry when the fresh pool read is %s", async (_, pool) => {
+    const p = setup()
+    await p.press()
+    p.chain.pool = pool
+    await p.answer("signatureTimeout")
+    expect(p.view().notice?.detail).not.toContain("You can draw again.")
+    await p.tick()
+    expect(p.view().notice?.detail).not.toContain("You can draw again.")
+  })
+
+  test("wallet timeout offers a retry only while a fresh read confirms it", async () => {
+    const p = setup()
+    await p.press()
+    const fresh = Promise.withResolvers<"open">()
+    p.chain.pool = fresh.promise
+    await p.answer("signatureTimeout")
+    expect(p.view().notice?.detail).not.toContain("You can draw again.")
+    fresh.resolve("open")
+    await settle()
+    await p.tick()
+    expect(p.view().notice?.detail).toContain("You can draw again.")
+    p.chain.pool = failure
+    await p.tick()
+    expect(p.view().notice?.detail).not.toContain("You can draw again.")
   })
 
   test("of the pool, the intake or the cost ends as unreadable, and its late answer changes nothing", async () => {

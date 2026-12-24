@@ -39,6 +39,7 @@ routes or cron.
 `/purchase-review` lists every state of the new purchase screens. They use the sample data in
 `scripts/pr-preview/purchase*.ts`, open by URL parameters and never reach a wallet or an RPC. The production build
 leaves them out, and `scripts/check-public-build.ts` fails when their markers appear in it.
+The wallet signature timeout is available at `/?purchase=signature-timeout`.
 
 POST requests, including quote requests, return 405. The one exception is `/api/design-rpc`, a fixture that
 answers the sample wallet's balance.

@@ -1,6 +1,7 @@
 import { within } from "./deadline"
 import {
   initialPurchase,
+  type Aftermath,
   type Intake,
   type OwnPurchase,
   type Pool,
@@ -9,7 +10,11 @@ import {
 
 /** How a purchase ended. */
 export type PurchaseEnd<Result> =
-  | { delivered: Result; seen?: () => boolean }
+  | {
+      delivered: Result
+      /** The next draw may clear only the open record if a shown result still cannot be saved. */
+      seen?: (discardOnFailure?: boolean) => boolean
+    }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
   | { refused: true }
@@ -71,6 +76,8 @@ export interface PurchaseServices<Result> {
 type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
 const canDraw = ({ pool, intake, cost }: Conditions) =>
   pool === "open" && intake === "open" && cost !== null
+const afterReading = (after: Aftermath | null, read: Conditions) =>
+  after?.kind === "signatureTimeout" ? { ...after, canRetry: canDraw(read) } : after
 
 const POOL_MS = 5_000
 const PURCHASE_MS = 2_500
@@ -126,7 +133,9 @@ export function purchaseFlow<Result>({
   let purchaseFailures = 0
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
-  let unseenDelivery: { result: Result; seen: () => void } | undefined
+  let unseenDelivery:
+    | { result: Result; seen: () => void; shown: boolean; retry: () => boolean }
+    | undefined
   let wake = () => {}
 
   function set(change: Partial<PurchaseState>) {
@@ -165,7 +174,11 @@ export function purchaseFlow<Result>({
 
   async function draw() {
     if (state.own || state.checking || signal.aborted) return
-    if (unseenDelivery) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
+    if (unseenDelivery) {
+      if (!unseenDelivery.shown) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
+      if (!unseenDelivery.retry()) return
+      unseenDelivery = undefined
+    }
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     const read = await readConditions()
@@ -228,7 +241,8 @@ export function purchaseFlow<Result>({
     turn++
     set({ checking: true })
     const after = state.after?.kind === "cancelled" ? null : state.after
-    answer(await readConditions(), { after })
+    const read = await readConditions()
+    answer(read, { after: afterReading(after, read) })
   }
 
   async function watchConditions() {
@@ -240,6 +254,7 @@ export function purchaseFlow<Result>({
     failures.cost = read.cost === null ? failures.cost + 1 : 0
     // One failed read keeps what the page says. A refund keeps the cost of the purchase it belongs to.
     set({
+      after: afterReading(state.after, read),
       pool: failures.pool === 1 ? state.pool : read.pool,
       intake: failures.intake === 1 ? state.intake : read.intake,
       cost:
@@ -292,8 +307,11 @@ export function purchaseFlow<Result>({
       const seen = read.seen
       const delivery = {
         result: read.delivered,
+        shown: false,
+        retry: () => seen(true),
         seen() {
           if (signal.aborted || unseenDelivery !== delivery) return
+          delivery.shown = true
           if (seen()) unseenDelivery = undefined
         },
       }

@@ -337,15 +337,21 @@ export function purchaseChain({
           reportError(error)
         }
       },
-      seen() {
+      seen(discardOnFailure = false) {
         try {
           record.deliver(open.ticket, delivered, true)
-          if (current?.ticket === open.ticket) current = undefined
-          return true
         } catch (error) {
           reportError(error)
-          return false
+          if (!discardOnFailure) return false
+          try {
+            record.close(open.ticket)
+          } catch (error) {
+            reportError(error)
+            return false
+          }
         }
+        if (current?.ticket === open.ticket) current = undefined
+        return true
       },
     })
     const saved = record

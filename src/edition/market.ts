@@ -334,6 +334,7 @@ export default function market(signal: AbortSignal) {
       signal: flowSignal,
     })
     if (!active()) return
+    if (source.start.own) drawWhenReady = false
     purchased = source.start.own?.signature
     flow = purchaseFlow({
       services: {
@@ -369,8 +370,9 @@ export default function market(signal: AbortSignal) {
 
     function deliver(result: SavedPurchase, seen: () => void) {
       if (!active()) return
+      drawWhenReady = false
       if (purchased) receipt("confirm", "draw", purchased)
-      let check: BlockCheck = { kind: "checking" }
+      let check: BlockCheck = result.check ?? { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
         reveal?.close()
@@ -452,6 +454,17 @@ export default function market(signal: AbortSignal) {
   }
 
   const off = onSession(({ ready }) => {
+    if (current !== undefined && walletScope() !== current) {
+      if (current) drawWhenReady = false
+      running?.abort()
+      flow = undefined
+      current = undefined
+      purchased = undefined
+      reveal?.dispose()
+      reveal = null
+      restDrawAudio()
+      onState(initialPurchase)
+    }
     if (!ready) return
     startFlow()
     continueDraw()

@@ -138,7 +138,7 @@ test("every state of the preview is translated into every language", () => {
       const texts = [label, spoken, notice?.title ?? "", notice?.detail ?? ""]
         .filter(Boolean)
         .map((text) => message(text, locale))
-      for (const text of texts) expect(text, `${name} ${locale}`).not.toMatch(/\{|purchase\./)
+      for (const text of texts) expect(text, `${name} ${locale}`).not.toMatch(/\{|^purchase\./)
       if (locale !== "en")
         for (const text of texts) expect(text, `${name} ${locale}`).toMatch(/[^\x20-\x7e’…≈]/)
     }

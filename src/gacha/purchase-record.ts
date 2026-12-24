@@ -98,11 +98,11 @@ export function purchaseRecord(
     /** If shown, save the verified result and clear its open record in the same write. */
     deliver(ticket: string, result: SavedPurchase, shown = false) {
       const { open, results, refunds } = read()
-      if (open?.ticket !== ticket) return
+      const clearOpen = shown && open?.ticket === ticket
       const saved = results.some((entry) => entry.ticket === ticket)
-      if (saved && !shown) return
+      if (saved && !clearOpen) return
       write({
-        ...(!shown && { open }),
+        ...(open && !clearOpen && { open }),
         results: saved ? results : adding(result, results),
         refunds,
       })
@@ -118,10 +118,11 @@ export function purchaseRecord(
     },
     check(ticket: string, check: BlockAnswer) {
       const record = read()
+      if (!record.results.some((saved) => saved.ticket === ticket && !saved.check)) return
       write({
         ...record,
         results: record.results.map((saved) =>
-          saved.ticket === ticket ? { ...saved, check } : saved,
+          saved.ticket === ticket && !saved.check ? { ...saved, check } : saved,
         ),
       })
     },

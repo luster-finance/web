@@ -22,6 +22,7 @@ export async function serve(page: Page, chain = testChain()) {
     unreadable: false,
     decline: false,
     waitForSignature: undefined as Promise<void> | undefined,
+    waitForBalance: undefined as Promise<void> | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
@@ -51,7 +52,10 @@ export async function serve(page: Page, chain = testChain()) {
   const context = () => ({ slot: chain.slot() })
   const methods: Record<string, (params: never[]) => unknown> = {
     getGenesisHash: () => rpc.getGenesisHash(),
-    getBalance: () => ({ context: context(), value: control.balance }),
+    getBalance: async () => {
+      await control.waitForBalance
+      return { context: context(), value: control.balance }
+    },
     getMinimumBalanceForRentExemption: ([size]) => (Number(size) + 128) * RENT_PER_BYTE,
     getLatestBlockhash: async () => ({
       context: context(),

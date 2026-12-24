@@ -130,12 +130,8 @@ export async function purchaseSource({
         lock,
       }),
     },
-    async checkBlock({ ticket, blockValue, slot }) {
-      const answer = await block.checkBlockValue({ saved: blockValue, slot }, { active })
-      if (answer) record.check(ticket, answer)
-      return answer
-    },
+    checkBlock: (result) => block.checkSavedBlockValue(result, record, { active }),
     indexDelivery: () => within(INDEX_MS, refresh({ force: true })),
-    unchecked: results[0]?.check ? undefined : results[0],
+    unchecked: results[0]?.check || results[0]?.ticket === open?.ticket ? undefined : results[0],
   }
 }

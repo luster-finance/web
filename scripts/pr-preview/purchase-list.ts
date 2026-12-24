@@ -28,6 +28,7 @@ export const purchaseList =
     item("T3 押したが、受付可否を読めない", "/", { purchase: "unreadable", press: "1" }),
     item("T4 購入後に結果を読めない", "/", { purchase: "result-unknown" }),
     item("T5 返金済み", "/", { purchase: "refunded" }),
+    item("T6 ウォレットから返事がない", "/", { purchase: "signature-timeout" }),
   ])}
 <h2>押してから終わるまで</h2><p>「今すぐ引く」を押し、模擬の承認画面で選びます。</p>${list(
     Object.entries(endings).map(([ending, label]) =>

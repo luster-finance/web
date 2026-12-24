@@ -999,6 +999,54 @@ test("the deployed index reads the program of the IDL into the database made for
 })
 
 describe("the saved record", () => {
+  for (const newOpen of [false, true]) {
+    test(`saves a delivered coin after its open record ${newOpen ? "was replaced" : "disappeared"}`, async () => {
+      const tab = await visit(testChain(), memoryStorage(), {}, false)
+      await tab.press()
+      const open = tab.record.read().open!
+      const replacement = { ...open, ticket: Keypair.generate().publicKey.toBase58() }
+      if (newOpen) tab.record.open(replacement)
+      else tab.record.close(open.ticket)
+      await tab.chain.settle()
+      await tab.tick()
+      expect(tab.delivered).toHaveLength(1)
+      expect(tab.record.read().results).toEqual(tab.delivered)
+      tab.showResult()
+      expect(tab.record.read().open).toEqual(newOpen ? replacement : undefined)
+      expect(tab.record.read().results).toEqual(tab.delivered)
+    })
+  }
+
+  test("retries saving a shown result on the next press and asks for one new signature at capacity", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage, {}, false)
+    await tab.press()
+    const open = tab.record.read().open!
+    const capacity = storage.getItem(tab.record.key)!.length
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.length > capacity) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered).toHaveLength(1)
+    expect(tab.record.read().open).toEqual(open)
+    await tab.press()
+    expect(tab.delivered).toEqual([tab.delivered[0]!, tab.delivered[0]!])
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.record.read().open).toEqual(open)
+    tab.showResult()
+    expect(tab.record.read().open).toEqual(open)
+    expect(tab.wallet.asked).toBe(1)
+    reported.mockClear()
+    await tab.press()
+    expect(tab.delivered).toHaveLength(2)
+    expect(tab.wallet.asked).toBe(2)
+    expect(tab.record.read().open?.ticket).not.toBe(open.ticket)
+    expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
+  })
+
   for (const unsuccessfulWrites of [1, 2])
     test(`keeps the delivered coin when ${unsuccessfulWrites} storage writes fail`, async () => {
       const chain = testChain()
@@ -1153,6 +1201,36 @@ describe("the block value", () => {
     sources,
   })
   const found: EcvrfSlotHashCheck = { status: "found", slotHash: hash(1), sources: both(hash(1)) }
+
+  for (const check of [
+    { kind: "matched" },
+    { kind: "mismatched", value: null },
+    undefined,
+  ] as const)
+    test(`uses ${check?.kind ?? "no saved"} block proof when resuming the same ticket`, async () => {
+      const { checkSavedBlockValue } = await import("../src/gacha/block-value")
+      const record = purchaseRecord(memoryStorage(), { program: "program", buyer: "buyer" })
+      const result = {
+        serial: 10,
+        poolBefore: 100,
+        buyer: "buyer",
+        ticket: "ticket",
+        blockValue: saved,
+        slot: 1,
+        at: 0,
+        signature: "signature",
+      }
+      record.deliver(result.ticket, { ...result, check })
+      const read = mock(async () => says("expired"))
+      const write = spyOn(record, "check")
+      const answer = check ?? { kind: "unchecked" }
+      expect(await checkSavedBlockValue(result, record, { read, active: () => true })).toEqual(
+        answer,
+      )
+      expect(record.read().results[0]?.check).toEqual(answer)
+      expect(read).toHaveBeenCalledTimes(check ? 0 : 1)
+      expect(write).toHaveBeenCalledTimes(check ? 0 : 1)
+    })
   const ask = async (checks: EcvrfSlotHashCheck[], active = () => true) => {
     let reads = 0
     const check = await checkBlockValue(

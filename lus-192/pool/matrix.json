@@ -1,0 +1,74 @@
+[
+  {
+    "name": "chromium",
+    "width": 1440,
+    "screen": "gacha",
+    "inventoryCalls": 2,
+    "eventCalls": 2,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 1440,
+    "screen": "market",
+    "inventoryCalls": 2,
+    "eventCalls": 0,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "screen": "gacha",
+    "inventoryCalls": 2,
+    "eventCalls": 2,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en"
+  },
+  {
+    "name": "chromium",
+    "width": 390,
+    "screen": "market",
+    "inventoryCalls": 2,
+    "eventCalls": 0,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "screen": "gacha",
+    "inventoryCalls": 2,
+    "eventCalls": 2,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 1440,
+    "screen": "market",
+    "inventoryCalls": 2,
+    "eventCalls": 0,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "screen": "gacha",
+    "inventoryCalls": 2,
+    "eventCalls": 2,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/?lang=en"
+  },
+  {
+    "name": "webkit",
+    "width": 390,
+    "screen": "market",
+    "inventoryCalls": 2,
+    "eventCalls": 0,
+    "errors": [],
+    "url": "https://2270e8da-luster-web-pr-preview.yamadaasuma.workers.dev/market?lang=en"
+  }
+]

@@ -144,7 +144,7 @@ export function purchaseChain({
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
 
-  async function prepare(signal: AbortSignal) {
+  async function prepare(signal: AbortSignal, canStart: () => boolean) {
     if ((await connection.getGenesisHash()) !== genesisHash)
       throw new Error("The RPC is on another network")
     // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
@@ -153,11 +153,11 @@ export function purchaseChain({
     const requestId = crypto.getRandomValues(new Uint8Array(16))
     const ticket = machineTicket(poolAddress, buyer, requestId)
     const hex = Buffer.from(requestId).toString("hex")
-    const [{ paid, quotedAt }, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
-      quote({ buyer: address, requestId: hex, price }).then((paid) => ({
-        paid,
-        quotedAt: approvalClock(),
-      })),
+    if (!canStart()) return null
+    // The window includes the round trip to request a quote, starting after wallet connection.
+    const quotedAt = approvalClock()
+    const [paid, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
+      quote({ buyer: address, requestId: hex, price }),
       readPaidConfig(connection),
       connection.getLatestBlockhash("confirmed"),
     ])
@@ -185,6 +185,7 @@ export function purchaseChain({
   const buy: PurchaseServices<SavedPurchase>["buy"] = async ({
     walletOpens,
     signed,
+    canStart,
     submitted,
   }) => {
     const follow = (saved: OpenPurchase) => {
@@ -198,13 +199,14 @@ export function purchaseChain({
       let prepared: Awaited<ReturnType<typeof prepare>>
       const preparation = new AbortController()
       try {
-        prepared = await within(PREPARE_MS, prepare(preparation.signal))
+        prepared = await within(PREPARE_MS, prepare(preparation.signal, canStart))
       } catch (error) {
         preparation.abort()
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
-      if (!prepared) return "walletUnavailable"
+      if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
+      if (!canStart()) return "abandoned"
       if (!active()) return "unprepared"
       const { transaction, quotedAt, quoteMs, ...purchase } = prepared
       let bytes: Uint8Array

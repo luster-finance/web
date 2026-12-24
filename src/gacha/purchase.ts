@@ -39,6 +39,8 @@ export type BuyOutcome =
   | "cancelled"
   | "signatureTimeout"
   | "signatureExpired"
+  /** A press expired or the buyer changed before it could ask for a quote. */
+  | "abandoned"
   | "walletUnavailable"
   /** The contract refused it, and that is certain. */
   | "refused"
@@ -69,6 +71,7 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string) => void
     submitted: (submission: PurchaseSubmission) => void
+    canStart: () => boolean
   }): Promise<BuyOutcome>
   /**
    * Reads the purchase that `buy` started. It never signs, never starts another and changes nothing, so an answer
@@ -78,6 +81,7 @@ export interface PurchaseServices<Result> {
 }
 
 type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
+type DrawGuard = () => "expired" | "differentAccount" | null
 const canDraw = ({ pool, intake, cost }: Conditions) =>
   pool === "open" && intake === "open" && cost !== null
 const afterReading = (after: Aftermath | null, read: Conditions) =>
@@ -178,22 +182,49 @@ export function purchaseFlow<Result>({
     answer(next, { after: { kind: "refused", reason }, held: canDraw(next) && refusals > 1 })
   }
 
-  async function draw() {
+  const afterExpiredPress = (after: Aftermath | null): Aftermath => {
+    if (
+      after?.kind === "refused" ||
+      after?.kind === "signatureTimeout" ||
+      after?.kind === "refunded"
+    )
+      return after
+    return { kind: "expiredPress" }
+  }
+  const noteExpiredPress = () => {
+    if (state.own) return
+    const after = afterExpiredPress(state.after)
+    if (after !== state.after) set({ after })
+  }
+
+  async function draw(guard: DrawGuard = () => null) {
     if (state.own || state.checking || signal.aborted) return
+    const first = guard()
+    if (first) {
+      if (first === "expired") noteExpiredPress()
+      return
+    }
     if (unseenDelivery) {
       if (!unseenDelivery.shown) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
       if (!unseenDelivery.retry()) return
       unseenDelivery = undefined
     }
+    const previousAfter = state.after
     turn++
     set({ own: { stage: "preparing", paid: price }, after: null, held: false })
     const read = await readConditions()
     if (signal.aborted) return
+    const abandon = (reason: ReturnType<DrawGuard>) =>
+      answer(read, { after: reason === "expired" ? afterExpiredPress(previousAfter) : null })
+    const beforeFunding = guard()
+    if (beforeFunding) return abandon(beforeFunding)
     if (!canDraw(read)) return answer(read)
     // Only once the buyer can draw: more SOL would not help with a pool that is taken or closed. A balance that
     // cannot be read stops nothing, because the network refuses a purchase the wallet cannot pay.
     const funded = await within(READ_MS, services.canPay(read.cost!)).catch(() => true)
     if (signal.aborted) return
+    const afterFunding = guard()
+    if (afterFunding) return abandon(afterFunding)
     if (!funded) {
       answer(read)
       return onShort()
@@ -205,6 +236,8 @@ export function purchaseFlow<Result>({
     if (connection) {
       const result = await connection
       if (signal.aborted) return
+      const afterConnection = guard()
+      if (afterConnection) return abandon(afterConnection)
       if (result === "cancelled") return answer(read, { after: { kind: "walletCancelled" } })
       if (result !== "connected") {
         answer(read)
@@ -216,6 +249,7 @@ export function purchaseFlow<Result>({
     buying = true
     try {
       outcome = await services.buy({
+        canStart: () => guard() === null,
         walletOpens,
         signed(value) {
           signature = value
@@ -231,6 +265,7 @@ export function purchaseFlow<Result>({
     if (outcome === "refused") await refused("send")
     buying = false
     if (signal.aborted || outcome === "refused") return
+    if (outcome === "abandoned") return abandon(guard())
     if (outcome === "cancelled") return answer(read, { after: { kind: "cancelled" } })
     if (outcome === "signatureTimeout" || outcome === "signatureExpired")
       return answer(read, {
@@ -364,6 +399,7 @@ export function purchaseFlow<Result>({
   return {
     draw,
     check,
+    noteExpiredPress,
     /** The page is visible again: reads at once instead of after the current wait. */
     resume: () => wake(),
   }

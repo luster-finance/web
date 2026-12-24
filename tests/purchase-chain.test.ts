@@ -118,8 +118,8 @@ async function visit(
       active = false
       page.abort()
     },
-    async press() {
-      void flow.draw()
+    async press(guard?: Parameters<typeof flow.draw>[0]) {
+      void flow.draw(guard)
       await settle()
     },
     async check() {
@@ -157,6 +157,55 @@ describe("one purchase", () => {
     expect(saves).toHaveBeenCalledTimes(1)
     expect(tab.chain.calls.sent).toBe(1)
   })
+
+  for (const reason of ["expired", "differentAccount"] as const)
+    test(`an intent blocked by ${reason} before the quote leaves the next draw available`, async () => {
+      const chain = testChain()
+      const check = chain.rpc.getGenesisHash
+      let valid = true
+      let quotes = 0
+      chain.rpc.getGenesisHash = async () => {
+        valid = false
+        return check()
+      }
+      const tab = await visit(chain, memoryStorage(), {
+        quote: (request) => {
+          quotes++
+          return chain.quote(request)
+        },
+      })
+      await tab.press(() => (valid ? null : reason))
+      expect(quotes).toBe(0)
+      expect(tab.wallet.asked).toBe(0)
+      expect(tab.view().step).toBe("ready")
+      if (reason === "expired")
+        expect(tab.view().notice).toMatchObject({ about: "unreadable", title: "Can’t check now" })
+      else expect(tab.view().notice).toBeNull()
+      await tab.press()
+      expect(quotes).toBe(1)
+      expect(tab.chain.calls.sent).toBe(1)
+    })
+
+  test.each(["expired", "differentAccount"] as const)(
+    "a press blocked by %s asks for no signature once its quote arrives",
+    async (reason) => {
+      const chain = testChain()
+      let valid = true
+      const tab = await visit(chain, memoryStorage(), {
+        async quote(request) {
+          const answer = await chain.quote(request)
+          valid = false
+          return answer
+        },
+      })
+      await tab.press(() => (valid ? null : reason))
+      expect(tab.wallet.asked).toBe(0)
+      expect(tab.chain.calls.sent).toBe(0)
+      expect(tab.record.read().open).toBeUndefined()
+      await tab.press()
+      expect(tab.wallet.asked).toBe(1)
+    },
+  )
 
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
@@ -798,6 +847,39 @@ describe("an answer that never comes from the wallet", () => {
     await settle()
     expect(tab.record.read().open).toBeDefined()
     expect(chain.calls.sent).toBe(1)
+  })
+
+  test("a quote response arriving three seconds late does not extend approval", async () => {
+    const chain = testChain()
+    chain.connection.getBlockHeight = async () =>
+      (await chain.rpc.getLatestBlockhash()).lastValidBlockHeight
+    const response = Promise.withResolvers<void>()
+    const approval = Promise.withResolvers<void>()
+    const quote = mock(async (request: Parameters<typeof chain.quote>[0]) => {
+      const answer = await chain.quote(request)
+      await response.promise
+      return answer
+    })
+    const tab = await visit(chain, memoryStorage(), { quote })
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await approval.promise
+      return sign(bytes)
+    }
+    await tab.press()
+    expect(quote).toHaveBeenCalledTimes(1)
+    expect(tab.wallet.asked).toBe(0)
+    jest.advanceTimersByTime(3_000)
+    response.resolve()
+    await settle()
+    expect(tab.wallet.asked).toBe(1)
+
+    jest.advanceTimersByTime(88_000)
+    approval.resolve()
+    await settle()
+    expect(tab.view().notice?.about).toBe("signatureTimeout")
+    expect(tab.record.read().open).toBeUndefined()
+    expect(chain.calls.sent).toBe(0)
   })
 
   test("disconnecting during the block height check prevents saving and sending", async () => {

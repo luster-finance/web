@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test"
 
 import { purchaseView, type PurchaseState } from "../../src/gacha/purchase-view"
-import type { Session } from "../../src/privy"
+import type { LoginAccount, Session } from "../../src/privy"
 import { noWallet } from "../../src/wallet-access"
 
 const unselected = { ...noWallet, kind: "unselected" } as const
@@ -35,9 +35,9 @@ await mock.module("../../src/privy", () => ({
     fn(session)
     return () => listeners.delete(fn)
   },
-  async signIn(afterLogin: () => void) {
+  async signIn(afterLogin: (account: LoginAccount) => void) {
     publish(buyer("A"))
-    afterLogin()
+    afterLogin({ user: "A", address: null })
     return true
   },
   async reconnectWallet(signal: AbortSignal) {

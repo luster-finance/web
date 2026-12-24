@@ -19,7 +19,10 @@ afterEach(() => page.abort())
 /** A promise stands for a read whose answer is still on its way. */
 type Answer<T> = T | Error | Promise<T>
 /** A purchase against services the test controls. `tick` ends the current background wait. */
-function setup(start: Partial<PurchaseState> = {}) {
+function setup(
+  start: Partial<PurchaseState> = {},
+  connectWallet?: PurchaseServices<string>["connectWallet"],
+) {
   page = new AbortController()
   const chain = { pool: "open", intake: "open", cost: 3_000_000, funded: true } as {
     funded: Answer<boolean>
@@ -43,6 +46,7 @@ function setup(start: Partial<PurchaseState> = {}) {
     readIntake: () => read(chain.intake),
     readCost: () => read(chain.cost),
     canPay: () => read(chain.funded),
+    connectWallet,
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
@@ -129,6 +133,24 @@ describe("a read that never answers", () => {
     await p.answer("signatureTimeout")
     expect(p.view()).toMatchObject({ step: "ready", notice: { about: "signatureTimeout" } })
     expect(p.view().notice?.detail).not.toContain("You can draw again.")
+  })
+
+  test("an expiring press keeps the previous signature timeout notice", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("signatureTimeout")
+    p.flow.noteExpiredPress()
+    expect(p.view().notice?.about).toBe("signatureTimeout")
+
+    const read = Promise.withResolvers<"open">()
+    p.chain.pool = read.promise
+    let expired = false
+    const next = p.flow.draw(() => (expired ? "expired" : null))
+    expired = true
+    read.resolve("open")
+    await next
+    expect(p.view().notice?.about).toBe("signatureTimeout")
+    expect(p.calls.wallet).toBe(1)
   })
 
   test.each([
@@ -320,6 +342,25 @@ describe("a hidden tab", () => {
 })
 
 describe("a press", () => {
+  test("an expired connection shows the purchase notice once and asks for no quote", async () => {
+    const finished = Promise.withResolvers<"cancelled">()
+    const tab = setup({}, (walletOpens) => {
+      walletOpens()
+      return finished.promise
+    })
+    let expired = false
+    const draw = tab.flow.draw(() => (expired ? "expired" : null))
+    await settle()
+    expect(tab.state().own?.stage).toBe("wallet")
+    expired = true
+    finished.resolve("cancelled")
+    await draw
+    expect(tab.calls.buy).toBe(0)
+    expect(tab.view().notice).toMatchObject({ title: "Can’t check now" })
+    await tab.tick()
+    expect(tab.view().notice).toMatchObject({ title: "Can’t check now" })
+  })
+
   test("checks first and opens the wallet only when the buyer can draw", async () => {
     const p = setup()
     await settle()
@@ -613,6 +654,25 @@ describe("after the purchase", () => {
     })
     expect(p.state().cost).toBe(3_000_000)
     expect(p.delivered).toEqual([])
+  })
+
+  test("an expired press preserves the amount and link of a restored refund", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "purchase" } })
+    p.reads({ refunded: { paid: 120_000, signature: "refund" } })
+    await settle()
+    await p.tick()
+    expect(p.view().notice).toMatchObject({
+      about: "refunded",
+      title: "0.00012 SOL returned",
+      signature: "refund",
+    })
+    p.flow.noteExpiredPress()
+    expect(p.view().notice).toMatchObject({
+      about: "refunded",
+      title: "0.00012 SOL returned",
+      signature: "refund",
+    })
+    expect(p.calls.buy).toBe(0)
   })
 
   test("a refund is still told after the buyer checks again, whatever the check finds", async () => {

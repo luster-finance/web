@@ -84,7 +84,7 @@ function ink(
   return { columns, rows, means }
 }
 
-/** How strong the body is in `picture`, against `reference`, which shows the same page at `opacity`. The body fades over
+/** How strong the body is in `picture`, against `reference`, which shows the same page at full strength. The body fades over
  * a plain background, so its difference from that background grows with its strength. The answer is the strength that a
  * quarter of the reference's tiles do not reach: a placeholder that pulses on its own dims only its own tiles. A tile
  * that went blank has no strength. One that shows something else counts among the faintest, and a quarter of those
@@ -92,7 +92,6 @@ function ink(
 export function strengthOf(
   picture: Picture,
   reference: Picture,
-  opacity: number,
   area: { top: number; bottom: number },
   background: number[],
 ) {
@@ -120,7 +119,7 @@ export function strengthOf(
       // A tile that is empty in the reference says nothing.
       if (other / count < visible) continue
       if (own / count >= visible && both < 0.9 * Math.sqrt(own * other)) different++
-      else strengths.push((both / other) * opacity)
+      else strengths.push(both / other)
     }
   const tiles = strengths.length + different
   if (tiles < 8 || different * 4 >= tiles) return null
@@ -143,22 +142,21 @@ export function judgeDrop(
   if (!shown.length) return answer("no picture", "none shows this frame")
   const earlier = frames.slice(0, at).filter(({ heads }) => heads[0] === frame.heads[0])
   const limit = Math.max(...earlier.map(({ opacity }) => opacity)) - tolerance
-  // The nearest picture of the same screen at full strength, or else the strongest one before.
-  const same = pictures.filter(({ number }) => {
-    const other = frames[number - 1]
-    return (
-      other &&
-      number !== at + 1 &&
-      other.heads[0] === frame.heads[0] &&
-      other.opening === frame.opening &&
-      other.scrollY === frame.scrollY
-    )
-  })
-  const opacityOf = ({ number }: Picture) => frames[number - 1]!.opacity
-  const strongest = (a: Picture, b: Picture) => (opacityOf(b) > opacityOf(a) ? b : a)
-  const reference =
-    same.find(({ number }) => number > at + 1) ?? (same.length ? same.reduce(strongest) : undefined)
-  if (!reference) return answer("not comparable", "no other picture shows the same screen")
+  // Only the page at rest after the fade says what full strength looks like. A picture taken during the fade can be
+  // older than its number. The opening screen shares the page's layout, so either one can stand for the other.
+  const references = pictures
+    .filter(({ number }) => {
+      const other = frames[number - 1]
+      return (
+        number > at + 1 &&
+        other?.opacity === 1 &&
+        other.heads[0] === frame.heads[0] &&
+        other.scrollY === frame.scrollY
+      )
+    })
+    .slice(0, 3)
+  if (!references.length)
+    return answer("not comparable", "no picture shows the page after the fade")
   const scale = shown[0]!.height / viewport.height
   const header = frame.header[1]! + frame.header[3]!
   const bars = [frame.tabs, frame.drawBar].flatMap(([, y]) => (y && y > header ? [y] : []))
@@ -166,15 +164,25 @@ export function judgeDrop(
     top: Math.ceil((header + 4) * scale),
     bottom: Math.floor((Math.min(viewport.height, ...bars) - 4) * scale),
   }
-  const strengths = shown.map((picture) =>
-    strengthOf(picture, reference, opacityOf(reference), area, background),
-  )
-  if (strengths.some((strength) => !strength))
+  const measure = (picture: Picture) =>
+    references.flatMap((reference) => {
+      const result = strengthOf(picture, reference, area, background)
+      return result ? [{ ...result, reference: reference.number }] : []
+    })
+  // The first picture after the fade can still be behind, which makes this frame look stronger, so the lowest counts.
+  const lowest = (results: ReturnType<typeof measure>) =>
+    results.reduce((a, b) => (a.strength <= b.strength ? a : b))
+  const measured = shown.map(measure)
+  if (measured.some((results) => !results.length))
     return answer("not comparable", "the pictures show different screens")
-  const weakest = strengths.reduce((a, b) => (a!.strength <= b!.strength ? a : b))!
+  const { strength, tiles, reference } = lowest(measured.flat())
+  if (strength > 1 + tolerance)
+    return answer("not comparable", `frame ${reference} is weaker than this one (${strength})`)
+  const before = pictures.filter(({ number }) => number === at).flatMap(measure)
   return answer(
-    weakest.strength >= limit ? "not fainter" : "fainter",
-    `painted at ${weakest.strength.toFixed(3)}, limit ${limit.toFixed(3)}, ` +
-      `${shown.length} pictures, ${weakest.tiles} tiles, against frame ${reference.number}`,
+    strength >= limit ? "not fainter" : "fainter",
+    `painted at ${strength.toFixed(3)}, limit ${limit.toFixed(3)}, ` +
+      `the frame before at ${before.length ? lowest(before).strength.toFixed(3) : "unknown"}, ` +
+      `${shown.length} pictures, ${tiles} tiles, against frame ${reference}`,
   )
 }

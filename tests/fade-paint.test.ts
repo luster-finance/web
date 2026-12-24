@@ -105,10 +105,21 @@ describe("the number falls as the fade ends", () => {
     expect(judge(fade, 0.94)).toBe("fainter")
   })
 
-  test("without a later picture the strongest earlier one stands in", () => {
-    const earlier = [picture(3, 0.95), picture(4, 0.999)]
-    expect(judge(recording(), 1, earlier)).toBe("not fainter")
-    expect(judge(recording(), 0.41, earlier)).toBe("fainter")
+  test("a picture from during the fade says nothing about full strength", () => {
+    // Its number is 0.999, but it still shows the page at 0.56, so a page at 0.9 would look stronger.
+    expect(judge(recording(), 0.9, [picture(4, 0.56)])).toBe("not comparable")
+    expect(judge(recording(), 0.9, [picture(4, 0.56), picture(6, 1)])).toBe("fainter")
+  })
+
+  test("a picture after the fade that is still behind does not hide a faint frame", () => {
+    expect(judge(recording(), 0.9, [picture(6, 0.56), picture(7, 1)])).toBe("fainter")
+    expect(judge(recording(), 0.9, [picture(6, 0.56)])).toBe("not comparable")
+  })
+
+  test("the page may replace its opening screen right after the fade", () => {
+    const fade = recording({}, (frames) => (frames[4]!.opening = true))
+    expect(judge(fade, 1)).toBe("not fainter")
+    expect(judge(fade, 0.9)).toBe("fainter")
   })
 
   test("half of the page alone dimmed is fainter", () => {

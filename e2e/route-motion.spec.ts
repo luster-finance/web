@@ -185,6 +185,8 @@ function dimOneFrame() {
   Object.assign(window, { dimNextFade: (dim: Dim) => (armed = dim) })
   const frame = () => {
     requestAnimationFrame(frame)
+    // The fade waits for the page behind its opening screen, so the two do not trade places at the faint frame.
+    if (steps.length && document.querySelector("#content [data-route-skeleton]")) return
     const next = steps.shift()
     if (next) return next()
     if (!armed) return

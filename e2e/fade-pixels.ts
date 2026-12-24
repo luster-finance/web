@@ -121,14 +121,8 @@ export async function readFadeEnd(
   if (drop.reason) return { frame, verdict: "not at the end", detail: drop.reason }
   // The marker holds 12 bits.
   if (frames.length > 4095) return { frame, verdict: "no picture", detail: "too many frames" }
-  // The frame itself, the ones right after it, and the strongest ones before it.
-  const wanted = [1, 2, 3, 4, 5, 6].map((step) => drop.at + step)
-  const before = frames.slice(0, drop.at).map(({ opacity, heads }, index) => ({
-    number: index + 1,
-    opacity: heads[0] === heading ? opacity : 0,
-  }))
-  before.sort((a, b) => b.opacity - a.opacity)
-  wanted.push(...before.slice(0, 2).map(({ number }) => number))
+  // The frame before it, the frame itself and the ones after it, by their number, which starts at 1.
+  const wanted = Array.from({ length: 14 }, (_, step) => drop.at + step)
   const decoded = await decode(page, pictures, wanted)
   return judgeDrop(frames, drop.at, decoded.pictures, pictures.viewport, decoded.background)
 }

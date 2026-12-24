@@ -8,18 +8,28 @@ const resultDialog = (page: Page) => page.getByRole("dialog").filter({ has: resu
 const audioButton = (page: Page) => modal(page).getByRole("button", { name: "Pack opening sound" })
 const openButton = (page: Page) => modal(page).getByRole("button", { name: "Open", exact: true })
 const recording = /\/recorded(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
+const revealSound = /\/(common|scarce|rare|grail)(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
+type Source = { duration: number; start: number; offset?: number; end?: number; cut?: number }
+/** Only the sound of the reveal is longer than a second. */
+const reveals = (sources: Source[]) => sources.filter(({ duration }) => duration > 1)
 
 async function watchAudio(page: Page, off = false) {
   const errors: string[] = []
   const assets: string[] = []
+  const shows: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   page.on("console", (message) => {
     // The browser itself reports HTTP errors. The app must not log or throw one.
-    if (message.type() === "error" && !recording.test(message.location().url))
+    if (
+      message.type() === "error" &&
+      ![recording, revealSound].some((file) => file.test(message.location().url))
+    )
       errors.push(message.text())
   })
   page.on("request", (request) => {
     if (recording.test(request.url())) assets.push(request.url())
+    const [, tier] = revealSound.exec(request.url()) ?? []
+    if (tier) shows.push(tier)
   })
   await page.addInitScript((muted) => {
     if (muted) localStorage.setItem("luster-pack-audio", "off")
@@ -27,7 +37,7 @@ async function watchAudio(page: Page, off = false) {
       /** Open ones. The app closes and replaces a context that does not start without a device. */
       contexts: 0,
       buffers: 0,
-      sources: [] as { duration: number; start: number; end?: number; cut?: number }[],
+      sources: [] as Source[],
     }
     Object.assign(window, { testPackAudio: audio })
     const Context = window.AudioContext
@@ -79,7 +89,11 @@ async function watchAudio(page: Page, off = false) {
         const stop = node.stop.bind(node)
         node.start = (...args) => {
           start(...args)
-          const entry = { duration: node.buffer!.duration, start: args[0] ?? this.currentTime }
+          const entry = {
+            duration: node.buffer!.duration,
+            start: args[0] ?? this.currentTime,
+            offset: args[1],
+          }
           routes.set(node, entry)
           audio.sources.push(entry)
         }
@@ -107,12 +121,12 @@ async function watchAudio(page: Page, off = false) {
             testPackAudio: {
               contexts: number
               buffers: number
-              sources: { duration: number; start: number; end?: number; cut?: number }[]
+              sources: Source[]
             }
           }
         ).testPackAudio,
     )
-  return { errors, assets, read }
+  return { errors, assets, shows, read }
 }
 
 async function recordingReady(page: Page, audio: Awaited<ReturnType<typeof watchAudio>>) {
@@ -233,7 +247,7 @@ test.describe("submitted pack opening", () => {
       }
       await proof(page, id, "common")
       const { sources, contexts } = await audio.read()
-      const closing = sources.filter(({ duration }) => duration >= 0.16)
+      const closing = sources.filter(({ duration }) => duration >= 0.16 && duration <= 1)
       expect(contexts).toBe(1)
       expect(sources.length).toBeGreaterThan(closing.length)
       expect(closing).toHaveLength(1)
@@ -350,13 +364,13 @@ test.describe("submitted pack opening", () => {
       const id = await visit(page, "pack-common")
       await openButton(page).click()
       await proof(page, id, "common")
-      expect(audio.assets).toHaveLength(0)
+      expect([...audio.assets, ...audio.shows]).toEqual([])
       expect(await audio.read()).toEqual({ contexts: 0, buffers: 0, sources: [] })
     })
   }
 
   for (const failure of ["late", "404", "decode"] as const) {
-    test(`an unavailable recording (${failure}) leaves opening usable and silent`, async ({
+    test(`an unavailable recording (${failure}) leaves opening usable and its tear silent`, async ({
       page,
     }) => {
       const audio = await watchAudio(page, true)
@@ -375,10 +389,192 @@ test.describe("submitted pack opening", () => {
       await openButton(page).click()
       await proof(page, id, "common")
       late.resolve()
-      expect((await audio.read()).sources).toHaveLength(0)
+      const { sources } = await audio.read()
+      // Without the sound of the tear, the reveal still has its own.
+      expect(sources).toHaveLength(failure === "late" ? 0 : 1)
+      expect(reveals(sources)).toHaveLength(sources.length)
       expect(audio.errors).toEqual([])
     })
   }
+
+  for (const tier of Object.keys(winners) as Winner[]) {
+    test(`the ${tier} reveal plays its own sound once, in time with the coin`, async ({ page }) => {
+      const audio = await watchAudio(page)
+      const id = await visit(page, `pack-${tier}`)
+      await recordingReady(page, audio)
+      await expect.poll(() => audio.shows).toEqual([tier])
+      const landed = page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const dialog = document.querySelector<HTMLElement>("dialog.pack-opening")!
+            const look = () => {
+              if (dialog.dataset.phase === "reveal") {
+                const coin = dialog.querySelector(".coin-pos")!
+                resolve(new DOMMatrix(getComputedStyle(coin).transform).a)
+              } else requestAnimationFrame(look)
+            }
+            look()
+          }),
+      )
+      await openButton(page).click()
+      // The coin stands still at its largest for 90 ms, so the first frame after the hit shows it there.
+      expect(await landed).toBeGreaterThan(1)
+      await expect(opening(page).locator(".tier-name")).toHaveText(
+        `${tier[0]!.toUpperCase()}${tier.slice(1)}`,
+      )
+      await proof(page, id, tier)
+      expect(reveals((await audio.read()).sources)).toHaveLength(1)
+      expect(audio.shows).toEqual([tier])
+      expect(audio.errors).toEqual([])
+    })
+  }
+
+  for (const moment of ["climb", "fanfare"] as const) {
+    test(`Skip during the ${moment} silences the Grail and shows its result`, async ({ page }) => {
+      const audio = await watchAudio(page)
+      const id = await visit(page, "pack-grail")
+      await recordingReady(page, audio)
+      await expect.poll(() => audio.shows).toEqual(["grail"])
+      await openButton(page).click()
+      if (moment === "climb")
+        await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
+      else await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+      const skipped = Date.now()
+      await modal(page).getByRole("button", { name: "Skip" }).click()
+      await expect(resultDialog(page)).toBeVisible()
+      expect(Date.now() - skipped).toBeLessThan(5000)
+      await expect
+        .poll(async () => reveals((await audio.read()).sources)[0]!.cut)
+        .toBeGreaterThan(0)
+      await proof(page, id, "grail")
+      expect(reveals((await audio.read()).sources)).toHaveLength(1)
+      expect(audio.errors).toEqual([])
+    })
+  }
+
+  test("the sound can be turned off during a reveal, and joins it again further on", async ({
+    page,
+  }) => {
+    const audio = await watchAudio(page)
+    const id = await visit(page, "pack-grail")
+    await recordingReady(page, audio)
+    await expect.poll(() => audio.shows).toEqual(["grail"])
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await audioButton(page).click()
+    await expect.poll(async () => reveals((await audio.read()).sources)[0]!.cut).toBeGreaterThan(0)
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await audioButton(page).click()
+    await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(2)
+    const [first, second] = reveals((await audio.read()).sources)
+    expect(second!.offset!).toBeGreaterThan(first!.offset! + 3)
+    await proof(page, id, "grail")
+    expect(audio.shows).toEqual(["grail"])
+    expect(audio.errors).toEqual([])
+  })
+
+  for (const failure of ["late", "404", "decode"] as const) {
+    test(`a reveal whose sound is ${failure} keeps its picture and its result`, async ({
+      page,
+    }) => {
+      const audio = await watchAudio(page)
+      const late = Promise.withResolvers<void>()
+      await page.route(revealSound, async (route) => {
+        if (failure === "late") {
+          await late.promise
+          return route.continue().catch(() => {})
+        }
+        return route.fulfill({ status: failure === "404" ? 404 : 200, body: "unavailable" })
+      })
+      const id = await visit(page, "pack-grail")
+      await recordingReady(page, audio)
+      await expect.poll(() => audio.shows).toEqual(["grail"])
+      await openButton(page).click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+      expect(reveals((await audio.read()).sources)).toHaveLength(0)
+      late.resolve()
+      if (failure === "late") {
+        await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
+        expect(reveals((await audio.read()).sources)[0]!.offset!).toBeGreaterThan(3)
+      }
+      await proof(page, id, "grail")
+      if (failure !== "late") expect(reveals((await audio.read()).sources)).toHaveLength(0)
+      expect(audio.errors).toEqual([])
+    })
+  }
+
+  for (const output of ["late", "missing"] as const) {
+    test(`a reveal whose audio output is ${output} keeps its picture and its result`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== "chromium", "Only Chrome starts without an output and moves to one")
+      const audio = await watchAudio(page)
+      await page.addInitScript(() => {
+        const output = Promise.withResolvers<void>()
+        Object.assign(window, { reachOutput: output.resolve })
+        Object.assign(AudioContext.prototype, { setSinkId: () => output.promise })
+      })
+      const id = await visit(page, "pack-grail")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await openButton(page).click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "core")
+      expect(await audio.read()).toMatchObject({ contexts: 1, sources: [] })
+      if (output === "late") {
+        await page.evaluate(() => (window as unknown as { reachOutput: () => void }).reachOutput())
+        await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
+        expect(reveals((await audio.read()).sources)[0]!.offset!).toBeGreaterThan(0)
+      }
+      await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+      await proof(page, id, "grail")
+      const { contexts, sources } = await audio.read()
+      // The tear is over by the time the output comes, so only the reveal sounds.
+      expect(sources).toHaveLength(output === "late" ? 1 : 0)
+      expect(contexts).toBe(output === "late" ? 1 : 0)
+      expect(audio.errors).toEqual([])
+    })
+  }
+
+  test("the review of the four reveals starts with sound, switches tier and repeats", async ({
+    page,
+    isMobile,
+  }) => {
+    const audio = await watchAudio(page)
+    await page.goto(new URL("/?review=fanfare&tier=rare&lang=en", review).href)
+    const start = page.getByRole("button", { name: "はじめる" })
+    // The page behind has buttons of the same names.
+    const bar = page.getByRole("group", { name: "見る等級" })
+    const choice = (name: string) => bar.getByRole("button", { name, exact: true })
+    await expect(choice("Rare")).toHaveAttribute("aria-pressed", "true")
+    expect((await audio.read()).contexts).toBe(0)
+    await start.click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    expect((await audio.read()).contexts).toBe(1)
+    const choices = (await bar.boundingBox())!
+    const pack = (await opening(page).locator(".scene").boundingBox())!
+    const width = page.viewportSize()!.width
+    expect(choices.x).toBeGreaterThanOrEqual(0)
+    expect(choices.x + choices.width).toBeLessThanOrEqual(width)
+    expect(choices.y + choices.height).toBeLessThanOrEqual(pack.y)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
+    await choice("Common").click()
+    await expect(page).toHaveURL(/tier=common/)
+    await expect(opening(page)).toHaveCount(1)
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    if (isMobile) await openButton(page).tap()
+    else await openButton(page).click()
+    await expect(result(page)).toHaveAttribute("data-tier", "common")
+    await expect(resultDialog(page).getByRole("heading")).toBeFocused()
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    await choice("もう一度").click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(1)
+    await expect(result(page)).toHaveCount(0)
+    expect((await audio.read()).contexts).toBe(1)
+    expect(audio.errors).toEqual([])
+  })
 
   for (const tier of Object.keys(winners) as Winner[]) {
     test(`opens the ${tier} coin and preserves its receipt through Proof`, async ({
@@ -705,12 +901,15 @@ test.describe("submitted pack opening", () => {
     const id = await visit(page, "pack-rare")
     try {
       await modal(page).getByRole("button", { name: "Open", exact: true }).click()
-      await expect(opening(page)).toHaveAttribute("data-phase", "core")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
       await expect(result(page)).toHaveCount(0)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
     } finally {
       held.resolve()
     }
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
     await proof(page, id, "rare")
   })
 
@@ -1030,6 +1229,257 @@ test.describe("submitted pack opening", () => {
     } finally {
       release.resolve()
     }
+  })
+
+  test("the reveal is set up behind the waiting pack without showing, and again after a resize", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    // Everything whose colours, size or words depend on the tier.
+    const hidden = async () => {
+      await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
+      await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
+      for (const part of [".coin-pos", ".halo", ".rays", ".colours", ".blast", ".dim", ".orb"])
+        await expect(opening(page).locator(part)).toHaveCSS("opacity", "0")
+      // The name stands behind its closed window.
+      const [window, name] = await Promise.all(
+        [".name-window", ".tier-name"].map((part) =>
+          opening(page)
+            .locator(part)
+            .evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+        ),
+      )
+      expect(window!.right).toBeLessThanOrEqual(name!.left + name!.width / 2 - window!.width / 2)
+    }
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await hidden()
+    await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
+      await expect(opening(page)).toHaveAttribute("data-phase", "drag")
+      await hidden()
+    })
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const { width, height } = page.viewportSize()!
+    await page.setViewportSize({ width: width - 20, height: height - 40 })
+    await hidden()
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await proof(page, id, "grail")
+  })
+
+  test("reduced motion turned off before the tear still draws the light of the reveal", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
+    const id = await visit(page, "pack-grail")
+    await art
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await page.waitForLoadState("networkidle")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await expect(opening(page)).toHaveAttribute("data-rm", "0")
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    const drawn = await opening(page)
+      .locator(".ray, .colours")
+      .evaluateAll((canvases) =>
+        (canvases as HTMLCanvasElement[]).map((canvas) =>
+          canvas
+            .getContext("2d")!
+            .getImageData(0, 0, canvas.width, canvas.height)
+            .data.some((value) => value > 0),
+        ),
+      )
+    expect(drawn).toEqual([true, true, true])
+    await proof(page, id, "grail")
+  })
+
+  test("a new page size keeps the light of the cut before the tear, and leaves it out after", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    const { width, height } = page.viewportSize()!
+    // The new height shows before the page hears of it, so wait until the opening has laid itself out again.
+    const resize = async (by: number) => {
+      await page.evaluate((next) => {
+        document.body.dataset.heard = ""
+        window.addEventListener("resize", () => {
+          if (innerHeight === next) document.body.dataset.heard = String(next)
+        })
+      }, height - by)
+      await page.setViewportSize({ width, height: height - by })
+      await expect(page.locator("body")).toHaveAttribute("data-heard", String(height - by))
+    }
+    const light = opening(page).locator(".amb")
+    const strength = () => light.evaluate((node) => Number(getComputedStyle(node).opacity))
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
+      await expect.poll(strength).toBeGreaterThan(0.3)
+      const before = await strength()
+      await resize(40)
+      expect(await strength()).toBeCloseTo(before, 2)
+    })
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await expect(light).toHaveCSS("opacity", "0")
+    await resize(80)
+    await expect(light).toHaveCSS("opacity", "0")
+    await proof(page, id, "grail")
+  })
+
+  test("the rising light goes to where the coin lands after the page changes its size", async ({
+    page,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await openButton(page).click()
+    await expect(opening(page)).toHaveAttribute("data-phase", "core")
+    const { width, height } = page.viewportSize()!
+    const landing = () =>
+      opening(page)
+        .locator(".coin-pos")
+        .evaluate((node) => (node as HTMLElement).offsetTop)
+    const before = await landing()
+    await page.setViewportSize({ width, height: height - 160 })
+    await expect.poll(landing).toBeLessThan(before - 20)
+    await expect
+      .poll(async () => {
+        const box = await opening(page)
+          .locator(".orb")
+          .evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+        return Math.abs(box.y + box.height / 2 - (await landing()))
+      })
+      .toBeLessThan(2)
+    await proof(page, id, "grail")
+  })
+
+  test("a tear that comes while the reveal is being set up still shows all of it", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const made = { atPress: -1, atTear: -1, now: 0 }
+      Object.assign(window, { made })
+      window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
+        construct(target, args, self) {
+          made.now++
+          return Reflect.construct(target, args, self) as object
+        },
+      })
+      const animate = Reflect.get(Element.prototype, "animate") as typeof Element.prototype.animate
+      Element.prototype.animate = function (...args) {
+        if (this.matches(".flash")) made.atTear = made.now
+        return Reflect.apply(animate, this, args)
+      }
+      // The coin is the first thing that is put in place, and the moves come after it.
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector("dialog.pack-opening .coin-spin img")) return
+        observer.disconnect()
+        made.atPress = made.now
+        document.querySelector<HTMLButtonElement>("dialog.pack-opening .open")!.click()
+      }).observe(document, { childList: true, subtree: true })
+    })
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
+    await expect(opening(page).locator(".rays")).not.toHaveCSS("opacity", "0")
+    await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
+    const made = await page.evaluate(
+      () => (window as unknown as { made: Record<"atPress" | "atTear" | "now", number> }).made,
+    )
+    // Nothing was set up during the tear, and the rest at its end.
+    expect(made).toMatchObject({ atPress: 0, atTear: 0 })
+    expect(made.now).toBeGreaterThan(20)
+    await proof(page, id, "grail")
+  })
+
+  for (const action of ["Skip", "Escape"] as const)
+    for (const moment of ["before the tear", "after the tear", "after the hit"] as const)
+      test(`${action} ${moment} leaves nothing of the reveal behind`, async ({ page }) => {
+        const id = await visit(page, "pack-grail")
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
+        if (moment !== "before the tear") {
+          await openButton(page).click()
+          await expect(opening(page)).toHaveAttribute(
+            "data-phase",
+            moment === "after the hit" ? "reveal" : "core",
+          )
+        }
+        // The strongest that each light gets from the press on, until the pack's page is gone.
+        await page.evaluate(() => {
+          const dialog = document.querySelector("dialog.pack-opening")!
+          const strongest: Record<string, number> = {}
+          Object.assign(window, { strongest })
+          const look = () => {
+            if (!dialog.isConnected) return
+            for (const part of [".halo", ".rays", ".colours", ".blast", ".dim"])
+              strongest[part] = Math.max(
+                strongest[part] ?? 0,
+                Number(getComputedStyle(dialog.querySelector(part)!).opacity),
+              )
+            requestAnimationFrame(look)
+          }
+          dialog.addEventListener("keydown", look, { capture: true, once: true })
+          dialog.querySelector(".pack-skip")!.addEventListener("click", look, {
+            capture: true,
+            once: true,
+          })
+        })
+        if (action === "Escape") await page.keyboard.press("Escape")
+        else await modal(page).getByRole("button", { name: "Skip" }).click()
+        await proof(page, id, "grail")
+        await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(0)
+        await expect(result(page).getByRole("img")).toBeVisible()
+        const left = await page.evaluate(() => ({
+          strongest: (window as unknown as { strongest: Record<string, number> }).strongest,
+          moving: document
+            .getAnimations()
+            .map(({ effect }) => (effect as KeyframeEffect).target)
+            .filter((target) => target?.closest(".pack-opening")).length,
+        }))
+        expect(left.moving).toBe(0)
+        if (moment === "before the tear")
+          expect(left.strongest).toEqual({
+            ".halo": 0,
+            ".rays": 0,
+            ".colours": 0,
+            ".blast": 0,
+            ".dim": 0,
+          })
+      })
+
+  test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({
+    page,
+  }) => {
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await expect(opening(page)).toHaveAttribute("data-rm", "1")
+    for (const part of [".glowset", ".blast", ".dim", ".fx", ".tier-name"])
+      await expect(opening(page).locator(part)).toBeHidden()
+    await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "0")
+    await openButton(page).click()
+    await proof(page, id, "grail")
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+  })
+
+  test("with reduced motion nothing of the reveal is set up", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
+    const id = await visit(page, "pack-grail")
+    await art
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await page.waitForLoadState("networkidle")
+    await expect(opening(page)).not.toHaveAttribute("data-tier")
+    await expect(opening(page).locator(".coin-spin img")).toHaveCount(0)
+    await expect(opening(page).locator(".name-text")).toBeEmpty()
+    await openButton(page).click()
+    await proof(page, id, "grail")
   })
 
   test("with reduced motion the cut follows the finger, and leaves with it", async ({

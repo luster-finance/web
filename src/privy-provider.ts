@@ -32,6 +32,7 @@ import {
   emailSignIn,
   walletAccess,
   type LinkedWallet,
+  type WalletSignature,
 } from "./wallet-access"
 
 type Actions = {
@@ -323,15 +324,22 @@ export function signingOptions(standardWallet: object, uiOptions?: SignTransacti
 export async function sign(
   bytes: Uint8Array,
   address: string,
+  external: boolean,
   uiOptions?: SignTransactionUIOptions,
-) {
+): Promise<WalletSignature> {
   const wallet = signer(address)
   if (!actions || !wallet) throw new Error("The signed-in wallet is no longer available.")
-  const { signedTransaction } = await actions.signing.signTransaction({
-    wallet,
-    transaction: bytes,
-    chain: CHAIN,
-    ...signingOptions(wallet.standardWallet, uiOptions),
-  })
-  return signedTransaction
+  try {
+    const { signedTransaction } = await actions.signing.signTransaction({
+      wallet,
+      transaction: bytes,
+      chain: CHAIN,
+      ...signingOptions(wallet.standardWallet, uiOptions),
+    })
+    if (external && !signedTransaction?.length) return "walletDidNotSign"
+    return signedTransaction
+  } catch (error) {
+    if (external) return "walletDidNotSign"
+    throw error
+  }
 }

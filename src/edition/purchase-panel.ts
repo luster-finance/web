@@ -40,23 +40,28 @@ export function purchasePanel({
       if (look === "blocked" || look === "working") return
       pressed = true
       if (look === "draw") onDraw(event)
+      else if (look === "reload") location.reload()
       else onCheck()
     }
   }
 
+  const visibleCost = ({ cost, own }: PurchaseState) => (own?.unread ? (cost ?? null) : cost)
+
   return function show(state: PurchaseState) {
     const view = purchaseView(state)
     const before = shown && purchaseView(shown)
-    if (!shown || shown.cost !== state.cost) {
-      showDrawFee(cost, state.cost)
-      showDrawFee(barCost, state.cost)
+    const nextCost = visibleCost(state)
+    if (!shown || visibleCost(shown) !== nextCost) {
+      showDrawFee(cost, nextCost)
+      showDrawFee(barCost, nextCost)
     }
     if (view.label !== before?.label || view.look !== before.look) {
       look = view.look
       for (const control of controls) {
         control.dataset.look = look
-        control.classList.toggle("btn-primary", look !== "check")
-        control.classList.toggle("btn-secondary", look === "check")
+        const secondary = look === "check" || look === "reload"
+        control.classList.toggle("btn-primary", !secondary)
+        control.classList.toggle("btn-secondary", secondary)
         if (look === "blocked" || look === "working") control.setAttribute("aria-disabled", "true")
         else control.removeAttribute("aria-disabled")
         control.replaceChildren(
@@ -71,7 +76,10 @@ export function purchasePanel({
       view.notice,
       !!(shown?.own || shown?.checking || state.after?.kind === "expiredPress"),
     )
-    if (
+    if (view.notice?.about === "walletDidNotSign") {
+      announcement.textContent = ""
+      pressed = false
+    } else if (
       before &&
       (view.label !== before.label || view.spoken !== before.spoken) &&
       (pressed || state.own || shown?.own)

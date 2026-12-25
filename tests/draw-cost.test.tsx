@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test"
+import { fileURLToPath } from "node:url"
 
 import { renderToStaticMarkup } from "react-dom/server"
 
@@ -91,4 +92,18 @@ test("a page that was left asks for no more fees", async () => {
   })
   expect(value).toBeUndefined()
   expect(reads).toBe(1)
+})
+
+test("the coin's own page shows its cost in the first HTML", async () => {
+  // Keep server-module mocks out of the rest of the unit suite.
+  const run = Bun.spawn(
+    [process.execPath, "test", fileURLToPath(new URL("./fixtures/coin-page.tsx", import.meta.url))],
+    { stdout: "pipe", stderr: "pipe" },
+  )
+  const [code, stdout, stderr] = await Promise.all([
+    run.exited,
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+  ])
+  expect(code, stdout + stderr).toBe(0)
 })

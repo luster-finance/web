@@ -14,10 +14,12 @@ import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-rec
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
 import {
+  isDrawProof,
   isScenario,
   sampleCost,
   scenarios,
   type Check,
+  type DrawProof,
   type Ending,
   type Refusal,
   type ScenarioName,
@@ -63,11 +65,15 @@ type Options = ReturnType<typeof params> & { price: number }
 function params() {
   const query = new URLSearchParams(location.search)
   const review = reviews[query.get("review") ?? ""] ?? {}
+  const proofParam = import.meta.env.MODE === "pr-preview" ? query.get("draw-proof") : null
+  const drawProof = isDrawProof(proofParam) ? proofParam : undefined
   return {
     scenario: query.get("purchase"),
-    check: (query.get("check") as Check | null) ?? review.check ?? null,
+    check: (query.get("check") as Check | null) ?? review.check ?? (drawProof ? "matched" : null),
+    drawProof,
     refused: query.get("refused") as Refusal | null,
     ending: (query.get("ending") ?? "delivered") as Ending,
+    external: query.get("wallet") === "external",
     paid: Number(query.get("paid")) || undefined,
     /** Seconds from the approval to the end, to do something else on the page in between. */
     wait: Number(query.get("wait")) || 5,
@@ -121,7 +127,7 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, price, paid = price, delivers, wait }: Options,
+  { refused, ending, external, price, paid = price, delivers, wait }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
   let approvedAt: number | undefined
@@ -151,7 +157,8 @@ function sampleServices(
       walletOpens()
       signatures++
       count()
-      if (!(await approve(paid, signal))) return "cancelled"
+      if (!(await approve(paid, signal))) return external ? "walletDidNotSign" : "cancelled"
+      if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"
       action.dataset.purchase = `sample-${signatures}`
       signed(String(signatures + 1).repeat(88))
       await after(1_200)
@@ -180,7 +187,17 @@ function sampleServices(
       if (elapsed < 2_000) return { stage: "sent" }
       if (ending === "unknown") return unavailable()
       if (elapsed < wait * 1_000) return { stage: "drawing", paid }
-      if (ending === "delivered") return { delivered: { ...sample, buyer }, close }
+      if (ending === "delivered") {
+        action.dataset.reviewDelivered = ""
+        return {
+          delivered: { ...sample, buyer },
+          close,
+          seen() {
+            action.dataset.reviewSeen = ""
+            return true
+          },
+        }
+      }
       if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
@@ -206,17 +223,21 @@ let replace = () => {}
 let answer: BlockCheck | undefined
 let card: ReturnType<typeof purchaseResultCard> | undefined
 let sheet: Sheet | undefined
+type DrawProofAnswer = Exclude<DrawProof, "checking">
+let answerDrawProof: ((status: DrawProofAnswer) => void) | undefined
 // The tests walk through every state and answer, and move the sample chain, without loading the page again.
 document.addEventListener("purchase-preview", (event) => {
   const { detail } = event as CustomEvent<{
     scenario?: ScenarioName
     check?: Check
+    drawProof?: DrawProofAnswer
     move?: Partial<Chain>
   }>
   // With a new state, the move belongs to the chain that state is about to start.
   if (detail.scenario) moves = detail.move ?? {}
   else if (detail.move) Object.assign(chain, detail.move)
   if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
+  if (detail.drawProof) answerDrawProof?.(detail.drawProof)
   if (!detail.scenario) return
   scenario = detail.scenario
   // Another sample is another visit.
@@ -224,8 +245,13 @@ document.addEventListener("purchase-preview", (event) => {
   replace()
 })
 
-function showResult(check: Check, buyer: string, signal: AbortSignal) {
+function showResult(check: Check, buyer: string, signal: AbortSignal, drawProof?: DrawProof) {
   answer = sampleCheck(check)
+  const fixture = drawProof && Promise.withResolvers<DrawProofAnswer>()
+  if (fixture) {
+    if (drawProof === "checking") answerDrawProof = fixture.resolve
+    else if (drawProof) fixture.resolve(drawProof)
+  }
   card = purchaseResultCard(
     { ...sample, buyer },
     answer,
@@ -234,9 +260,18 @@ function showResult(check: Check, buyer: string, signal: AbortSignal) {
       document.querySelector<HTMLElement>("#m-action button")?.click()
     },
     signal,
+    fixture ? () => fixture.promise : undefined,
   )
   sheet = openResultSheet(card, { fullHeight: true, opener: null })
-  signal.addEventListener("abort", () => sheet?.dispose(), { once: true })
+  if (fixture) sheet.dialog.querySelector<HTMLDetailsElement>("details.proof")!.open = true
+  signal.addEventListener(
+    "abort",
+    () => {
+      answerDrawProof = undefined
+      sheet?.dispose()
+    },
+    { once: true },
+  )
 }
 
 let opened = false
@@ -262,7 +297,8 @@ export async function purchaseSource({
   moves = {}
   if (wallet && !opened) {
     opened = true
-    if (options.check && !options.scenario) showResult(options.check, buyer, signal)
+    if (options.check && !options.scenario)
+      showResult(options.check, buyer, signal, options.drawProof)
     // After the page has started the purchase this source belongs to.
     if (options.press)
       setTimeout(() => document.querySelector<HTMLElement>("#m-action button")?.click())
@@ -290,7 +326,7 @@ export async function purchaseSource({
       const check = sampleCheck(options.check ?? "matched")
       return check.kind === "checking" ? null : check
     },
-    indexDelivery: async () => {},
+    indexDelivery: async (readLists) => readLists(),
     replaced: replaced.promise,
   }
 }
@@ -312,4 +348,9 @@ export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" |
     ...(answer.kind !== "checking" && { check: answer }),
   }
   return { results: [result], refunds }
+}
+
+/** A marker for the fixture's history path. The preview has no persisted purchases. */
+export function seeSavedPurchase() {
+  document.documentElement.dataset.reviewSeen = ""
 }

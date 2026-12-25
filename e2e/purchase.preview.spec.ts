@@ -4,17 +4,51 @@ import { expect, test, type Browser, type Page } from "@playwright/test"
 import {
   checks,
   refusals,
-  sampleCost,
   scenarios,
   type ScenarioName,
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
-import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
+import { proofLimits, sol, solAmount } from "../src/gacha/purchase-view"
+import { message } from "../src/i18n/messages"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")
 
 const languages = ["en", "ja", "zh-CN", "ko"] as const
+const expectedFee = {
+  en: "≈0.003 SOL",
+  ja: "約0.003 SOL",
+  "zh-CN": "约 0.003 SOL",
+  ko: "약 0.003 SOL",
+}
+const returnedFeeLabel = {
+  en: "+ Network costs (account rent is returned later)",
+  ja: "+ ネットワーク費用(保管料は後で戻ります)",
+  "zh-CN": "+ 网络费用（账户租金稍后退还）",
+  ko: "+ 네트워크 비용(계정 보관료는 나중에 반환)",
+}
+const proofCopy = {
+  en: {
+    unavailable: "Proof not verified. History unavailable",
+    mismatch: "Draw proof doesn’t match the purchase",
+    alert: "Draw proof doesn’t match the purchase. This result can’t be confirmed.",
+  },
+  ja: {
+    unavailable: "取引履歴を読めず、証明を検証できません",
+    mismatch: "抽選の証明が購入記録と一致しません",
+    alert: "抽選の証明が購入記録と一致しません。この結果は確認できません。",
+  },
+  "zh-CN": {
+    unavailable: "无法读取交易历史，无法验证证明",
+    mismatch: "抽取证明与购买记录不符",
+    alert: "抽取证明与购买记录不符，无法确认此结果。",
+  },
+  ko: {
+    unavailable: "거래 기록을 읽을 수 없어 증명 검증 불가",
+    mismatch: "뽑기 증명이 구매 기록과 일치하지 않습니다",
+    alert: "뽑기 증명이 구매 기록과 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
+  },
+}
 const viewports = [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
@@ -34,9 +68,12 @@ async function onEveryScreen(
 }
 
 async function open(page: Page, params: Record<string, string>, path = "/") {
-  await page.goto(`${origin}${path}?${new URLSearchParams({ lang: "en", ...params })}`)
+  const response = await page.goto(
+    `${origin}${path}?${new URLSearchParams({ lang: "en", ...params })}`,
+  )
   if (path === "/") await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "0")
   await page.evaluate(() => document.fonts.ready)
+  return response!
 }
 const send = (page: Page, detail: object) =>
   page.evaluate(
@@ -54,6 +91,144 @@ const panel = (page: Page) => {
     signatures: () => action.getAttribute("data-signatures"),
   }
 }
+
+const feeGeometry = (page: Page, serverHtml?: string) =>
+  page.locator("#m-action").evaluate((action, serverHtml) => {
+    const card = action.closest(".machine")!
+    const row = action.querySelector(".network-cost")!
+    const label = row.querySelector("dt")!
+    const amount = row.querySelector("dd")!
+    const button = action.querySelector("button")!
+    const currentCost = [...amount.childNodes]
+    if (serverHtml) {
+      const server = new DOMParser().parseFromString(serverHtml, "text/html")
+      amount.replaceChildren(...server.querySelector(".network-cost dd")!.childNodes)
+    }
+
+    const bounds = (element: Element) => element.getBoundingClientRect()
+    const { paddingLeft, paddingRight, borderLeftWidth, borderRightWidth } = getComputedStyle(card)
+    const left = bounds(card).left + parseFloat(paddingLeft) + parseFloat(borderLeftWidth)
+    const right = bounds(card).right - parseFloat(paddingRight) - parseFloat(borderRightWidth)
+    const textBoxes = (element: Element) => {
+      const range = document.createRange()
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      const boxes: DOMRect[] = []
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        range.selectNodeContents(node)
+        for (const box of range.getClientRects()) if (box.width) boxes.push(box)
+      }
+      return boxes
+    }
+    const lines = (boxes: DOMRect[]) => new Set(boxes.map(({ top }) => top)).size
+    const baseline = (element: Element) => {
+      const marker = document.createElement("i")
+      marker.style.cssText = "display:inline-block;width:0;height:0;overflow:hidden"
+      element.prepend(marker)
+      const y = bounds(marker).top
+      marker.remove()
+      return y
+    }
+    const labelBoxes = textBoxes(label)
+    const amountBoxes = textBoxes(amount)
+    const detail = label.querySelector(".rent-return-detail")
+    const labelRight = Math.max(...labelBoxes.map((box) => box.right))
+    const amountRight = Math.max(...amountBoxes.map((box) => box.right))
+    const rowBounds = bounds(row)
+    const amountBounds = bounds(amount)
+    const buttonBounds = bounds(button)
+    const geometry = {
+      outside: Math.max(bounds(row).right, buttonBounds.right, labelRight, amountRight) - right,
+      insets: [rowBounds.left - left, buttonBounds.left - left, right - buttonBounds.right],
+      rowHeight: rowBounds.height,
+      amountBox: [amountBounds.left, amountBounds.right],
+      amountInset: right - amountRight,
+      labelRoom: amountBounds.left - labelRight,
+      labelLines: lines(labelBoxes),
+      feeParts: detail && [lines(textBoxes(label.firstElementChild!)), lines(textBoxes(detail))],
+      amountLines: lines(amountBoxes),
+      baselineGap: baseline(label) - baseline(amount),
+      button: [buttonBounds.left, buttonBounds.top - bounds(card).top, buttonBounds.width],
+      loading: !!amount.querySelector(".sk"),
+    }
+    if (serverHtml) amount.replaceChildren(...currentCost)
+    return geometry
+  }, serverHtml)
+
+for (const lang of languages)
+  test(`the fee stays inside the card while the amount loads (${lang})`, async ({ browser }) => {
+    await onEveryScreen(browser, async (page, { width }) => {
+      for (const rent of ["before", "returned"]) {
+        const at = `${lang} ${width}px rent=${rent}`
+        const { action } = panel(page)
+        const html = await (await open(page, { purchase: "ready", lang, rent })).text()
+        await expect(page.locator(".network-cost")).toHaveCount(1)
+        await expect(action.locator(".network-cost dd"), at).toHaveText(expectedFee[lang])
+        const loaded = await feeGeometry(page)
+        const loading = await feeGeometry(page, html)
+        expect(loading.loading, at).toBe(true)
+        await send(page, { scenario: "refunded" })
+        await expect(page.locator(".operation-toast")).toBeVisible()
+        const refunded = await feeGeometry(page)
+        await send(page, { scenario: "cost-unreadable" })
+        await expect(action.locator(".network-cost dd")).toHaveText("—")
+        const unreadable = await feeGeometry(page)
+        const states = { loading, loaded, refunded, "cost-unreadable": unreadable }
+        for (const [state, geometry] of Object.entries(states)) {
+          const where = `${at} state=${state}`
+          expect.soft(geometry.outside, `${where}: right overflow in px`).toBeLessThanOrEqual(0)
+          expect.soft(geometry.insets, where).toEqual([0, 0, 0])
+          expect.soft(geometry.labelLines, where).toBeGreaterThanOrEqual(1)
+          expect.soft(geometry.labelLines, where).toBeLessThanOrEqual(rent === "before" ? 1 : 2)
+          expect.soft(geometry.feeParts, where).toEqual(rent === "returned" ? [1, 1] : null)
+          if (rent === "returned" && lang === "zh-CN")
+            expect.soft(geometry.labelLines, where).toBe(1)
+          expect.soft(geometry.amountLines, where).toBe(1)
+          expect.soft(geometry.amountInset, where).toBeCloseTo(0)
+          expect.soft(geometry.labelRoom, where).toBeGreaterThanOrEqual(8)
+          if (rent === "returned") expect.soft(geometry.baselineGap, where).toBeCloseTo(0)
+          expect.soft(geometry.rowHeight, where).toBe(geometry.labelLines * 20)
+          expect.soft(geometry.rowHeight, where).toBe(loaded.rowHeight)
+          // The right-aligned dash has no visible left edge to preserve.
+          if (state === "cost-unreadable")
+            expect.soft(geometry.amountBox[1], where).toBe(loaded.amountBox[1])
+          else expect.soft(geometry.amountBox, where).toEqual(loaded.amountBox)
+          expect.soft(geometry.button, where).toEqual(loaded.button)
+        }
+        if (rent === "before") expect.soft(loaded.rowHeight, at).toBe(20)
+
+        if (width < 1024) {
+          await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+          const bar = page.locator("#draw-bar")
+          await expect(bar).toBeVisible()
+          await expect(bar.locator(".network-cost")).toHaveCount(0)
+          const room = () =>
+            bar.evaluate((bar) => {
+              const button = bar.querySelector("button")!.getBoundingClientRect()
+              return [bar.clientHeight, button.height, button.left, button.right]
+            })
+          const before = await room()
+          await send(page, { scenario: "ready" })
+          await expect(action.locator("button")).toHaveText(message("Draw now", lang))
+          expect.soft(await room(), at).toEqual(before)
+          expect.soft(before[3], at).toBeLessThanOrEqual(width - 16)
+        }
+
+        if (lang === "en" && width === 360 && rent === "returned") {
+          // Fixed-width text overflows on the old version while the parenthetical fits on its own.
+          await action.locator(".network-cost dt").evaluate((label) => {
+            label.style.fontFamily = "monospace"
+            label.style.fontSize = "10px"
+          })
+          const wide = await feeGeometry(page)
+          expect
+            .soft(wide.outside, `${at}: wider fee label: right overflow in px`)
+            .toBeLessThanOrEqual(0)
+          expect.soft(wide.labelLines).toBe(2)
+          expect.soft(wide.feeParts).toEqual([1, 1])
+        }
+      }
+    })
+  })
 
 /** Shows each state in turn and measures the panel, its text and the fixed bar in the same page. */
 const measure = (page: Page, names: ScenarioName[]) =>
@@ -182,8 +357,50 @@ const told: Partial<Record<ScenarioName, { title: string; asked?: true }>> = {
   unreadable: { title: "Can’t check now", asked: true },
   "cost-unreadable": { title: "Can’t check now", asked: true },
   "result-unknown": { title: "We can’t confirm the result yet" },
+  "closed-history-unavailable": { title: "Purchase confirmed. Result unavailable." },
+  "legacy-reload": { title: "This page is out of date" },
+  "clock-paused": { title: "Draws are paused because the network clock is behind." },
   refunded: { title: "1.23456789 SOL returned" },
+  "signature-timeout": { title: "You weren’t charged for the draw" },
 }
+
+for (const lang of languages)
+  test(`the preview URL switches the rendered fee, refund and proof together (${lang})`, async ({
+    page,
+  }) => {
+    for (const rent of ["returned", "before"]) {
+      const returned = rent === "returned"
+      const params = { purchase: "refunded", lang, rent, paid: "1234567890" }
+      const response = await page.request.get(`${origin}/?${new URLSearchParams(params)}`)
+      expect(response.ok()).toBe(true)
+      const html = await response.text()
+      expect(html.includes('data-rent-returns="1"')).toBe(returned)
+      const fee = returned
+        ? returnedFeeLabel[lang]
+        : message("+ Network costs (non-refundable)", lang)
+      await open(page, params)
+      const { toast, action } = panel(page)
+      const renderedFee = await page.evaluate((markup) => {
+        const rendered = new DOMParser().parseFromString(markup, "text/html")
+        return rendered.querySelector(".network-cost dt")?.textContent
+      }, html)
+      expect(renderedFee).toBe(fee)
+      await expect(action.locator(".network-cost dt")).toHaveText(fee)
+      await expect(toast.locator(".toast-title")).toHaveText(message(told.refunded!.title, lang))
+      await expect(toast.locator(".toast-detail")).toHaveText(
+        message(
+          returned
+            ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
+            : "The draw didn’t finish in time. Network costs aren’t refunded.",
+          lang,
+        ),
+      )
+      await open(page, { check: "matched", lang, rent })
+      const proof = page.locator("dialog[open] details.proof")
+      await proof.locator("summary").click()
+      await expect(proof.locator(".proof-limits")).toHaveText(message(proofLimits(returned), lang))
+    }
+  })
 
 for (const lang of languages)
   test(`failures and refunds are told whole, clear of the button, the bar and the tabs (${lang})`, async ({
@@ -229,7 +446,8 @@ for (const lang of languages)
             link: link && [link.getBoundingClientRect().height, getComputedStyle(link).fontSize],
           }
         })
-        const links = name === "result-unknown" || name === "refunded"
+        const links =
+          name === "result-unknown" || name === "closed-history-unavailable" || name === "refunded"
         expect.soft(seen, `${name} at ${width}px`).toEqual({
           inside: true,
           cut: false,
@@ -359,6 +577,33 @@ test("a refund and a refusal stay when the buyer leaves Gacha", async ({ page })
   }
 })
 
+test("the same timeout toast loses its retry on sold out and on leaving for Profile", async ({
+  page,
+}) => {
+  await open(page, { purchase: "signature-timeout" })
+  const { toast } = panel(page)
+  const detail = toast.locator(".toast-detail")
+  const close = toast.getByRole("button", { name: "Close" })
+  const announcement = toast.getByRole("status")
+  const text = "Your wallet didn’t respond, so we stopped the purchase."
+  await expect(detail).toHaveText(`${text} You can draw again.`)
+  await expect(announcement).toContainText(text)
+  await expect(announcement).not.toContainText("You can draw again.")
+  await toast.evaluate((element) => ((element as HTMLElement).dataset.sameNotice = ""))
+  await close.focus()
+  await send(page, { move: { pool: "soldOut" } })
+  await expect(detail).toHaveText(text)
+  await expect(close).toBeFocused()
+  await expect(announcement).not.toContainText("You can draw again.")
+  await send(page, { move: { pool: "open" } })
+  await expect(detail).toHaveText(`${text} You can draw again.`)
+  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+  await expect(page).toHaveURL((url) => url.pathname === "/profile")
+  await expect(detail).toHaveText(text)
+  await expect(toast).toHaveAttribute("data-same-notice", "")
+  await expect(announcement).not.toContainText("You can draw again.")
+})
+
 test("the next draw takes the last notice away", async ({ page }) => {
   await open(page, { purchase: "refunded" })
   const { button, toast, wallet } = panel(page)
@@ -447,7 +692,7 @@ test("the price and a refund show what they are given, never a fixed amount", as
   await expect(toast).toContainText("1.23456789 SOL returned")
   await send(page, { scenario: "refunding" })
   await expect(announcement).toContainText("Returning 1.23456789 SOL to you.")
-  await expect(action.locator(".network-cost dd")).toHaveText(aboutSol(sampleCost()))
+  await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
   await send(page, { scenario: "cost-unreadable" })
   await expect(action.locator(".network-cost dd")).toHaveText("—")
 })
@@ -667,7 +912,6 @@ for (const [balance, opens] of [
   ["enough", false],
   ["short", true],
   ["empty", true],
-  ["unreadable", false],
 ] as const)
   test(`a wallet with ${balance} SOL ${opens ? "is asked to add some" : "goes on to the wallet"}`, async ({
     page,
@@ -694,6 +938,17 @@ for (const [balance, opens] of [
     await page.keyboard.press("Escape")
     await expect(button).toBeFocused()
   })
+
+test("an unreadable balance stops before the wallet", async ({ page }) => {
+  await open(page, { purchase: "ready", balance: "unreadable" })
+  const { button, wallet, toast, signatures } = panel(page)
+  await button.click()
+  await expect(toast).toContainText("Can’t check now")
+  await expect(button).toHaveText("Draw now")
+  await expect(wallet).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  expect(await signatures()).toBe("0")
+})
 
 test("more SOL is not asked for while the buyer cannot draw", async ({ page }) => {
   await open(page, { purchase: "ready", balance: "empty" })
@@ -730,6 +985,75 @@ const resultSheet = (page: Page) =>
   page.locator("dialog[open]").filter({ has: page.locator(".result-card") })
 
 test.describe("the block check in the proof", () => {
+  test("the preview opens each draw proof state from its URL", async ({ page }) => {
+    for (const state of ["checking", "unavailable", "mismatch"] as const) {
+      await open(page, { "draw-proof": state })
+      const sheet = resultSheet(page)
+      const proof = sheet.locator("details.proof")
+      await expect(proof).toHaveJSProperty("open", true)
+      await expect(proof.locator(".draw-checks li:first-child span:last-child")).toHaveText(
+        state === "checking" ? "Checking draw proof…" : proofCopy.en[state],
+      )
+      await expect(proof.locator(".draw-checks li").nth(1)).toContainText("Block value matches")
+      await expect(proof.getByText("Draw calculation verified")).toHaveCount(0)
+      await expect(sheet.getByRole("alert")).toHaveCount(state === "mismatch" ? 1 : 0)
+    }
+    await open(page, { "draw-proof": "unknown" })
+    await expect(resultSheet(page)).toHaveCount(0)
+    await expect(page.locator(".account button")).toHaveText("Sign in", { ignoreCase: true })
+  })
+
+  for (const lang of languages)
+    test(`the unavailable draw proof stays on one line without moving the details (${lang})`, async ({
+      browser,
+    }) => {
+      await onEveryScreen(browser, async (page, { width }) => {
+        await open(page, { "draw-proof": "checking", lang })
+        const sheet = resultSheet(page)
+        const proof = sheet.locator("details.proof")
+        await expect(proof).toHaveJSProperty("open", true)
+        const status = proof.locator(".draw-checks li:first-child span:last-child")
+        await expect(status).toHaveText(message("Checking draw proof…", lang))
+        await sheet.evaluate((dialog) =>
+          Promise.all(dialog.getAnimations().map((animation) => animation.finished)),
+        )
+        const layout = () =>
+          proof.evaluate((element) => {
+            const bounds = element.getBoundingClientRect()
+            const row = element.querySelector(".draw-checks li:first-child span:last-child")!
+            const range = document.createRange()
+            range.selectNodeContents(row)
+            const boxes = [...range.getClientRects()]
+            const top = (part: string) =>
+              element.querySelector(part)!.getBoundingClientRect().top - bounds.top
+            return {
+              lines: new Set(boxes.map((box) => box.top)).size,
+              overflow: Math.max(0, ...boxes.map((box) => box.right - bounds.right)),
+              facts: top(".facts"),
+              limits: top(".proof-limits"),
+            }
+          })
+        const checking = await layout()
+        expect(checking.lines, `${lang} ${width}px checking`).toBe(1)
+        expect(checking.overflow, `${lang} ${width}px checking`).toBe(0)
+        await send(page, { drawProof: "unavailable" })
+        await expect(status).toHaveText(proofCopy[lang].unavailable)
+        const unavailable = await layout()
+        const at = `${lang} ${width}px unavailable`
+        expect(unavailable.lines, at).toBe(1)
+        expect(unavailable.overflow, at).toBe(0)
+        expect(Math.abs(unavailable.facts - checking.facts), `${at}: facts`).toBeLessThan(0.1)
+        expect(Math.abs(unavailable.limits - checking.limits), `${at}: limits`).toBeLessThan(0.1)
+
+        await open(page, { "draw-proof": "mismatch", lang })
+        const result = resultSheet(page)
+        await expect(result.locator(".draw-checks li:first-child span:last-child")).toHaveText(
+          proofCopy[lang].mismatch,
+        )
+        await expect(result.getByRole("alert")).toHaveText(proofCopy[lang].alert)
+      })
+    })
+
   test("says which of the three answers it is in words alone", async ({ page }) => {
     const words = new Set<string>()
     for (const check of ["matched", "unchecked", "mismatched"] as const) {
@@ -911,4 +1235,82 @@ test("the review list links to every screen", async ({ page }) => {
     const response = await page.request.get(origin + href)
     expect(response.status(), href).toBe(200)
   }
+})
+
+const devnetCopy = {
+  en: {
+    title: "You weren’t charged for the draw",
+    body: "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+  },
+  ja: {
+    title: "代金はかかっていません",
+    body: "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでサインインできます (別の口座になります)。",
+  },
+}
+
+for (const [lang, copy] of Object.entries(devnetCopy))
+  test(`the entire ${lang} Devnet toast leaves the draw button reachable`, async ({ browser }) => {
+    for (const viewport of [...viewports.slice(0, 2), { width: 320, height: 568 }]) {
+      const isMobile = viewport.width < 1024
+      const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile })
+      try {
+        const page = await context.newPage()
+        await open(page, { lang, purchase: "ready", wallet: "external" })
+        const { action, button, toast, wallet } = panel(page)
+        const draw = isMobile ? page.locator("#draw-bar").getByRole("button") : button
+        if (isMobile)
+          await page.evaluate(() =>
+            scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+          )
+        await draw.click()
+        await wallet.getByRole("button", { name: "Cancel", exact: true }).click()
+        await expect(wallet).toBeHidden()
+        await expect(toast).toHaveCount(1)
+        const notice = toast.getByRole("status")
+        await expect(notice.getByText(copy.title, { exact: true })).toBeVisible()
+        await expect(notice.getByText(copy.body, { exact: true })).toBeVisible()
+        await expect(action.getByRole("status")).toBeEmpty()
+        await expect(toast.getByRole("button")).toHaveCount(1)
+        await expect(toast.getByRole("link")).toHaveCount(0)
+        // Text fragments continue outside their element when a title or body is clipped.
+        for (const text of [copy.title, copy.body])
+          await expect
+            .poll(() =>
+              notice.getByText(text, { exact: true }).evaluate((element) => {
+                const box = element.getBoundingClientRect()
+                const range = document.createRange()
+                range.selectNodeContents(element)
+                return Array.from(range.getClientRects()).every(
+                  (rect) =>
+                    rect.left >= Math.max(0, box.left) - 1 &&
+                    rect.right <= Math.min(innerWidth, box.right) + 1 &&
+                    rect.top >= Math.max(0, box.top) - 1 &&
+                    rect.bottom <= Math.min(innerHeight, box.bottom) + 1,
+                )
+              }),
+            )
+            .toBe(true)
+
+        // The button must actually accept the pointer while the notice is present.
+        await draw.click({ trial: true })
+      } finally {
+        await context.close()
+      }
+    }
+  })
+
+test("the simulated embedded wallet keeps its previous cancellation and error feedback", async ({
+  page,
+}) => {
+  await open(page, { purchase: "ready", ending: "wallet-error" })
+  const { button, wallet, toast, announcement } = panel(page)
+  await button.click()
+  await wallet.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(button).toHaveText("Draw now")
+  await expect(announcement).toContainText("Signature cancelled. Nothing was sent.")
+  await expect(toast).toHaveCount(0)
+  await button.click()
+  await wallet.getByRole("button", { name: "Approve once" }).click()
+  await expect(toast.getByRole("alert")).toContainText("Can’t check now")
+  await expect(toast).not.toContainText(devnetCopy.en.body)
 })

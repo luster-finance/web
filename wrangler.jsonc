@@ -26,13 +26,16 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/ecvrf-proofs", "/ecvrf-proofs/*"],
   },
   "vars": {
     "V3_PROGRAM_ID": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6",
     "QUOTE_BUYERS": "*",
   },
-  "r2_buckets": [{ "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" }],
+  "r2_buckets": [
+    { "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" },
+    { "binding": "ECVRF_PROOFS", "bucket_name": "luster-ecvrf-proofs" },
+  ],
   "d1_databases": [
     {
       "binding": "INDEX_DB",
@@ -47,7 +50,7 @@
       "entrypoint": "SettlerEntrypoint",
     },
   ],
-  // Draw quotes, counted separately in each Cloudflare location.
+  // Counts are separate in each Cloudflare location.
   "ratelimits": [
     {
       "name": "QUOTE_IP_LIMITER",
@@ -63,6 +66,16 @@
       "name": "QUOTE_TOTAL_LIMITER",
       "namespace_id": "12703",
       "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "CLIENT_ERROR_IP_LIMITER",
+      "namespace_id": "12704",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "CLIENT_ERROR_TOTAL_LIMITER",
+      "namespace_id": "12705",
+      "simple": { "limit": 120, "period": 60 },
     },
   ],
   "triggers": { "crons": ["* * * * *"] },

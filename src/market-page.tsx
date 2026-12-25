@@ -14,7 +14,15 @@ import { assets, PACK_NAME } from "./inventory/v3"
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
-export function MarketPage({ display, first }: { display: Display; first?: number }) {
+export function MarketPage({
+  display,
+  first,
+  rentReturns,
+}: {
+  display: Display
+  first?: number
+  rentReturns?: boolean
+}) {
   const { copy, attrs, price } = labels(display)
   const lamports = drawPrice()
   const amount = lamports === null ? "—" : solAmount(lamports)
@@ -67,7 +75,17 @@ export function MarketPage({ display, first }: { display: Display; first?: numbe
           </dl>
           <div id="m-action" className="action">
             <dl className="network-cost">
-              <dt>{copy("+ Network costs (non-refundable)")}</dt>
+              <dt>
+                {rentReturns ? (
+                  <>
+                    {copy("purchase.networkCosts")}
+                    <wbr />
+                    <span className="rent-return-detail">{copy("purchase.rentReturnedLater")}</span>
+                  </>
+                ) : (
+                  copy("+ Network costs (non-refundable)")
+                )}
+              </dt>
               <dd>
                 <span className="sk" aria-hidden="true">
                   {copy("≈0.003 SOL")}

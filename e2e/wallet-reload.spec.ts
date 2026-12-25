@@ -200,6 +200,30 @@ test("an unfunded address opens Add SOL before opening the wallet", async ({ pag
   expect(control.asked.quote).toBeUndefined()
 })
 
+test("choosing the first wallet requires a readable balance before it can sign", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  let readable = false
+  await page.route(clusters.devnet.rpc + "**", (route) => {
+    const { method } = route.request().postDataJSON()
+    return method === "getBalance" && !readable
+      ? route.fulfill({ status: 429, body: "Too many requests" })
+      : route.fallback()
+  })
+  await draw(page).click()
+  await connect(page).click()
+  await expect(toast(page)).toContainText("Can’t check now")
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.quote).toBeUndefined()
+  readable = true
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+})
+
 for (const mode of ["locked", "late", "wrong", "cancel"] as const) {
   test(`a ${mode} wallet never requests a quote, and the next press can recover`, async ({
     page,

@@ -21,7 +21,7 @@ import { balanceForDraw } from "./draw-balance"
 import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
-import { savedPurchases } from "./purchase-source"
+import { savedPurchases, seeSavedPurchase } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
@@ -79,11 +79,13 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
 export default function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
     coinsBox = document.getElementById("p-coins"),
-    pullsBox = document.getElementById("p-pulls")
-  if (!walletBox || !coinsBox || !pullsBox) return
+    pullsBox = document.getElementById("p-pulls"),
+    drawCostRow = document.getElementById("profile-draw-cost")
+  if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
-  const drawCost = walletBox.querySelector<HTMLElement>("#profile-draw-cost")!
+  // The row stays in use after the wallet card replaces the server's markup.
+  const drawCost = drawCostRow
   let historySheet: Sheet | null = null,
     address: string | null = null,
     page = 1
@@ -224,9 +226,13 @@ export default function profile(signal: AbortSignal) {
   }
 
   function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
+    const wallet = walletScope()
+    if (!wallet || pull.buyer !== wallet.address) return
     // Only the visit that bought the coin could still ask the providers about its block value.
     const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
+    if (historySheet.isOpen && walletScope() === wallet)
+      seeSavedPurchase(wallet.address, pull.ticket)
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {

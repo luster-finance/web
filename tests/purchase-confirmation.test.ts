@@ -94,7 +94,7 @@ async function confirmation(privy: Privy, address = embedded.address) {
   sign.mockClear()
   await privy.signTransaction(bytes, address, hide)
   expect(sign).toHaveBeenCalledTimes(1)
-  return sign.mock.calls[0][2] ? "skipped" : "shown"
+  return sign.mock.calls[0][3] ? "skipped" : "shown"
 }
 
 test("an email buyer who signed in with a wallet confirms after a reload", async () => {
@@ -133,7 +133,7 @@ test("only a call that asks for it skips the confirmation", async () => {
   const privy = await visit()
   signedIn(privy, "buyer", emailOnly)
   await privy.signTransaction(bytes, embedded.address)
-  expect(provider.sign).toHaveBeenLastCalledWith(bytes, embedded.address)
+  expect(provider.sign).toHaveBeenLastCalledWith(bytes, embedded.address, false)
 })
 
 test("signing out, another buyer and another method each end what an email sign-in allowed", async () => {

@@ -27,6 +27,7 @@ for (const [marker, source] of [
   ["fanfare-review", "scripts/design-review/fanfare.ts"],
   ["fanfare-gate", "scripts/design-review/fanfare.ts"],
   ["fanfare-bar", "scripts/design-review/fanfare.ts"],
+  ["draw-proof", "scripts/pr-preview/purchase-source.ts"],
   ["privy:wallet-reload-fixture", "e2e/fixtures/wallet-reload/auth.ts"],
 ] as const)
   test(`a build with ${marker} fails`, () => {

@@ -66,6 +66,7 @@ export async function logout() {
 export async function sign(
   _bytes: Uint8Array,
   address: string,
+  _external: boolean,
   uiOptions?: SignTransactionUIOptions,
 ) {
   document.documentElement.dataset.drawConfirmation = uiOptions ? "hidden" : "shown"

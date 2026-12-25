@@ -45,3 +45,45 @@ test("edge verification waits for propagation that needs more than three probes"
     rmSync(dist, { recursive: true, force: true })
   }
 }, 18_000)
+
+test("edge verification rereads only a public file that arrives a few seconds late", async () => {
+  const dist = mkdtempSync(join(tmpdir(), "luster-release-edge-"))
+  const chunk = "_next/static/chunks/next.js"
+  mkdirSync(join(dist, "client/_next/static/chunks"), { recursive: true })
+  writeFileSync(join(dist, "client", chunk), "fixture")
+  writeFileSync(join(dist, "client/favicon.svg"), "new")
+  const reads: Record<string, number> = {}
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url)
+      reads[pathname] = (reads[pathname] ?? 0) + 1
+      const headers = { "CF-Ray": "fixture-TST", "Cache-Control": "no-store" }
+      if (pathname === "/" + chunk)
+        return new Response("fixture", {
+          headers: { ...headers, "Content-Type": "text/javascript" },
+        })
+      if (pathname === "/favicon.svg")
+        return new Response(reads[pathname] > 3 ? "new" : "old", { headers })
+      return new Response(null, { status: 404, headers })
+    },
+  })
+  try {
+    const result = await checkEdge(
+      server.url.origin,
+      [{ name: "fixture", colo: "TST" }],
+      dist,
+      { previous: {}, next: { "chunks/next.js": Bun.SHA256.hash("fixture", "hex") } },
+      {},
+      "probe",
+    )
+    expect(result.passed).toBe(true)
+    // Once as a sample and once with every file.
+    expect(reads["/" + chunk]).toBe(2)
+    expect(reads["/favicon.svg"]).toBe(4)
+  } finally {
+    await server.stop(true)
+    rmSync(dist, { recursive: true, force: true })
+  }
+}, 18_000)

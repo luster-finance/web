@@ -9,6 +9,7 @@ import type { Observer } from "./store"
 type Probe = { path: string; hash?: string; mime?: RegExp; noStore?: boolean }
 type Point = { name: string; colo?: string; ssh?: string; origin: string }
 const prefix = "/_next/static/"
+const propagationLimit = 120_000
 const mime: Record<string, RegExp> = {
   ".css": /^text\/css\b/i,
   ".js": /javascript|ecmascript/i,
@@ -104,23 +105,20 @@ async function fetchAt(point: Point, paths: string[], timeout?: number) {
   )
 }
 
-async function checkAt(
-  point: Point,
-  probes: Probe[],
-  { retries = 0, wait }: { retries?: number; wait?: number } = {},
-) {
+/** Rereads only the mismatched files for up to `wait` milliseconds after the first read. */
+async function checkAt(point: Point, probes: Probe[], wait = 0) {
   const start = performance.now()
-  const deadline = wait === undefined ? Infinity : start + wait
+  let deadline = Infinity
   let misses = probes
   const colos = new Set<string>()
   let firstFailures = 0
   for (let attempt = 0; misses.length; attempt++) {
     const remaining = deadline - performance.now()
-    if (remaining <= 0 || (wait === undefined && attempt > retries)) break
+    if (remaining <= 0) break
     const replies = await fetchAt(
       point,
       misses.map(({ path }) => path),
-      wait === undefined ? undefined : Math.ceil(remaining),
+      attempt === 0 ? undefined : Math.ceil(remaining),
     ).catch(() => [])
     const byPath = new Map(replies.map((reply) => [reply.path, reply]))
     misses = misses.filter(({ path, hash, mime, noStore }) => {
@@ -132,8 +130,11 @@ async function checkAt(
         return reply.status !== 200 || reply.sha256 !== hash || (mime && !mime.test(reply.mime))
       return reply.status !== 404 || reply.bytes !== 0 || (noStore && !reply.noStore)
     })
-    if (attempt === 0) firstFailures = misses.length
-    if (misses.length && (wait !== undefined || attempt < retries)) {
+    if (attempt === 0) {
+      firstFailures = misses.length
+      deadline = performance.now() + wait
+    }
+    if (misses.length) {
       const pause = Math.min(3_000, deadline - performance.now())
       if (pause > 0) await Bun.sleep(pause)
     }
@@ -156,7 +157,11 @@ export async function checkObservers(base: string, observers: Observer[], dist: 
   requireCheck(path && hash, "観測地点の確認に使う静的ファイルがありません。")
   const rows = await Promise.all(
     observers.map((point) =>
-      checkAt({ ...point, origin: base }, [{ path: prefix + path, hash, mime: mime[".js"] }]),
+      checkAt(
+        { ...point, origin: base },
+        [{ path: prefix + path, hash, mime: mime[".js"] }],
+        10_000,
+      ),
     ),
   )
   return { rows, passed: rows.every(({ passed }) => passed) }
@@ -192,9 +197,9 @@ export async function checkEdge(
   const missing = absentProbes(samples, { ...manifest.previous, ...manifest.next }, probeID)
   const rows = await Promise.all(
     points.map(async (point) => {
-      const propagation = await checkAt(point, [...samples, ...missing], { wait: 120_000 })
+      const propagation = await checkAt(point, [...samples, ...missing], propagationLimit)
       const all = propagation.passed
-        ? await checkAt(point, probeTable(files), { retries: 1 })
+        ? await checkAt(point, probeTable(files), propagationLimit)
         : undefined
       return { propagation, all, passed: propagation.passed && all?.passed === true }
     }),

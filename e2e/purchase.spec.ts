@@ -415,6 +415,8 @@ test("viewing the saved result in Pulls clears a pack that could not show it", a
   await chain.settle()
   const pack = page.getByRole("dialog", { name: "Open your pack" })
   await expect(pack).toBeVisible()
+  // Pulls lists a coin once it has arrived.
+  await atStep(page, "ready")
   await pack.evaluate((dialog) => dialog.remove())
 
   await page.goto("/profile?lang=en&signer=injected")

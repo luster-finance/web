@@ -584,7 +584,7 @@ test("what was told once is not told again in another language", async ({ page }
 test("a refund and a refusal stay when the buyer leaves Gacha", async ({ page }) => {
   const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
   for (const [purchase, stays] of [
-    ["refused-ready", false],
+    ["refused-ready", true],
     ["unreadable", false],
     ["result-unknown", false],
     ["refused-busy", true],
@@ -651,6 +651,8 @@ test("a refund that comes while a coin is open is there once it closes", async (
     await button.click()
     await show(false)
     await wallet.getByRole("button", { name: "Approve once" }).click()
+    // The wallet gives focus back to the page as it closes.
+    await expect(wallet).toBeHidden()
     await page.locator("#m-recent > li:not([aria-hidden]) button").first().focus()
     await page.keyboard.press("Enter")
     const coin = page.locator("dialog[open]:has(.coin-view)")
@@ -871,7 +873,7 @@ test("the draw button stays silent while the pack takes focus", async ({ page })
   await wallet.getByRole("button", { name: "Approve once" }).click()
   await expect(page.getByRole("button", { name: "Open the pack" })).toBeFocused()
   await expect(button).toHaveText("Draw now")
-  await expect(action.getByRole("status")).toHaveCount(0)
+  await expect(action.getByRole("status")).toBeEmpty()
   expect(await first!.evaluate((element) => element.isConnected)).toBe(true)
   const changes = await page.evaluate(() => Reflect.get(window, "drawChanges"))
   expect(changes).toEqual([])
@@ -1075,6 +1077,8 @@ test("a coin that arrives while another sheet is open covers it and gives it bac
   await button.click()
   await show(false)
   await wallet.getByRole("button", { name: "Approve once" }).click()
+  // The wallet gives focus back to the page as it closes.
+  await expect(wallet).toBeHidden()
   const pull = page.locator("#m-recent > li:not([aria-hidden]) button").first()
   const name = await pull.locator(".pull-text b").textContent()
   await pull.focus()

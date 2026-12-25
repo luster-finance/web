@@ -1559,7 +1559,9 @@ async function checkGachaLoading(
 }
 
 for (const lang of locales) {
-  for (const width of lang === "zh-CN" ? [360, 390, 1440] : [390, 1440]) {
+  // At 430px the English cost label fits on one line in some fallback fonts and on two in Geist.
+  const phones = { en: [390, 430], ja: [390], "zh-CN": [360, 390], ko: [390] }[lang]
+  for (const width of [...phones, 1440]) {
     for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,

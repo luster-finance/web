@@ -561,6 +561,7 @@ for (const stage of ["visible", "closing", "closed", "hidden", "fallback", "rest
       if (stage === "fallback") expect(lifted()).toBe(false)
       if (outcome === "refunded") {
         expect(headlines()).toEqual([returning])
+        expect(lifted()).toBe(false)
         await afterRead(() => ({ refunded: { paid: 120_000, signature }, ...receipt }))
         expect(headlines()).toEqual([returning, refunded])
       } else if (outcome === "unread") {

@@ -637,6 +637,8 @@ export default function market(signal: AbortSignal) {
             pending = undefined
             onVisible = undefined
             stopShowTimer()
+            // The purchase stays while its refund is on the way, and no pack will open to lower this one.
+            delete machinePack.dataset.purchaseLift
           }
         }
         if (live) reveal?.unread(!!next.own?.unread && !next.checking)

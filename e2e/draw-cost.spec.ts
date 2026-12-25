@@ -62,6 +62,9 @@ function geometry(row: Locator) {
   })
 }
 
+/** The loading placeholder reads the same as the sample amount, so only a fee without one has been read. */
+const settled = (fee: Locator) => fee.filter({ hasNot: fee.page().locator(".sk") })
+
 async function open(page: Page, path: string, query: string) {
   await page.goto(`${origin}${path}?${query}`)
   await page.evaluate(() => document.fonts.ready)
@@ -190,15 +193,15 @@ test("the price row shares one rent request across page loads until it expires",
   })
   for (const { path, row } of locations.slice(1)) {
     await open(page, path, "lang=en&purchase=ready&fee=loading")
-    await expect(page.locator(`${row} .draw-cost-fee`)).toHaveText(amount)
+    await expect(settled(page.locator(`${row} .draw-cost-fee`))).toHaveText(amount)
     expect(rentReads).toBe(1)
   }
   await open(page, "/", "lang=en&purchase=ready&fee=loading")
-  await expect(page.locator("#m-action .network-cost dd")).toHaveText(amount)
+  await expect(settled(page.locator("#m-action .network-cost dd"))).toHaveText(amount)
   expect(rentReads).toBe(1)
   await page.clock.setFixedTime(Date.now() + 61_000)
   await open(page, "/market", "lang=en&purchase=ready&fee=loading")
-  await expect(page.locator("#market-draw-cost .draw-cost-fee")).toHaveText(amount)
+  await expect(settled(page.locator("#market-draw-cost .draw-cost-fee"))).toHaveText(amount)
   expect(rentReads).toBe(2)
 })
 

@@ -107,8 +107,10 @@ export const READ_MS = 8_000
 /** The time for the quote and its chain reads after the buyer can draw. */
 export const PREPARE_MS = 15_000
 /**
- * The longest wait for one read of a sent purchase. A refund that was paid out takes the most requests: five, one
- * after another (accounts, purchase, history, payout, refund), at 3 seconds each.
+ * The longest wait for one read of a sent purchase. With its accounts still open, a refund that was paid out takes the
+ * most requests: five, one after another (accounts, purchase, history, payout, refund), at 3 seconds each. Restoring a
+ * closed one from its published copy takes more, with up to PAYOUT_READ_MS for the link alone. If that runs over, the
+ * read starts over, and from the third time on it has SLOW_PURCHASE_READ_MS.
  */
 export const PURCHASE_READ_MS = 15_000
 /**
@@ -481,7 +483,7 @@ export function purchaseFlow<Result>({
         ? {
             kind: "refunded" as const,
             paid: read.refunded.paid,
-            signature: read.refunded.signature ?? own.signature,
+            signature: read.refunded.signature,
           }
         : null
     await read.close(here)

@@ -19,8 +19,10 @@ type Commit = {
   sha: string
   ci?: "success" | "running" | "cancelled" | "failure" | "job-failure" | "none"
   pr?: number
+  /** Brought in by the merge listed before it, and descends from no older entry. */
+  side?: boolean
 }
-// A linear branch, newest first. Its last entries are the live commit and older ones.
+// The branch, newest first. Its last entries are the live commit and older ones.
 const historyPath = join(root, "history.json")
 const history = JSON.parse(readFileSync(historyPath, "utf8")) as Commit[]
 const setHistory = (commits: Commit[]) => writeFileSync(historyPath, JSON.stringify(commits))
@@ -71,7 +73,9 @@ if (cli === "git") {
     console.log(`${history[0].sha}\trefs/heads/${targetBranch}`)
   } else if (args.includes("rev-list")) {
     const [from, to] = args.at(-1)!.split("..")
-    for (const { sha } of history.slice(position(to), position(from))) console.log(sha)
+    const descendantsOnly = args.includes("--ancestry-path")
+    for (const { sha, side } of history.slice(position(to), position(from)))
+      if (!(descendantsOnly && side)) console.log(sha)
   } else if (args.includes("show")) {
     console.log("2026-01-01T00:00:00Z")
   } else if (args.includes("add")) {

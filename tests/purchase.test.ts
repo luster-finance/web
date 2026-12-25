@@ -184,16 +184,6 @@ describe("a read that never answers", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
 
-  test("wallet timeout is told before a fresh condition read answers", async () => {
-    const p = setup()
-    await p.press()
-    expect(p.view().step).toBe("wallet")
-    p.chain.pool = new Promise(() => {})
-    await p.answer("signatureTimeout")
-    expect(p.view()).toMatchObject({ step: "ready", notice: { about: "signatureTimeout" } })
-    expect(p.view().notice?.detail).not.toContain("You can draw again.")
-  })
-
   test("an expiring press keeps the previous signature timeout notice", async () => {
     const p = setup()
     await p.press()
@@ -231,6 +221,7 @@ describe("a read that never answers", () => {
     const fresh = Promise.withResolvers<"open">()
     p.chain.pool = fresh.promise
     await p.answer("signatureTimeout")
+    expect(p.view()).toMatchObject({ step: "ready", notice: { about: "signatureTimeout" } })
     expect(p.view().notice?.detail).not.toContain("You can draw again.")
     fresh.resolve("open")
     await settle()

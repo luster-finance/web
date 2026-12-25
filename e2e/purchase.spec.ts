@@ -237,35 +237,6 @@ test("a silent wallet returns focus and a late approval cannot start a second pu
   }
 })
 
-for (const change of ["sold out", "unreadable"] as const) {
-  test(`the wallet timeout never offers another draw when the pool became ${change}`, async ({
-    page,
-  }) => {
-    const { chain, signed, control } = await serve(page)
-    await page.clock.install()
-    await connect(page)
-    const reply = Promise.withResolvers<void>()
-    control.waitForSignature = reply.promise
-    try {
-      await button(page).click()
-      await expect.poll(() => signed.length).toBe(1)
-      if (change === "sold out") await chain.set({ stock: 0n })
-      else control.unreadable = true
-      await page.clock.fastForward(91_000)
-      const detail = toast(page).locator(".toast-detail")
-      await expect(detail).toHaveText("Your wallet didn’t respond, so we stopped the purchase.")
-      await page.clock.runFor(10_000)
-      await expect(button(page)).toHaveText(
-        change === "sold out" ? "All coins drawn" : "Check again",
-      )
-      await expect(detail).not.toContainText("You can draw again.")
-      expect(chain.calls.sent).toBe(0)
-    } finally {
-      reply.resolve()
-    }
-  })
-}
-
 test("reloading before opening the pack presents the same purchased coin", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)

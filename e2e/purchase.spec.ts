@@ -12,7 +12,7 @@ import bs58 from "bs58"
 import { clusters } from "../src/clusters"
 import { restoreEcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { balanceForDraw } from "../src/edition/draw-balance"
-import { purchaseRecord } from "../src/gacha/purchase-record"
+import { purchaseRecord, SHARE_MS } from "../src/gacha/purchase-record"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
@@ -801,9 +801,23 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
       await button(page).press("Enter")
       await expect.poll(() => chain.calls.sent).toBe(1)
       await expect(button(page)).toHaveText("Draw now")
-      const refresh = page.waitForRequest((request) => request.url().includes("/api/v3/refresh?"))
+      let refreshed = false
+      const refresh = page.waitForRequest((request) => {
+        refreshed ||= request.url().includes("/api/v3/refresh?")
+        return refreshed
+      })
       await chain.settle()
       await page.clock.runFor(3_000)
+      // A save keeps its lock for SHARE_MS of the paused clock, and the refresh waits for the saves before it.
+      await expect
+        .poll(async () => {
+          const saving = await page.evaluate(async () =>
+            (await navigator.locks.query()).held?.some(({ name }) => name?.endsWith(":update")),
+          )
+          if (saving) await page.clock.runFor(SHARE_MS)
+          return refreshed
+        })
+        .toBe(true)
       expect((await refresh).method()).toBe("POST")
       const left = page.locator("#m-left")
       await expect(left).toHaveText("2/100", { timeout: 5_000 })

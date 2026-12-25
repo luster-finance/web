@@ -11,9 +11,11 @@ import {
   pressIsCurrent,
   rememberDrawAccount,
   sameDrawAccount,
+  takeLinkedDraw,
   type DrawPress,
   type LinkedDraw,
 } from "../src/edition/draw-intent"
+import { drawIntentSettings, installFreeDrawIntent } from "../src/edition/free-draw-intent"
 import { memoryStorage, tabLocks } from "./purchase-fixture"
 
 const account = { user: "buyer", address: "wallet" }
@@ -92,6 +94,80 @@ test("signing out clears an earlier signed-in press without clearing a guest's p
   } finally {
     for (const name of ["document", "sessionStorage"] as const) {
       const descriptor = descriptors[name]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    }
+  }
+})
+
+test("Gacha draws only when the last link pressed in the tab was a draw link", () => {
+  const origin = "https://luster.test"
+  const coin = origin + "/coins/10"
+  class Link {
+    readonly href = origin + "/"
+    readonly target = ""
+    constructor(readonly draws: boolean) {}
+    closest() {
+      return this
+    }
+    hasAttribute(name: string) {
+      return this.draws && name === "data-free-draw"
+    }
+  }
+  const session = memoryStorage()
+  const local = memoryStorage()
+  rememberDrawAccount(account, { ...local, removeItem() {} })
+  const names = ["document", "location", "window", "sessionStorage", "localStorage", "Element"]
+  const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+  const define = (values: Record<string, unknown>) => {
+    for (const [name, value] of Object.entries(values))
+      Object.defineProperty(globalThis, name, { configurable: true, value })
+  }
+  const navigation = spyOn(performance, "getEntriesByType").mockReturnValue([
+    { type: "navigate" } as unknown as PerformanceEntry,
+  ])
+  /** A document of the same tab, before its wallet shell has mounted. */
+  const load = (href: string, referrer = "") => {
+    const documentElement = { dataset: { sessionHint: "in" } }
+    define({
+      document: Object.assign(new EventTarget(), { documentElement, referrer }),
+      location: new URL(href),
+      window: new EventTarget(),
+    })
+    installFreeDrawIntent(drawIntentSettings)
+  }
+  const press = (link: Link) => {
+    const event = Object.assign(new Event("click"), { button: 0, detail: 1 })
+    Object.defineProperty(event, "target", { value: link })
+    document.dispatchEvent(event)
+  }
+  try {
+    define({
+      Element: Link,
+      localStorage: local,
+      sessionStorage: {
+        ...session,
+        removeItem: (key: string) => void session.values.delete(key),
+      },
+    })
+    load(coin)
+    press(new Link(true))
+    load(origin + "/", coin)
+    const arrived = takeLinkedDraw()
+    expect(arrived).toMatchObject({ source: coin, account })
+    // No amounts were read this early, so the wallet's confirmation is shown.
+    expect(arrived?.shown).toBeUndefined()
+
+    load(coin)
+    press(new Link(true))
+    load(coin)
+    press(new Link(false))
+    load(origin + "/", coin)
+    expect(takeLinkedDraw()).toBeUndefined()
+  } finally {
+    navigation.mockRestore()
+    for (const [index, name] of names.entries()) {
+      const descriptor = previous[index]
       if (descriptor) Object.defineProperty(globalThis, name, descriptor)
       else Reflect.deleteProperty(globalThis, name)
     }

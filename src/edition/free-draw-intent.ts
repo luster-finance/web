@@ -54,12 +54,14 @@ export function installFreeDrawIntent(
   if (readAmounts) doc.linkedDrawAmounts = readAmounts
   if (doc.stopFreeDraw) return doc.stopFreeDraw
   const life = new AbortController()
-  const discard = (id = doc.linkedDraw?.id) => {
-    if (!id || doc.linkedDraw?.id !== id) return
+  const forget = () => {
     delete doc.linkedDraw
     try {
       sessionStorage.removeItem(key)
     } catch {}
+  }
+  const discard = (id = doc.linkedDraw?.id) => {
+    if (id && doc.linkedDraw?.id === id) forget()
   }
   const requestDraw = (event: MouseEvent) => {
     const link =
@@ -76,7 +78,8 @@ export function installFreeDrawIntent(
       event.altKey
     )
       return
-    discard()
+    // An earlier document of this tab can have left its press in storage. Only the last link pressed counts.
+    forget()
     if (!link.hasAttribute("data-free-draw")) return
     try {
       const destination = new URL(link.href)

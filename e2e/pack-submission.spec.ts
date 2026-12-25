@@ -313,10 +313,25 @@ test("checking after two refusals replies without lifting the pack or opening th
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   await expect(toast(page)).not.toContainText("You can draw again.")
   await toast(page).getByRole("button", { name: "Close", exact: true }).click()
-  await draw(page).click()
-  await expect(action(page)).toHaveAttribute("data-purchase-step", "checking")
   await expect(page.locator("#m-stage")).not.toHaveAttribute("data-purchase-lift")
+  // The check takes about 300 ms and can be over before the click returns. So the page records what it shows.
+  const seen = await page.evaluateHandle(() => {
+    const seen = { steps: [] as string[], lifted: false }
+    const action = document.querySelector<HTMLElement>("#m-action")!
+    new MutationObserver(() => seen.steps.push(action.dataset.purchaseStep!)).observe(action, {
+      attributeFilter: ["data-purchase-step"],
+    })
+    new MutationObserver(() => (seen.lifted = true)).observe(document.querySelector("#m-stage")!, {
+      attributeFilter: ["data-purchase-lift"],
+    })
+    return seen
+  })
+  await draw(page).click()
   await expect(toast(page)).toContainText("You can draw again.")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  const { steps, lifted } = await seen.jsonValue()
+  expect(steps).toContain("checking")
+  expect(lifted).toBe(false)
   await expect(action(page)).toHaveAttribute("data-signatures", "2")
 })
 

@@ -8,6 +8,7 @@ Solana Devnet のコインガチャを固定の SOL 代金で `testnet.luster.fi
 - `bun run dev` で開発サーバーを起動する。`bun run format` で整形し、変更後に `bun run check` を通す。
 - pre-commit は format、lint、typecheck を順に実行し、pre-push は単体テストを実行する。フックの再設定は `bun run prepare`。
 - ページと API の変更はローカルの Workers で確認する。`bun run deploy:dry` で配布物を作り、`bun run start` で開く。Chromium の確認手順は [README](README.md#commands) にある。
+- 画面を変更したら[verify-luster-web](.agents/skills/verify-luster-web/SKILL.md)でPCとSPの動作と証跡を確認する。
 - ウォレットの署名・再試行・受領記録を変えたら単体テストで確認する。Devnet 用の Playwright テスト（`purchase.devnet`）は実取引を送り共有在庫を使うので、明示依頼がある場合だけ、鍵を読まない署名のコマンドで実行する。共有 Devnet の抽選や本番へのデプロイも明示依頼がある場合だけ実行する。
 
 ### PRの作成と確認

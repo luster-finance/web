@@ -5,6 +5,7 @@
 | [src/app](../src/app)                                                                              | vinext App Router のページ、HTML レイアウト、API ルート                                              |
 | [src/site.tsx](../src/site.tsx)                                                                    | 全ページ共通のヘッダー・フッター・ナビゲーション                                                     |
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)     | ガチャと Profile の本文。後から届く値の枠（`.sk`）と未ログインの案内を最終寸法で出す                 |
+| [src/draw-cost.tsx](../src/draw-cost.tsx)・[src/edition/draw-cost.ts](../src/edition/draw-cost.ts) | 抽選ボタンの近くに出す価格とネットワーク費用の行と、費用の読み取り・表示                             |
 | [src/market-catalog.tsx](../src/market-catalog.tsx)                                                | Market（`/market`）の本文                                                                            |
 | [src/page-frame.tsx](../src/page-frame.tsx)・[src/menu-press.ts](../src/menu-press.ts)             | メニューで押した画面の選択表示と、本文が確定するまでの最初の画面                                     |
 | [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェード）と、Vinext の確定更新との接続                              |
@@ -14,6 +15,7 @@
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                   |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                  |
 | [src/wallet-access.ts](../src/wallet-access.ts)                                                    | 認証済みセッションに表示するアドレスの選択と、署名可能なウォレットの区別                             |
+| [src/phantom-wallet.ts](../src/phantom-wallet.ts)                                                  | Phantomが署名を断った時のつなぎ直しと、Devnetの文面への切り替え                                      |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                     |
 | [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                                   |
 | [src/contracts](../src/contracts)                                                                  | 接続先とプログラム ID、抽選 SDK の写し                                                               |
@@ -54,6 +56,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
-購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)、`src/edition/purchase-toast.ts`(断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果の Proof)にある。索引だけで分かる在庫の状態は `src/v3/pool.ts` が判定する。読み取りと送信の期限は `src/gacha/deadline.ts`、署名前の読み取りが HTTP 429 になった時の読み直しは `src/gacha/purchase-rpc.ts`、チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
+購入の新しい画面は、状態の判定が`src/gacha/purchase-view.ts`、読み直しと署名の順序が`src/gacha/purchase.ts`、表示が`src/edition/purchase-panel.ts`(パネルとSPの固定バー)、`src/edition/purchase-toast.ts`(署名の返事がない時、断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果のProof)にある。索引だけで分かる在庫の状態は`src/v3/pool.ts`が判定する。読み取りと送信の期限は`src/gacha/deadline.ts`、署名前の読み取りがHTTP 429になった時の読み直しは`src/gacha/purchase-rpc.ts`、チェーンと見積もりへの接続は`src/gacha/purchase-chain.ts`、保存した購入署名による結果復元と公開Proofの照合は`src/gacha/purchase-evidence.ts`、購入の保存は`src/gacha/purchase-record.ts`、ページへの差し込み口は`src/edition/purchase-source.ts`にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
 
 [`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名と結果の確認は `src/gacha/purchase-chain.ts` が行う。

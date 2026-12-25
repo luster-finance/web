@@ -11,6 +11,69 @@ const profile = (page: Page, lang: string, state = "funded") =>
   page.goto(new URL(`/profile?lang=${lang}&review=${state}`, review).href)
 const wallet = (page: Page) => page.locator("#p-wallet")
 const toast = (page: Page) => page.locator(".operation-toast")
+const walletChanging = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event("design-review:wallet-changing")))
+
+test("a purchase delivered while the wallet is changing is not shown or consumed", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto(new URL("/?lang=en&review=funded&wait=4", review).href)
+  const action = page.locator("#m-action")
+  await action.locator("button").click()
+  await page.getByRole("button", { name: "Approve once", exact: true }).click()
+  await expect(action).toHaveAttribute("data-purchase", "sample-1")
+  await walletChanging(page)
+  await page.clock.runFor(9_000)
+  await expect(page.getByRole("dialog", { name: "Open your pack" })).toHaveCount(0)
+  await expect(action).not.toHaveAttribute("data-review-seen")
+})
+
+test("an open pack closes as soon as its wallet is removed", async ({ page }) => {
+  await page.goto(new URL("/?lang=en&review=opening", review).href)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await walletChanging(page)
+  await expect(pack).toHaveCount(0)
+  await expect(page.locator(".result-card")).toHaveCount(0)
+})
+
+test("an open pack survives a ready change for the same wallet", async ({ page }) => {
+  await page.goto(new URL("/?lang=en&review=opening", review).href)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  for (const ready of [false, true]) {
+    await page.evaluate(
+      (detail) => document.dispatchEvent(new CustomEvent("design-review:wallet-ready", { detail })),
+      ready,
+    )
+    await expect(pack).toBeVisible()
+  }
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+})
+
+test("a refund from the removed wallet never produces a toast", async ({ page }) => {
+  await page.clock.install()
+  await page.goto(new URL("/?lang=en&review=funded&ending=refunded&wait=4", review).href)
+  const action = page.locator("#m-action button")
+  await action.click()
+  await page.getByRole("button", { name: "Approve once", exact: true }).click()
+  await expect(action).toHaveText("Refunding…")
+  await walletChanging(page)
+  await page.clock.runFor(10_000)
+  await expect(toast(page)).toHaveCount(0)
+})
+
+test("an old Pulls row cannot open a result while the wallet is changing", async ({ page }) => {
+  await profile(page, "en", "history")
+  const pull = page.locator("#p-pulls .rows li").getByRole("button")
+  await expect(pull).toBeVisible()
+  await walletChanging(page)
+  await pull.click()
+  await expect(page.locator("dialog[open] .result-card")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveAttribute("data-review-seen")
+})
 
 async function openAccountCopy(page: Page, name: string) {
   const avatar = page.locator(".account-trigger")

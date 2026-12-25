@@ -11,7 +11,7 @@ import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
 import { refreshAfterDraw } from "../v3/api"
 import { readBalance } from "./deposit"
-import { balanceForDraw, networkCost } from "./draw-balance"
+import { balanceForDraw, cachedNetworkCost, networkCost } from "./draw-balance"
 
 export type PurchaseSource = {
   /** What is already known before the first read. */
@@ -44,6 +44,20 @@ const recordOf = (wallet: string) =>
 /** The buyer's finished purchases in this browser, newest first. */
 export const savedPurchases = (wallet: string) => recordOf(wallet).read()
 
+/** Opening a saved result in Pulls also catches up a purchase whose pack never reached its result. */
+export function seeSavedPurchase(wallet: string, ticket: string) {
+  const record = recordOf(wallet)
+  const result = record
+    .read()
+    .results.find((entry) => entry.ticket === ticket && entry.buyer === wallet)
+  if (!result) return
+  try {
+    record.deliver(ticket, result, true)
+  } catch (error) {
+    reportError(error)
+  }
+}
+
 /** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
 const lock = <T>(key: string, run: () => Promise<T>) =>
   navigator.locks.request(key, { ifAvailable: true }, async (held) => (held ? run() : null))
@@ -56,10 +70,11 @@ export async function purchaseSource({
   signal,
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
   let current: NetworkCost | undefined
+  const displayCost = cachedNetworkCost()?.cost
   const shared = {
-    readIntake: () => readIntake(signal),
-    async readCost() {
-      current = await networkCost(false)
+    readIntake: () => readIntake(signal, wallet),
+    async readCost(reuse = false) {
+      current = await networkCost(reuse)
       return current.cost
     },
   }
@@ -67,7 +82,7 @@ export async function purchaseSource({
   // once a wallet is connected.
   if (!wallet)
     return {
-      start: { pool: indexedPool() },
+      start: { pool: indexedPool(), cost: displayCost },
       services: {
         ...shared,
         readPool: async () => indexedPool(),
@@ -79,10 +94,11 @@ export async function purchaseSource({
       indexDelivery: async (readLists) => readLists(),
     }
 
-  const [{ Connection }, chain, block] = await Promise.all([
+  const [{ Connection }, chain, block, evidence] = await Promise.all([
     import("@solana/web3.js"),
     import("../gacha/purchase-chain"),
     import("../gacha/block-value"),
+    import("../gacha/purchase-evidence"),
   ])
   const record = recordOf(wallet)
   const { open, results } = record.read()
@@ -90,7 +106,7 @@ export async function purchaseSource({
   return {
     start: open
       ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
-      : { pool: indexedPool() },
+      : { pool: indexedPool(), cost: displayCost },
     services: {
       ...shared,
       async canPay(cost) {
@@ -113,17 +129,14 @@ export async function purchaseSource({
         canSign: () => canSignTransaction(wallet),
         signal,
         quote: requestDrawQuote,
+        readPublished: evidence.fetchPublishedProof,
         signTransaction,
         isCancellation: isWalletCancellation,
         lock,
       }),
     },
-    async checkBlock({ ticket, blockValue, slot }) {
-      const answer = await block.checkBlockValue({ saved: blockValue, slot }, { active })
-      if (answer) record.check(ticket, answer)
-      return answer
-    },
+    checkBlock: (result) => block.checkSavedBlockValue(result, record, { active }),
     indexDelivery: (readLists) => refreshAfterDraw(signal, readLists),
-    unchecked: results[0]?.check ? undefined : results[0],
+    unchecked: results[0]?.check || results[0]?.ticket === open?.ticket ? undefined : results[0],
   }
 }

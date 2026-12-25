@@ -401,6 +401,8 @@ export default function market(signal: AbortSignal) {
   }
 
   function onState(next: PurchaseState) {
+    const timedOut =
+      next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
     if (state?.own && (!next.own || next.own.unread)) {
       const speaker = drawAudio
       // Delivery takes the speaker synchronously just after the purchase is cleared.
@@ -410,6 +412,11 @@ export default function market(signal: AbortSignal) {
     }
     state = next
     show(next)
+    if (timedOut) {
+      const trigger = pressed?.button instanceof HTMLElement ? pressed.button : null
+      const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
+      visible?.focus({ preventScroll: true })
+    }
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
     purchased = signature
@@ -417,10 +424,10 @@ export default function market(signal: AbortSignal) {
     receipt("remember", "draw", signature)
   }
 
-  function startFlow(restart = false) {
+  function startFlow() {
     const scope = walletScope()
-    if (signal.aborted || (!restart && scope === current)) return
-    if (restart || current) restDrawAudio()
+    if (signal.aborted || scope === current) return
+    if (current) restDrawAudio()
     current = scope
     running?.abort()
     connectionNotice?.()
@@ -474,7 +481,7 @@ export default function market(signal: AbortSignal) {
         },
       },
       price: price ?? 0,
-      start: source.start,
+      start: { ...source.start, rentReturns: !!document.documentElement.dataset.rentReturns },
       signal: flowSignal,
       hidden: () => document.hidden,
       onChange(next) {
@@ -556,9 +563,13 @@ export default function market(signal: AbortSignal) {
       return result
     }
 
-    function deliver(result: SavedPurchase) {
+    function deliver(result: SavedPurchase, seen: () => void) {
+      if (!active()) return
+      awaitingClaim = undefined
+      drawWhenReady = undefined
+      clearTimeout(walletWaitTimer)
       if (purchased) receipt("confirm", "draw", purchased)
-      let check: BlockCheck = { kind: "checking" }
+      let check: BlockCheck = result.check ?? { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
         reveal?.close()
@@ -566,18 +577,23 @@ export default function market(signal: AbortSignal) {
         draw()
       }
       beginOpening(
+        scope,
         result.ticket,
         Promise.resolve({
           tier: prizeOf(result.serial).tier,
           renderCard: () => (card = purchaseResultCard(result, check, again)),
         }),
+        seen,
       )
       void source.checkBlock(result).then((answer) => {
         if (!answer) return
         check = answer
         card?.showCheck(answer)
-        if (answer.kind === "mismatched")
-          reportError(new Error("Both providers contradict the block value of a draw"))
+        if (answer.kind === "mismatched") {
+          const error = new Error("Both providers contradict the block value of a draw")
+          error.name = "BlockValueMismatch"
+          reportError(error)
+        }
       })
       if (wallet) {
         invalidateBalance(wallet)
@@ -587,8 +603,12 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function beginOpening(id: string, result: Promise<PackResult | null>) {
-    const owner = walletScope()
+  function beginOpening(
+    owner: ReturnType<typeof walletScope>,
+    id: string,
+    result: Promise<PackResult | null>,
+    seen: () => void,
+  ) {
     const page = location.href
     const isCurrent = () =>
       !signal.aborted &&
@@ -617,6 +637,7 @@ export default function market(signal: AbortSignal) {
       {
         speaker,
         isCurrent,
+        onResultShown: seen,
         onOpeningDone: (withoutResult) => {
           if (withoutResult)
             requestAnimationFrame(() => {
@@ -630,18 +651,35 @@ export default function market(signal: AbortSignal) {
   }
 
   const off = onSession(({ ready, authenticated, user }) => {
-    if (!ready) return
+    if (ready && !authenticated && awaitingClaim?.account) awaitingClaim = undefined
     const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
     const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
     if (buyerChanged) {
-      drawWhenReady = undefined
-      clearTimeout(walletWaitTimer)
       buyerLifetime.abort()
       buyerLifetime = new AbortController()
     }
     buyerId = nextBuyerId
-    if (!authenticated && awaitingClaim?.account) awaitingClaim = undefined
-    startFlow(buyerChanged)
+    const lostWallet = current != null && walletScope() !== current
+    if (buyerChanged || lostWallet) {
+      drawWhenReady = undefined
+      pressed = undefined
+      awaitingClaim = undefined
+      clearTimeout(walletWaitTimer)
+      running?.abort()
+      running = undefined
+      flow = undefined
+      current = undefined
+      purchased = undefined
+      connectionNotice?.()
+      connectionNotice = undefined
+      reveal?.dispose()
+      reveal = null
+      restDrawAudio()
+      state = undefined
+      onState(initialPurchase)
+    }
+    if (!ready) return
+    startFlow()
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })

@@ -1,4 +1,5 @@
 import { CoinGrid, MarketSortFilterTrigger } from "./coin-grid"
+import { DrawCost } from "./draw-cost"
 import { marketDepartureScript } from "./edition/market-departure-entry"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
@@ -17,7 +18,8 @@ export function MarketCatalog({ display, first }: { display: Display; first?: nu
           <MarketSortFilterTrigger display={display} />
         </div>
         <div className="pack-link">
-          <img src="/gacha/pack.webp" alt="" width="45" height="60" />
+          <DrawCost id="market-draw-cost" display={display} />
+          <img src="/gacha/pack.webp" alt="" width="36" height="48" />
           <div>
             <b>{PACK_NAME}</b>
             <small id="market-left">—</small>
@@ -25,6 +27,7 @@ export function MarketCatalog({ display, first }: { display: Display; first?: nu
           <a
             className="btn btn-primary"
             data-free-draw=""
+            aria-describedby="market-draw-cost"
             data-locale-path="/"
             href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
           >

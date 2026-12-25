@@ -65,7 +65,7 @@ bun run release [<40-digit-sha>]  # publish the newest release commit that passe
 bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 
-Agents verify UI changes with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md): `bun .agents/skills/verify-luster-web/scripts/verify.ts up`, `doctor`, `drive <spec> -g <title>`, `look <path>` and `down`, with evidence under `shots/verify-luster-web/`.
+Agents verify UI changes and capture evidence with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md).
 
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The suite that sends real Devnet transactions (`purchase.devnet`) runs only when asked, with a test buyer whose key stays in another program; each run takes one coin of the shared stock.
 

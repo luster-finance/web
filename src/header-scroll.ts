@@ -7,9 +7,11 @@ function installHeaderScroll(offset: number, jump: number) {
   const root = document.documentElement
   const key = () => "luster-header-scrolled:" + location.pathname
   let last = scrollY
+  // Back inside the app restores the position without a new document. Until the visitor scrolls, any move is that one.
+  let restoring = false
   const mark = () => {
     const y = scrollY
-    const jumped = Math.abs(y - last) > jump
+    const jumped = restoring || Math.abs(y - last) > jump
     last = y
     if (y <= offset) root.removeAttribute("data-scrolled")
     else if (!root.hasAttribute("data-scrolled"))
@@ -28,6 +30,17 @@ function installHeaderScroll(offset: number, jump: number) {
       else sessionStorage.removeItem(key())
     } catch {}
   })
+  addEventListener("popstate", () => {
+    restoring = true
+  })
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"])
+    addEventListener(
+      type,
+      () => {
+        restoring = false
+      },
+      { capture: true, passive: true },
+    )
   addEventListener("scroll", mark, { passive: true })
   addEventListener("pageshow", mark)
 }

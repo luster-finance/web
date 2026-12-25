@@ -88,7 +88,7 @@ html[data-scrolled=at-once] .site-header::before { transition: none }
 .brand .mark { display: none; height: 28px; width: 28px }
 /* The links take the nav's colour, so only the scroll fades it: hover and the current page still change at once. */
 .bar nav { display: flex; gap: 4px; margin-right: auto; color: var(--secondary); transition: color 450ms var(--ease) }
-@media (min-width: 768px) { html[data-scrolled] .bar nav { color: var(--primary) } }
+@media (min-width: 640px) { html[data-scrolled] .bar nav { color: var(--primary) } }
 html[data-scrolled=at-once] .bar nav { transition: none }
 .bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: inherit; padding: 10px 0; border-radius: var(--r-full) }
 .bar nav a:hover { color: var(--primary) }

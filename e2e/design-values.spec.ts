@@ -601,3 +601,41 @@ test("Back to a scrolled page never shows its text through a clear header", asyn
   await expect.poll(least).not.toBeNull()
   expect(await least()).toBe(1)
 })
+
+test("Back inside the app to a page scrolled only a little brings its header surface at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto("/market?lang=en")
+  await expect(page.locator("#market-sort-filter")).toBeEnabled()
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }))
+  await page.evaluate(() => scrollTo(0, 50))
+  await expect(page.locator("html")).toHaveAttribute("data-scrolled")
+  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+  await expect(page).toHaveURL(/\/profile/)
+  const surface = () =>
+    page.evaluate(() =>
+      Number(getComputedStyle(document.querySelector(".site-header")!, "::before").opacity),
+    )
+  await expect.poll(surface).toBe(0)
+  const least = page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let shown = 1
+        let until = Infinity
+        const frame = () => {
+          if (scrollY > 30) {
+            until = Math.min(until, performance.now() + 300)
+            const header = document.querySelector(".site-header")!
+            shown = Math.min(shown, Number(getComputedStyle(header, "::before").opacity))
+          }
+          if (performance.now() < until) requestAnimationFrame(frame)
+          else resolve(shown)
+        }
+        requestAnimationFrame(frame)
+      }),
+  )
+  await page.evaluate(() => history.back())
+  expect(await least).toBe(1)
+  expect(await page.evaluate(() => "sameDocument" in window)).toBe(true)
+})

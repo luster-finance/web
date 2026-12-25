@@ -1356,67 +1356,68 @@ test("the coin photo shows at the body's strength from its first frame, with no 
 })
 
 for (const native of [false, true])
-  test(`Back or Forward during a coin's motion shows its page at once${native ? ", also after a swipe" : ""}`, async ({
-    page,
-  }) => {
-    // On a phone only a coin opened from Market moves. A wide window also fades Back to Gacha, which Forward can
-    // interrupt. Back to Market has no motion to cut.
-    const from = narrow(page) ? "/market" : "/"
-    await open(page, from + "?lang=en")
-    const card = page.locator(`${lists[from]} .prize`).first()
-    const coin = new URL((await card.getAttribute("href"))!, page.url()).href
-    if (native)
-      await page.evaluate(() =>
-        Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
-          get: () => true,
-        }),
-      )
-    const back = await record(page, async () => {
-      await card.click()
-      await whileMoving(page, "back", "/coins/")
-      await page.waitForURL(from + "?lang=en")
-    })
-    for (const frame of back.frames) {
-      expect(frame.heads).toHaveLength(1)
-      if (frame.snapshot) expect(frame.snapshot.old).toBe(false)
-    }
-    // From the frame after the coin was last on screen, if it ever was.
-    const returned = back.frames.map(({ heads }) => heads[0] !== h1[from]).lastIndexOf(true) + 1
-    expect(back.frames.length - returned).toBeGreaterThan(0)
-    expectStill(back.frames.slice(returned))
-
-    // Forward right after the next Back, while it still moves on a wide window.
-    if (native)
-      await page.evaluate(() =>
-        Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
-          get: () => false,
-        }),
-      )
-    await page.evaluate(() => history.forward())
-    await page.waitForURL(coin)
-    await expect(page.locator("#coin-page")).toBeVisible()
-    await page.waitForTimeout(400)
-    const forward = await record(page, async () => {
-      if (narrow(page)) {
-        await page.goBack({ waitUntil: "commit" })
-        await expect(page.locator(lists[from])).toBeVisible()
-        await page.evaluate(() => history.forward())
-      } else {
-        await whileMoving(page, "forward", from, "back")
+  test(
+    `Back or Forward during a coin's motion shows its page at once${native ? ", also after a swipe" : ""}`,
+    againWithoutAnswer(async ({ page }) => {
+      // On a phone only a coin opened from Market moves. A wide window also fades Back to Gacha, which Forward can
+      // interrupt. Back to Market has no motion to cut.
+      const from = narrow(page) ? "/market" : "/"
+      await open(page, from + "?lang=en")
+      const card = page.locator(`${lists[from]} .prize`).first()
+      const coin = new URL((await card.getAttribute("href"))!, page.url()).href
+      if (native)
+        await page.evaluate(() =>
+          Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+            get: () => true,
+          }),
+        )
+      const back = await record(page, async () => {
+        await card.click()
+        await whileMoving(page, "back", "/coins/")
+        await page.waitForURL(from + "?lang=en")
+      })
+      for (const frame of back.frames) {
+        expect(frame.heads).toHaveLength(1)
+        if (frame.snapshot) expect(frame.snapshot.old).toBe(false)
       }
-      await page.waitForURL(coin)
-    })
-    const arrived = forward.frames.map(({ heads }) => heads[0] === h1[from]).lastIndexOf(true) + 1
-    expect(forward.frames.length - arrived).toBeGreaterThan(0)
-    expect(forward.transitions).toBe(0)
-    expectStill(forward.frames.slice(arrived))
+      // From the frame after the coin was last on screen, if it ever was.
+      const returned = back.frames.map(({ heads }) => heads[0] !== h1[from]).lastIndexOf(true) + 1
+      expect(back.frames.length - returned).toBeGreaterThan(0)
+      expectStill(back.frames.slice(returned))
 
-    // A later body link returns to the top of Market at full strength.
-    const again = await record(page, () => page.locator("#content .back-link").click())
-    await expect(page).toHaveURL(/\/market\?lang=en$/)
-    expectMarketReturn(again, 0)
-    await expectMotionAgain(page)
-  })
+      // Forward right after the next Back, while it still moves on a wide window.
+      if (native)
+        await page.evaluate(() =>
+          Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+            get: () => false,
+          }),
+        )
+      await page.evaluate(() => history.forward())
+      await page.waitForURL(coin)
+      await expect(page.locator("#coin-page")).toBeVisible()
+      await page.waitForTimeout(400)
+      const forward = await record(page, async () => {
+        if (narrow(page)) {
+          await page.goBack({ waitUntil: "commit" })
+          await expect(page.locator(lists[from])).toBeVisible()
+          await page.evaluate(() => history.forward())
+        } else {
+          await whileMoving(page, "forward", from, "back")
+        }
+        await page.waitForURL(coin)
+      })
+      const arrived = forward.frames.map(({ heads }) => heads[0] === h1[from]).lastIndexOf(true) + 1
+      expect(forward.frames.length - arrived).toBeGreaterThan(0)
+      expect(forward.transitions).toBe(0)
+      expectStill(forward.frames.slice(arrived))
+
+      // A later body link returns to the top of Market at full strength.
+      const again = await record(page, () => page.locator("#content .back-link").click())
+      await expect(page).toHaveURL(/\/market\?lang=en$/)
+      expectMarketReturn(again, 0)
+      await expectMotionAgain(page)
+    }),
+  )
 
 test("Back during a coin's motion after a language change still shows the list at once", async ({
   page,

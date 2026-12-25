@@ -99,6 +99,7 @@ export function purchaseRecord(
   return {
     key,
     read,
+    hasOpen: (ticket: string) => read().open?.ticket === ticket,
     open: (open: OpenPurchase) => write({ ...read(), open }),
     confirm(signature: string) {
       const record = read()

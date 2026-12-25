@@ -85,6 +85,8 @@ test(`a declined signature sends nothing, and one approval ends as ${expected}`,
   await expect(cost).toHaveText(/^≈[\d.]+ SOL$/)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await button.click()
+  await expect.poll(() => signatures.asked).toBe(1)
+  await expect(action).toHaveAttribute("data-purchase-step", "ready")
   await expect(page.locator("#operation-notices").getByRole("status")).toContainText(
     "Luster runs on Solana Devnet.",
   )

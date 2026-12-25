@@ -231,11 +231,18 @@ export function showToast({
   let ready = false
 
   function syncVisibility() {
-    if (!ready || !onVisibility) return
+    if (!ready || !onVisibility || visibility === "dismissed") return
     const next = element.isConnected ? "visible" : "waiting"
     if (next === visibility) return
     visibility = next
     onVisibility(next)
+  }
+
+  /** Said once, as the notice starts to leave, so a press during its fade is already answered by a new one. */
+  function tellDismissed() {
+    if (visibility === "dismissed") return
+    visibility = "dismissed"
+    onVisibility?.(visibility)
   }
 
   function remove() {
@@ -246,7 +253,7 @@ export function showToast({
     clearTimeout(timer)
     entries.splice(index, 1)
     element.remove()
-    onVisibility?.("dismissed")
+    tellDismissed()
     layout()
   }
 
@@ -256,6 +263,7 @@ export function showToast({
     timer = undefined
     element.dataset.closing = ""
     setTimeout(remove, 150)
+    tellDismissed()
   }
 
   function syncTimer() {

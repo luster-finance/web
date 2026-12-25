@@ -91,7 +91,8 @@ const panel = (page: Page) => {
     action,
     button: action.locator("button"),
     toast: page.locator(".operation-toast"),
-    announcement: action.getByRole("status"),
+    step: (value: string, timeout?: number) =>
+      expect(action).toHaveAttribute("data-purchase-step", value, { timeout }),
     wallet: page.getByRole("dialog", { name: "Simulated wallet approval" }),
     signatures: () => action.getAttribute("data-signatures"),
   }
@@ -354,7 +355,7 @@ for (const lang of languages)
 
 /** The states that tell the buyer something. The unreadable ones only do when the buyer pressed. */
 const told: Partial<Record<ScenarioName, { title: string; asked?: true }>> = {
-  "refused-ready": { title: "You can draw now" },
+  "refused-ready": { title: "You weren’t charged for the draw" },
   "refused-busy": { title: "You weren’t charged for the draw" },
   "refused-sold-out": { title: "You weren’t charged for the draw" },
   "refused-not-open": { title: "You weren’t charged for the draw" },
@@ -366,6 +367,7 @@ const told: Partial<Record<ScenarioName, { title: string; asked?: true }>> = {
   "legacy-reload": { title: "This page is out of date" },
   "clock-paused": { title: "Draws are paused because the network clock is behind." },
   refunded: { title: "1.23456789 SOL returned" },
+  refunding: { title: "Returning 1.23456789 SOL" },
   "signature-timeout": { title: "You weren’t charged for the draw" },
 }
 
@@ -396,7 +398,7 @@ for (const lang of languages)
         message(
           returned
             ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
-            : "The draw didn’t finish in time. Network costs aren’t refunded.",
+            : "The draw didn’t finish in time. Network costs aren’t refunded. You can draw again.",
           lang,
         ),
       )
@@ -451,6 +453,13 @@ for (const lang of languages)
             link: link && [link.getBoundingClientRect().height, getComputedStyle(link).fontSize],
           }
         })
+        if (name === "result-unknown") {
+          const lines = await toast.locator(".toast-title").evaluate((title) => {
+            const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight)
+            return title.getBoundingClientRect().height / lineHeight
+          })
+          expect.soft(lines, `title at ${width}px`).toBeLessThanOrEqual(2.05)
+        }
         const links =
           name === "result-unknown" || name === "closed-history-unavailable" || name === "refunded"
         expect.soft(seen, `${name} at ${width}px`).toEqual({
@@ -463,13 +472,23 @@ for (const lang of languages)
     })
   })
 
-test("only the notice that the draw is free again leaves by itself", async ({ context }) => {
-  const names = ["refused-ready", "refused-busy", "unreadable", "result-unknown", "refunded"]
+test("the notice about another buyer leaves by itself and purchase endings stay", async ({
+  context,
+}) => {
+  const names = [
+    "busy",
+    "refused-ready",
+    "refused-busy",
+    "unreadable",
+    "result-unknown",
+    "refunded",
+  ]
   const toasts = await Promise.all(
     names.map(async (purchase) => {
       const page = await context.newPage()
       await open(page, { purchase, press: purchase === "unreadable" ? "1" : "" })
-      const { toast } = panel(page)
+      const { button, toast } = panel(page)
+      if (purchase === "busy") await button.click()
       await expect(toast, purchase).toHaveCount(1)
       return toast
     }),
@@ -483,15 +502,15 @@ test("an unreadable pool is told only to a buyer who asked, and again only after
   page,
 }) => {
   await open(page, { purchase: "unreadable" })
-  const { button, toast } = panel(page)
-  await expect(button).toHaveText("Check again")
+  const { button, toast, step, wallet, signatures } = panel(page)
+  await step("unreadable")
   await page.waitForTimeout(500)
   await expect(toast).toHaveCount(0)
   await button.click()
   await expect(toast).toHaveText(/Can’t check now/)
   const first = await toast.elementHandle()
   await button.click()
-  await expect(button).toHaveText("Check again")
+  await step("unreadable")
   await page.waitForTimeout(500)
   expect(await first!.evaluate((element) => element.isConnected)).toBe(true)
   await expect(toast).toHaveCount(1)
@@ -504,20 +523,23 @@ test("an unreadable pool is told only to a buyer who asked, and again only after
   await expect(toast).toHaveCount(1)
   await send(page, { move: { pool: "open" } })
   await button.click()
-  await expect(button).toHaveText("Draw now")
+  await expect(wallet).toBeVisible()
+  expect(await signatures()).toBe("1")
   await expect(toast).toHaveCount(0)
 })
 
-test("a refusal that was closed is not told again by a check", async ({ page }) => {
+test("a retry tells the buyer about unreadable conditions without repeating the old refusal", async ({
+  page,
+}) => {
   await open(page, { purchase: "refused-unreadable" })
-  const { button, toast } = panel(page)
+  const { button, toast, step } = panel(page)
   await toast.getByRole("button", { name: "Close" }).click()
   await expect(toast).toHaveCount(0)
   await button.click()
-  await expect(button).toHaveText("Checking…")
-  await expect(button).toHaveText("Check again")
-  await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(0)
+  await step("preparing")
+  await step("unreadable")
+  await expect(toast).toContainText("Can’t check now")
+  await expect(toast).not.toContainText("A network fee may have been charged.")
 })
 
 test("a refusal stays as it was told when the draw comes back", async ({ page }) => {
@@ -532,19 +554,18 @@ test("a refusal stays as it was told when the draw comes back", async ({ page })
   expect(await first!.evaluate((element) => element.isConnected)).toBe(true)
 })
 
-test("a refund stays, with its link, when the buyer checks again", async ({ page }) => {
+test("a completed refund keeps its link until the buyer tries a new draw", async ({ page }) => {
   await open(page, { purchase: "refunded" })
-  const { button, toast } = panel(page)
+  const { button, toast, step } = panel(page)
   await expect(toast).toHaveCount(1)
   await send(page, { move: { pool: "unreadable" } })
-  await expect(button).toHaveText("Check again", { timeout: 20_000 })
-  await button.click()
-  await expect(button).toHaveText("Checking…")
-  await expect(button).toHaveText("Check again")
-  await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(1)
+  await step("unreadable", 20_000)
   await expect(toast).toContainText("returned")
   await expect(toast.getByRole("link", { name: "Transaction" })).toBeVisible()
+  await button.click()
+  await step("unreadable")
+  await expect(toast).toContainText("Can’t check now")
+  await expect(toast.getByRole("link", { name: "Transaction" })).toHaveCount(0)
 })
 
 test("what was told once is not told again in another language", async ({ page }) => {
@@ -563,7 +584,7 @@ test("what was told once is not told again in another language", async ({ page }
 test("a refund and a refusal stay when the buyer leaves Gacha", async ({ page }) => {
   const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
   for (const [purchase, stays] of [
-    ["refused-ready", false],
+    ["refused-ready", true],
     ["unreadable", false],
     ["result-unknown", false],
     ["refused-busy", true],
@@ -622,13 +643,24 @@ test("a refund that comes while a coin is open is there once it closes", async (
   await onEveryScreen(browser, async (page) => {
     await open(page, { purchase: "ready", ending: "refunded", wait: "3" })
     const { button, toast, wallet } = panel(page)
+    const show = (visible: boolean) =>
+      page.evaluate((hide) => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: hide })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }, !visible)
     await button.click()
+    await show(false)
     await wallet.getByRole("button", { name: "Approve once" }).click()
-    await expect(button).toHaveText("Drawing your coin…")
+    // The wallet gives focus back to the page as it closes.
+    await expect(wallet).toBeHidden()
     await page.locator("#m-recent > li:not([aria-hidden]) button").first().focus()
     await page.keyboard.press("Enter")
     const coin = page.locator("dialog[open]:has(.coin-view)")
     await expect(coin).toBeVisible()
+    await show(true)
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toBeVisible()
+    await expect(pack).toHaveCount(0)
     await expect(button).toHaveText("Draw now")
     await page.keyboard.press("Escape")
     await expect(coin).toHaveCount(0)
@@ -692,11 +724,11 @@ for (const lang of languages)
 
 test("the price and a refund show what they are given, never a fixed amount", async ({ page }) => {
   await open(page, { purchase: "refunded", paid: "1234567890" })
-  const { action, toast, announcement } = panel(page)
+  const { action, toast } = panel(page)
   await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
   await expect(toast).toContainText("1.23456789 SOL returned")
   await send(page, { scenario: "refunding" })
-  await expect(announcement).toContainText("Returning 1.23456789 SOL to you.")
+  await expect(toast).toContainText("Returning 1.23456789 SOL")
   await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
   await send(page, { scenario: "cost-unreadable" })
   await expect(action.locator(".network-cost dd")).toHaveText("—")
@@ -726,7 +758,7 @@ test("no press opens the wallet while the buyer cannot draw", async ({ page }) =
     await expect(wallet, name).toHaveCount(0)
   }
   for (const [move, label] of [
-    [{ pool: "busy" }, "Someone is drawing"],
+    [{ pool: "busy" }, "Draw now"],
     [{ intake: "paused" }, "Not open now"],
   ] as const) {
     await send(page, { scenario: "ready", move })
@@ -741,7 +773,7 @@ test("the draw comes back by itself, without a reload or the wallet", async ({ p
   const { button, wallet, signatures } = panel(page)
   for (const name of ["busy", "refused-busy", "not-open", "paused"] as const) {
     await send(page, { scenario: name })
-    await expect(button).toHaveAttribute("data-look", "blocked")
+    await expect(button).toHaveAttribute("data-look", name.endsWith("busy") ? "draw" : "blocked")
     await send(page, { move: { pool: "open", intake: "open" } })
     await expect(button, name).toHaveText("Draw now")
     await expect(wallet).toHaveCount(0)
@@ -750,109 +782,101 @@ test("the draw comes back by itself, without a reload or the wallet", async ({ p
 })
 
 for (const [refused, label] of [
-  ["busy", "Someone is drawing"],
+  ["busy", "Draw now"],
   ["ready", "Draw now"],
   ["sold-out", "All coins drawn"],
   ["not-open", "Not open now"],
-  ["unreadable", "Check again"],
+  ["unreadable", "Draw now"],
 ] satisfies [keyof typeof refusals, string][])
   test(`a refused purchase shows the pool as it is now: ${refused}`, async ({ page }) => {
     await open(page, { purchase: "ready", refused })
     const { button, toast, wallet, signatures } = panel(page)
     await button.click()
     await wallet.getByRole("button", { name: "Approve once" }).click()
-    await expect(toast).toContainText(
-      refused === "ready" ? "You can draw now" : "You weren’t charged for the draw",
-    )
+    await expect(toast).toContainText("You weren’t charged for the draw")
     await expect(button).toHaveText(label)
     expect(await signatures()).toBe("1")
   })
 
 test("two refusals in a row wait for the buyer", async ({ page }) => {
   await open(page, { purchase: "ready", refused: "twice" })
-  const { button, wallet, signatures } = panel(page)
+  const { button, wallet, signatures, step } = panel(page)
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await expect(button).toHaveText("Draw now")
+  await step("ready")
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await expect(button).toHaveText("Check again")
+  await step("unreadable")
   await button.click()
   await expect(button).toHaveText("Draw now")
   expect(await signatures()).toBe("2")
   await expect(wallet).toHaveCount(0)
 })
 
-test("without a quote the wallet stays closed until the buyer checks and draws again", async ({
+test("without a quote Draw now retries on each press without opening the wallet", async ({
   page,
 }) => {
   await open(page, { purchase: "ready", ending: "unprepared" })
-  const { button, wallet, signatures } = panel(page)
+  const { button, wallet, signatures, step } = panel(page)
   await button.click()
-  await expect(button).toHaveText("Checking…")
-  await expect(button).toHaveText("Check again")
+  await step("preparing")
+  await step("unreadable")
   // Longer than one background read, which must not bring the draw back.
   await page.waitForTimeout(6_000)
-  await expect(button).toHaveText("Check again")
+  await step("unreadable")
   await button.click()
-  await expect(button).toHaveText("Draw now")
+  await step("preparing")
+  await step("unreadable")
   await expect(wallet).toHaveCount(0)
   expect(await signatures()).toBe("0")
 })
 
 test("checking an unknown result again makes no new purchase", async ({ page }) => {
   await open(page, { purchase: "ready", ending: "unknown" })
-  const { action, button, toast, wallet, signatures } = panel(page)
+  const { action, button, toast, wallet, signatures, step } = panel(page)
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await expect(button).toHaveText("Check again")
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await step("resultUnknown")
   await expect(toast).toContainText("Checking again won’t charge you.")
   const purchase = await action.getAttribute("data-purchase")
   const link = await toast.getByRole("link").getAttribute("href")
-  await button.click()
-  await expect(button).toHaveText("Check again")
+  await toast.getByRole("button", { name: "Check again" }).click()
+  await expect(pack).toBeVisible()
   expect(await signatures()).toBe("1")
   expect(await action.getAttribute("data-purchase")).toBe(purchase)
-  await expect(toast).toHaveCount(1)
-  expect(await toast.getByRole("link").getAttribute("href")).toBe(link)
+  await expect(toast).toContainText("Checking again won’t charge you.")
+  await expect(toast.getByRole("link")).toHaveAttribute("href", link!)
 })
 
-test("focus stays on the button, and each change after a press is read out once", async ({
-  page,
-}) => {
+test("the draw button stays silent while the pack takes focus", async ({ page }) => {
   await open(page, { purchase: "ready" })
-  const { button, wallet, announcement } = panel(page)
-  await announcement.evaluate((element) => {
-    const heard: string[] = []
-    Object.assign(window, { heard })
-    new MutationObserver(() => heard.push(element.textContent!)).observe(element, {
+  const { action, button, wallet, step } = panel(page)
+  await button.evaluate((element) => {
+    const changes: string[] = []
+    Object.assign(window, { drawChanges: changes })
+    new MutationObserver(() => changes.push(element.textContent!)).observe(element, {
       childList: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ["aria-disabled", "data-look"],
       subtree: true,
     })
   })
-  const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard)
-  // Other people's draws are silent.
   await send(page, { move: { pool: "busy" } })
-  await expect(button).toHaveText("Someone is drawing")
+  await step("busy")
   await send(page, { move: { pool: "open" } })
-  await expect(button).toHaveText("Draw now")
-  expect(await heard()).toEqual([])
-
-  await button.focus()
+  await step("ready")
   const first = await button.elementHandle()
-  await page.keyboard.press("Enter")
+  await button.press("Enter")
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await expect(button).toBeFocused()
-  await expect(button).toHaveText("Drawing your coin…")
-  await expect(button).toBeFocused()
+  await expect(page.getByRole("button", { name: "Open the pack" })).toBeFocused()
+  await expect(button).toHaveText("Draw now")
+  await expect(action.getByRole("status")).toBeEmpty()
   expect(await first!.evaluate((element) => element.isConnected)).toBe(true)
-  expect(await heard()).toEqual([
-    "Checking…",
-    "Confirm in your wallet…",
-    "Checking purchase… Waiting for purchase confirmation.",
-    "Drawing your coin… Purchase confirmed. Waiting for the result.",
-  ])
+  const changes = await page.evaluate(() => Reflect.get(window, "drawChanges"))
+  expect(changes).toEqual([])
 })
 
 test("a delivered purchase opens to its result, and Draw again starts from the panel", async ({
@@ -862,10 +886,9 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   const { button, wallet, signatures } = panel(page)
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await page
-    .getByRole("dialog", { name: "Open your pack" })
-    .getByRole("button", { name: "Open", exact: true })
-    .click()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toHaveAttribute("data-phase", "idle")
+  await pack.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
   const result = page.getByRole("dialog", { name: "Theron Owl" })
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks")).toContainText("Block value matches")
@@ -974,7 +997,7 @@ for (const { name, actual, expected, wait } of [
         outcome: actual,
         purchaseSignature: signed.signature,
         ticket: signed.ticket,
-        stages: expect.arrayContaining([expect.objectContaining({ label: "Checking purchase…" })]),
+        stages: expect.arrayContaining([expect.objectContaining({ step: "confirming" })]),
       })
       if (name === "an unreadable refund") {
         expect(refundReads).toBe(3)
@@ -1046,9 +1069,16 @@ test("a coin that arrives while another sheet is open covers it and gives it bac
 }) => {
   await open(page, { purchase: "ready", wait: "7" })
   const { button, wallet } = panel(page)
+  const show = (visible: boolean) =>
+    page.evaluate((hide) => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: hide })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }, !visible)
   await button.click()
+  await show(false)
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await expect(button).toHaveText("Drawing your coin…")
+  // The wallet gives focus back to the page as it closes.
+  await expect(wallet).toBeHidden()
   const pull = page.locator("#m-recent > li:not([aria-hidden]) button").first()
   const name = await pull.locator(".pull-text b").textContent()
   await pull.focus()
@@ -1056,10 +1086,11 @@ test("a coin that arrives while another sheet is open covers it and gives it bac
   const coin = page.locator("dialog[open]:has(.coin-view)")
   const proof = coin.getByRole("tab", { name: "Proof" })
   await proof.click()
+  await show(true)
   const pack = page.getByRole("dialog", { name: "Open your pack" })
-  await expect(pack.getByRole("button", { name: "Open", exact: true })).toBeVisible()
+  await expect(pack.getByRole("button", { name: "Open the pack", exact: true })).toBeVisible()
   // In front, with the buyer's sheet still open behind it.
-  await expect(pack).toBeFocused()
+  await expect(pack.getByRole("button", { name: "Open the pack" })).toBeFocused()
   expect(
     await pack.evaluate((dialog) =>
       dialog.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)),
@@ -1125,10 +1156,10 @@ test("more SOL is not asked for while the buyer cannot draw", async ({ page }) =
   await open(page, { purchase: "ready", balance: "empty" })
   const { button } = panel(page)
   for (const [move, label] of [
-    [{ pool: "busy" }, "Someone is drawing"],
+    [{ pool: "busy" }, "Draw now"],
     [{ pool: "soldOut" }, "All coins drawn"],
     [{ intake: "paused" }, "Not open now"],
-    [{ pool: "unreadable" }, "Check again"],
+    [{ pool: "unreadable" }, "Draw now"],
   ] as const) {
     await send(page, { scenario: "ready", move })
     await expect(button).toHaveText("Draw now")
@@ -1142,11 +1173,11 @@ test("a refund returns what the purchase paid and shows no result", async ({ pag
   // The page offers one price; the purchase paid another, and the refund says that one.
   await open(page, { purchase: "ready", ending: "refunded", paid: "1234567890" })
   await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
-  const { button, toast, announcement, wallet } = panel(page)
+  const { button, toast, wallet, step } = panel(page)
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()
-  await expect(button).toHaveText("Refunding…")
-  await expect(announcement).toContainText("Returning 1.23456789 SOL to you.")
+  await step("refunding")
+  await expect(toast).toContainText("Returning 1.23456789 SOL")
   await expect(toast).toContainText("1.23456789 SOL returned")
   await expect(button).toHaveText("Draw now")
   await expect(page.locator(".result-card, .draw-checks")).toHaveCount(0)
@@ -1470,11 +1501,11 @@ test("the simulated embedded wallet keeps its previous cancellation and error fe
   page,
 }) => {
   await open(page, { purchase: "ready", ending: "wallet-error" })
-  const { button, wallet, toast, announcement } = panel(page)
+  const { action, button, wallet, toast } = panel(page)
   await button.click()
   await wallet.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(button).toHaveText("Draw now")
-  await expect(announcement).toContainText("Signature cancelled. Nothing was sent.")
+  await expect(action.getByRole("status")).toContainText("Signature cancelled. Nothing was sent.")
   await expect(toast).toHaveCount(0)
   await button.click()
   await wallet.getByRole("button", { name: "Approve once" }).click()

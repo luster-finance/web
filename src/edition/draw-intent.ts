@@ -10,6 +10,8 @@ export type LinkedDraw = DrawPress & {
   source: string
   target: string
   route: "client" | "document"
+  /** Whether a pointer pressed the link, which the next page cannot see. */
+  pointer?: boolean
 }
 type Tab = Document & {
   linkedDrawAccount?: () => DrawAccount | null | undefined

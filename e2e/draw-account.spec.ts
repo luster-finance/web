@@ -298,6 +298,108 @@ test("a Solana login without a reported account waits for a new draw press", asy
   expect(control.quoted).toEqual([BigInt(price)])
 })
 
+/** The router's request for a page, held until `release`. */
+async function holdPayload(page: Page, path: string) {
+  const held = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === path && url.searchParams.has("_rsc"),
+    async (route) => {
+      await held.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  return held.resolve
+}
+
+for (const [way, to] of [
+  ["Back", "/coins/10"],
+  ["a link", "/profile"],
+  ["the menu", "/market"],
+] as const)
+  test(`leaving for another page by ${way} during the preparation asks for no signature`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.goto("/coins/10?lang=en")
+    await expect(account(page)).toBeVisible()
+    await page.locator(".brand").click()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    // A new document has no copy of the page before it, so Back asks for that page.
+    const show = await holdPayload(page, to)
+    await page.reload()
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    const balance = Promise.withResolvers<void>()
+    control.waitForBalance = balance.promise
+    try {
+      await panel(page).click()
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+      if (way === "Back") await page.goBack({ waitUntil: "commit" })
+      else if (way === "the menu")
+        await page.locator(`#main-navigation a[data-locale-path="${to}"]`).click()
+      else {
+        await account(page).click()
+        await page.getByRole("menuitem", { name: "Your coins" }).click()
+      }
+      const blockhashes = control.asked.getLatestBlockhash ?? 0
+      balance.resolve()
+      // The menu's press can be taken back, so its purchase waits. The others end theirs on the page still shown.
+      if (way === "the menu")
+        await expect.poll(() => control.asked.getLatestBlockhash ?? 0).toBeGreaterThan(blockhashes)
+      else await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      expect(calls.signatures).toHaveLength(0)
+      show()
+      await expect(page).toHaveURL((url) => url.pathname === to)
+      await expect(action(page)).toHaveCount(0)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+    } finally {
+      balance.resolve()
+      show()
+    }
+  })
+
+for (const [way, move] of [
+  [
+    "Back within the page",
+    async (page: Page) => {
+      await page.goBack()
+      await expect(page).toHaveURL("/?lang=en")
+    },
+  ],
+  [
+    "a menu press that is taken back",
+    async (page: Page) => {
+      await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+      await page.locator('#main-navigation a[data-locale-path="/"]').click()
+    },
+  ],
+] as const)
+  test(`${way} during the preparation keeps the purchase`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const show = await holdPayload(page, "/market")
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator(".skip").press("Enter")
+    await expect(page).toHaveURL("/?lang=en#content")
+    const balance = Promise.withResolvers<void>()
+    control.waitForBalance = balance.promise
+    try {
+      await panel(page).click()
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+      await move(page)
+      balance.resolve()
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      balance.resolve()
+      show()
+    }
+  })
+
 for (const first of ["timer", "session"] as const) {
   test(`an expired guest press tells the buyer once when the ${first} updates first`, async ({
     page,

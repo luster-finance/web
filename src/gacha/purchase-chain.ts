@@ -309,7 +309,7 @@ export function purchaseChain({
   // Reported once per purchase, however often saving it fails.
   let unsavedConfirmation: string | undefined
 
-  function prepare(deadline: number, canStart: () => boolean) {
+  function prepare(deadline: number, canStart: () => boolean | Promise<boolean>) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
     return beforeSigning(
       ms,
@@ -326,7 +326,8 @@ export function purchaseChain({
         if (!(await canSign()) || !active()) return null
         check()
         // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-        if (!canStart()) return null
+        if (!(await canStart())) return null
+        check()
         const random = crypto.getRandomValues(new Uint8Array(8))
         // The window includes the round trip to request a quote, starting after wallet connection.
         const quotedAt = approvalClock()
@@ -407,8 +408,8 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
-      if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
-      if (!canStart()) return "abandoned"
+      if (!prepared) return (await canStart()) ? "walletUnavailable" : "abandoned"
+      if (!(await canStart())) return "abandoned"
       if (!active()) return "unprepared"
       const { transaction, quotedAt, quoteMs, check, ...purchase } = prepared
       let unsigned: Uint8Array

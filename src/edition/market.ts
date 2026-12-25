@@ -11,6 +11,7 @@ import { purchaseFlow } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
+import { pressEnded } from "../menu-press"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
 import { showToast } from "../toast"
@@ -287,18 +288,17 @@ export default function market(signal: AbortSignal) {
   let drawing: DrawRequest | undefined
   let connectionNotice: (() => void) | undefined
   signal.addEventListener("abort", dropDraw, { once: true })
-  window.addEventListener(
-    "pagehide",
-    () => {
-      pageDrawRevision++
-      dropDraw()
-    },
-    { signal },
-  )
+  /** The buyer is on the way to another page, so a purchase that has not asked for its signature ends here. */
+  function leave() {
+    pageDrawRevision++
+    dropDraw()
+  }
+  window.addEventListener("pagehide", leave, { signal })
+  document.addEventListener("luster-leave", leave, { signal })
   window.addEventListener(
     "popstate",
     () => {
-      if (location.pathname !== path) dropDraw()
+      if (location.pathname !== path) leave()
     },
     { signal },
   )
@@ -607,6 +607,15 @@ export default function market(signal: AbortSignal) {
           if (!wallet && session().wallet.kind === "unselected") return true
           return source.services.canPay(cost)
         },
+        buy: (progress) =>
+          source.services.buy({
+            ...progress,
+            // A page pressed in the menu ends this one, unless the buyer takes the press back.
+            async canStart() {
+              await pressEnded(flowSignal)
+              return progress.canStart()
+            },
+          }),
         connectWallet(walletOpens) {
           if (wallet && session().wallet.signer?.address === wallet) return
           const request = drawing

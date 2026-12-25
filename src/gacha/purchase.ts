@@ -85,7 +85,8 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
-    canStart: () => boolean
+    /** Asked before the quote and right before the signature. It can wait for the buyer's next page. */
+    canStart: () => boolean | Promise<boolean>
     hideWalletUI: boolean
   }): Promise<BuyOutcome>
   /**

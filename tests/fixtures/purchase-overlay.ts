@@ -8,6 +8,7 @@ import type { ShownDrawAmounts } from "../../src/gacha/draw-wallet-ui"
 import type { BuyOutcome, PurchaseRead, PurchaseServices } from "../../src/gacha/purchase"
 import type { SavedPurchase } from "../../src/gacha/purchase-record"
 import type { OwnPurchase, Pool } from "../../src/gacha/purchase-view"
+import { pressMenu } from "../../src/menu-press"
 import type { LoginAccount, Session } from "../../src/privy"
 import {
   connectedWallet,
@@ -373,7 +374,8 @@ await mock.module("../../src/edition/purchase-source", () => ({
       },
       canPay: async () => funded,
       embeddedSession: () => true,
-      async buy({ walletOpens, signed, submitted, hideWalletUI }) {
+      async buy({ canStart, walletOpens, signed, submitted, hideWalletUI }) {
+        if (!(await canStart())) return "abandoned"
         quotes++
         if (outdated) return "reload"
         if (unprepared) {
@@ -623,6 +625,62 @@ test("a same-page popstate releases the pack without losing the result", async (
   expect(headlines()).toEqual([ready])
   await draw()
   expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+/** A press whose purchase waits for the balance, the last read before its quote. */
+async function prepare() {
+  const read = Promise.withResolvers<boolean>()
+  funded = read.promise
+  await boot()
+  await draw()
+  expect(lifted()).toBe(true)
+  return async () => {
+    read.resolve(true)
+    await settle()
+  }
+}
+
+test.each([
+  ["Back to another page", 0, () => traverse("/profile")],
+  ["a link to another page", 0, () => doc.dispatchEvent(new Event("luster-leave"))],
+  ["Back within the page", 1, () => traverse("/?lang=en#content")],
+] as const)("%s during the preparation leads to %i signatures", async (_, expected, move) => {
+  const finish = await prepare()
+  move()
+  await finish()
+  expect(signatures).toBe(expected)
+  expect(lifted()).toBe(expected === 1)
+})
+
+test.each([
+  ["taken back", 1],
+  ["shown", 0],
+] as const)(
+  "a menu page pressed during the preparation holds the signature until it is %s",
+  async (end, expected) => {
+    const finish = await prepare()
+    pressMenu("/market")
+    await finish()
+    expect(signatures).toBe(0)
+    if (end === "shown") page.abort()
+    pressMenu(null)
+    await settle()
+    expect(signatures).toBe(expected)
+  },
+)
+
+test("a purchase the wallet was asked to sign goes on after Back to another page", async () => {
+  const answer = Promise.withResolvers<void>()
+  answering = answer.promise
+  await boot()
+  await draw()
+  expect(signatures).toBe(1)
+  traverse("/profile")
+  answer.resolve()
+  await time(700)
+  await afterRead(delivered)
+  expect(headlines()).toEqual([ready])
   expect(signatures).toBe(1)
 })
 

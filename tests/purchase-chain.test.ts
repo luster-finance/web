@@ -168,6 +168,7 @@ async function visit(
   await settle()
   return {
     chain,
+    services,
     connectionFailures,
     storage,
     record,
@@ -323,6 +324,41 @@ describe("one purchase", () => {
         expect(tab.wallet.asked).toBe(1)
       })
     }
+
+  // Otherwise the wallet asks for a signature while the buyer's press on another page still loads.
+  test.each([
+    ["goes on", true, 1],
+    ["ends", false, 0],
+  ] as const)(
+    "a quote that arrives while the buyer may leave waits, and the purchase %s once that is settled",
+    async (_name, stays, asked) => {
+      const settled = Promise.withResolvers<boolean>()
+      let quoted = false
+      const chain = testChain()
+      const tab = await visit(chain, memoryStorage(), {
+        async quote(request) {
+          const answer = await chain.quote(request)
+          quoted = true
+          return answer
+        },
+      })
+      const outcome = tab.services.buy({
+        deadline: performance.now() + 60_000,
+        walletOpens() {},
+        signed() {},
+        submitted() {},
+        canStart: () => (quoted ? settled.promise : true),
+        hideWalletUI: true,
+      })
+      await settle()
+      expect(quoted).toBe(true)
+      expect(tab.wallet.asked).toBe(0)
+      settled.resolve(stays)
+      expect(await outcome).toBe(stays ? "sent" : "abandoned")
+      expect(tab.wallet.asked).toBe(asked)
+      expect(chain.calls.sent).toBe(asked)
+    },
+  )
 
   test("a quote above the price on screen is never signed, with or without confirmation", async () => {
     for (const amounts of [undefined, { price: PRICE, cost: COST }]) {

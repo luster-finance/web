@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test"
 
+import { sampleCost } from "../../scripts/pr-preview/purchase-scenarios"
 import { clusters } from "../../src/clusters"
 import { displayedSol } from "../../src/gacha/draw-wallet-ui"
 import { purchaseFlow } from "../../src/gacha/purchase"
@@ -143,6 +144,16 @@ for (const [query, confirmed, delivered] of [
       signatures: "2",
     })
   })
+
+test("the sample fee that is late stays read after the first press", async () => {
+  const { flow, shown } = await open("purchase=ready&login=email&fee=late")
+  expect(shown.state.cost).toBeUndefined()
+  void flow.draw()
+  // The refused approval leaves the page to its own reads of the fee.
+  await time(60_000)
+  expect(approvals).toHaveLength(1)
+  expect(shown.state.cost).toBe(sampleCost())
+})
 
 for (const [query, early, late] of [
   // Time to read the first sentence before the page knows that the buyer can draw again.

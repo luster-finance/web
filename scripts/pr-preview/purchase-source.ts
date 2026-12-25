@@ -186,6 +186,8 @@ function sampleServices(
       ? performance.now() + wait * 1_000
       : 0
   let approvedAt: number | undefined
+  // The first press reads the late fee. From then on every read answers, as after a slow start.
+  let feeRead = fee !== "late"
   let signatures = 0
   let refusals = 0
   const answer = <T extends string>(value: T) =>
@@ -204,7 +206,8 @@ function sampleServices(
     readIntake: () => answer(chain.intake),
     async readCost() {
       const pressed = action.dataset.purchaseStep === "preparing"
-      if (fee === "late" && !pressed) return never
+      feeRead ||= pressed
+      if (!feeRead) return never
       await after(300)
       if (chain.cost === null) return unavailable()
       return chain.cost + (fee === "raised" && pressed ? 500_000 : 0)

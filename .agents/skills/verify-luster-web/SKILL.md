@@ -41,7 +41,7 @@ Define `verify` again in each new shell. Some agents start one per command.
 - `modified-inputs` means the build includes the local edits in `builtWithChanges`. Report those edits when verifying an uncommitted change.
 - `stale` or `unstamped` means rebuild with `down` then `up`. Reuse a matching build only with `up --no-build` and the same mode.
 
-The fingerprint covers HEAD and changed build inputs. For `.env*` and `.dev.vars*`, it uses presence and file metadata.
+The fingerprint covers HEAD and changed build inputs. For local `.env*` and `.dev.vars*` files, it uses presence and file metadata. `.env.example` is not a build input.
 
 ## Drive
 

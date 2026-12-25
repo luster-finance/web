@@ -7,7 +7,7 @@ Profile shows the connected wallet, its coins, and this browser's saved pulls. S
 - **Coins** and **Pulls** switch without leaving Profile.
 - The header's **Account** control opens the account menu. A wallet switch or sign-out clears the previous wallet's coins.
 - The wallet card shows the balance and the price and network cost beside **Add SOL** and **Draw now**. A balance that cannot be read shows **— SOL**.
-- A saved pull can open its coin result and **Proof** from the row.
+- A saved pull can open its coin result and **Proof** (**抽選の証明** in Japanese) from the row.
 
 ## How to get to it (user POV)
 

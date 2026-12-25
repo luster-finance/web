@@ -139,12 +139,12 @@ const inputState = () => {
     if (info?.isSymbolicLink()) hash.update(readlinkSync(file))
     if (info?.isFile()) hash.update(readFileSync(file))
   }
-  for (const path of envInputs()) {
+  for (const path of envInputs().filter(hasLocalEnv)) {
     const info = lstatSync(join(root, path), { bigint: true, throwIfNoEntry: false })
     hash.update(
       `\0${path}\0${info?.ino}:${info?.mode}:${info?.size}:${info?.mtimeNs}:${info?.ctimeNs}`,
     )
-    if (hasLocalEnv(path)) changed.push({ status: "local", path })
+    changed.push({ status: "local", path })
   }
   return { sha, changed, fingerprint: hash.digest("hex") }
 }
@@ -391,14 +391,24 @@ export default { ...base, testDir: ${JSON.stringify(join(root, "e2e"))}, use: { 
   // These two turn on the real Devnet purchase.
   delete process.env.DRAW_BUYER
   delete process.env.DRAW_SIGNER
+  // Left over from the shell, these point tests at another server than this run's.
+  for (const name of [
+    "BRIDGE_URL",
+    "DEMO_PREVIEW_URL",
+    "DESIGN_REVIEW_URL",
+    "FRAME_PREVIEW_URL",
+    "NEXT_URL",
+    "OLD_CLIENT_URL",
+    "PR_PREVIEW_URL",
+  ])
+    delete process.env[name]
   const result = spawnSync("bun", args, {
     cwd: root,
     stdio: "inherit",
     env: {
       ...process.env,
       BASE_URL: run.url,
-      DEMO_PREVIEW_URL: "",
-      PR_PREVIEW_URL: run.mode === "pr-preview" ? run.url : "",
+      ...(run.mode === "pr-preview" && { PR_PREVIEW_URL: run.url }),
       PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath,
     },
   })

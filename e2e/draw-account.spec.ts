@@ -298,11 +298,11 @@ test("a Solana login without a reported account waits for a new draw press", asy
   expect(control.quoted).toEqual([BigInt(price)])
 })
 
-/** The router's request for a page, held until `release`. */
-async function holdPayload(page: Page, path: string) {
+/** The router's requests for these pages, held until the returned function runs. */
+async function holdPayload(page: Page, ...paths: string[]) {
   const held = Promise.withResolvers<void>()
   await page.route(
-    (url) => url.pathname === path && url.searchParams.has("_rsc"),
+    (url) => paths.includes(url.pathname) && url.searchParams.has("_rsc"),
     async (route) => {
       await held.promise
       await route.continue().catch(() => {})
@@ -311,11 +311,12 @@ async function holdPayload(page: Page, path: string) {
   return held.resolve
 }
 
-for (const [way, to] of [
-  ["Back", "/coins/10"],
-  ["a link", "/profile"],
-  ["the menu", "/market"],
-] as const)
+for (const { way, to, menu } of [
+  { way: "Back", to: "/coins/10" },
+  { way: "a link", to: "/profile" },
+  { way: "the menu", to: "/market", menu: "/market" },
+  { way: "the menu and then Back", to: "/coins/10", menu: "/market" },
+])
   test(`leaving for another page by ${way} during the preparation asks for no signature`, async ({
     page,
   }) => {
@@ -326,7 +327,7 @@ for (const [way, to] of [
     await page.locator(".brand").click()
     await expect(page).toHaveURL((url) => url.pathname === "/")
     // A new document has no copy of the page before it, so Back asks for that page.
-    const show = await holdPayload(page, to)
+    const show = await holdPayload(page, to, "/market")
     await page.reload()
     await expect(account(page)).toBeVisible()
     await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
@@ -336,8 +337,7 @@ for (const [way, to] of [
       await panel(page).click()
       await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
       if (way === "Back") await page.goBack({ waitUntil: "commit" })
-      else if (way === "the menu")
-        await page.locator(`#main-navigation a[data-locale-path="${to}"]`).click()
+      else if (menu) await page.locator(`#main-navigation a[data-locale-path="${menu}"]`).click()
       else {
         await account(page).click()
         await page.getByRole("menuitem", { name: "Your coins" }).click()
@@ -345,9 +345,10 @@ for (const [way, to] of [
       const blockhashes = control.asked.getLatestBlockhash ?? 0
       balance.resolve()
       // The menu's press can be taken back, so its purchase waits. The others end theirs on the page still shown.
-      if (way === "the menu")
+      if (menu)
         await expect.poll(() => control.asked.getLatestBlockhash ?? 0).toBeGreaterThan(blockhashes)
-      else await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      if (way === "the menu and then Back") await page.goBack({ waitUntil: "commit" })
+      if (menu !== to) await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
       expect(calls.signatures).toHaveLength(0)
       show()
       await expect(page).toHaveURL((url) => url.pathname === to)

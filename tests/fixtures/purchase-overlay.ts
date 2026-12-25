@@ -670,6 +670,22 @@ test.each([
   },
 )
 
+test("Back to another page ends a purchase that a menu press holds, before the page hears of it", async () => {
+  const finish = await prepare()
+  pressMenu("/market")
+  await finish()
+  // The browser changes the address first, then the menu lets go of its press ahead of this page's own listener.
+  location.href = new URL("/profile", location.href).href
+  pressMenu(null)
+  await settle()
+  expect(quotes).toBe(0)
+  expect(signatures).toBe(0)
+  traverse("/profile")
+  await settle()
+  expect(signatures).toBe(0)
+  expect(lifted()).toBe(false)
+})
+
 test("a purchase the wallet was asked to sign goes on after Back to another page", async () => {
   const answer = Promise.withResolvers<void>()
   answering = answer.promise

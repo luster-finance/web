@@ -468,7 +468,9 @@ export default function market(signal: AbortSignal) {
     drawing = pending
     void flow
       .draw(() => {
-        if (signal.aborted || pageDrawRevision !== revision) return "differentAccount"
+        // Back changes the address before `popstate` tells this page that the buyer leaves it.
+        if (signal.aborted || pageDrawRevision !== revision || location.pathname !== path)
+          return "differentAccount"
         if (scope) {
           if (!sameDrawAccount(owner, walletScope())) return "differentAccount"
         } else if (drawWhenReady !== pending || session().user?.id !== owner.user) {

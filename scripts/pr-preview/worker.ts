@@ -1,5 +1,6 @@
 import application from "../../worker/entry"
 import { json } from "../../worker/index"
+import { setPageHeaders } from "../../worker/response-headers"
 import { designRequest } from "../design-review/worker"
 import { purchaseList } from "./purchase-list"
 
@@ -17,7 +18,7 @@ export default {
     env: PreviewEnv,
     context: { waitUntil(task: Promise<unknown>): void },
   ) {
-    const { pathname } = new URL(request.url)
+    const { pathname, searchParams } = new URL(request.url)
     // The sample wallet's balance. It is a fixture, but JSON-RPC reads are POST requests.
     if (pathname === "/api/design-rpc") {
       const fixture = await designRequest(request, { includeActivityScenarios: false })
@@ -31,14 +32,18 @@ export default {
         sha: env.PREVIEW_HEAD_SHA ?? null,
         version: env.PREVIEW_VERSION?.id ?? null,
       })
-    if (pathname === "/purchase-review")
-      return new Response(purchaseList(), {
+    if (pathname === "/purchase-review") {
+      const response = new Response(request.method === "HEAD" ? null : purchaseList(), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "X-Robots-Tag": "noindex",
-          "Content-Security-Policy": "connect-src 'none'; form-action 'none'",
+          "Content-Security-Policy":
+            "connect-src 'none'; form-action 'none'; frame-ancestors 'none'",
         },
       })
+      setPageHeaders(response.headers)
+      return response
+    }
     if (/^\/api\/v3\/(?:inventory|events|assets\/\d{1,3})$/.test(pathname)) {
       const fixture = await designRequest(request, { includeActivityScenarios: false })
       if (fixture) return fixture
@@ -46,11 +51,17 @@ export default {
     if (pathname.startsWith("/api/")) {
       return json({ error: "This API is disabled in PR previews." }, 404)
     }
-    const response = await application.fetch(request, { ASSETS: env.ASSETS }, context)
+    const pageRequest = new Request(request)
+    pageRequest.headers.set(
+      "x-luster-preview-rent-return",
+      searchParams.get("rent") === "returned" ? "1" : "0",
+    )
+    const response = await application.fetch(pageRequest, { ASSETS: env.ASSETS }, context)
     if (!response.headers.get("Content-Type")?.includes("text/html")) return response
     const page = new Response(response.body, response)
-    page.headers.set("X-Robots-Tag", "noindex")
-    page.headers.set("Content-Security-Policy", "connect-src 'self'; form-action 'none'")
+    if (pathname.replace(/\/$/, "") !== "/analytics/frame")
+      page.headers.set("X-Robots-Tag", "noindex")
+    page.headers.append("Content-Security-Policy", "connect-src 'self'; form-action 'none'")
     return page
   },
 }

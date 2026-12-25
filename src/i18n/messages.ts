@@ -1,10 +1,9 @@
 import type { Locale } from "./preferences"
 const messages = {
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
-  Open: ["開封する", "拆包", "열기"],
+  "Open the pack": ["パックを開封する", "打开卡包", "팩 개봉하기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
   "Pack opening sound": ["開封時の音", "拆包音效", "팩 열기 소리"],
-  "Checking your result…": ["結果を確認しています…", "正在确认抽取结果…", "결과를 확인하는 중…"],
   Filters: ["絞り込み", "筛选", "필터"],
   "Sort & filter": ["並び替え・絞り込み", "排序与筛选", "정렬 및 필터"],
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
@@ -252,45 +251,28 @@ const messages = {
   "Luster VRF, verifiable": ["Luster VRF(検証可)", "Luster VRF(可验证)", "Luster VRF(검증 가능)"],
   "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
   now: ["現在", "现价", "현재"],
+  "You can close this and come back later.": [
+    "閉じても大丈夫です。続きはあとで見られます。",
+    "可以先关闭，稍后再回来查看。",
+    "닫아도 괜찮습니다. 나중에 이어서 볼 수 있습니다.",
+  ],
+  "Your coin is here": ["コインが届きました", "硬币已送达", "코인이 도착했습니다"],
+  "See it": ["見る", "查看", "보기"],
+  "{1} You can draw again.": [
+    "{1}もう一度引けます。",
+    "{1}可以再次抽取。",
+    "{1} 다시 뽑을 수 있습니다.",
+  ],
+  "Returning {1} SOL": ["{1} SOLを返金します", "将退还 {1} SOL", "{1} SOL을 환불합니다"],
+  "You weren’t charged for the draw. Wait a moment, then draw again.": [
+    "代金はかかっていません。少し待って、もう一度引いてください。",
+    "未扣除抽取费用。请稍候再抽取。",
+    "대금은 결제되지 않았습니다. 잠시 후 다시 뽑아 주세요.",
+  ],
   "Draw again": ["もう一度引く", "再次抽取", "다시 뽑기"],
   "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
   "Not open now": ["準備中", "准备中", "준비 중"],
   "Check again": ["もう一度確認", "再次确认", "다시 확인"],
-  "Checking…": ["確認中…", "正在确认…", "확인 중…"],
-  "Checking purchase…": ["購入を確認中…", "正在确认购买…", "구매 확인 중…"],
-  "Drawing your coin…": ["コインを抽選中…", "正在抽取硬币…", "코인을 추첨하는 중…"],
-  "Refunding…": ["返金中…", "正在退款…", "환불 중…"],
-  "You can draw here when it finishes.": [
-    "終わると、このボタンで引けます。",
-    "结束后即可点击此按钮抽取。",
-    "끝나면 이 버튼으로 뽑을 수 있습니다.",
-  ],
-  "You can draw here once it opens.": [
-    "準備ができると、ここで引けます。",
-    "开放后即可在此抽取。",
-    "준비가 끝나면 여기에서 뽑을 수 있습니다.",
-  ],
-  "Waiting for purchase confirmation.": [
-    "購入の確定をお待ちください。",
-    "正在等待购买确认。",
-    "구매가 확인되기를 기다리는 중입니다.",
-  ],
-  "Purchase confirmed. Waiting for the result.": [
-    "購入が確定しました。抽選の結果をお待ちください。",
-    "购买已确认，正在等待抽取结果。",
-    "구매가 확인되었습니다. 추첨 결과를 기다려 주세요.",
-  ],
-  "Signature cancelled. Nothing was sent.": [
-    "署名をキャンセルしました。送信はありません。",
-    "签名已取消，未发送交易。",
-    "서명이 취소되어 전송하지 않았습니다.",
-  ],
-  "You can draw now": ["抽選できます", "现在可以抽取", "이제 뽑을 수 있습니다"],
-  "You weren’t charged for the earlier draw. A network fee may have been charged.": [
-    "先ほどの代金は支払われていません。ネットワーク手数料がかかった場合があります。",
-    "刚才未扣除抽取费用。可能已产生网络手续费。",
-    "앞서 시도한 뽑기의 대금은 결제되지 않았습니다. 네트워크 수수료가 들었을 수 있습니다.",
-  ],
   "You weren’t charged for the draw": [
     "代金はかかっていません",
     "未扣除抽取费用",
@@ -316,10 +298,26 @@ const messages = {
     "钱包没有响应，已停止购买。可以再次抽取。",
     "지갑이 응답하지 않아 구매를 중단했습니다. 다시 뽑을 수 있습니다.",
   ],
+  "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).":
+    [
+      "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでサインインできます (別の口座になります)。",
+      "Luster 运行在 Solana Devnet 上。如果钱包提示 SOL 余额不足，请将钱包切换到 Devnet。如果钱包无法切换，可以改用邮箱登录（将使用另一个账户）。",
+      "Luster는 Solana Devnet에서 작동합니다. 지갑에 SOL 잔액 부족이 표시되면 지갑을 Devnet으로 전환하세요. 전환할 수 없다면 이메일로 로그인할 수 있습니다(별도의 계정을 사용합니다).",
+    ],
   "A network fee may have been charged.": [
     "ネットワーク手数料がかかった場合があります。",
     "可能已产生网络手续费。",
     "네트워크 수수료가 들었을 수 있습니다.",
+  ],
+  "Signature cancelled. Nothing was sent.": [
+    "署名をキャンセルしました。送信はありません。",
+    "签名已取消，未发送交易。",
+    "서명이 취소되어 전송하지 않았습니다.",
+  ],
+  "Wallet not connected. Nothing was sent.": [
+    "ウォレットに接続していません。送信はありません。",
+    "钱包未连接，未发送交易。",
+    "지갑이 연결되지 않아 전송하지 않았습니다.",
   ],
   "Can’t check now": ["今は確認できません", "暂时无法确认", "지금은 확인할 수 없습니다"],
   "You weren’t charged for the draw.": [
@@ -327,6 +325,47 @@ const messages = {
     "未扣除抽取费用。",
     "대금은 결제되지 않았습니다.",
   ],
+  "Purchase confirmed. Result unavailable.": [
+    "購入済み・結果を確認できません",
+    "购买已确认，结果暂不可查。",
+    "구매가 확인되었습니다. 결과를 확인할 수 없습니다.",
+  ],
+  "Reload this page": ["ページを再読み込み", "重新加载此页面", "페이지 새로고침"],
+  "This page is out of date": ["画面が古くなっています", "此页面已过时", "페이지가 오래되었습니다"],
+  "No payment was made.": ["代金は支払われていません。", "尚未支付款项。", "결제되지 않았습니다."],
+  "Draws are paused because the network clock is behind.": [
+    "ネットワークの時計に遅れがあるため、抽選を一時停止しています。",
+    "网络时钟暂时落后，抽取已暂停。",
+    "네트워크 시간이 늦어 뽑기를 일시 중지했습니다.",
+  ],
+  "Checking draw proof…": ["抽選の証明を確認中…", "正在核对抽取证明…", "뽑기 증명 확인 중…"],
+  "Proof not verified. History unavailable": [
+    "取引履歴を読めず、証明を検証できません",
+    "无法读取交易历史，无法验证证明",
+    "거래 기록을 읽을 수 없어 증명 검증 불가",
+  ],
+  "Draw proof doesn’t match the purchase": [
+    "抽選の証明が購入記録と一致しません",
+    "抽取证明与购买记录不符",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다",
+  ],
+  "Draw proof doesn’t match the purchase. This result can’t be confirmed.": [
+    "抽選の証明が購入記録と一致しません。この結果は確認できません。",
+    "抽取证明与购买记录不符，无法确认此结果。",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
+  ],
+  "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.":
+    [
+      "時間内に抽選が終わりませんでした。保管料は、この抽選用のアカウントが閉じられた後に戻ります。あなたの操作は要りません。ネットワーク手数料は戻りません。",
+      "抽取未能按时完成。本次抽取所用的账户关闭后，将退还账户租金。您无需进行任何操作。网络手续费不退还。",
+      "제시간에 추첨이 끝나지 않았습니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 별도의 조작은 필요하지 않습니다. 네트워크 수수료는 반환되지 않습니다.",
+    ],
+  "If a draw isn’t completed in time, the price is refunded. Account rent is returned after this draw’s accounts are closed. Network fees still apply. Luster could stop a draw after seeing its result, and the proof can’t rule this out.":
+    [
+      "期限内に抽選が終わらない場合は、代金を返金します。保管料は、この抽選用のアカウントが閉じられた後に戻ります。ネットワーク手数料は戻りません。Lusterが結果を知った後に処理を止めた可能性は、この証明では否定できません。",
+      "如果抽取未能按时完成，将退还价款。本次抽取所用的账户关闭后，将退还账户租金。网络手续费不退还。Luster 有可能在得知结果后停止处理，证明无法排除这种情况。",
+      "추첨이 제시간에 완료되지 않으면 대금이 환불됩니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 네트워크 수수료는 반환되지 않습니다. Luster가 결과를 안 뒤 처리를 중단했을 가능성을 이 증명으로 배제할 수 없습니다.",
+    ],
   "We can’t confirm the result yet": [
     "結果をまだ確認できません",
     "暂时无法确认结果",
@@ -347,11 +386,6 @@ const messages = {
     "返金済み {1}\u00a0SOL",
     "已退款 {1}\u00a0SOL",
     "환불 완료 {1}\u00a0SOL",
-  ],
-  "The draw didn’t finish in time. Returning {1} SOL to you.": [
-    "時間内に抽選が終わりませんでした。{1} SOLを返金しています。",
-    "抽取未能按时完成，正在退还 {1} SOL。",
-    "제시간에 추첨이 끝나지 않아 {1} SOL을 환불하고 있습니다.",
   ],
   "+ Network costs (non-refundable)": [
     "+ ネットワーク費用(返金なし)",
@@ -587,11 +621,6 @@ const messages = {
     "请在钱包中切换到 {1}，然后重试。",
     "지갑에서 {1} 계정으로 전환한 후 다시 시도하세요.",
   ],
-  "Wallet not connected. Nothing was sent.": [
-    "ウォレットに接続していません。送信はありません。",
-    "钱包未连接，未发送交易。",
-    "지갑이 연결되지 않아 전송하지 않았습니다.",
-  ],
   "Wallet not connected": [
     "ウォレットが接続されていません",
     "钱包未连接",
@@ -654,15 +683,20 @@ const messages = {
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
-  // The Japanese text is shorter than the English, so the button keeps one line on a 360 px phone.
-  "purchase.wallet": [
-    "Confirm in your wallet…",
-    "ウォレットで承認…",
-    "请在钱包中确认…",
-    "지갑에서 확인하세요…",
-  ],
   // Chinese puts no space after its colon, so the space belongs to each language.
   "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
+  "purchase.networkCosts": [
+    "+ Network costs ",
+    "+ ネットワーク費用",
+    "+ 网络费用",
+    "+ 네트워크 비용",
+  ],
+  "purchase.rentReturnedLater": [
+    "(account rent is returned later)",
+    "(保管料は後で戻ります)",
+    "（账户租金稍后退还）",
+    "(계정 보관료는 나중에 반환)",
+  ],
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],

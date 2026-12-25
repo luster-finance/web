@@ -149,7 +149,11 @@ export function openCoin(
             // How a coin was selected is only true of one that a draw delivered. A failed read says nothing.
             detail && wasDrawn(detail) && tile("Selection", "Luster VRF, verifiable"),
           ),
-          h("p", { className: "proof-limits" }, proofLimits),
+          h(
+            "p",
+            { className: "proof-limits" },
+            proofLimits(!!document.documentElement.dataset.rentReturns),
+          ),
         )
       }
     }

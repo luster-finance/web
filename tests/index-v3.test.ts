@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite"
-import { describe, expect, test } from "bun:test"
+import { describe, expect, jest, spyOn, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
 import { PublicKey } from "@solana/web3.js"
@@ -361,8 +361,8 @@ describe("index runs", () => {
     const run = () => runIndex({ db, rpc: chain.rpc, config, fetchMetadata })
     expect(await run().catch((e: Error) => e.message)).toContain("unavailable_migration")
     expect(chain.calls).toBe(0)
-    expect((await api({ INDEX_DB: db }, "/inventory")).index.lastError).toContain(
-      "unavailable_migration",
+    expect((await api({ INDEX_DB: db }, "/inventory")).index.lastError).toBe(
+      "The index could not update. Try again in a moment.",
     )
     broken = false
     expect((await run()).indexedSlot).toBe(chain.slot)
@@ -525,7 +525,7 @@ describe("index runs", () => {
       message: expect.stringContaining("503"),
     })
     const inv = await api(env, "/inventory")
-    expect(inv.index.lastError).toBe("RPC HTTP 503")
+    expect(inv.index.lastError).toBe("The index could not update. Try again in a moment.")
     expect(inv.index.indexedAt).toBe(before.index.indexedAt)
     expect(inv.index.indexedSlot).toBe(before.index.indexedSlot)
     expect(inv.index.lastErrorAt).toBeGreaterThan(inv.index.indexedAt!)
@@ -546,7 +546,7 @@ describe("index runs", () => {
     expect(r.historyError).toContain("429")
     let inv = await api(env, `/inventory?owner=${buyer}`)
     expect(inv.items.map((i) => i.serial)).toEqual([7]) // owner already current from getMultipleAccounts
-    expect(inv.index.historyError).toContain("429")
+    expect(inv.index.historyError).toBe("The index history could not update.")
     expect(inv.index.backlog).toBe(1)
     expect((await api(env, `/tx/${sig}`)).indexed).toBe(false)
     chain.rpc.batch = batch
@@ -566,7 +566,7 @@ describe("index runs", () => {
     expect((await run()).backlog).toBe(2)
     expect((await run()).backlog).toBe(0)
   })
-  test("POST /refresh does not run again within a minute of the last run", async () => {
+  test("a regular update reuses a recent snapshot", async () => {
     const { chain, run, env } = setup()
     chain.seed()
     await run()
@@ -661,7 +661,7 @@ describe("index runs", () => {
     const failed = await db
       .prepare("SELECT metadata_error, metadata_retry_at FROM v3_assets WHERE serial = 1")
       .first()
-    expect(failed?.metadata_error).toBe("HTTP 500")
+    expect(failed?.metadata_error).toBe("The asset metadata could not update.")
     expect(failed?.metadata_retry_at).toBeGreaterThan(t - 2000)
   })
   test("rejects bad paging and owner input", async () => {
@@ -676,6 +676,322 @@ describe("index runs", () => {
         (error: Error) => error,
       ),
     ).toMatchObject({ message: expect.stringContaining("owner") })
+  })
+})
+
+const fixtureEndpoint = "https://rpc.example/fixture-key"
+function withIndexApi(
+  verify: (fixture: {
+    chain: ReturnType<typeof fakeChain>
+    env: () => IndexEnv
+    post: (at: number, options?: { delivery?: boolean }) => ReturnType<typeof handleV3>
+    run: (at: number) => ReturnType<typeof runIndex>
+    fail: () => void
+  }) => Promise<void>,
+) {
+  return async () => {
+    const sqlite = indexed()
+    const chain = fakeChain()
+    const env = () => ({
+      INDEX_DB: d1FromSqlite(sqlite),
+      V3_PROGRAM_ID: config.programId,
+      V3_RPC_URLS: fixtureEndpoint,
+      ASSETS: {
+        fetch: async (request: Request) => Response.json(await fetchMetadata(request.url)),
+      },
+    })
+    let failing = false
+    const preconnect = fetch.preconnect.bind(fetch)
+    const rpcFetch = async (url: RequestInfo | URL, init?: RequestInit) => {
+      expect(url).toBe(fixtureEndpoint)
+      if (typeof init?.body !== "string") throw new Error("Expected an RPC request body")
+      const { id, method, params } = JSON.parse(init.body)
+      if (failing)
+        return Response.json({
+          id,
+          error: { code: -32603, message: `Fixture from ${fixtureEndpoint}` },
+        })
+      return Response.json({ id, result: await chain.rpc.call(method, params) })
+    }
+    const request = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(rpcFetch, { preconnect }),
+    )
+    const post = (at: number, { delivery = true } = {}) =>
+      handleV3(
+        new Request(`http://x/api/v3/refresh${delivery ? "?force=1" : ""}`, { method: "POST" }),
+        env(),
+        null,
+        at,
+      )
+    const run = (at: number) =>
+      runIndex({
+        db: env().INDEX_DB,
+        rpc: chain.rpc,
+        config,
+        fetchMetadata,
+        clock: () => at,
+        pause: async () => {},
+      })
+    try {
+      chain.seed()
+      await verify({ chain, env, post, run, fail: () => (failing = true) })
+    } finally {
+      request.mockRestore()
+      sqlite.close()
+    }
+  }
+}
+
+describe("index updates", () => {
+  test(
+    "adjacent requests share a snapshot and the next update runs when due",
+    withIndexApi(async ({ post, chain }) => {
+      const at = Date.now()
+      expect(await post(at)).toMatchObject({
+        status: 200,
+        body: { result: { indexedSlot: chain.slot } },
+      })
+      const calls = chain.calls
+      expect(await post(at + 9_999)).toMatchObject({
+        status: 200,
+        body: { result: { skipped: "fresh", retryAfterMs: 1 } },
+      })
+      expect(chain.calls).toBe(calls)
+      expect(await post(at + 10_000)).toMatchObject({
+        status: 200,
+        body: { result: { indexedSlot: chain.slot } },
+      })
+      expect(chain.calls).toBeGreaterThan(calls)
+    }),
+  )
+
+  test(
+    "concurrent requests share one update",
+    withIndexApi(async ({ post, chain }) => {
+      const at = Date.now()
+      const call = chain.rpc.call.bind(chain.rpc)
+      let ownershipReads = 0
+      chain.rpc.call = (method, params) => {
+        if (method === "getMultipleAccounts") ownershipReads++
+        return call(method, params)
+      }
+      const results = await Promise.all([post(at), post(at)])
+      expect(results.map(({ status }) => status)).toEqual([200, 200])
+      expect(results.filter(({ body }) => "result" in body && body.result.skipped)).toHaveLength(1)
+      expect(ownershipReads).toBe(1)
+    }),
+  )
+
+  test(
+    "a purchase update follows a running scheduled update",
+    withIndexApi(async ({ post, run, chain }) => {
+      const started = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      const batch = chain.rpc.batch.bind(chain.rpc)
+      chain.rpc.batch = async (calls) => {
+        started.resolve()
+        await release.promise
+        return batch(calls)
+      }
+      const at = Date.now()
+      const scheduled = run(at)
+      try {
+        await started.promise
+        expect(await post(at + 100)).toMatchObject({
+          status: 200,
+          body: { result: { skipped: true, retryAfterMs: 1000 } },
+        })
+      } finally {
+        release.resolve()
+        await scheduled
+      }
+      chain.settle(10)
+      expect(await post(at + 1100)).toMatchObject({
+        status: 200,
+        body: { result: { indexedSlot: chain.slot } },
+      })
+    }),
+  )
+
+  for (const previous of ["none", "scheduled", "regular"]) {
+    test(
+      `a delivered coin appears in the lists${previous === "none" ? "" : ` after a ${previous} update`}`,
+      withIndexApi(async ({ env, post, run, chain }) => {
+        const at = Date.now()
+        if (previous === "scheduled") await run(at)
+        if (previous === "regular") await post(at, { delivery: false })
+        if (previous !== "none") {
+          expect((await api(env(), "/inventory", at + 100)).counts.inEscrow).toBe(100)
+        }
+        const sig = chain.settle(10)
+        const updateAt = at + 100
+        expect(await post(updateAt)).toMatchObject({
+          status: 200,
+          body: { result: { indexedSlot: chain.slot } },
+        })
+        expect((await api(env(), "/inventory", updateAt)).counts.inEscrow).toBe(99)
+        expect((await api(env(), `/tx/${sig}`, updateAt)).indexed).toBe(true)
+      }),
+    )
+  }
+
+  test(
+    "an unavailable update has a stable answer and a later update can start",
+    withIndexApi(async ({ post, env, fail, chain }) => {
+      const at = Date.now()
+      const log = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        fail()
+        const failure = {
+          status: 502,
+          body: { error: "The index could not update. Try again in a moment.", code: "upstream" },
+        }
+        const calls = () => log.mock.calls.length
+        expect(await post(at)).toEqual(failure)
+        expect(log.mock.calls).toEqual([
+          ["Index update failed", "refresh", "Endpoint 1: RPC -32603"],
+        ])
+        const inventory = await api(env(), "/inventory", at)
+        expect(inventory.index.indexedAt).toBeNull()
+        expect(inventory.index.lastError).toBe(failure.body.error)
+        expect(await post(at + 9_999)).toMatchObject({
+          status: 200,
+          body: { result: { skipped: "fresh", retryAfterMs: 1 } },
+        })
+        expect(await post(at + 44_999, { delivery: false })).toMatchObject({
+          status: 200,
+          body: { result: { skipped: "fresh" } },
+        })
+        expect(chain.calls).toBe(0)
+        expect(calls()).toBe(1)
+        expect(await post(at + 45_000, { delivery: false })).toEqual(failure)
+        expect(calls()).toBe(2)
+      } finally {
+        log.mockRestore()
+      }
+    }),
+  )
+})
+
+describe("purchase delivery", () => {
+  async function openIndexClient() {
+    const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: new URL("http://localhost/"),
+    })
+    try {
+      return await import("../src/v3/api")
+    } finally {
+      if (location) Object.defineProperty(globalThis, "location", location)
+      else Reflect.deleteProperty(globalThis, "location")
+    }
+  }
+
+  test("shows the available snapshot and follows up when the next one is ready", async () => {
+    const { refreshAfterDraw } = await openIndexClient()
+    const request = spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ result: { skipped: "fresh", retryAfterMs: 10 } }))
+      .mockResolvedValueOnce(Response.json({ result: { indexedSlot: 1010 } }))
+    const snapshots: number[] = []
+    try {
+      await refreshAfterDraw(new AbortController().signal, () =>
+        snapshots.push(request.mock.calls.length),
+      )
+      expect(snapshots).toEqual([1, 2])
+      expect(request).toHaveBeenCalledTimes(2)
+    } finally {
+      request.mockRestore()
+    }
+  })
+
+  test("follows an update that is already in progress", async () => {
+    const { refreshAfterDraw } = await openIndexClient()
+    const request = spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ result: { skipped: true } }))
+      .mockResolvedValueOnce(Response.json({ result: { indexedSlot: 1010 } }))
+    const firstSnapshot = Promise.withResolvers<void>()
+    jest.useFakeTimers()
+    try {
+      const finished = refreshAfterDraw(new AbortController().signal, firstSnapshot.resolve)
+      await firstSnapshot.promise
+      jest.advanceTimersByTime(999)
+      expect(request).toHaveBeenCalledTimes(1)
+      jest.advanceTimersByTime(1)
+      await finished
+      expect(request).toHaveBeenCalledTimes(2)
+    } finally {
+      jest.useRealTimers()
+      request.mockRestore()
+    }
+  })
+
+  for (const leave of [false, true]) {
+    test(
+      leave
+        ? "leaving the page stops a pending update"
+        : "reads the lists once more when the update wait ends",
+      async () => {
+        const { events, inventory, refreshAfterDraw } = await openIndexClient()
+        const reply = Promise.withResolvers<Response>()
+        const firstSnapshot = Promise.withResolvers<void>()
+        const request = spyOn(globalThis, "fetch")
+          .mockReturnValueOnce(reply.promise)
+          .mockResolvedValueOnce(Response.json({}))
+          .mockResolvedValueOnce(Response.json({}))
+          .mockResolvedValueOnce(Response.json({}))
+          .mockResolvedValueOnce(Response.json({}))
+        const lifetime = new AbortController()
+        const snapshots: Promise<unknown>[] = []
+        jest.useFakeTimers()
+        try {
+          const finished = refreshAfterDraw(lifetime.signal, () => {
+            snapshots.push(Promise.all([inventory(), events()]))
+            firstSnapshot.resolve()
+          })
+          jest.advanceTimersByTime(27_000)
+          reply.resolve(Response.json({ result: { skipped: "fresh", retryAfterMs: 10_000 } }))
+          await firstSnapshot.promise
+          expect(snapshots).toHaveLength(1)
+          await Promise.all(snapshots)
+          if (leave) lifetime.abort()
+          else jest.advanceTimersByTime(3000)
+          await finished
+          await Promise.all(snapshots)
+          jest.advanceTimersByTime(10_000)
+          expect(snapshots).toHaveLength(leave ? 1 : 2)
+          const paths = request.mock.calls.map(([path]) =>
+            typeof path === "string" ? path.split("?")[0] : null,
+          )
+          const lists = ["/api/v3/inventory", "/api/v3/events"]
+          expect(paths).toEqual(["/api/v3/refresh", ...lists, ...(leave ? [] : lists)])
+        } finally {
+          jest.useRealTimers()
+          request.mockRestore()
+        }
+      },
+    )
+  }
+
+  test("the update deadline ends a pending read and reloads the lists", async () => {
+    const { refreshAfterDraw } = await openIndexClient()
+    const reply = Promise.withResolvers<Response>()
+    const request = spyOn(globalThis, "fetch").mockReturnValueOnce(reply.promise)
+    let reads = 0
+    jest.useFakeTimers()
+    try {
+      const result = refreshAfterDraw(new AbortController().signal, () => reads++).catch(() => {})
+      const signal = request.mock.calls[0][1]?.signal
+      signal?.addEventListener("abort", () => reply.reject(signal.reason), { once: true })
+      jest.advanceTimersByTime(30_000)
+      expect(signal?.aborted).toBe(true)
+      await result
+      expect(reads).toBe(1)
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+      request.mockRestore()
+    }
   })
 })
 
@@ -710,7 +1026,7 @@ describe("RPC client", () => {
       const error = await rpc.call("getSlot", []).catch((cause: Error) => cause.message)
       expect(calls).toEqual(["A", "B"])
       expect(waits).toEqual([])
-      expect(error).toMatch(/invalid .*response.*a\.example/i)
+      expect(error).toMatch(/endpoint 1: invalid rpc response/i)
       expect(error).toContain("403")
       expect(error).not.toMatch(/429|https?:\/\/|upstream payload/)
     })
@@ -789,7 +1105,7 @@ describe("RPC client", () => {
       redirect: RequestRedirect | undefined
     }> = []
     const quickNode = "https://example.solana-devnet.quiknode.pro"
-    const fallback = "https://public.example/"
+    const fallback = "https://public.example"
     let quickNodeCalls = 0
     const fetch = async (url: string, init: RequestInit) => {
       const token = new Headers(init.headers).get("x-token")
@@ -804,8 +1120,20 @@ describe("RPC client", () => {
     expect(seen).toEqual([
       { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
       { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
-      { url: fallback, token: null, redirect: undefined },
+      { url: fallback, token: null, redirect: "error" },
     ])
+  })
+  test("tries the next URL when the first RPC returns a redirect", async () => {
+    const first = "https://first.example"
+    const fallback = "https://second.example"
+    const seen: string[] = []
+    const fetch = async (url: string, init: RequestInit) => {
+      seen.push(url)
+      if (url === first && init.redirect === "error") throw new TypeError("Unexpected redirect")
+      return reply(200, { result: url === fallback ? 42 : 41 })
+    }
+    expect(await rpcClient([first, fallback], fetch).call("getSlot", [])).toBe(42)
+    expect(seen).toEqual([first, fallback])
   })
   test("fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply", async () => {
     const seen: string[] = []

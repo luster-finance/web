@@ -30,6 +30,8 @@ ROLLOUT_DIR="$rollout" BRIDGE_URL=http://localhost:5221 NEXT_URL=http://localhos
 
 ## Home がアップロードして切り替える
 
+公開Proofを追加する配信は、専用R2バケット`luster-ecvrf-proofs`、Web、精算Workerの順に行う。バケット作成の指示を受けて専用バケットを用意し、Webの配信準備を始める前に`bunx wrangler r2 bucket info luster-ecvrf-proofs`が成功することを確かめる。存在しない時は終了コード1 (R2 APIのエラー10006) になり、配信を止める。Wranglerの自動作成を無効にするため、版のアップロードには`--no-experimental-provision`を指定する。[Cloudflareのリソース自動作成](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/)
+
 最初にインデックスの D1 を準備する。`bun run db:prepare --remote` はマイグレーションの適用、足りない列の追加、Worker が使う全テーブルと列の確認を行い、どれかが失敗すると終了コード 1 を返す。その場合は配信に進まない。準備は既存の行を変えないので、bridge の旧 Worker もそのまま動く。
 
 次に、配信する版が読む vars、secret、binding の名前がそろうことを確かめる。`bun scripts/check-worker-names.ts "$rollout/next/dist/server/wrangler.json"` は、設定ファイルの名前と、公開中の Worker の secret の名前だけを読み、足りない名前があれば終了コード 1 を返す。その場合は配信に進まない。
@@ -38,8 +40,8 @@ ROLLOUT_DIR="$rollout" BRIDGE_URL=http://localhost:5221 NEXT_URL=http://localhos
 
 ```sh
 bun run maps:upload --remote "$rollout/next"
-bunx wrangler versions upload --config "$rollout/bridge/dist/server/wrangler.json" --tag "$rollout_id-bridge"
-bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
+bunx wrangler versions upload --no-experimental-provision --config "$rollout/bridge/dist/server/wrangler.json" --tag "$rollout_id-bridge"
+bunx wrangler versions upload --no-experimental-provision --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
 ```
 
 続けて、[見積もりを急いで止める](#見積もりを急いで止める)ための **stop** を登録する。stop は next の複製から `QUOTE_BUYERS` だけを外した版で、画面と索引は next と同じに動き、見積もりだけを断る。前の配信の stop に切り替えると画面も前の版に戻るため、配信のたびに作り直す。
@@ -47,7 +49,7 @@ bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json"
 ```sh
 cp -R "$rollout/next" "$rollout/stop"
 jq 'del(.vars.QUOTE_BUYERS)' "$rollout/next/dist/server/wrangler.json" > "$rollout/stop/dist/server/wrangler.json"
-bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
+bunx wrangler versions upload --no-experimental-provision --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
 ```
 
 - next のすぐ後に登録する。secret は最後に登録した版から引き継がれる。
@@ -60,6 +62,8 @@ bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json"
 1. 3つの version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
 2. Bridge の 100% 配信を確認し、切替がエッジに伝播する時間を置く。`assets.json` で選んだ旧版専用・新版専用の JS や CSS を公開ホストの複数の観測地点から取得し、200、正しい Content-Type、記録した SHA-256 を確認する。新版専用 URL がどこかで取れない間は次へ進まない。
 3. `bunx wrangler versions deploy --name luster-testnet "$next_id@100%"` を実行し、公開ホストで旧版・新版両方のアセットと画面を再確認する。現在の version ID、コミット、実際にアップロードした `dist` のチェックサムと成果物を保存する。
+
+公開Proofの対象になっている既存11件すべてをWebの`/ecvrf-proofs/`経路から取得できることを公開ホストで確かめてから、精算Workerの`CLOSE_TICKETS`を有効にする。
 
 この手順は既存 Worker のバージョン配分を操作する。ルート、DNS、Cron とストレージの構成変更は別途扱う。
 
@@ -89,25 +93,49 @@ bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json"
 3. もう一度 `deployments status` で stop が 100% であることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
 
    ```sh
+   request_id_bytes=8  # timed-only にする前の版では 16
    curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
      -H 'content-type: application/json' \
-     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex 16)\"}"
+     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
    ```
 
 4. 出した見積もりの期限を待たずに、[contracts の手順](https://github.com/luster-finance/contracts/blob/main/docs/SETTLER.md#automatic-stop-and-resume)で精算の Worker も止める。`curl -sS https://testnet.luster.finance/api/gacha/status` が `{"state":"stopped"}` を返すまでは、止まったとみなさない。
+   有効な許可リストがある版では、ヘッダーなしの要求は精算の状態によらず`stopped`を返す。
+   試験者の公開アドレスを指定して精算の状態を確かめる。
+
+   ```sh
+   buyer='<許可リストに入っている試験者の公開アドレス>'
+   curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status
+   ```
 
 2026-12-23 に1つの拠点で1回測った時は、切り替えから8.9秒で web の見積もりが止まった。
 
 ### 戻す
 
 1. 精算の Worker を contracts の手順で再開し、`/api/gacha/status` が `{"state":"open"}` を返すことを確かめる。
+   有効な許可リストがある版では、止める手順4と同じ`curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を使う。
 2. 控えたタグの版に戻す。
 
    ```sh
    bunx wrangler versions deploy --name luster-testnet --version-tag "<控えたタグ>@100%" --yes
    ```
 
-3. `deployments status` で配分を確かめ、止める時と同じ要求を1回送る。`200` と `"state":"signed"` が返れば戻っている。使わない予約が1件でき、約2分で消える。
+3. `deployments status`で配分を確かめる。許可リストの版へ戻した場合は、試験者の公開アドレスで
+   `curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を送り、`open`を確かめる。
+   次に見積もりの要求を1回送る。`timed-only`の版へ戻した時は`openssl rand -hex 8`、
+   それより前の版へ戻した時は`openssl rand -hex 16`を使う。`200`と`"state":"signed"`が返れば戻っている。
+   使わない予約が1件でき、約2分で消える。
+
+   ```sh
+   buyer='11111111111111111111111111111111' # 許可リストの版では試験者の公開アドレス
+   request_id_bytes=8  # timed-only にする前の版へ戻した時は 16
+   curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
+     -H 'content-type: application/json' \
+     --data "{\"buyer\":\"$buyer\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
+   ```
+
+試験者だけに発行している間は`DRAW_RENT_RETURN`を設定しない。一般再開で`DRAW_RENT_RETURN=1`にした後は、
+緊急停止中もその設定を保ち、費用、返金、Proofに保管料の説明を出す。
 
 ### 止めた後に起きること
 

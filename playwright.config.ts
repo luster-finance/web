@@ -33,7 +33,9 @@ export default defineConfig({
       name: "desktop-webkit",
       testMatch: [
         "opening.spec.ts",
+        "pack-submission.spec.ts",
         "profile-wallet.spec.ts",
+        "response-headers.spec.ts",
         "route-motion.spec.ts",
         "sheet-focus.spec.ts",
         "wallet-reload.spec.ts",
@@ -47,6 +49,7 @@ export default defineConfig({
         "opening.spec.ts",
         "pack-submission.spec.ts",
         "profile-wallet.spec.ts",
+        "response-headers.spec.ts",
         "route-motion.spec.ts",
         "sheet-focus.spec.ts",
       ],

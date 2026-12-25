@@ -44,7 +44,11 @@ function OpeningScreen({ path }: { path: MenuPath }) {
   return (
     <div data-route-skeleton={path}>
       {path === "/" ? (
-        <MarketPage display={display} first={first} />
+        <MarketPage
+          display={display}
+          first={first}
+          rentReturns={!!document.documentElement.dataset.rentReturns}
+        />
       ) : path === "/market" ? (
         <MarketCatalog display={display} first={first} />
       ) : (

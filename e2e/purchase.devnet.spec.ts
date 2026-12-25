@@ -68,9 +68,12 @@ test("a declined signature sends nothing, and one approval then buys one coin", 
   await expect(cost).toHaveText(/^≈[\d.]+ SOL$/)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await button.click()
-  await expect(action.getByRole("status")).toHaveText(
-    "Draw now Signature cancelled. Nothing was sent.",
+  await expect.poll(() => signatures.asked).toBe(1)
+  await expect(action).toHaveAttribute("data-purchase-step", "ready")
+  await expect(page.locator("#operation-notices").getByRole("status")).toContainText(
+    "Luster runs on Solana Devnet.",
   )
+  await expect(action.getByRole("status")).toBeEmpty()
   await expect(button).toHaveText("Draw now")
   expect(signatures).toEqual({ asked: 1, given: 0 })
   expect(sent).toHaveLength(0)
@@ -78,14 +81,14 @@ test("a declined signature sends nothing, and one approval then buys one coin", 
   decline = false
   const before = await balance()
   const times: Record<string, string> = {}
-  const reached = async (stage: string, text: string) => {
-    await expect(button).toHaveText(text, { timeout: 90_000 })
+  const reached = async (stage: string) => {
+    await expect(action).toHaveAttribute("data-purchase-step", stage, { timeout: 90_000 })
     times[stage] = new Date().toISOString()
   }
   await button.click()
-  await reached("confirming", "Checking purchase…")
+  await reached("confirming")
   const shownCost = await cost.textContent()
-  await reached("drawing", "Drawing your coin…")
+  await reached("drawing")
   await page
     .getByRole("dialog", { name: "Open your pack" })
     .getByRole("button", { name: "Skip" })

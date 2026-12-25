@@ -2,14 +2,34 @@ import { afterEach, beforeEach, describe, expect, jest, mock, spyOn, test } from
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
-import { Connection, Keypair, SendTransactionError, Transaction } from "@solana/web3.js"
+import {
+  ComputeBudgetInstruction,
+  ComputeBudgetProgram,
+  Ed25519Program,
+  Connection,
+  Keypair,
+  PACKET_DATA_SIZE,
+  PublicKey,
+  SendTransactionError,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+  type Message,
+} from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
 import {
+  ecvrfConfigAddress,
+  ecvrfRecordAddress,
   gachaProgram,
   machineTicket,
   poolAddress,
+  readEcvrfProof,
+  restoreEcvrfProof,
+  type EcvrfProof,
   type EcvrfSlotHashCheck,
   type EcvrfSlotHashRead,
 } from "../src/contracts/idl/sdk/gacha.mts"
@@ -17,18 +37,32 @@ import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { BLOCK_READ_MS, checkBlockValue, checkSavedBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { PURCHASE_READ_MS, purchaseFlow, type PurchaseServices } from "../src/gacha/purchase"
+import {
+  PREPARE_MS,
+  PURCHASE_READ_MS,
+  purchaseFlow,
+  type PurchaseServices,
+  type PurchaseSubmission,
+} from "../src/gacha/purchase"
 import {
   checkQuote,
-  PREPARE_MS,
   purchaseChain,
   SEND_MS,
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
-import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import * as evidence from "../src/gacha/purchase-evidence"
+import { purchaseRecord, type OpenPurchase, type SavedPurchase } from "../src/gacha/purchase-record"
+import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
-import { GENESIS, holdLock, memoryStorage, testChain } from "./purchase-fixture"
+import {
+  assertWalletLamports,
+  fixtureRpcError,
+  GENESIS,
+  holdLock,
+  memoryStorage,
+  testChain,
+} from "./purchase-fixture"
 
 const PRICE = 120_000
 const COST = 3_000_000
@@ -36,6 +70,10 @@ const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve))
 }
 const reported = spyOn(globalThis, "reportError").mockImplementation(() => {})
+const mockProofFetch = (respond: (...args: Parameters<typeof fetch>) => Promise<Response>) =>
+  spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(respond, { preconnect: fetch.preconnect }),
+  )
 const pages: AbortController[] = []
 afterEach(() => {
   for (const page of pages.splice(0)) page.abort()
@@ -59,11 +97,22 @@ async function visit(
   let active = true
   const services = purchaseChain({
     connection: chain.connection,
+    readConnection: ({ read }) =>
+      Object.assign(Object.create(chain.connection) as Connection, {
+        getGenesisHash: () => read(() => chain.rpc.getGenesisHash()),
+        getLatestBlockhash: () => read(() => chain.rpc.getLatestBlockhash()),
+        getAccountInfo: (key: Parameters<Connection["getAccountInfo"]>[0]) =>
+          read(() => chain.rpc.getAccountInfo(key)),
+        getMultipleAccountsInfoAndContext: (
+          keys: Parameters<Connection["getMultipleAccountsInfoAndContext"]>[0],
+        ) => read(() => chain.rpc.getMultipleAccountsInfoAndContext(keys)),
+      } satisfies Partial<typeof chain.rpc>),
     genesisHash: GENESIS,
     buyer,
     price: PRICE,
     record,
     active: () => active,
+    signal: page.signal,
     canSign: async () => true,
     quote: (request) => chain.quote(request),
     signTransaction(bytes) {
@@ -73,13 +122,15 @@ async function visit(
     isCancellation: (error) => error instanceof Error && error.message === "User rejected",
     lock: (key, run) =>
       storage.locks.request(key, { ifAvailable: true }, (held) => (held ? run() : null)),
+    readPublished: async () => ({ kind: "missing" }),
     ...change,
   })
   const states: PurchaseState[] = []
   const delivered: SavedPurchase[] = []
+  const submissions: { submission: PurchaseSubmission; saved: OpenPurchase | undefined }[] = []
   let showResult = (): void => {}
   let wait = Promise.withResolvers<void>()
-  const open = record.read().open
+  const { open } = record.read()
   const flow = purchaseFlow({
     services: {
       ...services,
@@ -89,15 +140,14 @@ async function visit(
       ...connection,
     },
     price: PRICE,
-    start: open && {
-      own: { stage: "sent", paid: open.paid, signature: open.signature },
-    },
+    start: open && { own: { stage: "sent", paid: open.paid, signature: open.signature } },
     onChange: (state) => states.push(state),
     onDelivered(result, seen) {
       delivered.push(result)
       showResult = seen
       if (autoShow) showResult()
     },
+    onSubmitted: (submission) => submissions.push({ submission, saved: record.read().open }),
     onShort: () => {},
     signal: page.signal,
     sleep: () => wait.promise,
@@ -109,6 +159,7 @@ async function visit(
     record,
     wallet,
     delivered,
+    submissions,
     async showResult() {
       showResult()
       await settle()
@@ -137,6 +188,41 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const rpc of ["accepted", "different signature", "lost response"] as const)
+    test(`reports submission after one save and send, with ${rpc}`, async () => {
+      const chain = testChain()
+      const reply = Promise.withResolvers<void>()
+      const send = chain.rpc.sendRawTransaction
+      const sending = mock(async (bytes: Uint8Array) => {
+        const signature = await send(bytes)
+        await reply.promise
+        if (rpc === "lost response") throw new TypeError("Failed to fetch")
+        return rpc === "accepted" ? signature : "another signature"
+      })
+      chain.rpc.sendRawTransaction = sending
+      const tab = await visit(chain)
+      const saves = spyOn(tab.record, "open")
+      await tab.press()
+      await tab.press()
+      expect(saves).toHaveBeenCalledTimes(1)
+      expect(sending).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(tab.submissions).toHaveLength(1)
+      const { submission, saved } = tab.submissions[0]!
+      expect(saved).toMatchObject({ ticket: submission.ticket, signature: submission.signature })
+      expect(submission.signedAt).toBeLessThanOrEqual(performance.now())
+      expect(await Promise.race([submission.accepted, settle().then(() => "waiting")])).toBe(
+        "waiting",
+      )
+
+      const follower = await visit(chain, tab.storage)
+      expect(follower.submissions).toEqual([])
+      expect(follower.wallet.asked).toBe(0)
+      reply.resolve()
+      expect(await submission.accepted).toBe(rpc === "accepted")
+      expect(chain.calls.sent).toBe(1)
+    })
+
   test("repeated presses during signature request save and send exactly one purchase", async () => {
     const tab = await visit()
     const signed = Promise.withResolvers<Uint8Array>()
@@ -208,6 +294,60 @@ describe("one purchase", () => {
     },
   )
 
+  test("preparation that runs out just before the wallet opens is no wallet timeout", async () => {
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const chain = testChain()
+      let quoted = false
+      const tab = await visit(chain, memoryStorage(), {
+        async quote(request) {
+          const answer = await chain.quote(request)
+          quoted = true
+          return answer
+        },
+      })
+      await tab.press(() => {
+        if (quoted) clock.mockReturnValue(PREPARE_MS + 1)
+        return null
+      })
+      expect(quoted).toBe(true)
+      expect(tab.wallet.asked).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+      expect(tab.view().notice?.about).toBe("unreadable")
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  for (const leave of [false, true]) {
+    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
+      const clock = spyOn(performance, "now").mockReturnValue(0)
+      try {
+        const chain = testChain()
+        const quote = spyOn(chain, "quote")
+        const connection = Promise.withResolvers<"connected">()
+        const tab = await visit(chain, memoryStorage(), { quote }, true, {
+          connectWallet(walletOpens) {
+            walletOpens()
+            return connection.promise
+          },
+        })
+        await tab.press()
+        expect(tab.view().step).toBe("wallet")
+        expect(quote).not.toHaveBeenCalled()
+        clock.mockReturnValue(40_000)
+        if (leave) tab.leave()
+        connection.resolve("connected")
+        await settle()
+        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
+        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
+        expect(chain.calls.sent).toBe(leave ? 0 : 1)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  }
+
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
     const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
@@ -229,8 +369,11 @@ describe("one purchase", () => {
       return tab.chain.sign(bytes)
     }
     await tab.press()
-    expect(signed!.instructions).toHaveLength(2)
-    expect(signed!.instructions[1]!.data.subarray(-168).readBigUInt64LE(104)).toBe(BigInt(PRICE))
+    const [priority, verifier, purchase] = signed!.instructions
+    expect(signed!.instructions).toHaveLength(3)
+    expect(ComputeBudgetInstruction.decodeSetComputeUnitPrice(priority!).microLamports).toBe(1n)
+    expect(verifier!.programId.equals(Ed25519Program.programId)).toBe(true)
+    expect(purchase!.data.subarray(-168).readBigUInt64LE(104)).toBe(BigInt(PRICE))
     await tab.tick()
     expect(tab.view().step).toBe("drawing")
     const { position, signature } = await tab.chain.settle()
@@ -247,6 +390,31 @@ describe("one purchase", () => {
     expect(tab.chain.calls.sent).toBe(1)
     expect(tab.record.read()).toMatchObject({ results: [{ serial: position }] })
     expect(tab.record.read().open).toBeUndefined()
+  })
+
+  test("an external wallet that did not sign leaves a Devnet notice and sends nothing", async () => {
+    const tab = await visit(testChain(), memoryStorage(), {
+      signTransaction: async () => "walletDidNotSign",
+    })
+    await tab.press()
+    expect(tab.view()).toMatchObject({
+      step: "ready",
+      spoken: "",
+      notice: { kind: "info", title: "You weren’t charged for the draw", stays: true },
+    })
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
+  })
+
+  test("an embedded wallet error keeps the could-not-prepare notice", async () => {
+    const tab = await visit()
+    tab.wallet.answer = () => Promise.reject(new Error("Could not sign"))
+    await tab.press()
+    expect(tab.view()).toMatchObject({
+      step: "unreadable",
+      notice: { kind: "error", title: "Can’t check now" },
+    })
+    expect(tab.chain.calls.sent).toBe(0)
   })
 
   test("a cancelled signature sends and saves nothing, and the next press starts anew", async () => {
@@ -279,21 +447,644 @@ describe("one purchase", () => {
     expect(full.chain.calls.sent).toBe(0)
     expect(full.view().step).toBe("unreadable")
   })
+})
 
-  test("a transaction the wallet changed is not sent, and the error record hears about it", async () => {
+describe("a wallet returns its own purchase instructions", () => {
+  const budget = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 })
+
+  for (const extra of ["budget", "assertions", "both"] as const)
+    test(`accepts ${extra}, saves the actual signature and resumes to the result`, async () => {
+      const first = await visit()
+      const { chain } = first
+      let approved: Uint8Array
+      first.wallet.answer = async (bytes) => {
+        const tx = Transaction.from(bytes)
+        if (extra !== "assertions") tx.instructions.splice(1, 0, budget())
+        if (extra !== "budget") {
+          tx.instructions.splice(1, 0, assertWalletLamports(Keypair.generate().publicKey))
+          tx.add(assertWalletLamports(Keypair.generate().publicKey))
+        }
+        tx.sign(chain.wallet)
+        approved = tx.serialize()
+        expect(approved.length).toBeLessThanOrEqual(PACKET_DATA_SIZE)
+        return approved
+      }
+      const send = chain.rpc.sendRawTransaction
+      chain.rpc.sendRawTransaction = (raw) => {
+        expect(Buffer.from(raw)).toEqual(Buffer.from(approved))
+        expect(first.record.read().open?.signature).toBe(
+          bs58.encode(Transaction.from(approved).signature!),
+        )
+        return send(raw)
+      }
+      await first.press()
+      expect(first.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+      expect(reported).not.toHaveBeenCalled()
+      first.leave()
+      const second = await visit(chain, first.storage)
+      await second.tick()
+      expect(second.view().step).toBe("drawing")
+      if (extra === "assertions") {
+        await chain.refund()
+        await second.tick()
+        expect(second.view().step).toBe("refunding")
+        await chain.claim()
+        await second.tick()
+        expect(second.record.read().refunds[0]?.paid).toBe(PRICE)
+      } else {
+        await chain.settle()
+        await second.tick()
+        expect(second.delivered).toHaveLength(1)
+      }
+      expect(second.record.read().open).toBeUndefined()
+      expect(second.wallet.asked).toBe(0)
+    })
+
+  const other = Keypair.generate()
+  type RefusalCase = [string, string, (tx: Transaction) => Message | void]
+  const cases: RefusalCase[] = [
+    [
+      "changed amount",
+      "wallet_instructions",
+      (tx) => {
+        const data = tx.instructions.at(-1)!.data
+        data.writeBigUInt64LE(BigInt(PRICE + 1), data.length - 168 + 104)
+      },
+    ],
+    [
+      "changed account",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.at(-1)!.keys[1]!.pubkey = other.publicKey
+      },
+    ],
+    [
+      "changed role",
+      "wallet_account_role",
+      (tx) => {
+        tx.instructions.at(-1)!.keys[1]!.isWritable = false
+      },
+    ],
+    [
+      "a role changed only in the message header",
+      "wallet_account_role",
+      (tx) => {
+        const message = tx.compileMessage()
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    ...[other.publicKey, ecvrfConfigAddress(poolAddress)].map((account, index): RefusalCase => [
+      index === 0 ? "a new writable key" : "a previously read-only key made writable",
+      "wallet_account_role",
+      (tx) => {
+        const assertion = assertWalletLamports(account)
+        assertion.keys[0]!.isWritable = true
+        tx.add(assertion)
+      },
+    ]),
+    [
+      "changed blockhash",
+      "wallet_blockhash",
+      (tx) => {
+        tx.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
+      },
+    ],
+    [
+      "changed fee payer",
+      "wallet_fee_payer",
+      (tx) => {
+        tx.feePayer = other.publicKey
+      },
+    ],
+    [
+      "extra signer",
+      "wallet_signers",
+      (tx) => {
+        const assertion = assertWalletLamports(other.publicKey)
+        assertion.keys[0]!.isSigner = true
+        tx.add(assertion)
+      },
+    ],
+    [
+      "removed instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.pop()
+      },
+    ],
+    [
+      "duplicate purchase that exceeds the packet size",
+      "wallet_malformed",
+      (tx) => {
+        tx.add(tx.instructions.at(-1)!)
+      },
+    ],
+    [
+      "duplicate verifier in place of the purchase",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions[2] = tx.instructions[1]!
+      },
+    ],
+    [
+      "reordered instructions",
+      "wallet_instructions",
+      (tx) => {
+        const [verifier, purchase] = tx.instructions.splice(-2)
+        tx.add(purchase!, verifier!)
+      },
+    ],
+    [
+      "broken quote adjacency",
+      "wallet_quote_order",
+      (tx) => {
+        tx.instructions.splice(-1, 0, budget())
+      },
+    ],
+    [
+      "an assertion between the quote check and the purchase",
+      "wallet_quote_order",
+      (tx) => {
+        tx.instructions.splice(-1, 0, assertWalletLamports(tx.feePayer!))
+      },
+    ],
+    [
+      "added transfer",
+      "wallet_program",
+      (tx) => {
+        tx.add(
+          SystemProgram.transfer({
+            fromPubkey: tx.feePayer!,
+            toPubkey: other.publicKey,
+            lamports: 1,
+          }),
+        )
+      },
+    ],
+    [
+      "a short extra purchase instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: gachaProgram,
+            keys: [{ pubkey: tx.feePayer!, isSigner: false, isWritable: false }],
+            data: Buffer.from([1, 2, 3]),
+          }),
+        )
+      },
+    ],
+    [
+      "an unused key",
+      "wallet_malformed",
+      (tx) => {
+        const message = tx.compileMessage()
+        message.accountKeys.push(other.publicKey)
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    [
+      "a duplicate key used by an assertion",
+      "wallet_malformed",
+      (tx) => {
+        const config = ecvrfConfigAddress(poolAddress)
+        tx.add(assertWalletLamports(config))
+        const message = tx.compileMessage()
+        message.instructions.at(-1)!.accounts[0] = message.accountKeys.length
+        message.accountKeys.push(config)
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    [
+      "unknown program",
+      "wallet_program",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: other.publicKey,
+            keys: [],
+            data: Buffer.from([1]),
+          }),
+        )
+      },
+    ],
+    [
+      "unknown budget instruction",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: ComputeBudgetProgram.programId,
+            keys: [],
+            data: Buffer.from([255]),
+          }),
+        )
+      },
+    ],
+    [
+      "a deprecated budget instruction carrying an extra fee",
+      "wallet_compute_budget",
+      (tx) => {
+        const data = Buffer.alloc(9)
+        data.writeUInt32LE(300_000, 1)
+        data.writeUInt32LE(1, 5)
+        tx.add(
+          new TransactionInstruction({
+            programId: ComputeBudgetProgram.programId,
+            keys: [],
+            data,
+          }),
+        )
+      },
+    ],
+    [
+      "a zero compute unit limit",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 0 }))
+      },
+    ],
+    [
+      "an account on a budget instruction",
+      "wallet_compute_budget",
+      (tx) => {
+        const instruction = budget()
+        instruction.keys.push({ pubkey: tx.feePayer!, isSigner: false, isWritable: false })
+        tx.add(instruction)
+      },
+    ],
+    [
+      "duplicate budget price",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(tx.instructions[0]!)
+      },
+    ],
+    [
+      "Lighthouse memory operation",
+      "wallet_lighthouse",
+      (tx) => {
+        const instruction = assertWalletLamports(tx.feePayer!)
+        instruction.data[0] = 0
+        tx.add(instruction)
+      },
+    ],
+    ...(
+      [
+        ["Lighthouse memory close", 1],
+        ["an unknown Lighthouse instruction", 18],
+      ] as const
+    ).map(([name, tag]): RefusalCase => [
+      name,
+      "wallet_lighthouse",
+      (tx) => {
+        const instruction = assertWalletLamports(tx.feePayer!)
+        instruction.data = Buffer.from([tag, 0, 0])
+        tx.add(instruction)
+      },
+    ]),
+    [
+      "a Lighthouse assertion with an extra account",
+      "wallet_lighthouse",
+      (tx) => {
+        const assertion = assertWalletLamports(tx.feePayer!)
+        assertion.keys.push({ pubkey: other.publicKey, isSigner: false, isWritable: false })
+        tx.add(assertion)
+      },
+    ],
+    [
+      "a second price above the fee cap",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(budget(), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }))
+      },
+    ],
+    [
+      "a wallet replacing the price",
+      "wallet_priority_fee",
+      (tx) => {
+        tx.instructions[0] = ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 2 })
+      },
+    ],
+    [
+      "removed price",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.shift()
+      },
+    ],
+  ]
+  for (const [name, reason, change] of cases)
+    test(`refuses ${name} before saving or sending`, async () => {
+      const tab = await visit()
+      tab.wallet.answer = async (bytes) => {
+        const tx = Transaction.from(bytes)
+        const message = change(tx) ?? tx.compileMessage()
+        const needsOther = message.accountKeys
+          .slice(0, message.header.numRequiredSignatures)
+          .some((key) => key.equals(other.publicKey))
+        const signed = new VersionedTransaction(message)
+        signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
+        return signed.serialize()
+      }
+      await tab.press()
+      expect(tab.chain.calls.sent).toBe(0)
+      expect(tab.record.read().open).toBeUndefined()
+      expect(tab.view().step).toBe("unreadable")
+      expect(reported).toHaveBeenCalledTimes(1)
+      expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
+    })
+
+  test("refuses a wallet returning a valid v0 transaction with a version reason", async () => {
     const tab = await visit()
     tab.wallet.answer = async (bytes) => {
-      const transaction = Transaction.from(bytes)
-      transaction.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
-      transaction.sign(tab.chain.wallet)
-      return Uint8Array.from(transaction.serialize())
+      const { feePayer, recentBlockhash, instructions } = Transaction.from(bytes)
+      const message = new TransactionMessage({
+        payerKey: feePayer!,
+        recentBlockhash: recentBlockhash!,
+        instructions,
+      }).compileToV0Message()
+      const signed = new VersionedTransaction(message)
+      signed.sign([tab.chain.wallet])
+      return signed.serialize()
     }
     await tab.press()
     expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.view().step).toBe("unreadable")
-    expect(reported).toHaveBeenCalledTimes(1)
-    expect(String(reported.mock.calls[0])).not.toContain(tab.chain.buyer.toBase58())
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_version" })
   })
+
+  test("refuses an invalid signature on otherwise valid instructions", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) => {
+      const signed = await tab.chain.sign(bytes)
+      signed[1] = signed[1]! ^ 1
+      return signed
+    }
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_signature" })
+  })
+
+  test("refuses a signature count that differs from the message header", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) =>
+      Buffer.concat([Buffer.of(0), Transaction.from(bytes).serializeMessage()])
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_malformed" })
+  })
+
+  test("checks the actual wallet bytes before sending", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) => Buffer.concat([await tab.chain.sign(bytes), Buffer.of(0)])
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_malformed" })
+  })
+})
+
+describe("claimed and closed purchases", () => {
+  test("a winner still sees the result after the sale proceeds were claimed", async () => {
+    const tab = await visit()
+    await tab.press()
+    const result = await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.tick()
+    expect(tab.delivered[0]).toMatchObject({ serial: result.position })
+  })
+
+  test("shows a claimed win while an extra account read would still be pending", async () => {
+    const tab = await visit()
+    await tab.press()
+    const result = await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    const rpc = tab.chain.connection
+    const readAccounts = rpc.getMultipleAccountsInfoAndContext.bind(rpc)
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof readAccounts>>>()
+    rpc.getMultipleAccountsInfoAndContext = (addresses, options) =>
+      typeof options === "object" && options.minContextSlot !== undefined
+        ? pending.promise
+        : readAccounts(addresses, options)
+    try {
+      await tab.tick()
+      expect(tab.delivered[0]).toMatchObject({ serial: result.position })
+    } finally {
+      rpc.getMultipleAccountsInfoAndContext = readAccounts
+      pending.resolve(await readAccounts([]))
+    }
+  })
+
+  test("verifies an open draw without requesting a published copy", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.tick()
+    const published = jest.fn(async () => ({ kind: "missing" }) as const)
+    expect(
+      await evidence.verifySavedProof(tab.chain.connection, tab.delivered[0]!, published),
+    ).toBe("verified")
+    expect(published).not.toHaveBeenCalled()
+  })
+
+  for (const cpi of [false, true]) {
+    const path = cpi ? "CPI" : "direct"
+    test(`an old saved purchase recovers a third-party close, settle and claim with a trailing byte (${path})`, async () => {
+      const tab = await visit()
+      const open = await tab.chain.startLegacy(PRICE)
+      await tab.record.open(open)
+      tab.leave()
+      const options = { cpi, extraByte: true }
+      const result = await tab.chain.settle(options)
+      await tab.chain.claim(new PublicKey(tab.chain.facts.treasury), options)
+      await tab.chain.close(options)
+      const next = await visit(tab.chain, tab.storage)
+      expect(next.delivered[0]).toMatchObject({
+        serial: result.position,
+        purchaseSignature: open.signature,
+      })
+      expect(next.wallet.asked).toBe(0)
+    })
+
+    test(`a third party's close, refund and claim with a trailing byte preserve the refund (${path})`, async () => {
+      const tab = await visit()
+      await tab.press()
+      const options = { cpi, extraByte: true }
+      await tab.chain.refund(options)
+      const signature = await tab.chain.claim(undefined, options)
+      await tab.chain.close(options)
+      await tab.tick()
+      expect(tab.view().notice).toMatchObject({ about: "refunded", signature })
+    })
+  }
+
+  test("closed results with complete history skip the accounts and even an old saved copy hint", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    await tab.tick()
+    const result = { ...tab.delivered[0]!, closed: true }
+    const { connection, rpc } = tab.chain
+    const rejectAccounts = () => {
+      throw new Error("Account reads are disabled")
+    }
+    rpc.getAccountInfo = rejectAccounts
+    rpc.getAccountInfoAndContext = rejectAccounts
+    rpc.getMultipleAccountsInfoAndContext = rejectAccounts
+    const proof = await restoreEcvrfProof(connection, {
+      ticket: new PublicKey(open.ticket),
+      purchaseSignature: open.signature,
+    })
+    const published = jest.fn(async () => ({
+      kind: "found" as const,
+      proof: { ...proof, admission: { ...proof.admission, root: "00".repeat(32) } },
+    }))
+    expect(await evidence.verifySavedProof(connection, result, published)).toBe("verified")
+    expect(published).not.toHaveBeenCalled()
+  })
+
+  test("SOL sent to both closed addresses does not hide a verified purchase result", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    const address = new PublicKey(open.ticket)
+    const result = await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    const { connection, rpc } = tab.chain
+    const proof = await restoreEcvrfProof(connection, {
+      ticket: address,
+      purchaseSignature: open.signature,
+    })
+    tab.leave()
+    rpc.getSignaturesForAddress = async () => []
+    const readAccounts = rpc.getMultipleAccountsInfoAndContext
+    const record = ecvrfRecordAddress(address)
+    rpc.getMultipleAccountsInfoAndContext = async (addresses) => {
+      const response = await readAccounts(addresses)
+      return {
+        ...response,
+        value: response.value.map((account, i) =>
+          !account && (addresses[i]!.equals(address) || addresses[i]!.equals(record))
+            ? {
+                data: Buffer.alloc(0),
+                owner: SystemProgram.programId,
+                lamports: 1_000_000,
+                executable: false,
+                rentEpoch: 0,
+              }
+            : account,
+        ),
+      }
+    }
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async () => ({ kind: "found", proof }),
+    })
+    expect(next.delivered[0]).toMatchObject({
+      serial: result.position,
+      purchaseSignature: open.signature,
+    })
+    expect(next.wallet.asked).toBe(0)
+  })
+
+  test("a closed draw never verifies a changed copy when the purchase event is missing", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    await tab.tick()
+    const { connection, rpc } = tab.chain
+    const proof = await restoreEcvrfProof(connection, {
+      ticket: new PublicKey(open.ticket),
+      purchaseSignature: open.signature,
+    })
+    const readTransaction = rpc.getTransaction.bind(rpc)
+    rpc.getTransaction = async (signature) => {
+      const tx = await readTransaction(signature)
+      return signature === open.signature && tx?.meta
+        ? { ...tx, meta: { ...tx.meta, logMessages: [] } }
+        : tx
+    }
+    const published = jest.fn(async () => ({
+      kind: "found" as const,
+      proof: { ...proof, admission: { ...proof.admission, root: "00".repeat(32) } },
+    }))
+    const result = tab.delivered[0]!
+    expect(await evidence.verifySavedProof(connection, result, published)).toBe("mismatch")
+    expect(published).toHaveBeenCalledTimes(1)
+    expect(
+      await evidence.verifySavedProof(connection, result, async () => ({ kind: "found", proof })),
+    ).toBe("verified")
+  })
+
+  for (const failure of ["public RPC returns 429", "the copy fetch times out at four seconds"]) {
+    test(`the displayed proof stays unavailable when ${failure}`, async () => {
+      const tab = await visit()
+      await tab.press()
+      const open = tab.record.read().open!
+      await tab.chain.settle()
+      await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+      await tab.chain.close()
+      await tab.tick()
+      const { connection, rpc } = tab.chain
+      const result = tab.delivered[0]!
+      const proof = await restoreEcvrfProof(connection, {
+        ticket: new PublicKey(open.ticket),
+        purchaseSignature: open.signature,
+      })
+      const limited = failure === "public RPC returns 429"
+      if (limited)
+        rpc.getTransaction = async () => {
+          throw new Error("429 Too Many Requests")
+        }
+      else tab.chain.pruneHistory()
+
+      const nativeTimeout = AbortSignal.timeout.bind(AbortSignal)
+      const timeout = spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+        nativeTimeout(ms === 4_000 ? 5 : ms),
+      )
+      let aborted = false
+      const fetchCopy = mockProofFetch(async (_url, init) => {
+        if (limited) return Response.json(proof)
+        await new Promise<void>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              aborted = true
+              reject(init.signal?.reason)
+            },
+            { once: true },
+          )
+        })
+        throw new Error("Expected the proof request to time out")
+      })
+      try {
+        expect(await evidence.verifySavedProof(connection, result)).toBe("unavailable")
+        expect(fetchCopy).toHaveBeenCalledTimes(1)
+        expect(fetchCopy.mock.calls[0]?.[0]).toBe(
+          `/ecvrf-proofs/${clusters.devnet.genesisHash}/${clusters.devnet.programId}/${open.ticket}/${open.signature}.json`,
+        )
+        expect(timeout).toHaveBeenCalledWith(4_000)
+        expect(aborted).toBe(!limited)
+      } finally {
+        fetchCopy.mockRestore()
+        timeout.mockRestore()
+      }
+    })
+  }
 })
 
 describe("the quote", () => {
@@ -389,6 +1180,47 @@ describe("the quote", () => {
 })
 
 describe("a purchase the program refuses", () => {
+  test.each([
+    [7005, "ready"],
+    ["duplicate", "drawing"],
+  ] as const)("the RPC wire message for %s leads to %s", async (failure, step) => {
+    const tab = await visit()
+    const send = tab.chain.rpc.sendRawTransaction
+    let wireMessage: string | undefined
+    const respond = async (...[, options]: Parameters<typeof fetch>) => {
+      const body = options?.body
+      if (typeof body !== "string") throw new Error("Expected a JSON-RPC request body")
+      const { id, params } = JSON.parse(body)
+      try {
+        const result = await send(Buffer.from(params[0], "base64"))
+        return Response.json({ jsonrpc: "2.0", id, result })
+      } catch (error) {
+        const rpcError = fixtureRpcError(error)
+        wireMessage = rpcError.message
+        return Response.json({ jsonrpc: "2.0", id, error: rpcError })
+      }
+    }
+    const transport = new Connection("http://127.0.0.1:1", {
+      fetch: Object.assign(respond, { preconnect: fetch.preconnect }),
+    })
+    tab.chain.rpc.sendRawTransaction = (raw) => transport.sendRawTransaction(raw)
+    tab.chain.network.send = failure
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe(step)
+    if (failure === "duplicate") {
+      expect(wireMessage).toBe(
+        "Transaction simulation failed: This transaction has already been processed",
+      )
+      expect(tab.record.read().open?.signature).toBeDefined()
+      expect(tab.view().notice).toBeNull()
+    } else {
+      expect(wireMessage).toBe("Transaction simulation failed: custom program error: 0x1b5d")
+      expect(tab.record.read().open).toBeUndefined()
+      expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
+    }
+  })
+
   test("before it is sent leaves nothing open", async () => {
     for (const code of [7005, 6009, 6012, 7003] as const) {
       const tab = await visit()
@@ -396,7 +1228,7 @@ describe("a purchase the program refuses", () => {
       await tab.press()
       expect(tab.view()).toMatchObject({
         step: "ready",
-        notice: { title: "You can draw now" },
+        notice: { title: "You weren’t charged for the draw" },
       })
       expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     }
@@ -430,7 +1262,7 @@ describe("a purchase the program refuses", () => {
       return ""
     }
     await tab.press()
-    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     // It counts as a refusal, so the next one asks the buyer to check.
     tab.chain.rpc.sendRawTransaction = send
@@ -482,19 +1314,488 @@ describe("when nobody can tell whether it arrived", () => {
     expect(tab.record.read().open).toBeDefined()
   })
 
-  test("it is over only once it expired and the chain has no ticket", async () => {
+  test("an expired purchase without accounts or a published copy lets the buyer draw again", async () => {
     const tab = await visit()
     tab.chain.network.send = "lost"
     await tab.press()
-    tab.chain.pass({ blocks: 150 })
+    tab.chain.pass({ blocks: 150, slots: 155 })
     await tab.tick()
     expect(tab.view().step).toBe("confirming")
     expect(tab.record.read().open).toBeDefined()
-    tab.chain.pass({ blocks: 1 })
+    tab.chain.pass({ blocks: 1, slots: 3 })
     await tab.tick()
-    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     expect(tab.wallet.asked).toBe(1)
+    await tab.press()
+    expect(tab.wallet.asked).toBe(2)
+  })
+
+  test("a buyer can draw again an hour after an absent purchase when RPC history remains", async () => {
+    const tab = await visit()
+    tab.chain.network.send = "lost"
+    await tab.press()
+    tab.leave()
+    tab.chain.pass({ slots: 9_000, blocks: 8_000 })
+    const next = await visit(tab.chain, tab.storage)
+    expect(next.view().notice?.title).toBe("You weren’t charged for the draw")
+    expect(next.record.read().open).toBeUndefined()
+    await next.press()
+    expect(next.wallet.asked).toBe(1)
+  })
+
+  test("expired status and available ledger history cannot replace the public copy response", async () => {
+    const tab = await visit()
+    tab.chain.network.send = "lost"
+    await tab.press()
+    const { signature } = tab.record.read().open!
+    tab.leave()
+    tab.chain.pass({ slots: 9_000, blocks: 8_000 })
+    let missing = false
+    let reads = 0
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async () => {
+        reads++
+        return { kind: missing ? "missing" : "unavailable" }
+      },
+    })
+    expect(reads).toBeGreaterThan(0)
+    expect(next.view().step).toBe("resultUnknown")
+    expect(next.record.read().open?.signature).toBe(signature)
+    await next.press()
+    expect(next.wallet.asked).toBe(0)
+    missing = true
+    await next.check()
+    expect(next.view().step).toBe("ready")
+    expect(next.record.read().open).toBeUndefined()
+  })
+
+  test("a finalized open ticket tolerates one missing purchase transaction before showing a read error", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    const { signature } = tab.record.read().open!
+    const { rpc } = tab.chain
+    const read = rpc.getTransaction.bind(rpc)
+    rpc.getTransaction = async (value) => (value === signature ? null : read(value))
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.view().notice).toBeNull()
+    await tab.tick()
+    expect(tab.view().notice?.title).toBe("We can’t confirm the result yet")
+    expect(tab.record.read().open?.signature).toBe(signature)
+    const readAccounts = rpc.getMultipleAccountsInfoAndContext
+    rpc.getMultipleAccountsInfoAndContext = async () => ({
+      context: { slot: tab.chain.slot() - 1 },
+      value: [null, null],
+    })
+    await tab.check()
+    expect(tab.view()).toMatchObject({ step: "drawing", notice: null })
+    rpc.getMultipleAccountsInfoAndContext = readAccounts
+    rpc.getTransaction = read
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+  })
+
+  test("finality between account and signature reads waits for the draw to settle", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    const { rpc } = tab.chain
+    const read = rpc.getMultipleAccountsInfoAndContext
+    const staleReads = [true]
+    const rereads: number[] = []
+    rpc.getMultipleAccountsInfoAndContext = async (
+      addresses,
+      config?: { minContextSlot: number },
+    ) => {
+      if (staleReads.pop()) return { context: { slot: tab.chain.slot() - 1 }, value: [null, null] }
+      if (config) rereads.push(config.minContextSlot)
+      return read(addresses)
+    }
+    const {
+      value: [status],
+    } = await rpc.getSignatureStatuses([open.signature])
+    await tab.tick()
+    expect(["confirming", "drawing"]).toContain(tab.view().step)
+    expect(tab.view().notice).toBeNull()
+    expect(tab.steps()).not.toContain("resultUnknown")
+    expect(rereads).toEqual([status!.slot])
+    rpc.getMultipleAccountsInfoAndContext = read
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered[0]?.purchaseSignature).toBe(open.signature)
+  })
+
+  test("one stale node response leaves a drawing purchase on its current step", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    const { rpc } = tab.chain
+    const open = tab.record.read().open!
+    const read = rpc.getMultipleAccountsInfoAndContext
+    const status = rpc.getSignatureStatuses
+    rpc.getSignatureStatuses = async () => ({ context: { slot: tab.chain.slot() }, value: [null] })
+    rpc.getMultipleAccountsInfoAndContext = async () => ({
+      context: { slot: tab.chain.slot() - 1 },
+      value: [null, null],
+    })
+    await tab.tick()
+    expect(tab.view()).toMatchObject({ step: "drawing", notice: null })
+    expect(tab.record.read().open?.signature).toBe(open.signature)
+    rpc.getMultipleAccountsInfoAndContext = read
+    rpc.getSignatureStatuses = status
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered[0]?.purchaseSignature).toBe(open.signature)
+  })
+
+  test("one fully stale node cannot interrupt the drawing display", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    const open = tab.record.read().open!
+    const { rpc } = tab.chain
+    const { getMultipleAccountsInfoAndContext, getSignatureStatuses, getSlot } = rpc
+    const staleSlot = tab.chain.slot() - 1
+    const fresh = { getMultipleAccountsInfoAndContext, getSignatureStatuses, getSlot }
+    const stale = {
+      getSlot: async () => staleSlot,
+      getSignatureStatuses: async () => ({ context: { slot: staleSlot }, value: [null] }),
+      getMultipleAccountsInfoAndContext: async () => ({
+        context: { slot: staleSlot },
+        value: [null, null],
+      }),
+    }
+    Object.assign(rpc, stale)
+    await tab.tick()
+    expect(tab.view()).toMatchObject({ step: "drawing", notice: null })
+    expect(tab.record.read().open?.signature).toBe(open.signature)
+    Object.assign(rpc, fresh)
+    await tab.tick()
+    // A second isolated stale response still cannot show the notice.
+    Object.assign(rpc, stale)
+    await tab.tick()
+    expect(tab.view().notice).toBeNull()
+    Object.assign(rpc, fresh)
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered[0]?.purchaseSignature).toBe(open.signature)
+  })
+
+  test("a refund appears once the RPC lists the closure transaction", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    const open = tab.record.read().open!
+    await tab.chain.refund()
+    const refundSignature = await tab.chain.claim()
+    await tab.chain.close()
+    const { rpc } = tab.chain
+    tab.leave()
+    const history = rpc.getSignaturesForAddress
+    rpc.getSignaturesForAddress = async () => []
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async () => ({ kind: "unavailable" }),
+    })
+    expect(next.record.read().open?.signature).toBe(open.signature)
+    expect(next.view()).toMatchObject({ step: "confirming", notice: null })
+    rpc.getSignaturesForAddress = history
+    await next.tick()
+    expect(next.view().notice).toMatchObject({ about: "refunded", signature: refundSignature })
+    expect(next.record.read().open).toBeUndefined()
+  })
+
+  test.each(["unchanged", "wrong buyer", "wrong amount", "wrong refund transaction"] as const)(
+    "only a verified refund copy recovers a closed purchase without closure history (%s)",
+    async (change) => {
+      const tab = await visit()
+      await tab.press()
+      await tab.tick()
+      const open = tab.record.read().open!
+      const signature = await tab.chain.refund()
+      await tab.chain.claim()
+      await tab.chain.close()
+      const { rpc, connection } = tab.chain
+      const proof = await restoreEcvrfProof(connection, {
+        ticket: new PublicKey(open.ticket),
+        purchaseSignature: open.signature,
+      })
+      tab.leave()
+      rpc.getSignaturesForAddress = async () => []
+      let copy: EcvrfProof = proof
+      if (change === "wrong buyer")
+        copy = { ...proof, admission: { ...proof.admission, buyer: PublicKey.default.toBase58() } }
+      if (change === "wrong amount")
+        copy = { ...proof, admission: { ...proof.admission, amount: String(PRICE + 1) } }
+      if (change === "wrong refund transaction")
+        copy = { ...proof, outcome: { ...proof.outcome, signature: open.signature } }
+      const next = await visit(tab.chain, tab.storage, {
+        readPublished: async () => ({ kind: "found", proof: copy }),
+      })
+      if (change !== "unchanged") {
+        expect(next.record.read().open?.signature).toBe(open.signature)
+        expect(next.record.read().refunds).toEqual([])
+        expect(next.view().notice?.about).not.toBe("refunded")
+        copy = proof
+        await next.tick()
+      }
+      expect(next.view().notice).toMatchObject({ about: "refunded", signature })
+      expect(next.record.read().refunds).toEqual([
+        {
+          ticket: open.ticket,
+          paid: PRICE,
+          signature,
+          at: expect.any(Number),
+          purchaseSignature: open.signature,
+        },
+      ])
+      expect(next.record.read().open).toBeUndefined()
+      expect(next.wallet.asked).toBe(0)
+    },
+  )
+
+  test("a missing published copy cannot clear a purchase while its proof account remains", async () => {
+    const tab = await visit()
+    tab.chain.network.send = "lost"
+    await tab.press()
+    const open = tab.record.read().open!
+    tab.leave()
+    tab.chain.pass({ slots: 200, blocks: 151 })
+    const proofAccount = ecvrfRecordAddress(new PublicKey(open.ticket))
+    const { rpc } = tab.chain
+    const remaining = await rpc.getAccountInfo(poolAddress)
+    expect(remaining).not.toBeNull()
+    const read = rpc.getMultipleAccountsInfoAndContext
+    rpc.getMultipleAccountsInfoAndContext = async (
+      addresses,
+      config?: { minContextSlot: number },
+    ) => {
+      const response = await read(addresses)
+      if (config?.minContextSlot !== undefined)
+        response.value = addresses.map((address, index) =>
+          address.equals(proofAccount) ? remaining : (response.value[index] ?? null),
+        )
+      return response
+    }
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async () => ({ kind: "missing" }),
+    })
+    expect(next.record.read().open?.signature).toBe(open.signature)
+    await next.press()
+    expect(next.wallet.asked).toBe(0)
+  })
+
+  test("a saved purchase with unknown history can draw again after proof changes from 503 to 404", async () => {
+    const tab = await visit()
+    tab.chain.network.send = "lost"
+    await tab.press()
+    const open = tab.record.read().open!
+    tab.leave()
+    tab.chain.pass({ slots: 9_000, blocks: 8_000 })
+    let status = 503
+    let html = false
+    const fetchCopy = mockProofFetch(async () =>
+      html
+        ? new Response("<!doctype html>", { status, headers: { "content-type": "text/html" } })
+        : new Response(null, { status, headers: { "cache-control": "no-store" } }),
+    )
+    try {
+      const next = await visit(tab.chain, tab.storage, {
+        readPublished: evidence.fetchPublishedProof,
+      })
+      expect(next.view().notice?.title).toBe("We can’t confirm the result yet")
+      expect(next.record.read().open?.signature).toBe(open.signature)
+      await next.press()
+      expect(next.wallet.asked).toBe(0)
+      status = 404
+      html = true
+      await next.check()
+      expect(next.record.read().open?.signature).toBe(open.signature)
+      expect(next.view().notice?.title).toBe("We can’t confirm the result yet")
+      html = false
+      await next.check()
+      expect(next.view().notice?.title).toBe("You weren’t charged for the draw")
+      expect(next.record.read().open).toBeUndefined()
+      await next.press()
+      expect(next.wallet.asked).toBe(1)
+    } finally {
+      fetchCopy.mockRestore()
+    }
+  })
+
+  for (const recordFormat of ["current", "legacy"]) {
+    test(`a closed ${recordFormat} purchase with a matching published copy keeps its record without verification history`, async () => {
+      const tab = await visit()
+      if (recordFormat === "current") await tab.press()
+      const open =
+        recordFormat === "current" ? tab.record.read().open! : await tab.chain.startLegacy(PRICE)
+      await tab.record.open({ ...open, confirmed: undefined })
+      tab.leave()
+      await tab.chain.settle()
+      await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+      await tab.chain.close()
+      const proof = await restoreEcvrfProof(tab.chain.connection, {
+        ticket: new PublicKey(open.ticket),
+        purchaseSignature: open.signature,
+      })
+      tab.chain.pruneHistory()
+      tab.chain.pass({ slots: 9_000, blocks: 8_000 })
+      let copy: unknown = { ...proof, admission: { ...proof.admission, signature: "wrong" } }
+      const fetchCopy = mockProofFetch(async () => Response.json(copy))
+      try {
+        const next = await visit(tab.chain, tab.storage, {
+          readPublished: evidence.fetchPublishedProof,
+        })
+        expect(next.view().notice?.title).toBe("We can’t confirm the result yet")
+        expect(next.record.read().open?.signature).toBe(open.signature)
+        await next.press()
+        expect(next.wallet.asked).toBe(0)
+        copy = proof
+        await next.check()
+        expect(next.view().notice?.title).toBe("We can’t confirm the result yet")
+        await next.check()
+        expect(next.view()).toMatchObject({
+          step: "resultUnknown",
+          notice: { title: "Purchase confirmed. Result unavailable.", signature: open.signature },
+        })
+        expect(next.record.read().open).toMatchObject({
+          signature: open.signature,
+          confirmed: true,
+        })
+        await next.press()
+        expect(next.wallet.asked).toBe(0)
+      } finally {
+        fetchCopy.mockRestore()
+      }
+    })
+  }
+
+  test("a finalized purchase without a recoverable result is still a purchase", async () => {
+    const tab = await visit()
+    await tab.press()
+    const open = tab.record.read().open!
+    tab.chain.removePurchaseAccounts()
+    const { rpc } = tab.chain
+    const read = rpc.getMultipleAccountsInfoAndContext
+    const {
+      value: [status],
+    } = await rpc.getSignatureStatuses([open.signature])
+    const checked: number[] = []
+    rpc.getMultipleAccountsInfoAndContext = async (
+      addresses,
+      config?: { minContextSlot: number },
+    ) => {
+      const answer = await read(addresses)
+      if (config?.minContextSlot === status?.slot) {
+        expect(answer.value).toEqual([null, null])
+        checked.push(config!.minContextSlot)
+      }
+      return answer
+    }
+    await tab.tick()
+    expect(checked).toEqual([status!.slot])
+    expect(tab.view().notice).toBeNull()
+    await tab.tick()
+    expect(tab.view().notice?.title).toBe("Purchase confirmed. Result unavailable.")
+    expect(tab.record.read().open).toMatchObject({ signature: open.signature, confirmed: true })
+    expect(tab.chain.calls.sent).toBe(1)
+  })
+
+  test("a confirmed purchase survives a reload after both accounts and history disappear", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    const signature = tab.record.read().open!.signature
+    tab.leave()
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    tab.chain.pruneHistory()
+    tab.chain.pass({ blocks: 200 })
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async () => ({ kind: "missing" }),
+    })
+    expect(next.view()).toMatchObject({ step: "confirming", notice: null })
+    await next.tick()
+    expect(next.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { title: "Purchase confirmed. Result unavailable.", signature },
+    })
+    expect(next.record.read().open?.signature).toBe(signature)
+    next.leave()
+    const returned = await visit(tab.chain, tab.storage)
+    expect(returned.view()).toMatchObject({ step: "confirming", notice: null })
+    await returned.tick()
+    expect(returned.view()).toMatchObject({
+      step: "resultUnknown",
+      notice: { title: "Purchase confirmed. Result unavailable.", signature },
+    })
+    await returned.press()
+    expect(returned.wallet.asked).toBe(0)
+    expect(returned.record.read().open?.signature).toBe(signature)
+    expect(returned.view().notice?.signature).toBe(signature)
+  })
+
+  test("an unobserved purchase remains open when RPC history no longer covers its lifetime", async () => {
+    const tab = await visit()
+    const open = await tab.chain.startLegacy(PRICE)
+    await tab.record.open(open)
+    tab.leave()
+    await tab.chain.settle()
+    await tab.chain.claim(new PublicKey(tab.chain.facts.treasury))
+    await tab.chain.close()
+    tab.chain.pruneHistory()
+    tab.chain.pass({ slots: 205, blocks: 200 })
+    const fetchCopy = mockProofFetch(async () => new Response(null, { status: 503 }))
+    try {
+      const next = await visit(tab.chain, tab.storage, {
+        readPublished: evidence.fetchPublishedProof,
+      })
+      expect(next.view()).toMatchObject({
+        step: "resultUnknown",
+        notice: { title: "We can’t confirm the result yet", signature: open.signature },
+      })
+      expect(next.record.read().open).toMatchObject({ signature: open.signature })
+      expect(next.record.read().open?.confirmed).toBeUndefined()
+      await next.press()
+      expect(next.wallet.asked).toBe(0)
+    } finally {
+      fetchCopy.mockRestore()
+    }
+  })
+
+  test("a written-off history window still recovers a verified published result", async () => {
+    const tab = await visit()
+    const open = await tab.chain.startLegacy(PRICE)
+    await tab.record.open(open)
+    tab.leave()
+    const { position } = await tab.chain.settle()
+    const proof = await readEcvrfProof(tab.chain.connection, {
+      ticket: new PublicKey(open.ticket),
+      purchaseSignature: open.signature,
+    })
+    tab.chain.removePurchaseAccounts()
+    tab.chain.pass({ slots: 205, blocks: 200 })
+    // The RPC cannot attest to complete history or supply the close, but it can read the two signed transactions.
+    tab.chain.rpc.getSignatureStatuses = async () => ({
+      context: { slot: tab.chain.slot() },
+      value: [null],
+    })
+    const next = await visit(tab.chain, tab.storage, {
+      readPublished: async (ticket, signature) => {
+        expect(ticket).toBe(open.ticket)
+        expect(signature).toBe(open.signature)
+        return { kind: "found", proof }
+      },
+    })
+    expect(next.delivered[0]).toMatchObject({ serial: position, purchaseSignature: open.signature })
+    expect(next.record.read().open).toBeUndefined()
+    expect(next.wallet.asked).toBe(0)
   })
 
   test("a signature that appeared during the expiry check keeps the purchase open", async () => {
@@ -557,7 +1858,7 @@ describe("a purchase that is not completed in time", () => {
     await tab.tick()
     expect(tab.view()).toMatchObject({
       step: "refunding",
-      spoken: "The draw didn’t finish in time. Returning 0.00012 SOL to you.",
+      notice: { title: "Returning 0.00012 SOL" },
     })
     await tab.chain.refund()
     await tab.tick()
@@ -574,13 +1875,38 @@ describe("a purchase that is not completed in time", () => {
     expect(tab.delivered).toEqual([])
     expect(tab.record.read()).toEqual({
       results: [],
-      refunds: [{ ticket: expect.any(String), paid: PRICE, at: expect.any(Number), signature }],
+      refunds: [
+        {
+          ticket: expect.any(String),
+          paid: PRICE,
+          at: expect.any(Number),
+          signature,
+          purchaseSignature: expect.any(String),
+        },
+      ],
     })
     expect(tab.wallet.asked).toBe(1)
   })
 })
 
 describe("coming back", () => {
+  test("a stale tab draws anew after another tab shows its saved result", async () => {
+    const chain = testChain()
+    const old = await visit(chain, memoryStorage(), {}, false)
+    await old.press()
+    await chain.settle()
+    await old.tick()
+    expect(old.delivered).toHaveLength(1)
+
+    const current = await visit(chain, old.storage)
+    expect(current.delivered).toEqual(old.delivered)
+    expect(old.record.read().open).toBeUndefined()
+    await old.press()
+    expect(old.delivered).toHaveLength(1)
+    expect(old.wallet.asked).toBe(2)
+    expect(old.record.read().open?.ticket).not.toBe(old.delivered[0]!.ticket)
+  })
+
   test("an unseen result follows the same wallet across reloads and tabs without paying again", async () => {
     const chain = testChain()
     const storage = memoryStorage()
@@ -636,6 +1962,12 @@ describe("coming back", () => {
     string,
     (purchase: { chain: ReturnType<typeof testChain>; raw?: Uint8Array }) => Promise<void>
   >
+  const told = {
+    coin: undefined,
+    refund: "refunded",
+    "refusal in the block": "refused",
+    "purchase that never arrived": "expired",
+  } as const satisfies Record<keyof typeof endings, unknown>
   for (const [name, finish] of Object.entries(endings))
     test(`a ${name} that was read as the buyer left is told on the next visit`, async () => {
       const first = await visit()
@@ -663,8 +1995,8 @@ describe("coming back", () => {
 
       const second = await visit(chain, first.storage)
       await second.tick()
-      if (name === "coin") expect(second.delivered).toHaveLength(1)
-      else expect(second.view().notice?.about).toBe(name === "refund" ? "refunded" : "refused")
+      expect(second.delivered).toHaveLength(name === "coin" ? 1 : 0)
+      expect(second.view().notice?.about).toBe(told[name as keyof typeof endings])
       expect(second.record.read().open).toBeUndefined()
       expect(second.wallet.asked).toBe(0)
     })
@@ -688,13 +2020,16 @@ describe("coming back", () => {
       release()
       await settle()
       expect(first.delivered).toEqual([])
-      expect(first.view().notice).toBeNull()
+      // A refusal is told while the page still reads what is possible now.
+      expect(first.view().notice?.about).toBe(
+        name === "refusal in the block" ? "refused" : undefined,
+      )
       expect(first.record.read()).toMatchObject({ open: open!, refunds: [] })
 
       const second = await visit(chain, storage)
       await second.tick()
-      if (name === "coin") expect(second.delivered).toHaveLength(1)
-      else expect(second.view().notice?.about).toBe(name === "refund" ? "refunded" : "refused")
+      expect(second.delivered).toHaveLength(name === "coin" ? 1 : 0)
+      expect(second.view().notice?.about).toBe(told[name as keyof typeof endings])
       expect(second.record.read().open).toBeUndefined()
       expect(second.wallet.asked).toBe(0)
     })
@@ -837,9 +2172,177 @@ describe("a preparation that never finishes", () => {
       expect(tab.wallet.asked).toBe(0)
       expect(tab.chain.calls.sent).toBe(0)
       // Each quote counts against the buyer's limit, so none is asked for a purchase that was given up.
-      expect(quoted).toBe(step === "getGenesisHash" ? 0 : 1)
+      expect(quoted).toBe(step === "quote" ? 1 : 0)
       expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     })
+
+  test("leaving with the last read outstanding never reserves or opens the wallet", async () => {
+    const chain = testChain()
+    const response =
+      Promise.withResolvers<Awaited<ReturnType<typeof chain.rpc.getLatestBlockhash>>>()
+    const quote = spyOn(chain, "quote")
+    const blockhash = await chain.rpc.getLatestBlockhash()
+    chain.rpc.getLatestBlockhash = () => response.promise
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("preparing")
+    tab.leave()
+    response.resolve(blockhash)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+})
+
+describe("HTTP 429 before the wallet opens", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  for (const [header, delay] of [
+    [null, 2_000],
+    ["invalid", 2_000],
+    ["3", 3_000],
+    [new Date(4_000).toUTCString(), 4_000],
+  ] as const)
+    test(`honors the retry delay for ${header}`, async () => {
+      jest.setSystemTime(0)
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+        new RpcRateLimit(header),
+      )
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      await tab.press()
+      await tab.press()
+      jest.advanceTimersByTime(delay - 1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(1)
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+    })
+
+  test("checks again immediately if Retry-After does not fit", async () => {
+    const chain = testChain()
+    const blockhash = jest.fn(() => Promise.reject(new RpcRateLimit("20")))
+    const quote = spyOn(chain, "quote")
+    chain.rpc.getLatestBlockhash = blockhash
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("unreadable")
+    jest.advanceTimersByTime(20_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("with a hidden Retry-After, tries again when a ten-second limit has passed", async () => {
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash")
+        .mockRejectedValueOnce(new RpcRateLimit(null))
+        .mockRejectedValueOnce(new RpcRateLimit(null))
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      await tab.press()
+      clock.mockReturnValue(2_000)
+      jest.advanceTimersByTime(2_000)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(tab.view().step).toBe("preparing")
+      clock.mockReturnValue(10_499)
+      jest.advanceTimersByTime(8_499)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).not.toHaveBeenCalled()
+      clock.mockReturnValue(10_500)
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(3)
+      expect(quote).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  test("leaving during Retry-After cancels the next read and the quote", async () => {
+    const chain = testChain()
+    const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+      new RpcRateLimit("1"),
+    )
+    const quote = spyOn(chain, "quote")
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("preparing")
+    tab.leave()
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a wallet that disconnects during a read retry cannot reserve a quote", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    let connected = true
+    const tab = await visit(chain, memoryStorage(), { quote, canSign: async () => connected })
+    await tab.press()
+    connected = false
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a read that recovers after the preparation deadline cannot reserve a quote", async () => {
+    const chain = testChain()
+    const latest = await chain.rpc.getLatestBlockhash()
+    const response = Promise.withResolvers<typeof latest>()
+    const blockhash = jest.fn(() => response.promise).mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    chain.rpc.getLatestBlockhash = blockhash
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(2)
+    jest.advanceTimersByTime(PREPARE_MS - 1_000)
+    await settle()
+    expect(tab.view().step).toBe("unreadable")
+    response.resolve(latest)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("gets the blockhash after a stalled payment config read and uses its expiry", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getAccountInfo").mockRejectedValueOnce(new RpcRateLimit("2"))
+    const tab = await visit(chain)
+    const initial = await chain.rpc.getLatestBlockhash()
+    await tab.press()
+    chain.pass({ blocks: 151 })
+    jest.advanceTimersByTime(2_000)
+    await settle()
+    expect(chain.calls.sent).toBe(1)
+    expect(tab.record.read().open?.lastValidBlockHeight).toBe(initial.lastValidBlockHeight + 151)
+  })
 })
 
 describe("an answer that never comes from the wallet", () => {
@@ -1264,6 +2767,24 @@ describe("the saved record", () => {
     expect(chain.calls.sent).toBe(1)
   })
 
+  for (const change of ["the buyer changes", "the press ends"] as const)
+    test(`asks for no quote and no signature when ${change} while the press waits for the record`, async () => {
+      const chain = testChain()
+      const quote = mock((...request: Parameters<typeof chain.quote>) => chain.quote(...request))
+      const tab = await visit(chain, memoryStorage(), { quote })
+      const release = holdLock(tab.storage.locks, tab.record.key + ":update")
+      let ended = false
+      await tab.press(() => (ended ? "expired" : null))
+      expect(tab.view().step).toBe("preparing")
+      if (change === "the buyer changes") tab.leave()
+      else ended = true
+      release()
+      await settle()
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      expect(tab.record.read()).toEqual({ results: [], refunds: [] })
+    })
+
   test("is not sent when the update lock is lost after the signature, and says nothing was charged", async () => {
     const storage = memoryStorage()
     let stuck = false
@@ -1346,7 +2867,7 @@ describe("the saved record", () => {
     const tab = await visit(testChain(), storage, {}, false)
     const write = storage.setItem.bind(storage)
     storage.setItem = (key, value) => {
-      if (value.length > 500) throw new DOMException("Full", "QuotaExceededError")
+      if (value.length > 600) throw new DOMException("Full", "QuotaExceededError")
       write(key, value)
     }
     await tab.press()
@@ -1404,7 +2925,11 @@ describe("the saved record", () => {
     const tab = await visit(testChain(), storage, {}, false)
     await tab.press()
     const open = tab.record.read().open!
-    const capacity = storage.getItem(tab.record.key)!.length
+    // Both purchases fit even when their encoded addresses or signatures have different lengths.
+    const capacity = JSON.stringify({
+      ...tab.record.read(),
+      open: { ...open, ticket: "2".repeat(44), signature: "2".repeat(88) },
+    }).length
     const write = storage.setItem.bind(storage)
     storage.setItem = (key, value) => {
       if (value.length > capacity) throw new DOMException("Full", "QuotaExceededError")
@@ -1422,9 +2947,12 @@ describe("the saved record", () => {
     expect(tab.record.read().open).toEqual(open)
     expect(tab.wallet.asked).toBe(1)
     reported.mockClear()
+    const sends = tab.chain.calls.sent
     await tab.press()
     expect(tab.delivered).toHaveLength(2)
     expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent - sends).toBe(1)
+    expect(tab.record.read().open).toBeDefined()
     expect(tab.record.read().open?.ticket).not.toBe(open.ticket)
     expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
   })
@@ -1528,7 +3056,7 @@ describe("the network cost", () => {
     expect(purchaseAccounts).toEqual({ ticket: sizeOf("ticket"), record: sizeOf("ecvrfRecord") })
   })
 
-  test("is the rent of both accounts and two signatures, and nothing when the rent is unknown", async () => {
+  test("includes rent, signature fees and the bounded priority fee, and stops if rent is unknown", async () => {
     const perByte = 2_575
     const rent = (size: number) => (size + 128) * perByte
     const fetching = spyOn(globalThis, "fetch").mockImplementation((async (
@@ -1537,7 +3065,7 @@ describe("the network cost", () => {
     ) => Response.json({ result: rent(JSON.parse(init.body).params[0]) })) as never)
     const { ticket, record } = purchaseAccounts
     expect(await readNetworkCost("https://rpc.test")).toEqual({
-      cost: rent(ticket) + rent(record) + 10_000,
+      cost: rent(ticket) + rent(record) + 10_002,
       reserve: rent(0),
     })
     for (const reply of [{ error: { code: 429 } }, { result: 0 }, { result: "1" }]) {
@@ -1549,9 +3077,9 @@ describe("the network cost", () => {
 })
 
 describe("the balance one draw needs", () => {
-  const costs = { cost: 2_950_650, reserve: 329_600 }
+  const costs = { cost: 2_950_652, reserve: 329_600 }
   test("covers the price, the cost and what the wallet must keep, rounded up to two digits", () => {
-    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_250)
+    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_252)
     expect(balanceForDraw(PRICE, costs)).toBe(3_500_000)
     for (const cost of [1, 990_000, 1_000_000, 9_990_001, 12_345_678]) {
       const needed = balanceForDraw(PRICE, { ...costs, cost })
@@ -1565,6 +3093,10 @@ describe("the balance one draw needs", () => {
     expect(balanceForDraw(PRICE, { ...costs, cost: costs.cost * 2 })).toBeGreaterThan(
       balanceForDraw(PRICE, costs),
     )
+  })
+
+  test("rounds up when the fee takes a draw over an exact amount", () => {
+    expect(balanceForDraw(PRICE, { cost: 3_050_402, reserve: 329_600 })).toBe(3_600_000)
   })
 })
 

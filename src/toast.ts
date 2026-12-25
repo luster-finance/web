@@ -9,6 +9,7 @@ export type ToastVisibility = "visible" | "waiting" | "dismissed"
 type Toast = {
   kind: "success" | "info" | "error"
   title: string
+  wrapTitle?: boolean
   detail?: string
   action?: { label: string; run: () => void }
   /** A line of its own below the detail. */
@@ -173,6 +174,7 @@ const iconPaths = {
 export function showToast({
   kind,
   title,
+  wrapTitle,
   detail,
   action,
   link,
@@ -229,11 +231,18 @@ export function showToast({
   let ready = false
 
   function syncVisibility() {
-    if (!ready || !onVisibility) return
+    if (!ready || !onVisibility || visibility === "dismissed") return
     const next = element.isConnected ? "visible" : "waiting"
     if (next === visibility) return
     visibility = next
     onVisibility(next)
+  }
+
+  /** Said once, as the notice starts to leave, so a press during its fade is already answered by a new one. */
+  function tellDismissed() {
+    if (visibility === "dismissed") return
+    visibility = "dismissed"
+    onVisibility?.(visibility)
   }
 
   function remove() {
@@ -244,7 +253,7 @@ export function showToast({
     clearTimeout(timer)
     entries.splice(index, 1)
     element.remove()
-    onVisibility?.("dismissed")
+    tellDismissed()
     layout()
   }
 
@@ -254,6 +263,7 @@ export function showToast({
     timer = undefined
     element.dataset.closing = ""
     setTimeout(remove, 150)
+    tellDismissed()
   }
 
   function syncTimer() {
@@ -281,6 +291,7 @@ export function showToast({
   entries.unshift(entry)
   layout()
   const heading = h("span", { className: "toast-title", title })
+  if (wrapTitle) heading.dataset.wrap = ""
   const description = detail === undefined ? null : h("span", { className: "toast-detail" }, detail)
   setText(heading, title)
   feedback.append(heading)

@@ -98,6 +98,17 @@ describe("updates of two tabs that overlap", () => {
     ).toEqual({ results: [coin(2)], refunds: [refund(1)] })
   })
 
+  test("keep that a purchase arrived and the result of an earlier one", async () => {
+    const { first, overlap } = overlappingTabs()
+    await first.open(open(2))
+    expect(
+      await overlap(
+        (tab) => tab.confirm(open(2).signature),
+        (tab) => tab.deliver(coin(1).ticket, coin(1)),
+      ),
+    ).toEqual({ open: { ...open(2), confirmed: true }, results: [coin(1)], refunds: [] })
+  })
+
   test("keep the block check of one coin and the result of another", async () => {
     const { first, overlap } = overlappingTabs()
     await first.deliver(coin(1).ticket, coin(1))

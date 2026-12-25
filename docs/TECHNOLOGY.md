@@ -32,7 +32,7 @@ Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の�
 
 [wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/v3/*` を受け、ページと見積もりの API は vinext に渡す。`V3_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。QuickNode へのリクエストは認証ヘッダーの転送を防ぐため `redirect: "error"` を指定する。互換日 `2026-12-01` ではこの指定に `fetch_redirect_error` が必要になる。
+V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が毎分のcronと`/api/v3/*`を受け、ページと見積もりのAPIはvinextに渡す。`V3_RPC_URLS`はWorker側に設定し、ローカルではWranglerのD1を使う。WorkerのRPCリクエストは`redirect: "error"`を指定する。互換日`2026-12-01`では、`worker/entry.ts`を使う各Wrangler設定で`fetch_redirect_error`を有効にする。
 
 テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
@@ -50,6 +50,18 @@ V3 のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts
 ### 抽選の見積もり
 
 `GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
+
+契約更新前の事前版は、旧タブから受け取る16バイトのIDと、新版から受け取る8バイトの乱数を受理する。新版のIDは、Workerが署名する期限をリトルエンディアンの8バイトで表し、乱数を続けた16バイト。ブラウザーも署名された見積もりの期限から同じIDを組み立て、署名を求める前に券のアドレスを照合する。契約更新後に `QUOTE_REQUEST_ID=timed-only` を設定すると、旧16バイトの入力には `409` と `LegacyRequestId` を返す。
+
+見積もりの期限が確定済みClock sysvarの時刻より3,600秒を超えて先なら、予約と署名を行わず`QuoteTtlTooLong`を返す。試験者だけに発行する間、公開の受付表示は準備中になり、`DRAW_RENT_RETURN`は設定しない。接続済みの試験者の画面はウォレットの公開アドレスを受付照会に添え、見積もりの発行時にも同じ許可リストを照合する。一般再開時は契約と精算Workerの反映を確認し、`QUOTE_BUYERS=*`、`QUOTE_REQUEST_ID=timed-only`、`DRAW_RENT_RETURN=1`でWebを公開する。保管料を返す説明は`DRAW_RENT_RETURN`で切り替え、一般再開後の緊急停止中も表示を保つ。
+
+一般再開後は費用の行で保管料が後で戻ると案内する。返金通知には返金額を表示し、抽選用のアカウントが閉じられた後に保管料が戻ること、買い手側の操作が不要なこと、ネットワーク手数料は戻らないことを本文に記載する。Proofにも保管料が戻る条件を示す。
+
+公開の写しは `GET /ecvrf-proofs/<genesis>/<program>/<ticket>/<purchaseSignature>.json` にある。Web Workerは `ECVRF_PROOFS` で `luster-ecvrf-proofs` の同じキーを読み、保存された本文をそのまま返す。バケットを作成してからWeb、精算Workerの順に配備する。PRプレビューにはこのbindingを渡さない。
+
+Proofを開くと、まず確定済みの取引履歴からProofを組み立てて照合する。履歴だけで組み立てられず、抽選用の両アカウントの閉鎖を確認した時は公開の写しを読む。写しが読めなければ閉鎖イベントからの復元も試す。SDKで購入署名と取引履歴を照合し、写しの不一致と、履歴を取得できない結果を区別する。
+
+未着と判断するのは、期限切れが確定し、署名・券・証明の記録が見つからず、その後に公開の写しの経路が空の404を返した時。確定を知ったのに結果が読めない場合は、署名の状態が示すスロットか、現時点の確定済みスロットを下限として両アカウントを読み直す。結果が読めるまで、記録と署名を残して同じ購入を再確認する。
 
 代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
 
@@ -77,9 +89,20 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 ## 検証
 
-`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium と WebKit のテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`purchase.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、変更に応じてビルド済みアプリに対するChromiumとWebKitのテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`purchase.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
 
-[check.yml](../.github/workflows/check.yml) は `static`（整形、lint、型）、`unit`、`build`、`e2e` を並列に動かし、最後の `check` が全 job の成功を確かめる。1つでも失敗・取り消し・スキップになると `check` は失敗する。マージの条件に使うのは `check` だけ。
+[check.yml](../.github/workflows/check.yml)はPRと`release/**`、`main`へのpushで動く。マージ条件の`check`は[変更ファイルの判定](../scripts/ci-scope.ts)と必要なジョブの成功を確認する。失敗・取り消し・予定外のスキップは通さない。複数の段階に該当するときは一番高い段階を使う。
+
+| 段階 | 変更対象                                                                                                                  | 検査                                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                              | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
+| 2    | デモ取引、Marketと404のページ、コイン写真の読み込み、言語メニューとサイトリンク、`tests/`の単体試験(判定自体の試験を除く) | `static`、`build`、`unit`と、変更したファイルに対応する公開WorkerのE2E(`related`)。段階2の変更が単体試験だけならE2Eは省く |
+| 3    | 購入、署名、サインインなど                                                                                                | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
+| 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                                | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
+
+購入画面にも影響するCSSや文言を変えたときは、PRに`full-e2e`ラベルを付ける。[ラベル用ワークフロー](../.github/workflows/full-e2e.yml)が同じコミットで全検査を起動する。ラベルを付けたコミットでは、通常の`check`と追加の`full-e2e / check`の両方が成功してからマージする。待機中・実行中のジョブが1つでもあればマージしない。ラベルを付けたまま新しいコミットをpushすると、そのコミットの通常の`check`で全検査が走る。他のラベルは検査に影響しない。見た目の変更でも、許可リストにないコンポーネントやE2Eの変更を含めると全検査になる。
+
+PRはマージ予定のコミットをその第1親と比較し、GitHubの変更件数と一致しない場合は全検査に戻す。`main`と`release/**`へのpushでは同じブランチでpushの`check`が成功した直近の祖先から差分を取る。途中のpushが取り消されても、それ以降の未検査の変更が残る。成功履歴の直近100件に該当する祖先がない場合、差分が空・不完全な場合、または対応するspecがなくなった場合は全検査に戻す。改名は1件として数え、旧名と新名の両方を判定する。
 
 `e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
@@ -100,6 +123,8 @@ Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は�
 vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。
 
 例外は型・捕捉経路・位置で識別する。任意のメッセージ、DOM の文字列、フォーム値、ウォレット、HTTP ヘッダー・本文は収集しない。操作履歴はクリック、ページ遷移、同一オリジンの fetch・XHR の直近 30 件。既知のパスだけを残し、収集リクエストは除く。Worker は同じ許可リストを再適用し、1 回の POST を 32 KiB・1 イベント・16 フレームに制限する。R2 の参照は最大 4 オブジェクト、各 2 MiB まで。
+
+受信するPOSTは同一オリジンのOriginと`application/x-sentry-envelope`のContent-Typeを持つものに限る。受付件数はCloudflareの拠点ごとの概算で、60秒あたり同一ネットワークから20件、全体で120件を上限とする。
 
 ### ビルドと保持期間
 

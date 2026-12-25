@@ -88,6 +88,24 @@ const types = new Set([
   "DOMException",
   "UnhandledRejection",
 ])
+const walletRefusals = [
+  "wallet_malformed",
+  "wallet_version",
+  "wallet_fee_payer",
+  "wallet_blockhash",
+  "wallet_signers",
+  "wallet_account_role",
+  "wallet_instructions",
+  "wallet_quote_order",
+  "wallet_program",
+  "wallet_compute_budget",
+  "wallet_lighthouse",
+  "wallet_priority_fee",
+  "wallet_signature",
+] as const
+export type WalletRefusal = (typeof walletRefusals)[number]
+const walletReasons: ReadonlySet<unknown> = new Set(walletRefusals)
+
 export function safeEvent(value: unknown, origin: string) {
   const { event_id, release, exception, breadcrumbs } = record(value)
   if (
@@ -111,6 +129,7 @@ export function safeEvent(value: unknown, origin: string) {
       values: [
         {
           type: typeof error.type === "string" && types.has(error.type) ? error.type : "Error",
+          ...(walletReasons.has(error.value) ? { value: error.value as WalletRefusal } : {}),
           mechanism: { type: kind },
           stacktrace: {
             frames: Array.isArray(frames) ? frames.slice(-16).map((f) => safeFrame(f, origin)) : [],

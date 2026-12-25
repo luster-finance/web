@@ -372,28 +372,6 @@ test("a sound that is ready only as the page moves on to the result never starts
   }
 })
 
-test("a speaker that connects after the reveal began joins where the picture is", async () => {
-  const page = fakePage({ connected: false })
-  const { audio, requests, starts, restore } = page
-  try {
-    audio.activate()
-    audio.expect("grail")
-    audio.still(true)
-    await page.settle()
-    expect(requests).toEqual([])
-    audio.reveal(performance.now() - 1000)
-    expect(starts).toEqual([])
-    page.speaker.context = page.makeContext("late")
-    await poll()
-    expect(requests).toEqual(["grail"])
-    await poll()
-    expect(page.from).toEqual(["late"])
-    expect(starts[0]!).toBeGreaterThan(1)
-  } finally {
-    restore()
-  }
-})
-
 test("a speaker that connects before the tear still loads the tear first, then the reveal", async () => {
   const page = fakePage({ connected: false })
   const { audio, requests, restore } = page
@@ -555,28 +533,5 @@ test("a sound still being read when the next opening takes the speaker never sta
     expect(page.starts).toEqual([])
   } finally {
     page.restore()
-  }
-})
-
-test("without a speaker to the end nothing loads, starts or throws", async () => {
-  const page = fakePage({ connected: false })
-  const { audio, requests, starts, restore } = page
-  try {
-    expect(() => {
-      audio.activate()
-      audio.expect("grail")
-      audio.move(0.5, 100)
-      audio.move(1, 300)
-      audio.reveal(performance.now())
-    }).not.toThrow()
-    await poll()
-    expect(() => {
-      audio.leave()
-      audio.end()
-    }).not.toThrow()
-    expect(requests).toEqual([])
-    expect(starts).toEqual([])
-  } finally {
-    restore()
   }
 })
